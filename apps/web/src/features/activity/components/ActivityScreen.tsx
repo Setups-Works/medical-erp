@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ActivityItem } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, PageHeader, Pagination, Select, Skeleton } from "@meno/ui";
+import type { ActivityItem } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, PageHeader, Pagination, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ANY, actionTint, dayRange, formatDateTime } from "@/features/reports/utils";

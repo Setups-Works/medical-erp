@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { ShipmentRow } from "@meno/api-client";
-import { Badge, Callout, Checkbox, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, type DataColumn } from "@meno/ui";
+import type { ShipmentRow } from "@marunthagam/api-client";
+import { Badge, Callout, Checkbox, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, type DataColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

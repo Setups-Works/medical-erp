@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Kbd } from "@meno/ui";
+import { Badge, Kbd } from "@marunthagam/ui";
 import { GROUPS, combosOf, isChangeable, shortcutsIn, type ShortcutSpec } from "@/config/shortcuts";
 import { useShortcutOverrides } from "../queries";
 import { shortcutState } from "../state";

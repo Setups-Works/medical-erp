@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { FieldMe } from "@meno/api-client";
-import { Button, Callout, Card, PageHeader, Segmented, Select, Skeleton, formatMoney } from "@meno/ui";
+import type { FieldMe } from "@marunthagam/api-client";
+import { Button, Callout, Card, PageHeader, Segmented, Select, Skeleton, formatMoney } from "@marunthagam/ui";
 import { setOfflineWorkOpen } from "@/lib/offlinePage";
 import { problemMessage } from "@/lib/problem";
 import { useStoredBranch } from "@/stores/activeBranch";

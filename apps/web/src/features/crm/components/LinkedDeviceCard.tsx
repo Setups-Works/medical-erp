@@ -4,9 +4,9 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { WhatsAppLinkedDevice } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, Input } from "@meno/ui";
-import { whatsappLinkForm, type WhatsAppLinkValues } from "@meno/validation";
+import type { WhatsAppLinkedDevice } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, Input } from "@marunthagam/ui";
+import { whatsappLinkForm, type WhatsAppLinkValues } from "@marunthagam/validation";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -96,7 +96,7 @@ export function LinkedDeviceCard({ device }: { device: WhatsAppLinkedDevice }) {
         open={unlinking}
         onOpenChange={setUnlinking}
         title="Unlink this phone?"
-        description="MENO stops sending WhatsApp until a phone is linked again."
+        description="Marunthagam stops sending WhatsApp until a phone is linked again."
         confirmLabel="Unlink"
         tone="destructive"
         pending={unlink.isPending}

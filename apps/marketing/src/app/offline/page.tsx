@@ -7,7 +7,7 @@ import { Timeline } from "@/components/Timeline";
 
 export const metadata: Metadata = {
   title: "Offline billing",
-  description: "The MENO desktop app keeps billing when the internet drops and syncs every bill exactly once when it returns.",
+  description: "The Marunthagam desktop app keeps billing when the internet drops and syncs every bill exactly once when it returns.",
 };
 
 const steps = [
@@ -30,7 +30,7 @@ export default function OfflinePage() {
       <PageHero
         eyebrow="Desktop app · offline billing"
         title={[{ text: "The internet drops. " }, { text: "Billing doesn't.", sun: true }]}
-        lead="Cloud software that stops when the connection does isn't acceptable at a counter with a queue. MENO's desktop app keeps billing and syncs safely later."
+        lead="Cloud software that stops when the connection does isn't acceptable at a counter with a queue. Marunthagam's desktop app keeps billing and syncs safely later."
         secondary={{ label: "Watch it work", href: "#demo" }}
       />
 

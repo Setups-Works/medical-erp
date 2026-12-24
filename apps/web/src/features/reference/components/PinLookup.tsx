@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import type { PincodeInfo } from "@meno/api-client";
-import { Icon } from "@meno/ui";
+import type { PincodeInfo } from "@marunthagam/api-client";
+import { Icon } from "@marunthagam/ui";
 import { isFullPin, usePincode } from "../queries";
 
 /**

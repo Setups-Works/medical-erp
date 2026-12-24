@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type SupplierPrice } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataTable, PageHeader, Pagination, SearchInput, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type SupplierPrice } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataTable, PageHeader, Pagination, SearchInput, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

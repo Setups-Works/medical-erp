@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { upiId } from "@meno/validation";
-import { Button, Callout, Card, Field, Input, PageHeader, Skeleton } from "@meno/ui";
+import { upiId } from "@marunthagam/validation";
+import { Button, Callout, Card, Field, Input, PageHeader, Skeleton } from "@marunthagam/ui";
 import { DocumentMasterList } from "@/features/sales/components/DocumentMasterList";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

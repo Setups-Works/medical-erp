@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@meno/ui";
+import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

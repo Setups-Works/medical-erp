@@ -2,12 +2,12 @@
 
 import Link from "next/link";
 import { toast } from "sonner";
-import type { WhatsAppLibraryTemplate } from "@meno/api-client";
-import { Badge, Button, Callout, Card } from "@meno/ui";
+import type { WhatsAppLibraryTemplate } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useAddFromLibrary, useWhatsAppLibrary } from "../queries";
 
-/** Ready-made wording for every WhatsApp message MENO sends, grouped by area, to copy into the business's own templates. */
+/** Ready-made wording for every WhatsApp message Marunthagam sends, grouped by area, to copy into the business's own templates. */
 export function TemplateLibrary({ canManage }: { canManage: boolean }) {
   const library = useWhatsAppLibrary();
   const add = useAddFromLibrary();
@@ -24,7 +24,7 @@ export function TemplateLibrary({ canManage }: { canManage: boolean }) {
         <div>
           <h2 className="text-[14px] font-medium text-ink">Ready-made templates</h2>
           <p className="text-[12.5px] text-ink-3">
-            Every message MENO can send. A linked phone can use them at once. For the Cloud API they are added as drafts: register the same words with Meta, then mark them approved.
+            Every message Marunthagam can send. A linked phone can use them at once. For the Cloud API they are added as drafts: register the same words with Meta, then mark them approved.
           </p>
         </div>
         {canManage && items.some((t) => !t.added) && (

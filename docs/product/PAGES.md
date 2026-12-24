@@ -1,6 +1,6 @@
 # Page catalogue
 
-> Every screen MENO will have, grouped A–R (Q delivery and online, R desktop and mobile app screens). **Generated** by `scripts/docs/build_pages.py` from the page list in that script, `FEATURES.md` (phases) and `docs/team/OWNERSHIP_MATRIX.md` (owners): edit those, then re-run the script. MENO Hub shows this catalogue on its Product map with live status.
+> Every screen Marunthagam will have, grouped A–R (Q delivery and online, R desktop and mobile app screens). **Generated** by `scripts/docs/build_pages.py` from the page list in that script, `FEATURES.md` (phases) and `docs/team/OWNERSHIP_MATRIX.md` (owners): edit those, then re-run the script. Marunthagam Hub shows this catalogue on its Product map with live status.
 
 **380 pages** in 19 sections. Frontend: Meyyarivu 118 · Nitheesh 100 · Ashok 82 · Gokul 79 · — 1.
 
@@ -217,7 +217,7 @@ POS must support: barcode scanner, search by name / generic or salt / manufactur
 | Page | Route | What it does | Feature IDs | Phase | Backend | Frontend | Roles | QA |
 |---|---|---|---|---|---|---|---|---|
 | Wholesale dashboard | `/dashboard/wholesale` | Distributor overview | DSH-03 | P5 | Nitheesh | Gokul | OW WM | Meyyarivu |
-| Distributor orders | `/wholesale/distributor-orders` | Orders placed to distributors on MENO (ERP-to-ERP) | MKT-03 | P6 | Kamesh | Meyyarivu | OW BM IM | Ashok |
+| Distributor orders | `/wholesale/distributor-orders` | Orders placed to distributors on Marunthagam (ERP-to-ERP) | MKT-03 | P6 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Retailer orders | `/wholesale/retailer-orders` | Incoming retailer orders | WHS-01, MKT-03 | P6 | Kamesh | Meyyarivu | OW WM SR | Ashok |
 | Sales order processing | `/wholesale/orders/processing` | Process orders, pick lists | WHS-02 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
 | Bulk billing | `/wholesale/billing` | Bulk invoice generation | WHS-03 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |

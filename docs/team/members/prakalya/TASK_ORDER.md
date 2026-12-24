@@ -1,7 +1,7 @@
 # Prakalya — task order
 
 > **Generated** by `npm run task-order` in `project-management/` from the docs. Don't edit by hand: change the plan docs or `docs/team/OWNERSHIP_MATRIX.md`, then re-run it.
-> The Step numbers are the same as in MENO Hub → **My tasks**, where every task has its full description and checklist.
+> The Step numbers are the same as in Marunthagam Hub → **My tasks**, where every task has its full description and checklist.
 
 **How to use it:** work from the lowest open step. Finish a step (merged, checklist ticked, card in Done) before starting the next. If you are blocked, take the next step and say so at stand-up. Tasks shared with someone show who in **With**.
 

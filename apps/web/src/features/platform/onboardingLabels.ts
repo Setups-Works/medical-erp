@@ -1,5 +1,5 @@
-import type { OnboardingBusiness } from "@meno/api-client";
-import { formatCount } from "@meno/ui";
+import type { OnboardingBusiness } from "@marunthagam/api-client";
+import { formatCount } from "@marunthagam/ui";
 
 const days = (n: number) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
 

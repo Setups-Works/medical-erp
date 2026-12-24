@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRADE_ORDER_NOTES_MAX, TRADE_QTY_MESSAGE, isTradeQty } from "./trade";
 
-// ---------------------------------------------------------------- distributor marketplace (PUR-18): mirrors SupplierOfferService and MarketplaceService in meno-api
+// ---------------------------------------------------------------- distributor marketplace (PUR-18): mirrors SupplierOfferService and MarketplaceService in marunthagam-api
 
 const RATE = /^(0|[1-9][0-9]{0,5})(\.[0-9]{1,4})?$/;
 const PERCENT = /^\d{1,3}(\.\d{1,2})?$/;

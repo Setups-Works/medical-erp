@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ItemSummary } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, FilterBar, Icon, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@meno/ui";
+import type { ItemSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Field, FilterBar, Icon, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";

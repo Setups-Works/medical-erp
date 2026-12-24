@@ -1,5 +1,5 @@
-import type { Warehouse, WarehouseBranchSetting, WarehouseRequest, WarehouseSettingRequest } from "@meno/api-client";
-import { NO_WAREHOUSE, type WarehouseForm, type WarehouseSettingForm } from "@meno/validation";
+import type { Warehouse, WarehouseBranchSetting, WarehouseRequest, WarehouseSettingRequest } from "@marunthagam/api-client";
+import { NO_WAREHOUSE, type WarehouseForm, type WarehouseSettingForm } from "@marunthagam/validation";
 
 export const emptyWarehouseForm: WarehouseForm = { branchId: "", code: "", name: "", coldRoom: false, active: true };
 

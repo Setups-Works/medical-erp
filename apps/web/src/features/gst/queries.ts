@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HsnRateEndDateRequest, NewHsnRateRequest, NewTaxRateRequest, RateChangeRequest, TaxRateEndDateRequest } from "@meno/api-client";
+import type { HsnRateEndDateRequest, NewHsnRateRequest, NewTaxRateRequest, RateChangeRequest, TaxRateEndDateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -59,7 +59,7 @@ export function useEndTaxRate() {
   });
 }
 
-/** MENO's suggested GST for an HSN, with the business's own rate for it. Asked only when the person presses Fetch. */
+/** Marunthagam's suggested GST for an HSN, with the business's own rate for it. Asked only when the person presses Fetch. */
 export const hsnGstLookupQuery = (hsn: string) => ({ queryKey: [...keys.gst.hsnRates, "lookup", hsn], queryFn: () => api.get("/api/v1/hsn-rates/lookup", { query: { hsn } }) });
 
 export function useCreateHsnRate() {

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { isApiError, type PurchaseTile } from "@meno/api-client";
-import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
+import { isApiError, type PurchaseTile } from "@marunthagam/api-client";
+import { Button, Callout, Card, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePurchaseDashboard } from "../queries";
 import { sortTiles, tileHref, tileTitle, tileUnit, tileView } from "../utils";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Plan } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, PageHeader, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import type { Plan } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, PageHeader, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { usePlans } from "../planQueries";
@@ -19,7 +19,7 @@ const limits = (p: Plan) =>
     .map(([n, what]) => `${n ?? "Unlimited"} ${what}`)
     .join(" · ");
 
-/** /platform/plans (LIC-01): plans as data. MENO staff only; the API checks platform.plan.manage on every call. */
+/** /platform/plans (LIC-01): plans as data. Marunthagam staff only; the API checks platform.plan.manage on every call. */
 export function PlansScreen() {
   const staff = usePlatformStaff();
   const allowed = staff?.permissions?.includes("platform.plan.manage") ?? false;
@@ -30,7 +30,7 @@ export function PlansScreen() {
     <PageHeader
       eyebrow="Platform"
       title="Plan catalogue"
-      description="What MENO sells: edition, limits, features, duration and list price."
+      description="What Marunthagam sells: edition, limits, features, duration and list price."
       className="mb-0"
       actions={allowed ? <Button onClick={() => setEditing("new")} data-testid="plan-add">Add plan</Button> : undefined}
     />

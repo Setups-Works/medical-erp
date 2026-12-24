@@ -1,4 +1,4 @@
-import type { SalesPrintView } from "@meno/api-client";
+import type { SalesPrintView } from "@marunthagam/api-client";
 
 /**
  * A made-up bill for the designer's preview (not a real invoice, never saved or sent anywhere): the design is drawn on it exactly as the reprint page draws a posted bill, so what you see is what prints. The

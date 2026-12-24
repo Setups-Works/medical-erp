@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { SalesmanReportRow } from "@meno/api-client";
-import { Badge, Callout, Card, Checkbox, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { SalesmanReportRow } from "@marunthagam/api-client";
+import { Badge, Callout, Card, Checkbox, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

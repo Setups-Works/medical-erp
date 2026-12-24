@@ -11,7 +11,7 @@ Produce:
 1. Test cases (positive, negative, boundary, permission, cross-tenant, offline where relevant), using `docs/testing/test-cases/TEMPLATE.md`.
 2. Automated tests in the right place:
    - Playwright: `apps/web/tests/e2e`
-   - Backend scenarios: `backend/meno-api/src/test/java/.../scenarios`
+   - Backend scenarios: `backend/marunthagam-api/src/test/java/.../scenarios`
    - Vectors: `contracts/test-vectors`
 
 Never compute expected money values by calling the code under test. Expected values come from the story or from Prakalya's vectors. If a value is missing, ask.

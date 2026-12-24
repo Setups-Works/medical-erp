@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PasskeyView } from "@meno/api-client";
-import { Button, Callout, Card, ConfirmDialog, DataTable, Field, Input, formatDate, type TableColumn } from "@meno/ui";
-import { PASSKEY_LABEL_MAX, passkeyForm } from "@meno/validation";
+import type { PasskeyView } from "@marunthagam/api-client";
+import { Button, Callout, Card, ConfirmDialog, DataTable, Field, Input, formatDate, type TableColumn } from "@marunthagam/ui";
+import { PASSKEY_LABEL_MAX, passkeyForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { webauthnSupported } from "@/features/platform/webauthn";
 import { problemMessage } from "@/lib/problem";

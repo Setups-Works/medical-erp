@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * The license key format (LIC-03, docs/architecture/LICENSING.md section 3). The same algorithm as
- * `LicenseKeyCodec.java` in meno-api; both pass every case of contracts/licensing/license-key-vectors.json.
+ * `LicenseKeyCodec.java` in marunthagam-api; both pass every case of contracts/licensing/license-key-vectors.json.
  * Change the vectors first, then both implementations.
  *
  * `MENO-` + 20 Crockford Base32 characters in four groups of five; the last one is a Luhn mod-32 check character over the
@@ -61,7 +61,7 @@ export function formatLicenseKey(canonical: string): string {
 
 /**
  * Groups what is typed or pasted as `MENO-XXXXX-XXXXX-XXXXX-XXXXX` while it is typed: upper case, separators dropped,
- * look-alikes read (I, L as 1, O as 0), a leading MENO added when the person pasted only the 20 characters. Characters
+ * look-alikes read (I, L as 1, O as 0), a leading Marunthagam added when the person pasted only the 20 characters. Characters
  * outside the alphabet are kept so the mistake stays visible; the check then says what is wrong. At most one key's worth
  * of characters is kept.
  */
@@ -91,7 +91,7 @@ export function licenseKeyMessage(raw: string): string | undefined {
   if (r.ok) return undefined;
   return r.problem === "CHECK"
     ? "That key has a typing mistake. Check it against the one you were given."
-    : "That doesn't look like a MENO license key. It starts with MENO and has 20 more letters and numbers.";
+    : "That doesn't look like a Marunthagam license key. It starts with Marunthagam and has 20 more letters and numbers.";
 }
 
 export const licenseKeyForm = z.object({

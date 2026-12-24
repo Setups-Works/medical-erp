@@ -3,7 +3,7 @@
 import { B, C, Callout, Flow, List, Quiz, Section, Sub, Table } from "../kit";
 import { OpenFdaPlayground } from "../openfda-playground";
 
-/** Day 18: the openFDA drug label API and how MENO uses it for reference info and barcode lookup. */
+/** Day 18: the openFDA drug label API and how Marunthagam uses it for reference info and barcode lookup. */
 export function DrugReference() {
   return (
     <>
@@ -23,13 +23,13 @@ export function DrugReference() {
           ]}
         />
         <Callout tone="rule" title="It is a reference, not a source of truth">
-          Every response carries FDA&apos;s own disclaimer: don&apos;t rely on it for medical decisions and assume results are unvalidated. Labels are US labels and may differ from the Indian pack. MENO shows it as <B>reference information for staff</B>, always with that disclaimer, and never lets it block or change a bill.
+          Every response carries FDA&apos;s own disclaimer: don&apos;t rely on it for medical decisions and assume results are unvalidated. Labels are US labels and may differ from the Indian pack. Marunthagam shows it as <B>reference information for staff</B>, always with that disclaimer, and never lets it block or change a bill.
         </Callout>
       </Section>
 
-      <Section title="MENO is India-only: where openFDA fits">
+      <Section title="Marunthagam is India-only: where openFDA fits">
         <p>
-          openFDA is <B>US</B> data: US names, US products, US barcodes. An Indian counter scans Dolo, Crocin and Pan-D with <C>890…</C> barcodes, which openFDA does not have. So MENO splits the job in two:
+          openFDA is <B>US</B> data: US names, US products, US barcodes. An Indian counter scans Dolo, Crocin and Pan-D with <C>890…</C> barcodes, which openFDA does not have. So Marunthagam splits the job in two:
         </p>
         <Table
           head={["Job", "Source", "Features", "Who", "Phase"]}
@@ -100,7 +100,7 @@ export function DrugReference() {
     }
   }]
 }`}</pre>
-        <Sub>Fields MENO reads</Sub>
+        <Sub>Fields Marunthagam reads</Sub>
         <Table
           head={["Field", "Used for"]}
           mono={[0]}
@@ -121,7 +121,7 @@ export function DrugReference() {
 
       <Section title="Indian names vs US names">
         <p>
-          openFDA uses US names. A search for <C>paracetamol</C> returns <B>no match</B>; <C>acetaminophen</C> returns 3,500+ labels. Indian brands (Dolo, Crocin, Calpol) are not US products, so a brand search seldom finds them. MENO therefore searches by <B>salt</B>, after translating Indian (INN) names into US names:
+          openFDA uses US names. A search for <C>paracetamol</C> returns <B>no match</B>; <C>acetaminophen</C> returns 3,500+ labels. Indian brands (Dolo, Crocin, Calpol) are not US products, so a brand search seldom finds them. Marunthagam therefore searches by <B>salt</B>, after translating Indian (INN) names into US names:
         </p>
         <Table
           head={["India (INN)", "US (openFDA)"]}
@@ -169,7 +169,7 @@ export function DrugReference() {
         <List
           ordered
           items={[
-            <><B>Backend only.</B> The web and desktop apps call <C>/api/v1/drug-reference/…</C> on meno-api; meno-api calls openFDA. The browser never talks to openFDA and never sees the key.</>,
+            <><B>Backend only.</B> The web and desktop apps call <C>/api/v1/drug-reference/…</C> on marunthagam-api; marunthagam-api calls openFDA. The browser never talks to openFDA and never sees the key.</>,
             <><B>Key in secrets</B> (<C>OPENFDA_API_KEY</C> in the env, never in git). Without a key, 1,000 calls a day is not enough for a busy tenant.</>,
             <><B>Cache</B> label results by <C>set_id</C> and searches by normalised query for 7 days (labels update weekly). The cache is shared by all tenants, because openFDA data is public and holds no tenant data.</>,
             <><B>Errors</B>: 404 NOT_FOUND → empty result. 429 → back off and show &quot;Reference temporarily unavailable&quot;. Timeouts (3 s) → same. Never a 500 to the user.</>,
@@ -184,7 +184,7 @@ export function DrugReference() {
 
       <Section title="Try it">
         <p>
-          A live search against openFDA&apos;s <B>NDC product directory</B> (<C>drug/ndc.json</C>), which has the structured product data a create form needs: salts with strength, dosage form, pack and manufacturer. Pick a result to see which fields of the medicine form would be <B>auto-filled</B> and which the user must fill. Try <C>tylenol</C> (brand), <C>paracetamol</C> (salt, mapped to acetaminophen), or barcode <C>0070038610953</C>. This page calls openFDA directly <B>only because it is a teaching tool</B>; in MENO the call goes through meno-api, and Indian packs are filled from the Indian medicine database the same way.
+          A live search against openFDA&apos;s <B>NDC product directory</B> (<C>drug/ndc.json</C>), which has the structured product data a create form needs: salts with strength, dosage form, pack and manufacturer. Pick a result to see which fields of the medicine form would be <B>auto-filled</B> and which the user must fill. Try <C>tylenol</C> (brand), <C>paracetamol</C> (salt, mapped to acetaminophen), or barcode <C>0070038610953</C>. This page calls openFDA directly <B>only because it is a teaching tool</B>; in Marunthagam the call goes through marunthagam-api, and Indian packs are filled from the Indian medicine database the same way.
         </p>
         <OpenFdaPlayground />
       </Section>
@@ -192,12 +192,12 @@ export function DrugReference() {
       <Section title="Check yourself">
         <Quiz
           items={[
-            { q: "A pharmacist searches openFDA for “paracetamol” and gets nothing. Why, and what does MENO do?", a: "openFDA uses US names. MENO maps paracetamol → acetaminophen from its configuration table and searches by salt." },
-            { q: "A counter scans an unknown Dolo 650 strip. Where does MENO look?", a: "Own barcodes first, then the Indian medicine database (CAT-10 / INT-11). Not openFDA: it has no Indian brands or 890… barcodes." },
+            { q: "A pharmacist searches openFDA for “paracetamol” and gets nothing. Why, and what does Marunthagam do?", a: "openFDA uses US names. Marunthagam maps paracetamol → acetaminophen from its configuration table and searches by salt." },
+            { q: "A counter scans an unknown Dolo 650 strip. Where does Marunthagam look?", a: "Own barcodes first, then the Indian medicine database (CAT-10 / INT-11). Not openFDA: it has no Indian brands or 890… barcodes." },
             { q: "openFDA found a label for a salt. Can we take the GST rate and schedule from it?", a: "No. openFDA has no Indian HSN, GST or schedule, and it is reference only. The user (or our HSN / schedule masters) sets them." },
             { q: "openFDA answers HTTP 404. Is that an error to log in Sentry?", a: "No. 404 with NOT_FOUND means “no matches”: return an empty result." },
             { q: "Why doesn't POS search call openFDA?", a: "POS search must be < 150 ms and work offline; it reads only our own catalogue." },
-            { q: "Where does the API key live?", a: "In meno-api's secrets (env), never in the web or desktop app and never in git." },
+            { q: "Where does the API key live?", a: "In marunthagam-api's secrets (env), never in the web or desktop app and never in git." },
           ]}
         />
       </Section>

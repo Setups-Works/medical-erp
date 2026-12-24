@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { HsnRate } from "@meno/api-client";
-import { Button, Callout, DataList, Field, FilterBar, Pagination, SearchInput, Segmented, Select, type DataColumn } from "@meno/ui";
+import type { HsnRate } from "@marunthagam/api-client";
+import { Button, Callout, DataList, Field, FilterBar, Pagination, SearchInput, Segmented, Select, type DataColumn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { HSN_PAGE_SIZE, useEndHsnRate, useHsnRates, useTaxRateChoices } from "../queries";

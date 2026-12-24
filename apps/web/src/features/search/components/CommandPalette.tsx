@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Button, Dialog, DialogContent, Icon, Input, Kbd } from "@meno/ui";
+import { Button, Dialog, DialogContent, Icon, Input, Kbd } from "@marunthagam/ui";
 import { useNavItems } from "@/features/edition/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { commandPaletteStore, useCommandPalette } from "@/stores/commandPalette";

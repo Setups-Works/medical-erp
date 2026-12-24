@@ -184,7 +184,7 @@ sec("H. Retail sales & POS", "", [
 ], "POS must support: barcode scanner, search by name / generic or salt / manufacturer, batch selection with expiry validation, MRP and selling price, quantity with unit conversion, discount within limits, GST calculation, cash / UPI / card / other and split payments, customer selection, prescription capture where the schedule rule requires it, invoice and thermal printing, credit billing only with permission, hold and resume, offline billing on desktop.")
 sec("I. Wholesale & distribution", "", [
  ("Wholesale dashboard", "/dashboard/wholesale", "Distributor overview", "DSH-03", "OW WM"),
- ("Distributor orders", "/wholesale/distributor-orders", "Orders placed to distributors on MENO (ERP-to-ERP)", "MKT-03", "OW BM IM"),
+ ("Distributor orders", "/wholesale/distributor-orders", "Orders placed to distributors on Marunthagam (ERP-to-ERP)", "MKT-03", "OW BM IM"),
  ("Retailer orders", "/wholesale/retailer-orders", "Incoming retailer orders", "WHS-01 MKT-03", "OW WM SR"),
  ("Sales order processing", "/wholesale/orders/processing", "Process orders, pick lists", "WHS-02", "OW WM"),
  ("Bulk billing", "/wholesale/billing", "Bulk invoice generation", "WHS-03", "OW WM"),
@@ -499,7 +499,7 @@ _unpaged = [k for k in feat if k not in _used]
 if _unpaged: sys.exit(f"Features without a page (add a page or an EXTRA entry): {_unpaged}")
 
 out = ["# Page catalogue", "",
-"> Every screen MENO will have, grouped A–R (Q delivery and online, R desktop and mobile app screens). **Generated** by `scripts/docs/build_pages.py` from the page list in that script, `FEATURES.md` (phases) and `docs/team/OWNERSHIP_MATRIX.md` (owners): edit those, then re-run the script. MENO Hub shows this catalogue on its Product map with live status.",
+"> Every screen Marunthagam will have, grouped A–R (Q delivery and online, R desktop and mobile app screens). **Generated** by `scripts/docs/build_pages.py` from the page list in that script, `FEATURES.md` (phases) and `docs/team/OWNERSHIP_MATRIX.md` (owners): edit those, then re-run the script. Marunthagam Hub shows this catalogue on its Product map with live status.",
 "",
 "- **Phase**: the phase in which the page is complete (latest phase among its features). Pages can appear earlier with partial functionality.",
 "- **Backend / Frontend / QA**: owners of the page's first feature prefix (QA is never the person who built it). Frontend is split between Meyyarivu, Nitheesh, Ashok and Gokul.",

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PeriodLock } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataList, DatePicker, Field, Input, ReportPage, Segmented, Select, Skeleton, formatDate, formatInstantInZone, type DataColumn } from "@meno/ui";
-import { lockRangeProblem, monthRange, periodLockForm, periodUnlockForm } from "@meno/validation";
+import type { PeriodLock } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataList, DatePicker, Field, Input, ReportPage, Segmented, Select, Skeleton, formatDate, formatInstantInZone, type DataColumn } from "@marunthagam/ui";
+import { lockRangeProblem, monthRange, periodLockForm, periodUnlockForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

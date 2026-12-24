@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePlatformStaff } from "../session";
 import { ApprovalsPanel } from "./ApprovalsPanel";
 import { BreakGlassPanel } from "./BreakGlassPanel";
@@ -15,7 +15,7 @@ type Tab = "overview" | "elevation" | "approvals" | "keys" | "break-glass" | "se
 
 /**
  * /platform/privileged-access (SEC-06): hardware keys, just-in-time elevation with approval and expiry, the two-person
- * rule for destructive actions and the break-glass account. MENO staff only. Seeing needs platform.privileged.view;
+ * rule for destructive actions and the break-glass account. Marunthagam staff only. Seeing needs platform.privileged.view;
  * asking, approving and managing are separate rights (the API checks every call). A staff member who has no key yet
  * while keys are required sees only the Keys tab.
  */

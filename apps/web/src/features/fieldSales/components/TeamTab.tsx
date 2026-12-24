@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, DataTable, DatePicker, Field, formatMoney } from "@meno/ui";
+import { Button, Callout, DataTable, DatePicker, Field, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useFieldTeam } from "../queries";
 import { SalesmanLoginsSection } from "./SalesmanLoginsSection";

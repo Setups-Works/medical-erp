@@ -1,5 +1,5 @@
-import type { HelpSupportGrantView } from "@meno/api-client";
-import { formatInstantInZone as formatInstant } from "@meno/ui";
+import type { HelpSupportGrantView } from "@marunthagam/api-client";
+import { formatInstantInZone as formatInstant } from "@marunthagam/ui";
 
 /**
  * Set-up help words (AUT-14). The API sends codes, times and limits; the sentences are the UI's job.
@@ -8,7 +8,7 @@ import { formatInstantInZone as formatInstant } from "@meno/ui";
 export const NOT_USABLE_YET = "Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.";
 
 export const NOT_BUILT_ITEMS = [
-  "The MENO support tools that would use your access (so nothing can be viewed or changed with it today)",
+  "The Marunthagam support tools that would use your access (so nothing can be viewed or changed with it today)",
   "Staff handling of call requests, a calendar to pick an exact slot, and confirmation messages by email or WhatsApp",
   "A list of partners: only the partner code you gave at sign-up is held",
 ];
@@ -21,7 +21,7 @@ export const SCOPE_CHOICES = [
 export const scopeLabel = (scope: string | undefined) => (scope === "ASSIST" ? "Assist" : "View only");
 
 export function recipientLabel(kind: string | undefined, partnerCode?: string | null): string {
-  return kind === "PARTNER" ? `Your partner${partnerCode ? ` (code ${partnerCode})` : ""}` : "MENO support";
+  return kind === "PARTNER" ? `Your partner${partnerCode ? ` (code ${partnerCode})` : ""}` : "Marunthagam support";
 }
 
 /** yyyy-MM-dd plus whole days (calendar arithmetic only, no time zones involved). */

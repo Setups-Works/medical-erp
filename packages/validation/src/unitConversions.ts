@@ -1,6 +1,6 @@
 /**
  * Unit conversions (CAT-17, /masters/units/conversions). Mirrors UnitConversionController / UnitConversionService and the
- * `unit_conversion` table in meno-api: one larger unit holds `factor` of a smaller one; the factor is above 1, up to 11 whole
+ * `unit_conversion` table in marunthagam-api: one larger unit holds `factor` of a smaller one; the factor is above 1, up to 11 whole
  * digits and 3 decimals (a quantity, numeric(14,3)), sent as text so no precision is lost. Same words as the API.
  */
 import { z } from "zod";

@@ -1,5 +1,5 @@
 /**
- * Add medicine (CAT-01 to CAT-04, CAT-14, CAT-25) and barcodes: mirrors ItemCreateRequest / BarcodeRequest in meno-api
+ * Add medicine (CAT-01 to CAT-04, CAT-14, CAT-25) and barcodes: mirrors ItemCreateRequest / BarcodeRequest in marunthagam-api
  * ItemController (Bean Validation), BarcodeRules (GS1 check digit) and the item / barcode tables (V202612071530,
  * V202612071540). Same messages as the API. Which codes are free, which units convert and which GST applies are the
  * API's answers; lists (departments, categories, units, rates) come from it too.

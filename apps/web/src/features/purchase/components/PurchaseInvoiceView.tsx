@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Badge, Button, Callout, Card, Field, Input, PageHeader, Skeleton, TBody, THead, Table, Td, Th, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Card, Field, Input, PageHeader, Skeleton, TBody, THead, Table, Td, Th, Tr, formatDate, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { DEVIATION } from "../entryTotals";

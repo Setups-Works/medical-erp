@@ -2,7 +2,7 @@ import { type Dec, type DecimalString, d, fixed, round, sum } from "./decimal";
 import { type PriceMode, calcLineWithCess } from "./invoice";
 
 /**
- * The arithmetic of a counter bill, TypeScript twin of meno-api's `PosMaths` (both pass
+ * The arithmetic of a counter bill, TypeScript twin of marunthagam-api's `PosMaths` (both pass
  * contracts/test-vectors/pricing/counter.json): the unit price of a loose sale, the item discount then the bill
  * discount on what is left, tax by the shared engine, the MRP ceiling (PRC-08) and the total rounding.
  */

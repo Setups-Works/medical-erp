@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Card, DataTable, DatePicker, Field, PageHeader, Segmented, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
-import type { LedgerBook } from "@meno/api-client";
+import { Button, Callout, Card, DataTable, DatePicker, Field, PageHeader, Segmented, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@marunthagam/ui";
+import type { LedgerBook } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 import { useLedgerBook, useLedgers } from "../booksQueries";
 import { DayBookView } from "./DayBookView";

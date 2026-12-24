@@ -1,5 +1,5 @@
 /**
- * Number series page (PLT-05): mirrors NumberSeriesController in meno-api and the number_series constraints
+ * Number series page (PLT-05): mirrors NumberSeriesController in marunthagam-api and the number_series constraints
  * (V202612020900). A number prints as "<prefix>/<yy-yy>/<zero-padded sequence>" (AM/26-27/000001). GST Rule 46: letters,
  * digits, hyphen and slash only, at most 16 characters in all. The 16 is applied to every document type (mine, Prakalya
  * to confirm). Whether a series already exists or a prefix is taken is the API's answer (TENANCY_NUMBER_SERIES_…).

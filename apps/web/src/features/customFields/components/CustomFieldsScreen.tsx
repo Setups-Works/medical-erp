@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CustomFieldDef } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, ReportPage, Select, type DataColumn } from "@meno/ui";
+import type { CustomFieldDef } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, ReportPage, Select, type DataColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomFieldOptions, useCustomFields } from "../queries";

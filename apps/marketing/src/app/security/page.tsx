@@ -6,7 +6,7 @@ import { Principles } from "@/components/Principles";
 
 export const metadata: Metadata = {
   title: "Security",
-  description: "Tenant isolation, permissions, audit trail, encryption and immutable posted documents: how MENO protects your pharmacy's data.",
+  description: "Tenant isolation, permissions, audit trail, encryption and immutable posted documents: how Marunthagam protects your pharmacy's data.",
 };
 
 const controls = [
@@ -27,7 +27,7 @@ export default function SecurityPage() {
       <PageHero
         eyebrow="Security & data integrity"
         title={[{ text: "Built so your money, stock and data " }, { text: "stay right", sun: true }]}
-        lead="A pharmacy runs on trust: in its stock, its books and its records. These are the rules MENO is built on, not features we bolted on later."
+        lead="A pharmacy runs on trust: in its stock, its books and its records. These are the rules Marunthagam is built on, not features we bolted on later."
         primary={{ label: "Ask a security question", href: "/contact/" }}
       />
 

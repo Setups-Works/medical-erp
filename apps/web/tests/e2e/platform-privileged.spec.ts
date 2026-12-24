@@ -56,7 +56,7 @@ test.describe("platform privileged access", () => {
     await page.getByRole("combobox", { name: /^Show/ }).click();
     await page.getByRole("option", { name: "Approved" }).click();
     await expect(page.getByTestId("elevation-row").first()).toContainText("Approved");
-    await expect(page.getByTestId("elevation-row").first()).toContainText("decided by MENO Admin");
+    await expect(page.getByTestId("elevation-row").first()).toContainText("decided by Marunthagam Admin");
     await page.getByTestId("elevation-row").first().getByRole("button", { name: "End now" }).click();
     await page.getByRole("combobox", { name: /^Show/ }).click();
     await page.getByRole("option", { name: "Any" }).click();

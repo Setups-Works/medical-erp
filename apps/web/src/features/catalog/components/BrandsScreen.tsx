@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { Brand } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Select, Skeleton } from "@meno/ui";
+import type { Brand } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Field, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Select, Skeleton } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

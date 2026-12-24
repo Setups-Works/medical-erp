@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Input } from "@meno/ui";
+import { Button, Input } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { pickableMedicines } from "../discontinued";

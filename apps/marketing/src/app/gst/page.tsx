@@ -7,11 +7,11 @@ import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = {
   title: "GST and compliance",
-  description: "MENO prepares, validates and exports GST data, and helps you keep the Schedule H1 register. It does not file returns for you.",
+  description: "Marunthagam prepares, validates and exports GST data, and helps you keep the Schedule H1 register. It does not file returns for you.",
 };
 
 const schedules = [
-  { b: "H", c: "chip--line", t: "Schedule H", d: "Prescription-only medicines. MENO asks for prescription details at the line." },
+  { b: "H", c: "chip--line", t: "Schedule H", d: "Prescription-only medicines. Marunthagam asks for prescription details at the line." },
   { b: "H1", c: "chip--dark", t: "Schedule H1", d: "Stricter prescription medicines. The H1 register builds itself from sales, printable and exportable." },
   { b: "X", c: "chip--warn", t: "Schedule X / NDPS", d: "Highly controlled medicines with stricter records. Planned for a later phase." },
 ];
@@ -31,7 +31,7 @@ export default function GstPage() {
       <PageHero
         eyebrow="GST & compliance"
         title={[{ text: "Returns-ready data, " }, { text: "checked before export", sun: true }]}
-        lead="MENO prepares, validates and exports your GST data. Filing stays with you or your CA. And it helps you keep Schedule records, while the pharmacist's legal responsibility stays with the pharmacist."
+        lead="Marunthagam prepares, validates and exports your GST data. Filing stays with you or your CA. And it helps you keep Schedule records, while the pharmacist's legal responsibility stays with the pharmacist."
         secondary={{ label: "Learn the terms", href: "/glossary/" }}
       />
 
@@ -74,7 +74,7 @@ export default function GstPage() {
             ))}
           </div>
           <div className="card x-honest">
-            <b>What MENO does not do</b>
+            <b>What Marunthagam does not do</b>
             <p className="body">It does not file GST returns for you, and it does not replace the pharmacist&apos;s legal responsibility. Compliance workflows ship only after the rule has been confirmed. See <Link href="/faq/" className="link-arrow">the FAQ</Link>.</p>
           </div>
         </div>

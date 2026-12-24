@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Callout, Checkbox, Dialog, DialogContent, Field, Input } from "@meno/ui";
+import { Button, Callout, Checkbox, Dialog, DialogContent, Field, Input } from "@marunthagam/ui";
 import { keys } from "@/lib/query/keys";
 import { problemMessage } from "@/lib/problem";
 import { useCreateCategory, useCreateStorageCondition, useCreateUnit } from "../queries";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, Card, EmptyState, Field, Input, Pagination, Select, Skeleton, formatDate } from "@meno/ui";
-import { admissionForm, formErrors } from "@meno/validation";
+import { Badge, Button, Callout, Card, EmptyState, Field, Input, Pagination, Select, Skeleton, formatDate } from "@marunthagam/ui";
+import { admissionForm, formErrors } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useAdmissions, useAdmit, useBillingBranches, usePayers } from "../queries";
 import { AdmissionPanel } from "./AdmissionPanel";

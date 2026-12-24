@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, EmptyState, Pagination, ReportPage, SearchInput, Segmented, Skeleton, formatCount } from "@meno/ui";
-import { returnInspectionFilter } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, EmptyState, Pagination, ReportPage, SearchInput, Segmented, Skeleton, formatCount } from "@marunthagam/ui";
+import { returnInspectionFilter } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

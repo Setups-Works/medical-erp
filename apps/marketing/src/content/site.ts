@@ -29,11 +29,11 @@ export const productMenu = [
 /** "Resources" dropdown in the header (the reference's second menu). */
 export const resourcesMenu = [
   { label: "Live demos", href: "/demo/", d: "Try billing, offline, dashboard and expiry in your browser" },
-  { label: "Compare", href: "/compare/", d: "MENO next to five other pharmacy products" },
+  { label: "Compare", href: "/compare/", d: "Marunthagam next to five other pharmacy products" },
   { label: "Roadmap", href: "/roadmap/", d: "Phases from foundation to pilot to growth" },
   { label: "Glossary", href: "/glossary/", d: "Pharmacy and GST terms in plain words" },
   { label: "FAQ", href: "/faq/", d: "Straight answers, including what isn't ready yet" },
-  { label: "About MENO", href: "/about/", d: "Who builds it and what we believe" },
+  { label: "About Marunthagam", href: "/about/", d: "Who builds it and what we believe" },
   { label: "Contact & demo", href: "/contact/", d: "Book a walkthrough or ask a question" },
 ];
 
@@ -124,7 +124,7 @@ export const editions = [
     tag: "GST & ACCOUNTS",
     href: "/features/#gst",
     title: "Returns-ready books without the late nights",
-    body: "Ledgers post themselves from bills. MENO prepares and exports GSTR-1 and 3B data for your CA.",
+    body: "Ledgers post themselves from bills. Marunthagam prepares and exports GSTR-1 and 3B data for your CA.",
     art: "",
     ink: "var(--amber-ink)",
     mockTitle: "GSTR-1 · NOVEMBER",
@@ -194,20 +194,20 @@ export const principles = [
 
 export const faqs = [
   {
-    q: "What is MENO?",
-    a: "MENO is pharmacy management software for India: one platform with a Retail edition for medical shops and a Wholesale edition for distributors, sharing masters, batch-wise inventory, GST, accounting and reports.",
+    q: "What is Marunthagam?",
+    a: "Marunthagam is pharmacy management software for India: one platform with a Retail edition for medical shops and a Wholesale edition for distributors, sharing masters, batch-wise inventory, GST, accounting and reports.",
   },
   {
     q: "Does billing really work without internet?",
-    a: "Yes, on the MENO desktop app. Bills are saved on the counter PC with their own IDs and sync safely to the cloud when the connection is back, without creating duplicates.",
+    a: "Yes, on the Marunthagam desktop app. Bills are saved on the counter PC with their own IDs and sync safely to the cloud when the connection is back, without creating duplicates.",
   },
   {
-    q: "Does MENO file my GST returns?",
-    a: "No. MENO prepares and validates your GST data and exports GSTR-1 and GSTR-3B files for you or your CA to upload. Filing stays with you.",
+    q: "Does Marunthagam file my GST returns?",
+    a: "No. Marunthagam prepares and validates your GST data and exports GSTR-1 and GSTR-3B files for you or your CA to upload. Filing stays with you.",
   },
   {
     q: "How does it help with Schedule H, H1 and X medicines?",
-    a: "Medicines carry their schedule, the bill asks for prescription details where needed, and the H1 register builds itself from sales. MENO helps you keep records; the pharmacist's legal responsibility stays with the pharmacist.",
+    a: "Medicines carry their schedule, the bill asks for prescription details where needed, and the H1 register builds itself from sales. Marunthagam helps you keep records; the pharmacist's legal responsibility stays with the pharmacist.",
   },
   {
     q: "Can I bring data from my current software?",

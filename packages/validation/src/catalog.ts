@@ -1,5 +1,5 @@
 /**
- * Medicine master (CAT-01): the Edit medicine form. Mirrors ItemUpdateRequest in meno-api ItemController and the
+ * Medicine master (CAT-01): the Edit medicine form. Mirrors ItemUpdateRequest in marunthagam-api ItemController and the
  * item table's constraints (V202611301000): name 1–200, code letters / digits / "/" "_" "-" up to 30, pack quantity a
  * number above zero with up to 3 decimals, HSN 4, 6 or 8 digits, no control characters. Blank optional text means
  * "not set". Whether a code is free is the API's answer (CATALOG_ITEM_CODE_TAKEN); schedules come from the API.
@@ -51,7 +51,7 @@ export const itemForm = z.object({
 export type ItemForm = z.infer<typeof itemForm>;
 
 /**
- * Master bulk update (PLT-25): mirrors BulkUpdateController / BulkItemChanges in meno-api. One to three fields of the
+ * Master bulk update (PLT-25): mirrors BulkUpdateController / BulkItemChanges in marunthagam-api. One to three fields of the
  * allow-list, one new value each for every medicine the filter matches; a blank value clears the field. Each value
  * follows the Edit medicine form's rule for that field (same messages), so bulk never sends a value the form would
  * refuse. Regulatory fields (schedule, Rx required, manufacturer, name, code) are not here on purpose. The filter is
@@ -92,7 +92,7 @@ export type BulkUpdateForm = z.input<typeof bulkUpdateForm>;
 export type BulkUpdateValues = z.output<typeof bulkUpdateForm>;
 
 /**
- * Medicine categories page (CAT-06): mirrors CategoryController and StorageConditionController in meno-api and the
+ * Medicine categories page (CAT-06): mirrors CategoryController and StorageConditionController in marunthagam-api and the
  * item_category / storage_condition constraints (V202612011400): names 1–100, temperatures -100…100 with one decimal,
  * lowest not above highest. Whether a name is free is the API's answer (…_NAME_TAKEN).
  */
@@ -130,7 +130,7 @@ export const storageConditionForm = z
 export type StorageConditionForm = z.infer<typeof storageConditionForm>;
 
 /**
- * Generic / salt master (CAT-15): mirrors SaltController and CompositionController in meno-api and the salt /
+ * Generic / salt master (CAT-15): mirrors SaltController and CompositionController in marunthagam-api and the salt /
  * composition_line constraints (V202612011600): salt name 1–150, strength above zero with up to 9 integer digits and 3
  * decimals, 1–10 salts per composition and each salt once. The unit comes from the API's list (strength_unit); whether a
  * salt or composition already exists is the API's answer (…_NAME_TAKEN, …_EXISTS).
@@ -169,7 +169,7 @@ export const compositionForm = z
 export type CompositionForm = z.infer<typeof compositionForm>;
 
 /**
- * Brand master (CAT-16): mirrors BrandController in meno-api and the brand table (V202612011800): name 1–120, no control
+ * Brand master (CAT-16): mirrors BrandController in marunthagam-api and the brand table (V202612011800): name 1–120, no control
  * characters, manufacturer and marketer optional ("" = none). Whether the name is free is the API's answer
  * (CATALOG_BRAND_NAME_TAKEN); the company lists come from the API.
  */
@@ -182,7 +182,7 @@ export const brandForm = z.object({
 export type BrandForm = z.infer<typeof brandForm>;
 
 /**
- * Manufacturer / marketer master (CAT-16): mirrors ManufacturerController in meno-api and the manufacturer table
+ * Manufacturer / marketer master (CAT-16): mirrors ManufacturerController in marunthagam-api and the manufacturer table
  * (V202612011900): name 1–200, at least one of "makes" / "sells", GSTIN in the GSTIN shape with the PAN and check
  * character right, phone an Indian mobile number, email up to 254, address up to 300. Optional fields may be blank. Whether
  * a name or GSTIN is already used, and whether the GSTIN's state code exists, are the API's answers.
@@ -217,8 +217,8 @@ export type ManufacturerForm = z.input<typeof manufacturerForm>;
 export type ManufacturerValues = z.output<typeof manufacturerForm>;
 
 /**
- * Drug classification (CAT-03): mirrors ScheduleRuleRequest in meno-api and the schedule_rule table (V202612012000).
- * MENO ships no statutory values, so each choice starts at "not confirmed yet" (UNSET). Retention is whole years from 0 to
+ * Drug classification (CAT-03): mirrors ScheduleRuleRequest in marunthagam-api and the schedule_rule table (V202612012000).
+ * Marunthagam ships no statutory values, so each choice starts at "not confirmed yet" (UNSET). Retention is whole years from 0 to
  * 100 (a sanity bound, not a legal figure); the source of the rule is free text up to 300 characters.
  */
 export const TRI_CHOICES = ["UNSET", "YES", "NO"] as const;
@@ -235,7 +235,7 @@ export const scheduleRuleForm = z.object({
 export type ScheduleRuleForm = z.infer<typeof scheduleRuleForm>;
 
 /**
- * Unit master (CAT-17): mirrors NewUnitRequest / UnitUpdateRequest in meno-api UnitController and the unit table
+ * Unit master (CAT-17): mirrors NewUnitRequest / UnitUpdateRequest in marunthagam-api UnitController and the unit table
  * (V202612012100): code 1–10 letters or digits, sent trimmed and upper-case (the API stores it upper-case too); name 1–200,
  * no control characters; allowsDecimal = quantities in this unit may have up to 3 decimals (ml), false = whole numbers
  * (tablet, strip). Whether a code or name is free is the API's answer (CATALOG_UNIT_CODE_TAKEN / CATALOG_UNIT_NAME_TAKEN).
@@ -255,7 +255,7 @@ export type UnitForm = z.input<typeof unitForm>;
 export type UnitValues = z.output<typeof unitForm>;
 
 /**
- * Discontinued items (CAT-28): mirrors ItemDiscontinuationController's DiscontinueRequest in meno-api and
+ * Discontinued items (CAT-28): mirrors ItemDiscontinuationController's DiscontinueRequest in marunthagam-api and
  * DiscontinuationRules (the item table's discontinued_* columns, V202612031100). The date is yyyy-MM-dd and not in the
  * future; the reason is 3–200 characters once trimmed; the replacement is optional. "Today" is the caller's local date
  * (an Indian pharmacy's day); the API has the last word (CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, …_REPLACEMENT_INVALID).
@@ -295,7 +295,7 @@ export const discontinueForm = z.object({
 export type DiscontinueForm = z.infer<typeof discontinueForm>;
 
 /**
- * Item merge (CAT-11): mirrors ItemMergeRequest in meno-api ItemController, with the same messages. The versions are
+ * Item merge (CAT-11): mirrors ItemMergeRequest in marunthagam-api ItemController, with the same messages. The versions are
  * the ones the person saw (optimistic lock). That the two medicines match (manufacturer, dosage form, schedule), are
  * active and not merged before is the API's answer (CATALOG_ITEM_MERGE_*).
  */

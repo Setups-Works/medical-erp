@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { canCancelGrn, grnErrorMessage, grnStatus, isExpiredOn, isGrnNumberSeriesMissing, isGrnStale, qtyOrUndefined, showQty, sumQty } from "@/features/purchase/grnUtils";
 
 const problem = (code: string, status = 400, detail = "Raw server text.") => new ApiError(status, { type: "x", title: "Error", status, detail, code });

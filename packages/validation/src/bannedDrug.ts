@@ -1,6 +1,6 @@
 /**
  * Banned and recalled drugs (/compliance/banned-drugs, CAT-12, CMP-06). Mirrors BannedDrugController.BannedDrugRequest /
- * BannedDrugLiftRequest, BannedDrugRules and the `compliance_banned_drug` table in meno-api, with the same words. The
+ * BannedDrugLiftRequest, BannedDrugRules and the `compliance_banned_drug` table in marunthagam-api, with the same words. The
  * list is kept by the pharmacy from official notices; every rule here is the builder's choice, Prakalya to confirm (R-28).
  * That the medicine exists and the notice is not already on the list are the API's answers.
  */

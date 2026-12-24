@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useKeyText, Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
+import { useKeyText, Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@marunthagam/ui";
 import { AccountTrigger } from "./AccountTrigger";
 import { useLogout, useLogoutAll } from "@/features/auth/queries";
 import { LanguagePicker } from "@/features/language/components/LanguagePicker";

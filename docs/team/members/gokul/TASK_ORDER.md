@@ -1,7 +1,7 @@
 # Gokul — task order
 
 > **Generated** by `npm run task-order` in `project-management/` from the docs. Don't edit by hand: change the plan docs or `docs/team/OWNERSHIP_MATRIX.md`, then re-run it.
-> The Step numbers are the same as in MENO Hub → **My tasks**, where every task has its full description and checklist.
+> The Step numbers are the same as in Marunthagam Hub → **My tasks**, where every task has its full description and checklist.
 
 **How to use it:** work from the lowest open step. Finish a step (merged, checklist ticked, card in Done) before starting the next. If you are blocked, take the next step and say so at stand-up. Tasks shared with someone show who in **With**.
 
@@ -11,11 +11,11 @@
 
 | Step | Task | Type | With |
 |---|---|---|---|
-| 1 | Onboarding day 1–3 (`docs/team/ONBOARDING.md`): GitHub with 2FA, MENO Hub account (change the first password), local setup, first small docs PR through the normal review flow | Groundwork | — |
+| 1 | Onboarding day 1–3 (`docs/team/ONBOARDING.md`): GitHub with 2FA, Marunthagam Hub account (change the first password), local setup, first small docs PR through the normal review flow | Groundwork | — |
 | 2 | Read AGENTS.md, `apps/web/AGENTS.md`, `docs/design/DESIGN_LANGUAGE.md`, `docs/design/NAVIGATION.md`, `docs/architecture/VALIDATION_AND_BUSINESS_RULES.md`, GLOSSARY.md and HOW_A_PHARMACY_WORKS.md | Groundwork | — |
 | 3 | Learn the frontend stack (Next.js App Router static export, TanStack Query, RHF + Zod, shadcn/ui, Tailwind v4, decimal.js); pair sessions with Meyyarivu | Groundwork | — |
-| 4 | Learn the money and tax rules your screens show: CALCULATIONS.md (GST, MRP-inclusive pricing, schemes, rounding) and the GST section of COMPLIANCE.md; run `pnpm --filter @meno/billing-engine test` | Groundwork | — |
-| 5 | MENO Hub → Learn: learning guide and developer guide; write `NOTES.md` in your folder with questions for Nitheesh | Groundwork | — |
+| 4 | Learn the money and tax rules your screens show: CALCULATIONS.md (GST, MRP-inclusive pricing, schemes, rounding) and the GST section of COMPLIANCE.md; run `pnpm --filter @marunthagam/billing-engine test` | Groundwork | — |
+| 5 | Marunthagam Hub → Learn: learning guide and developer guide; write `NOTES.md` in your folder with questions for Nitheesh | Groundwork | — |
 
 ## P1 · Platform core (2)
 

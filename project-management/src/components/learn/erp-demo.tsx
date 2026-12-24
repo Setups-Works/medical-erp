@@ -13,9 +13,9 @@ import { WholesaleStep, type WholesaleResult } from "./erp-demo-wholesale";
 import { InvoiceView, LedgerView, Table, VoucherView } from "./kit";
 
 /*
- * A click-through rehearsal of MENO's first day: add a vendor, a customer and a ledger, stock up with a purchase,
+ * A click-through rehearsal of Marunthagam's first day: add a vendor, a customer and a ledger, stock up with a purchase,
  * bill at the POS, then see stock, vouchers and party ledgers. Everything lives in React state and resets on reload.
- * All names, GSTINs and licence numbers are made up. GST rates and option lists are illustrative: in MENO they come
+ * All names, GSTINs and licence numbers are made up. GST rates and option lists are illustrative: in Marunthagam they come
  * from configuration and the API (AGENTS.md rule 13), never from the screen.
  */
 
@@ -355,7 +355,7 @@ function LedgerStep({ ledgers, onAdd, onRemove, onBack, onNext }: { ledgers: Led
             <p className="mb-1 font-semibold text-ink">Opening balance check</p>
             <p className="font-mono text-ink-2">Dr {fmt(dr)} · Cr {fmt(cr)}</p>
             <p className={cn("mt-1", dr === cr ? "text-success" : "text-ink-3")}>
-              {dr === cr ? "Balanced: books can open." : `Difference ${fmt(dr > cr ? dr - cr : cr - dr)}. MENO won't open the books until Dr = Cr; usually the owner's capital, cash and stock openings close the gap.`}
+              {dr === cr ? "Balanced: books can open." : `Difference ${fmt(dr > cr ? dr - cr : cr - dr)}. Marunthagam won't open the books until Dr = Cr; usually the owner's capital, cash and stock openings close the gap.`}
             </p>
           </div>
         </div>
@@ -526,7 +526,7 @@ function PurchaseStep({
       </div>
       {posted && (
         <SavedNote>
-          Posted <b className="text-ink">PUR/26-27/000001</b> against supplier bill {posted.number}. In <b className="text-ink">one database transaction</b> MENO created {rows.length} batches, inserted {rows.length} stock-in movements, posted the purchase voucher (Purchase + Input GST Dr, {vendor.name} Cr) and wrote the audit entry. A posted purchase is never edited: mistakes are fixed with a purchase return / debit note.
+          Posted <b className="text-ink">PUR/26-27/000001</b> against supplier bill {posted.number}. In <b className="text-ink">one database transaction</b> Marunthagam created {rows.length} batches, inserted {rows.length} stock-in movements, posted the purchase voucher (Purchase + Input GST Dr, {vendor.name} Cr) and wrote the audit entry. A posted purchase is never edited: mistakes are fixed with a purchase return / debit note.
         </SavedNote>
       )}
       {preview && <InvoiceView inv={posted ?? preview} />}
@@ -539,12 +539,12 @@ function PurchaseStep({
 
 const POS_GUIDE: Guide = {
   search: { label: "Item search  F2", what: "Type a name, salt or scan a barcode. Enter adds the first match.", rule: "Only items with saleable stock. Search by salt shows substitutes.", why: "Barcode-first billing: most bills are done without touching the mouse." },
-  batch: { label: "Batch (FEFO)", what: "MENO picks the batch that expires first (First Expiry, First Out). The pharmacist can override.", rule: "Expired batches can't be sold. Qty can't exceed batch stock (negative-stock policy = Block).", why: "Sells old stock before it expires, so less goes to expiry loss." },
+  batch: { label: "Batch (FEFO)", what: "Marunthagam picks the batch that expires first (First Expiry, First Out). The pharmacist can override.", rule: "Expired batches can't be sold. Qty can't exceed batch stock (negative-stock policy = Block).", why: "Sells old stock before it expires, so less goes to expiry loss." },
   qty: { label: "Qty", what: "Packs sold. Loose sale (tablets from a strip) uses the unit conversion.", rule: "Whole number ≥ 1, up to the batch stock.", why: "Every unit sold is an inventory movement against that batch." },
   disc: { label: "Disc %", what: "Line discount on MRP.", rule: "Up to the role's limit (e.g. billing operator 10%); above that needs approval.", why: "Discount limits stop margin leakage at the counter." },
   customer: { label: "Customer  F3", what: "Walk-in by default, or find by phone.", rule: "Credit sale needs a registered customer within the credit limit.", why: "Links the bill to their history, refills and outstanding." },
   doctor: { label: "Doctor / Rx  F4", what: "Doctor name, registration and prescription no.", rule: "Mandatory when the bill has Schedule H / H1 / X items. The bill can't be saved without it.", why: "Legal requirement for prescription drugs; goes into the Schedule H register." },
-  payment: { label: "Payment  F9", what: "Cash, UPI, card or credit. MENO also supports splitting one bill across modes.", rule: "Credit only for a registered customer, within their limit.", why: "Decides which ledger gets the debit: Cash, Card/UPI Clearing or the customer." },
+  payment: { label: "Payment  F9", what: "Cash, UPI, card or credit. Marunthagam also supports splitting one bill across modes.", rule: "Credit only for a registered customer, within their limit.", why: "Decides which ledger gets the debit: Cash, Card/UPI Clearing or the customer." },
   save: { label: "Save & print  F10", what: "Posts the bill and prints it.", rule: "Idempotent: pressing F10 twice never creates two bills. Works offline on the desktop app and syncs later.", why: "Stock, GST and accounts are updated in one transaction, or not at all." },
 };
 
@@ -646,7 +646,7 @@ function PosStep({
       return setError("Schedule H item on the bill: enter the doctor and prescription (F4) before saving.");
     }
     if (pay === "Credit" && who !== "saved") return setError("Credit needs a registered customer (F3).");
-    if (pay === "Credit" && customer && bill && bill.grandTotal > m(customer.creditLimit || "0")) return setError(`Credit limit ₹${fmt(m(customer.creditLimit || "0"))} would be crossed. MENO asks the owner to approve.`);
+    if (pay === "Credit" && customer && bill && bill.grandTotal > m(customer.creditLimit || "0")) return setError(`Credit limit ₹${fmt(m(customer.creditLimit || "0"))} would be crossed. Marunthagam asks the owner to approve.`);
     if (!bill) return;
     onSave({ inv: bill, payment: pay, customer: who === "saved" && customer ? customer : undefined }, cart);
     setCart([]);
@@ -915,7 +915,7 @@ function ResultStep({
     return (
       <div className={cn(box, "space-y-2 text-[13.5px]")}>
         <p className="font-semibold text-ink">Finish the flow first</p>
-        <p className="text-ink-2">Add a vendor, post the purchase and make at least one POS bill. Then this page shows what MENO recorded.</p>
+        <p className="text-ink-2">Add a vendor, post the purchase and make at least one POS bill. Then this page shows what Marunthagam recorded.</p>
         <button onClick={onGoPos} className="inline-flex h-9 items-center gap-1.5 rounded-ctl bg-ink px-3.5 text-[13px] font-medium text-paper">
           <ArrowLeft className="size-4" /> Go to POS
         </button>

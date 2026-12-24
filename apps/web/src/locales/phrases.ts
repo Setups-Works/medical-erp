@@ -261,7 +261,7 @@ Pay online|ஆன்லைனில் செலுத்துக|ऑनला�
 Open payment page|பணம் செலுத்தும் பக்கத்தைத் திற|भुगतान पेज खोलें
 Check payment|கட்டணத்தைச் சரிபார்|भुगतान जाँचें
 Online payment is in test mode: no real money moves.|ஆன்லைன் கட்டணம் சோதனை முறையில் உள்ளது: உண்மையான பணம் நகராது.|ऑनलाइन भुगतान टेस्ट मोड में है: असली पैसा नहीं जाता।
-You paid more than was due. MENO will refund the difference.|செலுத்த வேண்டியதை விட அதிகமாகச் செலுத்தியுள்ளீர்கள். MENO வித்தியாசத்தைத் திருப்பித் தரும்.|आपने देय राशि से अधिक भुगतान किया है। MENO अंतर लौटाएगा।
+You paid more than was due. Marunthagam will refund the difference.|செலுத்த வேண்டியதை விட அதிகமாகச் செலுத்தியுள்ளீர்கள். Marunthagam வித்தியாசத்தைத் திருப்பித் தரும்.|आपने देय राशि से अधिक भुगतान किया है। Marunthagam अंतर लौटाएगा।
 Couldn't reach the payment provider.|கட்டண சேவை வழங்குநரைத் தொடர்பு கொள்ள முடியவில்லை.|भुगतान सेवा से संपर्क नहीं हो सका।
 Integrations|இணைப்புகள்|इंटीग्रेशन
 SMS Integration|SMS இணைப்பு|SMS इंटीग्रेशन
@@ -669,7 +669,7 @@ You don’t have permission to see the books. Ask the business owner if you need
 Search medicine, bill, party…|மருந்து, பில், தரப்பினரைத் தேடு…|दवा, बिल, पार्टी खोजें…
 Search medicine, bill, party...|மருந்து, பில், தரப்பினரைத் தேடு…|दवा, बिल, पार्टी खोजें…
 Retail and wholesale|சில்லறை மற்றும் மொத்த விற்பனை|खुदरा और थोक
-How your business is named across MENO.|MENO முழுவதும் உங்கள் வணிகம் இந்தப் பெயரில் காட்டப்படும்.|MENO में हर जगह आपके व्यवसाय का यही नाम दिखेगा।
+How your business is named across Marunthagam.|Marunthagam முழுவதும் உங்கள் வணிகம் இந்தப் பெயரில் காட்டப்படும்.|Marunthagam में हर जगह आपके व्यवसाय का यही नाम दिखेगा।
 Choose the kind|வகையைத் தேர்ந்தெடுக்கவும்|प्रकार चुनें
 Choose how many|எத்தனை எனத் தேர்ந்தெடுக்கவும்|कितनी, चुनें
 Choose a range|வரம்பைத் தேர்ந்தெடுக்கவும்|सीमा चुनें

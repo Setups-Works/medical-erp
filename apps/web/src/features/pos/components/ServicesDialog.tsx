@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ServiceItemView } from "@meno/api-client";
-import { Badge, Button, Callout, Dialog, DialogContent, Skeleton, formatMoney } from "@meno/ui";
+import type { ServiceItemView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Dialog, DialogContent, Skeleton, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useServiceItems } from "../queries";
 import { ServiceForm } from "./ServiceForm";

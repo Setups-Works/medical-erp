@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type SalesPrintCopy } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Segmented, Skeleton } from "@meno/ui";
+import { isApiError, type SalesPrintCopy } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, PageHeader, Segmented, Skeleton } from "@marunthagam/ui";
 import { formatStamp } from "@/features/purchase/utils";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";

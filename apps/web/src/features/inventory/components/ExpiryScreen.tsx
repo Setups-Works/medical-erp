@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { ExpiryAction, ExpiryBatch, ExpirySummary } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { ExpiryAction, ExpiryBatch, ExpirySummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

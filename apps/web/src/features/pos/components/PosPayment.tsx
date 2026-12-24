@@ -1,8 +1,8 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import type { PosOptions } from "@meno/api-client";
-import { Button, Input, cn, formatMoney } from "@meno/ui";
+import type { PosOptions } from "@marunthagam/api-client";
+import { Button, Input, cn, formatMoney } from "@marunthagam/ui";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 import { VOUCHER, tenderPayments, upiLink, type Tender } from "../payment";
 import { PosPanel } from "./PosPanel";

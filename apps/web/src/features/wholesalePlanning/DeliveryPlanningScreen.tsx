@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Checkbox, formatDate } from "@meno/ui";
-import { deliveryTripForm } from "@meno/validation";
+import { Button, Callout, Card, Checkbox, formatDate } from "@marunthagam/ui";
+import { deliveryTripForm } from "@marunthagam/validation";
 import { RegisterForm } from "@/features/financeRegisters/RegisterForm";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

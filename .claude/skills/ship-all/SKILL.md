@@ -1,6 +1,6 @@
 ---
 name: ship-all
-description: Work through EVERY open MENO page and board card in phase order until the Hub has nothing left to build, shipping each one (ship-page) and merging as checks go green. Use when someone says "finish the software", "complete everything", "keep going until done", "build all pages", or pastes the finisher prompt from Hub → Ship MENO.
+description: Work through EVERY open Marunthagam page and board card in phase order until the Hub has nothing left to build, shipping each one (ship-page) and merging as checks go green. Use when someone says "finish the software", "complete everything", "keep going until done", "build all pages", or pastes the finisher prompt from Hub → Ship Marunthagam.
 ---
 
 # Ship everything

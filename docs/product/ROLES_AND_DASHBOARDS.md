@@ -1,6 +1,6 @@
 # Roles and role-based experiences
 
-MENO does **not** give everyone the same dashboard. Each role lands on its own home, sees only its menu items, and gets widgets for its job. Owner: Prakalya (definitions), Nitheesh (DSH features, permissions), Meyyarivu (sidebar).
+Marunthagam does **not** give everyone the same dashboard. Each role lands on its own home, sees only its menu items, and gets widgets for its job. Owner: Prakalya (definitions), Nitheesh (DSH features, permissions), Meyyarivu (sidebar).
 
 ## How it works (no hard-coding)
 
@@ -14,7 +14,7 @@ MENO does **not** give everyone the same dashboard. Each role lands on its own h
 
 | Code | Role | Lands on | Main screens | Default widgets (DSH-08) | Key permissions (examples) | Never sees |
 |---|---|---|---|---|---|---|
-| SA | Super Admin (MENO platform staff) | `/platform` | Tenant management, subscriptions, platform analytics, support (with tenant consent) | Tenants, active users, plans, revenue, system health | `platform.*` | Tenant business data without time-boxed consent (audited) |
+| SA | Super Admin (Marunthagam platform staff) | `/platform` | Tenant management, subscriptions, platform analytics, support (with tenant consent) | Tenants, active users, plans, revenue, system health | `platform.*` | Tenant business data without time-boxed consent (audited) |
 | OW | Business Owner | `/dashboard` | Business dashboard, profit, branches, finance, approvals, settings | Today's sales, purchases, gross margin, net sales, cash collection, receivables, payables, low stock, near-expiry, branch performance | All tenant permissions | Platform admin |
 | BM | Branch Manager | `/dashboard` (own branches) | Branch dashboard, stock, sales, approvals, staff | Today's sales, invoices, low stock, near-expiry, expired, discount approvals pending | `sales.*`, `inventory.*`, `approvals.approve` (within limits), `users.view` | Other branches, company finance settings |
 | PH | Pharmacist | `/sales/pos` | Prescription workflows, medicine search, billing, registers | Bills today, prescriptions today, restricted-item alerts | `sales.invoice.create`, `compliance.prescription.*`, `catalog.view` | Finance, purchase costs/margins |

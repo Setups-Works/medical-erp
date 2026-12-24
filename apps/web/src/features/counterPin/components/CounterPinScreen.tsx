@@ -4,8 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { useKeyText, Button, Callout, Field, Input, PageHeader, PasswordInput, Skeleton } from "@meno/ui";
-import { counterPinForm, removeCounterPinForm, type CounterPinForm, type RemoveCounterPinForm } from "@meno/validation";
+import { useKeyText, Button, Callout, Field, Input, PageHeader, PasswordInput, Skeleton } from "@marunthagam/ui";
+import { counterPinForm, removeCounterPinForm, type CounterPinForm, type RemoveCounterPinForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useMyCounterPin, useRemoveCounterPin, useSetCounterPin } from "../queries";
 

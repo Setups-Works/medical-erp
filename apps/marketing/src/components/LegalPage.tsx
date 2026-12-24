@@ -30,7 +30,7 @@ export function LegalPage({
           {draft ? (
             <div className="legal__draft fade-up" style={{ marginTop: 24 }} role="note">
               <b>Draft — pending legal review.</b> This text is a working draft and is not yet in force. It will be finalised
-              before MENO&apos;s public launch.
+              before Marunthagam&apos;s public launch.
             </div>
           ) : null}
           {sections.map((s) => (

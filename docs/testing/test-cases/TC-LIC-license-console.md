@@ -4,7 +4,7 @@ Features: LIC-02, LIC-08, LIC-11. Page: `/platform/licenses`. Format follows [TE
 
 ## User story
 
-As MENO staff, I want to issue a license key to a buyer, manage it through its life and invoice it with GST, so that a business gets exactly the plan it paid for and every change can be traced.
+As Marunthagam staff, I want to issue a license key to a buyer, manage it through its life and invoice it with GST, so that a business gets exactly the plan it paid for and every change can be traced.
 
 ## Acceptance criteria
 
@@ -12,7 +12,7 @@ As MENO staff, I want to issue a license key to a buyer, manage it through its l
 2. Staff list and filter licenses by search, status, plan and expiry, and see each one's history and activations.
 3. Staff extend, change plan, suspend, resume, revoke, re-issue the key or transfer. Each needs a reason, is kept in the history, and an activated business's plan follows. A revoked license cannot change.
 4. A stale screen cannot overwrite a newer change.
-5. Invoices use MENO's billing details, service code and rate as staff entered them. With none entered, nothing is invoiced. The same state is charged CGST and SGST, another state IGST.
+5. Invoices use Marunthagam's billing details, service code and rate as staff entered them. With none entered, nothing is invoiced. The same state is charged CGST and SGST, another state IGST.
 6. A raised invoice never changes; a full credit note reverses it, once.
 7. Only staff holding the permission can see or act; a business's sign-in never reaches these screens.
 8. Every refused value is named beside its field. The page works by keyboard, at 375 px and 1280 px, in light and dark.

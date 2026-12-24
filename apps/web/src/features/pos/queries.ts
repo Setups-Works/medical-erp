@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HeldBillHoldRequest, PosBillRequest, PosConvertRequest, PosItem, ServiceItemRequest } from "@meno/api-client";
+import type { HeldBillHoldRequest, PosBillRequest, PosConvertRequest, PosItem, ServiceItemRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { syncNow } from "@/features/offline/sync";
 import { keys } from "@/lib/query/keys";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ImportJobView, ImportRowView, ImportTypeView } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, Pagination, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, type TableColumn } from "@meno/ui";
+import type { ImportJobView, ImportRowView, ImportTypeView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, Pagination, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useImportRows } from "../queries";
 import { ROW_PAGE_SIZE, defaultRowTab, valuePairs, type RowStatus } from "../utils";

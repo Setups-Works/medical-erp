@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, formatDate } from "@meno/ui";
+import { EmptyState, formatDate } from "@marunthagam/ui";
 import { useOwnLicences } from "@/features/licenceRegister/queries";
 import { DashCard } from "../DashCard";
 import { MeterRow } from "../MeterRow";

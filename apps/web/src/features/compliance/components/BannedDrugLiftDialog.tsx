@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type BannedDrug, type BannedDrugOptions } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Textarea } from "@meno/ui";
-import { bannedDrugLiftForm, type BannedDrugLiftForm, type BannedDrugLiftValues } from "@meno/validation";
+import { isApiError, type BannedDrug, type BannedDrugOptions } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Textarea } from "@marunthagam/ui";
+import { bannedDrugLiftForm, type BannedDrugLiftForm, type BannedDrugLiftValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { BANNED_VERSION_CONFLICT_TEXT, todayIso } from "../bannedDrugs";
 import { useLiftBannedDrug } from "../queries";

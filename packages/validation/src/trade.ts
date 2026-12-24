@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- online ordering (MKT-03): mirrors the trade module in meno-api
+// ---------------------------------------------------------------- online ordering (MKT-03): mirrors the trade module in marunthagam-api
 
 export const TRADE_QTY_PATTERN = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
 export const TRADE_QTY_MESSAGE = "Enter a quantity above 0 and below 100000, with up to 3 decimals.";

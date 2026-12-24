@@ -19,6 +19,6 @@ Owner: Jeeva (on call) · Decision maker: Nitheesh · Related: [THREAT_MODEL.md]
 5. **Notify** ⚠ confirm exact windows with the lawyer before the pilot:
    - CERT-In: within the window in the current CERT-In directions (2022 directions: 6 hours of noticing) for reportable incident types.
    - Affected tenants (data fiduciaries): as fast as possible with facts known, then updates.
-   - Data Protection Board / data principals: per DPDP Act and Rules timelines (tenant is the fiduciary; MENO supports them as processor).
+   - Data Protection Board / data principals: per DPDP Act and Rules timelines (tenant is the fiduciary; Marunthagam supports them as processor).
 6. **Eradicate and recover**: patch, redeploy from a clean build, restore if needed (restore-database.md), verify record chains.
 7. **Post-mortem** within 5 business days: timeline, root cause, what detected it, fixes with owners as Hub tasks.

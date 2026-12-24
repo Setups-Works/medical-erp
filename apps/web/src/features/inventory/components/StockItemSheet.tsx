@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { StockBatch, StockLine, StockMovement } from "@meno/api-client";
-import { Badge, Button, Callout, Pagination, Sheet, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney } from "@meno/ui";
+import type { StockBatch, StockLine, StockMovement } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Pagination, Sheet, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, cn, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { formatDateTime } from "@/features/reports/utils";
 import { MOVEMENT_PAGE_SIZE, useStockBatches, useStockMovements } from "../queries";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Callout, Card, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useRiderSharing, useSharePosition, useStopSharing } from "../trackingQueries";
 import { usePositionSharing } from "../usePositionSharing";

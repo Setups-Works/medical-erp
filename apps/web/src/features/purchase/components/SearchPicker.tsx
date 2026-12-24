@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Field, Input, Skeleton, cn } from "@meno/ui";
+import { Field, Input, Skeleton, cn } from "@marunthagam/ui";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 
 export type Hit = { id: string; title: string; code?: string; detail?: string; /** Why it can't be added (shown under it, dimmed). Picking it still calls onPick so the screen can explain. */ blocked?: string };

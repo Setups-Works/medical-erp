@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 import type { ShortcutSpec } from "@/config/shortcuts";
 
 /** Registry ids the app shell answers today (useGlobalShortcuts). The rest of the document arrives with its screens. */

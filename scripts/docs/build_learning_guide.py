@@ -1,10 +1,10 @@
-"""Builds docs/guide/meno-learning-guide.html: a complete, simple-English learning guide to pharmacy billing and MENO.
+"""Builds docs/guide/marunthagam-learning-guide.html: a complete, simple-English learning guide to pharmacy billing and Marunthagam.
 Run: python3 scripts/docs/build_learning_guide.py   (re-run after changing FEATURES.md, PAGES.md or GLOSSARY.md)
 
 Chapters are written here in plain English; the glossary, the full feature list and the full page list are read from
 docs/ so the guide never goes stale. Worked numbers match contracts/test-vectors (proved by packages/billing-engine).
 The output is one self-contained file (no build step); it opens from disk, is published as a page, and a copy is
-written to project-management/public/guide/ so MENO Hub serves it at Learn → Learning guide.
+written to project-management/public/guide/ so Marunthagam Hub serves it at Learn → Learning guide.
 """
 import html
 import json
@@ -12,7 +12,7 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "docs/guide/meno-learning-guide.html"
+OUT = ROOT / "docs/guide/marunthagam-learning-guide.html"
 
 
 def clean(s: str) -> str:
@@ -69,20 +69,20 @@ EXTRA = [
     ("Pharmacy / chemist / medical store", "A shop that sells medicines to patients. Needs a retail drug licence and a registered pharmacist.", "Business"),
     ("Distributor / wholesaler", "A business that buys medicines from companies and sells them to pharmacies, usually on credit.", "Business"),
     ("C&F agent / stockist", "Carrying and Forwarding agent: holds a company's stock in a region and supplies distributors.", "Business"),
-    ("Retailer", "In MENO's wholesale edition, a pharmacy that buys from you.", "Business"),
-    ("Edition (Retail / Wholesale)", "The set of MENO features a company uses: Retail for counter billing, Wholesale for selling to shops. A business can have both.", "MENO"),
-    ("Counter / POS", "The billing desk and the fast billing screen (Point of Sale).", "MENO"),
+    ("Retailer", "In Marunthagam's wholesale edition, a pharmacy that buys from you.", "Business"),
+    ("Edition (Retail / Wholesale)", "The set of Marunthagam features a company uses: Retail for counter billing, Wholesale for selling to shops. A business can have both.", "Marunthagam"),
+    ("Counter / POS", "The billing desk and the fast billing screen (Point of Sale).", "Marunthagam"),
     ("Strip / pack", "How medicines are packed and sold, e.g. a strip of 15 tablets. The pack is the normal selling unit.", "Stock"),
-    ("Base unit", "The smallest unit MENO keeps stock in (tablet, ml, piece). Packs are shown on top of it.", "Stock"),
+    ("Base unit", "The smallest unit Marunthagam keeps stock in (tablet, ml, piece). Packs are shown on top of it.", "Stock"),
     ("Rack / shelf location", "Where a medicine sits in the shop, so staff find it fast.", "Stock"),
     ("Godown / warehouse", "A store room or building that holds stock separately from the shop counter.", "Stock"),
     ("Short book", "A list of items customers asked for that were out of stock; used to reorder.", "Stock"),
     ("Reorder level / reorder point", "When stock falls to this number, it is time to order more.", "Stock"),
     ("Dead stock / slow-moving", "Items that have not sold for a long time. They tie up money and may expire.", "Stock"),
-    ("Physical stock count / cycle count", "Counting what is really on the shelf and comparing it with MENO's stock.", "Stock"),
+    ("Physical stock count / cycle count", "Counting what is really on the shelf and comparing it with Marunthagam's stock.", "Stock"),
     ("Dump stock", "Damaged or expired stock kept apart so it is never sold by mistake.", "Stock"),
-    ("Recall", "A company or regulator asks to withdraw a batch. MENO blocks the batch and shows who bought it.", "Stock"),
-    ("Discontinued item", "A medicine you no longer buy or sell. MENO blocks new purchases and sales.", "Stock"),
+    ("Recall", "A company or regulator asks to withdraw a batch. Marunthagam blocks the batch and shows who bought it.", "Stock"),
+    ("Discontinued item", "A medicine you no longer buy or sell. Marunthagam blocks new purchases and sales.", "Stock"),
     ("Substitute / generic", "Another medicine with the same salt and strength. The pharmacist decides if it can be given.", "Stock"),
     ("Cold chain", "Medicines that must stay between 2 and 8 °C, like insulin and vaccines.", "Stock"),
     ("Scheme", "A supplier offer, like '10 + 1 free' or 5 % off on 50 strips.", "Price"),
@@ -91,7 +91,7 @@ EXTRA = [
     ("Margin", "Profit as a share of the selling price: (sale − cost) ÷ sale.", "Price"),
     ("Mark-up", "Profit as a share of the cost: (sale − cost) ÷ cost.", "Price"),
     ("Round off", "The small amount added or removed so the bill ends in whole rupees.", "Price"),
-    ("Bill discount", "A discount on the whole bill. MENO shares it across the lines so GST stays right.", "Price"),
+    ("Bill discount", "A discount on the whole bill. Marunthagam shares it across the lines so GST stays right.", "Price"),
     ("Ceiling price (NPPA / DPCO)", "The government's maximum price for some essential medicines. Price can never be above it plus GST.", "Law"),
     ("NPPA", "National Pharmaceutical Pricing Authority: sets ceiling prices under DPCO 2013.", "Law"),
     ("Banned FDC", "A fixed-dose combination medicine banned by the government. It must never be sold.", "Law"),
@@ -124,19 +124,19 @@ EXTRA = [
     ("Balance sheet", "What the business owns and owes on a date.", "Accounts"),
     ("Bank reconciliation", "Matching your bank book with the bank statement.", "Accounts"),
     ("PDC", "Post-dated cheque: a cheque with a future date.", "Accounts"),
-    ("Cheque bounce", "A cheque the bank refused. MENO reverses the receipt and re-opens the bill.", "Accounts"),
-    ("Opening balance", "What was owed or held on the day you start using MENO.", "Accounts"),
+    ("Cheque bounce", "A cheque the bank refused. Marunthagam reverses the receipt and re-opens the bill.", "Accounts"),
+    ("Opening balance", "What was owed or held on the day you start using Marunthagam.", "Accounts"),
     ("Period lock", "Closing a month so nobody can post or back-date into it.", "Accounts"),
-    ("Draft", "A document still being prepared. It changes nothing until posted.", "MENO"),
-    ("Tamper-evident record", "Each posted bill is linked by a fingerprint (hash) to the one before, so any later change shows up.", "MENO"),
-    ("Offline billing", "The desktop app keeps billing without internet and sends bills to the server later (sync).", "MENO"),
-    ("Sync", "Sending offline bills to the server and getting new masters back.", "MENO"),
-    ("Test vector", "A worked example with the exact right answer. MENO's maths must match all of them.", "MENO"),
-    ("Effective date", "The date a setting or rate starts. Old bills keep the old rate; new ones use the new rate.", "MENO"),
-    ("Role / permission", "A role is a bundle of permissions. MENO checks the permission, never the role name.", "MENO"),
-    ("Maker-checker", "A sensitive change needs a second person to approve it.", "MENO"),
-    ("Audit log", "The record of who changed what and when.", "MENO"),
-    ("Tenant isolation", "One business can never see another business's data.", "MENO"),
+    ("Draft", "A document still being prepared. It changes nothing until posted.", "Marunthagam"),
+    ("Tamper-evident record", "Each posted bill is linked by a fingerprint (hash) to the one before, so any later change shows up.", "Marunthagam"),
+    ("Offline billing", "The desktop app keeps billing without internet and sends bills to the server later (sync).", "Marunthagam"),
+    ("Sync", "Sending offline bills to the server and getting new masters back.", "Marunthagam"),
+    ("Test vector", "A worked example with the exact right answer. Marunthagam's maths must match all of them.", "Marunthagam"),
+    ("Effective date", "The date a setting or rate starts. Old bills keep the old rate; new ones use the new rate.", "Marunthagam"),
+    ("Role / permission", "A role is a bundle of permissions. Marunthagam checks the permission, never the role name.", "Marunthagam"),
+    ("Maker-checker", "A sensitive change needs a second person to approve it.", "Marunthagam"),
+    ("Audit log", "The record of who changed what and when.", "Marunthagam"),
+    ("Tenant isolation", "One business can never see another business's data.", "Marunthagam"),
     ("DPDP Act", "India's personal data law (2023). Patient data needs consent and protection.", "Law"),
     ("CERT-In", "India's cyber-security agency. Incidents must be reported within 6 hours.", "Law"),
     ("DLT", "Registration for business SMS in India: sender ID and templates must be registered.", "Law"),
@@ -151,7 +151,7 @@ DATA = json.dumps({"features": features, "pages": pages, "glossary": glossary}, 
 
 # ---------- page ----------
 CSS = r"""
-<title>MENO Learning Guide</title>
+<title>Marunthagam Learning Guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta charset="utf-8">
@@ -264,25 +264,25 @@ def quiz(items):
 CH = []
 
 CH.append(("start", "Start here", f"""
-<p class="lead">This guide teaches pharmacy billing and the MENO software from zero. No pharmacy or accounting knowledge is needed. Every chapter uses simple words and real numbers.</p>
+<p class="lead">This guide teaches pharmacy billing and the Marunthagam software from zero. No pharmacy or accounting knowledge is needed. Every chapter uses simple words and real numbers.</p>
 <h3>How to use this guide</h3>
 <ol class="steps">
 <li><div><b>Read chapters 1–3 first.</b> They explain the business and the ten ideas everything else is built on.</div></li>
 <li><div><b>Then follow the daily work</b>: setting up, buying, selling, returns, money, accounts, GST.</div></li>
-<li><div><b>Try the calculators.</b> Change the numbers and watch the bill change. They use the same rules as MENO.</div></li>
+<li><div><b>Try the calculators.</b> Change the numbers and watch the bill change. They use the same rules as Marunthagam.</div></li>
 <li><div><b>Look words up</b> in the Glossary ({len(glossary)} terms) whenever something is new.</div></li>
 <li><div><b>Browse the full lists</b> of all {len(features)} features and {len(pages)} screens, and test yourself with the quiz.</div></li>
 </ol>
 <h3>A 7-day learning plan</h3>
 {table(["Day","Read","Practise"],[
-["1","Chapters 1–3: the business, ten key ideas, the MENO tour","Learn 20 glossary words"],
-["2","Chapters 4–5: setting up and masters","MENO Hub → Learn → Day 21 demo: add a vendor and a customer"],
+["1","Chapters 1–3: the business, ten key ideas, the Marunthagam tour","Learn 20 glossary words"],
+["2","Chapters 4–5: setting up and masters","Marunthagam Hub → Learn → Day 21 demo: add a vendor and a customer"],
 ["3","Chapter 6: buying stock","Purchase calculator: try free goods"],
 ["4","Chapters 7–8: counter billing and restricted medicines","Counter calculator and loose-sale calculator"],
 ["5","Chapters 9–10: wholesale, returns, expiry","Demo: wholesale invoice with returns"],
 ["6","Chapters 11–13: money, accounts, GST","Interest calculator; read a voucher"],
 ["7","Chapters 14–15, then the feature and page lists","Quiz: aim for 15 out of 15"]])}
-<div class="note">Numbers in this guide match MENO's test cases (<code>contracts/test-vectors</code>), and MENO's billing engine passes all of them. Rules marked "to confirm" are researched but still waiting for a chartered accountant, pharmacist or lawyer to sign off.</div>
+<div class="note">Numbers in this guide match Marunthagam's test cases (<code>contracts/test-vectors</code>), and Marunthagam's billing engine passes all of them. Rules marked "to confirm" are researched but still waiting for a chartered accountant, pharmacist or lawyer to sign off.</div>
 """))
 
 CH.append(("business", "The pharmacy business", f"""
@@ -300,17 +300,17 @@ CH.append(("business", "The pharmacy business", f"""
 <div class="card"><b>Legal records</b>Prescriptions and registers for restricted medicines.</div>
 <div class="card"><b>Money owed</b>Who owes whom, how much, since when.</div>
 </div>
-<h3>Two editions of MENO</h3>
+<h3>Two editions of Marunthagam</h3>
 <p><b>Retail</b> is for the pharmacy counter: fast billing, offline desktop app, prescriptions. <b>Wholesale</b> is for distributors: orders, credit, schemes, dispatch, e-invoice. Masters, stock, GST, accounts and reports are shared.</p>
 """))
 
 CH.append(("ideas", "Ten key ideas", """
-<p class="lead">Learn these ten and the rest of MENO makes sense.</p>
+<p class="lead">Learn these ten and the rest of Marunthagam makes sense.</p>
 <ol class="steps">
-<li><div><b>MRP already includes GST.</b> At the counter MENO works backwards: price ÷ (1 + GST%) = taxable value; the rest is GST.</div></li>
+<li><div><b>MRP already includes GST.</b> At the counter Marunthagam works backwards: price ÷ (1 + GST%) = taxable value; the rest is GST.</div></li>
 <li><div><b>PTR does not include GST.</b> Wholesale bills add GST on top of the PTR.</div></li>
 <li><div><b>Every medicine is sold by batch.</b> A batch has a number, an expiry month and its own MRP and cost.</div></li>
-<li><div><b>First expiry, first out (FEFO).</b> MENO picks the batch that expires first. Expired batches can never be sold.</div></li>
+<li><div><b>First expiry, first out (FEFO).</b> Marunthagam picks the batch that expires first. Expired batches can never be sold.</div></li>
 <li><div><b>The GST rate comes from the HSN code and the date.</b> Nobody types the rate on a bill. Most medicines are 5 % from 22 Sept 2025, some are Nil, some 18 %.</div></li>
 <li><div><b>Same state → CGST + SGST. Different state → IGST.</b> The total tax is the same; it is split differently.</div></li>
 <li><div><b>Restricted medicines need a prescription.</b> Schedule H, H1, X and narcotics. H1 sales are written into a legal register.</div></li>
@@ -320,8 +320,8 @@ CH.append(("ideas", "Ten key ideas", """
 </ol>
 """))
 
-CH.append(("tour", "A tour of MENO", f"""
-<p class="lead">Who uses MENO, what they see, and how the menu is arranged.</p>
+CH.append(("tour", "A tour of Marunthagam", f"""
+<p class="lead">Who uses Marunthagam, what they see, and how the menu is arranged.</p>
 {table(["Role","Opens on","Does all day"],[
 ["Business owner","Dashboard","Sales, profit, approvals, settings"],
 ["Branch manager","Dashboard (own branches)","Stock, staff, approvals"],
@@ -332,7 +332,7 @@ CH.append(("tour", "A tour of MENO", f"""
 ["Wholesale manager","Wholesale dashboard","Orders, schemes, credit, dispatch"],
 ["Sales representative","Salesman orders","Visits, orders, collections"],
 ["Auditor","Reports","Read-only checks"]])}
-<p>MENO checks <b>permissions</b> (like "post a sales invoice"), not role names. An owner can give any permission to any role.</p>
+<p>Marunthagam checks <b>permissions</b> (like "post a sales invoice"), not role names. An owner can give any permission to any role.</p>
 <h3>Menu groups</h3>
 {flow("Dashboard","Sales","Purchase","Inventory","Wholesale","Masters","Finance","GST","Compliance","CRM","Reports","Admin")}
 <h3>Keyboard at the counter</h3>
@@ -347,7 +347,7 @@ CH.append(("tour", "A tour of MENO", f"""
 """))
 
 CH.append(("setup", "Setting up a shop", f"""
-<p class="lead">Done once, in about 30 minutes for a small shop. MENO saves every step, so you can stop and come back.</p>
+<p class="lead">Done once, in about 30 minutes for a small shop. Marunthagam saves every step, so you can stop and come back.</p>
 <ol class="steps">
 <li><div><b>Sign up and verify</b> your mobile (OTP) and email.</div></li>
 <li><div><b>Business profile</b>: retail, wholesale or both; how many branches; which software you use today.</div></li>
@@ -356,9 +356,9 @@ CH.append(("setup", "Setting up a shop", f"""
 <li><div><b>Branches and counters</b>, then <b>books</b>: financial year (April–March), bank accounts, opening balances. Debits must equal credits.</div></li>
 <li><div><b>Billing preferences</b>: bill number pattern, rounding, discount limits, invoice look with a live preview.</div></li>
 <li><div><b>Team</b>: invite staff with roles.</div></li>
-<li><div><b>Data</b>: start fresh, import Excel, or move data from Marg, Tally, Busy or Vyapar. MENO shows errors first and imports only after you approve.</div></li>
+<li><div><b>Data</b>: start fresh, import Excel, or move data from Marg, Tally, Busy or Vyapar. Marunthagam shows errors first and imports only after you approve.</div></li>
 <li><div><b>Devices</b>: install the desktop app, test the printer and scanner.</div></li>
-<li><div><b>Practice</b> on a sample company, then <b>go live</b>. MENO checks everything is ready first.</div></li>
+<li><div><b>Practice</b> on a sample company, then <b>go live</b>. Marunthagam checks everything is ready first.</div></li>
 </ol>
 """))
 
@@ -371,13 +371,13 @@ CH.append(("masters", "Masters: the lists everything uses", f"""
 ["Doctor","Name, registration no. and state council","Prescriptions and H1 register"],
 ["Ledger","Name and group (asset, liability, income, expense)","Where money is recorded"]])}
 <div class="note">Batch, expiry and MRP are <b>not</b> on the medicine master. They come with each purchase, because each batch can differ.</div>
-<p>Try it: MENO Hub → Learn → Day 21 has a click-through demo of these forms with every field explained.</p>
+<p>Try it: Marunthagam Hub → Learn → Day 21 has a click-through demo of these forms with every field explained.</p>
 """))
 
 CH.append(("purchase", "Buying stock", f"""
 <p class="lead">A supplier sends a bill. You enter it (or import it). Stock goes up by batch, and you now owe the supplier.</p>
-{flow("Supplier bill arrives","Enter or import","MENO checks","Totals match the paper bill","Post","Stock in + supplier owed + input GST")}
-<h3>What MENO checks</h3>
+{flow("Supplier bill arrives","Enter or import","Marunthagam checks","Totals match the paper bill","Post","Stock in + supplier owed + input GST")}
+<h3>What Marunthagam checks</h3>
 <ul><li>The same supplier bill number cannot be entered twice.</li><li>Expired batches are blocked; near-expiry ones warn.</li><li>Rates or MRP different from last time are highlighted.</li><li>Your total must match the supplier's printed total within ₹1.</li></ul>
 <h3>Worked example: free goods</h3>
 {slip("Purchase line (PTR excludes GST)",[("Paracip 650, 10 strips × ₹24.00","240.00"),("Free","1 strip"),("Taxable value","240.00"),("GST 5 % (CGST 6.00 + SGST 6.00)","12.00")],("Line total","₹252.00"))}
@@ -399,7 +399,7 @@ CH.append(("purchase", "Buying stock", f"""
 
 CH.append(("pos", "Selling at the counter", f"""
 <p class="lead">The busiest screen. Scan, check, take payment, print. It must be fast and must never break a rule.</p>
-{flow("Scan or search (F2)","MENO picks first-expiry batch","Checks","Payment (F9)","Save and print (F10)")}
+{flow("Scan or search (F2)","Marunthagam picks first-expiry batch","Checks","Payment (F9)","Save and print (F10)")}
 <h3>Checks on every line</h3>
 <ul><li>Expired or banned medicine → blocked.</li><li>Schedule H / H1 / X → doctor and prescription before saving (F4).</li><li>Allergy listed for this patient → warning the pharmacist must acknowledge.</li><li>Discount above your limit → manager PIN.</li><li>Price above MRP → never allowed.</li></ul>
 <h3>Worked example: MRP already includes GST</h3>
@@ -422,14 +422,14 @@ CH.append(("pos", "Selling at the counter", f"""
 <label>GST %<select id="l-gst"><option>0</option><option selected>5</option><option>18</option></select></label>
 </div><div class="slip" id="l-out"></div></div>
 <h3>Payment</h3>
-<p>Cash, UPI, card, credit, or a mix. MENO shows change for cash. Credit is only for a saved customer within their limit. Pressing F10 twice still makes one bill.</p>
+<p>Cash, UPI, card, credit, or a mix. Marunthagam shows change for cash. Credit is only for a saved customer within their limit. Pressing F10 twice still makes one bill.</p>
 <h3>No internet?</h3>
 <p>The desktop app keeps billing with the same maths and sends the bills later. Each offline bill is signed by the counter PC so it cannot be faked.</p>
 """))
 
 CH.append(("restricted", "Restricted medicines and registers", f"""
 <p class="lead">Some medicines can only be sold on a doctor's prescription. The law also asks for records.</p>
-{table(["Group","Rule","What MENO does"],[
+{table(["Group","Rule","What Marunthagam does"],[
 ["OTC","No prescription needed","Normal billing"],
 ["Schedule H","Prescription required","Blocks saving until doctor and prescription are entered"],
 ["Schedule H1","Prescription + separate register: prescriber name and address, patient name, medicine, quantity; kept 3 years","Writes the register automatically from the bill"],
@@ -451,7 +451,7 @@ CH.append(("wholesale", "Selling to pharmacies (wholesale)", f"""
 """))
 
 CH.append(("returns", "Returns, expiry and claims", f"""
-{table(["Situation","What happens in MENO"],[
+{table(["Situation","What happens in Marunthagam"],[
 ["A patient returns a strip","Sales return against the original bill: same batch, same price and GST. Stock goes back only if it passes inspection. Refund or credit note."],
 ["Stock is near expiry","Shown at 30 / 60 / 90 days. Return to supplier, discount it, or move it to a branch where it sells."],
 ["Stock expired or broken","Kept apart. Returned to the supplier as a claim; the supplier's credit note settles it. Or destroyed with a record."],
@@ -463,10 +463,10 @@ CH.append(("returns", "Returns, expiry and claims", f"""
 CH.append(("money", "Money: who owes whom", f"""
 <p class="lead">Every supplier and customer has an account (a ledger). Bills add to it; payments take from it.</p>
 <h3>Matching a payment to bills</h3>
-<p>MENO pays the oldest bills first unless you choose. Extra money stays "on account".</p>
+<p>Marunthagam pays the oldest bills first unless you choose. Extra money stays "on account".</p>
 {slip("Customer pays ₹650",[("Bill A (oldest)","500.00 paid"),("Bill B","150.00 of 300.00 paid")],("Left on account","₹0.00"))}
 <h3>Credit control</h3>
-<p>Before a credit sale MENO adds: what they owe now + unposted orders + this bill. If that is above the limit, the owner must approve.</p>
+<p>Before a credit sale Marunthagam adds: what they owe now + unposted orders + this bill. If that is above the limit, the owner must approve.</p>
 <h3>Interest on late payment</h3>
 <p>Simple interest = amount × rate % × days ÷ 365. GST also applies to interest you charge for late payment.</p>
 <div class="calc" id="calc-int"><h4>Interest calculator</h4>
@@ -477,7 +477,7 @@ CH.append(("money", "Money: who owes whom", f"""
 <label>Days in year<select id="i-basis"><option>365</option><option>360</option></select></label>
 </div><div class="slip" id="i-out"></div></div>
 <h3>Tax deducted from payments (TDS)</h3>
-<p>Big buyers (turnover above ₹10 crore) keep back 0.1 % when their purchases from one seller cross ₹50 lakh in a year. MENO reads these numbers from settings, because the law changes (the new Income Tax Act applies from 1 April 2026).</p>
+<p>Big buyers (turnover above ₹10 crore) keep back 0.1 % when their purchases from one seller cross ₹50 lakh in a year. Marunthagam reads these numbers from settings, because the law changes (the new Income Tax Act applies from 1 April 2026).</p>
 <h3>Paying small suppliers on time</h3>
 <p>Micro and small (MSME) suppliers must be paid within 15 days, or up to 45 days with a written agreement. Otherwise the expense is only allowed for income tax when it is paid.</p>
 """))
@@ -496,12 +496,12 @@ CH.append(("accounts", "Accounts happen by themselves", f"""
 """))
 
 CH.append(("gst", "GST month end and year end", f"""
-{table(["When","What","In MENO"],[
+{table(["When","What","In Marunthagam"],[
 ["Every day","Count cash, close the counter, owner gets a summary","Counter closing, daily digest"],
 ["Every night","Stock checked against movements, record chains verified, backup","Automatic"],
 ["Every month","GSTR-1 (sales) and GSTR-3B (tax summary) prepared and exported; purchases matched with GSTR-2B and accepted / rejected in IMS; expiry returns sent; month locked","GST screens, period lock"],
 ["Every year","Year closing; GSTR-9 if turnover is above ₹2 crore; keep records 72 months after the yearly return's due date","Year closing, retention policy"]])}
-<div class="note">MENO prepares, checks and exports GST data. You or your accountant file it on the GST portal.</div>
+<div class="note">Marunthagam prepares, checks and exports GST data. You or your accountant file it on the GST portal.</div>
 """))
 
 CH.append(("stock", "Stock control", f"""
@@ -537,39 +537,39 @@ CH.append(("glossary", "Glossary", """
 """))
 
 CH.append(("features", "Every feature", """
-<p class="lead">The full list from MENO's plan. Search by word or ID, filter by area, phase or pilot wave.</p>
+<p class="lead">The full list from Marunthagam's plan. Search by word or ID, filter by area, phase or pilot wave.</p>
 <div class="search"><input id="f-q" type="search" placeholder="Search features, e.g. expiry, GST, POS-06" aria-label="Search features"><select id="f-sec" aria-label="Area"><option value="">All areas</option></select><select id="f-ph" aria-label="Phase"><option value="">All phases</option></select><select id="f-pilot" aria-label="Pilot"><option value="">Any wave</option><option value="A">Pilot A (one retail shop)</option><option value="B">Pilot B (wholesale, finance)</option><option value="-">After pilot</option></select></div>
 <div class="count" id="f-count"></div>
 <div class="tbl"><table><thead><tr><th>ID</th><th>Feature</th><th>For</th><th>Phase</th><th>Priority</th></tr></thead><tbody id="f-body"></tbody></table></div>
 """))
 
 CH.append(("pages", "Every screen", """
-<p class="lead">All screens MENO will have, with their address and what they do.</p>
+<p class="lead">All screens Marunthagam will have, with their address and what they do.</p>
 <div class="search"><input id="s-q" type="search" placeholder="Search screens, e.g. expiry, ledger, /sales" aria-label="Search screens"><select id="s-sec" aria-label="Section"><option value="">All sections</option></select></div>
 <div class="count" id="s-count"></div>
 <div class="tbl"><table><thead><tr><th>Screen</th><th>Address</th><th>What it does</th><th>Phase</th></tr></thead><tbody id="s-body"></tbody></table></div>
 """))
 
 CH.append(("quiz", "Test yourself", quiz([
-    ("Does MRP include GST?", "Yes. At the counter MENO divides by (1 + GST %) to find the taxable value."),
+    ("Does MRP include GST?", "Yes. At the counter Marunthagam divides by (1 + GST %) to find the taxable value."),
     ("Does PTR include GST?", "No. GST is added on top of PTR on a wholesale bill."),
     ("A customer in the same state buys medicine with 5 % GST. Which taxes?", "CGST 2.5 % + SGST 2.5 %. For another state it would be IGST 5 %."),
-    ("Which batch does MENO sell first?", "The one that expires first (FEFO)."),
-    ("Can you sell a batch that expired yesterday?", "No. MENO blocks it."),
+    ("Which batch does Marunthagam sell first?", "The one that expires first (FEFO)."),
+    ("Can you sell a batch that expired yesterday?", "No. Marunthagam blocks it."),
     ("What does Schedule H1 need at the counter?", "A prescription, and a register entry with prescriber, patient, medicine and quantity, kept 3 years."),
     ("You entered a bill with a mistake and saved it. Can you edit it?", "No. Make a credit note, debit note or reversal. Saved bills never change."),
     ("10 strips + 1 free. How much does stock go up?", "11 strips."),
     ("What is landed cost?", "What one unit really cost after discounts, free goods and freight."),
     ("A strip of 15 tablets has MRP ₹33.60. Price of one tablet?", "₹2.24."),
     ("Customer pays ₹650; bills of ₹500 and ₹300 are open. What happens?", "₹500 clears the older bill, ₹150 goes to the second; ₹150 is still due on it."),
-    ("Who files GST returns?", "You or your accountant on the GST portal. MENO prepares and exports the data."),
+    ("Who files GST returns?", "You or your accountant on the GST portal. Marunthagam prepares and exports the data."),
     ("When is e-invoice needed?", "When yearly turnover is above ₹5 crore."),
     ("What is a credit note?", "A document that reduces what a party owes, for example after a return."),
     ("Why are tax rates settings, not code?", "Because laws change. A dated setting changes new bills without touching old ones or the software."),
 ])))
 
 CH.append(("next", "Where to go next", """
-<p>All of these are in the MENO repository.</p>
+<p>All of these are in the Marunthagam repository.</p>
 <div class="tbl"><table><tbody>
 <tr><td>How a pharmacy works (detailed)</td><td><code>docs/product/HOW_A_PHARMACY_WORKS.md</code></td></tr>
 <tr><td>All features / all screens</td><td><code>docs/product/FEATURES.md</code> · <code>docs/product/PAGES.md</code></td></tr>
@@ -578,7 +578,7 @@ CH.append(("next", "Where to go next", """
 <tr><td>Proof of the maths</td><td><code>contracts/test-vectors/</code> and <code>packages/billing-engine</code></td></tr>
 <tr><td>Law and tax answers with sources</td><td><code>docs/compliance/RESEARCHED_ANSWERS.md</code></td></tr>
 <tr><td>Backend design</td><td><code>docs/architecture/BACKEND_IMPLEMENTATION.md</code></td></tr>
-<tr><td>Hands-on demo</td><td>MENO Hub → Learn → Day 21</td></tr>
+<tr><td>Hands-on demo</td><td>Marunthagam Hub → Learn → Day 21</td></tr>
 </tbody></table></div>
 """))
 
@@ -587,7 +587,7 @@ body = "".join(f'<section class="ch" id="{cid}"><div class="chno">CHAPTER {i:02d
 
 JS = r"""
 <script>
-// Host pages (MENO Hub) pass their theme as ?theme=dark|light; the guide follows it.
+// Host pages (Marunthagam Hub) pass their theme as ?theme=dark|light; the guide follows it.
 try { const th=new URLSearchParams(location.search).get('theme'); if(th==='dark'||th==='light') document.documentElement.dataset.theme=th; } catch(e) {}
 const DATA = __DATA__;
 const SCALE = 10000n;
@@ -654,9 +654,9 @@ links.forEach(a=>a.addEventListener('click',()=>document.querySelector('nav.rail
 
 PAGE = CSS + f"""
 <div class="wrap">
-<nav class="rail" aria-label="Chapters"><p class="brand">MENO Learning Guide</p><p class="sub">Pharmacy billing from zero</p><button class="menu-btn" id="menu" aria-expanded="false">Chapters</button><ol>{nav}</ol></nav>
+<nav class="rail" aria-label="Chapters"><p class="brand">Marunthagam Learning Guide</p><p class="sub">Pharmacy billing from zero</p><button class="menu-btn" id="menu" aria-expanded="false">Chapters</button><ol>{nav}</ol></nav>
 <main>
-<header class="hero"><div class="eyebrow">Retail + wholesale pharmacy ERP</div><h1>Learn pharmacy billing and MENO, step by step</h1>
+<header class="hero"><div class="eyebrow">Retail + wholesale pharmacy ERP</div><h1>Learn pharmacy billing and Marunthagam, step by step</h1>
 <p class="lead">{len(CH)} chapters in simple English, {len(glossary)} terms, four calculators, and the full list of {len(features)} features and {len(pages)} screens.</p></header>
 {body}
 </main></div>
@@ -664,8 +664,8 @@ PAGE = CSS + f"""
 
 OUT.parent.mkdir(parents=True, exist_ok=True)
 OUT.write_text(PAGE)
-# Copy served by MENO Hub at /guide/meno-learning-guide.html (signed-in users only, via the Hub middleware).
-HUB = ROOT / "project-management/public/guide/meno-learning-guide.html"
+# Copy served by Marunthagam Hub at /guide/marunthagam-learning-guide.html (signed-in users only, via the Hub middleware).
+HUB = ROOT / "project-management/public/guide/marunthagam-learning-guide.html"
 HUB.parent.mkdir(parents=True, exist_ok=True)
 HUB.write_text('<!doctype html>\n<html lang="en">\n' + PAGE + "\n</html>\n")
 print(f"wrote {OUT.relative_to(ROOT)}: {len(PAGE)//1024} KB, {len(CH)} chapters, {len(glossary)} terms, {len(features)} features, {len(pages)} pages")

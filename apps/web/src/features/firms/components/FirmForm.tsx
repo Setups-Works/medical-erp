@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
-import { isApiError, type FirmOptions, type FirmView, type GstinView } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FieldGroup, Icon, Input, Select } from "@meno/ui";
-import { firmEditForm, firmNewForm } from "@meno/validation";
+import { isApiError, type FirmOptions, type FirmView, type GstinView } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, FieldGroup, Icon, Input, Select } from "@marunthagam/ui";
+import { firmEditForm, firmNewForm } from "@marunthagam/validation";
 import { useGstinLookup } from "@/features/onboarding/queries";
 import { applyGstin, gstStatusTone } from "@/features/onboarding/utils";
 import { applyApiError, problemMessage } from "@/lib/problem";

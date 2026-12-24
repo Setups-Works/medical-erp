@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { FirmView } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, PageHeader, Skeleton } from "@meno/ui";
+import type { FirmView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, PageHeader, Skeleton } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

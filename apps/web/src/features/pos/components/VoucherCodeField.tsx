@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { Input, formatDate, formatMoney } from "@meno/ui";
-import { voucherCode } from "@meno/validation";
+import { Input, formatDate, formatMoney } from "@marunthagam/ui";
+import { voucherCode } from "@marunthagam/validation";
 import { useCheckVoucher } from "@/features/giftVouchers/queries";
 import { problemMessage } from "@/lib/problem";
 import { AMOUNT, paise } from "../payment";

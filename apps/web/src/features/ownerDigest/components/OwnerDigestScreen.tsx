@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { OwnerDigestRun, OwnerDigestSettings } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, DataTable, Field, Input, Pagination, ReportPage, Select, Skeleton, formatDate, type TableColumn } from "@meno/ui";
-import { ownerDigestForm, splitDigestList } from "@meno/validation";
+import type { OwnerDigestRun, OwnerDigestSettings } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, DataTable, Field, Input, Pagination, ReportPage, Select, Skeleton, formatDate, type TableColumn } from "@marunthagam/ui";
+import { ownerDigestForm, splitDigestList } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { DIGEST_PAGE_SIZE, useDigestPreview, useDigestRuns, useDigestSettings, useSaveDigest, useSendDigest } from "../queries";

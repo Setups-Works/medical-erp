@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Dialog, DialogContent, Input } from "@meno/ui";
+import { Dialog, DialogContent, Input } from "@marunthagam/ui";
 import { shortcutSheetStore, useShortcutSheet } from "@/stores/shortcutSheet";
 import { ShortcutList } from "./ShortcutList";
 

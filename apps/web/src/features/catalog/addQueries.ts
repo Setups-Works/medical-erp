@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ItemCreateRequest } from "@meno/api-client";
+import type { ItemCreateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -81,7 +81,7 @@ export const REFERENCE_MIN = 2;
 
 /**
  * Matches in the Indian medicine reference for what was typed (already debounced by the caller). Never cached: each
- * new text cancels the request before it through the query's abort signal. meno-api is the only caller of the
+ * new text cancels the request before it through the query's abort signal. marunthagam-api is the only caller of the
  * provider; a 503 means "enter it by hand" and is not retried.
  */
 export const useMedicineReferenceSearch = (q: string) =>

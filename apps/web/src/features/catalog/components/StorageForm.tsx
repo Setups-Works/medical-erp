@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { StorageCondition } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input } from "@meno/ui";
-import { storageConditionForm, type StorageConditionForm } from "@meno/validation";
+import type { StorageCondition } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input } from "@marunthagam/ui";
+import { storageConditionForm, type StorageConditionForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateStorageCondition, useUpdateStorageCondition } from "../queries";
 import { emptyStorageForm, formToStorageRequest, storageToForm } from "../utils";

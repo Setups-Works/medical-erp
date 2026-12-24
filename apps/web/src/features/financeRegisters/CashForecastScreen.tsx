@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, Card, DataTable, Field, Select, formatDate, formatMoney } from "@meno/ui";
+import { Callout, Card, DataTable, Field, Select, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { RegisterPage } from "./RegisterPage";
 import { useCashForecast } from "./queries";

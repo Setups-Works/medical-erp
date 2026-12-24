@@ -50,7 +50,7 @@ test.describe("subscription plan", () => {
     await openPlan(page, "paid");
     await expect(page.getByTestId("plan-current")).toContainText("Your plan is Growth");
     await expect(page.getByRole("radio", { name: /Retail Starter/ })).toBeDisabled();
-    await expect(page.getByRole("radio", { name: /Retail Starter/ })).toContainText("Contact MENO");
+    await expect(page.getByRole("radio", { name: /Retail Starter/ })).toContainText("Contact Marunthagam");
   });
 
   test("a server error shows a retry", async ({ page }) => {

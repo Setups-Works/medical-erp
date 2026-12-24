@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import type { NumberSeries, NumberSeriesOptions } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select, Skeleton } from "@meno/ui";
-import { SERIES_MAX_LENGTH } from "@meno/validation";
+import type { NumberSeries, NumberSeriesOptions } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { SERIES_MAX_LENGTH } from "@marunthagam/validation";
 import { useCreateSeries, useNumberSeries, useSeriesOptions } from "@/features/admin/queries";
 import { formToNewSeriesRequest, seriesPreview } from "@/features/admin/utils";
 import { todayIso } from "@/features/gst/utils";

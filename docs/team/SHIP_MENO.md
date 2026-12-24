@@ -1,12 +1,12 @@
-# Ship MENO: the simple plan to finish the whole software
+# Ship Marunthagam: the simple plan to finish the whole software
 
 **Step-by-step for one page (what the AI follows after a developer pastes the prompt): [PAGE_RUNBOOK.md](PAGE_RUNBOOK.md).**
 
-One page to read, one Hub page to watch (**Hub → Ship MENO**), four prompts to paste. This does not replace the detailed playbooks; it tells you which one to use and when.
+One page to read, one Hub page to watch (**Hub → Ship Marunthagam**), four prompts to paste. This does not replace the detailed playbooks; it tells you which one to use and when.
 
 ## The idea
 
-MENO is finished when three tracks are full for every phase P0 to P7:
+Marunthagam is finished when three tracks are full for every phase P0 to P7:
 
 | Track | Done when |
 |---|---|
@@ -14,7 +14,7 @@ MENO is finished when three tracks are full for every phase P0 to P7:
 | Features | every feature card is **Done** (a feature is Done only when **all** its pages are Completed) |
 | Board | every other card (foundation, decisions, QA, compliance) is **Done** |
 
-The Hub computes this live; **Ship MENO** shows it for the whole software, and **Build plan** shows it per phase.
+The Hub computes this live; **Ship Marunthagam** shows it for the whole software, and **Build plan** shows it per phase.
 
 ## The loop (5 steps, repeat)
 
@@ -60,7 +60,7 @@ Branch protection or required checks on GitHub still apply; if the merge is refu
 
 ## Why features stay open after their pages are built (P3 example)
 
-A feature tagged for an early phase can list a page from a later phase (for example PRC-01 is tagged P3 but its only page, `/purchase/invoices/new`, is P6). The feature stays open until that page is Completed. The **Build these pages first** list on Ship MENO ranks open pages by how many features each holds. Two ways to clear them: build that page now, or re-tag the feature to the page's phase in `docs/product/FEATURES.md`. Never tick a feature to make a number green.
+A feature tagged for an early phase can list a page from a later phase (for example PRC-01 is tagged P3 but its only page, `/purchase/invoices/new`, is P6). The feature stays open until that page is Completed. The **Build these pages first** list on Ship Marunthagam ranks open pages by how many features each holds. Two ways to clear them: build that page now, or re-tag the feature to the page's phase in `docs/product/FEATURES.md`. Never tick a feature to make a number green.
 
 ## One prompt per page
 
@@ -80,7 +80,7 @@ Pages + prompts updates without a reload. The merge workflow, `finish-page`, `co
 
 ## Finish everything
 
-Every page prompt, the Builder and the **Finisher** share one "complete means" bar (`COMPLETE_BAR` in `ship.ts`): all features working on the real API, DB + backend + frontend, four-layer validation, nothing hard-coded, tests with no skips, docs updated, unconfirmed rules built as configuration. After a page the AI takes the next free page. **The software is built when every page on Hub → Pages + prompts is Completed**; it is complete when the release gates below are also signed off. The **Finisher** prompt (Ship MENO → Prompts, or the button on Pages + prompts) runs that loop across all pages in phase order.
+Every page prompt, the Builder and the **Finisher** share one "complete means" bar (`COMPLETE_BAR` in `ship.ts`): all features working on the real API, DB + backend + frontend, four-layer validation, nothing hard-coded, tests with no skips, docs updated, unconfirmed rules built as configuration. After a page the AI takes the next free page. **The software is built when every page on Hub → Pages + prompts is Completed**; it is complete when the release gates below are also signed off. The **Finisher** prompt (Ship Marunthagam → Prompts, or the button on Pages + prompts) runs that loop across all pages in phase order.
 
 ## Status words and ticking (Pages + prompts)
 
@@ -88,7 +88,7 @@ Pages: **To build** (nobody started) → **Building** → **In review** (PR open
 
 ## The prompts
 
-Copy them from **Hub → Ship MENO → Prompts** (source: `project-management/src/lib/ship.ts`; the full wording is also in `docs/team/AGENT_PROMPTS.md`). They work unchanged in Claude Code, Codex, Cursor and Antigravity.
+Copy them from **Hub → Ship Marunthagam → Prompts** (source: `project-management/src/lib/ship.ts`; the full wording is also in `docs/team/AGENT_PROMPTS.md`). They work unchanged in Claude Code, Codex, Cursor and Antigravity.
 
 ## Audit cadence
 
@@ -96,7 +96,7 @@ Run the **Auditor** prompt at the start of every phase and before every release.
 
 ## Release readiness: when the software is really complete
 
-The Hub at 100% means everything planned was built and merged. It does not prove the software works, is safe or can be run. Release only when every gate below is signed off by its owner (the same list is on **Hub → Ship MENO**; source `RELEASE_GATES` in `project-management/src/lib/ship.ts`).
+The Hub at 100% means everything planned was built and merged. It does not prove the software works, is safe or can be run. Release only when every gate below is signed off by its owner (the same list is on **Hub → Ship Marunthagam**; source `RELEASE_GATES` in `project-management/src/lib/ship.ts`).
 
 | # | Gate | Sign-off | Defined in |
 |---|---|---|---|

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Field, Icon, Input, Select, formatDate, formatMoney } from "@meno/ui";
+import { Button, Field, Icon, Input, Select, formatDate, formatMoney } from "@marunthagam/ui";
 import { canSellLoose, needsFefoReason, validPct, validQty, type CartLine } from "@/features/pos/cart";
 
 /** One medicine on the phone's bill. The amount is the server's. */

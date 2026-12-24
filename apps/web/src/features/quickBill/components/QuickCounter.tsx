@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isApiError, isNoAnswerStatus, type PosBill, type PosItem, type PosOptions } from "@meno/api-client";
-import { Button, Callout, Field, Input, Kbd, formatMoney } from "@meno/ui";
+import { isApiError, isNoAnswerStatus, type PosBill, type PosItem, type PosOptions } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Kbd, formatMoney } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { billBody, validPct, type CartLine, type PosBatchRef } from "@/features/pos/cart";
 import { SafetyDialog } from "@/features/pos/components/SafetyDialog";
@@ -142,7 +142,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
       <div className="flex min-w-0 flex-col gap-3">
         {!reachable && (
           <Callout tone="warning">
-            <span data-testid="quick-offline">No connection. New prices can&rsquo;t be worked out. A bill already priced can still be saved: it is kept on this phone and sent later. Keep this page open; MENO doesn&rsquo;t open without a connection on a phone.</span>
+            <span data-testid="quick-offline">No connection. New prices can&rsquo;t be worked out. A bill already priced can still be saved: it is kept on this phone and sent later. Keep this page open; Marunthagam doesn&rsquo;t open without a connection on a phone.</span>
           </Callout>
         )}
         <WaitingBills bills={waiting} />

@@ -113,7 +113,7 @@ export function LicenseLifecycleDemo() {
       </div>
       <p className="text-[13px] text-ink-2">
         {state === "valid" && "Normal. No banner."}
-        {state === "expiring" && `Banner: “Your MENO license ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}.” Reminder emails at 30 / 15 / 7 / 1 days.`}
+        {state === "expiring" && `Banner: “Your Marunthagam license ends in ${daysLeft} day${daysLeft === 1 ? "" : "s"}.” Reminder emails at 30 / 15 / 7 / 1 days.`}
         {state === "grace" && `Red banner: “Your license has ended. Renew within ${grace + daysLeft} day${grace + daysLeft === 1 ? "" : "s"} to keep billing.” Everything still works.`}
         {state === "expired" && `${s.label}. Computed from dates: nothing in the database changed.`}
       </p>

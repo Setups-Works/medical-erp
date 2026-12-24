@@ -1,13 +1,13 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { MarketplaceCompare } from "./MarketplaceCompare";
 import { PriceListsTab } from "./PriceListsTab";
 
 /**
- * /purchase/marketplace (PUR-18): who sells a medicine at what rate, scheme and stock, across distributors on MENO (live)
+ * /purchase/marketplace (PUR-18): who sells a medicine at what rate, scheme and stock, across distributors on Marunthagam (live)
  * and the others (their price list or agreed rate), and one basket that becomes a purchase order for each. Needs
  * purchase.order.manage; price lists need purchase.offer.manage. The API checks every call.
  */

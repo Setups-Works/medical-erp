@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, Dialog, DialogContent, Skeleton } from "@meno/ui";
+import { Button, Callout, Dialog, DialogContent, Skeleton } from "@marunthagam/ui";
 import { itemHref } from "@/features/catalog/utils";
 import { problemMessage } from "@/lib/problem";
 import { useUnknownBarcode } from "../queries";

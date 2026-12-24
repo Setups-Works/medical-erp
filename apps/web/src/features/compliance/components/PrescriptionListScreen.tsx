@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Pagination, ReportPage, Select, formatDateLong } from "@meno/ui";
+import { Badge, Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Pagination, ReportPage, Select, formatDateLong } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { PRESCRIPTION_PAGE_SIZE, usePrescriptionOptions, usePrescriptions, usePrescriptionPolicy, useSetPrescriptionLegalHold } from "../queries";

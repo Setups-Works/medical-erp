@@ -1,4 +1,4 @@
-# Ticks MENO Hub when a PR is merged into develop (docs/team/BUILD_A_PAGE.md "After merge"). It reads the PR's
+# Ticks Marunthagam Hub when a PR is merged into develop (docs/team/BUILD_A_PAGE.md "After merge"). It reads the PR's
 # "Hub tasks: #512 #513" line and runs `npm run agent-task -- merged` as Nitheesh:
 #   a page's BE / FE cards → BE ready + FE ready ticked, page Completed, its finished features → Done, both cards → Done
 #   (a --partial page: cards Done, page left open); any other task → Done.

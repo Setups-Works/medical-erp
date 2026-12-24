@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Callout, Card, DataTable, EmptyState, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, Skeleton, formatDate, type TableColumn, StatusText } from "@meno/ui";
-import type { IndentSummary } from "@meno/api-client";
+import { Badge, Button, Callout, Card, DataTable, EmptyState, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, Skeleton, formatDate, type TableColumn, StatusText } from "@marunthagam/ui";
+import type { IndentSummary } from "@marunthagam/api-client";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { isFresh, type SavedDay, type WaitingVisit } from "@/features/fieldSales/device";
 import { acceptChanges, describeChange, estimate, isUnreachable, requestLines, searchSaved } from "@/features/fieldSales/utils";
 import { workBranch } from "@/features/fieldSales/branch";

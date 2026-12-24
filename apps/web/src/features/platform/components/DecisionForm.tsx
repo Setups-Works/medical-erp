@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { elevationDecision, type ElevationDecisionForm, type ElevationDecisionValues } from "@meno/validation";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { elevationDecision, type ElevationDecisionForm, type ElevationDecisionValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 
 /** Approve or refuse a request. Someone else's, never yours (the API refuses that too). */

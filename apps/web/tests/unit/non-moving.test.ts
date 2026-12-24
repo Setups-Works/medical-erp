@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nonMovingThresholds } from "@meno/validation";
+import { nonMovingThresholds } from "@marunthagam/validation";
 
 describe("non-moving thresholds (INV-13)", () => {
   it("each threshold is empty or within the API's range", () => {

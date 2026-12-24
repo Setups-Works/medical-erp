@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PurchaseOrderRequest, PurchaseOrderUpdateRequest } from "@meno/api-client";
+import type { PurchaseOrderRequest, PurchaseOrderUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

@@ -1,5 +1,5 @@
-import type { SupplierPaymentSummaryRow } from "@meno/api-client";
-import { Badge } from "@meno/ui";
+import type { SupplierPaymentSummaryRow } from "@marunthagam/api-client";
+import { Badge } from "@marunthagam/ui";
 import { paymentStatus } from "../utils";
 
 /** A status in words and colour (never colour alone). */

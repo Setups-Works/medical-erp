@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Callout, Input } from "@meno/ui";
+import { Button, Callout, Input } from "@marunthagam/ui";
 import { photoBatchProblem } from "../imageUtils";
 
 /**

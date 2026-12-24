@@ -24,7 +24,7 @@ You **don't** own `packages/ui`, the app shell, `lib/`, `hooks/` or design token
 
 ## Why these areas need care
 
-- **Pricing and GST are money.** Display amounts with `formatMoney` and do any client-side maths with `decimal.js` / `@meno/billing-engine`. Never JS `number` for money or tax. Rules: [CALCULATIONS.md](../../../architecture/CALCULATIONS.md).
+- **Pricing and GST are money.** Display amounts with `formatMoney` and do any client-side maths with `decimal.js` / `@marunthagam/billing-engine`. Never JS `number` for money or tax. Rules: [CALCULATIONS.md](../../../architecture/CALCULATIONS.md).
 - **GST is statutory.** Screens prepare, validate and export; they never say "filed". Only build a rule that is confirmed in [COMPLIANCE.md](../../../compliance/COMPLIANCE.md).
 - **Dashboards and reports must match the books.** Every figure comes from the API; you never recompute totals in the browser. Filters, rates, periods and option lists come from the API or settings, never hard-coded.
 - **Tenant and branch scope** come from the session. Never send `tenantId` from the UI.
@@ -61,8 +61,8 @@ Once the contract PR is merged, generate the client and build against **MSW mock
 
 1. Day 1–3: [ONBOARDING.md](../../ONBOARDING.md) (read, set up, first PR).
 2. Read [AGENTS.md](../../../../AGENTS.md), [apps/web/AGENTS.md](../../../../apps/web/AGENTS.md), [DESIGN_LANGUAGE.md](../../../design/DESIGN_LANGUAGE.md), [VALIDATION_AND_BUSINESS_RULES.md](../../../architecture/VALIDATION_AND_BUSINESS_RULES.md), [GLOSSARY.md](../../../product/GLOSSARY.md) and [HOW_A_PHARMACY_WORKS.md](../../../product/HOW_A_PHARMACY_WORKS.md).
-3. MENO Hub → Learn: learning guide and developer guide; sign in with the email you were invited with and change your password.
-4. Work your tasks in **Step** order: MENO Hub → My tasks, or [TASK_ORDER.md](TASK_ORDER.md).
+3. Marunthagam Hub → Learn: learning guide and developer guide; sign in with the email you were invited with and change your password.
+4. Work your tasks in **Step** order: Marunthagam Hub → My tasks, or [TASK_ORDER.md](TASK_ORDER.md).
 
 ## Definition of done
 

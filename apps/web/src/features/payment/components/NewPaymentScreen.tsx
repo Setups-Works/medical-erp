@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { Callout, ReportPage } from "@meno/ui";
+import { Callout, ReportPage } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PAYMENT_MANAGE } from "../utils";
 import { RecordPaymentDialog } from "./RecordPaymentDialog";

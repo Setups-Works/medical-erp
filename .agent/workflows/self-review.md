@@ -1,5 +1,5 @@
 ---
-description: Review your own diff against MENO's architecture and quality rules before opening or merging a PR, and fix what you find
+description: Review your own diff against Marunthagam's architecture and quality rules before opening or merging a PR, and fix what you find
 ---
 
 Same playbook as `.claude/skills/self-review/SKILL.md` (every AI agent follows the same steps):

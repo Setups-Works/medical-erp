@@ -1,4 +1,4 @@
-import type { BranchFigures } from "@meno/api-client";
+import type { BranchFigures } from "@marunthagam/api-client";
 import { describe, expect, it } from "vitest";
 import { rankBranches } from "@/features/dashboard/branches";
 

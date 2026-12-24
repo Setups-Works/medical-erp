@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { GstCompany } from "@meno/api-client";
-import { Field, Select } from "@meno/ui";
+import type { GstCompany } from "@marunthagam/api-client";
+import { Field, Select } from "@marunthagam/ui";
 import { indiaToday } from "@/features/platform/utils";
 
 /** The last two years of months, newest first. */

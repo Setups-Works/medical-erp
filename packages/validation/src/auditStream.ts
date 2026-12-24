@@ -1,5 +1,5 @@
 /**
- * Streaming the audit log to a security tool (/admin/audit, ADM-18). Mirrors EndpointRequest in meno-api
+ * Streaming the audit log to a security tool (/admin/audit, ADM-18). Mirrors EndpointRequest in marunthagam-api
  * AuditStreamController: a name of 1-80 characters and a web address of up to 500 characters. Whether the address is
  * https, public and reachable is the API's answer (AUDIT_STREAM_URL_INVALID); the form only catches the obvious.
  */

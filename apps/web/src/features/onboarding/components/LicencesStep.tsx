@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { Licences, OnboardingOptions } from "@meno/api-client";
-import { Badge, DatePicker, Field, FieldGroup, Input, Select } from "@meno/ui";
-import { LICENCE_FIELD, LICENCE_KINDS, licencesStep, toLicencesRequest, type LicenceKind, type LicencesForm } from "@meno/validation";
+import type { Licences, OnboardingOptions } from "@marunthagam/api-client";
+import { Badge, DatePicker, Field, FieldGroup, Input, Select } from "@marunthagam/ui";
+import { LICENCE_FIELD, LICENCE_KINDS, licencesStep, toLicencesRequest, type LicenceKind, type LicencesForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useLicences, useOnboardingOptions, useSaveLicences } from "../queries";
 import { useGoNext } from "../useGoNext";

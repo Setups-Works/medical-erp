@@ -1,4 +1,4 @@
-import { voucherCode } from "@meno/validation";
+import { voucherCode } from "@marunthagam/validation";
 
 export type Payment = { tender: string; amount: string; reference?: string };
 

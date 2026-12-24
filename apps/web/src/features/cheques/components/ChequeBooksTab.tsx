@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ChequeBook } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Select, Skeleton } from "@meno/ui";
-import { chequeBookForm } from "@meno/validation";
+import type { ChequeBook } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { chequeBookForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useBankAccounts } from "@/features/settings/bankQueries";
 import { problemMessage } from "@/lib/problem";

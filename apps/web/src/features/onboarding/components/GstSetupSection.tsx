@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Callout, Checkbox, Skeleton, formatDate } from "@meno/ui";
+import { Button, Callout, Checkbox, Skeleton, formatDate } from "@marunthagam/ui";
 import { useCreateTaxRate, useGstRegistrations, useTaxRateChoices, useTaxRatePresets } from "@/features/gst/queries";
 import { percentText, stateText } from "@/features/gst/utils";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -28,7 +28,7 @@ function GstSetup() {
   const added = (rate?: string, cess?: string) => (saved.data?.items ?? []).some((r) => r.rate === rate && r.cess === cess && !r.validTo);
   const picked = list.filter((p) => chosen.includes(p.code ?? "") && !added(p.rate, p.cess));
 
-  // Nothing is ticked for the person: MENO saves only the rates they choose.
+  // Nothing is ticked for the person: Marunthagam saves only the rates they choose.
   const save = async () => {
     setBusy(true);
     setError(null);

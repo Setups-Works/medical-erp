@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { MarketplaceOrder } from "@meno/api-client";
-import { Callout, DataTable, formatMoney, StatusText } from "@meno/ui";
+import type { MarketplaceOrder } from "@marunthagam/api-client";
+import { Callout, DataTable, formatMoney, StatusText } from "@marunthagam/ui";
 import { orderHref } from "@/features/purchase/utils";
 import { placedStatus } from "../marketplaceUtils";
 

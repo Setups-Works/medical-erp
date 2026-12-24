@@ -1,5 +1,5 @@
 /**
- * Customer receipt form (ACC-02, /finance/receipts): mirrors CustomerReceiptService / ReceiptRules in meno-api. Money is
+ * Customer receipt form (ACC-02, /finance/receipts): mirrors CustomerReceiptService / ReceiptRules in marunthagam-api. Money is
  * TEXT with up to 4 decimals (AGENTS.md rule 5) and is compared here as whole units of 1/10000 in BigInt, never as a
  * JS number. The API checks everything again, and also the part only it can know (the bill's open amount, the mode).
  */

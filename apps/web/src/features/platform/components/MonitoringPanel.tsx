@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Field, Select } from "@meno/ui";
+import { Field, Select } from "@marunthagam/ui";
 import { useDetectionRules, useSecurityAlerts } from "../securityQueries";
 import { AlertRow } from "./AlertRow";
 import { RuleRow } from "./RuleRow";

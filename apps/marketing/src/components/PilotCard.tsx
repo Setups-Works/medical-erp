@@ -45,7 +45,7 @@ export function PilotCard() {
     <section className="sec center" id="pilot">
       <div className="wrap">
         <Eyebrow>Pilot program</Eyebrow>
-        <h2 className="h2">Be one of the first pharmacies on MENO</h2>
+        <h2 className="h2">Be one of the first pharmacies on Marunthagam</h2>
         <div className="gallery reveal">
           {panels.map((p, i) => {
             const isOpen = i === open;

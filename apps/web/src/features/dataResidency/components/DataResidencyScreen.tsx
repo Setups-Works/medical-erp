@@ -1,7 +1,7 @@
 "use client";
 
-import { Badge, Callout, Card, DataTable, ReportPage, Skeleton, formatCount, type TableColumn } from "@meno/ui";
-import type { DataLocation, RetentionRule } from "@meno/api-client";
+import { Badge, Callout, Card, DataTable, ReportPage, Skeleton, formatCount, type TableColumn } from "@marunthagam/ui";
+import type { DataLocation, RetentionRule } from "@marunthagam/api-client";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useDataResidency } from "../queries";

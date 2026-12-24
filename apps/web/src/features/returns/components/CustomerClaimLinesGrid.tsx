@@ -2,8 +2,8 @@
 
 import { useRef } from "react";
 import { Controller, useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { useKeyText, Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
-import type { CustomerClaimForm, CustomerClaimValues } from "@meno/validation";
+import { useKeyText, Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@marunthagam/ui";
+import type { CustomerClaimForm, CustomerClaimValues } from "@marunthagam/validation";
 import { lineAmount } from "./ClaimLinesGrid";
 
 type Form = UseFormReturn<CustomerClaimForm, unknown, CustomerClaimValues>;

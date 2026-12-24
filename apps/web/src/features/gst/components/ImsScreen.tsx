@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Callout, DataTable, Field, Input, PageHeader, Select, formatMoney } from "@meno/ui";
+import { Callout, DataTable, Field, Input, PageHeader, Select, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
@@ -34,7 +34,7 @@ export function ImsScreen() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow="GST & Compliance" title="Invoice Management System" description="Decide on each invoice in the GSTR-2B you imported under Reconciliation." />
-      <Callout tone="info">These actions are kept in MENO only. Repeat them on the GST portal: nothing is sent from here.</Callout>
+      <Callout tone="info">These actions are kept in Marunthagam only. Repeat them on the GST portal: nothing is sent from here.</Callout>
       <GstPeriodBar state={state} companies={data.data?.companies} selected={data.data?.companyId} />
       {data.isError && <Callout tone="critical">{problemMessage(data.error, "Couldn't load the invoices.")}</Callout>}
       {act.isError && <Callout tone="critical">{problemMessage(act.error, "Couldn't save the action.")}</Callout>}

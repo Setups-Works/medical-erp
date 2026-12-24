@@ -1,4 +1,4 @@
-/** MENO course: one lesson per teaching day. Content lives in src/components/learn/lessons/*. */
+/** Marunthagam course: one lesson per teaching day. Content lives in src/components/learn/lessons/*. */
 export type LessonMeta = {
   slug: string;
   day: number;
@@ -13,7 +13,7 @@ export type LessonMeta = {
 
 export const MODULES = [
   "1 · The product",
-  "2 · How MENO is built",
+  "2 · How Marunthagam is built",
   "3 · Masters",
   "4 · Money maths",
   "5 · Daily operations",
@@ -21,7 +21,7 @@ export const MODULES = [
   "7 · Offline & teamwork",
   "8 · Full catalogue",
   "9 · External data",
-  "10 · Selling MENO",
+  "10 · Selling Marunthagam",
   "11 · Live demo",
 ] as const;
 
@@ -30,10 +30,10 @@ export const LESSONS: LessonMeta[] = [
     slug: "what-is-meno",
     day: 1,
     module: MODULES[0],
-    title: "What MENO is and who uses it",
+    title: "What Marunthagam is and who uses it",
     summary: "The problem, the two editions, the people at the counter and in the office, and the road to the pilot.",
     minutes: 45,
-    goals: ["Explain MENO in one sentence", "Tell Retail from Wholesale", "Name the roles and what each one does all day", "Know the phases P0–P7"],
+    goals: ["Explain Marunthagam in one sentence", "Tell Retail from Wholesale", "Name the roles and what each one does all day", "Know the phases P0–P7"],
     sources: ["docs/product/VISION.md", "docs/product/ROLES_AND_DASHBOARDS.md", "docs/planning/PHASES.md"],
   },
   {
@@ -161,7 +161,7 @@ export const LESSONS: LessonMeta[] = [
     day: 14,
     module: MODULES[5],
     title: "GST returns and pharmacy compliance",
-    summary: "GSTR-1/3B/2B, e-invoice, e-way bill, Schedule H1 register, prescriptions, and what MENO must never claim.",
+    summary: "GSTR-1/3B/2B, e-invoice, e-way bill, Schedule H1 register, prescriptions, and what Marunthagam must never claim.",
     minutes: 45,
     goals: ["Know what each GST return contains", "Know what the H1 register records", "Know the statutory-honesty rule"],
     sources: ["docs/compliance/COMPLIANCE.md", "docs/product/FEATURES.md §10, §12"],
@@ -203,7 +203,7 @@ export const LESSONS: LessonMeta[] = [
     title: "Drug reference data: openFDA",
     summary: "The FDA drug label API, why an India-only product uses it only as salt-level reference, and where Indian product data and barcode lookup come from instead. With a live search.",
     minutes: 45,
-    goals: ["Write an openFDA label query by brand, salt and barcode", "Read the response and its openfda block", "Explain why Indian names and barcodes miss", "Know which source fills product create and barcode lookup in MENO"],
+    goals: ["Write an openFDA label query by brand, salt and barcode", "Read the response and its openfda block", "Explain why Indian names and barcodes miss", "Know which source fills product create and barcode lookup in Marunthagam"],
     sources: ["https://open.fda.gov/apis/drug/label/", "docs/product/FEATURES.md §22.6"],
   },
   {
@@ -220,7 +220,7 @@ export const LESSONS: LessonMeta[] = [
     slug: "licensing",
     day: 20,
     module: MODULES[9],
-    title: "Licensing: how MENO is sold and switched on",
+    title: "Licensing: how Marunthagam is sold and switched on",
     summary: "Plans, license keys, activation, signed certificates for the offline desktop, the expiry lifecycle and how every module checks entitlements. With a live key generator and lifecycle simulator.",
     minutes: 60,
     goals: ["Explain plan vs license vs key vs certificate", "Generate and validate a key, and say why it is stored hashed", "Walk a license from issue to expiry and grace", "Call EntitlementGuard in the right place"],
@@ -231,7 +231,7 @@ export const LESSONS: LessonMeta[] = [
     day: 21,
     module: MODULES[10],
     title: "Live demo: vendor, customer, ledger, product, POS and wholesale invoice",
-    summary: "Click through MENO's first day: add a vendor, a customer, a ledger and a product with every tab and field, bring stock in with a purchase, bill at the POS and on a full wholesale tax invoice, then see the stock, vouchers and ledgers it created. Every field explained.",
+    summary: "Click through Marunthagam's first day: add a vendor, a customer, a ledger and a product with every tab and field, bring stock in with a purchase, bill at the POS and on a full wholesale tax invoice, then see the stock, vouchers and ledgers it created. Every field explained.",
     minutes: 60,
     goals: ["Demo the masters-first order and say why", "Explain every field on the vendor, customer, ledger, purchase and POS screens", "Run a POS bill with the keyboard (F2, F3, F4, F9, F10)", "Show what one bill writes: stock movement, GST and voucher"],
     sources: ["docs/product/MASTER_FIELDS.md", "docs/product/MASTERS.md", "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md", "docs/architecture/CHART_OF_ACCOUNTS.md", "docs/design/POS_KEYBOARD.md"],
@@ -241,9 +241,9 @@ export const LESSONS: LessonMeta[] = [
     day: 22,
     module: MODULES[8],
     title: "GSTIN fetch: fill a supplier or customer from one GST number",
-    summary: "Read a GSTIN (state, PAN, check character), call a real GST verify API, and watch the full supplier and customer forms fill: name, legal name, address, PAN, GST type and status. Then how MENO builds it for real (PTY-15, INT-17).",
+    summary: "Read a GSTIN (state, PAN, check character), call a real GST verify API, and watch the full supplier and customer forms fill: name, legal name, address, PAN, GST type and status. Then how Marunthagam builds it for real (PTY-15, INT-17).",
     minutes: 45,
-    goals: ["Read a GSTIN and validate its check character", "Map a GST verify response to the party form", "Explain why only meno-api calls the provider", "Handle a cancelled GSTIN and a provider that is down"],
+    goals: ["Read a GSTIN and validate its check character", "Map a GST verify response to the party form", "Explain why only marunthagam-api calls the provider", "Handle a cancelled GSTIN and a provider that is down"],
     sources: ["docs/product/GSTIN_FETCH.md", "docs/product/MASTER_FIELDS.md", "docs/compliance/RESEARCHED_ANSWERS.md R-31", "docs/product/FEATURES.md PTY-15, INT-17"],
   },
 ];

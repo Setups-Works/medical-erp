@@ -6,7 +6,7 @@
  * /api/v1/auth, so JavaScript never sees it (SECURITY.md). On a page reload the app calls refresh() to get a new
  * access token from that cookie.
  */
-import type { paths as BuiltPaths } from "./generated/meno-api";
+import type { paths as BuiltPaths } from "./generated/marunthagam-api";
 import type { paths as ProposedPaths } from "./generated/proposed";
 import type { ResponseOverrides } from "./overrides";
 
@@ -88,7 +88,7 @@ export type ApiClientConfig = {
   getDeviceId?: () => string | null;
   fetch?: typeof fetch;
   /**
-   * false for the platform (MENO staff) client: its tokens have no refresh cookie, and a tenant refresh must never
+   * false for the platform (Marunthagam staff) client: its tokens have no refresh cookie, and a tenant refresh must never
    * swap a tenant token into it (ADR-0020). A 401 then calls onUnauthorized instead.
    */
   refreshOnUnauthorized?: boolean;

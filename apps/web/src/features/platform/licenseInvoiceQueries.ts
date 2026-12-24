@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BillingProfileValues, LicenseInvoiceValues } from "@meno/validation";
+import type { BillingProfileValues, LicenseInvoiceValues } from "@marunthagam/validation";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 

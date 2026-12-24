@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type AlertRule } from "@meno/api-client";
-import { Button, Checkbox, Field, Input } from "@meno/ui";
-import { alertThreshold } from "@meno/validation";
+import { isApiError, type AlertRule } from "@marunthagam/api-client";
+import { Button, Checkbox, Field, Input } from "@marunthagam/ui";
+import { alertThreshold } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useSaveAlertRule } from "../queries";
 import { thresholdField } from "../utils";

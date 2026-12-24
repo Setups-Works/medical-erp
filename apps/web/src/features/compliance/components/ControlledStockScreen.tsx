@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Callout, DataTable, DatePicker, Field, PageHeader, Select, formatDate } from "@meno/ui";
+import { Button, Callout, DataTable, DatePicker, Field, PageHeader, Select, formatDate } from "@marunthagam/ui";
 import { saveFile } from "@/features/gst/components/GstPeriod";
 import { indiaToday } from "@/features/platform/utils";
 import { usePermissions } from "@/hooks/usePermissions";

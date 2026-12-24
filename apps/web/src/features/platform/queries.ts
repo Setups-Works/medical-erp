@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PlatformSession } from "@meno/api-client";
-import type { FlagCreate, FlagEdit, PlatformLogin, ReleaseCreate } from "@meno/validation";
+import type { PlatformSession } from "@marunthagam/api-client";
+import type { FlagCreate, FlagEdit, PlatformLogin, ReleaseCreate } from "@marunthagam/validation";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 import { platformSession } from "./session";

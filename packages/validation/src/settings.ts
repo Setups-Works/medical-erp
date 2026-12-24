@@ -1,6 +1,6 @@
 /**
  * Settings home (/admin, PLT-13): mirrors SettingsController / TenantSettingsService and RoleDiscountLimitController in
- * meno-api. Business settings are defined by data (label, type, limits, options come from GET /api/v1/settings), so the
+ * marunthagam-api. Business settings are defined by data (label, type, limits, options come from GET /api/v1/settings), so the
  * form schema is built from those definitions at runtime; nothing about a particular setting is written here.
  * Discount limit: 0 to 100 with at most 2 decimals, empty = no cap (@DecimalMin/@DecimalMax/@Digits(3, 2)).
  */

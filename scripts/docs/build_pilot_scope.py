@@ -5,7 +5,7 @@ The rules are data, so the team changes scope here, not by hand-editing the list
   Pilot A = one retail shop with offline billing: priority Must, phase P1–P4, edition Retail or Both.
   Pilot B = wholesale and finance on top: every other Must feature up to P5.
   DEFER / FORCE_A let the team move single features after sprint planning.
-MENO Hub reads this file and labels tasks `pilot-a` / `pilot-b`.
+Marunthagam Hub reads this file and labels tasks `pilot-a` / `pilot-b`.
 """
 import pathlib
 import re
@@ -54,13 +54,13 @@ def table(rows):
 md = [
     "# Pilot scope",
     "",
-    "> **Generated** by `scripts/docs/build_pilot_scope.py` from FEATURES.md. Change the rules or the DEFER / FORCE_A lists in that script, never this file. MENO Hub labels these tasks `pilot-a` and `pilot-b`.",
+    "> **Generated** by `scripts/docs/build_pilot_scope.py` from FEATURES.md. Change the rules or the DEFER / FORCE_A lists in that script, never this file. Marunthagam Hub labels these tasks `pilot-a` and `pilot-b`.",
     "",
     f"Everything else ({len(features) - len(a) - len(b)} features: Should, Could, P6–P7) is **after the pilot**. Enterprise items (§31) are planned but not needed by a pilot shop.",
     "",
     "## Pilot A — one retail pharmacy, offline counter",
     "",
-    "Goal: a single Tamil Nadu medical shop bills every sale in MENO for 30 days, online and offline, with correct GST, stock and Schedule H1 records, and closes the month without the old software.",
+    "Goal: a single Tamil Nadu medical shop bills every sale in Marunthagam for 30 days, online and offline, with correct GST, stock and Schedule H1 records, and closes the month without the old software.",
     "",
     f"**{len(a)} features.** Exit criteria: the 15 critical scenarios in TEST_STRATEGY.md pass; all test vectors pass in Java and the offline engine; the CA has confirmed the GST and rounding rules used; the pharmacist has confirmed the Schedule H/H1 workflow; one restore drill done.",
     "",
@@ -68,7 +68,7 @@ md = [
     "",
     "## Pilot B — wholesale and finance",
     "",
-    "Goal: one distributor runs orders, credit billing, e-invoice, collections and books in MENO; the retail pilot keeps running.",
+    "Goal: one distributor runs orders, credit billing, e-invoice, collections and books in Marunthagam; the retail pilot keeps running.",
     "",
     f"**{len(b)} features.**",
     "",

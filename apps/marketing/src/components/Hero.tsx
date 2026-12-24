@@ -19,7 +19,7 @@ export function Hero() {
           ]}
         />
         <p className="lead fade-up" style={{ ["--d" as string]: "120ms" }}>
-          MENO is one platform for medical shops, pharmacy chains and distributors in India. Bill fast from the keyboard, keep
+          Marunthagam is one platform for medical shops, pharmacy chains and distributors in India. Bill fast from the keyboard, keep
           every batch and expiry in check, and see today&apos;s sales from anywhere — even when the internet doesn&apos;t
           cooperate.
         </p>

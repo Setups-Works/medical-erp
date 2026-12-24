@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { Branding } from "@meno/api-client";
-import { Button, Callout, Card, Field, Input, PageHeader, Skeleton, Textarea } from "@meno/ui";
-import { brandingForm, type BrandingValues } from "@meno/validation";
+import type { Branding } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Input, PageHeader, Skeleton, Textarea } from "@marunthagam/ui";
+import { brandingForm, type BrandingValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useBranding, useSaveBranding } from "../queries";
@@ -77,7 +77,7 @@ function BrandingForm({ saved }: { saved: Branding }) {
         <Field label="Accent colour" hint="Like # followed by six digits. Shown as a line above each page." error={errors.accent?.message}>
           <Input maxLength={7} {...form.register("accent")} />
         </Field>
-        <Field label="Custom domain" hint="Recorded here; MENO connects it (DNS and certificate) separately." error={errors.customDomain?.message}>
+        <Field label="Custom domain" hint="Recorded here; Marunthagam connects it (DNS and certificate) separately." error={errors.customDomain?.message}>
           <Input maxLength={253} {...form.register("customDomain")} />
         </Field>
         <Field label="Email footer" error={errors.emailFooter?.message}>

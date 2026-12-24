@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, formatDate, formatMoney } from "@meno/ui";
-import { fixedAssetForm } from "@meno/validation";
+import { Button, Callout, Card, formatDate, formatMoney } from "@marunthagam/ui";
+import { fixedAssetForm } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { RegisterForm } from "./RegisterForm";

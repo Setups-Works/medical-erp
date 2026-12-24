@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useReturnableInvoice, useSalesReturnOptions } from "../salesReturnQueries";
 import { SALES_RETURNS_HREF, SALES_RETURN_MANAGE_PERMISSION, salesReturnErrorMessage } from "../salesReturnUtils";

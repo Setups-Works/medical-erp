@@ -1,4 +1,4 @@
-# @meno/ui — AGENTS.md
+# @marunthagam/ui — AGENTS.md
 
 Owner: Meyyarivu. The design system. Read `docs/design/DESIGN_LANGUAGE.md` first.
 

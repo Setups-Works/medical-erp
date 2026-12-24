@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { EInvoiceBulk, EInvoiceRow } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn, type Tint } from "@meno/ui";
+import type { EInvoiceBulk, EInvoiceRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn, type Tint } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -18,7 +18,7 @@ const STATUS: Record<string, { label: string; tint: Tint }> = { PENDING: { label
  * E-invoice management (/gst/e-invoices, WHS-06 / GST-06): the posted wholesale invoices and where each stands: made (has an IRN), to make (a registered
  * customer, no IRN yet) or not needed (the customer has no GSTIN). Whether e-invoicing applies to your turnover, is switched on and which provider is set up
  * come from Settings and are shown above the list. "Make the e-invoices" works through the ticked invoices one by one and says for each what happened.
- * Needs sales.invoice.view; making needs sales.invoice.einvoice. MENO prepares e-invoices; it does not claim to file anything.
+ * Needs sales.invoice.view; making needs sales.invoice.einvoice. Marunthagam prepares e-invoices; it does not claim to file anything.
  */
 export function EInvoicesScreen() {
   const permissions = usePermissions();

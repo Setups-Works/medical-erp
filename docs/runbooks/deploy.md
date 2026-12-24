@@ -1,4 +1,4 @@
-# Runbook: deploy meno-api
+# Runbook: deploy marunthagam-api
 
 Owner: Jeeva. Applies to the App Service setup (ADR-0018, [setup guide](../deployment/AZURE_APP_SERVICE.md)).
 

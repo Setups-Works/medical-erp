@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Callout, Dialog, DialogContent } from "@meno/ui";
+import { Button, Callout, Dialog, DialogContent } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEmailStatement } from "../queries";
 import { monthLabel } from "../utils";

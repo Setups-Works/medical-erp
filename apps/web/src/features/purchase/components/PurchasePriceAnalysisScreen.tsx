@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Select, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import { purchasePriceAnalysisFilter } from "@meno/validation";
+import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Select, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { purchasePriceAnalysisFilter } from "@marunthagam/validation";
 import { useBranches } from "@/features/branches/queries";
 import { useSuppliers } from "@/features/party/queries";
 import { usePermissions } from "@/hooks/usePermissions";

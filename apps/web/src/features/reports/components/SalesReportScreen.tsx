@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { isApiError, type SalesRegisterBillRow, type SalesRegisterGroupRow, type SalesRegisterShiftRow, type SalesReturnRegisterRow, type SalesTrendRow } from "@meno/api-client";
-import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Icon, Input, Pagination, ReportPage, Segmented, formatDate, formatInstantInZone, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type SalesRegisterBillRow, type SalesRegisterGroupRow, type SalesRegisterShiftRow, type SalesReturnRegisterRow, type SalesTrendRow } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Icon, Input, Pagination, ReportPage, Segmented, formatDate, formatInstantInZone, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

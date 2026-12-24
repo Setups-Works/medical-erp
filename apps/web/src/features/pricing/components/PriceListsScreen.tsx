@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { PriceList } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, PageHeader, Skeleton } from "@meno/ui";
-import { priceListForm, type PriceListFormValues } from "@meno/validation";
+import type { PriceList } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, PageHeader, Skeleton } from "@marunthagam/ui";
+import { priceListForm, type PriceListFormValues } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";

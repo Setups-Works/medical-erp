@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { NonMovingRow } from "@meno/api-client";
-import { Badge, Callout, DataList, Field, Input, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { nonMovingThresholds } from "@meno/validation";
+import type { NonMovingRow } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, Field, Input, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { nonMovingThresholds } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

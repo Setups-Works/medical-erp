@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import type { OnboardingOptions, SettingInfo } from "@meno/api-client";
-import { Field, Input, Segmented, Select, Textarea } from "@meno/ui";
-import { configurationStep, type SettingDefinition } from "@meno/validation";
+import type { OnboardingOptions, SettingInfo } from "@marunthagam/api-client";
+import { Field, Input, Segmented, Select, Textarea } from "@marunthagam/ui";
+import { configurationStep, type SettingDefinition } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useConfiguration, useOnboardingOptions, useSaveConfiguration } from "../queries";
 import { useGoNext } from "../useGoNext";

@@ -1,4 +1,4 @@
-import type { AssistantCard } from "@meno/api-client";
+import type { AssistantCard } from "@marunthagam/api-client";
 
 /** A table of figures the services worked out; numbers are right-aligned and never reformatted by the words around them. */
 export function AnswerCard({ card }: { card: AssistantCard }) {

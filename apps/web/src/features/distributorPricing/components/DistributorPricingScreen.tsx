@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CompanyDiscount, PriceRule } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Input, Pagination, ReportPage, Segmented, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { companyDiscountForm, priceRuleForm } from "@meno/validation";
+import type { CompanyDiscount, PriceRule } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Input, Pagination, ReportPage, Segmented, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { companyDiscountForm, priceRuleForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { ItemPicker, type Picked } from "@/features/pricing/components/ItemPicker";
 import { RetailerPicker } from "@/features/pricing/components/RetailerPicker";

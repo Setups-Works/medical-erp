@@ -1,7 +1,7 @@
 "use client";
 
-import type { CustomerClaimSummary } from "@meno/api-client";
-import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
+import type { CustomerClaimSummary } from "@marunthagam/api-client";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { customerClaimStatus } from "../customerClaimUtils";
 

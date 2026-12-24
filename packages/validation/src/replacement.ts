@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- replacement management (RET-07): mirrors ReplacementRules / ReplacementService in meno-api
+// ---------------------------------------------------------------- replacement management (RET-07): mirrors ReplacementRules / ReplacementService in marunthagam-api
 
 export const REPLACEMENT_NOTES_DEFAULT_MAX = 300;
 export const REPLACEMENT_REASON_DEFAULT_MAX = 200;

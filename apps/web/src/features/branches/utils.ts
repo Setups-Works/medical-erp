@@ -1,5 +1,5 @@
-import type { BranchSettingsRequest, BranchSettingsView } from "@meno/api-client";
-import type { BranchSettingsForm } from "@meno/validation";
+import type { BranchSettingsRequest, BranchSettingsView } from "@marunthagam/api-client";
+import type { BranchSettingsForm } from "@marunthagam/validation";
 
 export const emptyBranchForm: BranchSettingsForm = {
   companyId: "",

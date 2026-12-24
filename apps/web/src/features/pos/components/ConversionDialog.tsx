@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PosConversion } from "@meno/api-client";
-import { Button, Callout, Checkbox, Dialog, DialogContent, Skeleton, formatMoney } from "@meno/ui";
+import type { PosConversion } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Dialog, DialogContent, Skeleton, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import type { CartLine } from "../cart";
 import { usePosConversions } from "../queries";

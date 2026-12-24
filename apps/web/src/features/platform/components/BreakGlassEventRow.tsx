@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { BreakGlassEvent } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input } from "@meno/ui";
-import { breakGlassReview, type BreakGlassReviewForm, type BreakGlassReviewValues } from "@meno/validation";
+import type { BreakGlassEvent } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input } from "@marunthagam/ui";
+import { breakGlassReview, type BreakGlassReviewForm, type BreakGlassReviewValues } from "@marunthagam/validation";
 import { formatDateTime } from "@/features/reports/utils";
 import { applyApiError } from "@/lib/problem";
 import { useReviewBreakGlass } from "../privilegedQueries";

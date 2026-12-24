@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PrivilegedApproval } from "@meno/api-client";
-import { Badge, Button, Callout } from "@meno/ui";
+import type { PrivilegedApproval } from "@marunthagam/api-client";
+import { Badge, Button, Callout } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";
 import { useCancelApproval, useDecideApproval } from "../privilegedQueries";

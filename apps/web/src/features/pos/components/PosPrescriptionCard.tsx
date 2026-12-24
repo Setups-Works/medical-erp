@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Icon, Popover, PopoverContent, PopoverTrigger, Skeleton, formatDate } from "@meno/ui";
+import { Button, Icon, Popover, PopoverContent, PopoverTrigger, Skeleton, formatDate } from "@marunthagam/ui";
 import { usePrescriptionBilling, usePrescriptionGate, usePrescriptions } from "@/features/compliance/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

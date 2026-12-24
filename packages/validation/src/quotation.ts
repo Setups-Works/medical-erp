@@ -1,5 +1,5 @@
 /**
- * Quotation (POS-19): mirrors QuotationService in meno-api. A line has a medicine and a quantity above 0 (up to 4 decimals) with an
+ * Quotation (POS-19): mirrors QuotationService in marunthagam-api. A line has a medicine and a quantity above 0 (up to 4 decimals) with an
  * optional discount of 0 to 100 percent; a quotation has 1 to the API's limit of lines, an optional customer name (up to 200), notes (up to 300),
  * and a valid-until date from today up to the API's limit of days ahead; a cancel reason is 3 to 200 characters.
  */

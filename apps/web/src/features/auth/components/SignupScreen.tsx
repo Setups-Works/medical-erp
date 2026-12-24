@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { SignupOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, ChoiceCards, Field, Input, PasswordInput, Progress, Select, Skeleton, cn } from "@meno/ui";
-import { signupForm, toSignupRequest, type SignupForm, type SignupValues } from "@meno/validation";
+import type { SignupOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, ChoiceCards, Field, Input, PasswordInput, Progress, Select, Skeleton, cn } from "@marunthagam/ui";
+import { signupForm, toSignupRequest, type SignupForm, type SignupValues } from "@marunthagam/validation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSignup, useSignupOptions } from "../queries";
@@ -29,7 +29,7 @@ export function SignupScreen() {
   const options = useSignupOptions();
   return (
     <AuthShell wide>
-      <AuthHeading title="Create your MENO account" description="Takes about two minutes. You can finish setting up your pharmacy later." />
+      <AuthHeading title="Create your Marunthagam account" description="Takes about two minutes. You can finish setting up your pharmacy later." />
       {options.isPending && (
         <div className="flex flex-col gap-3" aria-busy="true">
           <Skeleton className="h-9" />
@@ -172,7 +172,7 @@ function SignupFormView({ options }: { options: SignupOptions }) {
             <label className="flex items-start gap-2.5 text-[13.5px] text-ink-2">
               <Checkbox className="mt-0.5" {...form.register("acceptTerms")} aria-invalid={errors.acceptTerms ? true : undefined} />
               <span>
-                I accept the MENO terms of service and privacy notice <span className="text-ink-4">(version {options.termsVersion})</span>. My details are used to run my account, as the DPDP Act 2023 requires.
+                I accept the Marunthagam terms of service and privacy notice <span className="text-ink-4">(version {options.termsVersion})</span>. My details are used to run my account, as the DPDP Act 2023 requires.
               </span>
             </label>
             {errors.acceptTerms?.message && <p role="alert" className="text-[12.5px] text-critical">{errors.acceptTerms.message}</p>}

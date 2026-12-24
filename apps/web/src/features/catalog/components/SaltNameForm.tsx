@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { Salt } from "@meno/api-client";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { saltForm, type SaltForm } from "@meno/validation";
+import type { Salt } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { saltForm, type SaltForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateSalt, useUpdateSalt } from "../queries";
 

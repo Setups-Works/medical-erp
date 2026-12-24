@@ -1,8 +1,8 @@
 # What to build first (and how we meet every day)
 
-> For all seven of us. **Open it live in MENO Hub → Start here**: the same build order with each milestone's real status, everyone's next Step, this week's goal and today's meeting topic. This page is the written version (keep it in step with `project-management/src/lib/build-order.ts`).
+> For all seven of us. **Open it live in Marunthagam Hub → Start here**: the same build order with each milestone's real status, everyone's next Step, this week's goal and today's meeting topic. This page is the written version (keep it in step with `project-management/src/lib/build-order.ts`).
 >
-> Read this once, then bring it to the daily meeting. Your exact tasks, in order, are your **Steps** in MENO Hub → My tasks (same as `docs/team/members/<you>/TASK_ORDER.md`). This page explains **why that order** and **what to do while you wait**.
+> Read this once, then bring it to the daily meeting. Your exact tasks, in order, are your **Steps** in Marunthagam Hub → My tasks (same as `docs/team/members/<you>/TASK_ORDER.md`). This page explains **why that order** and **what to do while you wait**.
 
 ## 1. The one rule: build the road before the cars
 

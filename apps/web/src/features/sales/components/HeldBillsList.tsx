@@ -1,7 +1,7 @@
 "use client";
 
-import type { HeldBillSummary } from "@meno/api-client";
-import { Button, DataTable, EmptyState, Skeleton, type TableColumn, StatusText } from "@meno/ui";
+import type { HeldBillSummary } from "@marunthagam/api-client";
+import { Button, DataTable, EmptyState, Skeleton, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { HELD_EMPTY, billName, customerName, exactTime, heldStatus, relativeTime } from "../heldUtils";
 

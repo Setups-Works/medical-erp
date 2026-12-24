@@ -1,4 +1,4 @@
-import { createApiClient, isApiError, isNoAnswerStatus, type TokenResponse } from "@meno/api-client";
+import { createApiClient, isApiError, isNoAnswerStatus, type TokenResponse } from "@marunthagam/api-client";
 import { connectionStore } from "@/stores/connection";
 import { env } from "@/config/env";
 import { deviceBridge } from "./desktopDevice";

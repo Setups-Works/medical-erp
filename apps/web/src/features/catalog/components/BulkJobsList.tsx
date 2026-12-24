@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Pagination, Select, Skeleton } from "@meno/ui";
+import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, Pagination, Select, Skeleton } from "@marunthagam/ui";
 import { useSessionUser } from "@/lib/session";
 import { ANY } from "../utils";
 import {

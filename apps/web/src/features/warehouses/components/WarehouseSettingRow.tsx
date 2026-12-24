@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { Warehouse, WarehouseBranchSetting } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Select } from "@meno/ui";
-import { NO_WAREHOUSE, warehouseSettingForm, type WarehouseSettingForm } from "@meno/validation";
+import type { Warehouse, WarehouseBranchSetting } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Select } from "@marunthagam/ui";
+import { NO_WAREHOUSE, warehouseSettingForm, type WarehouseSettingForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useUpdateWarehouseSetting } from "../queries";
 import { formToSettingRequest, settingToForm } from "../utils";

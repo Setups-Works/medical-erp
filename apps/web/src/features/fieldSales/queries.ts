@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type FieldCustomerSheet, type FieldVisit } from "@meno/api-client";
+import { isApiError, type FieldCustomerSheet, type FieldVisit } from "@marunthagam/api-client";
 import { useOnline } from "@/hooks/useOnline";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

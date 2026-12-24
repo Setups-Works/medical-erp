@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { OnboardingNudges } from "@meno/api-client";
-import { Button, Callout, Field, Select, Skeleton, formatInstantInZone } from "@meno/ui";
-import { onboardingNudge, type OnboardingNudgeForm, type OnboardingNudgeValues } from "@meno/validation";
+import type { OnboardingNudges } from "@marunthagam/api-client";
+import { Button, Callout, Field, Select, Skeleton, formatInstantInZone } from "@marunthagam/ui";
+import { onboardingNudge, type OnboardingNudgeForm, type OnboardingNudgeValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useOnboardingNudges, useSendNudge } from "../onboardingQueries";
 

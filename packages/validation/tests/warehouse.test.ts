@@ -7,7 +7,7 @@ const firstMessage = (v: unknown) => {
   return r.success ? null : (r.error.issues[0]?.message ?? null);
 };
 
-describe("warehouseForm (same limits as the warehouse table in meno-api)", () => {
+describe("warehouseForm (same limits as the warehouse table in marunthagam-api)", () => {
   it("accepts a filled form and trims", () => {
     const r = warehouseForm.parse({ ...ok, code: " main/1 ", name: "  Main godown " });
     expect(r.code).toBe("main/1");

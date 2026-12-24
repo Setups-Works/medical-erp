@@ -1,4 +1,4 @@
-import { Card, EmptyState, formatMoney } from "@meno/ui";
+import { Card, EmptyState, formatMoney } from "@marunthagam/ui";
 import { shareText, shareWidth, type WholesaleSalesmanRow } from "../wholesaleDashboard";
 import { DashboardBarRow } from "./DashboardBarRow";
 

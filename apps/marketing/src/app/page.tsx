@@ -34,7 +34,7 @@ export default function HomePage() {
           <Eyebrow>Try it · no sign-up</Eyebrow>
           <h2 className="h2">Bill a prescription right here</h2>
           <p className="lead" style={{ fontSize: 18, marginTop: 16 }}>
-            Search, press Enter, fix the quantity and hit F10. Add a Schedule H1 medicine and watch MENO ask for the
+            Search, press Enter, fix the quantity and hit F10. Add a Schedule H1 medicine and watch Marunthagam ask for the
             prescription before it lets the bill through.
           </p>
           <PosDemo />

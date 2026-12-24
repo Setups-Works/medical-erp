@@ -1,7 +1,7 @@
 "use client";
 
-import type { IntelligenceBranch } from "@meno/api-client";
-import { SearchInput, Segmented, Select } from "@meno/ui";
+import type { IntelligenceBranch } from "@marunthagam/api-client";
+import { SearchInput, Segmented, Select } from "@marunthagam/ui";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 import { ALL } from "../utils";
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Salt } from "@meno/api-client";
-import { Button, Callout, Segmented, Icon, Menu, MenuContent, MenuItem, MenuTrigger, PageHeader } from "@meno/ui";
+import type { Salt } from "@marunthagam/api-client";
+import { Button, Callout, Segmented, Icon, Menu, MenuContent, MenuItem, MenuTrigger, PageHeader } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSaltOptions } from "../queries";

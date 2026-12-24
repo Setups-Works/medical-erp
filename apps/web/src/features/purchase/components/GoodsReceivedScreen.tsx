@@ -3,10 +3,10 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import type { GoodsReceiptDetail, GoodsReceiptSummary } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, StatStrip } from "@meno/ui";
-import { GRN_DEFAULT_REASON_MAX } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import type { GoodsReceiptDetail, GoodsReceiptSummary } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, StatStrip } from "@marunthagam/ui";
+import { GRN_DEFAULT_REASON_MAX } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useDocEyebrow } from "@/features/branches/useDocEyebrow";

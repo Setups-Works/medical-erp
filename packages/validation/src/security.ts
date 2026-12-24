@@ -1,6 +1,6 @@
 /**
  * Security assurance (PLT-44, SEC-07, /platform/security). Mirrors SecurityAssuranceController's request records,
- * the services' rules and the `security_*` constraints in meno-api: same limits, same words. Severities, sources,
+ * the services' rules and the `security_*` constraints in marunthagam-api: same limits, same words. Severities, sources,
  * statuses and chapters are chosen from the API's options, so only their shape is checked here.
  */
 import { z } from "zod";

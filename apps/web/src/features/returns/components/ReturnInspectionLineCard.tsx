@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { ReturnInspectionLine, ReturnInspectionResultOption } from "@meno/api-client";
-import { Badge, Button, Input, Segmented, formatDate } from "@meno/ui";
-import { RETURN_INSPECTION_NOTE_MAX, returnInspectionSave } from "@meno/validation";
+import type { ReturnInspectionLine, ReturnInspectionResultOption } from "@marunthagam/api-client";
+import { Badge, Button, Input, Segmented, formatDate } from "@marunthagam/ui";
+import { RETURN_INSPECTION_NOTE_MAX, returnInspectionSave } from "@marunthagam/validation";
 import { useRecordInspection } from "../returnInspectionQueries";
 import { INSPECTION_NO_MANAGE, expiryHint, inspectionChanged, inspectionCustomer, inspectionErrorMessage, isInspectionStale, plainQty, resultBadge, todayIso } from "../returnInspectionUtils";
 

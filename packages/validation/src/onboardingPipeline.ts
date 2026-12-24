@@ -1,4 +1,4 @@
-/** Set-up reminders to owners (PLT-28, /platform/onboarding). Mirrors OnboardingNudgeRequest in meno-api: same rules, same words. */
+/** Set-up reminders to owners (PLT-28, /platform/onboarding). Mirrors OnboardingNudgeRequest in marunthagam-api: same rules, same words. */
 import { z } from "zod";
 
 export const onboardingNudge = z.object({

@@ -1,7 +1,7 @@
-# MENO — Enterprise Pharmacy ERP
+# Marunthagam — Enterprise Pharmacy ERP
 ## Product Architecture, Engineering Team & Implementation Plan
 
-**Project:** MENO  
+**Project:** Marunthagam  
 **Organization:** Setups Works  
 **Product Category:** Pharmacy Management & Billing ERP  
 **Business Model:** Multi-tenant SaaS  
@@ -15,7 +15,7 @@
 
 # 1. Product Vision
 
-MENO is an enterprise-grade Pharmacy Management and Billing ERP designed for:
+Marunthagam is an enterprise-grade Pharmacy Management and Billing ERP designed for:
 
 - Retail medical shops
 - Wholesale medicine distributors
@@ -212,7 +212,7 @@ Offline billing should be implemented as a carefully designed capability, not as
 
 # 4. System Architecture
 
-MENO will initially follow a **Modular Monolith Architecture**.
+Marunthagam will initially follow a **Modular Monolith Architecture**.
 
 The backend will be one Spring Boot application, with clearly separated business modules.
 
@@ -221,7 +221,7 @@ Avoid starting with microservices. A modular monolith is more practical for a si
 ## 4.1 High-Level Architecture
 
 ```text
-                   MENO PHARMACY ERP
+                   Marunthagam PHARMACY ERP
                            |
              +-------------+-------------+
              |                           |
@@ -328,13 +328,13 @@ meno/
 │       └── README.md
 │
 ├── backend/
-│   └── meno-api/
+│   └── marunthagam-api/
 │       ├── src/
 │       │   ├── main/
 │       │   │   ├── java/
-│       │   │   │   └── com/setupsworks/meno/
+│       │   │   │   └── com/setupsworks/marunthagam/
 │       │   │   │       │
-│       │   │   │       ├── MenoApplication.java
+│       │   │   │       ├── MarunthagamApplication.java
 │       │   │   │       │
 │       │   │   │       ├── config/
 │       │   │   │       ├── security/
@@ -656,12 +656,12 @@ Maintain a current stock balance for performance, but reconcile it against the m
 
 # 8. Multi-Tenant Architecture
 
-MENO will support multiple independent pharmacy businesses.
+Marunthagam will support multiple independent pharmacy businesses.
 
 Example:
 
 ```text
-MENO PLATFORM
+Marunthagam PLATFORM
 │
 ├── Tenant A - ABC Medicals
 │   ├── Chennai Branch
@@ -1135,7 +1135,7 @@ Before commercial launch, investigate and validate:
 - Backup and data retention policies.
 - Electronic invoice and accounting requirements where applicable.
 
-MENO must not be treated as a replacement for the legal responsibilities of a licensed pharmacy.
+Marunthagam must not be treated as a replacement for the legal responsibilities of a licensed pharmacy.
 
 Obtain appropriate legal and pharmacy-domain review before production use.
 
@@ -1212,7 +1212,7 @@ These are future capabilities, not MVP commitments.
 
 # Final Vision
 
-MENO is not intended to be just another medical billing application.
+Marunthagam is not intended to be just another medical billing application.
 
 It is intended to become a complete Pharmacy ERP ecosystem supporting retail pharmacies, wholesale distributors and pharmacy chains.
 
@@ -1220,6 +1220,6 @@ The engineering team should build it with enterprise-level security, reliability
 
 **Build carefully. Test thoroughly. Release responsibly. Scale sustainably.**
 
-**MENO — Pharmacy Management, Simplified.**
+**Marunthagam — Pharmacy Management, Simplified.**
 
 **Developed by Setups Works.**

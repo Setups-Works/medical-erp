@@ -1,7 +1,7 @@
 "use client";
 
-import type { Reliability } from "@meno/api-client";
-import { Badge, Card, formatCount, type Tint } from "@meno/ui";
+import type { Reliability } from "@marunthagam/api-client";
+import { Badge, Card, formatCount, type Tint } from "@marunthagam/ui";
 
 export const CHECK_STATUS: Record<string, { label: string; tint: Tint }> = {
   OK: { label: "Good", tint: "green" },

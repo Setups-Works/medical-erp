@@ -11,7 +11,7 @@ const stats = [
   { to: 0, label: "stock or GST discrepancies allowed in the pilot audit" },
 ];
 
-/** Planning facts, not customer metrics: MENO has no customers yet and says so. */
+/** Planning facts, not customer metrics: Marunthagam has no customers yet and says so. */
 export function StatsStrip() {
   return (
     <div className="x-stats">

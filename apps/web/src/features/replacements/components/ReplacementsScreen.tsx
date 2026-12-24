@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ReplacementRow } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, type DataColumn } from "@meno/ui";
+import type { ReplacementRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

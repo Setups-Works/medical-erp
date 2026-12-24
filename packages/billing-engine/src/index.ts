@@ -1,5 +1,5 @@
 /**
- * @meno/billing-engine — TypeScript twin of the Java `taxation` + `pricing` engines (ADR-0011).
+ * @marunthagam/billing-engine — TypeScript twin of the Java `taxation` + `pricing` engines (ADR-0011).
  * Formulas: docs/architecture/CALCULATIONS.md. Contract: every case in contracts/test-vectors/** must pass.
  * Inputs and outputs are decimal strings; rates, thresholds and conventions are passed in from tenant settings.
  */

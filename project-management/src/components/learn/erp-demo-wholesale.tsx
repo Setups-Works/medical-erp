@@ -47,7 +47,7 @@ const GUIDE: Guide = {
   due: { label: "Due date", what: "Bill date + the retailer's credit days.", rule: "Computed, never typed. Drives ageing, reminders and interest.", why: "Printed so the retailer knows when to pay." },
   section: { label: "Section", what: "Sale, sales return, breakage/expiry return or replacement.", rule: "Returns are issued as credit notes with their own numbers, linked to this bill; replacement lines are invoice lines ⚠ CA.", why: "One document for the van driver, correct GST records behind it." },
   qty: { label: "Qty / Free", what: "Billed and free quantity (scheme 10 + 1).", rule: "Sale + replacement ≤ batch stock; free not charged but leaves stock.", why: "Free goods are real stock: the retailer's cost per unit drops." },
-  rate: { label: "Rate (PTR)", what: "Price to retailer per pack, before GST.", rule: "> 0 and below MRP; from the retailer's price list in MENO.", why: "Wholesale bills are exclusive of GST." },
+  rate: { label: "Rate (PTR)", what: "Price to retailer per pack, before GST.", rule: "> 0 and below MRP; from the retailer's price list in Marunthagam.", why: "Wholesale bills are exclusive of GST." },
   disc: { label: "Item discount %", what: "Trade discount on the line.", rule: "0–100 and within the cap; shown as 'Item discount' in the totals.", why: "Retailers compare discount, not just rate." },
   reason: { label: "Return reason", what: "Why goods came back.", rule: "From the reason master; breakage / expiry go to the dump stock, sales returns back to saleable stock after inspection.", why: "Expired goods must never be resold." },
   charges: { label: "Freight / insurance", what: "Charges added to the bill.", rule: "Amounts ≥ 0; GST on charges from the setting `billing.charges_gst` ⚠ CA (commonly follows the goods).", why: "Charges are income; their GST is output tax." },
@@ -59,7 +59,7 @@ const blankLine = (section: Section, med: Med, stock: WStock[]): WLine => {
   return { section, medId: med.id, batch: b?.batch ?? "", qty: "1", free: "0", rate: ptrOf(b?.mrp ?? med.mrp ?? "0", med.gstPct), disc: "0", reason: section === "SALES_RETURN" ? "Wrong item" : section === "BRK_EXP_RETURN" ? "Breakage" : "" };
 };
 
-/** Demo PTR: MRP ex-GST less 20 % (in MENO this comes from the price list). */
+/** Demo PTR: MRP ex-GST less 20 % (in Marunthagam this comes from the price list). */
 function ptrOf(mrp: string, gstPct: string): string {
   if (!RX.amount.test(mrp)) return "0";
   const ex = (m(mrp) * 1000000n) / (1000000n + m(gstPct));

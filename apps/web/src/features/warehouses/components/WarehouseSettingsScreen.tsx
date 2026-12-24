@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Callout, EmptyState, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, EmptyState, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useWarehouseSettings, useWarehouses } from "../queries";

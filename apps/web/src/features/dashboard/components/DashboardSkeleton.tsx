@@ -1,4 +1,4 @@
-import { Skeleton } from "@meno/ui";
+import { Skeleton } from "@marunthagam/ui";
 import { KpiGrid } from "./KpiGrid";
 
 /** The loading state of a dashboard: as many cell placeholders as the strip will show. Wrap it with `aria-busy`. */

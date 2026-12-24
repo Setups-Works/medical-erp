@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { type TradeSchemeEvaluation } from "@meno/api-client";
-import { billLineAmount } from "@meno/validation";
-import { Button, Callout, Dialog, DialogContent, Field, Input } from "@meno/ui";
-import { formatMoney } from "@meno/ui";
+import { type TradeSchemeEvaluation } from "@marunthagam/api-client";
+import { billLineAmount } from "@marunthagam/validation";
+import { Button, Callout, Dialog, DialogContent, Field, Input } from "@marunthagam/ui";
+import { formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEvaluateBill } from "../queries";
 import { pctText, qtyText } from "../utils";

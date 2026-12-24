@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { TeamOptions } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
-import { teamInvite, type TeamInvite, type TeamInviteForm } from "@meno/validation";
+import type { TeamOptions } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, Field, Input, Select } from "@marunthagam/ui";
+import { teamInvite, type TeamInvite, type TeamInviteForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useInviteStaff } from "../queries";
 

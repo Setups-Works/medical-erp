@@ -4,7 +4,7 @@
 
 | Term | Meaning | Code name |
 |---|---|---|
-| **Tenant** | The business that subscribes to MENO | `Tenant` |
+| **Tenant** | The business that subscribes to Marunthagam | `Tenant` |
 | **Company** | A legal entity (own GSTIN) under a tenant | `Company` |
 | **Branch** | A shop or warehouse with its own stock | `Branch` |
 | **Edition** | Retail or Wholesale feature set, set per company | `Edition` |
@@ -41,7 +41,7 @@
 | **NDPS** | Narcotic Drugs and Psychotropic Substances | `Schedule.NDPS` |
 | **OTC** | Over-the-counter, no prescription needed | `Schedule.OTC` |
 | **Rx / Prescription** | Doctor's prescription | `Prescription` |
-| **Purchase invoice** | Supplier's bill entered into MENO | `PurchaseInvoice` |
+| **Purchase invoice** | Supplier's bill entered into Marunthagam | `PurchaseInvoice` |
 | **GRN** | Goods Receipt Note — what physically arrived | `GoodsReceipt` |
 | **Sales invoice / Bill** | Our bill to customer | `SalesInvoice` |
 | **Held bill** | Unfinished bill parked at the counter | `HeldBill` |

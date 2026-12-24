@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm, type FieldValues, type Path, type UseFormSetError } from "react-hook-form";
-import { isApiError, type BranchSettingsOptions, type BranchSettingsView } from "@meno/api-client";
-import { Button, Callout, Field, FieldGroup, Input, Select } from "@meno/ui";
-import { branchSettingsForm, type BranchSettingsForm } from "@meno/validation";
+import { isApiError, type BranchSettingsOptions, type BranchSettingsView } from "@marunthagam/api-client";
+import { Button, Callout, Field, FieldGroup, Input, Select } from "@marunthagam/ui";
+import { branchSettingsForm, type BranchSettingsForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateBranch, useUpdateBranch } from "../queries";
 import { branchToForm, emptyBranchForm, formToBranchRequest } from "../utils";

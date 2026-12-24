@@ -1,5 +1,5 @@
 /*
- * MENO design tokens: "paper and ink" (docs/design/DESIGN_LANGUAGE.md §2).
+ * Marunthagam design tokens: "paper and ink" (docs/design/DESIGN_LANGUAGE.md §2).
  * The only place colour values live. Components use the Tailwind names mapped in theme.css.
  * Light is the default; `class="dark"` on <html> switches to Dark. `data-accent` picks the tenant accent.
  */
@@ -30,7 +30,7 @@
   --f-violet: #8a73a8;
   --f-pink: #b86e8c;
   --f-slate: #7a8088;
-  --accent-color: #0b6e5f; /* MENO green (dashboard demo); the tenant can pick another accent */
+  --accent-color: #0b6e5f; /* Marunthagam green (dashboard demo); the tenant can pick another accent */
   --accent-wash: color-mix(in srgb, var(--accent-color) 8%, transparent);
   --accent-line: color-mix(in srgb, var(--accent-color) 30%, transparent);
   --shadow-pop: 0 1px 2px #0000000f, 0 8px 28px #0000001a;

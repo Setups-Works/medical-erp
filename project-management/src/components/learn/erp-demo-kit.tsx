@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Check, Info } from "lucide-react";
 import { cn } from "@/lib/cn";
 
 /*
- * Shared pieces for the Day 21 ERP walkthrough. Option lists below are demo copies of what MENO reads from
+ * Shared pieces for the Day 21 ERP walkthrough. Option lists below are demo copies of what Marunthagam reads from
  * configuration tables and the API (AGENTS.md rule 13); names, GSTINs and licence numbers are made up.
  */
 
@@ -41,7 +41,7 @@ export const GSTIN_DIRECTORY: Record<string, { legal: string; line1: string; pin
   "33DDDDD3333D1Z1": { legal: "Old Town Pharma", line1: "9 Bazaar Road", pin: "600001", status: "Cancelled", type: "Regular" },
 };
 
-/** Every GST state code (first two characters of a GSTIN). Demo copy; MENO reads the state master. */
+/** Every GST state code (first two characters of a GSTIN). Demo copy; Marunthagam reads the state master. */
 export const GST_STATES: Record<string, string> = {
   "01": "Jammu and Kashmir", "02": "Himachal Pradesh", "03": "Punjab", "04": "Chandigarh", "05": "Uttarakhand",
   "06": "Haryana", "07": "Delhi", "08": "Rajasthan", "09": "Uttar Pradesh", "10": "Bihar", "11": "Sikkim",
@@ -108,7 +108,7 @@ export async function fetchGstPortal(gstin: string): Promise<GstPortal> {
   return json.data;
 }
 
-/** Demo HSN → GST rate (illustrative; MENO reads `hsn_tax` for the document date). */
+/** Demo HSN → GST rate (illustrative; Marunthagam reads `hsn_tax` for the document date). */
 export const HSNS = [
   { code: "3004", label: "3004 · Medicaments (dosage form)", gst: "5" },
   { code: "3304", label: "3304 · Skin-care preparations", gst: "18" },
@@ -139,7 +139,7 @@ export const MEDS: Med[] = [
   { id: "m3", name: "Dermacalm Lotion", pack: "100 ml", hsn: "3304", gstPct: "18", schedule: "OTC", barcode: "8900000000035", salt: "Calamine", mfr: "Skin Demo Co.", maxDisc: "10" },
 ];
 
-/** Counter role's discount cap in the demo (a role setting in MENO). */
+/** Counter role's discount cap in the demo (a role setting in Marunthagam). */
 export const ROLE_DISC_CAP = "10";
 
 /* ---------- Validation (VALIDATION_AND_BUSINESS_RULES.md §4) ---------- */
@@ -422,7 +422,7 @@ export function SectionLabel({ children, action }: { children: React.ReactNode; 
 
 /* ---------- Frame ---------- */
 
-/** Mock app window: route + title, so people see where the screen lives in MENO. */
+/** Mock app window: route + title, so people see where the screen lives in Marunthagam. */
 export function Screen({ route, title, children, actions }: { route: string; title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
     <div className="min-w-0 overflow-hidden rounded-tile bg-raised shadow-[inset_0_0_0_1px_var(--line-2)]">

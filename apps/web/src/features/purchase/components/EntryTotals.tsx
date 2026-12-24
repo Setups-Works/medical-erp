@@ -1,6 +1,6 @@
 "use client";
 
-import { Card, cn, formatMoney } from "@meno/ui";
+import { Card, cn, formatMoney } from "@marunthagam/ui";
 import { checkBillTotal, type EntryEstimate } from "../entryTotals";
 
 function Row({ label, value, quiet, testId }: { label: string; value: string; quiet?: boolean; testId?: string }) {

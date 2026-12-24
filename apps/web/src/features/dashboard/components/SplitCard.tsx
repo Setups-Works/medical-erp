@@ -1,4 +1,4 @@
-import { EmptyState } from "@meno/ui";
+import { EmptyState } from "@marunthagam/ui";
 import { shares } from "../trend";
 import { DashCard } from "./DashCard";
 

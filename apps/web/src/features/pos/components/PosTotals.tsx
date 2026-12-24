@@ -1,7 +1,7 @@
 "use client";
 
-import type { PosTotals as Totals } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
+import type { PosTotals as Totals } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
 
 /** PRC-14: every part on its own row, never merged. Offers, services, IGST and cess only show when the bill has them. */
 const ROWS = [

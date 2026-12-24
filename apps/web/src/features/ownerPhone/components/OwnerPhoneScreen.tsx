@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, ReportPage, Segmented } from "@meno/ui";
+import { Button, Callout, ReportPage, Segmented } from "@marunthagam/ui";
 import { useApprovals } from "@/features/approvals/queries";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { CREDIT_VIEW } from "@/features/credit/utils";

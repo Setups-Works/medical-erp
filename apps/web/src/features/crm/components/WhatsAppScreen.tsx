@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Callout, Card, DataTable, Field, Input, PageHeader, Select, formatDate } from "@meno/ui";
-import { campaignForm, type CampaignValues } from "@meno/validation";
+import { Button, Callout, Card, DataTable, Field, Input, PageHeader, Select, formatDate } from "@marunthagam/ui";
+import { campaignForm, type CampaignValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -36,7 +36,7 @@ export function WhatsAppScreen() {
       {book.isError && <Callout tone="critical">{problemMessage(book.error, "Couldn't load WhatsApp.")}</Callout>}
       {book.data && !book.data.connected && (
         <Callout tone="warning">
-          <span data-testid="whatsapp-state">WhatsApp is not connected. No message leaves MENO until you set up one of the two ways below.</span>
+          <span data-testid="whatsapp-state">WhatsApp is not connected. No message leaves Marunthagam until you set up one of the two ways below.</span>
         </Callout>
       )}
       {book.data?.connected && <Callout tone="info">WhatsApp is connected.</Callout>}

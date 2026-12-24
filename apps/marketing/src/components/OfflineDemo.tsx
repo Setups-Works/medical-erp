@@ -112,7 +112,7 @@ export function OfflineDemo() {
         </div>
 
         <div className="off__box">
-          <div className="micro">MENO cloud</div>
+          <div className="micro">Marunthagam cloud</div>
           <div style={{ display: "flex", alignItems: "baseline", gap: 10, marginTop: 12 }}>
             <span className="off__big num">{made - queued.length}</span>
             <span style={{ fontSize: 13, color: "var(--muted)" }}>bills received</span>

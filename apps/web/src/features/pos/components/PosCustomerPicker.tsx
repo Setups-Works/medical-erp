@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout } from "@meno/ui";
+import { Button, Callout } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

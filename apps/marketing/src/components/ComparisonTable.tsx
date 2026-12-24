@@ -42,7 +42,7 @@ export function ComparisonTable() {
           );
         })}
         <div className="card x-cv x-cv--meno">
-          <span className="micro">MENO · planned</span>
+          <span className="micro">Marunthagam · planned</span>
           <b className="num">
             {rows.length}
             <small>/{rows.length}</small>
@@ -67,7 +67,7 @@ export function ComparisonTable() {
               ))}
               <th scope="col" className={hl === 5 ? "x-meno is-hl" : "x-meno"}>
                 <button type="button" onClick={() => setHl(hl === 5 ? -1 : 5)} aria-pressed={hl === 5}>
-                  MENO
+                  Marunthagam
                 </button>
               </th>
             </tr>

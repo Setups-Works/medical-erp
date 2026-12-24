@@ -1,6 +1,6 @@
-import type { CustomerReceiptSummaryRow } from "@meno/api-client";
-import { d, fixed, type Dec } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
+import type { CustomerReceiptSummaryRow } from "@marunthagam/api-client";
+import { d, fixed, type Dec } from "@marunthagam/billing-engine";
+import type { Tint } from "@marunthagam/ui";
 
 export const RECEIPT_VIEW = "payment.customer.view";
 export const RECEIPT_MANAGE = "payment.customer.manage";

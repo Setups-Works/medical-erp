@@ -1,5 +1,5 @@
 /**
- * Stock count (INV-09): mirrors StockCountService in meno-api. A counted quantity is empty (not counted) or 0 or more, below 100000,
+ * Stock count (INV-09): mirrors StockCountService in marunthagam-api. A counted quantity is empty (not counted) or 0 or more, below 100000,
  * with up to 3 decimals; a cycle count names 1 to the API's limit of medicines; a cancel reason is 3 to 200 characters.
  */
 import { z } from "zod";

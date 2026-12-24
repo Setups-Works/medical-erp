@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import type { PosItem, PosOptions, PosQuote } from "@meno/api-client";
-import type { PosLineColumn } from "@meno/validation";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Input, Kbd, formatInstantInZone } from "@meno/ui";
+import type { PosItem, PosOptions, PosQuote } from "@marunthagam/api-client";
+import type { PosLineColumn } from "@marunthagam/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Input, Kbd, formatInstantInZone } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { pointsUsed } from "@/features/crm/benefits";
 import { PosBenefits, type AppliedBenefit } from "@/features/crm/components/PosBenefits";

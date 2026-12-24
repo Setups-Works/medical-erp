@@ -1,6 +1,6 @@
-import type { CeilingBatchResult, CeilingEntry, Doctor, DoctorRequest, NewCeilingPriceRequest } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
-import type { CeilingPriceForm, CeilingPriceValues, DoctorForm, DoctorValues } from "@meno/validation";
+import type { CeilingBatchResult, CeilingEntry, Doctor, DoctorRequest, NewCeilingPriceRequest } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
+import type { CeilingPriceForm, CeilingPriceValues, DoctorForm, DoctorValues } from "@marunthagam/validation";
 
 export const MIN_SEARCH = 2;
 
@@ -67,7 +67,7 @@ export const clinicText = (d: Doctor) => [d.clinic, d.city].filter(Boolean).join
 
 
 /** The words the page uses for what it is, kept in one place so the banners and the empty states agree. */
-export const CEILING_SOURCE_NOTE = "Ceiling prices are entered by your pharmacy from NPPA notifications. MENO does not supply or update them.";
+export const CEILING_SOURCE_NOTE = "Ceiling prices are entered by your pharmacy from NPPA notifications. Marunthagam does not supply or update them.";
 export const CEILING_ADVISORY_NOTE = "Advisory only: purchase and billing do not check these prices until they are built.";
 export const CEILING_EMPTY = "No ceiling prices recorded.";
 export const MRP_EMPTY = "Nothing to check yet.";

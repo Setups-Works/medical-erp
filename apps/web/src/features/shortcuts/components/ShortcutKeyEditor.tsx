@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { comboFromEvent, conflictFor, defaultKeys, type ShortcutSpec } from "@/config/shortcuts";
 import { problemMessage } from "@/lib/problem";
 import { useResetShortcut, useSetShortcut } from "../queries";

@@ -1,4 +1,4 @@
-import { INDIAN_MOBILE_PATTERN } from "@meno/validation";
+import { INDIAN_MOBILE_PATTERN } from "@marunthagam/validation";
 
 /** POS-30: what the counter typed about a walk-in; all optional. */
 export type WalkInDetails = { mobile: string; age: string; gender: string; address: string; consent: boolean };

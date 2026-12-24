@@ -66,7 +66,7 @@ export function useCancelEway() {
   return useMutation({ mutationFn: ({ id, version, reason }: { id: string; version: number; reason: string }) => api.post("/api/v1/eway-bills/{id}/cancel", { params: { id }, body: { reason }, ifMatch: version }), onSettled: done });
 }
 
-/** Saves the portal's bulk-upload file for the ticked bills. A file for the person to upload: MENO files nothing. */
+/** Saves the portal's bulk-upload file for the ticked bills. A file for the person to upload: Marunthagam files nothing. */
 export function useExportEway() {
   return useMutation({
     mutationFn: async (ids: string[]) => {

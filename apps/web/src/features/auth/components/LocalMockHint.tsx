@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout } from "@meno/ui";
+import { Callout } from "@marunthagam/ui";
 import { env } from "@/config/env";
 
 /** Shows demo codes when local mocks are on. Renders nothing in staging / production (mocks are local only). */

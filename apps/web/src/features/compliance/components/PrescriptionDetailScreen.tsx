@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, Callout, Field, Input, ReportPage, Select, formatDateLong, formatFileSize } from "@meno/ui";
+import { Badge, Button, Callout, Field, Input, ReportPage, Select, formatDateLong, formatFileSize } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { downloadPrescriptionAttachment, usePrescription, usePrescriptionOptions, useUploadPrescriptionAttachment } from "../queries";

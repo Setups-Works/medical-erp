@@ -1,5 +1,5 @@
 /**
- * MSW handlers. `builtHandlers` imitate meno-api (same paths, codes and rules, so screens behave the same against the
+ * MSW handlers. `builtHandlers` imitate marunthagam-api (same paths, codes and rules, so screens behave the same against the
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
@@ -8,8 +8,8 @@ import { PUBLIC_API } from "./publicApi";
 import { MOCK_LESSONS } from "./training";
 import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
-import { d, fixed } from "@meno/billing-engine";
-import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@marunthagam/validation";
 import { db, kept, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockHelp, type MockHelpCall, type MockHelpGrant, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
@@ -555,7 +555,7 @@ function helpState(t: MockTenant, owner = "Owner"): MockHelp {
   once("callrequested", () => h.call.push({ id: newId(), status: "REQUESTED", preferredDate: today(), window: "AFTERNOON", phone: "+919876543210", note: "Please call after lunch", requestedAt: new Date().toISOString(), version: 0 }));
   once("events", () => {
     const g = h.grants[0];
-    if (g) h.events.push({ id: newId(), grantId: g.id, occurredAt: hours(-0.5), actorName: "Asha (MENO support)", action: "VIEWED_ITEMS", entityType: "ITEM", summary: "Looked at the medicine list" });
+    if (g) h.events.push({ id: newId(), grantId: g.id, occurredAt: hours(-0.5), actorName: "Asha (Marunthagam support)", action: "VIEWED_ITEMS", entityType: "ITEM", summary: "Looked at the medicine list" });
   });
   return h;
 }
@@ -2884,7 +2884,7 @@ const manufacturerHandlers = [
   ),
 ];
 
-// ---- drug classification (CAT-03): the platform schedules, nothing confirmed by default (MENO ships no statutory values)
+// ---- drug classification (CAT-03): the platform schedules, nothing confirmed by default (Marunthagam ships no statutory values)
 const canManageSchedules = (u: MockUser) => permissionsOf(u).includes("catalog.schedule.manage");
 type MockRule = { rxRequired?: boolean; registerRequired?: boolean; retentionYears?: number; source?: string; updatedAt: string; version: number };
 const mockRules = new Map<string, MockRule>();
@@ -6710,7 +6710,7 @@ const securityPolicyHandlers = [
   })),
 ];
 
-// ---- Data residency and leaving MENO (PLT-37): in memory.
+// ---- Data residency and leaving Marunthagam (PLT-37): in memory.
 type DrExit = { id: string; status: string; reason?: string; requestedAt: string; requestedBy: string; eraseAfter: string; coolingOff: boolean; exportName?: string; exportSize?: number; exportFiles?: number; exportRows?: number; exportedAt?: string; completedAt?: string; certificateNo?: string };
 let drExit: DrExit | null = null;
 const drRules = [
@@ -7999,7 +7999,7 @@ type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName:
 const mockBankAccounts = kept<Record<string, MockBankAccount[]>>("bank-accounts", {});
 const MOCK_IFSC: Record<string, { bank: string; branch: string; address?: string; city?: string; district?: string; state?: string }> = {
   HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" },
-  // Not in MENO's own list: the shape the online directory gives (ADR-0027).
+  // Not in Marunthagam's own list: the shape the online directory gives (ADR-0027).
   KKBK0000469: { bank: "Kotak Mahindra Bank", branch: "ANNA NAGAR", address: "BLOCK Q-100, 3RD AVENUE, ANNA NAGAR, CHENNAI 600040, TAMILNADU", city: "CHENNAI", district: "CHENNAI", state: "TAMIL NADU" },
 };
 const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
@@ -8241,7 +8241,7 @@ const planCatalogue = (tenantId: string, user: Parameters<typeof permissionsOf>[
     canManage: permissionsOf(user).includes("subscription.plan.manage"),
     plans: MOCK_PLANS.map((p) => {
       const isCurrent = sub?.planId === p.id;
-      const reason = isCurrent ? "This is your plan." : sub && !sub.trial ? "Your business already has a plan. Contact MENO to change it." : p.edition !== "BOTH" && p.edition !== edition ? `For ${p.edition === "RETAIL" ? "Retail" : "Wholesale"} businesses only.` : p.maxUsers != null && usage.users > p.maxUsers ? `Your business has ${usage.users} active users; this plan allows ${p.maxUsers}.` : undefined;
+      const reason = isCurrent ? "This is your plan." : sub && !sub.trial ? "Your business already has a plan. Contact Marunthagam to change it." : p.edition !== "BOTH" && p.edition !== edition ? `For ${p.edition === "RETAIL" ? "Retail" : "Wholesale"} businesses only.` : p.maxUsers != null && usage.users > p.maxUsers ? `Your business has ${usage.users} active users; this plan allows ${p.maxUsers}.` : undefined;
       return { ...p, currency: "INR", current: isCurrent, selectable: !reason, reason };
     }),
   };
@@ -8266,7 +8266,7 @@ const planHandlers = [
       if (!plan) return problem(404, "SUBSCRIPTION_PLAN_NOT_FOUND", "This plan doesn't exist.");
       const existing = mockSubscriptions[tenant.id];
       if (existing?.planId === planId) return HttpResponse.json(planCatalogue(tenant.id, user), { headers: { ETag: `"${existing.version}"` } });
-      if (existing && !existing.trial) return problem(409, "SUBSCRIPTION_ALREADY_ACTIVE", "Your business already has a plan. Contact MENO to change it.");
+      if (existing && !existing.trial) return problem(409, "SUBSCRIPTION_ALREADY_ACTIVE", "Your business already has a plan. Contact Marunthagam to change it.");
       const view = planCatalogue(tenant.id, user);
       const choice = view.plans.find((p) => p.id === planId);
       if (choice && !choice.selectable) return problem(plan.edition !== "BOTH" && plan.edition !== view.edition ? 422 : 409, plan.edition !== "BOTH" && plan.edition !== view.edition ? "SUBSCRIPTION_EDITION_MISMATCH" : "SUBSCRIPTION_USAGE_OVER_LIMIT", choice.reason ?? "This plan can't be chosen.");
@@ -8312,7 +8312,7 @@ const licenseHandlers = [
         );
       }
       mockLicenseTries[tenant.id] = [...tries, Date.now()];
-      if (mockLicenses[tenant.id] || mockSwitch("meno.mock.license", "activated")) return problem(409, "SUBSCRIPTION_LICENSE_ALREADY_ACTIVE", "This business already has an active license. To renew or change it, contact MENO support.");
+      if (mockLicenses[tenant.id] || mockSwitch("meno.mock.license", "activated")) return problem(409, "SUBSCRIPTION_LICENSE_ALREADY_ACTIVE", "This business already has an active license. To renew or change it, contact Marunthagam support.");
       // The server reads I, L as 1 and O as 0, ignores spaces and hyphens, and compares the check character first.
       const cleaned = raw.toUpperCase().replace(/[\s\u00a0-]/g, "").replace(/[IL]/g, "1").replace(/O/g, "0").replace(/^MEN0/, "MENO");
       if (cleaned !== MOCK_LICENSE_KEY) return problem(422, "SUBSCRIPTION_LICENSE_INVALID", "This license key could not be activated. Check it and try again, or contact support.");
@@ -8362,7 +8362,7 @@ const choiceHandlers = [
 // no mail server and no WhatsApp provider, so only SMS can be switched on here, like the API with application-local.yml.
 const mockChannelOn = new Set<string>();
 const MOCK_CHANNELS = [
-  { code: "EMAIL", label: "Email", available: false, unavailableReason: "Switch on alert emails in Email settings. MENO also needs a mail server." },
+  { code: "EMAIL", label: "Email", available: false, unavailableReason: "Switch on alert emails in Email settings. Marunthagam also needs a mail server." },
   { code: "SMS", label: "SMS", available: true },
   { code: "WHATSAPP", label: "WhatsApp", available: false, unavailableReason: "No WhatsApp provider is connected yet." },
 ] as const;
@@ -9071,7 +9071,7 @@ const partyTermHandlers = [
     }),
   ),
 ];
-// ---- retail dashboard (DSH-02): the shapes meno-api sends for a day with bills; synthetic figures
+// ---- retail dashboard (DSH-02): the shapes marunthagam-api sends for a day with bills; synthetic figures
 const retailDashboardHandlers = [
   http.get(
     `${API}/dashboard/retail`,
@@ -10820,7 +10820,7 @@ const salesInvoiceHandlers = [
       acknowledgeDays: 3,
       triageDays: 7,
       fixTargets: fixTargets(),
-      scope: ["The MENO web app and API, with your own test account."],
+      scope: ["The Marunthagam web app and API, with your own test account."],
       outOfScope: ["Other people's data.", "Denial of service."],
       howToReport: ["Say what you found, where, and how to repeat it."],
       safeHarbour: false,
@@ -11963,7 +11963,7 @@ const salesOrderHandlers = [
   ),
   http.get(
     `${API}/sales-orders/sources`,
-    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" })).concat({ code: "MENO", label: "Sent from MENO", incoming: true }, { code: "PORTAL", label: "Retailer portal", incoming: true })) : denied())),
+    withAuth(({ user }) => (permissionsOf(user).includes("sales.order.view") ? HttpResponse.json(SALES_ORDER_SOURCES.map((s) => ({ ...s, incoming: s.code === "PHONE" || s.code === "WHATSAPP" })).concat({ code: "MENO", label: "Sent from Marunthagam", incoming: true }, { code: "PORTAL", label: "Retailer portal", incoming: true })) : denied())),
   ),
   http.get(
     `${API}/sales-orders/customer-terms/:customerId/rate`,
@@ -13355,7 +13355,7 @@ const roleHandlers = [
     withAuth<{ code: string }>(async ({ tenant, user, params, request }) => {
       if (!canRoles(user, true)) return denied();
       const role = (tenant.customRoles ?? []).find((r) => r.code === params.code && !r.archived);
-      if (!role) return tenantRoles(tenant).some((r) => r.code === params.code) ? problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "MENO's default roles keep their names. Create your own role to use another name.") : problem(404, "IDENTITY_ROLE_NOT_FOUND", "Role not found.");
+      if (!role) return tenantRoles(tenant).some((r) => r.code === params.code) ? problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "Marunthagam's default roles keep their names. Create your own role to use another name.") : problem(404, "IDENTITY_ROLE_NOT_FOUND", "Role not found.");
       const b = await body(request);
       if (ifMatchOf(request) !== role.version) return conflict();
       if (labelTaken(tenant, String(b.label ?? ""), role.code)) return problem(409, "IDENTITY_ROLE_NAME_TAKEN", "A role with this name already exists.");
@@ -13384,7 +13384,7 @@ const roleHandlers = [
       if (!canRoles(user, true)) return denied();
       const d = roleDetail(tenant, params.code);
       if (d instanceof Response) return d;
-      if (d.custom) return problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "Only MENO's default roles can be reset.");
+      if (d.custom) return problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "Only Marunthagam's default roles can be reset.");
       delete tenant.rolePermissions?.[params.code];
       db.save();
       return HttpResponse.json(roleDetail(tenant, params.code));
@@ -13395,7 +13395,7 @@ const roleHandlers = [
     withAuth<{ code: string }>(({ tenant, user, params }) => {
       if (!canRoles(user, true)) return denied();
       const role = (tenant.customRoles ?? []).find((r) => r.code === params.code && !r.archived);
-      if (!role) return problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "MENO's default roles can't be removed.");
+      if (!role) return problem(409, "IDENTITY_ROLE_NOT_EDITABLE", "Marunthagam's default roles can't be removed.");
       if (holders(tenant, role.code).activeUsers > 0) return problem(409, "IDENTITY_ROLE_IN_USE", "People still have this role or are invited with it. Give them another role first.");
       role.archived = true;
       db.save();
@@ -13689,9 +13689,9 @@ const healthHandlers = [
         ? { code: "LICENCE", title: "Licence", status: "WARNING", count: 1, oldestAt: new Date(Date.now() + 5 * 86_400_000).toISOString(), detail: "Your Growth plan ends on 27-12-2026 (5 days left).", hint: "Open Subscription to renew or choose a plan.", items: [{ label: "Growth", since: new Date(Date.now() + 5 * 86_400_000).toISOString(), note: "Ends on 27-12-2026" }], fix: fix("subscription.plan.view", "Open Subscription", "/admin/subscription") }
         : { code: "LICENCE", title: "Licence", status: "OK", count: 0, detail: "Your Growth plan runs until 31-03-2027 (99 days left).", items: [] },
       mockSwitch("meno.mock.health", "unknown")
-        ? { code: "BACKUP", title: "Backups", status: "UNKNOWN", count: 0, detail: "We couldn't check this just now.", hint: "Refresh in a minute. If it keeps failing, tell MENO support.", items: [] }
+        ? { code: "BACKUP", title: "Backups", status: "UNKNOWN", count: 0, detail: "We couldn't check this just now.", hint: "Refresh in a minute. If it keeps failing, tell Marunthagam support.", items: [] }
         : bad
-          ? { code: "BACKUP", title: "Backups", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "The newest backup failed. The last good one finished 3 days ago.", hint: "MENO runs the backups. If this stays amber or red, tell MENO support.", items: [{ label: "Backup failed", since: ago(1), note: "The backup stopped with an error." }] }
+          ? { code: "BACKUP", title: "Backups", status: "CRITICAL", count: 1, oldestAt: ago(80), detail: "The newest backup failed. The last good one finished 3 days ago.", hint: "Marunthagam runs the backups. If this stays amber or red, tell Marunthagam support.", items: [{ label: "Backup failed", since: ago(1), note: "The backup stopped with an error." }] }
           : { code: "BACKUP", title: "Backups", status: "OK", count: 0, detail: "The last backup finished 5 hours ago.", items: [{ label: "Backup finished", since: ago(5), note: "Copied off the server" }] },
     ];
     const rank = (st: string) => (st === "CRITICAL" ? 3 : st === "WARNING" ? 2 : st === "UNKNOWN" ? 1 : 0);
@@ -16455,7 +16455,7 @@ const alertHandlers = [
 ];
 
 // ---------------------------------------------------------------- banned and recalled drugs (compliance BannedDrugController, CAT-12)
-// The list starts empty: MENO ships no statutory entries. E2E only: sessionStorage "meno.mock.banned" = "error" makes the list fail
+// The list starts empty: Marunthagam ships no statutory entries. E2E only: sessionStorage "meno.mock.banned" = "error" makes the list fail
 // (the error state and Try again); "conflict" makes the next lift answer 409 (someone else changed the entry first).
 type MockBanned = { id: string; tenantId: string; kind: "BANNED" | "RECALLED"; title: string; itemId?: string; itemName?: string; batchNo?: string; referenceNo: string; notifiedOn: string; sourceNote?: string; reason?: string; status: "ACTIVE" | "LIFTED"; liftedOn?: string; liftedNote?: string; key?: string; createdAt: string; updatedAt: string; version: number };
 const mockBanned: MockBanned[] = [];
@@ -16935,8 +16935,8 @@ const onlineOrderHandlers = [
   ),
 ];
 
-// ---- distributor marketplace (PUR-18): the linked distributor above plus the price lists loaded here. Same ranking as meno-api's
-// OfferRank. "meno.mock.trade" = "changed" (409 once) or "fail" (orders to distributors who are not on MENO fail until cleared).
+// ---- distributor marketplace (PUR-18): the linked distributor above plus the price lists loaded here. Same ranking as marunthagam-api's
+// OfferRank. "meno.mock.trade" = "changed" (409 once) or "fail" (orders to distributors who are not on Marunthagam fail until cleared).
 type MockOfferLine = { id: string; lineNo: number; code?: string; name: string; packLabel?: string; manufacturer?: string; rate: string; discountPct: string; schemeBuy?: string; schemeFree?: string; stockQty?: string; itemId?: string; itemName?: string; matchedBy?: string };
 type MockOfferList = { supplierId: string; supplierName: string; asOf: string; validTo: string; expired: boolean; fileName?: string; columns: Record<string, string>; updatedAt: string; version: number; lines: MockOfferLine[] };
 const MOCK_OFFER_VALID_DAYS = 7;
@@ -17419,7 +17419,7 @@ export const builtHandlers = [
   // ---------------------------------------------------------------- auth
   http.post(`${API}/auth/login`, async ({ request }) => {
     const b = await body(request);
-    // Same matching as meno-api: email (lower-cased) or the 10 mobile digits in any common form.
+    // Same matching as marunthagam-api: email (lower-cased) or the 10 mobile digits in any common form.
     const id = String(b.identifier ?? "").trim().toLowerCase();
     const digits = id.replace(/[\s-]/g, "").replace(/^(\+?91|0)(?=\d{10}$)/, "");
     const user = db.get().users.find((u) => (id.includes("@") ? u.email === id : u.mobile === digits) && u.password === b.password && !u.disabled);
@@ -17444,7 +17444,7 @@ export const builtHandlers = [
     HttpResponse.json({
       items: [
         {
-          invoice: { id: "inv-1", kind: "INVOICE", number: "MN/26-27/00001", issuedOn: "2026-12-01", description: "MENO subscription", total: "1180.00", taxable: "1000.00", cgst: "90.00", sgst: "90.00", igst: "0.00", gstRate: "18.00", supplierName: "MENO", supplierAddress: "Chennai", supplierGstin: "33AAAAA0000A1Z5", buyerName: "Sample Medicals", buyerAddress: "Chennai", buyerStateCode: "33", buyerStateName: "Tamil Nadu", sacCode: "998314" },
+          invoice: { id: "inv-1", kind: "INVOICE", number: "MN/26-27/00001", issuedOn: "2026-12-01", description: "Marunthagam subscription", total: "1180.00", taxable: "1000.00", cgst: "90.00", sgst: "90.00", igst: "0.00", gstRate: "18.00", supplierName: "MENO", supplierAddress: "Chennai", supplierGstin: "33AAAAA0000A1Z5", buyerName: "Sample Medicals", buyerAddress: "Chennai", buyerStateCode: "33", buyerStateName: "Tamil Nadu", sacCode: "998314" },
           paid: "500.00",
           due: "680.00",
           status: "DUE",
@@ -17689,7 +17689,7 @@ export const builtHandlers = [
     if (b.acceptedTermsVersion !== TERMS_VERSION) return invalid("IDENTITY_TERMS_NOT_ACCEPTED", "Accept the current terms and privacy notice.");
     if (!STATES.some((st) => st.code === b.stateCode)) return invalid("TENANCY_STATE_UNKNOWN", "Choose your state.");
     const email = String(b.email).trim().toLowerCase();
-    if (s.users.some((u) => u.email === email)) return problem(409, "IDENTITY_EMAIL_TAKEN", "This email already has a MENO account. Sign in instead.");
+    if (s.users.some((u) => u.email === email)) return problem(409, "IDENTITY_EMAIL_TAKEN", "This email already has a Marunthagam account. Sign in instead.");
     if (s.users.some((u) => u.mobile === String(b.mobile))) return problem(409, "IDENTITY_MOBILE_TAKEN", "An account with this mobile number already exists. Sign in instead.");
     const tenantId = newId();
     s.tenants[tenantId] = { id: tenantId, name: String(b.businessName), stateCode: String(b.stateCode), licences: {}, branches: [], settings: {}, progress: {}, live: false };
@@ -18000,11 +18000,11 @@ export const builtHandlers = [
       const formData = await request.formData();
       const file = formData.get("file");
       if (!(file instanceof File) || !file.name.toLowerCase().endsWith(".xlsx")) {
-        return invalid("TENANCY_IMPORT_FILE_INVALID", "Upload a valid .xlsx Excel workbook generated from a MENO import template.");
+        return invalid("TENANCY_IMPORT_FILE_INVALID", "Upload a valid .xlsx Excel workbook generated from a Marunthagam import template.");
       }
       const head = new Uint8Array(await file.slice(0, 2).arrayBuffer());
       if (head.length < 2 || head[0] !== 0x50 || head[1] !== 0x4b) {
-        return invalid("TENANCY_IMPORT_FILE_INVALID", "Upload a valid .xlsx Excel workbook generated from a MENO import template.");
+        return invalid("TENANCY_IMPORT_FILE_INVALID", "Upload a valid .xlsx Excel workbook generated from a Marunthagam import template.");
       }
 
       const allValid = file.name.toLowerCase().includes("valid");
@@ -18072,7 +18072,7 @@ export const builtHandlers = [
       });
     }),
   ),
-  // Mobile OTP (meno-api VerificationController); local code is MOCK_OTP.
+  // Mobile OTP (marunthagam-api VerificationController); local code is MOCK_OTP.
   http.post(`${API}/auth/verify-mobile/send`, () => new HttpResponse(null, { status: 202 })),
   http.post(`${API}/auth/verify-mobile`, async ({ request }) => {
     const code = String((await body(request)).code ?? "");

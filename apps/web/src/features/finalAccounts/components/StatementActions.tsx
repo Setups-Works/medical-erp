@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { downloadCsv } from "../csv";
 
 /** Print and CSV for one statement. */

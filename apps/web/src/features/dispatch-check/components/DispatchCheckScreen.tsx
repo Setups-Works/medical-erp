@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Field, Input, ListPage, Skeleton, Table, TBody, Td, Th, THead, Tabs, TabsContent, TabsList, TabsTrigger, Tr, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, Field, Input, ListPage, Skeleton, Table, TBody, Td, Th, THead, Tabs, TabsContent, TabsList, TabsTrigger, Tr, formatDate } from "@marunthagam/ui";
 import { useChallans } from "@/features/delivery-challans/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useChallanCheck, useCompleteCheck, useRemoveScan, useScan, useStartCheck } from "../queries";

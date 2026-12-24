@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input, PasswordInput } from "@meno/ui";
-import { portalSignInForm, type PortalSignInValues } from "@meno/validation";
+import { Button, Callout, Field, Input, PasswordInput } from "@marunthagam/ui";
+import { portalSignInForm, type PortalSignInValues } from "@marunthagam/validation";
 import { AuthHeading } from "@/features/auth/components/AuthShell";
 import { applyApiError } from "@/lib/problem";
 import { usePortalSignIn } from "../queries";

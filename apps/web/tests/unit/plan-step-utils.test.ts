@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { choosePlanForm } from "@meno/validation";
+import { choosePlanForm } from "@marunthagam/validation";
 import { planSummary } from "@/features/onboarding/utils";
 
 describe("planSummary (PLT-14)", () => {

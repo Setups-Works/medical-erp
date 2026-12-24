@@ -1,5 +1,5 @@
-import type { ReferenceDataset } from "@meno/api-client";
-import { formatCount, formatFileSize, isoDateInZone, type Tint } from "@meno/ui";
+import type { ReferenceDataset } from "@marunthagam/api-client";
+import { formatCount, formatFileSize, isoDateInZone, type Tint } from "@marunthagam/ui";
 
 export type DatasetStatus = NonNullable<ReferenceDataset["status"]>;
 

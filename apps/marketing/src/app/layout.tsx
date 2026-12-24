@@ -11,14 +11,14 @@ const manrope = Manrope({ subsets: ["latin"], weight: ["300", "400", "500", "600
 
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
-  title: { default: "MENO — Pharmacy management, simplified", template: "%s · MENO" },
+  title: { default: "Marunthagam — Pharmacy management, simplified", template: "%s · Marunthagam" },
   description:
     "Pharmacy billing and inventory for medical shops, chains and distributors in India. Keyboard-first counter billing that works offline, batch-wise stock and expiry, GST-ready exports.",
   openGraph: {
-    title: "MENO — Pharmacy management, simplified",
+    title: "Marunthagam — Pharmacy management, simplified",
     description: "Retail and wholesale pharmacy software for India. Billing that keeps working when the internet doesn't.",
     type: "website",
-    siteName: "MENO",
+    siteName: "Marunthagam",
   },
 };
 

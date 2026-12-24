@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, ReportPage, type TableColumn } from "@meno/ui";
+import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, ReportPage, type TableColumn } from "@marunthagam/ui";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { fileNameFromDisposition } from "@/features/catalog/utils";
 import { usePermissions } from "@/hooks/usePermissions";

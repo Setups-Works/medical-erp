@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { GoodsReceiptDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
+import type { GoodsReceiptDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useGoodsReceipt } from "../grnQueries";
 import { GRN_STOCK_NOTE, canCancelGrn, canInvoiceGrn, grnStatus, invoiceFromGrnHref, showQty } from "../grnUtils";

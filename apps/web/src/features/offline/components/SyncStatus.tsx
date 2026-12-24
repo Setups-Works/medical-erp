@@ -8,7 +8,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { deviceBridge } from "@/lib/desktopDevice";
 import { shortcutKeys } from "@/config/shortcuts";
 import { useReachable } from "@/stores/connection";
-import { useKeyText, Button, Icon, cn, formatInstantInZone } from "@meno/ui";
+import { useKeyText, Button, Icon, cn, formatInstantInZone } from "@marunthagam/ui";
 import { useOfflineState } from "../store";
 import { syncNow } from "../sync";
 

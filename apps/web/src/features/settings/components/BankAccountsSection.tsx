@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { BankAccount } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, Skeleton } from "@meno/ui";
-import { editBankAccountForm, newBankAccountForm, type EditBankAccountFormValues, type NewBankAccountFormInput, type NewBankAccountFormValues } from "@meno/validation";
+import type { BankAccount } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, Skeleton } from "@marunthagam/ui";
+import { editBankAccountForm, newBankAccountForm, type EditBankAccountFormValues, type NewBankAccountFormInput, type NewBankAccountFormValues } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { IfscLookup, useIfscLookup } from "@/features/reference/components/IfscLookup";

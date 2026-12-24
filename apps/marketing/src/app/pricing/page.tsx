@@ -9,7 +9,7 @@ import { links } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Pricing",
-  description: "MENO plans are being finalised. Pilot pharmacies get early access and early-access pricing.",
+  description: "Marunthagam plans are being finalised. Pilot pharmacies get early access and early-access pricing.",
 };
 
 // No prices until P7 pricing is approved (LANDING_PAGE.md §4): plans show what's included, not amounts.

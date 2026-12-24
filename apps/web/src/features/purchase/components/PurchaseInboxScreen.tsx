@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { InboxBill, InboxSettings } from "@meno/api-client";
-import { Button, Callout, Card, ConfirmDialog, Field, Input, PageHeader, Pagination, Segmented, Select, Skeleton, formatInstantInZone, StatusText } from "@meno/ui";
+import type { InboxBill, InboxSettings } from "@marunthagam/api-client";
+import { Button, Callout, Card, ConfirmDialog, Field, Input, PageHeader, Pagination, Segmented, Select, Skeleton, formatInstantInZone, StatusText } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { INBOX_PAGE_SIZE, type InboxStatus, useDismissInboxBill, useDownloadInboxFile, useInbox, useInboxBills, useSaveInbox } from "../inboxQueries";
@@ -146,7 +146,7 @@ function Address({ settings }: { settings: InboxSettings }) {
   const [replacing, setReplacing] = useState(false);
   const submit = (newAddress: boolean) => save.mutate({ branchId: branch, newAddress });
   if (!settings.available) {
-    return <Callout tone="info">Receiving bills by email is not switched on for this server yet. Your provider of MENO sets up the mail domain.</Callout>;
+    return <Callout tone="info">Receiving bills by email is not switched on for this server yet. Your provider of Marunthagam sets up the mail domain.</Callout>;
   }
   return (
     <Card className="flex flex-col gap-3" data-testid="inbox-address">

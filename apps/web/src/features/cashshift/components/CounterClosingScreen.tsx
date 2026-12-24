@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CashShiftReport, CashShiftSummary } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Pagination, ReportPage, Segmented, Select, Skeleton, Textarea, formatInstantInZone, formatMoney, type DataColumn } from "@meno/ui";
-import { closeShiftForm, openShiftForm } from "@meno/validation";
+import type { CashShiftReport, CashShiftSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Pagination, ReportPage, Segmented, Select, Skeleton, Textarea, formatInstantInZone, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { closeShiftForm, openShiftForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";

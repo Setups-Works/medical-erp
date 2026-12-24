@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Icon } from "@meno/ui";
+import { Button, Callout, Icon } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { InvitationRow } from "@/features/users/components/InvitationRow";
 import { InviteForm } from "@/features/users/components/InviteForm";

@@ -1,5 +1,5 @@
-import type { InventoryTile, StockLine } from "@meno/api-client";
-import { formatCount, formatMoney, type Tint } from "@meno/ui";
+import type { InventoryTile, StockLine } from "@marunthagam/api-client";
+import { formatCount, formatMoney, type Tint } from "@marunthagam/ui";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 import type { BatchStatus, StockView } from "./queries";
 

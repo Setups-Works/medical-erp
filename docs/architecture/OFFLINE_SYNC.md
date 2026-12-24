@@ -1,13 +1,13 @@
 # Offline billing and synchronisation
 
-> The hardest part of MENO. Read fully before touching `apps/desktop/src/offline`, `packages/billing-engine` or the backend `sync` module. Owner: Nitheesh (design) + Kamesh (server) + Meyyarivu (client).
+> The hardest part of Marunthagam. Read fully before touching `apps/desktop/src/offline`, `packages/billing-engine` or the backend `sync` module. Owner: Nitheesh (design) + Kamesh (server) + Meyyarivu (client).
 
 ## 0. What is built (DSK-02, POS-15, 24-12-2026)
 
 Sections 1 to 8 are the design. This is what the code does today (ADR-0029).
 
 - **Copy:** `GET /api/v1/pos/offline-catalogue` (`sales.bill.create`, the registered device's branch): medicines with sellable batches, rates, GST and cess, barcodes, salts and listed interactions, the person's discount limit per medicine, counter settings. Kept encrypted by the vault, refreshed while online (every 5 minutes, after a bill and on Sync now). Not billable from after 72 hours or with the clock set back.
-- **Counter:** when the server doesn't answer, search and pricing come from the copy (`@meno/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Walk-in bills with cash, UPI or card only.
+- **Counter:** when the server doesn't answer, search and pricing come from the copy (`@marunthagam/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Walk-in bills with cash, UPI or card only.
 - **Refused offline** because only the server can check or price them: medicines needing a prescription or a schedule register, medicines with no GST rate or whose rate has ended, saved customers, credit, gift vouchers, coupons, offers, loyalty and member benefits, services, kits, substitutes, held bills, discount approval, returns.
 - **Bill:** signed, kept in the outbox, printed as a provisional slip with no number. The server numbers it when it arrives; it applies no offers to a bill priced offline, and holds it back (quarantine) if its total differs.
 - **Restart without a connection:** stays signed in as before (no offline password).
@@ -45,7 +45,7 @@ SQLite (encrypted with SQLCipher, key in OS keychain via Electron `safeStorage`)
 sequenceDiagram
     autonumber
     participant D as Desktop sync engine
-    participant S as meno-api /api/v1/sync
+    participant S as marunthagam-api /api/v1/sync
     participant DB as PostgreSQL
     loop every 30 s when online (and on reconnect)
         D->>S: POST /sync/push {deviceId, batchId, docs[] in local order}

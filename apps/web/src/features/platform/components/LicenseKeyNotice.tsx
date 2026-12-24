@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Button, Callout } from "@meno/ui";
+import { Button, Callout } from "@marunthagam/ui";
 import { PrintOnly } from "./PrintOnly";
 
 /** A full license key, shown the one time it exists. */
@@ -31,9 +31,9 @@ export function LicenseKeyNotice({ licenseKey, emailed }: { licenseKey: string; 
       </Button>
       {printing && (
         <PrintOnly onDone={printed}>
-          <h1>MENO license key</h1>
+          <h1>Marunthagam license key</h1>
           <p className="font-mono">{licenseKey}</p>
-          <p>Enter it in MENO under License. Keep this safe: it is not shown again.</p>
+          <p>Enter it in Marunthagam under License. Keep this safe: it is not shown again.</p>
         </PrintOnly>
       )}
     </Callout>

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Checkbox, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
-import { HELD_DEFAULT_MAX_LINES, HELD_DEFAULT_MAX_OPEN } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, ListPage, Pagination, SearchInput, Segmented } from "@marunthagam/ui";
+import { HELD_DEFAULT_MAX_LINES, HELD_DEFAULT_MAX_OPEN } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

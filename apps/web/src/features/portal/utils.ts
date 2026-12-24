@@ -1,5 +1,5 @@
-import type { PortalItem } from "@meno/api-client";
-import { formatMoney, type Tint } from "@meno/ui";
+import type { PortalItem } from "@marunthagam/api-client";
+import { formatMoney, type Tint } from "@marunthagam/ui";
 
 export const portalStock = (i: PortalItem) => (i.stockQty !== undefined ? `${i.stockQty} in stock` : i.inStock ? "In stock" : "Out of stock");
 

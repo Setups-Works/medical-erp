@@ -2,7 +2,7 @@
 
 import { FullExportCard } from "@/features/dataResidency/FullExportCard";
 import { useState } from "react";
-import { Callout, ReportPage, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, ReportPage, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { ClassesPanel } from "./ClassesPanel";
 import { JobsPanel } from "./JobsPanel";

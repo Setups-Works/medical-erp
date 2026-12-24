@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Badge, Button, Callout, Card, ConfirmDialog, Field, Input, Skeleton } from "@meno/ui";
-import { auditStreamForm, type AuditStreamForm } from "@meno/validation";
+import { Badge, Button, Callout, Card, ConfirmDialog, Field, Input, Skeleton } from "@marunthagam/ui";
+import { auditStreamForm, type AuditStreamForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { formatDateTime } from "@/features/reports/utils";
 import { useAuditStreams, useCreateAuditStream, useDeleteAuditStream, useRotateAuditStreamSecret, useUpdateAuditStream } from "@/features/reports/queries";
@@ -14,7 +14,7 @@ type Pending = { kind: "rotate" | "delete"; stream: Stream } | null;
 
 /**
  * Stream the audit log to a security tool (ADM-18): each new entry is posted, signed, to the addresses added here. The
- * signing secret is shown once when a stream is made or its secret renewed; MENO never lists it again.
+ * signing secret is shown once when a stream is made or its secret renewed; Marunthagam never lists it again.
  */
 export function AuditStreamsPanel() {
   const streams = useAuditStreams();
@@ -139,7 +139,7 @@ export function AuditStreamsPanel() {
         description={
           pending?.kind === "rotate"
             ? `The old secret for ${pending.stream.label} stops working at once; update the receiver with the new one.`
-            : `MENO stops sending entries to ${pending?.stream.label}. This can't be undone; add the stream again to restart it.`
+            : `Marunthagam stops sending entries to ${pending?.stream.label}. This can't be undone; add the stream again to restart it.`
         }
         confirmLabel={pending?.kind === "rotate" ? "Make new secret" : "Remove"}
         tone={pending?.kind === "delete" ? "destructive" : "default"}

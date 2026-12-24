@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { isApiError, type PincodeInfo } from "@meno/api-client";
+import { isApiError, type PincodeInfo } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -9,7 +9,7 @@ import { keys } from "@/lib/query/keys";
 export const isFullPin = (pin: string | undefined) => /^[1-9][0-9]{5}$/.test(pin ?? "");
 
 /**
- * State, district and localities for a PIN (PLT-22): MENO's list first, India Post's directory for the rest (ADR-0021).
+ * State, district and localities for a PIN (PLT-22): Marunthagam's list first, India Post's directory for the rest (ADR-0021).
  * `null` when nobody knows the PIN (404): the form then lets the person type the details.
  */
 export function usePincode(pin: string | undefined) {
@@ -35,7 +35,7 @@ export function citySuggestions(info: PincodeInfo | null | undefined): string[] 
 }
 
 /**
- * Bank, branch and address for a complete IFSC (PLT-22): MENO's list first, the online directory for the rest (ADR-0027).
+ * Bank, branch and address for a complete IFSC (PLT-22): Marunthagam's list first, the online directory for the rest (ADR-0027).
  * `null` when nobody knows it (404): the person then types the bank and branch. Forms use `useIfscLookup`.
  */
 export function useIfsc(ifsc: string, enabled: boolean) {

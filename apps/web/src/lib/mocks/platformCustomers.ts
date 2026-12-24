@@ -70,7 +70,7 @@ export const platformCustomerHandlers = [
     const denied = gate(request);
     if (denied) return denied;
     const b = businesses.find((x) => x.id === params.id);
-    if (!b || !supportGranted(b.id)) return problem(403, "PLATFORM_SUPPORT_NOT_GRANTED", "This business hasn't allowed MENO support.");
+    if (!b || !supportGranted(b.id)) return problem(403, "PLATFORM_SUPPORT_NOT_GRANTED", "This business hasn't allowed Marunthagam support.");
     return HttpResponse.json({ accessToken: "mock-support-token", expiresIn: 900, expiresAt: inOneHour(), businessName: b.name, staffName: STAFF.fullName, scope: "VIEW" });
   }),
   http.post(`${API}/customers/:id/suspend`, ({ request, params }) => change(request, String(params.id), "SUSPENDED")),

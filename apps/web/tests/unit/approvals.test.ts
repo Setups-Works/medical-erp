@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { approvalNoteForm, approvalRejectForm, approvalRuleForm } from "@meno/validation";
+import { approvalNoteForm, approvalRejectForm, approvalRuleForm } from "@marunthagam/validation";
 
 describe("approval rule and notes (PLT-19)", () => {
   it("the value is 0 or more with up to 2 decimals", () => {

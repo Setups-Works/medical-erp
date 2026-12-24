@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fastMovingPeriod } from "@meno/validation";
+import { fastMovingPeriod } from "@marunthagam/validation";
 
 describe("fast-moving period (ANX-02)", () => {
   const schema = fastMovingPeriod("2026-12-22");

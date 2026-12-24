@@ -9,7 +9,7 @@ export function SiteFooter() {
         <div className="footer__brand">
           <Link href="/" className="brand" style={{ fontSize: 20 }}>
             <BrandMark size={22} />
-            MENO
+            Marunthagam
           </Link>
           <p className="body" style={{ maxWidth: 280, marginTop: 12 }}>
             Pharmacy management, simplified. Retail and wholesale on one platform, built in India by Setups Works.

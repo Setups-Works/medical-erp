@@ -1,6 +1,6 @@
 {
-  "name": "MENO owner overview",
-  "short_name": "MENO",
+  "name": "Marunthagam owner overview",
+  "short_name": "Marunthagam",
   "start_url": "/dashboard/owner/",
   "scope": "/",
   "display": "standalone",

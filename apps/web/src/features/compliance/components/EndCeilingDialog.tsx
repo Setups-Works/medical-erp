@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CeilingEntry } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, formatDate } from "@meno/ui";
+import type { CeilingEntry } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEndCeilingPrice } from "../queries";
 

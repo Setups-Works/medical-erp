@@ -1,5 +1,5 @@
 /**
- * Supplier claim (RET-04): mirrors SupplierClaimRules / SupplierClaimService in meno-api and the supplier_claim
+ * Supplier claim (RET-04): mirrors SupplierClaimRules / SupplierClaimService in marunthagam-api and the supplier_claim
  * constraints (V202612081000). A claim is a record: it takes no stock and posts no voucher. Quantities, rates and
  * amounts stay strings (AGENTS.md rule 5). The limits (lines, notes, batch, reason) come from
  * `GET /supplier-claims/options`; the fallbacks are used until it has answered.

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { BannedDrug } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Tabs, TabsList, TabsTrigger, formatDate, type DataColumn } from "@meno/ui";
+import type { BannedDrug } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Tabs, TabsList, TabsTrigger, formatDate, type DataColumn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -18,7 +18,7 @@ const ALL_KINDS = "ALL";
 /**
  * Banned & recalled drugs (/compliance/banned-drugs, CAT-12, CMP-06): the list the pharmacy keeps from official CDSCO and
  * gazette notices, with Active / Lifted / All tabs, a kind filter and search over the name, notice number, batch and
- * medicine. Add an entry; open one to see it and lift it. MENO supplies no entries, and nothing blocks a sale or a purchase
+ * medicine. Add an entry; open one to see it and lift it. Marunthagam supplies no entries, and nothing blocks a sale or a purchase
  * yet (the check endpoint exists for billing to call later): both are said on the page. Needs compliance.banned.view;
  * recording and lifting need compliance.banned.manage. Keyboard: "/" focuses search, rows are buttons, Esc closes.
  */
@@ -119,7 +119,7 @@ export function BannedDrugsScreen() {
         footer={<Pagination page={page} size={BANNED_PAGE_SIZE} totalItems={entries.data?.totalItems ?? 0} totalPages={entries.data?.totalPages ?? 0} onPageChange={setPage} busy={entries.isFetching} noun="entries" />}
       >
         <div className="flex flex-col gap-2" data-testid="banned-notices">
-          <Callout tone="info">This list is kept by your pharmacy from official CDSCO and gazette notices. MENO does not supply or update it.</Callout>
+          <Callout tone="info">This list is kept by your pharmacy from official CDSCO and gazette notices. Marunthagam does not supply or update it.</Callout>
           <Callout tone="warning">Not enforced yet: billing and purchase do not check this list until they are built.</Callout>
         </div>
         {options.isError && <Callout tone="critical">{problemMessage(options.error, "Couldn't load the choices for the form.")}</Callout>}

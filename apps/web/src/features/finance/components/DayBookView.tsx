@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { DayBookRow } from "@meno/api-client";
-import { Button, Callout, Card, DataTable, DatePicker, Field, Pagination, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
+import type { DayBookRow } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataTable, DatePicker, Field, Pagination, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { DAY_BOOK_PAGE_SIZE, useDayBook } from "../booksQueries";
 import { sourceLabel } from "../documentLinks";

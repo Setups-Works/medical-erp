@@ -1,6 +1,6 @@
 # Keyboard audit (24-12-2026)
 
-Scope: the 312 workspace pages (`apps/web/src/app/(app)`), each opened in Chromium at 1280 px on the MSW mocks as a new retail owner. **Not covered:** the other 46 pages (sign-in, onboarding, portal, MENO staff, public), pages opened with a record id in the query (they showed their empty or error state), drawers and dialogs that need data first, phones, screen readers and the packaged desktop app. Wholesale-only pages may have shown their edition notice rather than the screen.
+Scope: the 312 workspace pages (`apps/web/src/app/(app)`), each opened in Chromium at 1280 px on the MSW mocks as a new retail owner. **Not covered:** the other 46 pages (sign-in, onboarding, portal, Marunthagam staff, public), pages opened with a record id in the query (they showed their empty or error state), drawers and dialogs that need data first, phones, screen readers and the packaged desktop app. Wholesale-only pages may have shown their edition notice rather than the screen.
 
 ## Found across the 312 pages
 
@@ -30,5 +30,5 @@ Tick [KEYBOARD_TEST_SHEET.xlsx](KEYBOARD_TEST_SHEET.xlsx) on a Windows PC and a 
 
 - Varthagam ERP publishes no shortcut list; none of its keys are assumed. A list or screenshots from a user would settle it.
 - `Space` to select rows works only where rows have checkboxes.
-- Tally's voucher keys (`F4`–`F9`) are not mapped: MENO already gives those keys other meanings at the counter.
+- Tally's voucher keys (`F4`–`F9`) are not mapped: Marunthagam already gives those keys other meanings at the counter.
 - Staff pages share the frame but were not tried.

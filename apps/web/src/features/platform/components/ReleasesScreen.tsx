@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePlatformStaff } from "../session";
 import { BusinessesPanel } from "./BusinessesPanel";
 import { ChangesPanel } from "./ChangesPanel";
@@ -12,7 +12,7 @@ type Tab = "flags" | "businesses" | "desktop" | "changes";
 
 /**
  * /platform/releases (PLT-39): feature flags (on for everyone, for the early-access channel, or per business),
- * which release channel each business is on, the staged desktop rollout, and the change log. MENO staff only; seeing
+ * which release channel each business is on, the staged desktop rollout, and the change log. Marunthagam staff only; seeing
  * needs platform.release.view, changing needs platform.release.manage (the API checks every call). Not built:
  * automatic halt on crash rate (needs crash reports from the desktop app).
  */

@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Counter, PosOptions } from "@meno/api-client";
-import { Button, Callout, Select, Skeleton } from "@meno/ui";
+import type { Counter, PosOptions } from "@marunthagam/api-client";
+import { Button, Callout, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { POS_LINE_COLUMNS } from "@meno/validation";
+import { POS_LINE_COLUMNS } from "@marunthagam/validation";
 import { usePosCounters, usePosOptions } from "../queries";
 import { rememberCounter, rememberedCounter } from "../offline/counterChoice";
 import { catalogueProblem } from "../offline/engine";

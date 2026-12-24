@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { HelpSupportGrantView, HelpView } from "@meno/api-client";
-import { Badge, Button, Callout, Card, ChoiceCards, ConfirmDialog, Field, Icon, Input, Textarea } from "@meno/ui";
-import { HELP_ACCESS_NOTE_MAX, supportAccessForm, type SupportAccessFormInput, type SupportAccessFormValues } from "@meno/validation";
+import type { HelpSupportGrantView, HelpView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, ChoiceCards, ConfirmDialog, Field, Icon, Input, Textarea } from "@marunthagam/ui";
+import { HELP_ACCESS_NOTE_MAX, supportAccessForm, type SupportAccessFormInput, type SupportAccessFormValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { NOT_USABLE_YET, SCOPE_CHOICES, durationWords, earlierGrants, endedText, formatInstantInZone, recipientLabel, scopeLabel, secondsUntil, timeLeftWords } from "../help";
 import { useGrantSupportAccess, useRevokeSupportAccess } from "../queries";
@@ -13,7 +13,7 @@ import { useGrantSupportAccess, useRevokeSupportAccess } from "../queries";
 const CODE_FIELDS = { TENANCY_SUPPORT_ACCESS_HOURS_INVALID: "hours", TENANCY_SUPPORT_ACCESS_NO_PARTNER: "grantedToKind" } as const;
 
 /**
- * Card 2: let MENO support (or the sign-up partner) help for a limited time. Scope and recipient are chosen by the owner
+ * Card 2: let Marunthagam support (or the sign-up partner) help for a limited time. Scope and recipient are chosen by the owner
  * (view only is only the first suggestion), the confirm names scope, duration and the end time, and the access can be
  * stopped at any moment. The page says plainly that no support tool uses the access yet.
  */
@@ -24,7 +24,7 @@ export function HelpAccessCard({ help, canManage, now }: { help: HelpView; canMa
   return (
     <Card className="flex flex-col gap-4" data-testid="help-access">
       <div>
-        <h2 className="text-[15px] font-medium text-ink">Let MENO support help you</h2>
+        <h2 className="text-[15px] font-medium text-ink">Let Marunthagam support help you</h2>
         <p className="mt-1 text-[13.5px] text-ink-2">Give support a limited amount of time to help with set-up. You choose what they may do and for how long.</p>
       </div>
       <Callout tone="warning" title="Not usable yet">
@@ -68,9 +68,9 @@ function PartnerBlock({ help }: { help: HelpView }) {
         Partner code from sign-up: <span className="font-mono text-ink" data-testid="help-partner-code">{partner.code}</span>
       </p>
       <p className="text-[13px] text-ink-3" data-testid="help-partner-status">
-        {partner.linked ? "Linked: your partner has access right now." : "Not linked: your partner has no access. Choose “Your partner” below to give it, with the same limits as MENO support."}
+        {partner.linked ? "Linked: your partner has access right now." : "Not linked: your partner has no access. Choose “Your partner” below to give it, with the same limits as Marunthagam support."}
       </p>
-      <p className="text-[12.5px] text-ink-3">MENO keeps no list of partners yet. The code is all we hold, and nothing is shared until you confirm it here.</p>
+      <p className="text-[12.5px] text-ink-3">Marunthagam keeps no list of partners yet. The code is all we hold, and nothing is shared until you confirm it here.</p>
     </section>
   );
 }
@@ -187,7 +187,7 @@ function GrantForm({ help, now }: { help: HelpView; now: number }) {
                   columns={2}
                   aria-label="Who the access is for"
                   options={[
-                    { value: "SUPPORT", label: "MENO support", description: "The MENO team." },
+                    { value: "SUPPORT", label: "Marunthagam support", description: "The Marunthagam team." },
                     { value: "PARTNER", label: "Your partner", description: `The partner with code ${partnerCode}.` },
                   ]}
                 />

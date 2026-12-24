@@ -1,7 +1,7 @@
 # Meyyarivu — task order
 
 > **Generated** by `npm run task-order` in `project-management/` from the docs. Don't edit by hand: change the plan docs or `docs/team/OWNERSHIP_MATRIX.md`, then re-run it.
-> The Step numbers are the same as in MENO Hub → **My tasks**, where every task has its full description and checklist.
+> The Step numbers are the same as in Marunthagam Hub → **My tasks**, where every task has its full description and checklist.
 
 **How to use it:** work from the lowest open step. Finish a step (merged, checklist ticked, card in Done) before starting the next. If you are blocked, take the next step and say so at stand-up. Tasks shared with someone show who in **With**.
 
@@ -224,7 +224,7 @@
 | 181 | UX fixes from pilot; POS speed tuning | Groundwork | — |
 | 182 | PUR-16 PDF / scanned purchase bill import: read lines from a distributor PDF or photo into a draft purchase that is reviewed before posting (brings MKT-09 forward for purchases) | Feature | Kamesh |
 | 183 | PUR-17 Optimal stock levels: min / max per item and branch computed from sales velocity, lead time and expiry risk; request fulfilment rate (short-book hits vs misses) | Feature | Kamesh |
-| 184 | MKT-03 Retailer → distributor online ordering (ERP-to-ERP): a retailer on MENO sends a PO that arrives as a sales order at a distributor on MENO, with live stock, rates and schemes; item codes, HSN and GST mapped automatically | Feature | Kamesh |
+| 184 | MKT-03 Retailer → distributor online ordering (ERP-to-ERP): a retailer on Marunthagam sends a PO that arrives as a sales order at a distributor on Marunthagam, with live stock, rates and schemes; item codes, HSN and GST mapped automatically | Feature | Kamesh |
 | 185 | MKT-10 Consolidated multi-branch dashboard for chains | Feature | Kamesh |
 | 186 | WHS-11 Routes and beats (web): retailers per route, visit days | Feature | Kamesh |
 | 187 | WHS-12 Delivery planning: schedule dispatches by route/vehicle, pick lists per trip | Feature | Kamesh |
@@ -254,7 +254,7 @@
 | 206 | MOB-01 Owner app: dashboard, approvals, alerts | Feature | Nitheesh |
 | 207 | MOB-02 Salesman app: routes/beats, retailer visit, take order offline, schemes, credit status | Feature | Nitheesh |
 | 208 | MOB-03 Collection app: record payments against invoices, receipt share | Feature | Nitheesh |
-| 209 | PUR-18 Distributor marketplace: compare rates, schemes and stock across connected distributors and place POs from one screen (extends MKT-03 beyond MENO-to-MENO) (verify) partner agreements | Feature | Kamesh |
+| 209 | PUR-18 Distributor marketplace: compare rates, schemes and stock across connected distributors and place POs from one screen (extends MKT-03 beyond Marunthagam-to-Marunthagam) (verify) partner agreements | Feature | Kamesh |
 | 210 | MKT-09 AI-assisted item onboarding: create items and a draft purchase from a photo or PDF of a supplier bill | Feature | Kamesh |
 | 211 | WHS-10 Retailer self-ordering portal (web) | Feature | Kamesh |
 | 212 | NTF-06 Pill / dose-time reminders to patients from the prescription schedule, opt-in only (verify) consent, DPDP Act | Feature | Nitheesh |

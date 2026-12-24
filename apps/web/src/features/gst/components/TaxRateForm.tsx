@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { Button, Callout, DatePicker, Field, Input } from "@meno/ui";
-import { taxRateForm, type TaxRateForm as TaxRateFormInput, type TaxRateValues } from "@meno/validation";
+import { Button, Callout, DatePicker, Field, Input } from "@marunthagam/ui";
+import { taxRateForm, type TaxRateForm as TaxRateFormInput, type TaxRateValues } from "@marunthagam/validation";
 import { useCreateTaxRate } from "../queries";
 import { applyGstError } from "../errors";
 import { SAVED_RATE_HINT, emptyTaxRateForm, formToNewTaxRateRequest } from "../utils";

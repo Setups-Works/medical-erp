@@ -1,5 +1,5 @@
-import { d, fixed } from "@meno/billing-engine";
-import type { PendingOrderLine } from "@meno/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import type { PendingOrderLine } from "@marunthagam/api-client";
 import { NEW_GRN_HREF } from "./grnUtils";
 
 export const MERGE_HREF = "/purchase/orders/merge/";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { TradeCatalogueItem } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent } from "@meno/ui";
+import type { TradeCatalogueItem } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useItems } from "@/features/catalog/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

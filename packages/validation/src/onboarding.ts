@@ -1,5 +1,5 @@
 /**
- * Onboarding step schemas (docs/product/ONBOARDING.md §2). Each mirrors a request record in meno-api
+ * Onboarding step schemas (docs/product/ONBOARDING.md §2). Each mirrors a request record in marunthagam-api
  * OnboardingController (BusinessRequest, CompanyRequest, LicencesRequest, BranchRequest, BooksRequest,
  * ConfigurationRequest, GoLiveRequest). Rules that depend on configuration (required licences, setting
  * definitions, FY start month, go-live window) are passed in from the API, never hard-coded here.

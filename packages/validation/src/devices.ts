@@ -1,5 +1,5 @@
 /**
- * Device registration (AUT-11, onboarding Devices step). Mirrors DeviceRequest / DeviceUpdateRequest in meno-api
+ * Device registration (AUT-11, onboarding Devices step). Mirrors DeviceRequest / DeviceUpdateRequest in marunthagam-api
  * DeviceController and the `device` table: a branch from GET /sync/devices/options and a name of 1-60 characters,
  * no spaces at the ends, no control characters. A duplicate name is the API's call (409 SYNC_DEVICE_NAME_TAKEN).
  */
@@ -24,7 +24,7 @@ export type DeviceRegistration = z.infer<typeof deviceRegistration>;
 export type DeviceRegistrationForm = z.input<typeof deviceRegistration>;
 
 /**
- * Printer profiles and counters (DSK-03). Mirror PrinterProfileRequest / CounterRequest in meno-api and the
+ * Printer profiles and counters (DSK-03). Mirror PrinterProfileRequest / CounterRequest in marunthagam-api and the
  * `printer_profile` / `counter` tables: same name rules as a device, paper size from GET /sync/devices/options,
  * copies from 1 to that response's `maxCopies` (configuration, never a number in the screen), a counter's printer
  * profile optional. Uniqueness and "profile of this branch" are the API's call (409 / 400).

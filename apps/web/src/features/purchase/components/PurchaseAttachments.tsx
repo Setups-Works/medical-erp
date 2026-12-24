@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Button, Callout, Card, Input, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Input, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useAddPurchaseAttachment, useDownloadPurchaseAttachment, usePurchaseAttachments, useRemovePurchaseAttachment } from "../entryQueries";

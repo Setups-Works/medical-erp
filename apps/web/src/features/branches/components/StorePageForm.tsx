@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { BranchSettingsView, StorePageSettings } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Skeleton, Textarea } from "@meno/ui";
-import { hoursText, parseHours, storePageForm, type StorePageValues } from "@meno/validation";
+import type { BranchSettingsView, StorePageSettings } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Skeleton, Textarea } from "@marunthagam/ui";
+import { hoursText, parseHours, storePageForm, type StorePageValues } from "@marunthagam/validation";
 import { toast } from "sonner";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSaveStorePage, useStorePageSettings } from "../queries";

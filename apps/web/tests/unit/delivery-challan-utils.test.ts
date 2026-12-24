@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { cancelChallanFormFor, challanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { cancelChallanFormFor, challanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@marunthagam/validation";
 import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanErrorMessage, challanStatus, isNumberSeriesMissing, isStale, statusFromQuery, trimDecimal } from "@/features/delivery-challans/utils";
 
 const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { PlatformBusiness } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Field, Textarea } from "@meno/ui";
-import { statusReasonForm, type StatusReasonValues } from "@meno/validation";
+import type { PlatformBusiness } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Field, Textarea } from "@marunthagam/ui";
+import { statusReasonForm, type StatusReasonValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSetBusinessStatus } from "../businessQueries";
 
@@ -35,7 +35,7 @@ export function StatusPanel({ business, onChanged }: { business: PlatformBusines
     <form onSubmit={form.handleSubmit((v) => setConfirm(v))} noValidate className="flex flex-col gap-3" data-testid="status-panel">
       {suspended && (
         <Callout tone="warning">
-          Suspended{business.suspensionReason ? `: ${business.suspensionReason}` : ""}. Nobody in this business can sign in or use MENO until you resume it. Nothing is deleted.
+          Suspended{business.suspensionReason ? `: ${business.suspensionReason}` : ""}. Nobody in this business can sign in or use Marunthagam until you resume it. Nothing is deleted.
         </Callout>
       )}
       {formError && <Callout tone="critical">{formError}</Callout>}

@@ -1,7 +1,7 @@
 "use client";
 
-import type { SecurityCentre } from "@meno/api-client";
-import { Badge, Card } from "@meno/ui";
+import type { SecurityCentre } from "@marunthagam/api-client";
+import { Badge, Card } from "@marunthagam/ui";
 import { LEVEL_TEXT, LEVEL_TINT } from "../utils";
 
 /** The score out of 100, the checks behind it and the actions that would raise it (most valuable first). */

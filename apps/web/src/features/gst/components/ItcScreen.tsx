@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Callout, DataTable, Field, Input, PageHeader, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, DataTable, Field, Input, PageHeader, formatDate, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

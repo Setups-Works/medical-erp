@@ -3,10 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { ServiceItemView } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input } from "@meno/ui";
-import { serviceItemForm, type ServiceItemFormValues } from "@meno/validation";
-import { isApiError } from "@meno/api-client";
+import type { ServiceItemView } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input } from "@marunthagam/ui";
+import { serviceItemForm, type ServiceItemFormValues } from "@marunthagam/validation";
+import { isApiError } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 import { useSaveServiceItem } from "../queries";
 

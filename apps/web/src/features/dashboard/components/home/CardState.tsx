@@ -1,4 +1,4 @@
-import { Button, Skeleton } from "@meno/ui";
+import { Button, Skeleton } from "@marunthagam/ui";
 
 /** Loading and error states inside a home card, kept small so one failed card never takes over the page. */
 export function CardState({ query }: { query: { isPending: boolean; isError: boolean; refetch: () => unknown } }) {

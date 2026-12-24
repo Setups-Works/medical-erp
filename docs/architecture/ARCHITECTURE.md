@@ -1,11 +1,11 @@
-# MENO architecture
+# Marunthagam architecture
 
 > Audience: every developer and every AI agent. Diagrams are Mermaid (GitHub renders them; agents can read them as text).
 > Decisions behind this design are recorded in [`docs/decisions/`](../decisions/README.md).
 
 ## 1. Shape of the system in one sentence
 
-A **single Spring Boot modular monolith** (`meno-api`) owns all business rules and data in PostgreSQL; a **Next.js SPA** (`apps/web`) is the UI in the browser; an **Electron desktop app** (`apps/desktop`) wraps the same UI and adds an **offline SQLite store + sync engine** for counter billing; everything runs in **Docker** on an **Azure VM** behind **Nginx**.
+A **single Spring Boot modular monolith** (`marunthagam-api`) owns all business rules and data in PostgreSQL; a **Next.js SPA** (`apps/web`) is the UI in the browser; an **Electron desktop app** (`apps/desktop`) wraps the same UI and adds an **offline SQLite store + sync engine** for counter billing; everything runs in **Docker** on an **Azure VM** behind **Nginx**.
 
 ## 2. System context (C4 level 1)
 
@@ -15,7 +15,7 @@ flowchart LR
     cashier([Billing operator / pharmacist])
     acct([Accountant / auditor])
     whs([Wholesale sales & dispatch])
-    meno[[MENO Pharmacy ERP]]
+    meno[[Marunthagam Pharmacy ERP]]
     gst[(GST e-invoice / e-way bill IRP)]
     wa[(WhatsApp Business / SMS gateway)]
     mail[(Email - SMTP)]
@@ -52,7 +52,7 @@ flowchart TB
 
     subgraph Azure["Azure VM - Docker Compose"]
         nginx["Nginx<br/>TLS, static web, /api proxy, rate limit"]
-        api["meno-api<br/>Spring Boot modular monolith"]
+        api["marunthagam-api<br/>Spring Boot modular monolith"]
         redis[("Redis<br/>cache, rate limits, locks")]
         obs["Prometheus · Grafana · Loki"]
     end
@@ -75,7 +75,7 @@ flowchart TB
 
 Key points:
 
-- **Nginx** serves the static web build and proxies `/api/*` to `meno-api` → same origin, so auth cookies stay `HttpOnly; Secure; SameSite=Strict`.
+- **Nginx** serves the static web build and proxies `/api/*` to `marunthagam-api` → same origin, so auth cookies stay `HttpOnly; Secure; SameSite=Strict`.
 - **The desktop renderer is the web build.** When online it talks to the API like the browser. When offline, the data layer switches to the IPC bridge (`window.meno.local`) and the main process serves reads/writes from SQLite (see [OFFLINE_SYNC.md](OFFLINE_SYNC.md)).
 - **No Next.js server.** The web app is exported static (`output: 'export'`). This keeps one backend, makes the desktop bundle trivial, and Nginx can serve it for free.
 
@@ -150,7 +150,7 @@ sequenceDiagram
     autonumber
     actor C as Cashier
     participant W as POS screen
-    participant A as meno-api (sales)
+    participant A as marunthagam-api (sales)
     participant I as inventory
     participant T as taxation/pricing
     participant DB as PostgreSQL

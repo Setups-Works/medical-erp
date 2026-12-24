@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, formatMoney } from "@meno/ui";
+import { EmptyState, formatMoney } from "@marunthagam/ui";
 import { valueText } from "@/features/approvals/components/ApprovalsScreen";
 import { useApprovals } from "@/features/approvals/queries";
 import { DashCard } from "../DashCard";

@@ -1,9 +1,9 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef } from "react";
-import type { PosQuote, PosLastRate } from "@meno/api-client";
-import type { PosLineColumn } from "@meno/validation";
-import { formatKeys, isMac, Badge, Button, Checkbox, Icon, Input, Select, cn, formatMoney } from "@meno/ui";
+import type { PosQuote, PosLastRate } from "@marunthagam/api-client";
+import type { PosLineColumn } from "@marunthagam/validation";
+import { formatKeys, isMac, Badge, Button, Checkbox, Icon, Input, Select, cn, formatMoney } from "@marunthagam/ui";
 import { canSellLoose, needsFefoReason, nextBatch, overStock, validPct, validQty, type CartLine } from "../cart";
 import { POS_COLUMN_OPTIONS } from "../columns";
 import { scheduleTint } from "../schedule";

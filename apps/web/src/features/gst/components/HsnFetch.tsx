@@ -3,7 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useState } from "react";
-import { Button, Callout, Icon, cn } from "@meno/ui";
+import { Button, Callout, Icon, cn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { hsnGstLookupQuery, taxRateChoicesQuery, useCreateHsnRate, useCreateTaxRate } from "../queries";
@@ -15,7 +15,7 @@ type HsnGstLookup = Awaited<ReturnType<ReturnType<typeof hsnGstLookupQuery>["que
 type Found = { code: string; data: HsnGstLookup; saved: boolean };
 
 /**
- * A field with "Get GST" inside it, looked up from an HSN code. It shows MENO's listed rate (CGST + SGST / IGST) under the field and,
+ * A field with "Get GST" inside it, looked up from an HSN code. It shows Marunthagam's listed rate (CGST + SGST / IGST) under the field and,
  * for someone who may set up GST and when the business has no rate for the code yet, saves it to GST configuration
  * (tax rate + HSN rate). With several listed rates the first, the general one, is used. A form that has its own Tax
  * rate field passes {@code onPick}: then only the tax rate is created when missing, handed back to select, and the
@@ -77,7 +77,7 @@ export function HsnFetch({ hsn, onPick, children }: { hsn: string; onPick?: (tax
         </Button>
       </div>
       {error && <Callout tone="critical">{error}</Callout>}
-      {shown && !best && !shown.data.yourRate && <Callout tone="warning">This HSN isn&rsquo;t in MENO&rsquo;s pharmacy list. Add its rate under GST configuration.</Callout>}
+      {shown && !best && !shown.data.yourRate && <Callout tone="warning">This HSN isn&rsquo;t in Marunthagam&rsquo;s pharmacy list. Add its rate under GST configuration.</Callout>}
       {shown && (best || shown.data.yourRate) && (
         <div className="flex items-start gap-1.5 text-[12.5px] text-ink-3" role="status" data-testid="hsn-fetch-result">
           <Icon name="check" className="mt-0.5 size-3.5 shrink-0 text-success" />

@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { TRADE_QTY_MESSAGE, isTradeQty } from "./trade";
 
-// ---------------------------------------------------------------- field sales (MOB-02): mirrors FieldSalesController in meno-api
+// ---------------------------------------------------------------- field sales (MOB-02): mirrors FieldSalesController in marunthagam-api
 
 export const FIELD_NOTES_MAX = 300;
 const notes = z.string().trim().max(FIELD_NOTES_MAX, `Use up to ${FIELD_NOTES_MAX} characters.`);

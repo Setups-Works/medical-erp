@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PostingRuleEvent, PostingRuleRole } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DatePicker, Field, ReportPage, Select, Skeleton, formatDate } from "@meno/ui";
-import { postingRuleForm, postingStartProblem } from "@meno/validation";
+import type { PostingRuleEvent, PostingRuleRole } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DatePicker, Field, ReportPage, Select, Skeleton, formatDate } from "@marunthagam/ui";
+import { postingRuleForm, postingStartProblem } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

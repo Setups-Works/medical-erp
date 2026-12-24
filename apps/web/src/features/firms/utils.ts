@@ -1,4 +1,4 @@
-import type { FirmRequest, FirmView } from "@meno/api-client";
+import type { FirmRequest, FirmView } from "@marunthagam/api-client";
 
 /** The form's values (all text, like the inputs); the dates are yyyy-MM-dd. */
 export type FirmFormValues = {

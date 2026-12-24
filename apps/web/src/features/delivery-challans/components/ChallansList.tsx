@@ -1,7 +1,7 @@
 "use client";
 
-import type { DeliveryChallanSummary } from "@meno/api-client";
-import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@meno/ui";
+import type { DeliveryChallanSummary } from "@marunthagam/api-client";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanStatus } from "../utils";
 

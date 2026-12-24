@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { SecurityControl } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Select } from "@meno/ui";
-import { controlEdit, type ControlEdit, type ControlEditForm } from "@meno/validation";
+import type { SecurityControl } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { controlEdit, type ControlEdit, type ControlEditForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useUpdateControl } from "../securityQueries";
 import { CONTROL_STATUS } from "./SecurityPart";

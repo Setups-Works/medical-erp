@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { SalesInvoiceSummary } from "@meno/api-client";
-import { DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
+import type { SalesInvoiceSummary } from "@marunthagam/api-client";
+import { DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { SALES_INVOICE_EMPTY, SALES_INVOICE_EMPTY_FILTERED, customerLabel, linesText, salesInvoiceHref, salesInvoiceStatus } from "../utils";
 

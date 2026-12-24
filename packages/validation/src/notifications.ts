@@ -1,5 +1,5 @@
 /**
- * Alert rules (NTF-05). Mirrors AlertRuleController / AlertRuleService in meno-api and the `alert_rule` table: a rule is
+ * Alert rules (NTF-05). Mirrors AlertRuleController / AlertRuleService in marunthagam-api and the `alert_rule` table: a rule is
  * on or off and, when it has a unit (days or hours), a whole-number threshold inside the range GET /api/v1/alert-rules
  * sends for it. The range is data (alert_rule_type), never a number in the screen. The API checks it again
  * (400 NOTIFICATION_RULE_THRESHOLD_*).

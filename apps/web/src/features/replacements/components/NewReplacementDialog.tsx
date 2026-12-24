@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Callout, Dialog, DialogContent, Field, Input, Textarea } from "@meno/ui";
-import { REPLACEMENT_NOTES_DEFAULT_MAX, replacementNotesFor, replacementQty } from "@meno/validation";
+import { Button, Callout, Dialog, DialogContent, Field, Input, Textarea } from "@marunthagam/ui";
+import { REPLACEMENT_NOTES_DEFAULT_MAX, replacementNotesFor, replacementQty } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

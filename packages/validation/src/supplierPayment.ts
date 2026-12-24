@@ -1,5 +1,5 @@
 /**
- * Supplier payment form (ACC-02, /finance/payments): mirrors SupplierPaymentService / PaymentRules in meno-api. Money is
+ * Supplier payment form (ACC-02, /finance/payments): mirrors SupplierPaymentService / PaymentRules in marunthagam-api. Money is
  * TEXT with up to 4 decimals (AGENTS.md rule 5) and is compared here as whole units of 1/10000 in BigInt, never as a
  * JS number. The API checks everything again, and also the part only it can know (the bill's open amount, the mode).
  */

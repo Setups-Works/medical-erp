@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { OnlineChannel, OnlineChannels } from "@meno/api-client";
-import { formErrors, onlineChannelForm } from "@meno/validation";
-import { Badge, Button, Card, Checkbox, Input, Select } from "@meno/ui";
+import type { OnlineChannel, OnlineChannels } from "@marunthagam/api-client";
+import { formErrors, onlineChannelForm } from "@marunthagam/validation";
+import { Badge, Button, Card, Checkbox, Input, Select } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { usePushStock, useSaveChannel } from "../queries";
@@ -54,7 +54,7 @@ export function ChannelCard({ channel: c, branches, canManage }: { channel: Onli
         <Select aria-label={`Branch for ${c.label}`} value={form.branchId} onValueChange={(branchId) => set({ branchId })} options={branches.map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))} />
       </div>
       {code === "CUSTOMER_APP" && tick("rxAlways", "Ask for a prescription on every order")}
-      {tick("rulesConfirmed", "I have checked that my licences and the law allow me to take medicine orders this way. MENO does not decide this.")}
+      {tick("rulesConfirmed", "I have checked that my licences and the law allow me to take medicine orders this way. Marunthagam does not decide this.")}
       {errors.rulesConfirmed && <p role="alert">{errors.rulesConfirmed}</p>}
       {market && (
         <>

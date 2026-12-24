@@ -6,7 +6,7 @@ import { contactEmail } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "Contact & demo",
-  description: "Book a MENO demo or ask the team a question.",
+  description: "Book a Marunthagam demo or ask the team a question.",
 };
 
 const next = [
@@ -21,7 +21,7 @@ export default function ContactPage() {
       <PageHero
         eyebrow="Contact"
         title={[{ text: "Book a demo, " }, { text: "or just ask", sun: true }]}
-        lead="Tell us a little about your pharmacy and we'll show you MENO with the things you care about first."
+        lead="Tell us a little about your pharmacy and we'll show you Marunthagam with the things you care about first."
         primary={null}
       />
 

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Badge, Button, Callout, Input, ReportPage, Segmented, Skeleton } from "@meno/ui";
-import type { LedgerGroup } from "@meno/api-client";
+import { Badge, Button, Callout, Input, ReportPage, Segmented, Skeleton } from "@marunthagam/ui";
+import type { LedgerGroup } from "@marunthagam/api-client";
 import { FormSheet } from "@/components/FormSheet";
 import { NameForm, type Target } from "@/features/onboarding/components/ChartSection";
 import { useChart } from "@/features/onboarding/booksQueries";

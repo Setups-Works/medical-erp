@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type CustomerDetail, type PartyOptions } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Input, Select, Skeleton, SuggestInput } from "@meno/ui";
-import { customerContactForm, toCustomerContact, type CustomerContactValues } from "@meno/validation";
+import { isApiError, type CustomerDetail, type PartyOptions } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Input, Select, Skeleton, SuggestInput } from "@marunthagam/ui";
+import { customerContactForm, toCustomerContact, type CustomerContactValues } from "@marunthagam/validation";
 import { CustomerHealthCard } from "@/features/party/components/CustomerHealthCard";
 import { WhatsAppConsentField, useCanRecordConsent } from "@/features/party/components/WhatsAppConsent";
 import { useChangeCustomerContact, useCustomer, usePartyOptions } from "@/features/party/queries";

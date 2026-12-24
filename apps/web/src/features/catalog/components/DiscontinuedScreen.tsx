@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { DiscontinuedItem } from "@meno/api-client";
-import { Badge, Button, Callout, Card, ConfirmDialog, EmptyState, ListPage, PageHeader, Pagination, SearchInput, Skeleton, cn, formatDate } from "@meno/ui";
+import type { DiscontinuedItem } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, ConfirmDialog, EmptyState, ListPage, PageHeader, Pagination, SearchInput, Skeleton, cn, formatDate } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";

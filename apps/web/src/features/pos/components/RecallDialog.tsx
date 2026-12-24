@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { HeldBillDetail, PosItem } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Skeleton } from "@meno/ui";
+import type { HeldBillDetail, PosItem } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Skeleton } from "@marunthagam/ui";
 import { useDiscardHeldBill } from "@/features/sales/heldQueries";
 import { customerName, relativeTime } from "@/features/sales/heldUtils";
 import { problemMessage } from "@/lib/problem";

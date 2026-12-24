@@ -5,8 +5,8 @@ describe("admin utils", () => {
   it("names where a role comes from", () => {
     expect(roleBadges({ locked: true }).map((b) => b.label)).toEqual(["Every permission"]);
     expect(roleBadges({ custom: true }).map((b) => b.label)).toEqual(["Your role"]);
-    expect(roleBadges({ customised: true }).map((b) => b.label)).toEqual(["MENO default", "Changed"]);
-    expect(roleBadges({}).map((b) => b.label)).toEqual(["MENO default"]);
+    expect(roleBadges({ customised: true }).map((b) => b.label)).toEqual(["Marunthagam default", "Changed"]);
+    expect(roleBadges({}).map((b) => b.label)).toEqual(["Marunthagam default"]);
   });
 
   it("counts people in words", () => {

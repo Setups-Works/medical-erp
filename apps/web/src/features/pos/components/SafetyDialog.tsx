@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PosSafetyWarning } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Dialog, DialogContent } from "@meno/ui";
+import type { PosSafetyWarning } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, Dialog, DialogContent } from "@marunthagam/ui";
 
 const KIND = { ALLERGY: ["Allergy", "red"], DUPLICATE: ["Same salt twice", "amber"], INTERACTION: ["Interaction", "amber"] } as const;
 

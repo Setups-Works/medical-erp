@@ -2,8 +2,8 @@
 // Printed papers stay in English (PLT-18, ADR-0025).
 "use client";
 
-import type { SalesPrintCopy, SalesPrintTaxRow, SalesPrintView } from "@meno/api-client";
-import { formatDate, formatMoney } from "@meno/ui";
+import type { SalesPrintCopy, SalesPrintTaxRow, SalesPrintView } from "@marunthagam/api-client";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { PAPER_PAGE, amountInWords, isThermal, verifyPath } from "../printUtils";

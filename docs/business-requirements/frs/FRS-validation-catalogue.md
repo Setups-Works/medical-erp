@@ -10,7 +10,7 @@
 > - GSTIN verification & check character: [GSTIN_FETCH.md](../../product/GSTIN_FETCH.md) §4–§5
 > - Compliance research: [RESEARCHED_ANSWERS.md](../../compliance/RESEARCHED_ANSWERS.md) (`R-04`, `R-19`, `R-30`, `R-31`)
 > - Shared Zod schemas: [fields.ts](../../../packages/validation/src/fields.ts), [catalog.ts](../../../packages/validation/src/catalog.ts)
-> - Backend GSTIN helper: [Gstin.java](../../../backend/meno-api/src/main/java/com/setupsworks/meno/common/gst/Gstin.java)
+> - Backend GSTIN helper: [Gstin.java](../../../backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/common/gst/Gstin.java)
 
 ---
 

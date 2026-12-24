@@ -1,4 +1,4 @@
-# MENO — complete feature catalogue
+# Marunthagam — complete feature catalogue
 
 > The full product scope for a medical retail + wholesale ERP. Each feature has an ID (used in issues and commits), the edition it applies to, the phase it is planned for, and a priority.
 >
@@ -272,7 +272,7 @@ Backups with tested restore · monitoring and alerts · audit trail · rate limi
 
 ## 19. Market-parity features (from competitor and accounting-product research)
 
-Features that established Indian pharmacy ERPs and GST accounting products offer and that customers will expect when they switch to MENO.
+Features that established Indian pharmacy ERPs and GST accounting products offer and that customers will expect when they switch to Marunthagam.
 
 ### 19.1 Pharmacy operations
 
@@ -280,7 +280,7 @@ Features that established Indian pharmacy ERPs and GST accounting products offer
 |---|---|---|---|---|
 | MKT-01 | **Short book / shortage list**: items marked at the counter when out of stock or low; one click turns it into a PO per supplier | B | P3 | M |
 | MKT-02 | Salt-wise / composition-wise search with all brands and stock shown side by side | B | P4 | M |
-| MKT-03 | **Retailer → distributor online ordering** (ERP-to-ERP): a retailer on MENO sends a PO that arrives as a sales order at a distributor on MENO, with live stock, rates and schemes; item codes, HSN and GST mapped automatically | B | P6 | S |
+| MKT-03 | **Retailer → distributor online ordering** (ERP-to-ERP): a retailer on Marunthagam sends a PO that arrives as a sales order at a distributor on Marunthagam, with live stock, rates and schemes; item codes, HSN and GST mapped automatically | B | P6 | S |
 | MKT-04 | Dump / broken / damaged stock bucket, kept separate from saleable stock, feeding expiry and breakage claims | B | P4 | S |
 | MKT-05 | Party-wise last rate and last discount shown while billing and purchasing | B | P4 | M |
 | MKT-06 | Multi-warehouse within a branch (godown, cold room, display) with location-level stock | B | P5 | S |
@@ -469,8 +469,8 @@ Added after mapping every page in [PAGES.md](PAGES.md) to a feature. Each page i
 | ADM-07 | Export centre: job-based exports (reports, masters, full tenant export) | B | P5 | S |
 | ADM-08 | Backup status and tenant data download | B | P6 | S |
 | ADM-09 | Data retention policies per record type ⚠ | B | P6 | S |
-| ADM-10 | Platform billing: MENO's invoices to the tenant, payment history | B | P6 | S |
-| ADM-11 | Help centre and support tickets to the MENO team | B | P6 | S |
+| ADM-10 | Platform billing: Marunthagam's invoices to the tenant, payment history | B | P6 | S |
+| ADM-11 | Help centre and support tickets to the Marunthagam team | B | P6 | S |
 | ADM-12 | API keys and webhooks management (with INT-05) | B | P7 | C |
 
 ## 22. Competitor-gap additions (eVitalRx feature list, 2026-11-22)
@@ -492,7 +492,7 @@ Added after comparing a published competitor feature list with this catalogue: t
 |---|---|---|---|---|
 | PUR-16 | PDF / scanned purchase bill import: read lines from a distributor PDF or photo into a draft purchase that is reviewed before posting (brings MKT-09 forward for purchases) | B | P6 | S |
 | PUR-17 | Optimal stock levels: min / max per item and branch computed from sales velocity, lead time and expiry risk; request fulfilment rate (short-book hits vs misses) | B | P6 | S |
-| PUR-18 | Distributor marketplace: compare rates, schemes and stock across connected distributors and place POs from one screen (extends MKT-03 beyond MENO-to-MENO) ⚠ partner agreements | R | P7 | C |
+| PUR-18 | Distributor marketplace: compare rates, schemes and stock across connected distributors and place POs from one screen (extends MKT-03 beyond Marunthagam-to-Marunthagam) ⚠ partner agreements | R | P7 | C |
 | PTY-14 | **Distributor rate contracts** (terms of trade): agreed rate, scheme, discount and credit days per supplier + item, valid from / to; purchase entry flags deviations (extends PTY-11) | B | P5 | S |
 
 ### 22.3 Customer engagement, delivery & online channels (`crm`, `delivery`, `channels`)
@@ -529,16 +529,16 @@ Added after comparing a published competitor feature list with this catalogue: t
 
 ### 22.6 Product data: Indian medicine database first, openFDA as drug reference
 
-**MENO is for Indian pharmacies only.** Product create and barcode lookup therefore rely on an **Indian medicine data source** (Indian brands, salts, strengths, strip packs, manufacturers, `890…` EAN-13 barcodes), chosen and licensed under CAT-10. The source is not decided yet: candidates are the DrugDB API (drugdb.in, free trial for evaluation, paid plan for production, no bulk storing), the Kaggle "A–Z Medicine Dataset of India" (2.5 lakh rows, Nov 2022 snapshot, CC BY-SA 4.0), GS1 India's product data service (barcode-based), other licensed Indian drug databases, and government lists (NPPA ceiling prices, CDSCO approvals) for cross-checking ⚠ coverage, cost and licence to be compared.
+**Marunthagam is for Indian pharmacies only.** Product create and barcode lookup therefore rely on an **Indian medicine data source** (Indian brands, salts, strengths, strip packs, manufacturers, `890…` EAN-13 barcodes), chosen and licensed under CAT-10. The source is not decided yet: candidates are the DrugDB API (drugdb.in, free trial for evaluation, paid plan for production, no bulk storing), the Kaggle "A–Z Medicine Dataset of India" (2.5 lakh rows, Nov 2022 snapshot, CC BY-SA 4.0), GS1 India's product data service (barcode-based), other licensed Indian drug databases, and government lists (NPPA ceiling prices, CDSCO approvals) for cross-checking ⚠ coverage, cost and licence to be compared.
 
-openFDA (`https://api.fda.gov/drug/label.json` and `drug/ndc.json`) is the US FDA's free, public-domain (CC0) drug data. It has US names (acetaminophen, not paracetamol), US products and US barcodes, so it rarely matches an Indian pack. MENO uses it **only as salt-level drug reference** (uses, dosage, warnings, interactions are the same molecule everywhere), never for product create, barcode lookup, HSN, GST, schedule, MRP or pack. Teaching lesson: MENO Hub → Learn → "Drug reference data: openFDA".
+openFDA (`https://api.fda.gov/drug/label.json` and `drug/ndc.json`) is the US FDA's free, public-domain (CC0) drug data. It has US names (acetaminophen, not paracetamol), US products and US barcodes, so it rarely matches an Indian pack. Marunthagam uses it **only as salt-level drug reference** (uses, dosage, warnings, interactions are the same molecule everywhere), never for product create, barcode lookup, HSN, GST, schedule, MRP or pack. Teaching lesson: Marunthagam Hub → Learn → "Drug reference data: openFDA".
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
 | INT-11 | **Indian medicine data adapter** in `integrations`: server-side client for the source chosen under CAT-10 (lookup by EAN-13 barcode, brand and salt), key in secrets, shared cache, records source + source id + fetched date on anything it fills ⚠ provider and licence | B | P3 | S |
 | INT-12 | **DrugDB API adapter** (first provider behind INT-11, if the P2 decision picks DrugDB): server-side client for `GET https://drugdb.in/v1/search?q=` and `GET /v1/products/{product_id}`, `X-Api-Key` from secrets (paid plan for production; the trial and keyless visitor access are for evaluation only), one reused HTTP client, 5 s timeout, product details cached 1 h with ETag / `If-None-Match`, search never cached, 429 (`Retry-After`) and 403 (plan ended) mapped to a friendly "reference unavailable", never bulk-stores the catalogue (DrugDB terms), records `source = drugdb` + `product_id` (DDID…) on items it fills. Taught in Hub → Learn → Day 19 ⚠ paid plan + terms confirmed | B | P3 | S |
 | INT-17 | **GSTIN verification adapter** (provider behind PTY-15) in `integrations`: `GstinVerifier` port + adapter for the provider chosen in P2; first candidate the public GST verify API `GET https://api.gstverify.dubey.app/api/v1/gst/details?gstin=&full=false` (basic details without a key; `full=true` needs a key), server-side only, 8 s timeout, one reused HTTP client, provider 400 → not found, 429 / timeout / 5xx → "enter by hand", result cached by GSTIN with source and fetch date, only the GSTIN is sent. Spec: [GSTIN_FETCH.md](GSTIN_FETCH.md). Taught in Hub → Learn → Day 22 ⚠ provider terms, limits and cost | B | P3 | S |
-| CAT-24 | **Medicine search-as-you-type on the item create form** (feeds CAT-23): search box with a dropdown of DrugDB matches after a 200 ms pause, previous request cancelled, ↑ ↓ Enter Esc keyboard control, each row shows name, composition, pack, manufacturer, MRP; DrugDB's `fuzzy` / `searched_as` / `unit_ignored` / `ignored` notes shown to the user; picking a row pre-fills name, composition, manufacturer, dosage form and pack (each marked and editable), MRP shown as a hint only, barcode / HSN / GST / schedule left for the user; works by hand if DrugDB is down. Calls only meno-api, never DrugDB directly | B | P3 | S |
+| CAT-24 | **Medicine search-as-you-type on the item create form** (feeds CAT-23): search box with a dropdown of DrugDB matches after a 200 ms pause, previous request cancelled, ↑ ↓ Enter Esc keyboard control, each row shows name, composition, pack, manufacturer, MRP; DrugDB's `fuzzy` / `searched_as` / `unit_ignored` / `ignored` notes shown to the user; picking a row pre-fills name, composition, manufacturer, dosage form and pack (each marked and editable), MRP shown as a hint only, barcode / HSN / GST / schedule left for the user; works by hand if DrugDB is down. Calls only marunthagam-api, never DrugDB directly | B | P3 | S |
 | CAT-22 | **Barcode lookup for unknown items**: when a scanned barcode is not in the tenant catalogue, look up own barcodes (CAT-04) → Indian medicine data (CAT-10 / INT-11); a hit pre-fills a draft item, a miss opens quick-create with the barcode filled. Never blocks billing | B | P4 | S |
 | CAT-23 | **Pre-fill the medicine create form** from Indian medicine data: search by brand, salt or barcode and fill name, brand, salts + strengths, manufacturer, dosage form, pack and loose units; each pre-filled field marked and editable; save blocked until HSN, GST, schedule and pack are confirmed by the user ⚠ | B | P3 | S |
 | INT-10 | openFDA adapter in `integrations` (reference only): server-side client for the drug label endpoint, optional API key from secrets, cache by label `set_id` (weekly updates), handles 404 "no matches" and 429; only needed for CAT-21 | B | P6 | C |
@@ -546,12 +546,12 @@ openFDA (`https://api.fda.gov/drug/label.json` and `drug/ndc.json`) is the US FD
 
 ### 22.7 AI assistant (`assistant`, P7: the last phase)
 
-Plain-language, **read-only** questions over the tenant's own data, answered by **one shared LLM provider (Groq first) for all tenants**. meno-api is the security boundary: tenant and branch come from the token, the model may only call allowlisted typed tools that check permissions, every figure comes from MENO services, and no patient or personal data leaves MENO. Replaces PLT-21. Design: [AI_ASSISTANT.md](../architecture/AI_ASSISTANT.md), decision: ADR-0017 (Proposed). Rows are in build order.
+Plain-language, **read-only** questions over the tenant's own data, answered by **one shared LLM provider (Groq first) for all tenants**. marunthagam-api is the security boundary: tenant and branch come from the token, the model may only call allowlisted typed tools that check permissions, every figure comes from Marunthagam services, and no patient or personal data leaves Marunthagam. Replaces PLT-21. Design: [AI_ASSISTANT.md](../architecture/AI_ASSISTANT.md), decision: ADR-0017 (Proposed). Rows are in build order.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
 | AIA-03 | **LLM provider adapter** in `integrations`: `LlmClient` port + Groq adapter (OpenAI-compatible chat API with tool calling), key in Key Vault, model, timeout, token limit and retries from configuration, provider errors mapped to friendly messages, egress allowlist, recorded-response mock for CI ⚠ provider terms, retention and model (R-52) | B | P7 | S |
-| AIA-02 | **Assistant module and orchestrator**: per-question pipeline (tenant from token, branch checked against the token, permission and tenant setting, prompt assembly, max 3 tool rounds, answer), conversations and messages API (`/api/v1/assistant/*`, `Idempotency-Key`), redacted history kept in MENO, no state at the provider | B | P7 | S |
+| AIA-02 | **Assistant module and orchestrator**: per-question pipeline (tenant from token, branch checked against the token, permission and tenant setting, prompt assembly, max 3 tool rounds, answer), conversations and messages API (`/api/v1/assistant/*`, `Idempotency-Key`), redacted history kept in Marunthagam, no state at the provider | B | P7 | S |
 | AIA-04 | **Tool registry**: allowlisted typed tools with JSON schema and Bean Validation, bounds on dates and limits, one permission per tool, tools hidden from users without it, tenant and branch injected from `TenantContext` (never tool arguments), no SQL from the model, write tools forbidden | B | P7 | S |
 | AIA-05 | **Sales tools**: `get_sales_summary` (period ≤ 366 days, group by day / week / month, compare to previous period or last year), `get_top_items`, `get_payment_mode_split`, from reporting views, tenant time zone | B | P7 | S |
 | AIA-06 | **Stock tools**: `get_low_stock_items`, `get_expiring_batches`, `search_inventory` (name, salt or barcode) through read-only `StockQueryFacade` and `CatalogFacade` | B | P7 | S |
@@ -565,7 +565,7 @@ Plain-language, **read-only** questions over the tenant's own data, answered by 
 
 ## 23. Licensing: license keys, plans and entitlements (`subscription`)
 
-How MENO is sold: the MENO team (super admin) creates a license for a buyer, the buyer enters its key once, and MENO enforces the plan's edition, limits and expiry. Design: [LICENSING.md](../architecture/LICENSING.md), [ADR-0015](../decisions/0015-license-keys-signed-certificates.md). Builds on PLT-14 (plans, edition gating) and PLT-15 (super-admin console). Teaching lesson: MENO Hub → Learn → "Licensing". ⚠ grace length, restricted-mode rules, invoice limit type and prices are confirmed by Nitheesh before LIC-06.
+How Marunthagam is sold: the Marunthagam team (super admin) creates a license for a buyer, the buyer enters its key once, and Marunthagam enforces the plan's edition, limits and expiry. Design: [LICENSING.md](../architecture/LICENSING.md), [ADR-0015](../decisions/0015-license-keys-signed-certificates.md). Builds on PLT-14 (plans, edition gating) and PLT-15 (super-admin console). Teaching lesson: Marunthagam Hub → Learn → "Licensing". ⚠ grace length, restricted-mode rules, invoice limit type and prices are confirmed by Nitheesh before LIC-06.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
@@ -583,7 +583,7 @@ How MENO is sold: the MENO team (super admin) creates a license for a buyer, the
 
 ## 24. Master field completeness (supplier, customer, product)
 
-Field-by-field specification: [MASTER_FIELDS.md](MASTER_FIELDS.md). Added on 24-11-2026 after comparing MENO's master screens with a general-purpose Indian ERP; pharmacy-only fields (licences, schedule, salt, storage) are kept on top. ⚠ rows need CA or pharmacist confirmation.
+Field-by-field specification: [MASTER_FIELDS.md](MASTER_FIELDS.md). Added on 24-11-2026 after comparing Marunthagam's master screens with a general-purpose Indian ERP; pharmacy-only fields (licences, schedule, salt, storage) are kept on top. ⚠ rows need CA or pharmacist confirmation.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
@@ -636,7 +636,7 @@ Field, validation and posting specification for every document: [DOCUMENT_FIELDS
 
 ## 26. Invoice completeness (distributor bill review, 24-11-2026)
 
-Compared with a typical distributor's printed tax invoice. Fields and print layout: [DOCUMENT_FIELDS.md](DOCUMENT_FIELDS.md) §2, §3, §3a; maths: [CALCULATIONS.md](../architecture/CALCULATIONS.md) §22. Demo: MENO Hub → Learn → Day 21 → Wholesale invoice.
+Compared with a typical distributor's printed tax invoice. Fields and print layout: [DOCUMENT_FIELDS.md](DOCUMENT_FIELDS.md) §2, §3, §3a; maths: [CALCULATIONS.md](../architecture/CALCULATIONS.md) §22. Demo: Marunthagam Hub → Learn → Day 21 → Wholesale invoice.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
@@ -649,7 +649,7 @@ Compared with a typical distributor's printed tax invoice. Fields and print layo
 
 ## 27. Competitor-parity additions (Marg ERP, VarthagamSoft audit, 24-11-2026)
 
-Audit, sources and coverage table: [research/COMPETITOR_AUDIT.md](research/COMPETITOR_AUDIT.md). Each row closes a gap where a leading Indian pharmacy product offers something MENO did not plan.
+Audit, sources and coverage table: [research/COMPETITOR_AUDIT.md](research/COMPETITOR_AUDIT.md). Each row closes a gap where a leading Indian pharmacy product offers something Marunthagam did not plan.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
@@ -725,7 +725,7 @@ Deliberately **not** adopted: doctor commission per medicine (legal and ethical 
 
 ## 30. Ideas from an ERP codebase review (24-11-2026)
 
-The reviewed product is a general Indian ERP (masters, sales, purchase, inventory journals, accounts, assets, reports; 165 screens). Its screens and docs were reviewed for ideas only — no code is reused. Most of its screens already map to MENO (§19 market parity); these six are new.
+The reviewed product is a general Indian ERP (masters, sales, purchase, inventory journals, accounts, assets, reports; 165 screens). Its screens and docs were reviewed for ideas only — no code is reused. Most of its screens already map to Marunthagam (§19 market parity); these six are new.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|
@@ -738,7 +738,7 @@ The reviewed product is a general Indian ERP (masters, sales, purchase, inventor
 
 ## 31. Enterprise readiness (24-11-2026)
 
-Targets, tiers and controls: [ENTERPRISE_READINESS.md](../architecture/ENTERPRISE_READINESS.md). These make MENO sellable to chains and large distributors; numbers (SLOs, budgets, policies) live in configuration.
+Targets, tiers and controls: [ENTERPRISE_READINESS.md](../architecture/ENTERPRISE_READINESS.md). These make Marunthagam sellable to chains and large distributors; numbers (SLOs, budgets, policies) live in configuration.
 
 | ID | Feature | Ed. | Ph. | Pri. |
 |---|---|---|---|---|

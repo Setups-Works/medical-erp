@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 /** The indent states in words, with the colour (never colour alone: the label is always shown). */
 export const STATUS: Record<string, { label: string; tint: Tint; hint: string }> = {
