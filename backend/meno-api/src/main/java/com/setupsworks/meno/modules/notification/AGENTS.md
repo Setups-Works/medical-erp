@@ -2,6 +2,10 @@
 
 **Owner:** Nitheesh · **QA:** Ashok · **Phase:** P4–P5 · **Features:** NTF-01…05
 
+## Built: ready-made WhatsApp messages (24-12-2026)
+- A linked phone falls back to the library wording when the business has no text of its own, so the automatic messages work without setup. `api.ReadyTemplates.ready(name)` (used by `crm` wherever an approved template is required) copies a library message into the list, approved, on a linked phone only. Cloud API rules are unchanged (Meta approval).
+- Library wording is signed `{{shop}}`, replaced by `api.BusinessName` (implemented by `tenancy`). See docs/product/WHATSAPP_MESSAGES.md.
+
 ## Built so far (26-11-2026)
 - `api/EmailSender` + `SmtpEmailSender` (spring-boot-starter-mail, `spring.mail.*` from `MENO_MAIL_*`, sender `MENO_MAIL_FROM`). No host → logged (recipient domain + subject only), not sent. Used by identity for verification links, sent after commit.
 - `api/SmsSender` + `ConfiguredSmsSender` (`meno.sms.provider` from `MENO_SMS_PROVIDER`): `none` (default; `enabled()` false, callers answer NOTIFICATION_CHANNEL_DISABLED) or `log` (application-local.yml only: prints the message, which holds the OTP). A real provider (DLT templates) comes with INT-02. Used by identity for the mobile OTP, sent after commit.

@@ -318,3 +318,6 @@ Online orders (`/orders/online`, `/shop/?k=`; Hub BE #1752 / FE #1753): order pa
 Draft purchase and sales returns can be posted: stock ledger, debit / credit note and accounting voucher in one transaction (`returns/AGENTS.md`). Compiled and type-checked; tests not run, and no posting test is written yet.
 
 **Quick bill (`/sales/quick-bill`, MOB-06, Hub #865, ADR-0031, 24-12-2026):** phone-first walk-in billing on the web: camera scan (where the browser has `BarcodeDetector`), typed or scanner search, cart, server-priced total, payment, Bluetooth receipt printer over Web Bluetooth (ids in `meno.sales.bluetooth-printer`), the phone's print dialog and share. A priced bill whose save gets no answer is kept on the phone and sent with its Idempotency-Key; nothing is priced offline and the page does not open without a connection. Not tried against a real printer. No native Android app.
+
+## WhatsApp works without template setup (24-12-2026)
+- Built: a linked phone sends the ready-made wording when the business has none; bill sharing needs no setup; message screens pick from a list with a preview instead of typing a name; friendlier wording signed with the business name (`V202612304700`).

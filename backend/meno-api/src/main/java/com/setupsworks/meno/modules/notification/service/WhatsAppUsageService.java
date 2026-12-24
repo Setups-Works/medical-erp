@@ -21,7 +21,9 @@ import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
 import com.setupsworks.meno.modules.notification.api.AlertRecipients;
+import com.setupsworks.meno.modules.notification.api.BusinessName;
 import com.setupsworks.meno.modules.notification.api.InAppNotifier;
+import com.setupsworks.meno.modules.notification.api.ReadyTemplates;
 import com.setupsworks.meno.modules.notification.api.WhatsAppSender.OutgoingWhatsApp;
 import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore;
 import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore.LibraryEntry;
@@ -45,7 +47,7 @@ import org.springframework.transaction.support.TransactionTemplate;
  * cap. Months are India calendar months. Needs notification.whatsapp.view to see and .manage to change templates, rates and the cap.
  */
 @Service
-public class WhatsAppUsageService {
+public class WhatsAppUsageService implements ReadyTemplates {
 
     public static final String VIEW = "notification.whatsapp.view";
     public static final String MANAGE = "notification.whatsapp.manage";
@@ -125,9 +127,11 @@ public class WhatsAppUsageService {
     private final InAppNotifier notifier;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final BusinessName businessName;
 
     WhatsAppUsageService(WhatsAppUsageStore store, WhatsAppProperties properties, PermissionChecker permissions, AuditRecorder audit, AlertRecipients recipients, InAppNotifier notifier, Clock clock,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager, BusinessName businessName) {
+        this.businessName = businessName;
         this.store = store;
         this.properties = properties;
         this.permissions = permissions;
@@ -168,8 +172,17 @@ public class WhatsAppUsageService {
         return store.used(tenantId, today.atStartOfDay(INDIA).toInstant(), today.plusDays(1).atStartOfDay(INDIA).toInstant()).messages();
     }
 
+    /** The business's own text, else the ready-made wording, so no message needs setting up first. */
     Optional<String> templateBody(UUID tenantId, String name) {
-        return store.bodyOf(tenantId, name);
+        return tx.execute(s -> store.bodyOf(tenantId, name)
+                .or(() -> library(tenantId).stream().filter(e -> e.name().equals(name)).map(LibraryEntry::body).findFirst()));
+    }
+
+    /** The ready-made list, signed with this business's name. */
+    private List<LibraryEntry> library(UUID tenantId) {
+        String shop = businessName.of(tenantId).orElse("our shop");
+        return store.library().stream().map(e -> new LibraryEntry(e.code(), e.area(), e.usedFor(), e.name(), e.category(),
+                e.body().replace("{{shop}}", shop), e.values(), e.usedOn(), e.automatic(), e.cloudReady())).toList();
     }
 
     /** A message refused by a limit other than the monthly cap. */
@@ -333,7 +346,7 @@ public class WhatsAppUsageService {
         // In one transaction, so row-level security sees the business.
         return tx.execute(s -> {
             List<Template> own = store.templates(tenantId);
-            return store.library().stream().map(e -> {
+            return library(tenantId).stream().map(e -> {
                 var mine = own.stream().filter(t -> t.name().equals(e.name())).toList();
                 return new LibraryView(e.code(), e.area(), e.usedFor(), e.name(), e.category(), e.body(), e.values(), e.usedOn(), e.automatic(), e.cloudReady(), !mine.isEmpty() && mine.stream().anyMatch(t -> t.body() != null));
             }).toList();
@@ -352,7 +365,7 @@ public class WhatsAppUsageService {
         UUID by = TenantContext.userId().orElse(null);
         tx.executeWithoutResult(s -> {
             boolean linked = store.sendsByLinkedPhone(tenantId);
-            var chosen = store.library().stream().filter(e -> code == null ? linked || e.cloudReady() : e.code().equals(code)).toList();
+            var chosen = library(tenantId).stream().filter(e -> code == null ? linked || e.cloudReady() : e.code().equals(code)).toList();
             if (chosen.isEmpty()) {
                 throw bad("code", "Choose a message from the library.");
             }
@@ -370,6 +383,27 @@ public class WhatsAppUsageService {
             }
         });
         return library();
+    }
+
+    @Override
+    public boolean ready(String name) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return Boolean.TRUE.equals(tx.execute(s -> {
+            var listed = store.templates(tenantId).stream().filter(t -> t.name().equals(name)).toList();
+            if (!listed.isEmpty()) {
+                return listed.stream().anyMatch(t -> t.status().equals("APPROVED"));
+            }
+            var ready = library(tenantId).stream().filter(e -> e.name().equals(name)).findFirst();
+            if (ready.isEmpty() || !store.sendsByLinkedPhone(tenantId)) {
+                return false;
+            }
+            LibraryEntry e = ready.get();
+            if (store.insertTemplate(tenantId, UUID.randomUUID(), name, "en", e.category(), "APPROVED", null, e.body(),
+                    TenantContext.userId().orElse(null), clock.instant())) {
+                audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.WHATSAPP_USAGE, name, "Added the WhatsApp template " + name + " from the library"));
+            }
+            return true;
+        }));
     }
 
     // ---------------------------------------------------------------- rates and cap
