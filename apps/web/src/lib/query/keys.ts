@@ -186,6 +186,7 @@ export const keys = {
     taxRates: ["gst", "tax-rates"] as const,
     taxRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "tax-rates", "list", filter, page] as const,
     taxRateChoices: ["gst", "tax-rates", "choices"] as const,
+    taxRatePresets: ["gst", "tax-rate-presets"] as const,
     hsnRates: ["gst", "hsn-rates"] as const,
     hsnRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "hsn-rates", "list", filter, page] as const,
     // GST rate changes (/api/v1/gst/rate-changes, GST-15)

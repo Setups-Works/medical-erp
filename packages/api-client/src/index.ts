@@ -564,6 +564,7 @@ export type IfscInfo = S["IfscInfo"];
 export type GstRegistration = S["GstRegistration"];
 export type GstRegistrationList = S["GstRegistrationList"];
 export type TaxRate = S["TaxRate"];
+export type TaxRatePreset = S["TaxRatePreset"];
 export type TaxRatePage = S["TaxRatePage"];
 export type NewTaxRateRequest = S["NewTaxRateRequest"];
 export type TaxRateEndDateRequest = S["TaxRateEndDateRequest"];

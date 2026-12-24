@@ -78,6 +78,18 @@ class GstConfigurationIntegrationTest {
     EmailSender emailSender;
 
     @Test
+    void presetsAreTheSameForEveryTenantAndAddNothing() throws Exception {
+        SignedUp one = CrossTenantSupport.signUp(mvc, "presetone", "items-terms");
+        SignedUp two = CrossTenantSupport.signUp(mvc, "presettwo", "items-terms");
+        for (SignedUp who : new SignedUp[] { one, two }) {
+            call(get(RATES + "/presets"), who).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(3))
+                    .andExpect(jsonPath("$.items[0].code").value("MEDICINE"))
+                    .andExpect(jsonPath("$.items[0].rate").value("5.00"));
+            call(get(RATES), who).andExpect(jsonPath("$.totalItems").value(0));
+        }
+    }
+
+    @Test
     void taxRateRules() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "taxowner", "items-terms");
 

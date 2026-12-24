@@ -29,6 +29,9 @@ export function useTaxRates(filter: RateFilter, page: number) {
 export const useTaxRateChoices = () =>
   useQuery({ queryKey: keys.gst.taxRateChoices, queryFn: () => api.get("/api/v1/tax-rates", { query: { page: 0, size: CHOICES_SIZE } }) });
 
+/** Suggested pharmacy rates for the add form; reference data, so it is not refetched while the screen is open. */
+export const useTaxRatePresets = () => useQuery({ queryKey: keys.gst.taxRatePresets, queryFn: () => api.get("/api/v1/tax-rates/presets"), staleTime: Infinity });
+
 export function useHsnRates(filter: HsnFilter, page: number) {
   return useQuery({
     queryKey: keys.gst.hsnRateList(filter, page),

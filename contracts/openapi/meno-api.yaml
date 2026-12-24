@@ -159,6 +159,9 @@ tags:
   name: Batch-wise sales
 - description: Stock grouped by the batch categories a pharmacy made.
   name: Batch categories
+- description: "The business's own GST rates (rate and cess percentages) with the\
+    \ dates they apply. None is added for a business: it saves what applies."
+  name: Tax rates
 - description: "The movement ledger of a period, newest first."
   name: Stock movements
 - description: "Barcodes of the medicines: search, scan lookup and the kinds."
@@ -368,9 +371,6 @@ tags:
 - description: Interest on overdue and the netted position of a customer who is also
     a supplier.
   name: Party interest and net position
-- description: "The business's own GST rates (rate and cess percentages) with the\
-    \ dates they apply. Nothing is pre-filled: the accountant records what applies."
-  name: Tax rates
 - description: "\"Buy 10, get 1 free\" per medicine, for sales, purchases or both."
   name: Free-quantity schemes
 - description: "Stock that is not selling, with what it cost."
@@ -50945,6 +50945,27 @@ paths:
       summary: Add a tax rate
       tags:
       - Tax rates
+  /api/v1/tax-rates/presets:
+    get:
+      description: Common pharmacy rates that fill the add form. The same for every
+        business; none applies until it is saved with POST.
+      operationId: listRatePresets
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRatePresets"
+          description: "The presets, in display order"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TaxRatePresets"
+          description: COMMON_PERMISSION_DENIED
+      summary: Suggested GST rates
+      tags:
+      - Tax rates
   /api/v1/tax-rates/{id}:
     put:
       description: "If-Match: its version. Only the end date can change. Saving the\
@@ -94145,6 +94166,31 @@ components:
         totalPages:
           type: integer
           format: int32
+    TaxRatePreset:
+      type: object
+      properties:
+        cess:
+          type: string
+        code:
+          type: string
+        label:
+          type: string
+        note:
+          type: string
+        rate:
+          type: string
+        sourceUrl:
+          type: string
+        validFrom:
+          type: string
+          format: date
+    TaxRatePresets:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/TaxRatePreset"
     TaxSection:
       type: object
       properties:

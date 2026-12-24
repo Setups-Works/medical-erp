@@ -26,8 +26,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The tenant's GST rate master (/gst/settings, GST-09). Needs {@code taxation.settings.manage}. No rate is shipped: the
- * accountant records what applies. Rules (this task's own, Prakalya to confirm): a saved rate is never edited, only its
+ * The tenant's GST rate master (/gst/settings, GST-09). Needs {@code taxation.settings.manage}. No rate is added for a
+ * business: presets only fill the form, and the business saves what applies. Rules (this task's own, Prakalya to confirm): a saved rate is never edited, only its
  * end date can be set or changed (end it and add a new row for a change); no delete; two rows with the same rate and
  * cess never overlap; an end date can't move before the start of an HSN mapping that uses the rate.
  */
@@ -60,6 +60,21 @@ public class TaxRateService {
     }
 
     public record NewRate(String rate, String cess, LocalDate validFrom, LocalDate validTo) {
+    }
+
+    /** A rate the screen can fill the add form with; nothing is saved until the person saves it. */
+    public record TaxRatePreset(String code, String label, String note, String rate, String cess, LocalDate validFrom,
+            String sourceUrl) {
+    }
+
+    public record TaxRatePresets(List<TaxRatePreset> items) {
+    }
+
+    @Transactional(readOnly = true)
+    public TaxRatePresets presets() {
+        permissions.require(MANAGE);
+        return new TaxRatePresets(store.presets().stream().map(p -> new TaxRatePreset(p.code(), p.label(), p.note(),
+                TaxRules.show(p.rate()), TaxRules.show(p.cess()), p.validFrom(), p.sourceUrl())).toList());
     }
 
     @Transactional(readOnly = true)
