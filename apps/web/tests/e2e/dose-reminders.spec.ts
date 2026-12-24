@@ -25,7 +25,7 @@ test.describe("dose reminders", () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
-  test("a new reminder needs a customer, and sending needs a template", async ({ page }) => {
+  test("a new reminder needs a customer, and sending has a ready-made message", async ({ page }) => {
     await page.getByTestId("dose-new").click();
     await page.getByTestId("dose-save").click();
     await expect(page.getByTestId("dose-form")).toContainText("Choose one of your customers.");
@@ -33,9 +33,7 @@ test.describe("dose reminders", () => {
     await page.getByRole("button", { name: "Cancel" }).click();
     await page.getByTestId("dose-enabled").check();
     await page.getByTestId("dose-settings-save").click();
-    await expect(page.getByTestId("dose-settings")).toContainText("Name the approved template");
-    await page.getByTestId("dose-template").fill("dose_time");
-    await page.getByTestId("dose-settings-save").click();
-    await expect(page.getByTestId("dose-settings")).not.toContainText("Name the approved template");
+    await expect(page.getByTestId("dose-template")).toContainText("Ready-made message");
+    await expect(page.getByText("Saved.")).toBeVisible();
   });
 });

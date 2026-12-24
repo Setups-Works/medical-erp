@@ -10,7 +10,7 @@ export const WHATSAPP_PAGE_SIZE = 25;
 
 export const useWhatsAppSummary = (month: string, enabled = true) => useQuery({ queryKey: keys.whatsappUsage.summary(month), queryFn: () => api.get("/api/v1/whatsapp-usage", { query: { month } }), placeholderData: keepPreviousData, enabled });
 export const useWhatsAppTemplates = (enabled = true) => useQuery({ queryKey: keys.whatsappUsage.templates, queryFn: () => api.get("/api/v1/whatsapp-usage/templates"), enabled });
-export const useWhatsAppLibrary = () => useQuery({ queryKey: keys.whatsappUsage.library, queryFn: () => api.get("/api/v1/whatsapp-usage/library") });
+export const useWhatsAppLibrary = (enabled = true) => useQuery({ queryKey: keys.whatsappUsage.library, queryFn: () => api.get("/api/v1/whatsapp-usage/library"), enabled });
 export const useWhatsAppRates = (enabled = true) => useQuery({ queryKey: keys.whatsappUsage.rates, queryFn: () => api.get("/api/v1/whatsapp-usage/rates"), enabled });
 export const useWhatsAppMessages = (month: string, status: string, page: number, enabled = true) =>
   useQuery({ queryKey: keys.whatsappUsage.messages(month, status, page), queryFn: () => api.get("/api/v1/whatsapp-usage/messages", { query: { month, status: status || undefined, page, size: WHATSAPP_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled });
