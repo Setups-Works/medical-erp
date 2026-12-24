@@ -333,7 +333,7 @@ Found by walking sign-up → onboarding → purchase → counter → wholesale �
 - Two sign-ins of one person at the same moment ended in a server error, and wrong passwords sent together counted as one towards the lockout: the row is now locked (staff console too). Any other clash of two saves answers 409 `COMMON_VERSION_CONFLICT`.
 - Purchase price analysis failed as soon as one purchase was posted. Invoices round to the rupee while `pricing.round_grand_total` is on.
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
-- A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612305500`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
+- A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612312100`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
 - On a phone the cheque register, period locks, WhatsApp templates and stock requests had lost their row buttons; messages now show at the top, off the bottom action bar.
 
 ## Edit customer from the customer page (24-12-2026)
@@ -345,4 +345,4 @@ Found by walking sign-up → onboarding → purchase → counter → wholesale �
 ## WhatsApp works without template setup (24-12-2026)
 - Built: a linked phone sends the ready-made wording when the business has none; bill sharing needs no setup; message screens pick from a list with a preview instead of typing a name; friendlier wording signed with the business name (`V202612304900`).
 
-**Composition billing (GST-07, 24-12-2026):** a company registered as Composition (or not registered) collects no GST on counter, offline, quotation and invoice bills. A composition bill is titled Bill of supply with the r. 5(1)(f) words and HSN, is refused for another state and needs no e-invoice; the database allows no tax on a bill of supply (V202612305600). Shared vectors `gst/composition.json`. Not built: CMP-08 / GSTR-4, purchase GST of such a company added to cost. Compiled and type-checked; tests not run.
+**Composition billing (GST-07, 24-12-2026):** a company registered as Composition (or not registered) collects no GST on counter, offline, quotation and invoice bills. A composition bill is titled Bill of supply with the r. 5(1)(f) words and HSN, is refused for another state and needs no e-invoice; the database allows no tax on a bill of supply (V202612312200). Shared vectors `gst/composition.json`. Not built: CMP-08 / GSTR-4, purchase GST of such a company added to cost. Compiled and type-checked; tests not run.
