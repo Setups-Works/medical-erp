@@ -20,7 +20,7 @@ class PurchaseTaxService implements PurchaseTax {
     public Amounts compute(List<Line> lines, boolean intraState, boolean wholeRupees, boolean tradeFirst) {
         var result = GstCalculator.invoice(
                 lines.stream().map(l -> new GstCalculator.LineInput(l.rate(), l.qty(), l.discountPct(), l.schemePct(),
-                        l.gstRate())).toList(),
+                        l.gstRate(), l.cashDiscountPct(), l.specialDiscountPct())).toList(),
                 GstCalculator.PriceMode.EXCLUSIVE, intraState, GstCalculator.SplitRounding.CGST_FIRST,
                 wholeRupees ? 0 : 2,
                 tradeFirst ? GstCalculator.DiscountOrder.TRADE_FIRST : GstCalculator.DiscountOrder.SCHEME_FIRST);

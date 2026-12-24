@@ -9,7 +9,8 @@ import java.util.List;
  */
 public interface PurchaseTax {
 
-    record Line(BigDecimal rate, BigDecimal qty, BigDecimal schemePct, BigDecimal discountPct, BigDecimal gstRate) {
+    record Line(BigDecimal rate, BigDecimal qty, BigDecimal schemePct, BigDecimal discountPct, BigDecimal gstRate,
+            BigDecimal cashDiscountPct, BigDecimal specialDiscountPct) {
     }
 
     /** {@code scheme} and {@code discount} are amounts taken off the line's gross, in that order. */

@@ -4457,6 +4457,9 @@
           "batchNo" : {
             "type" : "string"
           },
+          "cashDiscountPct" : {
+            "type" : "string"
+          },
           "cgst" : {
             "type" : "string"
           },
@@ -4511,6 +4514,9 @@
             "type" : "string"
           },
           "sgst" : {
+            "type" : "string"
+          },
+          "specialDiscountPct" : {
             "type" : "string"
           },
           "taxable" : {

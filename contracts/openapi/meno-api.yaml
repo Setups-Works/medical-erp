@@ -82039,6 +82039,8 @@ components:
       properties:
         batchNo:
           type: string
+        cashDiscountPct:
+          type: string
         cgst:
           type: string
         discountPct:
@@ -82077,6 +82079,8 @@ components:
           type: string
         sgst:
           type: string
+        specialDiscountPct:
+          type: string
         taxable:
           type: string
         total:
@@ -82087,6 +82091,10 @@ components:
         batchNo:
           type: string
           maxLength: 40
+          minLength: 0
+        cashDiscountPct:
+          type: string
+          maxLength: 6
           minLength: 0
         discountPct:
           type: string
@@ -82130,6 +82138,10 @@ components:
         sellingRate:
           type: string
           maxLength: 14
+          minLength: 0
+        specialDiscountPct:
+          type: string
+          maxLength: 6
           minLength: 0
       required:
       - batchNo
