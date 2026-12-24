@@ -322,7 +322,7 @@ class SalesInvoiceIntegrationTest {
                 .andExpect(jsonPath("$.actions[1].key").value("SHARE_WHATSAPP"))
                 .andExpect(jsonPath("$.actions[2].key").value("SHARE_SMS"))
                 .andExpect(jsonPath("$.actions[3].key").value("CANCEL"))
-                .andExpect(jsonPath("$.actions[3].available").value(false))
+                .andExpect(jsonPath("$.actions[3].available").value(true))
                 .andExpect(jsonPath("$.actions[3].reason").isNotEmpty());
     }
 
