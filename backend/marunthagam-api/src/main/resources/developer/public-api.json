@@ -5060,6 +5060,9 @@
           "gstRate" : {
             "type" : "string"
           },
+          "hsnCode" : {
+            "type" : "string"
+          },
           "id" : {
             "type" : "string",
             "format" : "uuid"

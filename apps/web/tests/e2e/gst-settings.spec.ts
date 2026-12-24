@@ -54,7 +54,7 @@ test.describe("GST configuration", () => {
     await expect(list).toContainText("Demo Dispensary Co");
     await expect(list).toContainText("Composition");
     await expect(page.getByTestId("registrations-note")).toHaveText("Change registrations in Company settings.");
-    await expect(page.getByTestId("gst-not-built")).toContainText("Composition scheme billing");
+    await expect(page.getByTestId("gst-rates-note")).toContainText("its bills carry none");
     await expect(page.getByTestId("gst-rcm-link")).toHaveAttribute("href", "/gst/rcm/");
   });
 

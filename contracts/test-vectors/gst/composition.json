@@ -1,0 +1,148 @@
+[
+  {
+    "name": "composition counter sale at MRP: no GST, the customer pays the same MRP",
+    "featureId": "GST-07",
+    "status": "draft",
+    "source": "Rule: a composition or unregistered seller collects no GST (CGST Act s.10(4), s.32(1)), so the MRP is all price. RESEARCHED_ANSWERS R-14, R-53; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "counterBill",
+      "mode": "INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": false,
+      "chargesGst": false,
+      "lines": [
+        {
+          "packRate": "112.00",
+          "packMrp": "112.00",
+          "qty": "2",
+          "gstRate": "12"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "112",
+          "stockPacks": "2",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.00",
+          "taxable": "224.00",
+          "gst": "0.00",
+          "cess": "0.00",
+          "total": "224.00",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "224.00",
+        "itemDiscount": "0.00",
+        "billDiscount": "0.00",
+        "taxable": "224.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.00",
+        "grandTotal": "224.00"
+      }
+    }
+  },
+  {
+    "name": "composition sale with an item discount and a cess medicine: neither GST nor cess",
+    "featureId": "GST-07",
+    "status": "draft",
+    "source": "Rule: a composition or unregistered seller collects no GST (CGST Act s.10(4), s.32(1)), so the MRP is all price. RESEARCHED_ANSWERS R-14, R-53; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "counterBill",
+      "mode": "INCLUSIVE",
+      "intraState": true,
+      "roundToRupee": true,
+      "chargesGst": false,
+      "lines": [
+        {
+          "packRate": "99.50",
+          "packMrp": "99.50",
+          "qty": "1",
+          "discountPct": "10",
+          "gstRate": "18",
+          "cessPct": "12"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "99.5",
+          "stockPacks": "1",
+          "itemDiscount": "9.95",
+          "billDiscount": "0.00",
+          "taxable": "89.55",
+          "gst": "0.00",
+          "cess": "0.00",
+          "total": "89.55",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "99.50",
+        "itemDiscount": "9.95",
+        "billDiscount": "0.00",
+        "taxable": "89.55",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.45",
+        "grandTotal": "90.00"
+      }
+    }
+  },
+  {
+    "name": "composition wholesale line, price before tax: nothing is added",
+    "featureId": "GST-07",
+    "status": "draft",
+    "source": "Rule: a composition or unregistered seller collects no GST (CGST Act s.10(4), s.32(1)), so the MRP is all price. RESEARCHED_ANSWERS R-14, R-53; NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "counterBill",
+      "mode": "EXCLUSIVE",
+      "intraState": true,
+      "roundToRupee": false,
+      "chargesGst": false,
+      "lines": [
+        {
+          "packRate": "80.00",
+          "packMrp": "100.00",
+          "qty": "10",
+          "gstRate": "5"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "unitRate": "80",
+          "stockPacks": "10",
+          "itemDiscount": "0.00",
+          "billDiscount": "0.00",
+          "taxable": "800.00",
+          "gst": "0.00",
+          "cess": "0.00",
+          "total": "800.00",
+          "aboveMrp": false
+        }
+      ],
+      "totals": {
+        "subTotal": "800.00",
+        "itemDiscount": "0.00",
+        "billDiscount": "0.00",
+        "taxable": "800.00",
+        "cgst": "0.00",
+        "sgst": "0.00",
+        "igst": "0.00",
+        "cess": "0.00",
+        "roundOff": "0.00",
+        "grandTotal": "800.00"
+      }
+    }
+  }
+]

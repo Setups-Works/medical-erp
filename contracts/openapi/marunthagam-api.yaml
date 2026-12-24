@@ -87065,6 +87065,8 @@ components:
           type: string
         gstRate:
           type: string
+        hsnCode:
+          type: string
         id:
           type: string
           format: uuid
@@ -87595,6 +87597,8 @@ components:
     SalesPrintLetterhead:
       type: object
       properties:
+        billStatement:
+          type: string
         branchAddress:
           type: string
         branchPhone:

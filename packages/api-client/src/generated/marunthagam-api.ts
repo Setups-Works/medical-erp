@@ -40603,6 +40603,7 @@ export interface components {
             expiryDate?: string;
             freeQty?: string;
             gstRate?: string;
+            hsnCode?: string;
             /** Format: uuid */
             id?: string;
             igst?: string;
@@ -40900,6 +40901,7 @@ export interface components {
             signedQr?: string;
         };
         SalesPrintLetterhead: {
+            billStatement?: string;
             branchAddress?: string;
             branchPhone?: string;
             companyAddress?: string;

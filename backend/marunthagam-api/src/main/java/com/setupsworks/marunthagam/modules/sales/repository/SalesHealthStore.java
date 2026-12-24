@@ -23,7 +23,7 @@ public class SalesHealthStore {
     private static final String PENDING_EINVOICES = """
             from sales_invoice i left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id
              where i.tenant_id = :t and i.status = 'POSTED' and i.sale_type = 'WHOLESALE' and i.einvoice_irn is null
-               and coalesce(i.customer_gstin, p.gstin) is not null""";
+               and not i.bill_of_supply and coalesce(i.customer_gstin, p.gstin) is not null""";
 
     private static final String PREPARED_EWAY = "from eway_bill b where b.tenant_id = :t and b.status = 'PREPARED'";
 

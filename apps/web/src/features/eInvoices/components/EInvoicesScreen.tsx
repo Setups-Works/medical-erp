@@ -61,7 +61,7 @@ export function EInvoicesScreen() {
   const stacked = (r: EInvoiceRow) => (
     <>
       <span className="flex items-center gap-2">
-        {canMake && r.status === "PENDING" && <Checkbox checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} />}
+        {canMake && r.status === "PENDING" && <Checkbox data-testid="ei-pick" checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} />}
         <Link href={`/wholesale/invoices/detail/?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] underline underline-offset-4">{r.docNo}</Link>
         <Badge tint={STATUS[r.status ?? ""]?.tint ?? "slate"}>{STATUS[r.status ?? ""]?.label ?? r.status}</Badge>
       </span>

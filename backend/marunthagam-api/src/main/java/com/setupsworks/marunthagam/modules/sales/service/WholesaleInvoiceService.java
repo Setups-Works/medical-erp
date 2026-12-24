@@ -253,6 +253,9 @@ public class WholesaleInvoiceService {
         if (!"POSTED".equals(f.status())) {
             return "Only a posted invoice can have an e-invoice.";
         }
+        if (f.billOfSupply()) {
+            return "A bill of supply has no GST, so it needs no e-invoice.";
+        }
         if (blank(f.buyerGstin())) {
             return "E-invoices are for sales to registered customers; this customer has no GSTIN.";
         }
@@ -271,6 +274,9 @@ public class WholesaleInvoiceService {
         }
         if (!"POSTED".equals(f.status())) {
             return new MarunthagamException(HttpStatus.CONFLICT, "SALES_INVOICE_NOT_POSTED", why);
+        }
+        if (f.billOfSupply()) {
+            return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_BILL_OF_SUPPLY", why);
         }
         if (blank(f.buyerGstin())) {
             return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_BUYER_NOT_REGISTERED", why);

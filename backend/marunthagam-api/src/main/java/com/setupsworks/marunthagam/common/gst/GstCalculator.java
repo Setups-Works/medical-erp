@@ -182,4 +182,12 @@ public final class GstCalculator {
                 sum(lines.stream().map(CessLineResult::igst).toList()),
                 sum(lines.stream().map(CessLineResult::cess).toList()), total, grand.subtract(total), grand);
     }
+
+    /**
+     * The rate to bill: the goods' own, or none when the seller may not collect tax (composition or unregistered, GST-07).
+     * Twin of {@code chargesGst} in packages/billing-engine; both pass contracts/test-vectors/gst/composition.json.
+     */
+    public static BigDecimal chargedRate(BigDecimal rate, boolean sellerChargesGst) {
+        return sellerChargesGst ? rate : BigDecimal.ZERO;
+    }
 }

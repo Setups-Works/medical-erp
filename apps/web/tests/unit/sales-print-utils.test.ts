@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAPER_PAGE, amountInWords, isThermal, printHref, verifyPath } from "@/features/sales/printUtils";
+import { PAPER_PAGE, amountInWords, billTitle, isThermal, printHref, verifyPath } from "@/features/sales/printUtils";
 
 describe("amountInWords (Indian grouping, exact decimals)", () => {
   it.each([
@@ -34,4 +34,12 @@ describe("print helpers", () => {
     expect(isThermal("A4") || isThermal("A5")).toBe(false);
     expect(Object.keys(PAPER_PAGE).sort()).toEqual(["A4", "A5", "THERMAL_2", "THERMAL_3"]);
   });
+});
+
+describe("billTitle", () => {
+  const view = (invoice: object, gstin?: string, practice = false) => ({ practice, invoice, letterhead: { gstin } });
+  it("is a tax invoice when GST is charged", () => expect(billTitle(view({}, "33ABCDE1234F1Z5"))).toBe("TAX INVOICE"));
+  it("is a bill of supply for a composition dealer", () => expect(billTitle(view({ billOfSupply: true, compositionScheme: true }, "33ABCDE1234F1Z5"))).toBe("BILL OF SUPPLY"));
+  it("is a plain invoice for a firm without a GSTIN", () => expect(billTitle(view({ billOfSupply: true }))).toBe("INVOICE"));
+  it("never passes a practice bill off as a real one", () => expect(billTitle(view({ billOfSupply: true }, undefined, true))).toBe("PRACTICE - NOT A TAX INVOICE"));
 });

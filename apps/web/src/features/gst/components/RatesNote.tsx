@@ -3,10 +3,10 @@ import { Card } from "@marunthagam/ui";
 
 const LINK = "text-ink underline underline-offset-2 hover:text-ink-2";
 
-/** Where these rates are used, the related GST pages, and the one thing this page does not do yet (GST-07). */
-export function NotBuiltBlock() {
+/** Where these rates are used, the related GST pages, and who bills without GST (GST-07). */
+export function RatesNote() {
   return (
-    <Card className="flex flex-col gap-2" data-testid="gst-not-built">
+    <Card className="flex flex-col gap-2" data-testid="gst-rates-note">
       <p className="text-[13px] text-ink-2">Counter bills, sales invoices and purchases take their GST from the HSN rates here.</p>
       <p className="text-[13px] text-ink-2">
         To move several HSN codes to a new rate from one date, use{" "}
@@ -19,8 +19,9 @@ export function NotBuiltBlock() {
         </Link>
         .
       </p>
-      <h2 className="text-[13.5px] font-medium text-ink">Not built yet</h2>
-      <p className="text-[13px] text-ink-2">Composition scheme billing. Counter bills charge GST even when the company is registered as Composition.</p>
+      <p className="text-[13px] text-ink-2">
+        A company registered as Composition or Not registered can&rsquo;t collect GST, so its bills carry none. A composition company&rsquo;s bill is titled Bill of supply.
+      </p>
     </Card>
   );
 }

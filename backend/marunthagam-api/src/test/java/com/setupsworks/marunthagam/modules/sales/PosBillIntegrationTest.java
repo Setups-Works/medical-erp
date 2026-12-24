@@ -73,6 +73,30 @@ class PosBillIntegrationTest {
     private record Shop(UUID branch, UUID fy, UUID item, UUID early, UUID late) {
     }
 
+    /** R-14 / R-53: a firm that may not collect GST bills the MRP as it is, on a bill of supply; a regular firm is unaffected. */
+    @Test
+    void aFirmThatMayNotCollectGstBillsNone() throws Exception {
+        for (String type : new String[] { "COMPOSITION", "UNREGISTERED" }) {
+            SignedUp owner = CrossTenantSupport.signUp(mvc, "pos-" + type.substring(0, 5).toLowerCase(java.util.Locale.ROOT), "pos-terms");
+            Shop shop = shop(owner);
+            TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update company set registration_type = ?", type));
+            get(owner.bearer(), ITEMS + "?q=paracet").andExpect(status().isOk()).andExpect(jsonPath("$.items[0].gstRate").value("0"));
+            String bill = "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"2\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"224\"}]}";
+            String id = JsonPath.read(send(owner.bearer(), BILLS, bill, UUID.randomUUID()).andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.grandTotal").value("224.00")).andReturn().getResponse().getContentAsString(), "$.id");
+            assertThat(one(owner, "select taxable_total from sales_invoice", BigDecimal.class)).isEqualByComparingTo("224");
+            assertThat(one(owner, "select cgst_total + sgst_total + igst_total + cess_total from sales_invoice", BigDecimal.class)).isEqualByComparingTo("0");
+            assertThat(one(owner, "select gst_rate from sales_line", BigDecimal.class)).isEqualByComparingTo("0");
+            assertThat(one(owner, "select bill_of_supply from sales_invoice", Boolean.class)).isTrue();
+            boolean composition = type.equals("COMPOSITION");
+            assertThat(one(owner, "select composition_scheme from sales_invoice", Boolean.class)).isEqualTo(composition);
+            get(owner.bearer(), "/api/v1/sales/invoices/" + id + "/print").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.invoice.billOfSupply").value(true))
+                    .andExpect(jsonPath("$.letterhead.billStatement").value(composition
+                            ? org.hamcrest.Matchers.containsString("not eligible to collect tax") : org.hamcrest.Matchers.nullValue()));
+        }
+    }
+
     @Test
     void billsFromTheEarliestBatchOnceAndReducesStock() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "posowna", "pos-terms");
@@ -420,7 +444,7 @@ class PosBillIntegrationTest {
             jdbc.update("""
                     insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
                                          state_code, created_at, updated_at)
-                    values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
+                    values (?, ?, 'REGULAR', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
                             '33', now(), now())""", company, who.tenantId());
             jdbc.update("""
                     insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin,

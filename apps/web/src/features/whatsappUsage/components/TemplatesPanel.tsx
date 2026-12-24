@@ -34,7 +34,7 @@ export function TemplatesPanel() {
       {canManage && <div><Button onClick={() => setEditing("new")} data-testid="wa-template-new">Add a template</Button></div>}
       {list.isError ? <Callout tone="critical">{problemMessage(list.error, "Couldn’t load the templates.")}</Callout> : (
         <DataList items={list.data ?? []} getKey={(t) => t.id ?? ""} columns={columns}
-          stacked={(t) => (<><span className="flex items-center gap-2"><span className="font-mono">{t.name}</span><Badge tint={STATUS_TINT[t.status ?? "DRAFT"]}>{STATUS_LABEL[t.status ?? "DRAFT"]}</Badge></span><span className="text-[12.5px] text-ink-3">{t.language} · {t.category}</span></>)}
+          stacked={(t) => (<><span className="flex items-center gap-2"><span className="font-mono">{t.name}</span><Badge tint={STATUS_TINT[t.status ?? "DRAFT"]}>{STATUS_LABEL[t.status ?? "DRAFT"]}</Badge></span><span className="text-[12.5px] text-ink-3">{t.language} · {t.category}</span>{columns.find((c) => c.id === "act")?.cell(t)}</>)}
           loading={list.isPending} emptyTitle="No template is on the list." data-testid="wa-template-list" />
       )}
       <TemplateLibrary canManage={canManage} />
