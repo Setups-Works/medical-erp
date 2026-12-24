@@ -1,60 +1,25 @@
-import type { Metadata } from "next";
-import Link from "next/link";
-import { CtaBand } from "@/components/CtaBand";
-import { Eyebrow } from "@/components/Eyebrow";
-import { ExpiryHeatmap } from "@/components/ExpiryHeatmap";
-import { KeyboardPad } from "@/components/KeyboardPad";
-import { OfflineDemo } from "@/components/OfflineDemo";
-import { OwnerDashboard } from "@/components/OwnerDashboard";
-import { PageHero } from "@/components/PageHero";
-import { PosDemo } from "@/components/PosDemo";
-import { SavingsCalculator } from "@/components/SavingsCalculator";
+import { CtaBand } from "@/components/layout/CtaBand";
+import { PageHero } from "@/components/layout/PageHero";
+import { Section } from "@/components/layout/Section";
+import { ButtonLink } from "@/components/ui/Button";
+import { DashboardDemo } from "@/features/demos/DashboardDemo";
+import { ExpiryShelf } from "@/features/demos/ExpiryShelf";
+import { ImportDemo } from "@/features/demos/ImportDemo";
+import { PosDemo } from "@/features/pos/PosDemo";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Live demos",
-  description: "Try Marunthagam in your browser: bill a prescription, switch the internet off, explore the owner dashboard, scan expiry and estimate time saved. Sample data only.",
-};
-
-function Block({ id, eyebrow, title, lead, children, tint }: { id: string; eyebrow: string; title: string; lead?: string; children: React.ReactNode; tint?: boolean }) {
-  return (
-    <section className={tint ? "sec sec--tint center" : "sec center"} id={id}>
-      <div className="wrap">
-        <Eyebrow>{eyebrow}</Eyebrow>
-        <h2 className="h2">{title}</h2>
-        {lead ? <p className="lead" style={{ fontSize: 18 }}>{lead}</p> : null}
-        <div style={{ marginTop: 40, textAlign: "left" }}>{children}</div>
-      </div>
-    </section>
-  );
-}
+export const metadata = pageMeta("Try billing", "Make a pharmacy bill in your browser: search, batch, prescription, discount, payment and print, on sample data.", "/demo/");
 
 export default function DemoPage() {
   return (
     <>
-      <PageHero
-        eyebrow="Live demos · no sign-up"
-        title={[{ text: "Try Marunthagam " }, { text: "before you talk to anyone", sun: true }]}
-        lead="Everything below runs in your browser on sample data with invented names. Nothing is saved or sent."
-        primary={{ label: "Book a guided demo", href: "/contact/" }}
-      >
-        <div className="x-jump fade-up" style={{ ["--d" as string]: "240ms" }}>
-          {[["#pos", "Billing"], ["#offline", "Offline"], ["#dashboard", "Dashboard"], ["#expiry", "Expiry"], ["#keys", "Keyboard"], ["#time", "Time saved"]].map(([h, l]) => (
-            <a key={h} href={h} className="x-chip">{l}</a>
-          ))}
-        </div>
+      <PageHero title="Make a bill, right here" lead="Type “cef” and press Enter to add a Schedule H1 medicine. Then try to save. It’s a small copy of the counter, on sample data." stage={<PosDemo />}>
+        <ButtonLink href="/keyboard/" variant="outline">The keys that help</ButtonLink>
       </PageHero>
-      <Block id="pos" eyebrow="Retail POS" title="Bill a prescription" lead="Add a Schedule H1 medicine and Marunthagam asks for the prescription before it lets the bill through."><PosDemo /></Block>
-      <Block id="offline" eyebrow="Offline billing" title="Pull the plug, keep billing" tint><OfflineDemo /></Block>
-      <Block id="dashboard" eyebrow="Owner dashboard" title="Every branch, one screen" lead="Switch branch and range, and hover the bars."><OwnerDashboard /></Block>
-      <Block id="expiry" eyebrow="Expiry control" title="See losses before they happen" tint><ExpiryHeatmap /></Block>
-      <Block id="keys" eyebrow="Keyboard-first" title="Bill without touching the mouse"><KeyboardPad /></Block>
-      <Block id="time" eyebrow="Time saved" title="Estimate the counter time you could get back" tint><SavingsCalculator /></Block>
-      <section className="sec center">
-        <div className="wrap">
-          <p className="body">Want the GST month-end check? <Link href="/gst/" className="link-arrow">Run it on the GST page</Link>.</p>
-        </div>
-      </section>
-      <CtaBand />
+      <Section title="The delivery arrives" text="A supplier’s file, matched to your items and posted." action={<ButtonLink href="/features/purchase/" variant="outline">Purchase</ButtonLink>} className="pt-0 md:pt-0"><ImportDemo /></Section>
+      <Section title="The months go by" text="Drag through the year and see what needs selling first." action={<ButtonLink href="/features/inventory/" variant="outline">Stock and expiry</ButtonLink>}><ExpiryShelf /></Section>
+      <Section title="The owner looks in" text="Sales for the day, the week or the month. Sample figures." action={<ButtonLink href="/features/reports/" variant="outline">Reports</ButtonLink>}><DashboardDemo /></Section>
+      <CtaBand second={{ label: "All features", href: "/features/" }} />
     </>
   );
 }

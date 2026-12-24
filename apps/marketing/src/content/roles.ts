@@ -1,15 +1,9 @@
-/* Roles from docs/product/VISION.md personas. No invented results. */
-export type Role = { id: string; name: string; where: string; title: string; art: string; stat: { k: string; v: string }; points: string[]; edition: "Retail" | "Wholesale" | "Both" };
-
-export const roles: Role[] = [
-  { id: "owner", name: "Owner", where: "1–10 branches", title: "Know the day, wherever you are", art: "", stat: { k: "Sales today", v: "₹1,84,250" }, edition: "Both",
-    points: ["Today's sales, cash, margin and outstanding in one view", "Stock and expiry control across branches", "Overdue parties at a glance", "Every change audited: who, what, when"] },
-  { id: "operator", name: "Billing operator", where: "At the counter", title: "Bill fast and never get blocked", art: "stripes--blue", stat: { k: "Bill time target", v: "< 20 s" }, edition: "Retail",
-    points: ["Keyboard-first billing with barcode first", "Right batch picked first-expiry-first-out", "Schedule H1 prompts at the line", "Keeps working when the internet drops"] },
-  { id: "inventory", name: "Inventory manager", where: "Stock room", title: "Stock that matches the shelf", art: "stripes--cyan", stat: { k: "Near expiry", v: "14 batches" }, edition: "Both",
-    points: ["Quick purchase entry with CSV import", "Expiry returns before the loss", "Reorder levels per branch", "Branch-to-branch transfers"] },
-  { id: "accountant", name: "Accountant", where: "Books and GST", title: "Clean data, ready for the CA", art: "", stat: { k: "GSTR-1 data", v: "214 invoices" }, edition: "Both",
-    points: ["GST data validated before export", "Ledgers post themselves from bills", "Tally export", "Read-only access for auditors"] },
-  { id: "distributor", name: "Wholesale distributor", where: "Orders on credit", title: "Sell on credit without losing control", art: "stripes--pink", stat: { k: "Credit used", v: "₹42,300 / 60k" }, edition: "Wholesale",
-    points: ["Orders, price lists and schemes", "Credit limit and days enforced per retailer", "e-Invoice and e-way bill", "Route and collection tracking"] },
-];
+/* The five people in docs/product/VISION.md, and the part of their day the product changes. */
+export const roles = [
+  { id: "owner", name: "Owner", title: "Know how the day went, from anywhere", lead: "You shouldn’t have to be in the shop to know what it sold.", points: ["Every branch’s takings side by side", "Expiry and dead stock before it becomes a loss", "Approvals for anything above your limits", "A summary after closing"], links: ["reports", "administration"] },
+  { id: "counter", name: "Billing operator", title: "Clear the queue, get every bill right", lead: "The batch, the price and the tax are already decided. You type, scan and print.", points: ["Every step on the keyboard", "The right batch picked for you", "Prompts only when a schedule needs them", "Billing that carries on offline"], links: ["billing", "offline-desktop"] },
+  { id: "pharmacist", name: "Pharmacist", title: "Spend time on patients, not registers", lead: "Records are made as medicines are dispensed, so there is nothing to copy out at night.", points: ["Prescription and doctor on the bill", "Schedule H1 register", "Allergy and interaction warnings", "Dosage labels with instructions"], links: ["compliance", "catalogue"] },
+  { id: "stock", name: "Stock manager", title: "A shelf that matches the screen", lead: "Every movement is written down by the system, so a mismatch has an explanation.", points: ["Supplier files imported, not typed", "Near-expiry lists ready to return", "A buying list worked out from sales", "Counts and transfers with approval"], links: ["inventory", "purchase"] },
+  { id: "accounts", name: "Accountant", title: "Start from finished books", lead: "Vouchers come from the documents themselves. Your job is to check, not to key in.", points: ["Double-entry vouchers on every posting", "GST figures already checked for gaps", "2B matching with supplier bills", "Tally export"], links: ["accounting", "gst"] },
+  { id: "distributor", name: "Distributor", title: "Grow credit sales, keep control", lead: "The limit, the licence and the scheme are checked while the order is on the phone.", points: ["Price lists and schemes by retailer", "Credit by value, bills and age", "Dispatch checked by scan", "Collections by route and salesman"], links: ["wholesale", "accounting"] },
+] as const;

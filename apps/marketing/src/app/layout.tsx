@@ -1,43 +1,36 @@
 import type { Metadata, Viewport } from "next";
-import { Manrope } from "next/font/google";
-import { RevealOnScroll } from "@/components/RevealOnScroll";
-import { SiteFooter } from "@/components/SiteFooter";
-import { SiteHeader } from "@/components/SiteHeader";
-import { siteUrl } from "@/content/site";
-import "./globals.css";
-import "./pages.css";
+import { Geist, Geist_Mono, Instrument_Serif, Noto_Sans_Tamil } from "next/font/google";
+import { SiteFooter } from "@/components/layout/SiteFooter";
+import { SiteHeader } from "@/components/layout/SiteHeader";
+import { site } from "@/content/site";
+import { headScript } from "@/lib/headScript";
+import "@/styles/globals.css";
 
-const manrope = Manrope({ subsets: ["latin"], weight: ["300", "400", "500", "600", "700"], variable: "--font-manrope" });
+const geist = Geist({ subsets: ["latin", "latin-ext"], variable: "--font-geist" });
+const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono" });
+/* The app's wordmark face (docs/design/BRAND.md): the logo only. */
+const serif = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-instrument" });
+/* Only the footer name uses it, so it loads when needed. */
+const tamil = Noto_Sans_Tamil({ subsets: ["tamil"], weight: "800", variable: "--font-noto-tamil", preload: false });
 
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
-  title: { default: "Marunthagam — Pharmacy management, simplified", template: "%s · Marunthagam" },
-  description:
-    "Pharmacy billing and inventory for medical shops, chains and distributors in India. Keyboard-first counter billing that works offline, batch-wise stock and expiry, GST-ready exports.",
-  openGraph: {
-    title: "Marunthagam — Pharmacy management, simplified",
-    description: "Retail and wholesale pharmacy software for India. Billing that keeps working when the internet doesn't.",
-    type: "website",
-    siteName: "Marunthagam",
-  },
+  metadataBase: new URL(site.url),
+  title: { default: `${site.name}: pharmacy software, rebuilt`, template: `%s · ${site.name}` },
+  description: site.description,
+  openGraph: { title: `${site.name}: pharmacy software, rebuilt`, description: site.description, siteName: site.name, type: "website", locale: "en_IN" },
 };
 
-export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" }; // design-ok: meta tag needs a literal
-
-// Marks JS as available before paint, so scroll-in animations hide content only when they can reveal it again.
-const jsFlag = `document.documentElement.classList.add('js')`;
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffffff" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en-IN" className={manrope.variable} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: jsFlag }} />
-      </head>
+    <html lang="en-IN" className={`${geist.variable} ${geistMono.variable} ${serif.variable} ${tamil.variable}`} suppressHydrationWarning>
+      <head><script dangerouslySetInnerHTML={{ __html: headScript }} /></head>
       <body>
+        <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-paper">Skip to content</a>
         <SiteHeader />
-        <main>{children}</main>
+        <main id="main" tabIndex={-1} className="outline-none">{children}</main>
         <SiteFooter />
-        <RevealOnScroll />
       </body>
     </html>
   );

@@ -1,72 +1,39 @@
-import type { Metadata } from "next";
-import { CtaBand } from "@/components/CtaBand";
-import { Eyebrow } from "@/components/Eyebrow";
-import { OfflineDemo } from "@/components/OfflineDemo";
-import { PageHero } from "@/components/PageHero";
-import { Timeline } from "@/components/Timeline";
+import { CtaBand } from "@/components/layout/CtaBand";
+import { PageHero } from "@/components/layout/PageHero";
+import { Section } from "@/components/layout/Section";
+import { TwoLists } from "@/components/layout/TwoLists";
+import { ButtonLink } from "@/components/ui/Button";
+import { moduleBySlug } from "@/content/modules";
+import { OfflineDemo } from "@/features/demos/OfflineDemo";
+import { Facts } from "@/features/ease/Facts";
+import { FeatureList } from "@/features/FeatureList";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Offline billing",
-  description: "The Marunthagam desktop app keeps billing when the internet drops and syncs every bill exactly once when it returns.",
-};
+export const metadata = pageMeta("Offline billing", "The desktop counter app keeps billing through an internet outage and sends each bill once when the line is back.", "/offline/");
 
-const steps = [
-  { t: "The bill is saved on the counter PC", d: "The desktop app keeps an encrypted local copy of items, batches and prices, so billing doesn't wait for the internet." },
-  { t: "It gets its own ID right there", d: "Every offline bill carries an ID generated on the device, which is how the server recognises it later." },
-  { t: "It prints immediately", d: "Your customer leaves with a proper bill. Local stock goes down so the next operator sees realistic numbers." },
-  { t: "It syncs exactly once", d: "When the connection returns, bills upload with automatic retries. A bill that already arrived is recognised by its ID — never duplicated." },
-  { t: "Anything unusual is flagged, not overwritten", d: "If two counters sold the last strip of the same batch, the sale stands and a manager sees a sync issue to sort out." },
-];
+/* docs/architecture/OFFLINE_SYNC.md §0: what the offline counter does today. */
+const works = ["Search, including by barcode", "The same prices, batches and GST", "Walk-in bills by cash, UPI or card", "A printed provisional slip", "Stock on screen that goes down as you sell"];
+const waits = ["Medicines that need a prescription", "Credit sales and saved customers", "Returns and held bills", "Offers, coupons and loyalty points", "Discounts that need a manager"];
 
 const facts = [
-  { t: "Online · synced 12s ago", d: "Always visible on the counter, so nobody has to wonder." },
-  { t: "Offline · 37 bills waiting", d: "Billing carries on; the count tells you what's queued." },
-  { t: "Sync issue — 2 to review", d: "Managers get the details on a sync-issues screen." },
+  { t: "Every bill once, never twice", d: "Each one gets its own identity at the counter. However often the line drops while sending, it lands a single time." },
+  { t: "Real numbers come later", d: "The customer leaves with a provisional slip. The final bill number is given when the counter reconnects." },
+  { t: "Signed where it was made", d: "A bill is sealed on the counter computer, so nobody can alter it while it waits." },
+  { t: "No button to remember", d: "The app notices the line is back and catches up by itself. You keep serving." },
 ];
 
 export default function OfflinePage() {
   return (
     <>
-      <PageHero
-        eyebrow="Desktop app · offline billing"
-        title={[{ text: "The internet drops. " }, { text: "Billing doesn't.", sun: true }]}
-        lead="Cloud software that stops when the connection does isn't acceptable at a counter with a queue. Marunthagam's desktop app keeps billing and syncs safely later."
-        secondary={{ label: "Watch it work", href: "#demo" }}
-      />
-
-      <section className="sec center" id="demo" style={{ borderTop: "none", paddingTop: 0 }}>
-        <div className="wrap">
-          <OfflineDemo />
-        </div>
-      </section>
-
-      <section className="sec center">
-        <div className="wrap">
-          <Eyebrow>How it works</Eyebrow>
-          <h2 className="h2">Five steps between a sale and the cloud</h2>
-          <Timeline steps={steps} />
-        </div>
-      </section>
-
-      <section className="sec sec--tint center">
-        <div className="wrap">
-          <Eyebrow>Always know where you stand</Eyebrow>
-          <h2 className="h2">One status line on every counter</h2>
-          <div className="grid-auto" style={{ marginTop: 48 }}>
-            {facts.map((f, i) => (
-              <article key={f.t} className="card fcard lift reveal">
-                <span className={i === 0 ? "chip chip--ok" : i === 1 ? "chip chip--warn" : "chip chip--line"}>{f.t}</span>
-                <p className="body" style={{ marginTop: 14 }}>
-                  {f.d}
-                </p>
-              </article>
-            ))}
-          </div>
-          <p className="note">Offline mode covers counter billing, held bills and same-device returns. Stock transfers and counts need a connection.</p>
-        </div>
-      </section>
-
-      <CtaBand title="Never turn a customer away because the internet is down" secondary={{ label: "Security", href: "/security/" }} />
+      <PageHero title="The internet can drop. The queue can’t." lead="Everything needed for an ordinary bill already sits on the counter computer. Pull the plug and see." stage={<OfflineDemo />}>
+        <ButtonLink href="/features/offline-desktop/">The desktop app</ButtonLink><ButtonLink href="/demo/" variant="outline">Try billing</ButtonLink>
+      </PageHero>
+      <Section title="What works, and what waits" text="Some sales need a check only the server can make. The app says so instead of guessing." className="pt-0 md:pt-0">
+        <TwoLists a={{ t: "Works offline", items: works }} b={{ t: "Waits for the connection", items: waits }} />
+      </Section>
+      <Section title="And when the line comes back" className="pt-0 md:pt-0"><Facts items={facts} /></Section>
+      <Section tone="soft" title="In the desktop app"><FeatureList features={moduleBySlug("offline-desktop")!.features} /></Section>
+      <CtaBand />
     </>
   );
 }

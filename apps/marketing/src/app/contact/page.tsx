@@ -1,58 +1,25 @@
-import type { Metadata } from "next";
-import { ContactForm } from "@/components/ContactForm";
-import { Eyebrow } from "@/components/Eyebrow";
-import { PageHero } from "@/components/PageHero";
-import { contactEmail } from "@/content/site";
+import Link from "next/link";
+import { PageHero } from "@/components/layout/PageHero";
+import { Icon } from "@/components/ui/Icon";
+import { EnquiryForm } from "@/features/EnquiryForm";
+import { site } from "@/content/site";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Contact & demo",
-  description: "Book a Marunthagam demo or ask the team a question.",
-};
-
-const next = [
-  { t: "We get back to you", d: "To set a time that suits your shop's quiet hours." },
-  { t: "A short walkthrough", d: "Counter billing, purchase entry, stock and GST — on screen, with sample data." },
-  { t: "Your questions, answered honestly", d: "Including what's live today and what's coming later." },
-];
+export const metadata = pageMeta("Contact", `Ask ${site.company} about ${site.name}.`, "/contact/");
 
 export default function ContactPage() {
+  const web = site.companyUrl.replace("https://", "");
+  const ways = [
+    ...(site.email ? [{ t: "Email", v: site.email, href: `mailto:${site.email}`, icon: "send" as const }] : []),
+    { t: site.company, v: web, href: site.companyUrl, icon: "globe" as const },
+    { t: "Quick answers", v: "Common questions", href: "/faq/", icon: "chat" as const },
+    { t: "Want to use it?", v: "Join the early list", href: "/early-access/", icon: "check" as const },
+  ];
   return (
     <>
-      <PageHero
-        eyebrow="Contact"
-        title={[{ text: "Book a demo, " }, { text: "or just ask", sun: true }]}
-        lead="Tell us a little about your pharmacy and we'll show you Marunthagam with the things you care about first."
-        primary={null}
-      />
-
-      <section className="sec" style={{ borderTop: "none", paddingTop: 0 }}>
-        <div className="wrap split">
-          <div className="reveal reveal--left">
-            <Eyebrow>What happens next</Eyebrow>
-            <ol className="tl reveal" style={{ marginTop: 28 }}>
-              {next.map((s, i) => (
-                <li key={s.t}>
-                  <span className="tl__n" style={{ ["--i" as string]: i }}>
-                    {i + 1}
-                  </span>
-                  <div>
-                    <h3>{s.t}</h3>
-                    <p className="body">{s.d}</p>
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <div className="card" style={{ padding: 20, marginTop: 32 }}>
-              <div className="micro">Prefer email?</div>
-              <a href={`mailto:${contactEmail}`} style={{ display: "inline-block", marginTop: 6, fontSize: 18 }} className="link-arrow">
-                {contactEmail}
-              </a>
-            </div>
-          </div>
-          <div className="reveal reveal--right" id="demo">
-            <ContactForm purpose="demo" />
-          </div>
-        </div>
+      <PageHero title="Ask us anything" lead="A feature you depend on, a printer you own, a rule you’re unsure about. If the answer is “not yet”, that’s what we’ll say." aside={<EnquiryForm subject={`Question about ${site.name}`} button="Prepare my message" />} />
+      <section aria-label="Other ways" className="wrap grid gap-4 pb-28 sm:grid-cols-2 lg:grid-cols-4">
+        {ways.map((w) => <Link key={w.t} href={w.href} className="group flex min-h-[190px] flex-col justify-between gap-8 rounded-panel bg-green-wash p-7 transition-colors hover:bg-mint"><span className="flex items-start justify-between text-green"><Icon name={w.icon} className="size-8" /><Icon name="arrow" className="size-6 transition-transform duration-500 ease-out-expo group-hover:translate-x-1" /></span><span><span className="block text-ink-2">{w.t}</span><span className="block text-[22px] leading-tight font-semibold tracking-[-0.026em]">{w.v}</span></span></Link>)}
       </section>
     </>
   );
