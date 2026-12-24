@@ -1,18 +1,21 @@
 "use client";
 
 import { ChevronDown, Copy, Search } from "lucide-react";
+import useSWR from "swr";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/page";
 import { Badge, Button, Input } from "@/components/ui";
 import { cn } from "@/lib/cn";
+import { api, fetcher, refresh, useMe } from "@/lib/client";
+import type { GapRow } from "@/lib/gap-state";
 import data from "@/generated/not-built.json";
 import { GAPS, KINDS, type GapKind, gapPrompt, noticePrompt, unverifiedPrompt } from "@/lib/not-built";
 
-type Tab = "all" | GapKind | "screens" | "unverified";
+type Tab = "all" | GapKind | "done" | "screens" | "unverified";
 const TINT: Record<GapKind, "red" | "amber" | "violet" | "slate"> = { build: "red", connect: "amber", stale: "violet", external: "slate" };
 
-type Row = { key: string; title: string; code?: string; sub: string; badge?: { tint: "red" | "amber" | "violet" | "slate"; label: string }; lines: string[]; prompt: string };
+type Row = { key: string; title: string; gapId?: string; state?: GapRow; sub: string; badge?: { tint: "red" | "amber" | "violet" | "slate"; label: string }; lines: string[]; prompt: string };
 
 function copy(text: string, what: string) {
   navigator.clipboard.writeText(text).then(
@@ -25,6 +28,31 @@ export default function NotBuilt() {
   const [tab, setTab] = useState<Tab>("all");
   const [q, setQ] = useState("");
   const [open, setOpen] = useState<string | null>(null);
+  // The merge marks a gap built from CI, outside this server's live stream, so the page also re-reads every 30 s.
+  const { data: states } = useSWR<GapRow[]>("/api/gaps", fetcher, { refreshInterval: 30_000 });
+  const { data: me } = useMe();
+  const admin = me?.role === "admin";
+  const byId = useMemo(() => new Map((states ?? []).map((s) => [s.gapId, s])), [states]);
+  const left = useMemo(() => GAPS.filter((g) => byId.get(g.id)?.state !== "done"), [byId]);
+  const built = GAPS.length - left.length;
+
+  async function change(id: string, action: "claim" | "release" | "done" | "reopen") {
+    try {
+      await api("/api/gaps", { method: "POST", json: { id, action } });
+    } catch (e) {
+      toast.error((e as Error).message);
+      return false;
+    } finally {
+      await refresh("/api/gaps");
+    }
+    return true;
+  }
+
+  // Copying a prompt hands the item to an AI, so it takes it: everyone sees who is on it until the merge.
+  async function copyRow(r: Row) {
+    if (r.gapId && r.state?.state !== "done" && !(await change(r.gapId, "claim"))) return;
+    copy(r.prompt, `the prompt for “${r.title}”`);
+  }
 
   const screens = useMemo(() => {
     const by = new Map<string, typeof data.notices>();
@@ -37,38 +65,44 @@ export default function NotBuilt() {
       return screens.map(([route, items]) => ({ key: route, title: route, sub: `${items.length} message${items.length === 1 ? "" : "s"} on this screen`, lines: items.map((n) => `“${n.text}”  ${n.file}:${n.line}`), prompt: noticePrompt(route, items) }));
     if (tab === "unverified")
       return data.unverified.map((u, i) => ({ key: `u${i}`, title: u.area, sub: "Built, but not proven to work", lines: [u.note], prompt: unverifiedPrompt(u.area, u.note) }));
-    return GAPS.filter((g) => tab === "all" || g.kind === tab).map((g) => ({
+    const shown = tab === "done" ? GAPS.filter((g) => byId.get(g.id)?.state === "done") : left.filter((g) => tab === "all" || g.kind === tab);
+    return shown.map((g) => ({
       key: g.id,
+      gapId: g.id,
+      state: byId.get(g.id),
       title: g.title,
       sub: `${g.area} · ${g.routes.join(", ")}`,
       badge: { tint: TINT[g.kind], label: KINDS.find((k) => k.key === g.kind)!.label },
       lines: [`Today: ${g.evidence}`, `Done when: ${g.todo}`],
       prompt: gapPrompt(g),
     }));
-  }, [tab, screens]);
+  }, [tab, screens, left, byId]);
 
   const needle = q.trim().toLowerCase();
   const list = rows.filter((r) => !needle || `${r.title} ${r.sub} ${r.lines.join(" ")}`.toLowerCase().includes(needle));
   const tabs: { key: Tab; label: string; count: number }[] = [
-    { key: "all", label: "All gaps", count: GAPS.length },
-    ...KINDS.map((k) => ({ key: k.key as Tab, label: k.label, count: GAPS.filter((g) => g.kind === k.key).length })),
+    { key: "all", label: "Left to build", count: left.length },
+    ...KINDS.map((k) => ({ key: k.key as Tab, label: k.label, count: left.filter((g) => g.kind === k.key).length })),
+    { key: "done", label: "Done", count: built },
     { key: "screens", label: "Screens with a message", count: screens.length },
     { key: "unverified", label: "Not verified", count: data.unverified.length },
   ];
   const help =
-    tab === "screens"
+    tab === "done"
+      ? "Built and merged. An admin can reopen one that turns out to be incomplete."
+      : tab === "screens"
       ? "Every screen of the web app that tells the user something is not built, with the exact words."
       : tab === "unverified"
         ? "Rows of CURRENT_STATE.md that say the work was not compiled, run or tried. Some may be out of date."
-        : (KINDS.find((k) => k.key === tab)?.help ?? "Each gap was checked against the code on 24 Dec 2026. Open a row to read it, or copy its prompt.");
+        : (KINDS.find((k) => k.key === tab)?.help ?? "Copying a prompt marks the item as yours. Merging its pull request moves it to Done.");
 
   return (
     <div className="mx-auto max-w-[1180px]">
       <PageHeader
         title="Not built yet"
-        subtitle="What the code still lacks, even where the board shows Done. One prompt per item."
+        subtitle={states ? `${left.length} of ${GAPS.length} left to build, ${built} done. One prompt per item.` : "What the code still lacks, even where the board shows Done. One prompt per item."}
         actions={
-          <Button variant="primary" disabled={list.length === 0} onClick={() => copy(list.map((r) => r.prompt).join("\n\n---\n\n"), `${list.length} prompts`)}>
+          <Button variant="primary" disabled={list.length === 0 || tab === "done"} onClick={() => copy(list.map((r) => r.prompt).join("\n\n---\n\n"), `${list.length} prompts`)}>
             <Copy className="size-3.5" /> Copy {list.length} prompts
           </Button>
         }
@@ -106,9 +140,32 @@ export default function NotBuilt() {
                     </span>
                   </button>
                   {r.badge && <Badge tint={r.badge.tint}>{r.badge.label}</Badge>}
-                  <Button onClick={() => copy(r.prompt, `the prompt for “${r.title}”`)}>
-                    <Copy className="size-3.5" /> Copy prompt
-                  </Button>
+                  {r.state?.state === "started" && <Badge tint="amber">In progress · {r.state.by}</Badge>}
+                  {r.state?.state === "done" && (
+                    <>
+                      <Badge tint="green">Done · {r.state.by}</Badge>
+                      {r.state.pr && (
+                        <a className="text-[12.5px] underline" href={r.state.pr} target="_blank" rel="noreferrer">
+                          Pull request
+                        </a>
+                      )}
+                    </>
+                  )}
+                  {r.gapId && r.state?.state === "started" && (admin || r.state.by === me?.name) && (
+                    <Button variant="ghost" onClick={() => void change(r.gapId!, "release")}>
+                      Release
+                    </Button>
+                  )}
+                  {r.gapId && admin && (
+                    <Button variant="ghost" onClick={() => void change(r.gapId!, r.state?.state === "done" ? "reopen" : "done")}>
+                      {r.state?.state === "done" ? "Reopen" : "Mark done"}
+                    </Button>
+                  )}
+                  {r.state?.state !== "done" && (
+                    <Button onClick={() => void copyRow(r)}>
+                      <Copy className="size-3.5" /> Copy prompt
+                    </Button>
+                  )}
                 </div>
                 {isOpen && (
                   <div className="mt-3 grid gap-3 pl-6 lg:grid-cols-2">
