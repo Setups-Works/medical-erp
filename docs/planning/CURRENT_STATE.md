@@ -182,7 +182,8 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 ## WhatsApp through a linked phone (24-12-2026, ADR-0032)
 
 - Built: provider choice, QR linking, daily limit, template message text, delivery reports, incoming messages, `apps/whatsapp-gateway` (Baileys), compose profile `whatsapp`.
-- Not done: hosting the gateway in Azure; an end-to-end check with a real phone.
+- Azure: app `meno-whatsapp-gateway` created by `infrastructure/azure/setup-whatsapp-gateway.sh`; secrets are set with its `secrets` command.
+- Not done: an end-to-end check with a real phone.
 
 ## Outstanding report pages (Hub #1512 to #1515)
 
