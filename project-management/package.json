@@ -4,9 +4,9 @@
   "private": true,
   "description": "MENO team project management: boards, tasks, comments, live updates",
   "scripts": {
-    "predev": "node scripts/build-guides.mjs",
+    "predev": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs",
     "dev": "next dev -p 4100",
-    "prebuild": "node scripts/build-guides.mjs",
+    "prebuild": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs",
     "build": "next build",
     "start": "next start -p 4100",
     "lint": "next lint",

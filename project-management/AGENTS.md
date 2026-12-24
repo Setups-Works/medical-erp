@@ -5,7 +5,7 @@ Internal team tool, **not part of the MENO product**. Owner: Nitheesh. Read `REA
 ## Layout
 
 ```
-src/app/(app)/        Signed-in pages: home, ship (whole-software view, release gates, prompts), ship/pages (every page + its features + one copyable prompt, Accept page / Sync features), boards, boards/[id], my-tasks, team, activity, settings
+src/app/(app)/        Signed-in pages: home, ship (whole-software view, release gates, prompts), not-built (gaps checked in code, `src/lib/not-built.ts`, plus on-screen notices scanned by `scripts/scan-not-built.mjs`), ship/pages (every page + its features + one copyable prompt, Accept page / Sync features), boards, boards/[id], my-tasks, team, activity, settings
 src/app/login/        Sign-in page; forgot-password/ + reset-password/ (email link)
 src/app/api/          Route handlers: auth, users, boards, tasks, comments, activity, notifications, stats, events (SSE)
 src/components/       Shell, kanban, task-card, task-dialog, comments, feeds, date-picker, ui (primitives)

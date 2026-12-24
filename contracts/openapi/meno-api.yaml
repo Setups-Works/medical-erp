@@ -52715,6 +52715,45 @@ paths:
       summary: Set the monthly cap and the alert percent
       tags:
       - WhatsApp usage
+  /api/v1/whatsapp-usage/library:
+    get:
+      description: Needs notification.whatsapp.view. added = the business's list has
+        this name with a message text.
+      operationId: listWhatsAppLibrary
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppLibraryTemplate"
+          description: OK
+      summary: Ready-made wording for every message the business can send
+      tags:
+      - WhatsApp usage
+    post:
+      description: Needs notification.whatsapp.manage. No code = every message not
+        there yet. Adding again changes nothing.
+      operationId: addWhatsAppLibraryTemplates
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppLibraryAddRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/WhatsAppLibraryTemplate"
+          description: OK
+      summary: Copy library wording into the business's templates
+      tags:
+      - WhatsApp usage
   /api/v1/whatsapp-usage/messages:
     get:
       description: "Needs notification.whatsapp.view. Status SENT, FAILED or BLOCKED\
@@ -96590,6 +96629,36 @@ components:
       - language
       - phoneNumberId
       - verifyToken
+    WhatsAppLibraryAddRequest:
+      type: object
+      properties:
+        code:
+          type: string
+    WhatsAppLibraryTemplate:
+      type: object
+      properties:
+        added:
+          type: boolean
+        area:
+          type: string
+        automatic:
+          type: boolean
+        body:
+          type: string
+        category:
+          type: string
+        cloudReady:
+          type: boolean
+        code:
+          type: string
+        name:
+          type: string
+        usedFor:
+          type: string
+        usedOn:
+          type: string
+        values:
+          type: string
     WhatsAppLinkRequest:
       type: object
       properties:

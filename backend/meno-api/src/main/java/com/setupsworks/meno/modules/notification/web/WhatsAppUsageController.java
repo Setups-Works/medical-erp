@@ -7,6 +7,8 @@ import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService;
 import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.CapRequest;
 import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.CapState;
+import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.LibraryAddRequest;
+import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.LibraryView;
 import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.MessagePage;
 import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.RateRequest;
 import com.setupsworks.meno.modules.notification.service.WhatsAppUsageService.RateView;
@@ -79,6 +81,18 @@ class WhatsAppUsageController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void deleteTemplate(@PathVariable UUID id) {
         service.deleteTemplate(id);
+    }
+
+    @Operation(operationId = "listWhatsAppLibrary", summary = "Ready-made wording for every message the business can send", description = "Needs notification.whatsapp.view. added = the business's list has this name with a message text.")
+    @GetMapping("/library")
+    List<LibraryView> library() {
+        return service.library();
+    }
+
+    @Operation(operationId = "addWhatsAppLibraryTemplates", summary = "Copy library wording into the business's templates", description = "Needs notification.whatsapp.manage. No code = every message not there yet. Adding again changes nothing.")
+    @PostMapping(path = "/library", consumes = MediaType.APPLICATION_JSON_VALUE)
+    List<LibraryView> addFromLibrary(@RequestBody LibraryAddRequest request) {
+        return service.addFromLibrary(request);
     }
 
     @Operation(operationId = "listWhatsAppRates", summary = "Per-message rates by category and the date they start", description = "Needs notification.whatsapp.view.")

@@ -6478,7 +6478,7 @@ const printDesignHandlers = [
 ];
 
 // ---- WhatsApp usage and cost (NTF-08): in memory; two made-up messages so the tables have rows.
-type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; updatedAt: string; version: number };
+type MockWaTemplate = { id: string; name: string; language: string; category: string; status: string; rejectionReason?: string; body?: string; updatedAt: string; version: number };
 const waTemplates: MockWaTemplate[] = [];
 const waRates: { category: string; effectiveFrom: string; rate: string }[] = [];
 let waCap = { monthlyMessages: 0, monthlyCost: "0.00", alertPercent: 80, version: undefined as number | undefined };
@@ -6490,6 +6490,15 @@ const waMessages = [
 ];
 const whatsappUsageHandlers = [
   http.get(`${API}/whatsapp-usage/messages`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json({ items: waMessages, page: 0, size: 25, totalItems: waMessages.length, totalPages: 1 }) : denied()))),
+  http.get(`${API}/whatsapp-usage/library`, () => HttpResponse.json(mockLibrary())),
+  http.post(`${API}/whatsapp-usage/library`, async ({ request }) => {
+    const { code } = (await request.json()) as { code?: string };
+    mockLibraryCodes.filter((c) => (!code || c.code === code) && !mockLibraryAdded.has(c.code)).forEach((c) => {
+      mockLibraryAdded.add(c.code);
+      waTemplates.push({ id: crypto.randomUUID(), name: c.name, language: "en", category: c.category, status: "APPROVED", body: c.body, updatedAt: new Date().toISOString(), version: 0 });
+    });
+    return HttpResponse.json(mockLibrary());
+  }),
   http.get(`${API}/whatsapp-usage/templates`, withAuth(({ user }) => (permissionsOf(user).includes("notification.whatsapp.view") ? HttpResponse.json(waTemplates) : denied()))),
   http.post(`${API}/whatsapp-usage/templates`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("notification.whatsapp.manage")) return denied();
@@ -17303,6 +17312,13 @@ const marketplaceHandlers = [
     }),
   ),
 ];
+
+const mockLibraryCodes = [
+  { code: "BILL", area: "Sales", usedFor: "Bill shared with a customer", name: "bill_ready", category: "UTILITY", body: "Hello {{1}}, your bill {{2}} for Rs {{3}} is ready. Thank you for shopping with us.", values: "customer name, bill number, total", usedOn: "/admin/integrations/whatsapp", automatic: false, cloudReady: true },
+  { code: "STOCK_AVAILABLE", area: "Purchase and stock", usedFor: "Requested medicine is in stock", name: "meno_stock_available", category: "UTILITY", body: "Hello {{1}}, {{2}} that you asked for is now available at {{3}}. Please visit us.", values: "customer name, medicine, shop", usedOn: "/crm/stock-requests", automatic: true, cloudReady: true },
+];
+const mockLibraryAdded = new Set<string>();
+const mockLibrary = () => mockLibraryCodes.map((c) => ({ ...c, added: mockLibraryAdded.has(c.code) }));
 
 const mockLinkedDevice = { provider: "CLOUD_API", available: true, linked: false, status: "DISCONNECTED", dailyLimit: 200, maxDailyLimit: 1000, sentToday: 0 };
 
