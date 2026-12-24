@@ -65,6 +65,17 @@ test.describe("POS billing", () => {
     await expect(page.getByTestId("pos-line")).toHaveCount(0);
   });
 
+  test("Enter right after fast typing still adds the medicine, and a slow scanner still finds an unknown code", async ({ page }) => {
+    await page.getByTestId("pos-search").focus();
+    await page.keyboard.type("feverfix", { delay: 60 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pos-line")).toHaveCount(1);
+    await page.getByTestId("pos-search").focus();
+    await page.keyboard.type("8901234567913", { delay: 60 });
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("pos-unknown-hit")).toContainText("Feverless 500 Tablet");
+  });
+
   test("a misspelt name offers near matches and Enter does not bill one by itself", async ({ page }) => {
     const box = page.getByTestId("pos-search");
     await box.fill("paracetmol");
