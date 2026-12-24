@@ -1,6 +1,6 @@
 "use client";
 
-import { Checkbox } from "@meno/ui";
+import { Badge, Button, Card, Checkbox } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useReminders, useSetWhatsappConsent } from "../taxQueries";
@@ -24,8 +24,8 @@ export function WhatsAppConsentField({ checked, onChange }: { checked: boolean; 
 }
 
 /**
- * The customer's yes to WhatsApp messages, saved as soon as it is ticked. {@code onlyWhenMissing} hides it once given,
- * for places that only need to ask.
+ * The customer's yes to WhatsApp messages. On the customer's page it is a card with the current answer; with
+ * {@code onlyWhenMissing} (beside a send button) it is a short prompt that goes away once the answer is yes.
  */
 export function WhatsAppConsent({ partyId, onlyWhenMissing }: { partyId: string; onlyWhenMissing?: boolean }) {
   const canManage = useCanRecordConsent();
@@ -34,15 +34,44 @@ export function WhatsAppConsent({ partyId, onlyWhenMissing }: { partyId: string;
   const data = current.data;
   if (!data) return null;
   const agreed = data.whatsappOptIn ?? false;
-  if (onlyWhenMissing && (agreed || !canManage || !data.hasPhone)) return null;
+  const error = save.isError && <p className="text-[12.5px] text-critical" role="alert">{problemMessage(save.error, "Couldn’t save the consent.")}</p>;
+
+  if (onlyWhenMissing) {
+    if (agreed || !canManage || !data.hasPhone) return null;
+    return (
+      <div className="flex w-full flex-col gap-2 rounded-tile border border-line bg-sunken p-3 sm:max-w-xl" data-testid="whatsapp-consent">
+        <p className="text-[13px] text-ink-2">This customer hasn’t agreed to WhatsApp messages yet. Ask them, then record their yes to send the bill.</p>
+        <div>
+          <Button variant="outline" size="sm" loading={save.isPending} onClick={() => save.mutate(true)}>
+            Customer agreed
+          </Button>
+        </div>
+        {error}
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col gap-1" data-testid="whatsapp-consent">
-      <label className="flex min-h-8 cursor-pointer items-center gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
-        <Checkbox checked={agreed} disabled={!canManage || save.isPending || (!agreed && !data.hasPhone)} onChange={(e) => save.mutate(e.target.checked)} />
-        <span>{LABEL}</span>
-      </label>
-      {!data.hasPhone && <p className="text-[12.5px] text-ink-3">Add a phone number to record this.</p>}
-      {save.isError && <p className="text-[12.5px] text-critical" role="alert">{problemMessage(save.error, "Couldn’t save the consent.")}</p>}
-    </div>
+    <Card className="flex flex-col gap-3 p-4" data-testid="whatsapp-consent">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[13.5px] font-medium text-ink">WhatsApp messages</h2>
+        <Badge tint={agreed ? "green" : "slate"}>{agreed ? "Agreed" : "Not agreed"}</Badge>
+      </div>
+      <p className="text-[13px] text-ink-3">
+        {!data.hasPhone
+          ? "Add a mobile number to record the customer’s answer."
+          : agreed
+            ? "Bills, reminders and offers can be sent to this customer’s mobile."
+            : "Nothing is sent on WhatsApp until the customer agrees."}
+      </p>
+      {canManage && data.hasPhone && (
+        <div>
+          <Button variant={agreed ? "ghost" : "outline"} size="sm" loading={save.isPending} onClick={() => save.mutate(!agreed)}>
+            {agreed ? "Withdraw consent" : "Customer agreed"}
+          </Button>
+        </div>
+      )}
+      {error}
+    </Card>
   );
 }
