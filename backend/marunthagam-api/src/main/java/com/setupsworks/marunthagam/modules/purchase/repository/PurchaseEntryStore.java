@@ -231,11 +231,11 @@ public class PurchaseEntryStore {
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", lineId).addValue("batch", batchId));
     }
 
-    public void markPosted(UUID tenantId, UUID id, UUID userId, Instant now) {
+    public void markPosted(UUID tenantId, UUID id, boolean inputCredit, UUID userId, Instant now) {
         jdbc.update("""
-                update purchase_invoice set status = 'POSTED', posted_at = :now, updated_at = :now, updated_by = :by,
+                update purchase_invoice set status = 'POSTED', input_credit = :credit, posted_at = :now, updated_at = :now, updated_by = :by,
                        version = version + 1 where tenant_id = :tenantId and id = :id""",
-                stamp(tenantId, id, userId, now));
+                stamp(tenantId, id, userId, now).addValue("credit", inputCredit));
     }
 
     public void markReversed(UUID tenantId, UUID id, String reason, UUID userId, Instant now) {

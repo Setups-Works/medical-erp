@@ -171,6 +171,13 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 - **Wording (checked 24-12-2026, confidence B: seen through search results, the page itself not opened):** CGST Rules r. 5(1)(f), "composition taxable person, not eligible to collect tax on supplies" at the top of the bill of supply. https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter2/rule5_v1.00.html
 - A composition company's sale to another state is refused (422 `SALES_COMPOSITION_INTER_STATE`), its invoices need no e-invoice, and its bills print the HSN (researched, decided by the AI).
 
+### R-57 Composition returns and input credit — researched 24-12-2026, confidence B
+- A composition taxpayer takes **no input tax credit** (CGST Act s.10(4)); the tax paid on purchases is cost. Built: `purchase_invoice.input_credit` is fixed at posting.
+- Traders pay **0.5% CGST + 0.5% SGST** on the turnover of **taxable** supplies (CGST Rules r. 7). https://icmai.in/upload/Taxation/Courses/ACCGST_14_PPT_1308_2025.pdf · https://taxguru.in/goods-and-service-tax/all-about-composition-scheme-gst-law.html
+- **CMP-08** is due on the 18th of the month after the quarter: outward supplies including exempt, inward supplies under reverse charge, tax payable, interest. https://tutorial.gst.gov.in/userguide/returns/FAQs_CMP02.htm
+- **GSTR-4** is due on 30 June from FY 2024-25 (Notification 12/2024-CT), 30 April before. https://www.bdo.in/getmedia/1b8f3bdc-1e74-4aea-9007-28ad5b9471cf/Indirect-Tax-Alert_V2_BDO-India_12-07-2024.pdf
+- Rate and due dates are data (`composition_return_rule`). The official forms were not opened: check the table layout against the portal. Interest, late fee and import of services are not computed; reverse-charge supplies are one row. Purchases posted before this change stay as they were booked. (Researched, decided by the AI.)
+
 ### R-15 Inter-branch transfers — confidence A/B
 - **Section 25(4)**: all registrations under one PAN, in the same or different states, are **distinct persons**. **Schedule I entry 2**: supply between distinct persons in the course of business is a supply **even without consideration** — so a transfer between branches with different GSTINs is taxable (IGST if inter-state) and needs a **tax invoice**; within the same GSTIN a **delivery challan** is used.
 - **Value (Rule 28)**: open market value, else like goods; where the receiving branch can take **full ITC**, the invoice value is deemed the open market value.

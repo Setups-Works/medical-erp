@@ -8369,6 +8369,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gst/composition": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getCompositionReturns"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/gst/composition/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["exportCompositionReturn"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gst/e-invoices": {
         parameters: {
             query?: never;
@@ -26896,6 +26928,30 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        CompositionQuarter: {
+            /** Format: date */
+            due?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: int32 */
+            quarter?: number;
+            rows?: components["schemas"]["Gstr3bRow"][];
+            taxPayable?: string;
+            /** Format: date */
+            to?: string;
+        };
+        CompositionReturns: {
+            annual?: components["schemas"]["Gstr3bRow"][];
+            /** Format: date */
+            annualDue?: string;
+            companies?: components["schemas"]["GstCompany"][];
+            /** Format: uuid */
+            companyId?: string;
+            composition?: boolean;
+            gstin?: string;
+            quarters?: components["schemas"]["CompositionQuarter"][];
+            year?: string;
         };
         CompositionStatusRequest: {
             active: boolean;
@@ -64405,6 +64461,53 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GspConnection"];
+                };
+            };
+        };
+    };
+    getCompositionReturns: {
+        parameters: {
+            query: {
+                year: string;
+                companyId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CompositionReturns"];
+                };
+            };
+        };
+    };
+    exportCompositionReturn: {
+        parameters: {
+            query: {
+                year: string;
+                companyId?: string;
+                quarter?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
                 };
             };
         };

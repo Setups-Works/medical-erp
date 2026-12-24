@@ -22,7 +22,7 @@ public class GstReturnQueries {
 
     /** One tax line of an inward document; {@code invoiceId} is the purchase the credit belongs to. */
     public record Inward(boolean note, UUID invoiceId, String invoiceNo, LocalDate date, String gstin, String supplier,
-            BigDecimal cess, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst) {
+            BigDecimal cess, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst, boolean inputCredit) {
     }
 
     public record Series(String from, String to, long total, long cancelled) {
@@ -102,7 +102,7 @@ public class GstReturnQueries {
             with scope as (select ?::uuid as tenant, ?::uuid as company, ?::date as d1, ?::date as d2)
             select false as note, p.id as invoice_id, p.supplier_invoice_no as invoice_no,
                    coalesce(p.supplier_invoice_date, p.doc_date) as date, s.gstin, s.name, p.cess_total as cess,
-                   l.taxable, l.cgst, l.sgst, l.igst
+                   l.taxable, l.cgst, l.sgst, l.igst, p.input_credit
               from scope c
               join purchase_invoice p on p.tenant_id = c.tenant and p.status = 'POSTED'
                    and p.doc_date between c.d1 and c.d2
@@ -111,22 +111,24 @@ public class GstReturnQueries {
               join purchase_line l on l.invoice_id = p.id and l.tenant_id = p.tenant_id
             union all
             select true, r.invoice_id, r.doc_no, r.doc_date, s.gstin, s.name, r.cess_total, l.taxable, l.cgst, l.sgst,
-                   l.igst
+                   l.igst, o.input_credit
               from scope c
               join purchase_return r on r.tenant_id = c.tenant and r.status = 'POSTED'
                    and r.doc_date between c.d1 and c.d2
               join branch b on b.id = r.branch_id and b.tenant_id = r.tenant_id and b.company_id = c.company
               join party s on s.id = r.party_id and s.tenant_id = r.tenant_id
               join purchase_return_line l on l.return_id = r.id and l.tenant_id = r.tenant_id
+              left join purchase_invoice o on o.id = r.invoice_id and o.tenant_id = r.tenant_id
             union all
             select true, n.purchase_invoice_id, n.doc_no, n.doc_date, s.gstin, s.name, n.cess_total, x.taxable, x.cgst,
-                   x.sgst, x.igst
+                   x.sgst, x.igst, o.input_credit
               from scope c
               join purchase_debit_note n on n.tenant_id = c.tenant and n.status = 'POSTED' and n.rate_difference
                    and n.doc_date between c.d1 and c.d2
               join branch b on b.id = n.branch_id and b.tenant_id = n.tenant_id and b.company_id = c.company
               join party s on s.id = n.party_id and s.tenant_id = n.tenant_id
               join rate_note_line x on x.debit_note_id = n.id and x.tenant_id = n.tenant_id
+              left join purchase_invoice o on o.id = n.purchase_invoice_id and o.tenant_id = n.tenant_id
             order by 4, 3""";
 
     public List<Outward> outward(UUID tenantId, UUID companyId, LocalDate from, LocalDate to) {
@@ -137,7 +139,8 @@ public class GstReturnQueries {
         return jdbc.query(INWARD, (rs, i) -> new Inward(rs.getBoolean("note"), rs.getObject("invoice_id", UUID.class),
                 rs.getString("invoice_no"), rs.getObject("date", LocalDate.class), rs.getString("gstin"),
                 rs.getString("name"), rs.getBigDecimal("cess"), rs.getBigDecimal("taxable"), rs.getBigDecimal("cgst"),
-                rs.getBigDecimal("sgst"), rs.getBigDecimal("igst")), tenantId, companyId, from, to);
+                rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"),
+                !Boolean.FALSE.equals(rs.getObject("input_credit", Boolean.class))), tenantId, companyId, from, to);
     }
 
     public List<Series> series(UUID tenantId, UUID companyId, LocalDate from, LocalDate to) {

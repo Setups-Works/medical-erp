@@ -18625,6 +18625,61 @@ paths:
       summary: Reach the provider with the key without creating anything
       tags:
       - GST provider
+  /api/v1/gst/composition:
+    get:
+      operationId: getCompositionReturns
+      parameters:
+      - in: query
+        name: year
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CompositionReturns"
+          description: OK
+      tags:
+      - GST
+  /api/v1/gst/composition/export:
+    get:
+      operationId: exportCompositionReturn
+      parameters:
+      - in: query
+        name: year
+        required: true
+        schema:
+          type: string
+      - in: query
+        name: companyId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: quarter
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            text/csv:
+              schema:
+                type: string
+                format: byte
+          description: OK
+      tags:
+      - GST
   /api/v1/gst/e-invoices:
     get:
       description: "Needs sales.invoice.view. status PENDING (to a registered customer,\
@@ -59905,6 +59960,54 @@ components:
         totalPages:
           type: integer
           format: int32
+    CompositionQuarter:
+      type: object
+      properties:
+        due:
+          type: string
+          format: date
+        from:
+          type: string
+          format: date
+        quarter:
+          type: integer
+          format: int32
+        rows:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr3bRow"
+        taxPayable:
+          type: string
+        to:
+          type: string
+          format: date
+    CompositionReturns:
+      type: object
+      properties:
+        annual:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr3bRow"
+        annualDue:
+          type: string
+          format: date
+        companies:
+          type: array
+          items:
+            $ref: "#/components/schemas/GstCompany"
+        companyId:
+          type: string
+          format: uuid
+        composition:
+          type: boolean
+        gstin:
+          type: string
+        quarters:
+          type: array
+          items:
+            $ref: "#/components/schemas/CompositionQuarter"
+        year:
+          type: string
     CompositionStatusRequest:
       type: object
       properties:

@@ -152,6 +152,26 @@ class PurchaseEntryIntegrationTest {
                 .andExpect(jsonPath("$.code").value("PURCHASE_CHARGE_INVALID"));
     }
 
+    /** GST-07: a composition company takes no input tax credit, so the GST is part of the cost. */
+    @Test
+    void aCompositionCompanyBooksPurchaseGstAsCost() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "pentrycomp", "items-terms");
+        books(a);
+        sql(a, "update company set registration_type = 'COMPOSITION'");
+        UUID item = item(a, "MED1");
+        UUID supplier = supplier(a, "Local Pharma", "33");
+        String made = call(post(INVOICES), a.bearer(), body(supplier, "SI-C", item, "B1")).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        call(post(INVOICES + "/" + JsonPath.read(made, "$.id") + "/post").header("If-Match", "\"0\""), a.bearer(), null)
+                .andExpect(status().isOk());
+        // Taxable 900 + GST 108 over 11 packs.
+        assertThat(one(a, "select landed_cost::text from batch")).isEqualTo("91.6364");
+        assertThat(one(a, "select input_credit::text from purchase_invoice")).isEqualTo("false");
+        assertThat(one(a, "select string_agg(l.name || ' ' || e.side || ' ' || e.amount::text, '; ' order by e.line_no) "
+                + "from voucher_entry e join ledger_account l on l.id = e.ledger_id"))
+                .isEqualTo("Purchase DR 1008.0000; Local Pharma CR 1008.0000");
+    }
+
     @Test
     void flagsRateContractDeviationsFillsSchemeFreeAndSpotsLookAlikes() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "pentryd", "items-terms");
@@ -345,7 +365,7 @@ class PurchaseEntryIntegrationTest {
         sql(who, """
                 insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
                                      state_code, created_at, updated_at)
-                values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33',
+                values (?, ?, 'REGULAR', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33',
                         now(), now())""", company, who.tenantId());
         sql(who, """
                 insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city,

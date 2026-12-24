@@ -43,7 +43,7 @@ class GstExtrasIntegrationTest {
         TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
                 insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
                     state_code, created_at, updated_at)
-                values (?, ?, 'UNREGISTERED', 'Sample Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
+                values (?, ?, 'REGULAR', 'Sample Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
                     '33', now(), now())""", id, who.tenantId()));
         return id;
     }
@@ -59,6 +59,13 @@ class GstExtrasIntegrationTest {
                     .andExpect(jsonPath("$.items.length()").value(0));
         }
         mvc.perform(get("/api/v1/gst/gstr9?year=2026-27").header("Authorization", token)).andExpect(status().isOk());
+        // GST-07: CMP-08 / GSTR-4 figures, and another business can't name this company.
+        String mine = com.jayway.jsonpath.JsonPath.read(mvc.perform(get("/api/v1/gst/composition?year=2026-27").header("Authorization", token))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.quarters.length()").value(4))
+                .andExpect(jsonPath("$.quarters[0].due").value("2026-07-18"))
+                .andExpect(jsonPath("$.annualDue").value("2027-06-30")).andReturn().getResponse().getContentAsString(), "$.companyId");
+        mvc.perform(get("/api/v1/gst/composition?year=2026-27&companyId=" + mine).header("Authorization", stranger))
+                .andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/compliance/schedule-x").header("Authorization", token)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.copies.length()").value(0));
         mvc.perform(get("/api/v1/gst/rcm").param("period", "2026-12").param("companyId", company.toString())

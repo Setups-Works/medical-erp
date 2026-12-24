@@ -321,6 +321,7 @@ Double-entry ledger: sales, purchases, payments, returns and taxes post controll
 | Invoice Management System | `/gst/ims` | Accept / reject / pending on inward invoices | GST-14 | P6 | Kamesh | Gokul | OW AC | Ashok |
 | Reverse charge | `/gst/rcm` | RCM supplies, self-invoices and liability | GST-12 | P6 | Kamesh | Gokul | OW AC | Ashok |
 | GSTR-9 summary | `/gst/gstr-9` | Annual summary data from posted documents | GST-13 | P6 | Kamesh | Gokul | OW AC | Ashok |
+| Composition returns | `/gst/composition` | CMP-08 quarters and GSTR-4 figures of a composition company | GST-07 | P6 | Kamesh | Gokul | OW AC | Ashok |
 | E-invoice management | `/gst/e-invoices` | IRN workflow where applicable | WHS-06, GST-06 | P5 | Kamesh | Meyyarivu | OW AC WM | Ashok |
 | E-way bill | `/gst/eway-bills` | Eligible transport workflows | WHS-07, GST-06 | P5 | Kamesh | Meyyarivu | OW AC WM | Ashok |
 | Tax reports | `/reports/gst` | Tax reporting | RPT-08 | P6 | Nitheesh | Gokul | OW AC AU | Meyyarivu |

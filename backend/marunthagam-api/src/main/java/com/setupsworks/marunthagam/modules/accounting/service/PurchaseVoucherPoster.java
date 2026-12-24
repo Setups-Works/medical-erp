@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
  * transaction as the posting (a plain synchronous listener). Dr Purchase (taxable), Dr Freight Inward (freight and
  * other charges), Dr Input CGST / SGST / IGST, Dr or Cr Round Off; Cr the supplier's ledger for the invoice total.
  * Replaying an event is harmless: one voucher of a kind per source document. Builder's choices, a CA to confirm
- * (CHART_OF_ACCOUNTS.md): input tax is booked to the input ledgers in full, and charges go to one ledger.
+ * (CHART_OF_ACCOUNTS.md): input tax is booked to the input ledgers, or to purchases when the company takes no credit, and charges go to one ledger.
  */
 @Service
 class PurchaseVoucherPoster {
@@ -62,11 +62,14 @@ class PurchaseVoucherPoster {
         var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(() -> new MarunthagamException(
                 HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
         List<Entry> entries = new ArrayList<>();
-        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "PURCHASE", e.docDate()), userId, now), "DR", e.taxable());
+        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "PURCHASE", e.docDate()), userId, now), "DR",
+                e.inputCredit() ? e.taxable() : e.taxable().add(e.cgst()).add(e.sgst()).add(e.igst()));
+        if (e.inputCredit()) {
         add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "FREIGHT_INWARD", e.docDate()), userId, now), "DR", e.charges());
-        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_CGST", e.docDate()), userId, now), "DR", e.cgst());
-        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_SGST", e.docDate()), userId, now), "DR", e.sgst());
-        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_IGST", e.docDate()), userId, now), "DR", e.igst());
+            add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_CGST", e.docDate()), userId, now), "DR", e.cgst());
+            add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_SGST", e.docDate()), userId, now), "DR", e.sgst());
+            add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_IGST", e.docDate()), userId, now), "DR", e.igst());
+        }
         UUID roundOff = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "ROUND_OFF", e.docDate()), userId, now);
         add(entries, roundOff, e.roundOff().signum() >= 0 ? "DR" : "CR", e.roundOff().abs());
         UUID party = store.partyLedger(e.tenantId(), supplier.id(), supplierCode(supplier), supplier.name(), userId, now);

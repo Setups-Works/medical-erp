@@ -227,4 +227,21 @@ public class RateNoteStore {
         return jdbc.query("select gst_rate, taxable, cgst, sgst, igst from rate_note_line where tenant_id = :tenantId and " + (sale(side) ? "credit_note_id" : "debit_note_id") + " = :id order by line_no", t(tenantId).addValue("id", noteId),
                 (rs, n) -> new NewLine(rs.getBigDecimal(1), rs.getBigDecimal(2), rs.getBigDecimal(3), rs.getBigDecimal(4), rs.getBigDecimal(5)));
     }
+
+    /** Whether the purchase these goods came on took its GST as input tax credit; true when it can't be traced. */
+    public boolean purchaseInputCredit(UUID tenantId, UUID purchaseInvoiceId) {
+        return jdbc.query("select input_credit from purchase_invoice where tenant_id = :tenantId and id = :id",
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("tenantId", tenantId).addValue("id", purchaseInvoiceId),
+                rs -> !rs.next() || rs.getBoolean(1));
+    }
+
+    /** The same, for the goods going back on a purchase return. */
+    public boolean returnInputCredit(UUID tenantId, UUID purchaseReturnId) {
+        return jdbc.query("""
+                select o.input_credit from purchase_return r
+                  join purchase_invoice o on o.id = r.invoice_id and o.tenant_id = r.tenant_id
+                 where r.tenant_id = :tenantId and r.id = :id""",
+                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("tenantId", tenantId).addValue("id", purchaseReturnId),
+                rs -> !rs.next() || rs.getBoolean(1));
+    }
 }

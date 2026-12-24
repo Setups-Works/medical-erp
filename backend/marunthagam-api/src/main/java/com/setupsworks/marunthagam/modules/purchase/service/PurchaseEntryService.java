@@ -91,10 +91,12 @@ public class PurchaseEntryService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
+    private final com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit inputCredit;
     PurchaseEntryService(PurchaseEntryStore store, RateContractStore contracts, PurchaseOrderService orders, PurchaseOrderProperties limits,
             PurchaseTax tax, TaxRateDirectory taxRates, UnitConversions conversions, StockReceipts stock,
             FinancialYearLookup years, NumberSeriesFacade numbers, SettingsFacade settings,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock, ApplicationEventPublisher events) {
+            PermissionChecker permissions, AuditRecorder audit, Clock clock, ApplicationEventPublisher events, com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit inputCredit) {
+        this.inputCredit = inputCredit;
         this.store = store;
         this.contracts = contracts;
         this.orders = orders;
@@ -270,10 +272,13 @@ public class PurchaseEntryService {
         var shares = LandedCost.allocate(h.freight().add(h.otherCharges()), java.util.stream.IntStream
                 .range(0, lines.size()).mapToObj(i -> new LandedCost.Basis(lines.get(i).taxable(), unitsOf.get(i)))
                 .toList());
+        boolean credit = inputCredit.claims(tenantId, h.branchId());
         for (int i = 0; i < lines.size(); i++) {
             var l = lines.get(i);
             BigDecimal units = unitsOf.get(i);
-            BigDecimal landed = l.taxable().add(shares.get(i)).divide(units, 4, RoundingMode.HALF_UP);
+            // Without input tax credit the supplier's GST is part of what the goods cost.
+            BigDecimal tax = credit ? BigDecimal.ZERO : l.cgst().add(l.sgst()).add(l.igst());
+            BigDecimal landed = l.taxable().add(tax).add(shares.get(i)).divide(units, 4, RoundingMode.HALF_UP);
             receipt.add(new StockReceipts.ReceiptLine(l.id(), l.itemId(), l.batchNo(), l.expiry(), l.mrp(), l.ptr(),
                     l.pts(), l.sellingRate(), l.rate(), landed, units));
         }
@@ -281,13 +286,13 @@ public class PurchaseEntryService {
         for (int i = 0; i < batches.size(); i++) {
             store.setBatch(tenantId, receipt.get(i).lineId(), batches.get(i));
         }
-        store.markPosted(tenantId, id, userId, clock.instant());
+        store.markPosted(tenantId, id, credit, userId, clock.instant());
         audit.record(AuditEvent.of(AuditAction.APPROVE, AuditEntity.PURCHASE_INVOICE, id,
                 "Posted purchase invoice " + h.docNo() + " into stock"));
         // The books follow the stock in the same transaction (PUR-07); a listener that cannot post undoes the posting.
         events.publishEvent(new PurchasePosted(tenantId, h.branchId(), id, h.docNo(), h.docDate(), h.supplierId(),
                 h.taxable(), h.cgst(), h.sgst(), h.igst(), h.freight().add(h.otherCharges()), h.roundOff(),
-                h.grandTotal()));
+                h.grandTotal(), credit));
         return detail(tenantId, id);
     }
 

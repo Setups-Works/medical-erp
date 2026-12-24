@@ -14,6 +14,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.setupsworks.marunthagam.modules.taxation.service.CompositionReturnService;
 import com.setupsworks.marunthagam.modules.taxation.service.Gstr9Service;
 import com.setupsworks.marunthagam.modules.taxation.service.ImsService;
 import com.setupsworks.marunthagam.modules.taxation.service.RcmService;
@@ -30,7 +31,10 @@ class GstExtrasController {
     private final ImsService ims;
     private final Gstr9Service gstr9;
 
-    GstExtrasController(RcmService rcm, ImsService ims, Gstr9Service gstr9) {
+    private final CompositionReturnService composition;
+
+    GstExtrasController(RcmService rcm, ImsService ims, Gstr9Service gstr9, CompositionReturnService composition) {
+        this.composition = composition;
         this.rcm = rcm;
         this.ims = ims;
         this.gstr9 = gstr9;
@@ -70,6 +74,21 @@ class GstExtrasController {
     @GetMapping(path = "/gstr9/export", produces = "text/csv")
     ResponseEntity<byte[]> exportGstr9(@RequestParam String year, @RequestParam(required = false) UUID companyId) {
         var file = gstr9.export(year, companyId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.filename() + "\"")
+                .contentType(MediaType.parseMediaType(file.contentType())).body(file.bytes());
+    }
+
+    @GetMapping(path = "/composition", produces = MediaType.APPLICATION_JSON_VALUE)
+    CompositionReturnService.Returns getCompositionReturns(@RequestParam String year,
+            @RequestParam(required = false) UUID companyId) {
+        return composition.year(year, companyId);
+    }
+
+    @GetMapping(path = "/composition/export", produces = "text/csv")
+    ResponseEntity<byte[]> exportCompositionReturn(@RequestParam String year,
+            @RequestParam(required = false) UUID companyId, @RequestParam(required = false) Integer quarter) {
+        var file = composition.export(year, companyId, quarter);
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + file.filename() + "\"")
                 .contentType(MediaType.parseMediaType(file.contentType())).body(file.bytes());

@@ -170,6 +170,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"GST & Compliance","label":"Invoice Management","route":"/gst/ims","edition":"B","features":["GST-14"],"permission":"taxation.report.view","live":true},
   {"group":"GST & Compliance","label":"Reverse Charge","route":"/gst/rcm","edition":"B","features":["GST-12"],"permission":"taxation.report.view","live":true},
   {"group":"GST & Compliance","label":"GSTR-9 Summary","route":"/gst/gstr-9","edition":"B","features":["GST-13"],"permission":"taxation.report.view","live":true},
+  {"group":"GST & Compliance","label":"Composition Returns","route":"/gst/composition","edition":"B","features":["GST-07"],"permission":"taxation.report.view","live":true},
   {"group":"GST & Compliance","label":"E-invoice & E-way Bill","route":"/gst/e-invoices","edition":"W","features":["WHS-06","WHS-07","GST-06"],"permission":"sales.invoice.view","also":["/gst/eway-bills"],"live":true},
   {"group":"GST & Compliance","label":"Statutory Registers","route":"/compliance/registers","edition":"R","features":["CMP-01","CMP-02","CMP-10"],"shortcut":"G Z","permission":"compliance.register.view","live":true},
   {"group":"GST & Compliance","label":"Schedule X Records","route":"/compliance/registers/x","edition":"R","features":["CMP-02"],"permission":"compliance.register.view","live":true},

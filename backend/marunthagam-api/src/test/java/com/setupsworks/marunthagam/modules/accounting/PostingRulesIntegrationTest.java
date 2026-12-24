@@ -142,7 +142,7 @@ class PostingRulesIntegrationTest {
         // A debit note: Dr the supplier 59.00, Cr Purchase Return 50, Cr Input CGST 4.50, Cr Input SGST 4.50.
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
             events.publishEvent(new DebitNotePosted(a.tenantId(), null, debit, "DN/1", today, supplier, new BigDecimal("50.00"), new BigDecimal("4.50"), new BigDecimal("4.50"), BigDecimal.ZERO, BigDecimal.ZERO,
-                    new BigDecimal("59.00"), false));
+                    new BigDecimal("59.00"), false, true));
             return null;
         }));
         assertThat(sum(a, "DEBIT_NOTE", debit, "DR")).isEqualByComparingTo("59.00");
@@ -151,7 +151,7 @@ class PostingRulesIntegrationTest {
         add(a, "PURCHASE_RETURN", "PURCHASE_RETURN", "PURCHASE", today).andExpect(status().isOk());
         UUID debit2 = UUID.randomUUID();
         TenantContext.callAs(a.tenantId(), a.userId(), () -> t.execute(s -> {
-            events.publishEvent(new DebitNotePosted(a.tenantId(), null, debit2, "DN/2", today, supplier, new BigDecimal("10.00"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00"), false));
+            events.publishEvent(new DebitNotePosted(a.tenantId(), null, debit2, "DN/2", today, supplier, new BigDecimal("10.00"), BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, new BigDecimal("10.00"), false, true));
             return null;
         }));
         assertThat(jdbcString(a, "select a.system_code from voucher_entry e join voucher v on v.id = e.voucher_id join ledger_account a on a.id = e.ledger_id where v.source_id = '" + debit2 + "' and e.side = 'CR'")).isEqualTo("PURCHASE");
