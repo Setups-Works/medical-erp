@@ -10,6 +10,7 @@ import java.time.ZoneId;
 import java.time.format.DateTimeParseException;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -80,11 +81,11 @@ public class WhatsAppUsageService {
     }
 
     @Schema(name = "WhatsAppTemplate")
-    public record TemplateView(String id, String name, String language, String category, String status, String rejectionReason, Instant updatedAt, long version) {
+    public record TemplateView(String id, String name, String language, String category, String status, String rejectionReason, Instant updatedAt, long version, String body) {
     }
 
     @Schema(name = "WhatsAppTemplateRequest")
-    public record TemplateRequest(UUID id, String name, String language, String category, String status, String rejectionReason) {
+    public record TemplateRequest(UUID id, String name, String language, String category, String status, String rejectionReason, String body) {
     }
 
     @Schema(name = "WhatsAppRateRequest")
@@ -150,6 +151,22 @@ public class WhatsAppUsageService {
             }
         }
         return new Decision(true, category, cost);
+    }
+
+    /** Messages that went today (India). */
+    long sentToday(UUID tenantId) {
+        LocalDate today = LocalDate.ofInstant(clock.instant(), INDIA);
+        return store.used(tenantId, today.atStartOfDay(INDIA).toInstant(), today.plusDays(1).atStartOfDay(INDIA).toInstant()).messages();
+    }
+
+    Optional<String> templateBody(UUID tenantId, String name) {
+        return store.bodyOf(tenantId, name);
+    }
+
+    /** A message refused by a limit other than the monthly cap. */
+    void blocked(OutgoingWhatsApp m, Decision d, String reason) {
+        UUID tenantId = TenantContext.requireTenantId();
+        store.insertMessage(tenantId, UUID.randomUUID(), m.branchId(), m.template(), d.category(), masked(m.to()), "BLOCKED", reason, BigDecimal.ZERO, clock.instant());
     }
 
     /** Records the message that went (or failed) and tells the owner when usage crosses the alert percent or the cap. */
@@ -257,7 +274,7 @@ public class WhatsAppUsageService {
         Checked c = check(r);
         UUID by = TenantContext.userId().orElse(null);
         boolean ok = Boolean.TRUE.equals(tx.execute(s -> {
-            boolean inserted = store.insertTemplate(tenantId, r.id(), c.name(), c.language(), c.category(), c.status(), c.reason(), by, clock.instant());
+            boolean inserted = store.insertTemplate(tenantId, r.id(), c.name(), c.language(), c.category(), c.status(), c.reason(), c.body(), by, clock.instant());
             if (inserted) {
                 audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.WHATSAPP_USAGE, r.id(), "Added the WhatsApp template " + c.name() + " (" + c.status().toLowerCase(java.util.Locale.ROOT) + ")"));
             }
@@ -274,9 +291,9 @@ public class WhatsAppUsageService {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Template current = store.template(tenantId, id).orElseThrow(() -> notFound());
-        Checked c = check(new TemplateRequest(id, current.name(), current.language(), r.category(), r.status(), r.rejectionReason()));
+        Checked c = check(new TemplateRequest(id, current.name(), current.language(), r.category(), r.status(), r.rejectionReason(), r.body()));
         boolean ok = Boolean.TRUE.equals(tx.execute(s -> {
-            boolean moved = store.updateTemplate(tenantId, id, version, c.category(), c.status(), c.reason(), clock.instant(), TenantContext.userId().orElse(null));
+            boolean moved = store.updateTemplate(tenantId, id, version, c.category(), c.status(), c.reason(), c.body(), clock.instant(), TenantContext.userId().orElse(null));
             if (moved) {
                 audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.WHATSAPP_USAGE, id, "WhatsApp template " + c.name() + " is now " + c.status().toLowerCase(java.util.Locale.ROOT))
                         .before(Map.of("status", current.status(), "category", current.category())).after(Map.of("status", c.status(), "category", c.category())));
@@ -369,7 +386,7 @@ public class WhatsAppUsageService {
 
     // ---------------------------------------------------------------- helpers
 
-    private record Checked(String name, String language, String category, String status, String reason) {
+    private record Checked(String name, String language, String category, String status, String reason, String body) {
     }
 
     private Checked check(TemplateRequest r) {
@@ -391,7 +408,11 @@ public class WhatsAppUsageService {
         if (reason != null && (!r.status().equals("REJECTED") || reason.length() > 200)) {
             throw bad("rejectionReason", r.status().equals("REJECTED") ? "Use at most 200 characters." : "A reason belongs only to a rejected template.");
         }
-        return new Checked(name, language, r.category(), r.status(), reason);
+        String body = r.body() == null || r.body().isBlank() ? null : r.body().strip();
+        if (body != null && body.length() > 1024) {
+            throw bad("body", "Use at most 1024 characters.");
+        }
+        return new Checked(name, language, r.category(), r.status(), reason, body);
     }
 
     private YearMonth month(String text) {
@@ -419,7 +440,7 @@ public class WhatsAppUsageService {
     }
 
     private static TemplateView view(Template t) {
-        return new TemplateView(t.id().toString(), t.name(), t.language(), t.category(), t.status(), t.rejectionReason(), t.updatedAt(), t.version());
+        return new TemplateView(t.id().toString(), t.name(), t.language(), t.category(), t.status(), t.rejectionReason(), t.updatedAt(), t.version(), t.body());
     }
 
     private static String label(String code) {

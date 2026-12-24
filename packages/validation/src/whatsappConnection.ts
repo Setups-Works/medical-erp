@@ -10,3 +10,10 @@ export const whatsappConnectionForm = z.object({
   enabled: z.boolean(),
 });
 export type WhatsAppConnectionValues = z.infer<typeof whatsappConnectionForm>;
+
+/** Linking a phone (ADR-0032): the risk is accepted knowingly and a daily limit is set. The server holds its own ceiling. */
+export const whatsappLinkForm = z.object({
+  acceptRisk: z.boolean().refine((v) => v, "Tick the box to accept the risk."),
+  dailyLimit: z.string().trim().regex(/^[1-9][0-9]{0,3}$/, "Enter a whole number of messages, 1 or more.").refine((v) => Number(v) <= 2000, "Enter at most 2000."),
+});
+export type WhatsAppLinkValues = z.infer<typeof whatsappLinkForm>;

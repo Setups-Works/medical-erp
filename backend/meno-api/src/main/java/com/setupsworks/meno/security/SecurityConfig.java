@@ -76,6 +76,7 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
                         // Meta's delivery reports: verified by verify token and request signature in the service.
                         .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
+                        .requestMatchers("/api/v1/public/whatsapp-gateway/*").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/feedback/*").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/feedback/*").permitAll()
                         // Order tracking (DLV-02): the random token picks the order or the rider.

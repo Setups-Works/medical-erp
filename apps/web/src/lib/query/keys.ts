@@ -60,6 +60,7 @@ export const keys = {
   complianceActivity: (from: string, to: string) => ["compliance", "activity", from, to] as const,
   zoho: ["accounting", "zoho"] as const,
   whatsappConnection: ["notification", "whatsapp-connection"] as const,
+  whatsappLinkedDevice: ["notification", "whatsapp-linked-device"] as const,
   invoiceShare: ["crm", "invoice-share"] as const,
   gstReturns: (kind: string, period: string, companyId: string) => ["gst", "returns", kind, period, companyId] as const,
   scheduleX: ["compliance", "schedule-x"] as const,

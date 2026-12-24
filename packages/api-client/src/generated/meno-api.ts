@@ -23099,6 +23099,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp-linked-device": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["getWhatsAppLinkedDevice"];
+        put?: never;
+        post: operations["linkWhatsAppDevice"];
+        delete: operations["unlinkWhatsAppDevice"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp-provider": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put: operations["chooseWhatsAppProvider"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp-usage": {
         parameters: {
             query?: never;
@@ -45563,6 +45595,26 @@ export interface components {
             phoneNumberId: string;
             verifyToken: string;
         };
+        WhatsAppLinkRequest: {
+            acceptRisk?: boolean;
+            /** Format: int32 */
+            dailyLimit?: number;
+        };
+        WhatsAppLinkedDevice: {
+            available?: boolean;
+            /** Format: int32 */
+            dailyLimit?: number;
+            lastError?: string;
+            linked?: boolean;
+            /** Format: int32 */
+            maxDailyLimit?: number;
+            phoneLast4?: string;
+            provider?: string;
+            qr?: string;
+            /** Format: int64 */
+            sentToday?: number;
+            status?: string;
+        };
         WhatsAppMessage: {
             branch?: string;
             category?: string;
@@ -45590,6 +45642,9 @@ export interface components {
             code?: string;
             label?: string;
         };
+        WhatsAppProviderRequest: {
+            provider: string;
+        };
         WhatsAppRate: {
             category?: string;
             /** Format: date */
@@ -45603,6 +45658,7 @@ export interface components {
             rate?: string;
         };
         WhatsAppTemplate: {
+            body?: string;
             category?: string;
             id?: string;
             language?: string;
@@ -45615,6 +45671,7 @@ export interface components {
             version?: number;
         };
         WhatsAppTemplateRequest: {
+            body?: string;
             category?: string;
             /** Format: uuid */
             id?: string;
@@ -97736,6 +97793,94 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppConnection"];
+                };
+            };
+        };
+    };
+    getWhatsAppLinkedDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppLinkedDevice"];
+                };
+            };
+        };
+    };
+    linkWhatsAppDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppLinkRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppLinkedDevice"];
+                };
+            };
+        };
+    };
+    unlinkWhatsAppDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppLinkedDevice"];
+                };
+            };
+        };
+    };
+    chooseWhatsAppProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppProviderRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppLinkedDevice"];
                 };
             };
         };

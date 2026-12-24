@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { WhatsAppTemplate } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Select, type DataColumn } from "@meno/ui";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Select, Textarea, type DataColumn } from "@meno/ui";
 import { whatsappTemplateForm } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
@@ -52,16 +52,17 @@ function TemplateSheet({ template, categories, statuses, onClose }: { template: 
   const [category, setCategory] = useState(template?.category ?? "UTILITY");
   const [status, setStatus] = useState(template?.status ?? "DRAFT");
   const [reason, setReason] = useState(template?.rejectionReason ?? "");
+  const [text, setText] = useState(template?.body ?? "");
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const submit = () => {
     const found: Record<string, string> = {};
-    const check = whatsappTemplateForm.safeParse({ name, language, category, status, rejectionReason: reason });
+    const check = whatsappTemplateForm.safeParse({ name, language, category, status, rejectionReason: reason, body: text });
     if (!check.success) check.error.issues.forEach((i) => { found[String(i.path[0])] = found[String(i.path[0])] ?? i.message; });
     setErrors(found);
     if (Object.keys(found).length > 0) return;
     setError(null);
-    const body = { id, name: name.trim(), language: language.trim(), category, status, rejectionReason: reason.trim() || undefined };
+    const body = { id, name: name.trim(), language: language.trim(), category, status, rejectionReason: reason.trim() || undefined, body: text.trim() || undefined };
     const done = { onSuccess: () => { toast.success("Template saved."); onClose(); }, onError: (e: unknown) => setError(problemMessage(e, "Couldn’t save the template.")) };
     if (template) update.mutate({ id, version: template.version ?? 0, body }, done);
     else create.mutate(body, done);
@@ -75,6 +76,7 @@ function TemplateSheet({ template, categories, statuses, onClose }: { template: 
         <Field label="Meta category" error={errors.category} required><Select value={category} onValueChange={setCategory} options={categories.map((c) => ({ value: c.code ?? "", label: c.label ?? "" }))} data-testid="wa-template-category" /></Field>
         <Field label="Approval status" error={errors.status} required><Select value={status} onValueChange={setStatus} options={statuses.map((s) => ({ value: s.code ?? "", label: STATUS_LABEL[s.code ?? ""] ?? s.label ?? "" }))} data-testid="wa-template-status" /></Field>
         {status === "REJECTED" && <Field label="Why it was rejected" optional error={errors.rejectionReason}><Input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={200} /></Field>}
+        <Field label="Message text" optional error={errors.body} hint="Needed to send through a linked phone. {{1}}, {{2}} are filled in, usually the name first."><Textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={1024} rows={4} data-testid="wa-template-body" /></Field>
         <div className="flex justify-end"><Button onClick={submit} loading={create.isPending || update.isPending} data-testid="wa-template-save">Save</Button></div>
       </div>
     </FormSheet>

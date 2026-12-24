@@ -1061,6 +1061,7 @@ export type RefillBook = S["RefillBook"];
 export type GreetingBook = S["GreetingBook"];
 export type ZohoStatus = S["ZohoStatus"];
 export type WhatsAppConnection = S["WhatsAppConnection"];
+export type WhatsAppLinkedDevice = S["WhatsAppLinkedDevice"];
 export type TradeConnections = S["TradeConnections"];
 export type TradeDistributor = S["TradeDistributor"];
 export type TradeRetailer = S["TradeRetailer"];

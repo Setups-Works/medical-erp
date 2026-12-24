@@ -12,10 +12,9 @@ import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
 import { BillTemplateCard } from "./BillTemplateCard";
-import { WhatsAppConnectionCard } from "./WhatsAppConnectionCard";
+import { WhatsAppProviderSection } from "./WhatsAppProviderSection";
 
 const EVERYONE = "all";
-
 
 /** /admin/integrations/whatsapp (ENG-01): connection state and broadcast campaigns. */
 export function WhatsAppScreen() {
@@ -36,11 +35,11 @@ export function WhatsAppScreen() {
       {book.isError && <Callout tone="critical">{problemMessage(book.error, "Couldn't load WhatsApp.")}</Callout>}
       {book.data && !book.data.connected && (
         <Callout tone="warning">
-          <span data-testid="whatsapp-state">WhatsApp is not connected. No message leaves MENO until you save your WhatsApp Business details below and switch them on.</span>
+          <span data-testid="whatsapp-state">WhatsApp is not connected. No message leaves MENO until you set up one of the two ways below.</span>
         </Callout>
       )}
       {book.data?.connected && <Callout tone="info">WhatsApp is connected.</Callout>}
-      <WhatsAppConnectionCard />
+      <WhatsAppProviderSection />
       {allowed && <BillTemplateCard />}
       {allowed && book.data && <CampaignForm connected={Boolean(book.data.connected)} />}
       <DataTable

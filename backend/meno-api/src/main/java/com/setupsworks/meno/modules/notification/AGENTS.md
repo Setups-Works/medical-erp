@@ -89,3 +89,9 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - Rates are the business's own: the published India per-message rates disagree between sources (RESEARCHED_ANSWERS.md, confidence C), so none is seeded and the page says when messages went out without a rate. Template status is recorded by the business; a real provider adapter (the WhatsApp Business Platform) would update it and is the only part outside the repo.
 - Not built: a pull of template status and billing from Meta (needs the provider account), per-branch caps, a cost export.
 - `/api/v1/whatsapp-connection`: each business's Meta Cloud API connection (ADM-01 for WhatsApp), delivery reports on `/api/v1/public/whatsapp/{id}` (signed). The connection comes before `meno.whatsapp.provider`.
+
+## Two ways to send WhatsApp (ADR-0032, `V202612304200`)
+- Each business picks `CLOUD_API` (Meta, default) or `LINKED_DEVICE` (its own phone, unofficial) with `PUT /api/v1/whatsapp-provider`. `ConfiguredWhatsAppSender` routes; a business that chose the phone never falls back to another way.
+- `WhatsAppLinkedDeviceService` + `WhatsAppGatewayClient` talk to `apps/whatsapp-gateway`; reports come back signed (HMAC, 5 minute window) on `/api/v1/public/whatsapp-gateway/{id}`. Off unless `meno.whatsapp.gateway.url` and a 32+ character `secret` are set.
+- The phone path sends `whatsapp_template.body`, costs 0, obeys the monthly cap and its own daily limit.
+- `WhatsAppMediaRouter` is the one `WhatsAppMedia`: ids starting `linked:` come from the gateway.
