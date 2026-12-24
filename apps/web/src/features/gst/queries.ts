@@ -26,8 +26,8 @@ export function useTaxRates(filter: RateFilter, page: number) {
 }
 
 /** Every tax rate, for the HSN form and filter pickers. */
-export const useTaxRateChoices = () =>
-  useQuery({ queryKey: keys.gst.taxRateChoices, queryFn: () => api.get("/api/v1/tax-rates", { query: { page: 0, size: CHOICES_SIZE } }) });
+export const taxRateChoicesQuery = () => ({ queryKey: keys.gst.taxRateChoices, queryFn: () => api.get("/api/v1/tax-rates", { query: { page: 0, size: CHOICES_SIZE } }) });
+export const useTaxRateChoices = () => useQuery(taxRateChoicesQuery());
 
 /** Suggested pharmacy rates for the add form; reference data, so it is not refetched while the screen is open. */
 export const useTaxRatePresets = () => useQuery({ queryKey: keys.gst.taxRatePresets, queryFn: () => api.get("/api/v1/tax-rates/presets"), staleTime: Infinity });
@@ -43,7 +43,7 @@ export function useHsnRates(filter: HsnFilter, page: number) {
 /** A rate change can move the "in use" counts and the rate shown on HSN rows, so both lists are refetched. */
 function useGstInvalidation() {
   const qc = useQueryClient();
-  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.gst.taxRates }), qc.invalidateQueries({ queryKey: keys.gst.hsnRates })]);
+  return () => Promise.all([qc.invalidateQueries({ queryKey: keys.gst.taxRates }), qc.invalidateQueries({ queryKey: keys.gst.hsnRates }), qc.invalidateQueries({ queryKey: keys.catalog.all })]);
 }
 
 export function useCreateTaxRate() {
@@ -58,6 +58,9 @@ export function useEndTaxRate() {
     onSuccess: done,
   });
 }
+
+/** MENO's suggested GST for an HSN, with the business's own rate for it. Asked only when the person presses Fetch. */
+export const hsnGstLookupQuery = (hsn: string) => ({ queryKey: [...keys.gst.hsnRates, "lookup", hsn], queryFn: () => api.get("/api/v1/hsn-rates/lookup", { query: { hsn } }) });
 
 export function useCreateHsnRate() {
   const done = useGstInvalidation();

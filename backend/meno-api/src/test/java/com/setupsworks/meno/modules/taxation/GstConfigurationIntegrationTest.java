@@ -90,6 +90,36 @@ class GstConfigurationIntegrationTest {
     }
 
     @Test
+    void hsnGstLookup() throws Exception {
+        SignedUp one = CrossTenantSupport.signUp(mvc, "lookupone", "items-terms");
+        SignedUp two = CrossTenantSupport.signUp(mvc, "lookuptwo", "items-terms");
+
+        // An 8 digit code falls back to its heading; CGST and SGST are half each.
+        call(get(HSN + "/lookup?hsn=30049099"), one).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestions.length()").value(2))
+                .andExpect(jsonPath("$.suggestions[0].hsn").value("3004"))
+                .andExpect(jsonPath("$.suggestions[0].rate").value("5.00"))
+                .andExpect(jsonPath("$.suggestions[0].cgst").value("2.50"))
+                .andExpect(jsonPath("$.suggestions[1].rate").value("0.00"))
+                .andExpect(jsonPath("$.yourRate").doesNotExist());
+        // The longest listed code wins over its heading.
+        call(get(HSN + "/lookup?hsn=33061010"), one).andExpect(jsonPath("$.suggestions.length()").value(1))
+                .andExpect(jsonPath("$.suggestions[0].hsn").value("33061010"));
+        call(get(HSN + "/lookup?hsn=8415"), one).andExpect(status().isOk())
+                .andExpect(jsonPath("$.suggestions.length()").value(0));
+        call(get(HSN + "/lookup?hsn=30"), one).andExpect(status().isBadRequest());
+
+        // Cross-tenant: one business's saved rate is never shown to another.
+        String res = postRate(one, rate("7.5", null, "2026-01-01", null)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        call(post(HSN).contentType(MediaType.APPLICATION_JSON).content("{\"hsn\":\"3004\",\"taxRateId\":\""
+                + JsonPath.<String>read(res, "$.id") + "\",\"validFrom\":\"2026-01-01\"}"), one)
+                .andExpect(status().isCreated());
+        call(get(HSN + "/lookup?hsn=3004"), one).andExpect(jsonPath("$.yourRate").value("7.50"));
+        call(get(HSN + "/lookup?hsn=3004"), two).andExpect(jsonPath("$.yourRate").doesNotExist());
+    }
+
+    @Test
     void taxRateRules() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "taxowner", "items-terms");
 

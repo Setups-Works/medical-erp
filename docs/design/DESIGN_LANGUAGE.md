@@ -138,3 +138,21 @@ Invoice templates (thermal 58/80 mm, A5, A4) use the same fonts, black ink only,
 ## 13. Enforcement
 
 `scripts/design/check-design.mjs` (P1) scans added lines for hex colours, Tailwind default palette, default shadows/radii, text < 11 px, hand-set fonts, native `alert/confirm/prompt`, native date inputs and `any`. It runs in the pre-commit hook, in a Claude Code hook after edits, and in CI. Real exceptions: `// design-ok: <reason>` on the line.
+
+## Look-up fields (fill from a code)
+
+Fields that fill from a code (PIN, IFSC, HSN) behave the same way. Use the existing component; don't build a second one.
+
+| Code | Component | When it looks up |
+|---|---|---|
+| PIN | `features/reference/components/PinLookup.tsx` | as soon as the code is complete |
+| IFSC | `features/reference/components/IfscLookup.tsx` | as soon as the code is complete |
+| HSN → GST | `features/gst/components/HsnFetch.tsx` | on **Get GST**, because it can create configuration |
+
+Rules:
+1. A button that looks something up sits **inside** the field it fills (ghost, small, right side; `type="button"`), disabled until the code is complete.
+2. The answer is one quiet line **under** that field (check icon, what was found, what was saved). Not a card, not a second primary button.
+3. Say what was written ("Saved to GST configuration", "Selected above. Press Save"). Never overwrite a rate the business already has.
+4. Creating configuration needs the permission the API checks; without it, show the answer and save nothing.
+5. Unknown code or an error never blocks saving: the person can still type or choose the value.
+6. Every field that takes an HSN and shows or sets GST uses `HsnFetch`.

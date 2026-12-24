@@ -3445,6 +3445,18 @@ const gstHandlers = [
       return HttpResponse.json(taxRateView(row), { headers: { ETag: `"${row.version}"` } });
     }),
   ),
+  // Local mock of the pharmacy rate list: only the medicine heading is listed.
+  http.get(
+    `${API}/hsn-rates/lookup`,
+    withAuth(({ request }) => {
+      const hsn = new URL(request.url).searchParams.get("hsn") ?? "";
+      const own = mockHsnRates.find((h) => h.hsn === hsn && isActiveToday(h));
+      const suggestions = hsn.startsWith("3004")
+        ? [{ hsn: "3004", appliesTo: "Drugs and medicines (the named life-saving drugs are nil)", rate: "5.00", cgst: "2.50", sgst: "2.50", igst: "5.00", effectiveFrom: "2025-09-22" }]
+        : [];
+      return HttpResponse.json({ hsn, suggestions, yourRate: own ? hsnView(own).rate : undefined, yourCess: own ? hsnView(own).cess : undefined });
+    }),
+  ),
   http.get(
     `${API}/hsn-rates`,
     withAuth(({ user, request }) => {

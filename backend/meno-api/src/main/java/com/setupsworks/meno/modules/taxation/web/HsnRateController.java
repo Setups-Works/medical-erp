@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import com.setupsworks.meno.common.web.Versions;
 import com.setupsworks.meno.modules.taxation.domain.TaxRules;
+import com.setupsworks.meno.modules.taxation.service.HsnGstLookupService;
+import com.setupsworks.meno.modules.taxation.service.HsnGstLookupService.HsnGstLookup;
 import com.setupsworks.meno.modules.taxation.service.HsnRateService;
 import com.setupsworks.meno.modules.taxation.service.HsnRateService.HsnRate;
 import com.setupsworks.meno.modules.taxation.service.HsnRateService.HsnRatePage;
@@ -41,9 +43,23 @@ import org.springframework.web.bind.annotation.RestController;
 class HsnRateController {
 
     private final HsnRateService service;
+    private final HsnGstLookupService lookup;
 
-    HsnRateController(HsnRateService service) {
+    HsnRateController(HsnRateService service, HsnGstLookupService lookup) {
         this.service = service;
+        this.lookup = lookup;
+    }
+
+    @Operation(summary = "Fetch the GST of an HSN code", description = "From MENO's list of pharmacy HSN rates (GST "
+            + "Council, from 22-09-2025). An 8 or 6 digit code falls back to its heading. Also returns the business's "
+            + "own rate for the code, if saved. Nothing is written.")
+    @ApiResponse(responseCode = "200", description = "Suggestions, empty when the code isn't listed")
+    @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/lookup")
+    HsnGstLookup lookupHsnGst(
+            @RequestParam @Pattern(regexp = "^[0-9]{4}([0-9]{2}){0,2}$", message = TaxRules.HSN_MESSAGE) String hsn) {
+        return lookup.lookup(hsn);
     }
 
     @Operation(summary = "HSN rates (page envelope)", description = "q = 2 to 8 digits, matched anywhere in the HSN "
