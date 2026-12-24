@@ -1,9 +1,10 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { sameSecret } from "./signature.ts";
-import { GatewayError, type Gateway } from "./types.ts";
+import { GatewayError, type Attachment, type Gateway } from "./types.ts";
 
 const SESSION = /^\/sessions\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})(\/messages|\/media\/([A-Za-z0-9_-]{1,100}))?$/;
-const MAX_BODY = 16 * 1024;
+// A message may carry one PDF as base64.
+const MAX_BODY = 4 * 1024 * 1024;
 
 async function body(req: IncomingMessage): Promise<Record<string, unknown>> {
   const chunks: Buffer[] = [];
@@ -25,6 +26,16 @@ function json(res: ServerResponse, status: number, value: unknown): void {
   res.end(JSON.stringify(value));
 }
 
+function attachment(value: unknown): Attachment {
+  const { fileName, data } = (value ?? {}) as { fileName?: unknown; data?: unknown };
+  if (typeof fileName !== "string" || !/^[A-Za-z0-9 ._-]{1,120}\.pdf$/.test(fileName) || typeof data !== "string") {
+    throw new GatewayError(400, "BAD_DOCUMENT");
+  }
+  const bytes = Buffer.from(data, "base64");
+  if (bytes.subarray(0, 5).toString("latin1") !== "%PDF-") throw new GatewayError(400, "BAD_DOCUMENT");
+  return { fileName, bytes };
+}
+
 async function handle(gateway: Gateway, secret: string, req: IncomingMessage, res: ServerResponse): Promise<void> {
   if (req.method === "GET" && req.url === "/health") return json(res, 200, { status: "UP" });
   if (!sameSecret(req.headers.authorization ?? "", `Bearer ${secret}`)) throw new GatewayError(401, "UNAUTHORIZED");
@@ -41,11 +52,11 @@ async function handle(gateway: Gateway, secret: string, req: IncomingMessage, re
       return json(res, 200, gateway.status(id));
     }
   } else if (rest === "/messages" && req.method === "POST") {
-    const { to, text } = await body(req);
+    const { to, text, document } = await body(req);
     if (typeof to !== "string" || !/^[0-9]{8,15}$/.test(to) || typeof text !== "string" || !text.trim() || text.length > 4096) {
       throw new GatewayError(400, "BAD_MESSAGE");
     }
-    return json(res, 202, await gateway.send(id, to, text));
+    return json(res, 202, await gateway.send(id, to, text, document === undefined ? undefined : attachment(document)));
   } else if (mediaId && req.method === "GET") {
     const media = await gateway.media(id, mediaId, Number(url.searchParams.get("maxBytes")) || 0);
     res.writeHead(200, { "content-type": media.contentType });

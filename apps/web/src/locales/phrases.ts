@@ -257,6 +257,12 @@ Backups|காப்பு நகல்கள்|बैकअप
 Help & Support|உதவி|मदद और सहायता
 Data Retention|தரவு வைத்திருத்தல்|डेटा रखने की अवधि
 Billing & Invoices|கட்டணங்கள் மற்றும் பில்கள்|बिलिंग और इनवॉइस
+Pay online|ஆன்லைனில் செலுத்துக|ऑनलाइन भुगतान करें
+Open payment page|பணம் செலுத்தும் பக்கத்தைத் திற|भुगतान पेज खोलें
+Check payment|கட்டணத்தைச் சரிபார்|भुगतान जाँचें
+Online payment is in test mode: no real money moves.|ஆன்லைன் கட்டணம் சோதனை முறையில் உள்ளது: உண்மையான பணம் நகராது.|ऑनलाइन भुगतान टेस्ट मोड में है: असली पैसा नहीं जाता।
+You paid more than was due. MENO will refund the difference.|செலுத்த வேண்டியதை விட அதிகமாகச் செலுத்தியுள்ளீர்கள். MENO வித்தியாசத்தைத் திருப்பித் தரும்.|आपने देय राशि से अधिक भुगतान किया है। MENO अंतर लौटाएगा।
+Couldn't reach the payment provider.|கட்டண சேவை வழங்குநரைத் தொடர்பு கொள்ள முடியவில்லை.|भुगतान सेवा से संपर्क नहीं हो सका।
 Integrations|இணைப்புகள்|इंटीग्रेशन
 SMS Integration|SMS இணைப்பு|SMS इंटीग्रेशन
 Subscriptions|சந்தாக்கள்|सदस्यता योजना
@@ -584,6 +590,8 @@ Keep the bill|பில்லை வைத்திரு|बिल रखें
 Clear bill|பில்லை அழி|बिल साफ़ करें
 New bill (Enter)|புதிய பில் (Enter)|नया बिल (Enter)
 Bill saved|பில் சேமிக்கப்பட்டது|बिल सहेजा गया
+Sending the bill on WhatsApp…|பில் WhatsApp-இல் அனுப்பப்படுகிறது…|बिल WhatsApp पर भेजा जा रहा है…
+Bill sent on WhatsApp.|பில் WhatsApp-இல் அனுப்பப்பட்டது.|बिल WhatsApp पर भेज दिया गया।
 Save bill (F10)|பில்லைச் சேமி (F10)|बिल सहेजें (F10)
 Confirm and save the bill|உறுதிசெய்து பில்லைச் சேமி|पुष्टि करके बिल सहेजें
 Continue billing|பில்லிங்கைத் தொடரவும்|बिलिंग जारी रखें

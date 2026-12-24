@@ -28,8 +28,8 @@ test("the server refuses callers without the secret and bad messages", async () 
     start: async () => status,
     status: () => status,
     logout: async () => undefined,
-    send: async (_id, to) => {
-      sent.push(to);
+    send: async (_id, to, _text, document) => {
+      sent.push(document ? `${to} ${document.fileName}` : to);
       return { messageId: "m1" };
     },
     media: async () => ({ contentType: "image/png", bytes: Buffer.from("x") }),
@@ -43,7 +43,11 @@ test("the server refuses callers without the secret and bad messages", async () 
     const post = (body: unknown) => fetch(`${url}/messages`, { method: "POST", headers: auth, body: JSON.stringify(body) });
     assert.equal((await post({ to: "abc", text: "hi" })).status, 400);
     assert.equal((await post({ to: "919876543210", text: "hi" })).status, 202);
-    assert.deepEqual(sent, ["919876543210"]);
+    const pdf = { fileName: "Bill-INV-1.pdf", data: Buffer.from("%PDF-1.6 test").toString("base64") };
+    assert.equal((await post({ to: "919876543210", text: "hi", document: pdf })).status, 202);
+    assert.equal((await post({ to: "919876543210", text: "hi", document: { ...pdf, data: "aGVsbG8=" } })).status, 400);
+    assert.equal((await post({ to: "919876543210", text: "hi", document: { ...pdf, fileName: "../x.exe" } })).status, 400);
+    assert.deepEqual(sent, ["919876543210", "919876543210 Bill-INV-1.pdf"]);
   } finally {
     server.close();
   }

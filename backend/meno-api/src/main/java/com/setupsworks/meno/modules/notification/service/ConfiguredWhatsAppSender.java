@@ -101,7 +101,8 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
             var connection = cloud == null || tenant == null ? java.util.Optional.<WhatsAppCloudService.Connection>empty()
                     : cloud.connection(tenant).filter(WhatsAppCloudService.Connection::enabled);
             if (connection.isPresent()) {
-                cloud.send(tenant, connection.get(), message.to(), message.template(), message.parameters());
+                cloud.send(tenant, connection.get(), message.to(), message.template(), message.parameters(),
+                        message.document());
             } else {
                 log.info("[local WhatsApp] to {} ({}): {}", masked(message.to()), message.template(), message.logText());
             }
@@ -129,7 +130,7 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
         }
         try {
             linked.send(tenant, device, international(message.to()), message.template(),
-                    WhatsAppLinkedDeviceService.render(body, message.parameters(), message.logText()));
+                    WhatsAppLinkedDeviceService.render(body, message.parameters(), message.logText()), message.document());
             usage.record(message, free, true, null);
         } catch (RuntimeException e) {
             usage.record(message, free, false, "The linked phone could not send it.");

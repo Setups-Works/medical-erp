@@ -48,6 +48,10 @@ export function useAskDiscountApproval() {
 }
 
 /** One Idempotency-Key per bill: a retry after a lost connection returns the same bill instead of a second one. */
+/** NTF-03: the saved bill goes to its customer on WhatsApp. The API checks consent, the number and the connection. */
+export const useShareBill = () =>
+  useMutation({ mutationFn: (invoiceId: string) => api.post("/api/v1/crm/invoice-shares", { body: { invoiceId } }) });
+
 export function usePostBill() {
   const qc = useQueryClient();
   return useMutation({

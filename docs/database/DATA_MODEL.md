@@ -422,6 +422,8 @@ All effective-dated values are read for the **document date** and snapshotted on
 
 - **Built (V202612191310, Add supplier page, the rest of PTY-20..23):** `party_bank_account` is no longer one per supplier: `is_primary` (one per supplier, partial unique index; payments use it) and `upi_id` (CHECK shape) are added and `uq_party_bank_account_party` is dropped; `party_bank_change` gains `kind` (REPLACE | ADD) and `upi_id`. `party_reminder_rule` gains `via_email`, `via_whatsapp`, `whatsapp_opt_in` (CHECK: WhatsApp only with consent), `overdue_every_days` (1 to 90) and the channel CHECK now allows email and WhatsApp; `party_reminder_sent.days_before` may be negative (-7: the reminder for 7 days late). `party.udyam_file_id` points at the certificate in `stored_file`. Settings `party.bank_max_accounts` (5), `party.reminder_overdue_max_sends` (4).
 
+- **V202612304900 (WhatsApp consent on its own):** a `party_reminder_rule` row with empty `days_before` records only `whatsapp_opt_in`; it needs no channel, is not a reminder rule and survives removing the reminders.
+
 
 ## gst_credit_utilisation (reporting)
 
@@ -460,6 +462,10 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 
 ### License console (LIC-02, LIC-08, V202612240900)
 - `license` gains `idempotency_key` (unique) and checks on buyer GSTIN, email and phone. `license_event` (insert-only; type, summary, reason, staff, time; platform only). Permissions `platform.license.view|manage`; privileged actions `LICENSE_CHANGE`, `LICENSE_REVOKE`, `LICENSE_TRANSFER`.
+
+### Online payment of MENO invoices (ADM-10, V202612305100)
+- `platform_payment_link` (invoice, tenant, provider link id, url, amount, status CREATED / PAID / CANCELLED / EXPIRED; one CREATED row per invoice). Written by the system scope; a business reads its own (RLS `tenant_read`).
+- `platform_invoice_payment.source` MANUAL / GATEWAY; `created_by` is empty only for GATEWAY.
 
 ### License invoices (LIC-11, V202612241000)
 - `platform_billing_profile` (effective-dated MENO details, SAC, rate, prefixes), `platform_invoice_series` (fy, kind), `platform_invoice` (insert-only invoice / credit note with supplier and buyer snapshot; tenant may read its own). Permission `platform.billing.manage`.

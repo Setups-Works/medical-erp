@@ -22,6 +22,10 @@ Scope: the 312 workspace pages (`apps/web/src/app/(app)`), each opened in Chromi
 
 The POS counter keeps its own map ([POS_KEYBOARD.md](../design/POS_KEYBOARD.md)).
 
+## Manual test
+
+Tick [KEYBOARD_TEST_SHEET.xlsx](KEYBOARD_TEST_SHEET.xlsx) on a Windows PC and a Mac. The full automated browser suite was not run to the end for this change.
+
 ## Still open
 
 - Varthagam ERP publishes no shortcut list; none of its keys are assumed. A list or screenshots from a user would settle it.

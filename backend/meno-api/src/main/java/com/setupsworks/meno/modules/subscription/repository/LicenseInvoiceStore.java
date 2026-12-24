@@ -141,15 +141,17 @@ public class LicenseInvoiceStore {
                 new MapSqlParameterSource("id", id), UUID.class);
     }
 
+    /** {@code by} is null for a payment the gateway confirmed. */
     public void insertPayment(Payment p, UUID tenantId, UUID key, UUID by, Instant now) {
         jdbc.update("""
                 insert into platform_invoice_payment (id, invoice_id, tenant_id, paid_on, amount, reference,
-                    idempotency_key, created_by, created_at)
-                values (:id, :invoice, :tenant, :on, :amount, :reference, :key, :by, :at)""",
+                    idempotency_key, created_by, created_at, source)
+                values (:id, :invoice, :tenant, :on, :amount, :reference, :key, :by, :at, :source)""",
                 new MapSqlParameterSource("id", p.id()).addValue("invoice", p.invoiceId())
                         .addValue("tenant", tenantId, Types.OTHER).addValue("on", Date.valueOf(p.paidOn()))
                         .addValue("amount", p.amount()).addValue("reference", p.reference()).addValue("key", key)
-                        .addValue("by", by).addValue("at", Timestamp.from(now)));
+                        .addValue("by", by, Types.OTHER).addValue("at", Timestamp.from(now))
+                        .addValue("source", by == null ? "GATEWAY" : "MANUAL"));
     }
 
     private static Payment payment(ResultSet rs, int n) throws SQLException {

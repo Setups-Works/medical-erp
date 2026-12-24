@@ -67,6 +67,7 @@ class PartyBankTaxReminderIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Kolkata"));
     private static final String REMINDERS = "/api/v1/parties/{id}/reminders";
+    private static final String CONSENT = "/api/v1/parties/{id}/whatsapp-consent";
     private static final String NUMBER = "123456789012";
 
     @BeforeEach
@@ -363,6 +364,24 @@ class PartyBankTaxReminderIntegrationTest {
 
     private static String q(String s) {
         return s == null ? "null" : "\"" + s + "\"";
+    }
+
+    @Test
+    void whatsappConsentIsRecordedWithoutRemindersAndIsPerBusiness() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "waconsent", "items-terms");
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "waconsent2", "items-terms");
+        UUID customer = party(owner, "CUSTOMER", "Delta Stores", null);
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update party set phone = '9876543210' where id = ?", customer));
+        String url = CONSENT.replace("{id}", customer.toString());
+
+        call(put(url), stranger.bearer(), "{\"agreed\":true}", null).andExpect(status().isNotFound());
+        call(put(url), owner.bearer(), "{}", null).andExpect(status().isBadRequest());
+        call(put(url), owner.bearer(), "{\"agreed\":true}", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.whatsappOptIn").value(true)).andExpect(jsonPath("$.configured").value(false))
+                .andExpect(jsonPath("$.featureOn").value(false));
+        call(put(url), owner.bearer(), "{\"agreed\":false}", null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.whatsappOptIn").value(false));
     }
 
     private UUID party(SignedUp who, String type, String name, String gstin) {

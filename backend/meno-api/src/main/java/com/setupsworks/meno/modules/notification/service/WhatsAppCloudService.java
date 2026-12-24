@@ -3,6 +3,13 @@ package com.setupsworks.meno.modules.notification.service;
 import java.net.URI;
 import com.setupsworks.meno.modules.notification.api.WhatsAppMedia;
 import com.setupsworks.meno.modules.notification.api.WhatsAppMessageReceived;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.core.io.ByteArrayResource;
+import org.springframework.http.client.MultipartBodyBuilder;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.web.client.RestClientException;
 import com.setupsworks.meno.common.web.PublicUrlGuard;
@@ -54,6 +61,8 @@ import tools.jackson.databind.json.JsonMapper;
  */
 @Service
 public class WhatsAppCloudService {
+
+    private static final Logger log = LoggerFactory.getLogger(WhatsAppCloudService.class);
 
     public static final String MANAGE = "notification.whatsapp.manage";
 
@@ -230,22 +239,67 @@ public class WhatsAppCloudService {
                 secrets[2], rs.getBoolean("enabled"));
     }
 
-    void send(UUID tenantId, Connection c, String to, String template, List<String> parameters) {
+    void send(UUID tenantId, Connection c, String to, String template, List<String> parameters,
+            WhatsAppSender.Document document) {
         String digits = to.replaceAll("[^0-9]", "");
         String number = digits.length() == 10 ? countryCode + digits : digits;
-        var body = Map.of("messaging_product", "whatsapp", "to", number, "type", "template", "template",
-                Map.of("name", template, "language", Map.of("code", c.language()), "components",
-                        List.of(Map.of("type", "body", "parameters", parameters.stream()
-                                .map(p -> Map.of("type", "text", "text", p)).toList()))));
-        String answer = http.post().uri("/{id}/messages", c.phoneNumberId())
-                .header("Authorization", "Bearer " + c.token()).contentType(MediaType.APPLICATION_JSON).body(body)
-                .retrieve().body(String.class);
+        String mediaId = document == null ? null : upload(c, document);
+        String answer;
+        try {
+            answer = post(c, number, template, parameters, mediaId, document);
+        } catch (HttpClientErrorException.BadRequest e) {
+            if (mediaId == null) {
+                throw e;
+            }
+            // Refused, so nothing was sent: most likely the template has no document header. The words still go.
+            log.warn("WhatsApp refused the template {} with a document; sending it without", template);
+            answer = post(c, number, template, parameters, null, null);
+        }
         String messageId = json.readTree(answer).path("messages").path(0).path("id").asString("");
         if (!messageId.isEmpty()) {
             tx.executeWithoutResult(s -> jdbc.update("""
                     insert into whatsapp_delivery (tenant_id, provider_message_id, template, status, updated_at)
                     values (?, ?, ?, 'ACCEPTED', ?) on conflict do nothing""",
                     tenantId, messageId, template, Timestamp.from(clock.instant())));
+        }
+    }
+
+    private String post(Connection c, String number, String template, List<String> parameters, String mediaId,
+            WhatsAppSender.Document document) {
+        var components = new java.util.ArrayList<Map<String, Object>>();
+        if (mediaId != null) {
+            components.add(Map.of("type", "header", "parameters", List.of(Map.of("type", "document", "document",
+                    Map.of("id", mediaId, "filename", document.fileName())))));
+        }
+        components.add(Map.of("type", "body", "parameters", parameters.stream()
+                .map(p -> Map.of("type", "text", "text", p)).toList()));
+        var body = Map.of("messaging_product", "whatsapp", "to", number, "type", "template", "template",
+                Map.of("name", template, "language", Map.of("code", c.language()), "components", components));
+        return http.post().uri("/{id}/messages", c.phoneNumberId())
+                .header("Authorization", "Bearer " + c.token()).contentType(MediaType.APPLICATION_JSON).body(body)
+                .retrieve().body(String.class);
+    }
+
+    /** Puts the file in the business's own WhatsApp media store. Null when that fails: the message goes without it. */
+    private String upload(Connection c, WhatsAppSender.Document document) {
+        var form = new MultipartBodyBuilder();
+        form.part("messaging_product", "whatsapp");
+        form.part("type", MediaType.APPLICATION_PDF_VALUE);
+        form.part("file", new ByteArrayResource(document.content()) {
+            @Override
+            public String getFilename() {
+                return document.fileName();
+            }
+        }, MediaType.APPLICATION_PDF);
+        try {
+            String answer = http.post().uri("/{id}/media", c.phoneNumberId())
+                    .header("Authorization", "Bearer " + c.token()).contentType(MediaType.MULTIPART_FORM_DATA)
+                    .body(form.build()).retrieve().body(String.class);
+            String id = json.readTree(answer).path("id").asString("");
+            return id.isEmpty() ? null : id;
+        } catch (RestClientException e) {
+            log.warn("WhatsApp did not take the document; sending the text only");
+            return null;
         }
     }
 

@@ -464,6 +464,7 @@ const printerHandlers = [
 // "error" (every read fails with a 500) / "noaccess" (the person has no practice permission). The invited staff member is a billing operator: view only.
 // There is no second company here: the "practice company" shows the same mock data, only `inside` and the screens' practice bar differ.
 let insidePractice = false;
+let mockPayUrl: string | undefined;
 const canPractice = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`tenancy.practice.${p}`);
 const practiceVisible = (u: MockUser) => canPractice(u, "view") || canPractice(u, "manage");
 function practiceView(t: MockTenant) {
@@ -3666,6 +3667,14 @@ const customerHandlers = [
     if (!b.viaInApp && !b.viaSms && !b.viaEmail && !b.viaWhatsapp) return problem(422, "PARTY_REMINDER_CHANNEL_REQUIRED", "Choose at least one way to remind.");
     mockReminders[key] = { ...b, daysBefore: [...b.daysBefore].sort((x, y) => x - y), version: m ? m.version + 1 : 0 };
     return HttpResponse.json(reminderView(String(params.id), mockReminders[key]), { headers: { ETag: `"${mockReminders[key]!.version}"` } });
+  })),
+  http.put(`${API}/parties/:id/whatsapp-consent`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).some((p) => p === "party.reminder.manage" || p === "party.customer.create")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    const { agreed } = (await request.json()) as { agreed: boolean };
+    const m = mockReminders[key];
+    mockReminders[key] = m ? { ...m, whatsappOptIn: agreed, viaWhatsapp: m.viaWhatsapp && agreed, version: m.version + 1 } : { daysBefore: [], viaInApp: false, viaSms: false, viaEmail: false, viaWhatsapp: false, whatsappOptIn: agreed, version: 0 };
+    return HttpResponse.json(reminderView(String(params.id), mockReminders[key]));
   })),
   http.delete(`${API}/parties/:id/reminders`, withAuth(({ tenant, user, params }) => {
     if (!permissionsOf(user).includes("party.reminder.manage")) return denied();
@@ -17428,10 +17437,18 @@ export const builtHandlers = [
           due: "680.00",
           status: "DUE",
           payments: [{ id: "pay-1", invoiceId: "inv-1", paidOn: "2026-12-05", amount: "500.00", reference: "UPI-1" }],
+          payUrl: mockPayUrl,
         },
       ],
+      onlinePayment: true,
+      testMode: true,
     }),
   ),
+  http.post(`${API}/subscription/invoices/:id/payment-link`, () => {
+    mockPayUrl = "https://rzp.io/rzp/mock";
+    return HttpResponse.json({ url: mockPayUrl });
+  }),
+  http.post(`${API}/subscription/invoices/:id/payment-check`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/compliance/retention`, () =>
     HttpResponse.json({
       policies: [{ code: "GST_RECORDS", label: "GST records", legalBasis: "CGST Act s.36", minimumYears: 6, keepYears: 6, legalHold: false }],

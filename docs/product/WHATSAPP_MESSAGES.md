@@ -7,6 +7,20 @@ Every place MENO sends WhatsApp, the values it fills in, and the ready-made word
 2. That is all for a **linked phone**: every message below has ready-made wording that is used until the business writes its own. Screens that ask for a message already have the ready-made one selected and show what the customer will read.
 3. For the **Cloud API**, Meta must approve each message first: add it from the library (**Add**, or **Add all**; it starts as **Draft**), register the same words and name with Meta, then mark it Approved.
 
+## Customer consent
+Messages go only to a customer who agreed. Record it on **Add customer**, the counter's new or edit customer dialogs, **Edit customer**, the **WhatsApp messages** card on the customer's page, or beside **Send on WhatsApp** on a bill. Anyone who can add customers or manage reminders may record it; every change is audited. Payment reminders do not need to be on.
+
+## Attached PDF
+| Message | Attached |
+|---|---|
+| Bill shared, bill with a feedback link | the bill (A4, the fields of the print design; no QR codes) |
+| Payment reminder | the bill that is due, when it is a posted sales bill |
+| Account statement | the statement |
+
+- A **linked phone** sends the PDF with the words as its caption. It needs the gateway of this release; an older one sends the words alone.
+- **Cloud API:** register `bill_ready`, `bill_feedback`, `payment_reminder` and `account_statement` with a **Document** header, or WhatsApp refuses the file and MENO sends the words alone.
+- The bill lists the medicines bought, so it goes only to the customer it belongs to, with their WhatsApp consent. Letters outside English print as "?" in the PDF.
+
 ## The messages
 | Message | Template name | Values in order | Name used | Set up on | Who gets it |
 |---|---|---|---|---|---|
@@ -26,21 +40,25 @@ Every place MENO sends WhatsApp, the values it fills in, and the ready-made word
 - "Automatic" names are server defaults; a server that overrides them (`MENO_*_WHATSAPP_TEMPLATE`) needs a template with that name instead.
 - **Daily summary:** the library wording is `{{message}}`, the whole summary, and works on a linked phone only. For the Cloud API, create a template with `{{1}}` for the date and one more placeholder for each section chosen.
 - Messages to customers go only to those who agreed to WhatsApp.
+- A bill saved at the counter for a named customer is sent at once, and the Bill saved window says whether it went. Walk-in bills and bills kept offline are not sent.
 - Purchase orders, goods receipts and supplier bills are **not** sent over WhatsApp today. On the purchase side only "requested medicine is in stock" is.
 - MENO's own set-up reminders to business owners (Platform → Onboarding) are the platform's templates, not the business's.
 
 ## Ready-made wording
 
-`{{shop}}` is the business's display name, filled in when the library is read or copied. Source: `whatsapp_library_template` (`V202612304700`). The daily summary is the whole summary (`{{message}}`).
+`{{shop}}` is the business's display name, filled in when the library is read or copied. Source: `whatsapp_library_template` (`V202612305000`). The daily summary is the whole summary (`{{message}}`).
 
 ### Bill shared with a customer
 
 ```text
 Hello {{1}},
 
-Thank you for shopping with {{shop}}. Your bill {{2}} for Rs {{3}} is ready.
+Thank you for shopping with {{shop}}.
 
-We wish you good health.
+Bill no: {{2}}
+Amount: Rs {{3}}
+
+Please find your bill attached. We wish you good health.
 ```
 
 ### Bill with a feedback link
@@ -48,11 +66,13 @@ We wish you good health.
 ```text
 Hello {{1}},
 
-Thank you for shopping with {{shop}}. Your bill {{2}} for Rs {{3}} is ready.
+Thank you for shopping with {{shop}}.
 
-Please tell us how we did: {{4}}
+Bill no: {{2}}
+Amount: Rs {{3}}
 
-Thank you.
+Please find your bill attached.
+Tell us how we did: {{4}}
 ```
 
 ### Requested medicine is in stock
@@ -80,7 +100,10 @@ Please ignore this if you have already paid. Thank you.
 ```text
 Hello {{1}},
 
-Your account statement from {{shop}} for {{2}} shows a closing balance of {{3}}.
+Please find attached your account statement from {{shop}}.
+
+Period: {{2}}
+Closing balance: {{3}}
 
 Please contact us if anything looks different. Thank you.
 ```
