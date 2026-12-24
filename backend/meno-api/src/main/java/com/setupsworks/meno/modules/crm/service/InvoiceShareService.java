@@ -21,6 +21,7 @@ import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import com.setupsworks.meno.modules.notification.api.ReadyTemplates;
 import com.setupsworks.meno.modules.notification.api.TenantSms;
 import com.setupsworks.meno.modules.party.api.PartyContact;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -38,6 +39,8 @@ public class InvoiceShareService {
     public static final String SEND = "sales.invoice.print";
     static final String SMS_PURPOSE = "INVOICE";
     private static final int SMS_NAME_MAX = 30;
+    /** The library wording used until the business chooses its own. */
+    private static final String READY_MADE = "bill_ready";
 
     @Schema(name = "InvoiceShareRequest")
     public record Share(@NotNull UUID invoiceId) {
@@ -63,12 +66,14 @@ public class InvoiceShareService {
 
     private final FeedbackService feedback;
     private final TenantSms sms;
+    private final ReadyTemplates readyTemplates;
     private final PartyContact contacts;
     private final TransactionTemplate tx;
 
     InvoiceShareService(JdbcTemplate jdbc, CrmMessenger messenger, MessageSettingService settings,
             PermissionChecker permissions, AuditRecorder audit, Clock clock, FeedbackService feedback, TenantSms sms,
-            PartyContact contacts, PlatformTransactionManager transactions) {
+            PartyContact contacts, PlatformTransactionManager transactions, ReadyTemplates readyTemplates) {
+        this.readyTemplates = readyTemplates;
         this.sms = sms;
         this.contacts = contacts;
         this.tx = new TransactionTemplate(transactions);
@@ -118,8 +123,11 @@ public class InvoiceShareService {
             return new Result(false, "Only a posted bill with a named customer can be sent.");
         }
         String template = template(tenantId);
+        if (template == null && readyTemplates.ready(READY_MADE)) {
+            template = READY_MADE;
+        }
         if (template == null) {
-            return new Result(false, "Choose the bill template under WhatsApp settings first.");
+            return new Result(false, "Choose the bill message under WhatsApp settings first.");
         }
         if (!messenger.enabled()) {
             return new Result(false, "WhatsApp is not connected.");

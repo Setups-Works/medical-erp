@@ -12,6 +12,7 @@ import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
 import { BillTemplateCard } from "./BillTemplateCard";
+import { TemplatePicker } from "./TemplatePicker";
 import { WhatsAppProviderSection } from "./WhatsAppProviderSection";
 
 const EVERYONE = "all";
@@ -66,7 +67,7 @@ function CampaignForm({ connected }: { connected: boolean }) {
   const [campaignId, setCampaignId] = useState(() => crypto.randomUUID());
   const canPick = usePermissions().has("crm.segment.view");
   const segments = useQuery({ queryKey: keys.segments, queryFn: () => api.get("/api/v1/crm/segments"), enabled: canPick });
-  const form = useForm<CampaignValues>({ resolver: zodResolver(campaignForm), defaultValues: { name: "", template: "", segmentId: EVERYONE } });
+  const form = useForm<CampaignValues>({ resolver: zodResolver(campaignForm), defaultValues: { name: "", template: "shop_offer", segmentId: EVERYONE } });
   const send = useMutation({
     mutationFn: (v: CampaignValues) => api.post("/api/v1/crm/campaigns", { body: { id: campaignId, name: v.name, template: v.template, segmentId: v.segmentId === EVERYONE ? undefined : v.segmentId } }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.campaigns }),
@@ -85,13 +86,12 @@ function CampaignForm({ connected }: { connected: boolean }) {
   return (
     <Card className="p-4">
       <form noValidate onSubmit={submit} className="grid gap-3 sm:grid-cols-3" data-testid="campaign-form">
+        <h2 className="text-[14px] font-medium text-ink sm:col-span-3">Send an offer</h2>
         {error && <Callout tone="critical">{error}</Callout>}
         <Field label="Campaign name" error={errors.name?.message}>
           <Input maxLength={100} {...form.register("name")} />
         </Field>
-        <Field label="Approved template name" error={errors.template?.message}>
-          <Input maxLength={80} {...form.register("template")} />
-        </Field>
+        <Controller control={form.control} name="template" render={({ field }) => <TemplatePicker label="Message" readyMade="shop_offer" value={field.value} onChange={field.onChange} error={errors.template?.message} />} />
         <Field label="Who gets it" error={errors.segmentId?.message}>
           <Controller control={form.control} name="segmentId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={[{ value: EVERYONE, label: "Every customer who agreed" }, ...(segments.data?.items ?? []).map((s) => ({ value: s.id ?? "", label: s.name ?? "" }))]} />} />
         </Field>

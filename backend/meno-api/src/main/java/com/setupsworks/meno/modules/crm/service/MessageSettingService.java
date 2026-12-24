@@ -13,6 +13,7 @@ import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
 import com.setupsworks.meno.modules.audit.api.AuditEvent;
 import com.setupsworks.meno.modules.audit.api.AuditRecorder;
+import com.setupsworks.meno.modules.notification.api.ReadyTemplates;
 import com.setupsworks.meno.security.TenantContext;
 
 /** The business's message settings, one row. Callers check their own permission first. */
@@ -26,8 +27,10 @@ class MessageSettingService {
     private final JdbcTemplate jdbc;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final ReadyTemplates templates;
 
-    MessageSettingService(JdbcTemplate jdbc, AuditRecorder audit, Clock clock) {
+    MessageSettingService(JdbcTemplate jdbc, AuditRecorder audit, Clock clock, ReadyTemplates templates) {
+        this.templates = templates;
         this.jdbc = jdbc;
         this.audit = audit;
         this.clock = clock;
@@ -43,9 +46,7 @@ class MessageSettingService {
 
     /** A template must be one the business has marked approved. */
     void requireApproved(UUID tenantId, String template, String field) {
-        if (template != null && jdbc.queryForObject("""
-                select count(*) from whatsapp_template where tenant_id = ? and name = ? and status = 'APPROVED'""",
-                Long.class, tenantId, template) == 0) {
+        if (template != null && !templates.ready(template)) {
             throw new MenoException(HttpStatus.BAD_REQUEST, "CRM_TEMPLATE_NOT_APPROVED",
                     "Use a template that is marked approved.").setProperty("field", field);
         }

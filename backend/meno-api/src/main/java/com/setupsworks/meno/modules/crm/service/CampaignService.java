@@ -49,12 +49,14 @@ public class CampaignService {
     private final JdbcTemplate jdbc;
     private final CrmMessenger messenger;
     private final SegmentService segments;
+    private final MessageSettingService settings;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
     CampaignService(JdbcTemplate jdbc, CrmMessenger messenger, SegmentService segments, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock) {
+            AuditRecorder audit, Clock clock, MessageSettingService settings) {
+        this.settings = settings;
         this.jdbc = jdbc;
         this.messenger = messenger;
         this.segments = segments;
@@ -93,12 +95,7 @@ public class CampaignService {
         if (!messenger.enabled()) {
             throw new MenoException(HttpStatus.CONFLICT, "CRM_WHATSAPP_NOT_CONNECTED", "WhatsApp is not connected.");
         }
-        if (jdbc.queryForObject("""
-                select count(*) from whatsapp_template where tenant_id = ? and name = ? and status = 'APPROVED'""",
-                Long.class, tenantId, in.template()) == 0) {
-            throw new MenoException(HttpStatus.BAD_REQUEST, "CRM_TEMPLATE_NOT_APPROVED",
-                    "Use a template that is marked approved.").setProperty("field", "template");
-        }
+        settings.requireApproved(tenantId, in.template(), "template");
         List<UUID> audience = in.segmentId() == null
                 ? jdbc.queryForList("""
                         select p.id from party p join party_reminder_rule w on w.party_id = p.id and w.tenant_id = p.tenant_id
