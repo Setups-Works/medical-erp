@@ -47,7 +47,7 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
             refresh(e.targetType === "board" ? `/api/boards/${e.targetId}/comments` : `/api/tasks/${e.targetId}/comments`, "/api/activity");
             break;
           case "product.changed":
-            refresh("/api/product-map", "/api/activity");
+            refresh("/api/product-map", "/api/gaps", "/api/activity");
             break;
           case "board.changed":
             refresh("/api/boards", "/api/activity");

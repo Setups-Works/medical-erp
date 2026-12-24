@@ -32,6 +32,8 @@ import mongoose from "mongoose";
 import { findMentions, logActivity, notify } from "../src/lib/actions";
 import { Board, Comment, PageCheck, Task, User } from "../src/lib/models";
 import { completeIfBuilt, syncFeatures } from "../src/lib/feature-sync";
+import { changeGap, gapStates } from "../src/lib/gap-state";
+import { GAPS } from "../src/lib/not-built";
 import { PageTakenError, ensurePageTasks, findPages, pageKey, pageTasks } from "../src/lib/page-tasks";
 import { PHASE_KEYS, buildPhase, featureIndex, phaseNow, printFeature, printNext, printPhase } from "./board-commands";
 
@@ -423,10 +425,33 @@ async function completePage(query: string, me: UserLean) {
   printMoved(await syncFeatures(String(me._id), p.featureIds));
 }
 
+/** What is still open on Hub → Not built yet. */
+async function printGaps() {
+  const states = new Map((await gapStates()).map((s) => [s.gapId, s]));
+  const left = GAPS.filter((g) => states.get(g.id)?.state !== "done");
+  console.log(`${left.length} of ${GAPS.length} gaps left:`);
+  for (const g of left) {
+    const s = states.get(g.id);
+    console.log(`  ${g.id.padEnd(22)} ${g.area}: ${g.title}${s ? ` (in progress: ${s.by})` : ""}`);
+  }
+}
+
+/** A merged PR's "Gaps:" line (CI), or by hand. An unknown id is reported and skipped, the others are still marked. */
+async function gapsDone(ids: string[], pr: string, me: UserLean) {
+  for (const id of ids) {
+    if (!GAPS.some((g) => g.id === id)) {
+      console.warn(`Skipped "${id}": no such gap.`);
+      continue;
+    }
+    await changeGap(id, "done", { id: String(me._id), name: me.name, admin: true }, pr);
+    console.log(`Gap ${id} → Done.`);
+  }
+}
+
 async function main() {
   const [cmd, num, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "help") {
-    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]\n       npm run agent-task -- merged <task#> --pr <url>   (CI, on merge)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- sync-features');
+    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]\n       npm run agent-task -- merged <task#> --pr <url>   (CI, on merge)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- sync-features\n       npm run agent-task -- gaps · gap-done <id…> [--pr <url>]   (Hub → Not built yet)');
     return;
   }
   if (cmd === "done") stop("Agents never move tasks to Done. Use `review`; Nitheesh moves it to Done after checking.");
@@ -443,6 +468,14 @@ async function main() {
   if (cmd === "feature") {
     if (!/^[A-Za-z]{2,4}-\d+$/.test(num ?? "")) stop('Give a feature ID, e.g. "CAT-02".');
     return printFeature(num);
+  }
+  if (cmd === "gaps") return printGaps();
+  if (cmd === "gap-done") {
+    const i = rest.indexOf("--pr");
+    const pr = i >= 0 ? (rest[i + 1] ?? "") : "";
+    const ids = [num, ...rest.slice(0, i >= 0 ? i : rest.length)].filter((x): x is string => !!x && x !== "--pr");
+    if (!ids.length) stop("Usage: gap-done <id…> [--pr <url>]");
+    return gapsDone(ids, pr, await actor());
   }
   if (cmd === "merged") {
     const i = rest.indexOf("--pr");

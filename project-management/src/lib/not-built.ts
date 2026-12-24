@@ -1,7 +1,7 @@
 /**
  * Hub → Not built yet. The gaps below were checked by hand against the code on develop (audit of 24-12-2026,
- * docs/planning/AUDIT_2026-12-24.md). The on-screen notices are scanned by scripts/scan-not-built.mjs. Delete a gap
- * here in the PR that builds it.
+ * docs/planning/AUDIT_2026-12-24.md). The on-screen notices are scanned by scripts/scan-not-built.mjs. A gap is not
+ * deleted when it is built: merging a PR with a "Gaps: <id>" line moves it to Done on the page (lib/gap-state.ts).
  */
 
 export type GapKind = "build" | "connect" | "stale" | "external";
@@ -29,10 +29,9 @@ export const KINDS: { key: GapKind; label: string; help: string }[] = [
 const g = (kind: GapKind, id: string, area: string, title: string, routes: string[], evidence: string, todo: string): Gap => ({ id, kind, area, title, routes, evidence, todo });
 
 export const GAPS: Gap[] = [
-  g("build", "invoice-cancel", "Sales", "Cancel a posted sales invoice", ["/sales/invoices", "/sales/invoices/detail"], "SalesInvoiceService returns CANCEL as unavailable and there is no cancel endpoint. Credit notes now exist through sales returns.", "Cancel by reversal (never edit or delete the posted invoice): credit note, stock movement back, accounting reversal, permission, reason, audit. Enable the button on the list and details pages."),
   g("build", "creditnote-print", "Sales", "Print a sales credit note", ["/sales/credit-notes"], "SalesCreditNoteService PRINT action is unavailable; no print endpoint.", "Printable credit note through the existing print designs, with a print log and a Print button."),
   g("build", "return-exchange", "Sales", "Exchange on a sales return", ["/sales/returns", "/sales/returns/new"], "SalesReturnService EXCHANGE is unavailable.", "Return lines and new sale lines in one flow, settling only the difference. Returned stock and new stock move in one transaction."),
-  g("build", "po-send", "Purchase", "Send a purchase order by email or WhatsApp", ["/purchase/orders", "/purchase/orders/new"], "No purchase-order message in the notification module.", "Send an issued order through the existing email and WhatsApp senders, with a send log and a clear error when no channel is connected."),
+  g("build", "po-send", "Purchase", "Send a purchase order by email", ["/purchase/orders", "/purchase/orders/new"], "WhatsApp is wired (the shop's own WhatsApp, from an issued order). There is no email and no send log.", "Send an issued order through the existing email sender, with a send log and a clear error when no channel is connected."),
   g("build", "so-edit", "Wholesale", "Edit a draft sales order", ["/sales/orders", "/sales/orders/new"], "/api/v1/sales-orders/{id} has no PUT.", "PUT for draft orders only, re-pricing on the server, If-Match, audit; edit screen."),
   g("build", "grn-edit", "Purchase", "Edit a saved goods received note", ["/purchase/grn"], "Goods receipts have create and cancel only.", "Decide from the stock-ledger rules what may change before posting. Never edit posted stock; correct by cancel and re-create."),
   g("build", "challan-invoice", "Wholesale", "Raise an invoice from a delivery challan", ["/sales/challans"], "Invoices are raised from a sales order only (/sales-orders/{id}/invoice).", "Invoice exactly the dispatched quantities of one or more challans, never billing a quantity twice."),
@@ -58,7 +57,6 @@ export const GAPS: Gap[] = [
   g("connect", "po-details-received", "Purchase", "Received quantity, status and linked bills on a purchase order", ["/purchase/orders/detail"], "Goods receipts and purchase invoices exist, but the order page shows neither.", "Return received and pending quantity per line, order status, linked receipts and invoices; show them."),
   g("connect", "expired-by-supplier", "Inventory", "Expired stock by supplier on the expiry screens", ["/inventory/expired", "/inventory/expiry"], "GET /api/v1/stock/expiry/suppliers exists and Reports use it; these screens still say not built.", "Add the supplier view to both screens and remove the notes."),
   g("connect", "expiry-actions", "Inventory", "Return, discount and transfer actions on expiring stock", ["/inventory/expiry"], "The API marks all three unavailable, although purchase returns, pricing and transfers exist.", "Enable each action and open its screen with the chosen batches."),
-  g("connect", "invoice-share", "Sales", "Share from the invoice list and details", ["/sales/invoices", "/sales/invoices/detail"], "Share works on the print page (ShareBillButton); the list and details still say unavailable.", "Use the same share action there; SMS stays off until a provider is connected."),
   g("connect", "held-resume", "Sales", "Resume a held bill from the held-bills list", ["/sales/pos"], "HeldBillService says the billing screen is not built.", "Enable RESUME and open the bill in the counter; remove the old reason."),
 
   g("stale", "stale-counter", "Sales", "Screens that say counter billing is not built", ["/compliance/alerts", "/compliance/registers", "/sales/pos", "/sales/invoices", "/masters/items/bundles"], "POS exists (/api/v1/pos/bills) with prescription check, safety check and bundles.", "Check what each screen claims against the counter, fix the wording, and build any piece that really is missing."),
@@ -76,14 +74,22 @@ export const GAPS: Gap[] = [
   g("external", "crash-halt", "Platform", "Stop a desktop rollout automatically on crashes", ["/platform/releases"], "Needs crash reports from the desktop app.", "Add crash reporting to the desktop app, then a halt threshold as configuration."),
 ];
 
-const RULES = `Rules:
+const COMMON = `Rules:
 - Read AGENTS.md and the AGENTS.md of every folder you touch, then search the code first: part of this may already exist. If it is already built, say so and only fix the wording.
 - Branch from develop (feature/… or bugfix/…). Never commit to main or develop. No AI attribution.
 - Database → backend (tenant_id, RLS, permission, audit, cross-tenant test, OpenAPI + api-client) → screen on the real API.
 - Money is exact, stock is ledger-only, posted documents are reversed and never edited. No hard-coded business values.
 - A missing legal or tax rule: research official sources, record it in docs/compliance/RESEARCHED_ANSWERS.md, build it as configuration (unsure = off).
-- Remove the "Not built yet" message and this entry in project-management/src/lib/not-built.ts, then update CURRENT_STATE.md.
+- Remove the "Not built yet" message from the screen, then update CURRENT_STATE.md.`;
+
+const RULES = `${COMMON}
 - Open one PR into develop. Do not tick or accept anything in the Hub.`;
+
+/** A gap prompt ends at the merge: the PR's "Gaps:" line is what moves the item to Done on the page. */
+const gapRules = (id: string) => `${COMMON}
+- Open one PR into develop with this line in its description, then merge it yourself (self-merge gate, AGENTS.md §8 step 7):
+  Gaps: ${id}
+  The merge moves this item to Done on Hub → Not built yet. Put the line in only when everything under "Done when" is built; otherwise leave it out and say what is left.`;
 
 export function gapPrompt(x: Gap): string {
   return `${x.kind === "stale" ? "Fix this outdated message in MENO" : "Build this missing feature in MENO, end to end"}: ${x.title} (${x.area}).
@@ -92,7 +98,7 @@ Screens: ${x.routes.join(", ")}
 Today: ${x.evidence}
 Done when: ${x.todo}
 
-${RULES}`;
+${gapRules(x.id)}`;
 }
 
 export function noticePrompt(route: string, items: { file: string; line: number; text: string }[]): string {
