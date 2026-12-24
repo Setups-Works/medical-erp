@@ -208,7 +208,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
               fieldError={errors.supplierId?.message}
             />
           )}
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Reason" error={errors.reason?.message} hint={mode && !reasonMissing ? `Fixed for ${mode.title.toLowerCase()}s.` : undefined} required>
               <Controller
                 control={form.control}

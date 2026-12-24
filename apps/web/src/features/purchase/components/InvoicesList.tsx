@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type { PurchaseInvoiceSummary } from "@meno/api-client";
-import { Badge, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { invoiceStatus } from "../utils";
 
@@ -19,7 +19,7 @@ export function InvoicesList({ rows, loading, filtered, showBranch }: Props) {
 
   const badge = (r: PurchaseInvoiceSummary) => {
     const s = invoiceStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
   const docNo = (r: PurchaseInvoiceSummary) => (
     <Link href={href(r)} onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2">

@@ -104,3 +104,55 @@
 @media (prefers-reduced-motion: reduce) {
   .meno-overlay, .meno-sheet { animation: none !important; }
 }
+
+/*
+ * The document screens (purchase, sales) after docs/design/mockups/dashboard-demo.html: list tables sit on a raised card
+ * with a tinted header, roomier cells and no mono for amounts. Scoped by the route group's `.ledger` wrapper and left
+ * unlayered so it wins over the shared table's utilities.
+ */
+.ledger [data-slot="table"],
+.ledger [data-slot="datalist"] {
+  border-radius: 12px;
+  background: var(--raised);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ledger [data-slot="table"] th {
+  height: auto;
+  padding: 11px 12px 9px;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-4);
+}
+.ledger [data-slot="table"] td {
+  height: auto;
+  padding-inline: 12px;
+  padding-block: 10px;
+}
+.ledger [data-slot="table"] :is(th, td):first-child {
+  padding-left: 18px;
+}
+.ledger [data-slot="table"] td:not(:first-child):not([class*="text-ink"]) {
+  color: var(--ink-2);
+}
+.ledger [data-slot="table"] td.font-mono {
+  font-family: var(--font-sans);
+}
+.ledger :has(> [data-testid="report-figures"]) > header {
+  order: -2;
+}
+.ledger [data-testid="report-figures"] {
+  order: -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--line);
+  box-shadow: 0 0 0 1px var(--line);
+}
+.ledger [data-testid="report-figures"] > div {
+  flex: 1 1 10rem;
+  border-radius: 0;
+  box-shadow: none;
+  padding: 18px 20px;
+}

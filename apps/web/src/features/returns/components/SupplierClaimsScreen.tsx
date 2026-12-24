@@ -14,6 +14,7 @@ import { CLAIM_NOT_BUILT, NEW_CLAIM_HREF, claimErrorMessage, claimStatus } from 
 import { ClaimActionDialog, type ClaimDialogState } from "./ClaimActionDialog";
 import { ClaimDrawer } from "./ClaimDrawer";
 import { ClaimsList } from "./ClaimsList";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const ALL = "ALL";
 const FALLBACK_STATUSES = ["OPEN", "SUBMITTED", "SETTLED", "REJECTED", "CANCELLED"];
@@ -28,6 +29,7 @@ const FALLBACK_STATUSES = ["OPEN", "SUBMITTED", "SETTLED", "REJECTED", "CANCELLE
 export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const router = useRouter();
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const canView = permissions.has("returns.claim.view");
   const canManage = permissions.has("returns.claim.manage");
   const [status, setStatus] = useState(ALL);
@@ -55,9 +57,9 @@ export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow,
     title: "Supplier return claims",
-    description: "All your return claims on suppliers, expiry and breakage, tracked until their credit note arrives.",
+    
     actions: canManage ? (
       <Button onClick={() => router.push(NEW_CLAIM_HREF)} data-testid="clm-new">
         New claim

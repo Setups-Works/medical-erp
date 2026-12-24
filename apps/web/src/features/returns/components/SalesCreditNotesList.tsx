@@ -1,7 +1,7 @@
 "use client";
 
 import type { SalesCreditNoteSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { customerLabel } from "../salesReturnUtils";
 import { SALES_CREDIT_NOTE_EMPTY, SALES_CREDIT_NOTE_EMPTY_FILTERED, settleText } from "../salesCreditNoteUtils";
@@ -31,7 +31,7 @@ export function SalesCreditNotesList({ rows, loading, filtered, showBranch, onOp
   );
   const badge = (r: SalesCreditNoteSummary) => {
     const s = returnStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
   const customer = (r: SalesCreditNoteSummary) => <span className={r.customerName ? "truncate text-ink" : "truncate text-ink-3"}>{customerLabel(r.customerName)}</span>;
   const plain = (v: string | null | undefined) => (v ? <span className="font-mono text-[13px]">{v}</span> : <span className="text-ink-4">None</span>);

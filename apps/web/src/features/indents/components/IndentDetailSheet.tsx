@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import type { IndentDetail, IndentLine } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, Field, Skeleton, Textarea, formatDate } from "@meno/ui";
+import { Button, Callout, ConfirmDialog, Field, Skeleton, Textarea, formatDate, StatusText } from "@meno/ui";
 import { indentReasonForm } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -60,7 +60,7 @@ export function IndentDetailSheet({ id, options }: { id: string; options: Indent
     <div className="flex flex-col gap-4" data-testid="indent-detail">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-mono text-[13px] text-ink">{d.docNo}</span>
-        <Badge tint={meta.tint}>{meta.label}</Badge>
+        <StatusText tint={meta.tint}>{meta.label}</StatusText>
         <span className="text-[13px] text-ink-3">{d.branchName}</span>
       </div>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px]">

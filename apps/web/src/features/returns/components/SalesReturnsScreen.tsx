@@ -3,10 +3,13 @@
 import { useEffect, useState } from "react";
 import { isApiError } from "@meno/api-client";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@meno/ui";
 import { salesReturnFilter } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useShortcut } from "@/hooks/useGoToShortcuts";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_RETURN_PAGE_SIZE, useSalesReturnOptions, useSalesReturns } from "../salesReturnQueries";
 import { NEW_SALES_RETURN_HREF, NOT_BUILT_YET, SALES_RETURN_PERMISSION, actionLabel, isDateRangeError, salesReturnErrorMessage } from "../salesReturnUtils";
@@ -28,6 +31,8 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  */
 export function SalesReturnsScreen() {
   const permissions = usePermissions();
+  const router = useRouter();
+  const area = useDocEyebrow("Sales");
   const canView = permissions.has(SALES_RETURN_PERMISSION);
   const [status, setStatus] = useState(ALL);
   const [reason, setReason] = useState(ALL);
@@ -44,21 +49,28 @@ export function SalesReturnsScreen() {
   const filter = { q, status: status === ALL ? undefined : status, reason: reason === ALL ? undefined : reason, from: from || undefined, to: to || undefined };
   const returns = useSalesReturns(filter, page, (canView || permissions.isPending) && datesOk);
   const options = useSalesReturnOptions(canView);
+  const nAll = useSalesReturns({}, 0, canView);
+  const nDraft = useSalesReturns({ status: "DRAFT" }, 0, canView);
+  const nPosted = useSalesReturns({ status: "POSTED" }, 0, canView);
+  const nCancelled = useSalesReturns({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (returns.isError && isApiError(returns.error) && returns.error.status === 403);
 
   useEffect(() => setPage(0), [q, status, reason, from, to]);
 
   const data = returns.data;
+  const canCreate = (data?.actions ?? []).some((a) => a.key === "NEW_RETURN" && a.available);
+  useShortcut("list.create-new-same", () => router.push(NEW_SALES_RETURN_HREF), canCreate);
   const header = {
-    eyebrow: "Sales",
+    eyebrow: area,
     title: "Sales returns",
-    description: "Goods customers brought back, and where each return stands.",
     actions: (
       <div className="flex flex-wrap items-center gap-2" data-testid="sr-header-actions">
         {(data?.actions ?? []).map((a) =>
           a.key === "NEW_RETURN" && a.available ? (
             <Link key={a.key} href={NEW_SALES_RETURN_HREF} className="inline-flex h-9 items-center justify-center rounded-ctl bg-accent px-4 text-[13.5px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10" data-testid="sr-action-btn-new_return">
               {actionLabel(a.key)}
+              <kbd aria-hidden className="ml-2 hidden rounded-xs font-mono text-[11px] font-normal opacity-70 sm:inline">C</kbd>
             </Link>
           ) : (
           <Button key={a.key} variant={a.key === "NEW_RETURN" ? "default" : "outline"} disabled={!a.available} title={a.available ? undefined : `${NOT_BUILT_YET}${a.reason ? `: ${a.reason}` : ""}`} data-testid={`sr-action-btn-${(a.key ?? "").toLowerCase()}`}>
@@ -98,7 +110,7 @@ export function SalesReturnsScreen() {
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search return number, customer or invoice" label="Search sales returns" data-testid="sr-search" />
-        <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+        <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
       </div>
       {searchError && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       <FilterBar canClear={Boolean(from || to || reason !== ALL)} onClear={() => { setFrom(""); setTo(""); setReason(ALL); }} data-testid="sr-filters">
@@ -157,7 +169,7 @@ export function SalesReturnsScreen() {
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-ink-3" data-testid="sr-not-built">
+          <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="sr-not-built">
             A new return saves a draft. Open it to post it: saleable stock goes back and a credit note is raised. Exchange is not built yet.
           </p>
         </section>

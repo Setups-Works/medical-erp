@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
 import { isApiError, type SalesInvoiceDetail, type SalesInvoiceDetailLine } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -52,7 +52,7 @@ export function SalesInvoiceDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="si-title">{inv?.docNo ?? "Sales invoice"}</span>
-          {inv && <Badge tint={status.tint}>{status.label}</Badge>}
+          {inv && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={inv ? `Invoice to ${customerLabel(inv.customer?.name)}.` : "The bill as it was made, line by line."}

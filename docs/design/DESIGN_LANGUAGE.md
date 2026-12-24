@@ -99,6 +99,7 @@ Controls 140 ms, panels 200–240 ms with `--ease-out`, no bounce, no lift-on-ho
 - Numbers right-aligned, `font-mono tabular-nums`; text left; status badges centre.
 - Pagination server-side; column visibility + saved views per user; export (Excel/PDF) in the tools row.
 - Empty state: one quiet line + next action. Loading: skeleton rows, not spinners.
+- **Ledger variant (purchase and sales routes, follows the mockup where it differs from the above):** put `.ledger` on a wrapper (the two route layouts do). Raised card with 12 px radius, quieter 12 px regular header, 10–12 px cell padding, figures in the sans face with tabular numerals, status as `StatusText` (dot and word) rather than a badge, and a `StatStrip` of figures above the filters.
 
 ## 8. Money, quantity and dates
 

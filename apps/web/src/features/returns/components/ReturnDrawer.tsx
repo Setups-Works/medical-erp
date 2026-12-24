@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { d, fixed } from "@meno/billing-engine";
-import { Badge, Button, Callout, ConfirmDialog, Field, Textarea, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, ConfirmDialog, Field, Textarea, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -42,7 +42,7 @@ export function ReturnDrawer({ id, onClose }: { id: string | null; onClose: () =
       ) : (
         <div className="flex flex-col gap-5" data-testid="ret-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Supplier" value={[r.supplier?.name, r.supplier?.code].filter(Boolean).join(" · ")} />

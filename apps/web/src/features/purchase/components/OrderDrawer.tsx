@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import type { PurchaseOrderDetail } from "@meno/api-client";
 import { problemMessage } from "@/lib/problem";
 import { useOrder } from "../queries";
@@ -34,7 +34,7 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
       ) : (
         <div className="flex flex-col gap-5" data-testid="po-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             {o.id && (
               <Link href={orderHref(o.id)} className="text-[13px] text-ink underline" data-testid="po-drawer-page-link">
                 Open the full page

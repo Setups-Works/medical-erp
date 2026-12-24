@@ -6,7 +6,7 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { d } from "@meno/billing-engine";
 import { isApiError, type SalesReturnDetail, type SalesReturnLine } from "@meno/api-client";
-import { Badge, Button, Callout, Card, ConfirmDialog, Field, PageHeader, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Card, ConfirmDialog, Field, PageHeader, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -52,7 +52,7 @@ export function SalesReturnDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="sr-title">{r?.returnNo ?? "Sales return"}</span>
-          {r && <Badge tint={status.tint}>{status.label}</Badge>}
+          {r && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={r ? `Goods brought back by ${customerLabel(r.customerName)}.` : "What came back, and where the return stands."}

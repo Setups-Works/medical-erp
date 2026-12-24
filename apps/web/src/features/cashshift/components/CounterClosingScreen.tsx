@@ -10,6 +10,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SHIFT_PAGE_SIZE, useCloseShift, useCurrentShift, useOpenShift, useShift, useShiftOptions, useShifts } from "../queries";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const ANY = "ALL";
 const ZONE = "Asia/Kolkata";
@@ -28,6 +29,7 @@ const rupees = (p: bigint) => `${p < 0n ? "-" : ""}${(p < 0n ? -p : p) / 100n}.$
  */
 export function CounterClosingScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Sales");
   const options = useShiftOptions();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("sales.shift.view");
   const [branch, setBranch] = useState("");
@@ -39,7 +41,7 @@ export function CounterClosingScreen() {
   const branchId = branch || (branches.length === 1 ? (branches[0]?.id ?? "") : "");
   const current = useCurrentShift(branchId);
   const list = useShifts({ status: status === ANY ? undefined : status, branchId: undefined }, page, !denied);
-  const header = { eyebrow: "Sales", title: "Counter closing", description: "Open the counter with a float, count the cash at the end, and keep the day-end report." };
+  const header = { eyebrow, title: "Counter closing", };
   if (denied) {
     return (
       <ReportPage {...header}>
