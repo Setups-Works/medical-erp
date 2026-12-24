@@ -20,6 +20,8 @@
 		<argLine>-Duser.timezone=Asia/Kolkata</argLine>
 		<!-- CVE-2026-118028 (critical): remove once the Spring Boot parent ships 11.0.29 or later -->
 		<tomcat.version>11.0.29</tomcat.version>
+		<!-- CVE-2026-8763 (critical) in 1.84, which OpenSAML brings in: remove once OpenSAML ships 1.85 or later -->
+		<bouncycastle.version>1.85</bouncycastle.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- 3.2.1 is the first springdoc line built against Spring Boot 4.2 -->
 		<springdoc.version>3.3.0</springdoc.version>
@@ -201,6 +203,21 @@
 
 	<dependencyManagement>
 		<dependencies>
+			<dependency>
+				<groupId>org.bouncycastle</groupId>
+				<artifactId>bcprov-jdk18on</artifactId>
+				<version>${bouncycastle.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.bouncycastle</groupId>
+				<artifactId>bcpkix-jdk18on</artifactId>
+				<version>${bouncycastle.version}</version>
+			</dependency>
+			<dependency>
+				<groupId>org.bouncycastle</groupId>
+				<artifactId>bcutil-jdk18on</artifactId>
+				<version>${bouncycastle.version}</version>
+			</dependency>
 			<!-- poi-ooxml 5.3.0 brings commons-io 2.16.1, which lacks the classes commons-csv 1.14 needs
 			     (UnsynchronizedBufferedReader): the Import Centre CSV reader fails with ClassNotFoundException. -->
 			<dependency>
