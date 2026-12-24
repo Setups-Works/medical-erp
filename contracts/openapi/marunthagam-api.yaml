@@ -20061,6 +20061,41 @@ paths:
       summary: Map an HSN code to a tax rate
       tags:
       - HSN rates
+  /api/v1/hsn-rates/lookup:
+    get:
+      description: "From Marunthagam's list of pharmacy HSN rates (GST Council, from\
+        \ 22-09-2025). An 8 or 6 digit code falls back to its heading. Also returns\
+        \ the business's own rate for the code, if saved. Nothing is written."
+      operationId: lookupHsnGst
+      parameters:
+      - in: query
+        name: hsn
+        required: true
+        schema:
+          type: string
+          pattern: "^[0-9]{4}([0-9]{2}){0,2}$"
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnGstLookup"
+          description: "Suggestions, empty when the code isn't listed"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnGstLookup"
+          description: COMMON_VALIDATION_FAILED
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HsnGstLookup"
+          description: COMMON_PERMISSION_DENIED
+      summary: Fetch the GST of an HSN code
+      tags:
+      - HSN rates
   /api/v1/hsn-rates/{id}:
     put:
       description: "If-Match: its version. Only the end date can change. Saving the\
@@ -70537,6 +70572,19 @@ components:
           type: string
         primary:
           type: boolean
+    HsnGstLookup:
+      type: object
+      properties:
+        hsn:
+          type: string
+        suggestions:
+          type: array
+          items:
+            $ref: "#/components/schemas/Suggestion"
+        yourCess:
+          type: string
+        yourRate:
+          type: string
     HsnRate:
       type: object
       properties:
@@ -93036,6 +93084,24 @@ components:
           type: string
           format: uuid
         name:
+          type: string
+    Suggestion:
+      type: object
+      properties:
+        appliesTo:
+          type: string
+        cgst:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        hsn:
+          type: string
+        igst:
+          type: string
+        rate:
+          type: string
+        sgst:
           type: string
     Summary:
       type: object

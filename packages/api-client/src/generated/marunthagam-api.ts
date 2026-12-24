@@ -9068,6 +9068,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/hsn-rates/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fetch the GST of an HSN code
+         * @description From Marunthagam's list of pharmacy HSN rates (GST Council, from 22-09-2025). An 8 or 6 digit code falls back to its heading. Also returns the business's own rate for the code, if saved. Nothing is written.
+         */
+        get: operations["lookupHsnGst"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/hsn-rates/{id}": {
         parameters: {
             query?: never;
@@ -32301,6 +32321,12 @@ export interface components {
             name?: string;
             primary?: boolean;
         };
+        HsnGstLookup: {
+            hsn?: string;
+            suggestions?: components["schemas"]["Suggestion"][];
+            yourCess?: string;
+            yourRate?: string;
+        };
         HsnRate: {
             cess?: string;
             hsn?: string;
@@ -43744,6 +43770,16 @@ export interface components {
             /** Format: uuid */
             id?: string;
             name?: string;
+        };
+        Suggestion: {
+            appliesTo?: string;
+            cgst?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            hsn?: string;
+            igst?: string;
+            rate?: string;
+            sgst?: string;
         };
         Summary: {
             /** Format: int64 */
@@ -65762,6 +65798,46 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HsnRate"];
+                };
+            };
+        };
+    };
+    lookupHsnGst: {
+        parameters: {
+            query: {
+                hsn: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggestions, empty when the code isn't listed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnGstLookup"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnGstLookup"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HsnGstLookup"];
                 };
             };
         };

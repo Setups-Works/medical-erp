@@ -8,6 +8,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 
 | Area | Status | Notes |
 |---|---|---|
+| Fetch GST for an HSN (24-12-2026, GST-09) | built | Add / edit medicine and Add HSN rate: **Fetch GST** shows the listed CGST / SGST / IGST of pharmacy HSN codes (R-78, GST Council release) and saves it to GST configuration in the same press. `GET /api/v1/hsn-rates/lookup`. Sanitary pads not listed. |
 | Keyboard navigation on every screen (24-12-2026) | built, checked on mock data, full browser suite not run to the end | Rows with ↑ ↓, Enter to the next field, Tally keys (Alt+G, Ctrl+A, Alt+C), Mac / Windows key names. Audit of 312 pages: `docs/testing/KEYBOARD_AUDIT.md`; manual test sheet: `docs/testing/KEYBOARD_TEST_SHEET.xlsx`. |
 | POS bill to WhatsApp, address optional (24-12-2026) | built, tests not run, not tried in a browser | A saved online POS bill with a named customer is sent with `POST /api/v1/crm/invoice-shares` (consent, number, connection and bill template still apply) and the Bill saved window says what happened. Text only until the bill PDF change merges. Bills kept offline are not sent when they sync. The POS new-customer form no longer needs an address; a person with no GSTIN can be saved without one. |
 | Branch picker cards (24-12-2026) | built, checked on mock data, tests not run | "Choose your branch" shows each branch as a card: name, Head office badge, code, city and its firm's GSTIN (or "No GSTIN"), with the picked one outlined and ticked. Web only; uses `firmGstin` from `GET /api/v1/branches`. |

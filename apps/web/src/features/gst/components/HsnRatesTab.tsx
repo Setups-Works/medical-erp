@@ -21,8 +21,8 @@ const STATUS_OPTIONS = [
 
 /**
  * HSN rates: which tax rate each HSN code carries, and from when. Search by HSN (2+ digits, "/" focuses it, Esc clears),
- * filter by tax rate and status, add and end inline. With no tax rates yet nothing can be added, and the screen says
- * to add a rate first. Needs taxation.settings.manage (the API checks every call).
+ * filter by tax rate and status, add and end inline. With no tax rates yet the screen says so; Get GST
+ * in the add form can create the first one. Needs taxation.settings.manage (the API checks every call).
  */
 export function HsnRatesTab({ onOpenTaxRates }: { onOpenTaxRates: () => void }) {
   const [search, setSearch] = useState("");
@@ -84,13 +84,13 @@ export function HsnRatesTab({ onOpenTaxRates }: { onOpenTaxRates: () => void }) 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput value={search} onChange={(v) => { setSearch(v); reset(); }} placeholder="Search by HSN code" label="Search HSN codes" data-testid="hsn-search" className="sm:w-[300px]" />
         <Segmented aria-label="HSN rate status" value={status} onValueChange={(v) => { setStatus(v as StatusFilter); reset(); }} options={STATUS_OPTIONS} />
-        <Button className="sm:ml-auto" onClick={() => { setEnding(null); setAdding(true); }} disabled={!choices.isSuccess || noRates} data-testid="add-hsn-rate">
+        <Button className="sm:ml-auto" onClick={() => { setEnding(null); setAdding(true); }} disabled={!choices.isSuccess} data-testid="add-hsn-rate">
           Add HSN rate
         </Button>
       </div>
       {noRates ? (
         <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-ink-3" data-testid="hsn-needs-rate">
-          <span>Add a tax rate first. Each HSN code takes one of your tax rates.</span>
+          <span>No tax rates yet. Add one, or press Get GST while adding an HSN rate.</span>
           <Button variant="outline" size="sm" onClick={onOpenTaxRates} data-testid="open-tax-rates">
             Go to Tax rates
           </Button>
