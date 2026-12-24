@@ -3,6 +3,7 @@
 #   a page's BE / FE cards → BE ready + FE ready ticked, page Completed, its finished features → Done, both cards → Done
 #   (a --partial page: cards Done, page left open); any other task → Done.
 # Only cards In review are touched. QA passed stays a manual tick on Hub → Pages.
+# A "Gaps: po-send rack-assign" line moves those items to Done on Hub → Not built yet (`agent-task -- gap-done`).
 # Needs the repository secret HUB_MONGODB_URI (the Hub's Atlas URL; Settings → Secrets and variables → Actions).
 # Without it the job skips with a warning. Rollback: disable this workflow; run `merged` / complete-page by hand.
 name: Hub on merge
@@ -32,7 +33,7 @@ jobs:
       run:
         working-directory: project-management
     steps:
-      - name: Read "Hub tasks:" from the PR
+      - name: Read "Hub tasks:" and "Gaps:" from the PR
         id: hub
         working-directory: .
         env:
@@ -42,17 +43,20 @@ jobs:
           line=$(printf '%s\n' "$BODY" | sed -e 's/<!--.*-->//g' | grep -iE '^[[:space:]]*hub tasks?:' | head -1 || true)
           nums=$(printf '%s' "$line" | grep -oE '#[0-9]{1,6}' | tr -d '#' | head -4 | tr '\n' ' ' || true)
           echo "tasks=${nums}" >> "$GITHUB_OUTPUT"
-          if [ -z "$nums" ]; then echo "::notice::No 'Hub tasks: #n' line in the PR description; nothing to tick."; fi
+          gapline=$(printf '%s\n' "$BODY" | sed -e 's/<!--.*-->//g' | grep -iE '^[[:space:]]*gaps:' | head -1 || true)
+          gaps=$(printf '%s' "${gapline#*:}" | grep -oE '[a-z][a-z0-9-]{1,40}' | head -10 | tr '\n' ' ' || true)
+          echo "gaps=${gaps}" >> "$GITHUB_OUTPUT"
+          if [ -z "$nums$gaps" ]; then echo "::notice::No 'Hub tasks: #n' or 'Gaps: id' line in the PR description; nothing to tick."; fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: steps.hub.outputs.tasks != ''
+        if: steps.hub.outputs.tasks != '' || steps.hub.outputs.gaps != ''
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: steps.hub.outputs.tasks != ''
+        if: steps.hub.outputs.tasks != '' || steps.hub.outputs.gaps != ''
         with:
           node-version: "22"
           cache: npm
           cache-dependency-path: project-management/package-lock.json
       - run: npm ci --no-audit --no-fund
-        if: steps.hub.outputs.tasks != ''
+        if: steps.hub.outputs.tasks != '' || steps.hub.outputs.gaps != ''
       - name: Tick the cards, page and features
         if: steps.hub.outputs.tasks != ''
         env:
@@ -64,3 +68,14 @@ jobs:
           if [ -z "$MONGODB_URI" ]; then echo "::warning::HUB_MONGODB_URI is not set; tick the Hub by hand (npm run agent-task -- merged $TASKS --pr $PR_URL)."; exit 0; fi
           # $TASKS holds only digits and spaces (filtered above); word splitting is intended.
           npm run agent-task -- merged $TASKS --pr "$PR_URL"
+      - name: Move the built gaps to Done
+        if: steps.hub.outputs.gaps != ''
+        env:
+          MONGODB_URI: ${{ secrets.HUB_MONGODB_URI }}
+          HUB_AGENT_AS: nitheesh
+          GAPS: ${{ steps.hub.outputs.gaps }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: |
+          if [ -z "$MONGODB_URI" ]; then echo "::warning::HUB_MONGODB_URI is not set; run: npm run agent-task -- gap-done $GAPS --pr $PR_URL"; exit 0; fi
+          # $GAPS holds only lower-case ids and spaces (filtered above); word splitting is intended.
+          npm run agent-task -- gap-done $GAPS --pr "$PR_URL"
