@@ -57,7 +57,7 @@ export function PendingOrdersScreen({ processing = false }: { processing?: boole
       <span className="flex min-w-0 items-center gap-2"><span className="font-mono text-[13px]">{r.docNo}</span><Badge tint={r.status === "PARTIAL" ? "amber" : "slate"}>{r.status === "PARTIAL" ? "Backorder" : "Not started"}</Badge></span>
       <span className="text-[12.5px] text-ink-2">{r.customerName} · {formatDate(r.docDate ?? "")} ({r.ageDays} days)</span>
       <span className="text-[12px] tabular-nums text-ink-3">{r.invoiced} of {r.ordered} invoiced, {r.pending} pending</span>
-      {canFulfil && <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => setOpened(r)}>Pick list</Button>}
+      {canFulfil && <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => setOpened(r)} data-testid="pend-open">Pick list</Button>}
     </>
   );
   return (

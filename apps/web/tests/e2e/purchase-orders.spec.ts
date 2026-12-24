@@ -46,7 +46,7 @@ test.describe("purchase orders", () => {
     await page.goto("/purchase/orders/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase orders" })).toBeVisible();
     await expect(page.getByText("No purchase orders yet.")).toBeVisible();
-    await expect(page.getByTestId("po-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("po-not-built")).toContainText("not built yet");
     await page.getByTestId("po-new").click();
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
     await expect(page.getByTestId("po-pos")).toBeVisible();
@@ -259,6 +259,6 @@ test.describe("purchase orders", () => {
     await expect(page.getByTestId("po-denied")).toContainText("You don’t have permission to see purchase orders.");
     await expect(page.getByTestId("po-new")).toHaveCount(0);
     await page.goto("/purchase/orders/new/");
-    await expect(page.getByTestId("po-denied")).toContainText("You don’t have permission to create purchase orders.");
+    await expect(page.getByTestId("po-denied")).toContainText("You don’t have permission to create or change purchase orders.");
   });
 });
