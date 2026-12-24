@@ -99,7 +99,7 @@ export function MedicinesScreen() {
           </Link>
           ) : null}
           {permissions.has("catalog.item.export") ? (
-          <Link href={EXPORT_HREF} data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+          <Link href={EXPORT_HREF} data-nav="export" data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
             <Icon name="download" />
             Export
           </Link>

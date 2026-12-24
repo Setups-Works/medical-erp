@@ -12,14 +12,6 @@ export function Badge({ tint = "slate", className, children }: { tint?: Tint; cl
   return <span className={cn(`at-${tint} tint inline-flex items-center gap-1 rounded-xs px-1.5 py-px text-[11.5px] font-medium`, className)}>{children}</span>;
 }
 
-export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <kbd className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-xs px-1 font-mono text-[11px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line-2)]", className)}>
-      {children}
-    </kbd>
-  );
-}
-
 const CALLOUT = {
   info: { Icon: Info, tone: "text-data" },
   success: { Icon: CheckCircle2, tone: "text-success" },
@@ -92,7 +84,7 @@ export function PageHeader({ eyebrow, title, description, actions, className }: 
         <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.025em] text-ink">{title}</h1>
         {description && <p className="mt-2 max-w-[62ch] text-[14px] text-ink-3">{description}</p>}
       </div>
-      {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div data-slot="page-actions" className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
   );
 }

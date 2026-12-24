@@ -12,6 +12,7 @@ import { PracticeBar } from "@/features/practice/components/PracticeBar";
 import { ShortcutSheet } from "@/features/shortcuts/components/ShortcutSheet";
 import { useGlobalShortcuts } from "@/hooks/useGlobalShortcuts";
 import { useGoToShortcuts } from "@/hooks/useGoToShortcuts";
+import { useKeyboardNavigation } from "@/hooks/useKeyboardNavigation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PHONE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { BranchPicker } from "./BranchPicker";
@@ -33,16 +34,20 @@ import { UserMenu } from "./UserMenu";
 export function ShellFrame({ menu, items, home, label, account, status, children }: { menu: NavGroup[]; items: readonly NavItemSpec[]; home: string; label: string; account: (row: boolean) => React.ReactNode; status?: React.ReactNode; children: React.ReactNode }) {
   const active = locate(usePathname(), items);
   const phone = useMediaQuery(PHONE);
+  useKeyboardNavigation();
   return (
     // A [data-full-bleed] page (POS billing) gets the whole width and, on a counter PC, exactly the window's height.
     <div className="flex min-h-dvh bg-paper lg:has-[[data-full-bleed]]:h-dvh">
+      <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-ctl focus:bg-raised focus:px-3 focus:py-2 focus:text-[13px] focus:shadow-pop">
+        Skip to content
+      </a>
       <Sidebar menu={menu} active={active} home={home} label={label} account={phone ? undefined : account} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <SupportBanner />
         <PracticeBar />
         <StatusBanner />
         <TopBar here={active} status={status} account={phone ? account(false) : undefined} />
-        <main id="main" className="mx-auto w-full max-w-[1240px] flex-1 px-4 pt-[22px] pb-12 md:px-8 md:pt-9 md:pb-[72px] has-[[data-full-bleed]]:flex has-[[data-full-bleed]]:min-h-0 has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:flex-col has-[[data-full-bleed]]:p-0!">
+        <main id="main" tabIndex={-1} className="outline-none mx-auto w-full max-w-[1240px] flex-1 px-4 pt-[22px] pb-12 md:px-8 md:pt-9 md:pb-[72px] has-[[data-full-bleed]]:flex has-[[data-full-bleed]]:min-h-0 has-[[data-full-bleed]]:max-w-none has-[[data-full-bleed]]:flex-col has-[[data-full-bleed]]:p-0!">
           {children}
         </main>
       </div>

@@ -74,6 +74,7 @@ export function MedicineReferenceSearch({ value, onChange, onBlur, onPick, saved
         onBlur={onBlur}
         data-testid="add-name"
         role="combobox"
+        aria-label="Medicine name"
         aria-expanded={typedEnough && !unavailable}
         aria-controls="reference-results"
         aria-autocomplete="list"

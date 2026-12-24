@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Icon, Input, PageHeader } from "@meno/ui";
+import { useKeyText, Button, Callout, Icon, Input, PageHeader } from "@meno/ui";
 import { useResetAllShortcuts, useMyShortcuts } from "../queries";
 import { ShortcutList } from "./ShortcutList";
 
@@ -12,13 +12,14 @@ import { ShortcutList } from "./ShortcutList";
  * desktop app.
  */
 export function MyShortcutsScreen() {
+  const keyText = useKeyText();
   const [query, setQuery] = useState("");
   const mine = useMyShortcuts();
   const resetAll = useResetAllShortcuts();
   const changed = mine.data?.items?.length ?? 0;
   return (
     <div className="flex flex-col gap-4" data-testid="my-shortcuts">
-      <PageHeader eyebrow="Profile" title="My keyboard shortcuts" description="The same key means the same thing on every screen. Press Ctrl+/ anywhere to see this list." className="mb-0" />
+      <PageHeader eyebrow="Profile" title="My keyboard shortcuts" description={keyText("The same key means the same thing on every screen. Press Ctrl+/ anywhere to see this list.")} className="mb-0" />
       <Callout tone="info">Press Change, then the keys you want. Only you see your changes. The G and N sequences can't be changed.</Callout>
       <div className="relative flex items-center sm:w-[380px]">
         <Icon name="search" className="pointer-events-none absolute left-3 text-ink-3" />

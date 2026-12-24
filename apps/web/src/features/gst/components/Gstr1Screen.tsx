@@ -34,7 +34,7 @@ export function Gstr1Screen() {
         <Button size="sm" loading={download.isPending} disabled={!data.data} onClick={() => download.mutate("json")}>
           Download JSON
         </Button>
-        <Button size="sm" variant="ghost" disabled={!data.data} onClick={() => download.mutate("csv")}>
+        <Button size="sm" variant="ghost" disabled={!data.data} onClick={() => download.mutate("csv")} data-nav="export">
           Download CSV
         </Button>
       </div>

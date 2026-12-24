@@ -57,7 +57,7 @@ export function ReportTableScreen({ kind }: { kind: ReportKind }) {
           <DatePicker value={to} onChange={setTo} min={from || undefined} placeholder="Today" />
         </Field>
         {permissions.has(`${config.permission}.export`) && (
-          <Button size="sm" variant="outline" loading={download.isPending} onClick={() => download.mutate()}>
+          <Button size="sm" variant="outline" loading={download.isPending} onClick={() => download.mutate()} data-nav="export">
             Download CSV
           </Button>
         )}

@@ -32,7 +32,7 @@ export function ExportButton({ permission, request, disabled, label = "Download 
     });
 
   return (
-    <Button variant="outline" size="sm" onClick={download} loading={exporter.isPending} disabled={disabled} data-testid={testId}>
+    <Button variant="outline" size="sm" onClick={download} loading={exporter.isPending} disabled={disabled} data-nav="export" data-testid={testId}>
       <Icon name="download" />
       {label}
     </Button>

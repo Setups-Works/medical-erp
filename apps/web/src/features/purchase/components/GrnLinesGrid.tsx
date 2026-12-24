@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Controller, useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { Badge, Button, DatePicker, Field, Icon, Input, moveInGrid } from "@meno/ui";
+import { useKeyText, Badge, Button, DatePicker, Field, Icon, Input, moveInGrid } from "@meno/ui";
 import type { GoodsReceiptForm, GoodsReceiptValues } from "@meno/validation";
 import { isExpiredOn, todayIso } from "../grnUtils";
 
@@ -29,6 +29,7 @@ const QTY_FIELDS: { key: QtyKey; label: string; testId: string; cell: number; re
  * as typed text; an empty box means 0.
  */
 export function GrnLinesGrid({ form, fields, onRemove, onNeedAnother, disabled, batchMax, lineNotesMax }: { form: Form; fields: FormField[]; onRemove: (index: number) => void; onNeedAnother: () => void; disabled?: boolean; batchMax: number; lineNotesMax: number }) {
+  const keyText = useKeyText();
   const body = useRef<HTMLDivElement>(null);
   const lines = useWatch({ control: form.control, name: "lines" });
   const errors = form.formState.errors.lines;
@@ -120,7 +121,7 @@ export function GrnLinesGrid({ form, fields, onRemove, onNeedAnother, disabled, 
           );
         })}
       </div>
-      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line · dates: Enter opens the calendar, Tab moves on</p>
+      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">{keyText("Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line · dates: Enter opens the calendar, Tab moves on")}</p>
     </div>
   );
 }

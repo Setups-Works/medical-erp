@@ -45,7 +45,7 @@ export function Gstr9Screen() {
       {data.isError && <Callout tone="critical">{problemMessage(data.error, "Couldn't prepare the year.")}</Callout>}
       {download.isError && <Callout tone="critical">{problemMessage(download.error, "Couldn't make the file.")}</Callout>}
       <div>
-        <Button size="sm" loading={download.isPending} disabled={!data.data} onClick={() => download.mutate()}>
+        <Button size="sm" loading={download.isPending} disabled={!data.data} onClick={() => download.mutate()} data-nav="export">
           Download CSV
         </Button>
       </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
+import { useKeyText, Button, Icon, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
 import { AccountTrigger } from "./AccountTrigger";
 import { useLogout, useLogoutAll } from "@/features/auth/queries";
 import { LanguagePicker } from "@/features/language/components/LanguagePicker";
@@ -13,6 +13,7 @@ import { isPractising } from "@/stores/practice";
 
 /** Who is signed in, and sign out (here or everywhere). DESIGN_LANGUAGE §5 "user menu". `row` shows the name and role beside the initials. */
 export function UserMenu({ row }: { row: boolean }) {
+  const keyText = useKeyText();
   const user = useSessionUser();
   const logout = useLogout();
   const logoutAll = useLogoutAll();
@@ -51,7 +52,7 @@ export function UserMenu({ row }: { row: boolean }) {
           {!isPractising() && (
             <Button variant="ghost" className="justify-start" onClick={() => counterLock.lock()} data-testid="lock-screen">
               <Icon name="lock" />
-              Lock screen · Ctrl+Alt+L
+              {keyText("Lock screen · Ctrl+Alt+L")}
             </Button>
           )}
           <Button variant="ghost" className="justify-start" onClick={() => logout.mutate(undefined, toLogin)} loading={logout.isPending} data-testid="sign-out">

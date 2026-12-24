@@ -3,7 +3,7 @@
 import { useRef } from "react";
 import { Controller, useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
 import { d, fixed } from "@meno/billing-engine";
-import { Badge, Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
+import { useKeyText, Badge, Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
 import type { SupplierClaimForm, SupplierClaimValues } from "@meno/validation";
 
 type Form = UseFormReturn<SupplierClaimForm, unknown, SupplierClaimValues>;
@@ -33,6 +33,7 @@ export function lineAmount(qty: string | undefined, rate: string | undefined): s
  * amount is shown as quantity × rate; the API computes it again.
  */
 export function ClaimLinesGrid({ form, fields, onRemove, onNeedAnother, disabled, batchMax, lineNotesMax }: { form: Form; fields: FormField[]; onRemove: (index: number) => void; onNeedAnother: () => void; disabled?: boolean; batchMax: number; lineNotesMax: number }) {
+  const keyText = useKeyText();
   const body = useRef<HTMLDivElement>(null);
   const lines = useWatch({ control: form.control, name: "lines" });
   const errors = form.formState.errors.lines;
@@ -123,7 +124,7 @@ export function ClaimLinesGrid({ form, fields, onRemove, onNeedAnother, disabled
           );
         })}
       </div>
-      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line · date: Enter opens the calendar, Tab moves on</p>
+      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">{keyText("Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line · date: Enter opens the calendar, Tab moves on")}</p>
     </div>
   );
 }

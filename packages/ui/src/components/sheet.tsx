@@ -3,6 +3,7 @@
 import * as D from "@radix-ui/react-dialog";
 import { cn } from "../cn";
 import { Icon } from "../icons/icon";
+import { focusFirstField } from "./focusFirstField";
 
 /**
  * Side drawer for create / edit forms (DESIGN_LANGUAGE §3): slides over the right edge, the list stays visible behind a
@@ -28,6 +29,7 @@ export function Sheet({
       <D.Portal>
         <D.Overlay className="meno-overlay fixed inset-0 z-50 bg-ink/30" />
         <D.Content
+          onOpenAutoFocus={focusFirstField}
           className={cn("meno-sheet fixed inset-y-0 right-0 z-50 flex w-full flex-col bg-raised text-ink shadow-pop outline-none sm:max-w-[560px] sm:border-l sm:border-line", className)}
           data-testid="sheet"
         >

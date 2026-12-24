@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { Controller, useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
+import { useKeyText, Button, DatePicker, Field, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
 import type { CustomerClaimForm, CustomerClaimValues } from "@meno/validation";
 import { lineAmount } from "./ClaimLinesGrid";
 
@@ -19,6 +19,7 @@ const COLS = 4;
  * two columns on a 375 px phone. An expiry return adds the batch's expiry date to each line (a date picker, not a typed cell). The line amount is shown as quantity × rate; the API computes it again.
  */
 export function CustomerClaimLinesGrid({ form, fields, onRemove, onNeedAnother, disabled, batchMax, lineNotesMax, showExpiry }: { form: Form; fields: FormField[]; onRemove: (index: number) => void; onNeedAnother: () => void; disabled?: boolean; batchMax: number; lineNotesMax: number; showExpiry?: boolean }) {
+  const keyText = useKeyText();
   const body = useRef<HTMLDivElement>(null);
   const lines = useWatch({ control: form.control, name: "lines" });
   const errors = form.formState.errors.lines;
@@ -99,7 +100,7 @@ export function CustomerClaimLinesGrid({ form, fields, onRemove, onNeedAnother, 
           );
         })}
       </div>
-      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line</p>
+      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">{keyText("Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line")}</p>
     </div>
   );
 }

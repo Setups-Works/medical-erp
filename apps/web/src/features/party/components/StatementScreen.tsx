@@ -158,7 +158,7 @@ export function StatementScreen({ kind }: { kind: "customers" | "suppliers" }) {
         )}
         {empty && <p className="text-[13px] text-ink-3">Nothing was posted in this period. The statement will show the opening balance only.</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => download.mutate(range, { onError: (e) => toast.error(problemMessage(e, "Couldn’t make the statement.")) })} disabled={Boolean(rangeError) || download.isPending} data-testid="statement-download">
+          <Button onClick={() => download.mutate(range, { onError: (e) => toast.error(problemMessage(e, "Couldn’t make the statement.")) })} disabled={Boolean(rangeError) || download.isPending} data-testid="statement-download" data-nav="export">
             Download PDF
           </Button>
           {(["EMAIL", "WHATSAPP"] as const).map((channel) => {

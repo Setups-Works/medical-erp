@@ -142,7 +142,7 @@ export function ExportMedicinesScreen() {
           The file is a CSV. It opens in Excel and in any spreadsheet app. An Excel (.xlsx) file is not available yet.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button loading={download.isPending} disabled={tooShort} onClick={run} data-testid="export-download">
+          <Button loading={download.isPending} disabled={tooShort} onClick={run} data-testid="export-download" data-nav="export">
             <Icon name="download" />
             Download CSV
           </Button>

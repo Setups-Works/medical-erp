@@ -141,7 +141,7 @@ export function ScheduleRegisterScreen({
         <Icon name="printer" />
         Print
       </Button>
-      <Button variant="outline" size="sm" onClick={download} loading={csv.isPending} disabled={!filter || noSchedules} data-testid="register-csv">
+      <Button variant="outline" size="sm" onClick={download} loading={csv.isPending} disabled={!filter || noSchedules} data-testid="register-csv" data-nav="export">
         <Icon name="download" />
         Download CSV
       </Button>

@@ -26,17 +26,18 @@ const handlers = new Map<string, Handler[]>();
  * Answer a shortcut from the registry (KEYBOARD_SHORTCUTS.md rule 1): `useShortcut("global.light-dark-theme", toggle)`.
  * Nobody writes `if (e.key === "F9")` in a screen. `enabled = false` leaves the key to the browser.
  */
-export function useShortcut(id: string, handler: Handler, enabled = true) {
+export function useShortcut(id: string, handler: Handler, enabled = true, fallback = false) {
   const latest = useRef(handler);
   latest.current = handler;
   useEffect(() => {
     if (!enabled) return;
     const h: Handler = (combo) => latest.current(combo);
-    handlers.set(id, [...(handlers.get(id) ?? []), h]);
+    // A fallback answers only while no screen or button has claimed the key, whatever mounted first.
+    handlers.set(id, fallback ? [h, ...(handlers.get(id) ?? [])] : [...(handlers.get(id) ?? []), h]);
     return () => {
       handlers.set(id, (handlers.get(id) ?? []).filter((x) => x !== h));
     };
-  }, [id, enabled]);
+  }, [id, enabled, fallback]);
 }
 
 /** Modifier and F-keys work everywhere; single keys are ignored while typing (rule 3). */
