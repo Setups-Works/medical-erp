@@ -54,7 +54,7 @@ class SalesInvoiceServiceTest {
             mock(com.setupsworks.marunthagam.modules.party.api.CustomerDues.class),
             mock(com.setupsworks.marunthagam.modules.sales.api.TenderAccounts.class),
             mock(com.setupsworks.marunthagam.modules.party.api.CustomerLookup.class), mock(DistributorRateService.class),
-            mock(com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck.class));
+            mock(com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck.class), mock(SellerTaxes.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -200,7 +200,7 @@ class SalesInvoiceServiceTest {
         var l = new SalesInvoiceStore.Line(UUID.randomUUID(), null, 1, UUID.randomUUID(), "Tab", null, null,
                 new BigDecimal("2"), BigDecimal.ZERO, null, new BigDecimal("50"), BigDecimal.ZERO, BigDecimal.ZERO,
                 new BigDecimal("5"), new BigDecimal("95"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO,
-                new BigDecimal("100"));
+                new BigDecimal("100"), "3004");
         when(store.find(tenant, id)).thenReturn(java.util.Optional.of(h));
         when(store.lines(tenant, id)).thenReturn(List.of(l));
         var d = asUser(() -> service.get(id));

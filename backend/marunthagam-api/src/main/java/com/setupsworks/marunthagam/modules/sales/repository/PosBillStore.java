@@ -29,7 +29,8 @@ public class PosBillStore {
             BigDecimal igst, BigDecimal cess, BigDecimal roundOff, BigDecimal grandTotal, BigDecimal tendered,
             BigDecimal changeDue, UUID idempotencyKey, String walkInMobile, Integer walkInAge,
             String walkInGender, String walkInAddress, String customerGstin, String placeOfSupply, UUID doctorId,
-            String doctorName, BigDecimal servicesTotal, BigDecimal offerDiscount) {
+            String doctorName, BigDecimal servicesTotal, BigDecimal offerDiscount,
+            boolean billOfSupply, boolean composition) {
     }
 
     public record Line(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
@@ -162,17 +163,18 @@ public class PosBillStore {
                        grand_total, tendered_total, change_due, prescription_id, idempotency_key, posted_at,
                        created_at, created_by, updated_at, updated_by, walkin_mobile, walkin_age, walkin_gender,
                        walkin_address, walkin_consent_at, customer_gstin, place_of_supply, doctor_id, doctor_name,
-                       services_total, offer_discount_total)
+                       services_total, offer_discount_total, bill_of_supply, composition_scheme)
                 values (:id, :tenantId, :branch, :company, :fy, :docNo, :docDate, 'RETAIL', :party, :customer,
                        :label, 'POSTED', :gross, :discount, :billDiscount, :taxable, :cgst, :sgst, :igst, :cess,
                        :roundOff, :grand, :tendered, :change, :rx, :key, :now, :now, :by, :now, :by, :mobile, :age, :gender,
-                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services, :offer)""",
+                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services, :offer, :billOfSupply, :composition)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", h.id()).addValue("branch", h.branchId())
                         .addValue("company", h.companyId()).addValue("fy", h.fyId()).addValue("docNo", h.docNo())
                         .addValue("docDate", h.docDate()).addValue("party", h.partyId(), Types.OTHER)
                         .addValue("customer", h.customerName(), Types.VARCHAR)
                         .addValue("label", h.paymentLabel()).addValue("gross", h.gross())
                         .addValue("discount", h.discount()).addValue("billDiscount", h.billDiscount())
+                        .addValue("billOfSupply", h.billOfSupply()).addValue("composition", h.composition())
                         .addValue("taxable", h.taxable()).addValue("cgst", h.cgst()).addValue("sgst", h.sgst())
                         .addValue("igst", h.igst()).addValue("cess", h.cess()).addValue("roundOff", h.roundOff())
                         .addValue("grand", h.grandTotal()).addValue("tendered", h.tendered())

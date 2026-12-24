@@ -77,7 +77,7 @@ public class SalesInvoiceStore {
     public record Line(UUID id, UUID batchId, int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiryDate,
             BigDecimal qty, BigDecimal freeQty, BigDecimal mrp, BigDecimal rate, BigDecimal discountPct,
             BigDecimal discount, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
-            BigDecimal igst, BigDecimal lineTotal) {
+            BigDecimal igst, BigDecimal lineTotal, String hsnCode) {
     }
 
     private static final String FROM = """
@@ -171,7 +171,7 @@ public class SalesInvoiceStore {
     public List<Line> lines(UUID tenantId, UUID invoiceId) {
         return jdbc.query("""
                 select id, batch_id, line_no, item_id, item_name, batch_no, expiry_date, qty, free_qty, mrp, rate, discount_pct,
-                       discount, gst_rate, taxable, cgst, sgst, igst, line_total
+                       discount, gst_rate, taxable, cgst, sgst, igst, line_total, hsn_code
                   from sales_line
                  where tenant_id = :tenantId and invoice_id = :id
                  order by line_no""", tenant(tenantId).addValue("id", invoiceId), SalesInvoiceStore::line);
@@ -537,7 +537,7 @@ public class SalesInvoiceStore {
                 rs.getBigDecimal("qty"), rs.getBigDecimal("free_qty"), rs.getBigDecimal("mrp"),
                 rs.getBigDecimal("rate"), rs.getBigDecimal("discount_pct"), rs.getBigDecimal("discount"),
                 rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"), rs.getBigDecimal("cgst"),
-                rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"), rs.getBigDecimal("line_total"));
+                rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"), rs.getBigDecimal("line_total"), rs.getString("hsn_code"));
     }
 
     private static Row row(ResultSet rs, int n) throws SQLException {

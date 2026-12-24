@@ -32,7 +32,7 @@ public class WholesaleInvoiceStore {
     /** What the invoice's header holds about its e-invoice, and who the parties are (for the e-invoice payload). */
     public record Facts(String status, String saleType, UUID branchId, LocalDate docDate, String docNo, String irn, String ackNo, Instant ackAt, String signedQr, String provider, BigDecimal chargesTotal,
             BigDecimal chargesGst, BigDecimal roundOff, BigDecimal grandTotal, String sellerGstin, String sellerName, String sellerAddress, String sellerCity, String sellerPin, String sellerState,
-            String buyerGstin, String buyerName, String buyerAddress, String buyerCity, String buyerPin, String buyerState, String financialYear) {
+            String buyerGstin, String buyerName, String buyerAddress, String buyerCity, String buyerPin, String buyerState, String financialYear, boolean billOfSupply) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -81,7 +81,7 @@ public class WholesaleInvoiceStore {
 
     public Optional<Facts> facts(UUID tenantId, UUID invoiceId) {
         return jdbc.query("select i.status, i.sale_type, i.branch_id, i.doc_date, i.doc_no, i.einvoice_irn, i.einvoice_ack_no, i.einvoice_ack_at, i.einvoice_signed_qr, i.einvoice_provider, i.charges_total, i.charges_gst_total, "
-                + "i.round_off, i.grand_total, c.gstin as s_gstin, c.legal_name as s_name, c.address_line1 as s_addr, c.city as s_city, c.pin as s_pin, c.state_code as s_state, "
+                + "i.round_off, i.grand_total, i.bill_of_supply, c.gstin as s_gstin, c.legal_name as s_name, c.address_line1 as s_addr, c.city as s_city, c.pin as s_pin, c.state_code as s_state, "
                 + "coalesce(i.customer_gstin, p.gstin) as b_gstin, coalesce(i.customer_name, p.name) as b_name, pa.line1 as b_addr, pa.city as b_city, pa.pincode as b_pin, coalesce(pa.state_code, p.state_code) as b_state, "
                 + "(select to_char(f.start_date, 'YY') || '-' || to_char(f.end_date, 'YY') from financial_year f where f.id = i.fy_id and f.tenant_id = i.tenant_id) as fy "
                 + "from sales_invoice i join company c on c.id = i.company_id and c.tenant_id = i.tenant_id left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id "
@@ -91,7 +91,7 @@ public class WholesaleInvoiceStore {
                     return new Facts(rs.getString("status"), rs.getString("sale_type"), rs.getObject("branch_id", UUID.class), rs.getDate("doc_date").toLocalDate(), rs.getString("doc_no"), rs.getString("einvoice_irn"),
                             rs.getString("einvoice_ack_no"), ack == null ? null : ack.toInstant(), rs.getString("einvoice_signed_qr"), rs.getString("einvoice_provider"), rs.getBigDecimal("charges_total"), rs.getBigDecimal("charges_gst_total"),
                             rs.getBigDecimal("round_off"), rs.getBigDecimal("grand_total"), rs.getString("s_gstin"), rs.getString("s_name"), rs.getString("s_addr"), rs.getString("s_city"), rs.getString("s_pin"), rs.getString("s_state"),
-                            rs.getString("b_gstin"), rs.getString("b_name"), rs.getString("b_addr"), rs.getString("b_city"), rs.getString("b_pin"), rs.getString("b_state"), rs.getString("fy"));
+                            rs.getString("b_gstin"), rs.getString("b_name"), rs.getString("b_addr"), rs.getString("b_city"), rs.getString("b_pin"), rs.getString("b_state"), rs.getString("fy"), rs.getBoolean("bill_of_supply"));
                 }).stream().findFirst();
     }
 
@@ -105,7 +105,7 @@ public class WholesaleInvoiceStore {
         if ("MADE".equals(status)) {
             w.append(" and i.einvoice_irn is not null");
         } else if ("PENDING".equals(status)) {
-            w.append(" and i.einvoice_irn is null and coalesce(i.customer_gstin, p.gstin) is not null");
+            w.append(" and i.einvoice_irn is null and not i.bill_of_supply and coalesce(i.customer_gstin, p.gstin) is not null");
         } else if ("NOT_REGISTERED".equals(status)) {
             w.append(" and i.einvoice_irn is null and coalesce(i.customer_gstin, p.gstin) is null");
         }

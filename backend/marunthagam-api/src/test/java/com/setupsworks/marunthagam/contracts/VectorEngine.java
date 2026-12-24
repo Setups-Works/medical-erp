@@ -240,13 +240,15 @@ final class VectorEngine {
     private static JsonNode counterBill(JsonNode in) {
         boolean intra = in.path("intraState").asBoolean();
         GstCalculator.PriceMode mode = GstCalculator.PriceMode.valueOf(in.path("mode").asString(""));
+        boolean chargesGst = in.path("chargesGst").asBoolean(true);
         ObjectNode out = JSON.createObjectNode();
         ArrayNode lines = out.putArray("lines");
         List<PosMaths.Priced> priced = new ArrayList<>();
         for (JsonNode l : in.path("lines")) {
             PosMaths.Priced p = PosMaths.price(new PosMaths.Line(decimal(l, "packRate"), decimal(l, "packMrp"), decimal(l, "unitsPerPack"),
                     decimal(l, "qty"), decimal(l, "looseQty"), zeroIfAbsent(l, "discountPct"), zeroIfAbsent(l, "billDiscountPct"),
-                    decimal(l, "gstRate"), zeroIfAbsent(l, "cessPct")), mode, intra);
+                    GstCalculator.chargedRate(decimal(l, "gstRate"), chargesGst),
+                    GstCalculator.chargedRate(zeroIfAbsent(l, "cessPct"), chargesGst)), mode, intra);
             priced.add(p);
             lines.addObject().put("unitRate", p.unitRate().stripTrailingZeros().toPlainString())
                     .put("stockPacks", p.stockPacks().stripTrailingZeros().toPlainString())

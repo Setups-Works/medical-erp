@@ -67,11 +67,19 @@ export function counterLine(l: CounterLineInput, mode: PriceMode, intraState: bo
   };
 }
 
-export type CounterBillInput = { mode: PriceMode; intraState: boolean; roundToRupee: boolean; lines: CounterLineInput[] };
+export type CounterBillInput = {
+  mode: PriceMode;
+  intraState: boolean;
+  roundToRupee: boolean;
+  /** False when the seller may not collect GST (composition or unregistered, GST-07): no rate or cess is charged. */
+  chargesGst?: boolean;
+  lines: CounterLineInput[];
+};
 
 /** The bill as the API words it: money at 2 decimals, quantities and unit prices without trailing zeros. */
 export function counterBill(input: CounterBillInput) {
-  const lines = input.lines.map((l) => counterLine(l, input.mode, input.intraState));
+  const charges = input.chargesGst ?? true;
+  const lines = input.lines.map((l) => counterLine(charges ? l : { ...l, gstRate: "0", cessPct: "0" }, input.mode, input.intraState));
   const of = (pick: (l: CounterLine) => Dec) => sum(lines.map(pick));
   const total = of((l) => l.total);
   const grand = round(total, input.roundToRupee ? 0 : 2);

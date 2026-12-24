@@ -228,6 +228,25 @@ class WholesaleInvoiceIntegrationTest {
         call(post(INV).contentType(JSON).content(supply), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_COMPOSITION_DISABLED"));
         setting(o, "taxation.composition.enabled", "true");
         assertThat(column(o, draft(o, supply), "grand_total")).isEqualByComparingTo("600");
+
+        // The firm's own registration decides without anyone ticking a box, and nothing is left for a return to tax.
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update company set registration_type = 'UNREGISTERED'"));
+        String untaxed = draft(o, invoiceBody(s, ""));
+        assertThat(column(o, untaxed, "grand_total")).isEqualByComparingTo("600");
+        java.math.BigDecimal kept = TenantContext.callAs(o.tenantId(), o.userId(),
+                () -> jdbc.queryForObject("select max(gst_rate) from sales_line where invoice_id = ?::uuid", java.math.BigDecimal.class, untaxed));
+        assertThat(kept).isEqualByComparingTo("0");
+
+        // GST-07: a composition bill needs no e-invoice, and a composition firm can't supply another state.
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("update company set registration_type = 'COMPOSITION'");
+            return jdbc.update("update party set gstin = '33ABCDE1234F1Z5' where id = ?", s.customer());
+        });
+        String supplied = postedInvoice(o, s, "");
+        call(post(WH + "/" + supplied + "/einvoice"), o).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("EINVOICE_BILL_OF_SUPPLY"));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update party set gstin = '29ABCDE1234F1Z5' where id = ?", s.customer()));
+        call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, "")), o)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("SALES_COMPOSITION_INTER_STATE"));
     }
 
     /** GST-02 / GST-03: freight taxed on the invoice is part of the supply, so the returns must add up to the ledger. */
@@ -407,7 +426,7 @@ class WholesaleInvoiceIntegrationTest {
             jdbc.update("""
                     insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
                                          state_code, created_at, updated_at)
-                    values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
+                    values (?, ?, 'REGULAR', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
                             '33', now(), now())""", books.company(), who.tenantId());
             jdbc.update("""
                     insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin,

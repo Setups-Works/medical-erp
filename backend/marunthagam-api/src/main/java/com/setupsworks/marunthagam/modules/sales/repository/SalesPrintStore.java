@@ -21,7 +21,7 @@ import org.springframework.stereotype.Repository;
 public class SalesPrintStore {
 
     public record Letterhead(String companyName, String tradeName, String gstin, String companyAddress,
-            String companyPhone, String companyEmail, String branchAddress, String branchPhone) {}
+            String companyPhone, String companyEmail, String branchAddress, String branchPhone, String billStatement) {}
 
     public record EInvoice(String irn, String ackNo, Instant ackAt, String signedQr) {}
 
@@ -110,7 +110,9 @@ public class SalesPrintStore {
                 select c.legal_name, c.trade_name, c.gstin, c.phone as company_phone, c.email as company_email,
                        concat_ws(', ', c.address_line1, c.address_line2, c.city, c.pin) as company_address,
                        concat_ws(', ', b.address_line1, b.address_line2, b.city, b.pin) as branch_address,
-                       b.phone as branch_phone
+                       b.phone as branch_phone,
+                       (select r.bill_statement from registration_type_rule r
+                         where i.composition_scheme and r.code = 'COMPOSITION') as bill_statement
                   from sales_invoice i
                   join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
                   join company c on c.id = i.company_id and c.tenant_id = i.tenant_id
@@ -118,7 +120,7 @@ public class SalesPrintStore {
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", invoiceId),
                 (rs, i) -> new Letterhead(rs.getString("legal_name"), rs.getString("trade_name"), rs.getString("gstin"),
                         rs.getString("company_address"), rs.getString("company_phone"), rs.getString("company_email"),
-                        rs.getString("branch_address"), rs.getString("branch_phone"))).stream().findFirst();
+                        rs.getString("branch_address"), rs.getString("branch_phone"), rs.getString("bill_statement"))).stream().findFirst();
     }
 
     /** The IRP's answer kept on the invoice (WHS-06 fills it); empty until the invoice has an IRN. */

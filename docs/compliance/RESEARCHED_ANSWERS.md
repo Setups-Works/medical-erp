@@ -167,6 +167,9 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 ### R-14 Composition dealers — confidence B
 - Traders with turnover up to **₹1.5 crore** (₹75 lakh in special-category states) may opt in; they issue a **bill of supply** with "composition taxable person, not eligible to collect tax on supplies", cannot make inter-state supplies, claim ITC or sell through e-commerce operators; tax on turnover at the notified rate (1 % for traders as commonly reported).
 - Sources: GST Council composition flyer; Zoho, Busy explainers.
+- Built 24-12-2026: `registration_type_rule.can_charge_tax` (false for composition and unregistered, CGST Act s.10(4) and s.32(1), see R-53) and `bill_statement`. Not built: tax on turnover (CMP-08 / GSTR-4); purchase GST of such a company still goes to input credit.
+- **Wording (checked 24-12-2026, confidence B: seen through search results, the page itself not opened):** CGST Rules r. 5(1)(f), "composition taxable person, not eligible to collect tax on supplies" at the top of the bill of supply. https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/cgst_rules/active/chapter2/rule5_v1.00.html
+- A composition company's sale to another state is refused (422 `SALES_COMPOSITION_INTER_STATE`), its invoices need no e-invoice, and its bills print the HSN (researched, decided by the AI).
 
 ### R-15 Inter-branch transfers — confidence A/B
 - **Section 25(4)**: all registrations under one PAN, in the same or different states, are **distinct persons**. **Schedule I entry 2**: supply between distinct persons in the course of business is a supply **even without consideration** — so a transfer between branches with different GSTINs is taxable (IGST if inter-state) and needs a **tax invoice**; within the same GSTIN a **delivery challan** is used.

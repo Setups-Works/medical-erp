@@ -326,13 +326,14 @@ Draft purchase and sales returns can be posted: stock ledger, debit / credit not
 Found by walking sign-up → onboarding → purchase → counter → wholesale → payments → returns → GST → books on a local server:
 - Sales invoices were billed at MRP plus GST; now PTR / price list plus GST for wholesale and MRP inclusive for retail (`sales/AGENTS.md`).
 - GSTR-1, GSTR-3B and the HSN summary left out freight and other taxed charges, and wholesale lines had no HSN; the returns now agree with the ledger.
-- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304900`, both off.
+- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304800`, both off.
 - Go-live now needs a bill number series in every branch. Customer segments by drug schedule no longer fail. An unreadable request names the field.
 - Purchase and Inventory dashboard tiles, the expiry actions and several "not built yet" notes now reflect what exists.
 - Two sign-ins of one person at the same moment ended in a server error, and wrong passwords sent together counted as one towards the lockout: the row is now locked (staff console too). Any other clash of two saves answers 409 `COMMON_VERSION_CONFLICT`.
 - Purchase price analysis failed as soon as one purchase was posted. Invoices round to the rupee while `pricing.round_grand_total` is on.
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
-- Still open: a firm registered as not registered or composition is charged GST on its bills (bill of supply is not built).
+- A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612305500`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
+- On a phone the cheque register, period locks, WhatsApp templates and stock requests had lost their row buttons; messages now show at the top, off the bottom action bar.
 
 ## Edit customer from the customer page (24-12-2026)
 - Built: an Edit customer button (name, mobile, billing address, health profile, WhatsApp answer), a consent card and a bill prompt. GSTIN, type and print name still have no write API.
@@ -342,3 +343,5 @@ Found by walking sign-up → onboarding → purchase → counter → wholesale �
 
 ## WhatsApp works without template setup (24-12-2026)
 - Built: a linked phone sends the ready-made wording when the business has none; bill sharing needs no setup; message screens pick from a list with a preview instead of typing a name; friendlier wording signed with the business name (`V202612304900`).
+
+**Composition billing (GST-07, 24-12-2026):** a company registered as Composition (or not registered) collects no GST on counter, offline, quotation and invoice bills. A composition bill is titled Bill of supply with the r. 5(1)(f) words and HSN, is refused for another state and needs no e-invoice; the database allows no tax on a bill of supply (V202612305600). Shared vectors `gst/composition.json`. Not built: CMP-08 / GSTR-4, purchase GST of such a company added to cost. Compiled and type-checked; tests not run.

@@ -26,6 +26,7 @@ import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
 import com.setupsworks.marunthagam.modules.pricing.api.DiscountLimit;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts;
+import com.setupsworks.marunthagam.modules.sales.repository.SellerTaxStore.SellerTax;
 import com.setupsworks.marunthagam.modules.sync.api.OfflineBills;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
@@ -89,6 +90,7 @@ public class OfflineCatalogueService {
     private final DispensingFacts facts;
     private final DrugReference reference;
     private final OfflineBills devices;
+    private final SellerTaxes sellerTax;
     private final SettingsFacade settings;
     private final LookupLists lookups;
     private final TenantFacade tenants;
@@ -100,7 +102,7 @@ public class OfflineCatalogueService {
 
     OfflineCatalogueService(PosBillService posBills, BillingItems items, SaleStock stock, StockReservations reservations,
             TaxRateDirectory taxRates, DiscountLimit discounts, DispensingFacts facts, DrugReference reference,
-            OfflineBills devices, SettingsFacade settings, LookupLists lookups, TenantFacade tenants, PermissionChecker permissions, Clock clock,
+            OfflineBills devices, SellerTaxes sellerTax, SettingsFacade settings, LookupLists lookups, TenantFacade tenants, PermissionChecker permissions, Clock clock,
             @Value("${meno.sync.offline-catalogue-max-batches:20000}") int maxBatches,
             @Value("${meno.sync.offline-catalogue-refresh-seconds:300}") int refreshSeconds,
             @Value("${meno.sync.offline-catalogue-max-age-hours:72}") int maxAgeHours) {
@@ -113,6 +115,7 @@ public class OfflineCatalogueService {
         this.facts = facts;
         this.reference = reference;
         this.devices = devices;
+        this.sellerTax = sellerTax;
         this.settings = settings;
         this.lookups = lookups;
         this.tenants = tenants;
@@ -154,6 +157,7 @@ public class OfflineCatalogueService {
         boolean reserved = settings.flag("stock.reserved_blocks_sale");
         Map<String, Optional<TaxRateDirectory.Rate>> rates = new java.util.HashMap<>();
 
+        SellerTax seller = sellerTax.ofBranch(tenantId, branch.id());
         List<Item> out = new ArrayList<>();
         for (BillingItems.Item i : sold) {
             TaxRateDirectory.Rate rate = i.hsnCode() == null ? null
@@ -163,8 +167,8 @@ public class OfflineCatalogueService {
             out.add(new Item(i.id(), i.code(), i.name(), i.genericName(), i.composition(), i.manufacturerName(), i.packLabel(),
                     PosBillService.plain(i.unitsPerPack()), i.hsnCode(), i.schedule(), i.discontinued(),
                     barcodes.getOrDefault(i.id(), List.of()), salts.getOrDefault(i.id(), List.of()),
-                    PosBillService.plain(limits.get(i.id())), rate == null ? null : PosBillService.plain(rate.rate()),
-                    rate == null || rate.cess() == null ? "0" : PosBillService.plain(rate.cess()),
+                    PosBillService.plain(limits.get(i.id())), rate == null ? null : PosBillService.plain(seller.rate(rate.rate())),
+                    rate == null || rate.cess() == null ? "0" : PosBillService.plain(seller.rate(rate.cess())),
                     rate == null ? null : rate.validTo(), block,
                     reserved ? PosBillService.plain(reservations.reservedQty(tenantId, branch.id(), i.id())) : "0",
                     batches.get(i.id()).stream().map(b -> new Batch(b.id(), b.batchNo(), b.expiryDate(),

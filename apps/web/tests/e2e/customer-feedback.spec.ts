@@ -16,7 +16,7 @@ test.describe("customer feedback", () => {
     await page.getByTestId("fb-enabled").check();
     await page.getByTestId("fb-settings-save").click();
     await expect(page.getByTestId("fb-template")).toContainText("Ready-made message");
-    await expect(page.getByText("Saved.")).toBeVisible();
+    await expect(page.getByText("Saved.").first()).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
