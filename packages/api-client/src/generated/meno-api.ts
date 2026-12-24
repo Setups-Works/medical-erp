@@ -12034,6 +12034,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/parties/{id}/whatsapp-consent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Record a customer's WhatsApp consent
+         * @description Needs party.reminder.manage or party.customer.create. Read it from the party's reminders.
+         */
+        put: operations["setPartyWhatsappConsent"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/parties/{partyId}/licences/{licenceId}/scan": {
         parameters: {
             query?: never;
@@ -36248,6 +36268,9 @@ export interface components {
             /** Format: uuid */
             transporterId?: string;
             vehicleType?: string;
+        };
+        PartyWhatsappConsentRequest: {
+            agreed: boolean;
         };
         PasskeyList: {
             configured?: boolean;
@@ -72637,6 +72660,50 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    setPartyWhatsappConsent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PartyWhatsappConsentRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyReminderView"];
+                };
+            };
+            /** @description PARTY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyReminderView"];
+                };
+            };
+            /** @description PARTY_REMINDER_PHONE_REQUIRED, PARTY_REMINDER_SMS_CUSTOMER_ONLY */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartyReminderView"];
+                };
             };
         };
     };

@@ -1,5 +1,7 @@
 "use client";
 
+import { toast } from "sonner";
+import { problemMessage } from "@/lib/problem";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PartyTaxRequest } from "@meno/api-client";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
@@ -20,6 +22,25 @@ export function useSetTax(partyId: string) {
 
 /** Payment reminders (PTY-21). `version` is the rule's version; leave it out while there is none. */
 export const useReminders = (partyId: string) => useQuery({ queryKey: keys.party.reminders(partyId), queryFn: () => api.get("/api/v1/parties/{id}/reminders", { params: { id: partyId } }) });
+
+export function useSetWhatsappConsent(partyId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (agreed: boolean) => api.put("/api/v1/parties/{id}/whatsapp-consent", { params: { id: partyId }, body: { agreed } }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.party.reminders(partyId) }),
+  });
+}
+
+/** For forms that only know the customer's id once it is saved. */
+export function useRecordWhatsappConsent() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ partyId, agreed }: { partyId: string; agreed: boolean }) => api.put("/api/v1/parties/{id}/whatsapp-consent", { params: { id: partyId }, body: { agreed } }),
+    onSuccess: (_, { partyId }) => qc.invalidateQueries({ queryKey: keys.party.reminders(partyId) }),
+    // The customer is already saved by now, so this only warns.
+    onError: (e) => toast.warning(problemMessage(e, "The customer is saved, but the WhatsApp consent was not. Tick it on the customer's page.")),
+  });
+}
 
 export function useSetReminders(partyId: string) {
   const qc = useQueryClient();
