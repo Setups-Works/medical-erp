@@ -67,6 +67,7 @@ class PartyBankTaxReminderIntegrationTest {
 
     private static final LocalDate TODAY = LocalDate.now(ZoneId.of("Asia/Kolkata"));
     private static final String REMINDERS = "/api/v1/parties/{id}/reminders";
+    private static final String CONSENT = "/api/v1/parties/{id}/whatsapp-consent";
     private static final String NUMBER = "123456789012";
 
     @BeforeEach
@@ -372,7 +373,7 @@ class PartyBankTaxReminderIntegrationTest {
         UUID customer = party(owner, "CUSTOMER", "Delta Stores", null);
         TenantContext.callAs(owner.tenantId(), owner.userId(),
                 () -> jdbc.update("update party set phone = '9876543210' where id = ?", customer));
-        String url = "/api/v1/parties/" + customer + "/whatsapp-consent";
+        String url = CONSENT.replace("{id}", customer.toString());
 
         call(put(url), stranger.bearer(), "{\"agreed\":true}", null).andExpect(status().isNotFound());
         call(put(url), owner.bearer(), "{}", null).andExpect(status().isBadRequest());
