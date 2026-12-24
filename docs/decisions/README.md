@@ -32,3 +32,4 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0028](0028-field-collection-and-camera-count-on-the-web.md) | Field collection and camera stock counting are web pages (MOB-03, MOB-05) | Proposed |
 | [0029](0029-offline-copy-in-the-vault.md) | The desktop's offline copy is an encrypted vault file, not a database | Accepted |
 | [0030](0030-owner-overview-on-the-web.md) | The owner app is a web page; phone alerts need it open (MOB-01) | Proposed |
+| [0031](0031-quick-billing-on-the-phone-web.md) | Small-shop quick billing is a phone web page with Web Bluetooth printing (MOB-06) | Proposed |

@@ -18,6 +18,7 @@ import { BranchPicker } from "./BranchPicker";
 import { DesktopMenuSync } from "./DesktopMenuSync";
 import { DeviceGuard } from "./DeviceGuard";
 import { OfflineAgent } from "@/features/offline/OfflineAgent";
+import { QuickBillAgent } from "@/features/quickBill/QuickBillAgent";
 import { StatusBanner } from "./StatusBanner";
 import { SupportBanner } from "./SupportBanner";
 import { Sidebar } from "./Sidebar";
@@ -65,6 +66,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       {children}
       <DeviceGuard />
       <OfflineAgent />
+      <QuickBillAgent />
       <LockScreen />
       <BranchPicker />
       <ShortcutSheet />

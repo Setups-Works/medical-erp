@@ -150,6 +150,25 @@ class PosBillIntegrationTest {
         assertThat(onHand(owner, shop.early())).isEqualByComparingTo("9.5");
     }
 
+    /** MOB-06: a phone without an offline copy is told what it must not keep to send later, and how to reach a printer. */
+    @Test
+    void aQuoteNamesWhatOnlyTheServerCanCheckAndTheOptionsCarryThePrinterSettings() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posquick", "pos-terms");
+        Shop shop = shop(owner);
+        String bill = "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + "]}";
+
+        send(owner.bearer(), QUOTE, bill, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.onlineOnlyItemIds.length()").value(0));
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update item set rx_required = true where id = ?", shop.item()));
+        send(owner.bearer(), QUOTE, bill, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.onlineOnlyItemIds[0]").value(shop.item().toString()));
+
+        get(owner.bearer(), "/api/v1/pos/options").andExpect(status().isOk())
+                .andExpect(jsonPath("$.bluetoothPrinter.services[0]").value("000018f0-0000-1000-8000-00805f9b34fb"))
+                .andExpect(jsonPath("$.bluetoothPrinter.columns[0]").value(32));
+    }
+
     @Test
     void linksThePrescriptionItWasBilledFrom() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "posrx", "pos-terms");

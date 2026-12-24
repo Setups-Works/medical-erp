@@ -34,7 +34,7 @@ test.describe("notifications", () => {
   test("owner changes alert rules and sees every rule's own limits", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/notifications/");
-    await expect(page.getByTestId("alert-rule-list").locator("li")).toHaveCount(5);
+    await expect(page.getByTestId("alert-rule-list").locator("li")).toHaveCount(6);
 
     // Out of range: the rule's own limit is said plainly and nothing is saved.
     const threshold = page.getByTestId("rule-NEAR_EXPIRY-threshold");

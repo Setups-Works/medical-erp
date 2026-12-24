@@ -588,3 +588,11 @@ Write screens in plain English as before. JSX is compiled against `@meno/ui/jsx-
 ## Owner overview (MOB-01, ADR-0030)
 - `/dashboard/owner` is `features/ownerPhone`. It adds no endpoint: it composes the dashboard, approvals, notifications, inventory and credit hooks; `ApprovalDetail` from the approvals screen decides a request. Permissions per part.
 - Phone alerts (`usePhoneAlerts`, pure rules in `alerts.ts`) work only while the page is open. `public/owner-sw.js` (production only) just opens the page when a notification is tapped; it has no fetch handler. No Web Push.
+
+## Quick bill on a phone (MOB-06, ADR-0031)
+
+- `/sales/quick-bill` is `features/quickBill`. It reuses the counter's queries, cart, payment and safety dialog; the server prices every bill.
+- `queue.ts` keeps only bills the server had priced and `queueBlock` allows: ids, quantities, discounts and payments, never a name. Extend `safeBody` only with data that may sit unencrypted on a phone. `QuickBillAgent` (app shell) sends them.
+- Never use a quote while `isPlaceholderData`: offline, the previous bill's total would stand in for the new one.
+- `printer.ts` (Web Bluetooth) takes every id from `PosOptions.bluetoothPrinter`; `receipt.ts` builds the roll from the invoice's print view.
+- `hooks/useBarcodeCamera.ts` is the camera scan shared with the stock count.
