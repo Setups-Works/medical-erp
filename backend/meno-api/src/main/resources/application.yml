@@ -183,6 +183,12 @@ meno:
     # LIC-05 / LIC-06 (R-38, unconfirmed, so off): refuse new records after the grace days.
     enforcement:
       enabled: ${MENO_LICENSE_ENFORCEMENT_ENABLED:false}
+  # MENO's own Razorpay account, for online payment of its invoices (ADM-10). Empty keys = off.
+  platform-billing:
+    gateway:
+      key-id: ${MENO_BILLING_RAZORPAY_KEY_ID:}
+      key-secret: ${MENO_BILLING_RAZORPAY_KEY_SECRET:}
+      webhook-secret: ${MENO_BILLING_RAZORPAY_WEBHOOK_SECRET:}
   payment:
     vault:
       # Keys that encrypt the business's bank account numbers (ADM-02). Same format as the compliance vault

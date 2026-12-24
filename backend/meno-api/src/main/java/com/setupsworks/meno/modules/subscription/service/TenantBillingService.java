@@ -18,6 +18,7 @@ import com.setupsworks.meno.modules.platform.api.PlatformChangeLog;
 import com.setupsworks.meno.modules.subscription.repository.LicenseInvoiceStore;
 import com.setupsworks.meno.modules.subscription.repository.LicenseInvoiceStore.Invoice;
 import com.setupsworks.meno.modules.subscription.repository.LicenseInvoiceStore.Payment;
+import com.setupsworks.meno.modules.subscription.repository.PaymentLinkStore;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.PlatformAccess;
 import com.setupsworks.meno.security.TenantContext;
@@ -34,11 +35,11 @@ public class TenantBillingService {
     @Schema(name = "TenantBill")
     public record Bill(Invoice invoice, @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal paid,
             @JsonFormat(shape = JsonFormat.Shape.STRING) @Schema(type = "string") BigDecimal due, String status,
-            List<Payment> payments) {
+            List<Payment> payments, String payUrl) {
     }
 
     @Schema(name = "TenantBills")
-    public record Bills(List<Bill> items) {
+    public record Bills(List<Bill> items, boolean onlinePayment, boolean testMode) {
     }
 
     private final LicenseInvoiceStore invoices;
@@ -46,14 +47,18 @@ public class TenantBillingService {
     private final PlatformAccess access;
     private final PlatformChangeLog changes;
     private final Clock clock;
+    private final PaymentLinkStore links;
+    private final BillingGatewayProperties gateway;
 
     TenantBillingService(LicenseInvoiceStore invoices, PermissionChecker permissions, PlatformAccess access,
-            PlatformChangeLog changes, Clock clock) {
+            PlatformChangeLog changes, Clock clock, PaymentLinkStore links, BillingGatewayProperties gateway) {
         this.invoices = invoices;
         this.permissions = permissions;
         this.access = access;
         this.changes = changes;
         this.clock = clock;
+        this.links = links;
+        this.gateway = gateway;
     }
 
     @Transactional(readOnly = true)
@@ -63,14 +68,17 @@ public class TenantBillingService {
         List<Invoice> all = invoices.byTenant(tenantId);
         List<Payment> payments = invoices.payments(tenantId);
         List<UUID> credited = all.stream().map(Invoice::originalId).filter(java.util.Objects::nonNull).toList();
+        var open = links.openByTenant(tenantId);
         return new Bills(all.stream().map(i -> {
             List<Payment> mine = payments.stream().filter(p -> p.invoiceId().equals(i.id())).toList();
             BigDecimal paid = mine.stream().map(Payment::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
             boolean note = "CREDIT_NOTE".equals(i.kind());
             BigDecimal due = note || credited.contains(i.id()) ? BigDecimal.ZERO : i.total().subtract(paid);
             String status = note ? "CREDIT_NOTE" : credited.contains(i.id()) ? "CREDITED" : due.signum() > 0 ? "DUE" : "PAID";
-            return new Bill(i, paid, due, status, mine);
-        }).toList());
+            String payUrl = "DUE".equals(status) ? open.stream().filter(l -> l.invoiceId().equals(i.id()))
+                    .map(PaymentLinkStore.Link::url).findFirst().orElse(null) : null;
+            return new Bill(i, paid, due, status, mine, payUrl);
+        }).toList(), gateway.enabled(), gateway.testMode());
     }
 
     /** MENO staff record money received. A repeated key returns the first answer. */

@@ -9,6 +9,9 @@ test("shows MENO's invoices with the balance and payments", async ({ page }) => 
   await expect(page.getByTestId("bill-row")).toContainText("MN/26-27/00001");
   await expect(page.getByTestId("bill-row")).toContainText("Due");
   await expect(page.getByTestId("bill-row")).toContainText("UPI-1");
+  await page.getByRole("button", { name: /online/ }).click();
+  await expect(page.getByRole("link", { name: "Open payment page" })).toHaveAttribute("href", "https://rzp.io/rzp/mock");
+  await expect(page.getByRole("button", { name: "Check payment" })).toBeVisible();
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
 });
