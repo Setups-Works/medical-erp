@@ -12,6 +12,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions, useCreateItem, useHsnTax, useMedicineReferenceProduct } from "../addQueries";
 import { ADD_NEW, BARCODE_KIND_LABELS, NOTHING, choose, emptyAddForm, firstErrorTab, formToCreateRequest, groupChoices, gstText, mrpHint, newMasterName, newMasterOptions, referenceToForm, unitChoices, withNew, type AddTab, type ReferenceField } from "../addUtils";
+import { HsnCodeInput } from "./HsnCodeInput";
 import { ItemPriceDefaults } from "./ItemPriceDefaults";
 import { ItemStockDefaults } from "./ItemStockDefaults";
 import { StagedPhotos } from "./StagedPhotos";
@@ -370,8 +371,8 @@ function AddForm({ options }: { options: ItemAddOptions }) {
         <TabsContent value="tax" forceMount hidden={tab !== "tax"}>
           <FieldGroup title="GST" description="The GST rate is shown from the HSN code, never typed. A non-pharma item whose HSN has no rate yet can take one of your own rates.">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="HSN code" error={errors.hsnCode?.message} hint="4, 6 or 8 digits." optional>
-                <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("hsnCode")} data-testid="add-hsn" />
+              <Field label="HSN code" error={errors.hsnCode?.message} hint="Pick from the list or type 4, 6 or 8 digits." optional>
+                <Controller control={form.control} name="hsnCode" render={({ field }) => <HsnCodeInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} data-testid="add-hsn" />} />
               </Field>
               <div className="flex flex-col gap-1.5" data-testid="add-gst">
                 <span className="text-[13px] font-medium text-ink">GST from the HSN</span>

@@ -21,6 +21,9 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TaxRateDirectoryService implements TaxRateDirectory {
 
+    /** More HSN codes than a pharmacy carries; past it the person types the code. */
+    private static final int MAX_MAPPED = 500;
+
     private final HsnRateStore hsnRates;
     private final TaxRateStore taxRates;
 
@@ -38,6 +41,15 @@ public class TaxRateDirectoryService implements TaxRateDirectory {
                 .findFirst()
                 .map(r -> new Rate(r.taxRateId(), r.rate().setScale(2), r.cess().setScale(2), r.validFrom(),
                         r.validTo()));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<HsnRate> mapped(LocalDate on) {
+        return hsnRates.page(TenantContext.requireTenantId(), null, null, true, on, 0, MAX_MAPPED).rows().stream()
+                .map(r -> new HsnRate(r.hsn(), new Rate(r.taxRateId(), r.rate().setScale(2), r.cess().setScale(2),
+                        r.validFrom(), r.validTo())))
+                .toList();
     }
 
     @Override

@@ -10,6 +10,9 @@ import { keys } from "@/lib/query/keys";
 /** Everything the Add medicine form picks from: departments, categories, units, GST rates in force… (rule 13). */
 export const useAddOptions = () => useQuery({ queryKey: keys.catalog.addOptions, queryFn: () => api.get("/api/v1/items/add-options"), staleTime: 60_000 });
 
+/** The HSN codes the medicine form offers, with their GST today. */
+export const useHsnCodes = () => useQuery({ queryKey: keys.catalog.hsnCodes, queryFn: () => api.get("/api/v1/items/hsn-codes"), staleTime: 60_000 });
+
 /** The GST an HSN carries today (shown, never typed). Only asked for a complete 4, 6 or 8 digit HSN. */
 export const useHsnTax = (hsn: string) =>
   useQuery({ queryKey: keys.catalog.hsnTax(hsn), queryFn: () => api.get("/api/v1/items/hsn-tax", { query: { hsn } }), enabled: /^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn) });

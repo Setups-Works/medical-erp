@@ -25,6 +25,8 @@ import com.setupsworks.meno.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.meno.support.TestcontainersConfiguration;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -78,6 +80,18 @@ class ItemAddIntegrationTest {
     /** What the owner's masters hold in these tests. */
     private record Masters(UUID strip, UUID tablet, UUID box, UUID category, UUID therapeuticClass, UUID storage,
             UUID rate12, UUID rate18) {
+    }
+
+    @Test
+    void hsnCodesComeFromTheReferenceListForEveryTenant() throws Exception {
+        SignedUp one = CrossTenantSupport.signUp(mvc, "hsnone", "items-terms");
+        SignedUp two = CrossTenantSupport.signUp(mvc, "hsntwo", "items-terms");
+        for (SignedUp who : new SignedUp[] { one, two }) {
+            mvc.perform(MockMvcRequestBuilders.get("/api/v1/items/hsn-codes")
+                    .header("Authorization", who.bearer()))
+                    .andExpect(MockMvcResultMatchers.status().isOk())
+                    .andExpect(MockMvcResultMatchers.jsonPath("$.items[0].code").value("3004"));
+        }
     }
 
     @Test

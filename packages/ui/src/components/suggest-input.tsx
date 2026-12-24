@@ -10,6 +10,8 @@ export type SuggestInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>
   onChange: (value: string) => void;
   /** Choices shown under the box (e.g. post offices of a PIN). Typing anything else is still allowed. */
   suggestions: readonly string[];
+  /** A line shown beside a suggestion; typed words match it too. */
+  describe?: (suggestion: string) => string | undefined;
 };
 
 /**
@@ -18,7 +20,7 @@ export type SuggestInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>
  * closes; the list filters as you type. Use `<Select>` when only listed values are allowed.
  */
 export const SuggestInput = forwardRef<HTMLInputElement, SuggestInputProps>(function SuggestInput(
-  { value, onChange, suggestions, className, onBlur, onKeyDown, onFocus, ...rest },
+  { value, onChange, suggestions, describe, className, onBlur, onKeyDown, onFocus, ...rest },
   ref,
 ) {
   // Label, hint and error wiring from the enclosing <Field>; explicit props win.
@@ -29,7 +31,7 @@ export const SuggestInput = forwardRef<HTMLInputElement, SuggestInputProps>(func
   const text = value.trim().toLowerCase();
   const unique = [...new Set(suggestions.filter(Boolean))];
   // Show everything while the box is empty or already holds a listed value; otherwise filter by what is typed.
-  const shown = !text || unique.some((s) => s.toLowerCase() === text) ? unique : unique.filter((s) => s.toLowerCase().includes(text));
+  const shown = !text || unique.some((s) => s.toLowerCase() === text) ? unique : unique.filter((s) => `${s} ${describe?.(s) ?? ""}`.toLowerCase().includes(text));
   const expanded = open && shown.length > 0;
 
   const pick = (s: string) => {
@@ -111,6 +113,7 @@ export const SuggestInput = forwardRef<HTMLInputElement, SuggestInputProps>(func
             className={cn("cursor-default truncate rounded-tab px-2.5 py-1.5 text-[13.5px] text-ink-2 hover:bg-hover", i === active && "bg-hover text-ink")}
           >
             {s}
+            {describe?.(s) && <span className="ml-2 text-[12px] text-ink-3">{describe(s)}</span>}
           </li>
         ))}
       </ul>

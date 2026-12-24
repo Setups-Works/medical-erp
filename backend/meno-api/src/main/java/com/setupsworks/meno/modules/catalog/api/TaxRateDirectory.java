@@ -16,6 +16,12 @@ public interface TaxRateDirectory {
     /** The mapping of this HSN valid on {@code on}, with its rate; empty when the HSN has none that day. */
     Optional<Rate> forHsn(String hsn, LocalDate on);
 
+    /** Every HSN mapped on {@code on}, in code order, with its rate. */
+    List<HsnRate> mapped(LocalDate on);
+
+    record HsnRate(String hsn, Rate rate) {
+    }
+
     /** One of the tenant's rate rows (any period); empty for an unknown id or another tenant's. */
     Optional<Rate> rate(UUID taxRateId);
 

@@ -14,6 +14,7 @@ import { useAddOptions } from "../addQueries";
 import { ADD_NEW, NOTHING, blanksFrom, choose, groupChoices, newMasterName, newMasterOptions, referenceToForm, unitChoices, withNew, type EditFillField } from "../addUtils";
 import { useItem, useUpdateItem } from "../queries";
 import { NO_SCHEDULE, formToItemRequest, itemToForm, scheduleBadge } from "../utils";
+import { HsnCodeInput } from "./HsnCodeInput";
 import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
 import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 
@@ -294,8 +295,8 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
 
       <FieldGroup title="Tax">
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="HSN code" error={errors.hsnCode?.message} hint="4, 6 or 8 digits. The GST rate comes from the HSN master later." optional>
-            <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("hsnCode")} />
+          <Field label="HSN code" error={errors.hsnCode?.message} hint="Pick from the list or type 4, 6 or 8 digits." optional>
+            <Controller control={form.control} name="hsnCode" render={({ field }) => <HsnCodeInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />} />
           </Field>
         </div>
       </FieldGroup>
