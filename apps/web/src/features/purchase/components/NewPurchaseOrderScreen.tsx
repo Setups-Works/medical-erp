@@ -302,7 +302,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3">Not built yet: sending the order by email or WhatsApp, and editing a draft.</p>
+        <p className="text-[12.5px] text-ink-3">An issued order can be sent on WhatsApp. Editing a draft and sending by email are not built yet.</p>
       </FormPage>
       <ConfirmDialog
         open={leaving}

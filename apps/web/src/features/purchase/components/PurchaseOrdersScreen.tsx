@@ -123,7 +123,7 @@ export function PurchaseOrdersScreen() {
         footer={<Pagination page={page} size={ORDER_PAGE_SIZE} totalItems={orders.data?.totalItems ?? 0} totalPages={orders.data?.totalPages ?? 0} onPageChange={setPage} busy={orders.isFetching} noun="orders" />}
         note={
           <span data-testid="po-not-built">
-          Not built yet: sending an order by email or WhatsApp, and editing a draft. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
+          Open an issued order to send it on WhatsApp. Editing a draft and sending by email are not built yet. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
           </span>
         }
       >
@@ -174,8 +174,7 @@ export function PurchaseOrdersScreen() {
         description={
           <>
             {issueError && <span className="mb-2 block text-critical" data-testid="po-issue-error">{issueError}</span>}
-            The order is marked Issued, ready to send to the supplier. A draft can&rsquo;t be edited yet, so check it first. Sending it by email or WhatsApp is not built yet.
-          </>
+            The order is marked Issued, ready to send to the supplier. A draft can&rsquo;t be edited yet, so check it first. Open it afterwards to send it on WhatsApp.</>
         }
         confirmLabel="Issue order"
         pending={issue.isPending}

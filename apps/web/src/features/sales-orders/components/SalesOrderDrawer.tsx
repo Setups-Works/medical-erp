@@ -2,6 +2,7 @@
 
 import type { SalesOrderDetail } from "@meno/api-client";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
+import { SendTextButton } from "@/components/SendTextButton";
 import { problemMessage } from "@/lib/problem";
 import { useSalesOrder } from "../queries";
 import { canCancel, canConfirm, salesOrderStatus } from "../utils";
@@ -34,6 +35,12 @@ export function SalesOrderDrawer({ id, onClose, canManage, onConfirm, onCancel }
         <div className="flex flex-col gap-5" data-testid="so-drawer">
           <div className="flex flex-wrap items-center gap-2">
             <StatusText tint={status.tint}>{status.label}</StatusText>
+            {o.status === "CONFIRMED" && (
+              <SendTextButton
+                data-testid="so-drawer-send"
+                message={[`Order ${o.docNo} dated ${formatDate(o.docDate)}`, ...(o.lines ?? []).map((l) => `${l.itemName} x ${l.qty}`), `Value before GST: ${formatMoney(o.subtotal)}`].join("\n")}
+              />
+            )}
             {canManage && (canConfirm(o.status) || canCancel(o.status)) && (
               <span className="ml-auto flex gap-2">
                 {canConfirm(o.status) && (
@@ -91,7 +98,7 @@ export function SalesOrderDrawer({ id, onClose, canManage, onConfirm, onCancel }
           <p className="text-right text-[14px] font-medium text-ink">
             Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="so-drawer-subtotal">{formatMoney(o.subtotal)}</span>
           </p>
-          <p className="text-[12.5px] text-ink-3">Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Editing a draft and dispatch are not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Editing a draft is not built yet.</p>
         </div>
       )}
     </Sheet>

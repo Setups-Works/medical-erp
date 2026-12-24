@@ -55,19 +55,14 @@ test.describe("sales invoice details", () => {
     await expect(page.getByTestId("si-cancelled")).toContainText("Returned by the customer");
   });
 
-  test("Share on WhatsApp, Share by SMS and Cancel invoice are disabled and say Not built yet; Reprint opens the print page", async ({ page }) => {
+  test("WhatsApp, SMS and Cancel invoice work on a posted named invoice, Reprint opens the print page", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto(detail(1));
     const actions = page.getByTestId("si-actions");
-    for (const [key, name] of [["share_whatsapp", "Share on WhatsApp"], ["share_sms", "Share by SMS"], ["cancel", "Cancel invoice"]] as const) {
-      const item = actions.getByTestId(`si-action-${key}`);
-      await expect(item.getByRole("button", { name })).toBeDisabled();
-      await expect(item).toContainText("Not built yet");
-    }
-    await expect(actions.getByTestId("si-action-share_whatsapp")).toContainText("WhatsApp provider");
-    await expect(actions.getByTestId("si-action-cancel")).toContainText("credit notes");
-    await expect(actions.getByTestId("si-action-reprint").getByRole("button", { name: "Reprint" })).toBeEnabled();
+    await expect(actions.getByTestId("share-bill")).toBeEnabled();
+    await expect(actions.getByTestId("share-bill-sms")).toBeEnabled();
+    await expect(actions.getByTestId("si-action-cancel").getByRole("button", { name: "Cancel invoice" })).toBeEnabled();
     await actions.getByTestId("si-action-reprint").getByRole("button", { name: "Reprint" }).click();
     await expect(page).toHaveURL(/\/sales\/invoices\/print\/\?id=/);
   });

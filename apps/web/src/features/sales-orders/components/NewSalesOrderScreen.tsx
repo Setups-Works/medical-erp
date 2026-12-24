@@ -367,7 +367,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3">Not built yet: editing a draft, dispatching the order and its delivery challan.</p>
+        <p className="text-[12.5px] text-ink-3">Pack and dispatch the confirmed order from Delivery challans. Editing a draft is not built yet.</p>
       </FormPage>
       <ConfirmDialog
         open={leaving}

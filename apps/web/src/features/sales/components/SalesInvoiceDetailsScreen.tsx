@@ -11,7 +11,9 @@ import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useSalesInvoice } from "../queries";
 import { PRINT_PERMISSION, printHref } from "../printUtils";
-import { NOT_BUILT_YET, SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
+import { SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
+import { SALES_RETURN_MANAGE_PERMISSION, returnHref } from "@/features/returns/salesReturnUtils";
+import { ShareBillButton } from "./ShareBillButton";
 
 /**
  * Sales invoice details (/sales/invoices/[id], POS-20 second half, POS-11 share), served at /sales/invoices/detail?id=
@@ -277,25 +279,31 @@ function Totals({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
 
 function Actions({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
   const router = useRouter();
-  const canPrint = usePermissions().has(PRINT_PERMISSION);
+  const permissions = usePermissions();
+  const canPrint = permissions.has(PRINT_PERMISSION);
+  const canReturn = permissions.has(SALES_RETURN_MANAGE_PERMISSION);
   return (
     <section className="flex flex-col gap-2" aria-label="Invoice actions" data-testid="si-actions">
       <h2 className="text-[13.5px] font-medium text-ink">Actions</h2>
       <ul className="flex flex-col gap-2">
         {(inv.actions ?? []).map((a) => (
           <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!a.available || (a.key === "REPRINT" && !canPrint)}
-              onClick={a.key === "REPRINT" && inv.status === "POSTED" && inv.id ? () => router.push(printHref(inv.id!)) : undefined}
-              data-testid={a.key === "REPRINT" ? "si-reprint" : undefined}
-            >
-              {actionLabel(a.key)}
-            </Button>
+            {(a.key === "SHARE_WHATSAPP" || a.key === "SHARE_SMS") && a.available && canPrint && inv.id ? (
+              <ShareBillButton invoiceId={inv.id} channel={a.key === "SHARE_SMS" ? "sms" : "whatsapp"} />
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!a.available || (a.key !== "CANCEL" && !canPrint) || (a.key === "CANCEL" && !canReturn)}
+                onClick={a.available && inv.id ? () => router.push(a.key === "CANCEL" ? returnHref(inv.id!) : printHref(inv.id!)) : undefined}
+                data-testid={a.key === "REPRINT" ? "si-reprint" : undefined}
+              >
+                {actionLabel(a.key)}
+              </Button>
+            )}
+            {a.key === "CANCEL" && a.available && <span className="text-[12.5px] text-ink-3">Raise a sales return for every line: posting it gives the credit note.</span>}
             {!a.available && (
               <span className="text-[12.5px] text-ink-3">
-                {a.key === "REPRINT" ? "" : `${NOT_BUILT_YET}${a.reason ? ": " : ""}`}
                 {a.reason ?? ""}
               </span>
             )}

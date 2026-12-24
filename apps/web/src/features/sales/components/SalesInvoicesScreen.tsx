@@ -12,7 +12,7 @@ import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_INVOICE_PAGE_SIZE, useSalesInvoices } from "../queries";
-import { NOT_BUILT_YET, SALES_INVOICE_PERMISSION, actionLabel, isDateRangeError, salesInvoiceErrorMessage } from "../utils";
+import { SALES_INVOICE_PERMISSION, isDateRangeError, salesInvoiceErrorMessage } from "../utils";
 import { SalesInvoiceList } from "./SalesInvoiceList";
 
 type StatusChoice = "ALL" | "POSTED" | "CANCELLED";
@@ -139,22 +139,9 @@ export function SalesInvoicesScreen() {
       footer={<Pagination page={page} size={SALES_INVOICE_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={invoices.isFetching} noun="invoices" />}
     >
       {body}
-      <section className="flex flex-col gap-2" aria-label="Invoice actions" data-testid="si-actions">
-        <h2 className="text-[13px] font-medium text-ink">Invoice actions</h2>
-        <ul className="flex flex-col gap-2">
-          {(data?.actions ?? []).map((a) => (
-            <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
-              <Button variant="outline" size="sm" disabled={!a.available}>
-                {actionLabel(a.key)}
-              </Button>
-              {!a.available && <span className="text-[12.5px] text-ink-3">{NOT_BUILT_YET}{a.reason ? `: ${a.reason}` : ""}</span>}
-            </li>
-          ))}
-        </ul>
-        <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="si-not-built">
-          Not built yet: counter billing and the actions above. Open an invoice by its number to see its lines. This list is read only.
-        </p>
-      </section>
+      <p className="text-center text-[12px] text-ink-4" data-testid="si-note">
+        Open an invoice by its number to print it, send it or raise a return.
+      </p>
     </ReportPage>
   );
 }

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import type { PurchaseOrderDetail } from "@meno/api-client";
+import { SendTextButton } from "@/components/SendTextButton";
 import { problemMessage } from "@/lib/problem";
 import { useOrder } from "../queries";
 import { canCancel, canIssue, orderHref, orderStatus } from "../utils";
@@ -39,6 +40,12 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
               <Link href={orderHref(o.id)} className="text-[13px] text-ink underline" data-testid="po-drawer-page-link">
                 Open the full page
               </Link>
+            )}
+            {o.status === "ISSUED" && (
+              <SendTextButton
+                data-testid="po-drawer-send"
+                message={[`Purchase order ${o.docNo} dated ${formatDate(o.docDate)}`, ...(o.lines ?? []).map((l) => `${l.itemName} x ${l.qty}`), o.expectedDate ? `Needed by ${formatDate(o.expectedDate)}` : ""].filter(Boolean).join("\n")}
+              />
             )}
             {canManage && (canIssue(o.status) || canCancel(o.status)) && (
               <span className="ml-auto flex gap-2">
@@ -91,7 +98,7 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
           <p className="text-right text-[14px] font-medium text-ink">
             Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="po-drawer-subtotal">{formatMoney(o.subtotal)}</span>
           </p>
-          <p className="text-[12.5px] text-ink-3">Rates are before GST. Sending the order by email or WhatsApp and editing a draft are not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Rates are before GST. Editing a draft and sending by email are not built yet.</p>
         </div>
       )}
     </Sheet>

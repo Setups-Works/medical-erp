@@ -10817,6 +10817,24 @@ paths:
           description: OK
       tags:
       - CRM
+  /api/v1/crm/invoice-shares/sms:
+    post:
+      operationId: shareInvoiceBySms
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceShareRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InvoiceShareResult"
+          description: OK
+      tags:
+      - CRM
   /api/v1/crm/loyalty-entries:
     get:
       operationId: listLoyaltyEntries

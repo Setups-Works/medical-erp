@@ -55,5 +55,8 @@ class InvoiceShareIntegrationTest {
         mvc.perform(post("/api/v1/crm/invoice-shares").header("Authorization", stranger.bearer())
                 .contentType(MediaType.APPLICATION_JSON).content("{\"invoiceId\":\"" + UUID.randomUUID() + "\"}"))
                 .andExpect(status().isNotFound());
+        mvc.perform(post("/api/v1/crm/invoice-shares/sms").header("Authorization", stranger.bearer())
+                .contentType(MediaType.APPLICATION_JSON).content("{\"invoiceId\":\"" + UUID.randomUUID() + "\"}"))
+                .andExpect(status().isNotFound());
     }
 }

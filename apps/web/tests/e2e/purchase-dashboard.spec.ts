@@ -2,12 +2,12 @@ import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Purchase dashboard happy path (PUR-12) on the MSW mocks: today every tile is "Not available yet" with the server's
- * reason and no tile shows a number. Someone without the permission gets the friendly notice. Runs on the counter-pc
+ * Purchase dashboard happy path (PUR-12) on the MSW mocks: open orders and pending lines show their counts; the other
+ * two tiles say where to look. Someone without the permission gets the friendly notice. Runs on the counter-pc
  * and phone projects.
  */
 test.describe("purchase dashboard", () => {
-  test("owner sees four tiles, each not available yet, none showing 0", async ({ page }) => {
+  test("owner sees four tiles: order figures are live, payables and price changes say where to look", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase dashboard" })).toBeVisible();
@@ -17,11 +17,11 @@ test.describe("purchase dashboard", () => {
     for (const title of ["Open purchase orders", "Pending goods received", "Payables due", "Price changes"]) {
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
     }
-    await expect(page.getByTestId("tile-unavailable")).toHaveCount(4);
+    await expect(page.getByTestId("tile-unavailable")).toHaveCount(2);
     await expect(page.getByTestId("tile-unavailable").first()).toHaveText("Not available yet");
-    await expect(page.getByTestId("tile-OPEN_POS")).toContainText("Needs purchase orders");
-    await expect(page.getByTestId("tile-PAYABLES_DUE")).toContainText("supplier payments");
-    await expect(page.getByTestId("tile-value")).toHaveCount(0);
+    await expect(page.getByTestId("tile-PAYABLES_DUE")).toContainText("Open a supplier");
+    await expect(page.getByTestId("tile-PRICE_CHANGES")).toContainText("Price analysis");
+    await expect(page.getByTestId("tile-value")).toHaveCount(2);
   });
 
   test("the keyboard reaches a control on the page", async ({ page }) => {

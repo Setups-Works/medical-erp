@@ -77,6 +77,8 @@ export function actionLabel(key: string | undefined): string {
 export const plainNumber = (v: string | undefined): string => (v ? d(v).toString() : "");
 
 export const NEW_SALES_RETURN_HREF = "/sales/returns/new/";
+/** The new-return form opened on one invoice. */
+export const returnHref = (invoiceId: string) => `${NEW_SALES_RETURN_HREF}?invoice=${encodeURIComponent(invoiceId)}`;
 export const SALES_RETURN_MANAGE_PERMISSION = "returns.sales.manage";
 
 /** What each restock choice is called on the new-return form (the codes come from the API's options). */

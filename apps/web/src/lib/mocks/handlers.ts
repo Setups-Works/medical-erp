@@ -5968,7 +5968,7 @@ const stockRequestHandlers = [
 // ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
 type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
 const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
-const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }];
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }, { code: "INVOICE", label: "Bill sent to a customer (name, bill number, total)" }];
 const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
 const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
 const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
@@ -10666,9 +10666,9 @@ const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
 });
 const SALES_DETAIL_ACTION_REASONS: [string, string][] = [
   ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
-  ["SHARE_WHATSAPP", "Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."],
-  ["SHARE_SMS", "Sharing by SMS needs an SMS provider, which is not set up yet."],
-  ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
+  ["SHARE_WHATSAPP", "Only a posted invoice with a named customer can be sent."],
+  ["SHARE_SMS", "Only a posted invoice with a named customer can be sent."],
+  ["CANCEL", "Only a posted invoice can be cancelled, by a sales return."],
 ];
 const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
   const n = row.lineCount;
@@ -10718,7 +10718,7 @@ const salesInvoiceDetail = (row: (typeof SAMPLE_SALES_INVOICES)[number]) => {
     cancelReason: cancelled ? "Returned by the customer" : null,
     createdByName: "Sample Cashier",
     version: 0,
-    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "REPRINT" && !cancelled, reason })),
+    actions: SALES_DETAIL_ACTION_REASONS.map(([key, reason]) => ({ key, available: !cancelled && (key === "REPRINT" || key === "CANCEL" || (key.startsWith("SHARE_") && row.partyId !== null)), reason })),
   };
 };
 // Bill reprint: copies printed so far per invoice (in memory, a reload resets it). Copy 1 is the original, later ones are duplicates.
@@ -17486,6 +17486,7 @@ export const builtHandlers = [
     return HttpResponse.json(mockLinkedDevice);
   }),
   http.get(`${API}/crm/invoice-shares/settings`, () => HttpResponse.json({})),
+  http.post(`${API}/crm/invoice-shares/sms`, () => HttpResponse.json({ sent: false, reason: "SMS is not ready: switch it on and add the bill template under Admin, Integrations, SMS." })),
   http.post(`${API}/crm/invoice-shares`, () => HttpResponse.json({ sent: false, reason: "WhatsApp is not connected." })),
   http.get(`${API}/gst/returns/summary`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", months: [{ period: "2026-12", outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" }] })),
   http.get(`${API}/gst/returns/gstr1/export`, () => new HttpResponse("{}", { headers: { "Content-Type": "application/json" } })),

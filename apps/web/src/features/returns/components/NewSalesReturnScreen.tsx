@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -29,7 +30,9 @@ export function NewSalesReturnScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has(SALES_RETURN_MANAGE_PERMISSION);
   const options = useSalesReturnOptions(canManage);
-  const [invoiceId, setInvoiceId] = useState<string | null>(null);
+  // Opened from an invoice ("Cancel invoice"), the invoice is already chosen.
+  const fromInvoice = useSearchParams().get("invoice");
+  const [invoiceId, setInvoiceId] = useState<string | null>(fromInvoice);
   const detail = useReturnableInvoice(invoiceId);
 
   if (!permissions.isPending && !permissions.isError && !canManage) {
