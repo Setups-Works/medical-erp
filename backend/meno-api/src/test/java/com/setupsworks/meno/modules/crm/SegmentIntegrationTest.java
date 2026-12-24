@@ -51,6 +51,20 @@ class SegmentIntegrationTest {
         as(b, get("/api/v1/crm/segments")).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
     }
 
+    /** Each rule adds its own condition, so every rule alone and all of them together must still be valid SQL. */
+    @Test
+    void everyRuleFindsMembersAloneAndTogether() throws Exception {
+        SignedUp a = signUp("crmsr");
+        for (String rules : new String[] { "\"minBills\":1", "\"minSpend\":100", "\"inactiveDays\":30", "\"scheduleCode\":\"H1\"",
+                "\"minBills\":1,\"minSpend\":100,\"inactiveDays\":30,\"scheduleCode\":\"H1\"" }) {
+            UUID id = UUID.randomUUID();
+            as(a, post("/api/v1/crm/segments").content("""
+                    {"id":"%s","name":"Rule %s","withinDays":90,%s,"active":true,"version":-1}""".formatted(id, id.toString().substring(0, 8), rules)))
+                    .andExpect(status().isOk());
+            as(a, get("/api/v1/crm/segments/{id}/members", id)).andExpect(status().isOk());
+        }
+    }
+
     private SignedUp signUp(String label) throws Exception {
         return CrossTenantSupport.signUp(mvc, label, "crm-terms");
     }

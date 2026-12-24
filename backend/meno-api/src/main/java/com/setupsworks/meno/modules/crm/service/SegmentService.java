@@ -189,8 +189,9 @@ public class SegmentService implements CustomerSegments {
             args.add(today.minusDays(segment.inactiveDays()));
         }
         if (segment.scheduleCode() != null) {
-            having.append("""
-                     and bool_or(i.doc_date >= ? and exists (select 1 from sales_line l
+            // The joining " and " stays outside the text block, which strips leading spaces.
+            having.append(" and ").append("""
+                     bool_or(i.doc_date >= ? and exists (select 1 from sales_line l
                         join item m on m.id = l.item_id and m.tenant_id = l.tenant_id
                        where l.tenant_id = i.tenant_id and l.invoice_id = i.id and m.schedule = ?))""");
             args.add(from);
