@@ -8,11 +8,16 @@ import { DatasetFact as Fact } from "./DatasetFact";
 import { LoadFileForm } from "./LoadFileForm";
 import { LoadHistory } from "./LoadHistory";
 
+/** The online directory behind each `onlineLookup` value the API sends. */
+const ONLINE: Record<string, boolean> = { postalpincode: true, razorpay: true };
+
 /** One list: what it is, where it comes from, what is loaded and when it is due. Load and history open inline. */
 export function DatasetCard({ dataset: d, canLoad }: { dataset: ReferenceDataset; canLoad: boolean }) {
   const [open, setOpen] = useState<"load" | "history" | null>(null);
   const [loaded, setLoaded] = useState<ReferenceLoad | null>(null);
-  const status = statusOf(d.status);
+  // With no file loaded, a list that has an online directory is already working: it is answered from that API.
+  const online = d.status === "NOT_LOADED" ? ONLINE[d.onlineLookup ?? ""] : undefined;
+  const status = online ? { label: "Online", tint: "green" as const } : statusOf(d.status);
   const later = d.status === "LATER";
   const code = d.code ?? "";
 
@@ -51,7 +56,7 @@ export function DatasetCard({ dataset: d, canLoad }: { dataset: ReferenceDataset
         <p className="text-[13px] text-ink-3">
           Loaded with the {d.ownerModule} module in {d.phase}. Source: {d.sourceName}.
         </p>
-      ) : (
+      ) : online ? null : (
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] sm:grid-cols-4">
           <Fact label="Rows" value={d.loadedAt ? count(d.rowCount) : "—"} mono />
           <Fact label="File dated" value={d.sourceDate ? formatDate(d.sourceDate) : "—"} />
@@ -64,16 +69,16 @@ export function DatasetCard({ dataset: d, canLoad }: { dataset: ReferenceDataset
         <div data-testid={`online-${code}`}>
           <Callout tone="info">
             {code === "IFSC" ? (
-              <>{d.loadedAt ? "IFSC codes missing from this list" : "Until a file is loaded, IFSC codes"} are looked up online in Razorpay’s IFSC directory (ifsc.razorpay.com), so bank forms still fill the bank and branch.</>
+              <>{d.loadedAt ? "IFSC codes missing from this list are" : "Every IFSC code is"} looked up in Razorpay’s IFSC API (ifsc.razorpay.com), which fills the bank and branch.</>
             ) : (
-              <>{d.loadedAt ? "PIN codes missing from this list" : "Until a file is loaded, PIN codes"} are looked up online in India Post’s directory (api.postalpincode.in), so address forms still fill the state and district.</>
+              <>{d.loadedAt ? "PIN codes missing from this list are" : "Every PIN code is"} looked up in India Post’s directory through api.postalpincode.in, which fills the state and district.</>
             )}{" "}
-            The desktop app works offline only with a loaded list.
+            {d.loadedAt ? "" : "No file is needed. "}The desktop app works offline only with a loaded list.
           </Callout>
         </div>
       )}
 
-      {!later && (
+      {!later && !online && (
         <p className="text-[12.5px] text-ink-3">
           Source:{" "}
           {d.sourceUrl ? (
