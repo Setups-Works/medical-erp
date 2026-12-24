@@ -324,7 +324,7 @@ Draft purchase and sales returns can be posted: stock ledger, debit / credit not
 Found by walking sign-up → onboarding → purchase → counter → wholesale → payments → returns → GST → books on a local server:
 - Sales invoices were billed at MRP plus GST; now PTR / price list plus GST for wholesale and MRP inclusive for retail (`sales/AGENTS.md`).
 - GSTR-1, GSTR-3B and the HSN summary left out freight and other taxed charges, and wholesale lines had no HSN; the returns now agree with the ledger.
-- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304900`, both off.
+- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304800`, both off.
 - Go-live now needs a bill number series in every branch. Customer segments by drug schedule no longer fail. An unreadable request names the field.
 - Purchase and Inventory dashboard tiles, the expiry actions and several "not built yet" notes now reflect what exists.
 - Two sign-ins of one person at the same moment ended in a server error, and wrong passwords sent together counted as one towards the lockout: the row is now locked (staff console too). Any other clash of two saves answers 409 `COMMON_VERSION_CONFLICT`.
