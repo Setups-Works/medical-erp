@@ -21,7 +21,7 @@ public final class ReturnNoteEvents {
     }
 
     public record DebitNotePosted(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate date, UUID supplierId, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
-            BigDecimal roundOff, BigDecimal grandTotal, boolean rateDifference) {
+            BigDecimal roundOff, BigDecimal grandTotal, boolean rateDifference, boolean inputCredit) {
     }
 
     public record DebitNoteCancelled(UUID tenantId, UUID branchId, UUID noteId, String docNo, LocalDate on, boolean rateDifference) {

@@ -54,7 +54,8 @@ class RcmVoucherPoster {
                 continue;
             }
             UUID input = store.systemLedger(e.tenantId(),
-                    rules.code(e.tenantId(), "PURCHASE", "INPUT_" + head, e.docDate()), userId, now);
+                    rules.code(e.tenantId(), "PURCHASE", e.inputCredit() ? "INPUT_" + head : "PURCHASE", e.docDate()),
+                    userId, now);
             UUID output = store.systemLedger(e.tenantId(),
                     rules.code(e.tenantId(), "SALE", "OUTPUT_" + head, e.docDate()), userId, now);
             entries.add(new Entry(input, e.cancelled() ? "CR" : "DR", amount));

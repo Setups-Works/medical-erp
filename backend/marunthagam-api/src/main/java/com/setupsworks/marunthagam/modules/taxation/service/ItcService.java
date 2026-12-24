@@ -93,6 +93,9 @@ public class ItcService {
 
     /** Credit needs a registered supplier; a blocked purchase (and its returns) is taken out. */
     private static String why(Document d, Map<UUID, String> blocks) {
+        if (!d.head().inputCredit()) {
+            return "No input tax credit: composition or unregistered company";
+        }
         if (d.head().gstin() == null || d.head().gstin().isBlank()) {
             return "Supplier has no GSTIN";
         }

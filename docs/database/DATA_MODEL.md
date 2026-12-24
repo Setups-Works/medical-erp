@@ -644,3 +644,5 @@ Permissions `hospital.ip.view|manage`, `hospital.claim.manage`, `hospital.rx.vie
 ### Online orders (OMN-02..04, INT-06, V202612303400)
 `online_channel` (per tenant and `order_channel` code: on/off, fulfilling branch, shop key, stock address with sealed key, rules confirmation), `online_channel_item` (medicine ↔ channel code), `online_order` (details sealed; unique channel + external ref; NEW → ACCEPTED → READY → DISPATCHED → COMPLETED, or REJECTED / CANCELLED; `held_bill_id`), `online_order_line`. All with RLS. No stock or money is posted here.
 Permissions `online.order.view|manage`, `online.channel.manage`; API scopes `onlineorders.write`, `onlineorders.read`.
+
+- GST-07: `purchase_invoice.input_credit`, `gst_rcm_supply.input_credit` (V202612312300, false = the tax is cost, fixed at posting); platform table `composition_return_rule(valid_from, cgst_percent, sgst_percent, cmp08_due_day, gstr4_due_month, gstr4_due_day)` (V202612312400, no RLS).

@@ -72,7 +72,7 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
      inside the rate's own period (409 TAX_RATE_PERIOD_MISMATCH). The mapping's end date is not tied to the rate's end date.
   7. A rate's end date can't be set before the start of an HSN mapping that uses it (409 TAX_RATE_PERIOD_MISMATCH).
   8. Reading and writing both need `taxation.settings.manage`; another tenant's id is 404, never 403.
-- **Not built:** any seeded rate or HSN row (the accountant enters them); the composition tax on turnover (GSTR-4); an HSN master table / lookup;
+- **Not built:** any seeded rate or HSN row (the accountant enters them); composition interest / late fee (the CMP-08 / GSTR-4 figures are built: `CompositionReturnService`, rate and due dates in `composition_return_rule`); an HSN master table / lookup;
   import of the rates from a notification; a "rate for this HSN on this date" lookup for other modules
   (add `taxation.api` when the first consumer needs it); an item's HSN is not validated against `hsn_tax` yet (VALIDATION §4 says it
   should be once rates exist).

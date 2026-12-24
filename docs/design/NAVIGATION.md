@@ -179,6 +179,7 @@ Rules:
 | GST & Compliance | Invoice Management | /gst/ims | B | GST-14 |  |  | `taxation.report.view` |
 | GST & Compliance | Reverse Charge | /gst/rcm | B | GST-12 |  |  | `taxation.report.view` |
 | GST & Compliance | GSTR-9 Summary | /gst/gstr-9 | B | GST-13 |  |  | `taxation.report.view` |
+| GST & Compliance | Composition Returns | /gst/composition | B | GST-07 |  |  | `taxation.report.view` |
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Schedule X Records | /compliance/registers/x | R | CMP-02 |  |  | `compliance.register.view` |

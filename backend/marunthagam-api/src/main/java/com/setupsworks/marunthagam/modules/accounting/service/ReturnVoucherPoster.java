@@ -101,10 +101,13 @@ class ReturnVoucherPoster {
         List<Entry> entries = new ArrayList<>();
         entries.add(new Entry(store.partyLedger(e.tenantId(), supplier.id(), PurchaseVoucherPoster.supplierCode(supplier), supplier.name(), userId, now), "DR", e.grandTotal()));
         String event = e.rateDifference() ? "PURCHASE_RATE_NOTE" : PURCHASE_RETURN;
-        ledger(entries, e.tenantId(), event, e.rateDifference() ? "DISCOUNT" : "PURCHASE_RETURN", e.date(), "CR", e.taxable(), userId, now);
-        ledger(entries, e.tenantId(), event, "INPUT_CGST", e.date(), "CR", e.cgst(), userId, now);
-        ledger(entries, e.tenantId(), event, "INPUT_SGST", e.date(), "CR", e.sgst(), userId, now);
-        ledger(entries, e.tenantId(), event, "INPUT_IGST", e.date(), "CR", e.igst(), userId, now);
+        ledger(entries, e.tenantId(), event, e.rateDifference() ? "DISCOUNT" : "PURCHASE_RETURN", e.date(), "CR",
+                e.inputCredit() ? e.taxable() : e.taxable().add(e.cgst()).add(e.sgst()).add(e.igst()), userId, now);
+        if (e.inputCredit()) {
+            ledger(entries, e.tenantId(), event, "INPUT_CGST", e.date(), "CR", e.cgst(), userId, now);
+            ledger(entries, e.tenantId(), event, "INPUT_SGST", e.date(), "CR", e.sgst(), userId, now);
+            ledger(entries, e.tenantId(), event, "INPUT_IGST", e.date(), "CR", e.igst(), userId, now);
+        }
         if (!e.rateDifference()) {
             ledger(entries, e.tenantId(), event, "ROUND_OFF", e.date(), e.roundOff().signum() >= 0 ? "CR" : "DR", e.roundOff().abs(), userId, now);
         }

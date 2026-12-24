@@ -268,7 +268,8 @@ public class RateNoteService {
         if ("SALE".equals(side)) {
             events.publishEvent(new ReturnNoteEvents.CreditNotePosted(tenantId, invoice.branchId(), id, docNo, today, invoice.partyId(), invoice.partyName(), taxable, cgst, sgst, igst, BigDecimal.ZERO, BigDecimal.ZERO, grand, settle, true));
         } else {
-            events.publishEvent(new ReturnNoteEvents.DebitNotePosted(tenantId, invoice.branchId(), id, docNo, today, invoice.partyId(), taxable, cgst, sgst, igst, BigDecimal.ZERO, grand, true));
+            events.publishEvent(new ReturnNoteEvents.DebitNotePosted(tenantId, invoice.branchId(), id, docNo, today, invoice.partyId(), taxable, cgst, sgst, igst, BigDecimal.ZERO, grand, true,
+                    store.purchaseInputCredit(tenantId, invoice.id())));
         }
         return new Created(detail(tenantId, side, id), false);
     }

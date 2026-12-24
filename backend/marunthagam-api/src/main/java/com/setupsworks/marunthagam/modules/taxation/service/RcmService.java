@@ -72,8 +72,11 @@ public class RcmService {
     private final AuditRecorder audit;
     private final ApplicationEventPublisher events;
 
+    private final com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit inputCredit;
     RcmService(JdbcTemplate jdbc, GstPeriods periods, PermissionChecker permissions, AuditRecorder audit,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events,
+            com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit inputCredit) {
+        this.inputCredit = inputCredit;
         this.jdbc = jdbc;
         this.periods = periods;
         this.permissions = permissions;
@@ -152,18 +155,19 @@ public class RcmService {
                 .setScale(2, RoundingMode.HALF_UP) : BigDecimal.ZERO;
         BigDecimal cgst = in.interState() ? BigDecimal.ZERO
                 : in.taxable().multiply(half).setScale(2, RoundingMode.HALF_UP);
+        boolean credit = inputCredit.claims(tenantId, in.branchId());
         jdbc.update("""
                 insert into gst_rcm_supply (id, tenant_id, branch_id, company_id, fy, seq, doc_no, doc_date,
                     supplier_name, supplier_gstin, description, hsn_sac, inter_state, taxable, gst_rate, cgst, sgst,
-                    igst, created_by)
-                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    igst, created_by, input_credit)
+                values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                 in.id(), tenantId, in.branchId(), companyId, fy, seq, docNo, in.docDate(), in.supplierName().strip(),
                 in.supplierGstin() == null || in.supplierGstin().isBlank() ? null : in.supplierGstin(),
                 in.description().strip(), in.hsnSac(), in.interState(), in.taxable(), in.gstRate(), cgst, cgst, igst,
-                TenantContext.userId().orElse(null));
+                TenantContext.userId().orElse(null), credit);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.GST_RETURN, in.id(), "Posted self-invoice " + docNo));
         events.publishEvent(new RcmPosted(tenantId, in.branchId(), in.id(), docNo, in.docDate(), cgst, cgst, igst,
-                false));
+                false, credit));
         return read(tenantId, period, companyId);
     }
 
@@ -185,7 +189,7 @@ public class RcmService {
                     "Cancelled self-invoice " + row.get("doc_no")));
             events.publishEvent(new RcmPosted(tenantId, (UUID) row.get("branch_id"), id, (String) row.get("doc_no"),
                     date, (BigDecimal) row.get("cgst"), (BigDecimal) row.get("sgst"), (BigDecimal) row.get("igst"),
-                    true));
+                    true, (Boolean) row.get("input_credit")));
         }
         return read(tenantId, YearMonth.from(date).toString(), (UUID) row.get("company_id"));
     }

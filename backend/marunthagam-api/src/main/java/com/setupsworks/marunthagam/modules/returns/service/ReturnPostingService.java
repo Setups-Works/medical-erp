@@ -148,7 +148,7 @@ public class ReturnPostingService {
                 userId, now));
         events.publishEvent(new ReturnNoteEvents.DebitNotePosted(tenantId, before.branchId(),
                 noteId, docNo, today, before.supplier().id(), taxable, cgst, sgst, igst,
-                BigDecimal.ZERO, grand, false));
+                BigDecimal.ZERO, grand, false, settlements.returnInputCredit(tenantId, id)));
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PURCHASE_RETURN, id,
                 "Posted purchase return " + before.docNo() + " with debit note " + docNo)
                 .before(Map.of("status", "DRAFT"))
