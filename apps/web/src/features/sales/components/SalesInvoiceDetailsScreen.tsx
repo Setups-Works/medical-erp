@@ -14,6 +14,7 @@ import { PRINT_PERMISSION, printHref } from "../printUtils";
 import { SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
 import { SALES_RETURN_MANAGE_PERMISSION, returnHref } from "@/features/returns/salesReturnUtils";
 import { ShareBillButton } from "./ShareBillButton";
+import { WhatsAppConsent } from "@/features/party/components/WhatsAppConsent";
 
 /**
  * Sales invoice details (/sales/invoices/[id], POS-20 second half, POS-11 share), served at /sales/invoices/detail?id=
@@ -289,7 +290,10 @@ function Actions({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
         {(inv.actions ?? []).map((a) => (
           <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
             {(a.key === "SHARE_WHATSAPP" || a.key === "SHARE_SMS") && a.available && canPrint && inv.id ? (
-              <ShareBillButton invoiceId={inv.id} channel={a.key === "SHARE_SMS" ? "sms" : "whatsapp"} />
+              <>
+                <ShareBillButton invoiceId={inv.id} channel={a.key === "SHARE_SMS" ? "sms" : "whatsapp"} />
+                {a.key === "SHARE_WHATSAPP" && inv.customer?.partyId && <WhatsAppConsent partyId={inv.customer.partyId} onlyWhenMissing />}
+              </>
             ) : (
               <Button
                 variant="outline"

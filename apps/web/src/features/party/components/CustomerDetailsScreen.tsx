@@ -19,6 +19,7 @@ import { PartyTermsCard } from "./PartyTermsCard";
 import { PartyInterestCard } from "./PartyInterestCard";
 import { PartyTaxCard } from "./PartyTaxCard";
 import { PartyReminderCard } from "./PartyReminderCard";
+import { WhatsAppConsent } from "./WhatsAppConsent";
 import { PartyRoleLinkCard } from "./PartyRoleLinkCard";
 import { PartyTransportCard } from "./PartyTransportCard";
 
@@ -155,6 +156,7 @@ export function CustomerDetailsScreen() {
         <Profile customer={data} />
         <Business customer={data} />
       </div>
+      <WhatsAppConsent partyId={id} />
       <PartyProfileCards partyId={id} createPermission="party.customer.create" profile={data.profile} />
       <PartyTermsCard id={id} customer={true} />
       <PartyTransportCard id={id} />

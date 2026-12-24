@@ -7,7 +7,9 @@ import { isApiError, type CustomerDetail, type PartyOptions } from "@meno/api-cl
 import { Button, Callout, Dialog, DialogContent, Field, Input, Select, Skeleton, SuggestInput } from "@meno/ui";
 import { customerContactForm, toCustomerContact, type CustomerContactValues } from "@meno/validation";
 import { CustomerHealthCard } from "@/features/party/components/CustomerHealthCard";
+import { WhatsAppConsentField, useCanRecordConsent } from "@/features/party/components/WhatsAppConsent";
 import { useChangeCustomerContact, useCustomer, usePartyOptions } from "@/features/party/queries";
+import { useRecordWhatsappConsent, useReminders } from "@/features/party/taxQueries";
 import { PARTY_CODES } from "@/features/party/utils";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
@@ -44,6 +46,12 @@ export function EditCustomerDialog({ id, onClose, onClosed, onSaved }: Props) {
 function ContactForm({ customer, options, onClose, onSaved }: { customer: CustomerDetail; options: PartyOptions } & Pick<Props, "onClose" | "onSaved">) {
   const change = useChangeCustomerContact(customer.id ?? "");
   const [failure, setFailure] = useState<string | null>(null);
+  const reminders = useReminders(customer.id ?? "");
+  const recordConsent = useRecordWhatsappConsent();
+  const canRecordConsent = useCanRecordConsent();
+  // Null until the person touches it, so the saved answer shows once it has loaded.
+  const [picked, setPicked] = useState<boolean | null>(null);
+  const consented = reminders.data?.whatsappOptIn ?? false;
   const billing = customer.profile?.addresses?.find((a) => a.type === PARTY_CODES.billing);
   const states = (options.states ?? []).map((s) => ({ value: s.code ?? "", label: s.name ?? "" }));
   const form = useForm<CustomerContactValues>({
@@ -59,8 +67,9 @@ function ContactForm({ customer, options, onClose, onSaved }: { customer: Custom
   const submit = form.handleSubmit(async (v) => {
     setFailure(null);
     try {
-      const saved = await change.mutateAsync({ body: toCustomerContact(v, PARTY_CODES.billing), version: customer.version ?? 0 });
-      onSaved({ id: saved.id ?? "", name: saved.name ?? v.name, phone: saved.phone });
+      const updated = await change.mutateAsync({ body: toCustomerContact(v, PARTY_CODES.billing), version: customer.version ?? 0 });
+      if (picked !== null && picked !== consented) await recordConsent.mutateAsync({ partyId: customer.id ?? "", agreed: picked }).catch(() => undefined);
+      onSaved({ id: updated.id ?? "", name: updated.name ?? v.name, phone: updated.phone });
     } catch (e) {
       const message = problemMessage(e, "Couldn't save the customer. Try again.");
       const field = isApiError(e) ? e.problem.field : undefined;
@@ -91,6 +100,7 @@ function ContactForm({ customer, options, onClose, onSaved }: { customer: Custom
         </div>
         <Field label="State" error={errors.stateCode?.message}><Controller control={form.control} name="stateCode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={states} placeholder="Choose the state" />} /></Field>
       </div>
+      {canRecordConsent && reminders.data && <WhatsAppConsentField checked={picked ?? consented} onChange={setPicked} />}
       {failure && <Callout tone="critical">{failure}</Callout>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button variant="outline" onClick={onClose}>Cancel (Esc)</Button>

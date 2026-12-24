@@ -86,6 +86,7 @@ public class PartyReminderStore {
                 select r.party_id, p.party_type, p.name, r.days_before, r.overdue_every_days
                   from party_reminder_rule r join party p on p.id = r.party_id and p.tenant_id = r.tenant_id
                  where r.tenant_id = :tenantId and p.merged_into_id is null and p.is_active
+                   and cardinality(r.days_before) > 0
                  order by lower(p.name), p.id""", new MapSqlParameterSource("tenantId", tenantId),
                 (rs, n) -> new Enabled(rs.getObject("party_id", UUID.class), rs.getString("party_type"),
                         rs.getString("name"), days(rs.getArray("days_before")), (Integer) rs.getObject("overdue_every_days")));
