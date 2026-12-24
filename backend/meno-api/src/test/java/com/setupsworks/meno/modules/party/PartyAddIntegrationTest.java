@@ -159,8 +159,10 @@ class PartyAddIntegrationTest {
                 .replaceAll("(?s)\"addresses\":\\[.*?\\],\\s*\"licences\"", "\"addresses\":[],\"licences\"");
         call(post(CUSTOMERS).contentType(MediaType.APPLICATION_JSON).content(noAddress), owner)
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.type").value("CUSTOMER"));
-        post422(owner, noAddress.replace("Counter Person", "Counter Shop").replace("\"RETAIL\"", "\"RETAILER\""),
-                "PARTY_BILLING_ADDRESS_REQUIRED", "addresses");
+        call(post(CUSTOMERS).contentType(MediaType.APPLICATION_JSON)
+                .content(noAddress.replace("Counter Person", "Counter Shop").replace("\"RETAIL\"", "\"RETAILER\"")), owner)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("PARTY_BILLING_ADDRESS_REQUIRED"))
+                .andExpect(jsonPath("$.field").value("addresses"));
         // A supplier type is not a customer type.
         call(post(CUSTOMERS).contentType(MediaType.APPLICATION_JSON)
                 .content(party("Delta", "DISTRIBUTOR", "UNREGISTERED", null, "33", "[]")), owner)
