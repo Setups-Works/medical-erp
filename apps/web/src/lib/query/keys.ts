@@ -43,7 +43,7 @@ export const keys = {
   loyaltyProgram: ["crm", "loyalty-program"] as const,
   loyaltyEntries: (partyId: string) => ["crm", "loyalty-entries", partyId] as const,
   offers: { all: ["crm", "offers"] as const, options: ["crm", "offers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "offers", "list", filter, page] as const, usage: (from: string, to: string) => ["crm", "offers", "usage", from, to] as const },
-  giftVouchers: { all: ["crm", "vouchers"] as const, options: ["crm", "vouchers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "vouchers", "list", filter, page] as const, one: (id: string) => ["crm", "vouchers", "one", id] as const },
+  giftVouchers: { all: ["crm", "vouchers"] as const, options: ["crm", "vouchers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "vouchers", "list", filter, page] as const, one: (id: string) => ["crm", "vouchers", "one", id] as const, usable: (partyId: string, branchId: string | undefined) => ["crm", "vouchers", "usable", partyId, branchId] as const },
   segments: ["crm", "segments"] as const,
   segmentMembers: (id: string) => ["crm", "segments", id, "members"] as const,
   memberships: ["crm", "memberships"] as const,

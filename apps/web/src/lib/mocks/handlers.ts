@@ -14981,7 +14981,7 @@ function posPrice(body: PosMockBill) {
   return { lines, services, grand, couponProblem, offers: offerSum > 0n ? running.slice(0, 1).map((x) => ({ offerId: x.id, name: x.name, couponCode: x.couponCode, discount: posText(offerSum) })) : [], totals: { offerDiscount: posText(offerSum), services: posText(servicesTotal), subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
 }
 /** Gift vouchers (/crm/vouchers, CRM-09): a new page load starts without any. */
-type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; status: string; version: number; entries: Record<string, unknown>[] };
+type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; partyId?: string; status: string; version: number; entries: Record<string, unknown>[] };
 const giftVoucherStore: MockGiftVoucher[] = [];
 const voucherByCode = (typed: string | undefined) => giftVoucherStore.find((v) => v.code === (typed ?? "").replace(/[\s-]/g, "").toUpperCase());
 const giftVoucherState = (v: MockGiftVoucher) => (v.status !== "ACTIVE" ? v.status : v.balance === 0n ? "USED" : v.expiresOn < offerToday() ? "EXPIRED" : "ACTIVE");
@@ -15014,6 +15014,11 @@ const giftVoucherHandlers = [
   http.get(`${API}/gift-vouchers/options`, withAuth(({ user, tenant }) => (permissionsOf(user).includes("sales.voucher.view")
     ? HttpResponse.json({ branches: giftVoucherBranches(tenant), tenders: giftVoucherTenders, maxValue: "10000", expiresOn: `${Number(offerToday().slice(0, 4)) + 1}${offerToday().slice(4).replace("-02-29", "-02-28")}` })
     : denied()))),
+  http.get(`${API}/gift-vouchers/usable`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.bill.create")) return denied();
+    const partyId = new URL(request.url).searchParams.get("partyId");
+    return HttpResponse.json(giftVoucherStore.filter((v) => v.partyId === partyId && giftVoucherState(v) === "ACTIVE").map((v) => ({ last4: v.code.slice(8), balance: posText(v.balance), expiresOn: v.expiresOn })));
+  })),
   http.get(`${API}/gift-vouchers/:id`, withAuth<{ id: string }>(({ user, params }) => {
     if (!permissionsOf(user).includes("sales.voucher.view")) return denied();
     const v = giftVoucherStore.find((x) => x.id === params.id);
@@ -15026,10 +15031,10 @@ const giftVoucherHandlers = [
   })),
   http.post(`${API}/gift-vouchers`, withAuth(async ({ user, tenant, request }) => {
     if (!permissionsOf(user).includes("sales.voucher.manage")) return denied();
-    const body = (await request.json()) as { id: string; branchId?: string; value: string; tender: string; reference?: string; recipient?: string; expiresOn: string };
+    const body = (await request.json()) as { id: string; branchId?: string; value: string; tender: string; reference?: string; recipient?: string; partyId?: string; expiresOn: string };
     const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => letters[n % letters.length]).join("");
-    const v: MockGiftVoucher = { id: body.id, code, branchName: giftVoucherBranches(tenant).find((b) => b.code === body.branchId)?.label ?? "Main shop", value: posPaise(body.value), balance: posPaise(body.value), soldOn: offerToday(), expiresOn: body.expiresOn, recipient: body.recipient, status: "ACTIVE", version: 0, entries: [] };
+    const v: MockGiftVoucher = { id: body.id, code, branchName: giftVoucherBranches(tenant).find((b) => b.code === body.branchId)?.label ?? "Main shop", value: posPaise(body.value), balance: posPaise(body.value), soldOn: offerToday(), expiresOn: body.expiresOn, recipient: body.recipient, partyId: body.partyId, status: "ACTIVE", version: 0, entries: [] };
     voucherMove(v, "SALE", v.value, { tender: body.tender, reference: body.reference });
     giftVoucherStore.push(v);
     return HttpResponse.json(giftVoucherView(v, true), { status: 201 });

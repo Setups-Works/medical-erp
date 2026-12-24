@@ -17777,6 +17777,45 @@ paths:
       summary: "Branches, payment modes, the highest value and the usual last day"
       tags:
       - Gift vouchers
+  /api/v1/gift-vouchers/usable:
+    get:
+      description: "Needs sales.bill.create. At most five, the one ending first on\
+        \ top."
+      operationId: listCustomerGiftVouchers
+      parameters:
+      - in: query
+        name: partyId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftVoucherReminder"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/GiftVoucherReminder"
+          description: SALES_VOUCHER_BRANCH_INVALID
+      summary: "A customer's vouchers that can pay a bill at this branch, without\
+        \ their codes"
+      tags:
+      - Gift vouchers
   /api/v1/gift-vouchers/{id}:
     get:
       description: The code is only sent to people with sales.voucher.manage.
@@ -68112,6 +68151,17 @@ components:
       required:
       - reason
       - tender
+    GiftVoucherReminder:
+      type: object
+      description: "Never the code: the customer shows it."
+      properties:
+        balance:
+          type: string
+        expiresOn:
+          type: string
+          format: date
+        last4:
+          type: string
     GiftVoucherSaleRequest:
       type: object
       description: "id: made by the screen, so a retry sells one voucher. Without\

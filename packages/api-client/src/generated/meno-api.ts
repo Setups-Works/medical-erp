@@ -8018,6 +8018,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/gift-vouchers/usable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A customer's vouchers that can pay a bill at this branch, without their codes
+         * @description Needs sales.bill.create. At most five, the one ending first on top.
+         */
+        get: operations["listCustomerGiftVouchers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/gift-vouchers/{id}": {
         parameters: {
             query?: never;
@@ -31074,6 +31094,13 @@ export interface components {
             reason: string;
             reference?: string;
             tender: string;
+        };
+        /** @description Never the code: the customer shows it. */
+        GiftVoucherReminder: {
+            balance?: string;
+            /** Format: date */
+            expiresOn?: string;
+            last4?: string;
         };
         /** @description id: made by the screen, so a retry sells one voucher. Without expiresOn the business's usual time is used. */
         GiftVoucherSaleRequest: {
@@ -63364,6 +63391,38 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["GiftVoucherOptions"];
+                };
+            };
+        };
+    };
+    listCustomerGiftVouchers: {
+        parameters: {
+            query: {
+                partyId: string;
+                branchId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftVoucherReminder"][];
+                };
+            };
+            /** @description SALES_VOUCHER_BRANCH_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GiftVoucherReminder"][];
                 };
             };
         };
