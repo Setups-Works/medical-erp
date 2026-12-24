@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import type { OnboardingOptions, SettingInfo } from "@meno/api-client";
@@ -11,7 +10,9 @@ import { applyApiError } from "@/lib/problem";
 import { useConfiguration, useOnboardingOptions, useSaveConfiguration } from "../queries";
 import { useGoNext } from "../useGoNext";
 import { toSelect } from "../utils";
+import { GstSetupSection } from "./GstSetupSection";
 import { InvoicePreview } from "./InvoicePreview";
+import { SeriesSetupSection } from "./SeriesSetupSection";
 import { StepFrame } from "./StepFrame";
 
 const FORM_ID = "configuration-form";
@@ -87,6 +88,7 @@ function ConfigurationFormView({ options, current, save, onError }: { options: O
 
   return (
     <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="flex min-w-0 flex-col gap-7">
       <form id={FORM_ID} onSubmit={onSubmit} noValidate className="flex flex-col gap-7">
         {groups.map((g) => (
           <fieldset key={g.code} className="flex flex-col gap-5" data-testid={`config-group-${g.code}`}>
@@ -140,9 +142,12 @@ function ConfigurationFormView({ options, current, save, onError }: { options: O
           </fieldset>
         ))}
         <p className="text-[12.5px] text-ink-3">
-          Bill numbers are set per branch in <Link href="/admin/number-series/" className="underline underline-offset-2 hover:text-ink">Number series</Link>, and a discount limit for each role in Settings. Logo and signature images come in a later release. Everything here can be changed in Settings at any time.
+          A discount limit for each role is set in Settings. Logo and signature images come in a later release. Everything here can be changed in Settings at any time.
         </p>
       </form>
+      <GstSetupSection />
+      <SeriesSetupSection />
+      </div>
       <div className="lg:sticky lg:top-4 lg:self-start">
         <InvoicePreview
           v={{
