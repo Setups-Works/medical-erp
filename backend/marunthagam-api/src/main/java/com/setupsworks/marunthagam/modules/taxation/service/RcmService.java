@@ -85,6 +85,20 @@ public class RcmService {
     }
 
     /** Posted supplies of the dates, for GSTR-3B and GSTR-9. */
+    record Line(String gstin, String supplier, BigDecimal rate, BigDecimal taxable, BigDecimal igst, BigDecimal cgst,
+            BigDecimal sgst) {
+    }
+
+    List<Line> lines(UUID tenantId, UUID companyId, LocalDate from, LocalDate to) {
+        return jdbc.query("""
+                select supplier_gstin, supplier_name, gst_rate, taxable, igst, cgst, sgst from gst_rcm_supply
+                 where tenant_id = ? and company_id = ? and status = 'POSTED' and doc_date between ? and ?
+                 order by doc_date, seq""",
+                (rs, i) -> new Line(rs.getString(1), rs.getString(2), rs.getBigDecimal(3), rs.getBigDecimal(4),
+                        rs.getBigDecimal(5), rs.getBigDecimal(6), rs.getBigDecimal(7)),
+                tenantId, companyId, from, to);
+    }
+
     TaxSum totals(UUID tenantId, UUID companyId, LocalDate from, LocalDate to) {
         TaxSum sum = new TaxSum();
         jdbc.query("""

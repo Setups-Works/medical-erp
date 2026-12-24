@@ -24,7 +24,7 @@ function Figures({ label, rows }: { label: string; rows: Row[] }) {
     <DataTable
       label={label}
       rows={rows}
-      getKey={(r) => r.code ?? ""}
+      getKey={(r) => `${r.code ?? ""} ${r.label ?? ""}`}
       emptyTitle="Nothing to report."
       columns={[
         { key: "label", header: "Table", cell: (r) => `${r.code ?? ""} · ${r.label ?? ""}` },
@@ -52,7 +52,7 @@ export function CompositionReturnsScreen() {
   const companies = data.data?.companies ?? [];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="GST & Compliance" title="Composition returns" description="CMP-08 and GSTR-4 figures from your posted documents, to type into the GST portal. Interest and late fee are not included." />
+      <PageHeader eyebrow="GST & Compliance" title="Composition returns" description="CMP-08 and GSTR-4 figures from your posted documents, to type into the GST portal. Interest, late fee and TDS/TCS credit are not included." />
       <div className="grid gap-3 sm:grid-cols-3">
         <Field label="Financial year">
           <Select value={year} onValueChange={setYear} options={years().map((v) => ({ value: v, label: v }))} />
@@ -90,6 +90,8 @@ export function CompositionReturnsScreen() {
               </Button>
             </div>
             <Figures label="GSTR-4 tables" rows={data.data.annual ?? []} />
+            <h3 className="text-[13.5px] font-medium text-ink">Table 4 by supplier and rate</h3>
+            <Figures label="GSTR-4 Table 4 by supplier" rows={data.data.suppliers ?? []} />
           </section>
         </>
       )}

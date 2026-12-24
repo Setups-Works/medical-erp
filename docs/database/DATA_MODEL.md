@@ -646,3 +646,5 @@ Permissions `hospital.ip.view|manage`, `hospital.claim.manage`, `hospital.rx.vie
 Permissions `online.order.view|manage`, `online.channel.manage`; API scopes `onlineorders.write`, `onlineorders.read`.
 
 - GST-07: `purchase_invoice.input_credit`, `gst_rcm_supply.input_credit` (V202612312300, false = the tax is cost, fixed at posting); platform table `composition_return_rule(valid_from, cgst_percent, sgst_percent, cmp08_due_day, gstr4_due_month, gstr4_due_day)` (V202612312400, no RLS).
+
+- GST-07: `composition_return_rule.goods_services_rows` (V202612312500).
