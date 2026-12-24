@@ -2,12 +2,11 @@ import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Purchase dashboard happy path (PUR-12) on the MSW mocks: open orders and pending lines show their counts; the other
- * two tiles say where to look. Someone without the permission gets the friendly notice. Runs on the counter-pc
+ * Purchase dashboard happy path (PUR-12) on the MSW mocks: every tile shows its figure and opens the page behind it. Someone without the permission gets the friendly notice. Runs on the counter-pc
  * and phone projects.
  */
 test.describe("purchase dashboard", () => {
-  test("owner sees four tiles: order figures are live, payables and price changes say where to look", async ({ page }) => {
+  test("owner sees four tiles with their figures, linked to their pages", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase dashboard" })).toBeVisible();
@@ -17,11 +16,12 @@ test.describe("purchase dashboard", () => {
     for (const title of ["Open purchase orders", "Pending goods received", "Payables due", "Price changes"]) {
       await expect(page.getByRole("heading", { level: 2, name: title })).toBeVisible();
     }
-    await expect(page.getByTestId("tile-unavailable")).toHaveCount(2);
-    await expect(page.getByTestId("tile-unavailable").first()).toHaveText("Not available yet");
-    await expect(page.getByTestId("tile-PAYABLES_DUE")).toContainText("Open a supplier");
-    await expect(page.getByTestId("tile-PRICE_CHANGES")).toContainText("Price analysis");
-    await expect(page.getByTestId("tile-value")).toHaveCount(2);
+    await expect(page.getByTestId("tile-value")).toHaveCount(4);
+    await expect(page.getByTestId("tile-OPEN_POS")).toContainText("orders waiting for goods");
+    await expect(page.getByTestId("tile-PAYABLES_DUE")).toContainText("₹18,250.00");
+    await expect(page.getByTestId("tile-PRICE_CHANGES")).toContainText("1medicine cost");
+    await page.getByTestId("tile-PENDING_GRNS").getByRole("link").click();
+    await expect(page).toHaveURL(/\/purchase\/pending\//);
   });
 
   test("the keyboard reaches a control on the page", async ({ page }) => {

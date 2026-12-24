@@ -52,7 +52,7 @@ export function EInvoicesScreen() {
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const columns: DataColumn<EInvoiceRow>[] = [
     ...(canMake ? [{ id: "pick", header: "", track: "40px", cell: (r: EInvoiceRow) => (r.status === "PENDING" ? <Checkbox checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} data-testid="ei-pick" /> : null) }] : []),
-    { id: "no", header: "Invoice", track: "150px", cell: (r) => <Link href={`/wholesale/invoices/detail?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] text-ink underline underline-offset-4" data-testid="ei-open">{r.docNo}</Link> },
+    { id: "no", header: "Invoice", track: "150px", cell: (r) => <Link href={`/wholesale/invoices/detail/?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] text-ink underline underline-offset-4" data-testid="ei-open">{r.docNo}</Link> },
     { id: "date", header: "Date", track: "110px", className: "text-ink-2", cell: (r) => formatDate(r.docDate ?? "") },
     { id: "customer", header: "Customer", track: "minmax(0,1.5fr)", className: "truncate", cell: (r) => <><span className="block truncate">{r.customerName ?? "Walk-in"}</span><span className="block font-mono text-[12px] text-ink-3">{r.buyerGstin}</span></> },
     { id: "total", header: "Total", track: "120px", className: "text-right tabular-nums", cell: (r) => formatMoney(r.grandTotal) },
@@ -62,7 +62,7 @@ export function EInvoicesScreen() {
     <>
       <span className="flex items-center gap-2">
         {canMake && r.status === "PENDING" && <Checkbox checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} />}
-        <Link href={`/wholesale/invoices/detail?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] underline underline-offset-4">{r.docNo}</Link>
+        <Link href={`/wholesale/invoices/detail/?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] underline underline-offset-4">{r.docNo}</Link>
         <Badge tint={STATUS[r.status ?? ""]?.tint ?? "slate"}>{STATUS[r.status ?? ""]?.label ?? r.status}</Badge>
       </span>
       <span className="text-[12.5px] text-ink-2">{r.customerName ?? "Walk-in"} · {formatDate(r.docDate ?? "")} · {formatMoney(r.grandTotal)}</span>

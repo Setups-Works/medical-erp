@@ -38,12 +38,12 @@ test.describe("subscription plan", () => {
     await page.goto("/onboarding/plan/");
     await expect(page.getByTestId("plan-current")).toContainText("has 14 days left");
     const until = (await page.getByTestId("plan-current").innerText()).match(/until (\d{4}-\d{2}-\d{2})/)?.[1];
-    await page.getByRole("radio", { name: /Retail Starter/ }).click();
+    await page.getByRole("radio", { name: /Basic/ }).click();
     await expect(page.getByTestId("plan-trial-note")).toContainText(`keeps your trial end date (${until})`);
     await page.getByRole("button", { name: "Start 14-day trial" }).click();
     await page.waitForURL(/\/onboarding\/(?!plan)/);
     await page.goto("/onboarding/plan/");
-    await expect(page.getByTestId("plan-current")).toContainText(`Retail Starter has 14 days left (until ${until})`);
+    await expect(page.getByTestId("plan-current")).toContainText(`Basic has 14 days left (until ${until})`);
   });
 
   test("a business on a paid plan can't change it here", async ({ page }) => {

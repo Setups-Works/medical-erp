@@ -276,3 +276,9 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - The counter's maths is `@meno/billing-engine` `counterBill`, the twin of `PosMaths`; both run `contracts/test-vectors/pricing/counter.json`. Change the vectors first.
 
 - MOB-06 (ADR-0031): `PosOptions.bluetoothPrinter` comes from `BluetoothPrinterProperties` (`meno.sales.bluetooth-printer`), and `PosQuote.onlineOnlyItemIds` names the prescription / register medicines a counter without an offline copy must not keep to send later.
+
+## Invoice pricing and tax (`SalesInvoiceService.create`, corrected 24-12-2026)
+- **Wholesale**: the rate before GST is the sales order's agreed rate, else the customer's price list / margin rule (`DistributorRateService`), else the batch PTR, else the MRP without its GST. GST is added on top; a rate that passes the MRP once GST is added is refused (`SALES_ABOVE_MRP`). **Retail**: the MRP, with the GST inside it. Both through `GstCalculator`. Before this, both were billed at MRP plus GST.
+- A medicine with no GST rate is refused (`SALES_TAX_RATE_MISSING`), never billed at 0%. TDS is recorded but never raises the invoice. The buyer's state comes from the GSTIN, else the billing address, and is stored as `place_of_supply`.
+- Each line snapshots HSN, maker, pack and schedule. A retail sale of a medicine that needs a prescription is refused here (POS-06): it is billed at the counter, which takes the prescription.
+- Not built: cess on these lines; GST switched off for a company registered as unregistered or composition (the bill of supply is chosen by hand, behind `taxation.composition.enabled`).

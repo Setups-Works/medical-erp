@@ -4,7 +4,7 @@ import { signUpThroughForm } from "./fixtures";
 /**
  * Sales invoice details (/sales/invoices/detail?id=, POS-20 details, POS-11 share) on the MSW mocks: opened from the list,
  * the header, lines and totals, a walk-in, a cancelled invoice with its reason, Share / Cancel shown disabled as
- * "Not built yet", Reprint opening the print page, an unknown id, a failed load with Try again, a person without the permission and the keyboard.
+ * the reason, Reprint opening the print page, an unknown id, a failed load with Try again, a person without the permission and the keyboard.
  * The mocks resolve the same thirty made-up invoices as the list (1 = newest, 3 = walk-in, 10 = cancelled).
  */
 const ID = (i: number) => `00000000-0000-4000-8000-0000000100${String(i).padStart(2, "0")}`;

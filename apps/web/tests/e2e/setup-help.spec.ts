@@ -43,7 +43,7 @@ test.describe("set-up help", () => {
     await expect(page.getByTestId("help-not-usable")).toContainText("Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.");
     await expect(page.getByTestId("help-activity-empty")).toHaveText("No support activity yet.");
     await expect(page.getByTestId("help-chat")).toContainText("Chat is not available yet");
-    await expect(page.getByTestId("help-not-built")).toContainText("Chat");
+    await expect(page.getByTestId("help-not-built")).toContainText("Staff handling of call requests");
     await expect(page.getByTestId("help-partner")).toHaveCount(0);
     // View only is the suggested choice, 24 hours the default; nothing is given until the owner confirms.
     await expect(page.getByRole("radio", { name: /View only/ })).toBeChecked();

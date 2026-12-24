@@ -28,7 +28,7 @@ export function WarehouseSettingsScreen() {
       className="mb-0"
       actions={
         permissions.has("tenancy.warehouse.view") && (
-          <Button variant="outline" onClick={() => router.push("/inventory/warehouses")}>
+          <Button variant="outline" onClick={() => router.push("/inventory/warehouses/")}>
             Warehouse management
           </Button>
         )

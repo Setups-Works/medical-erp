@@ -4,7 +4,7 @@ import { signUpThroughForm } from "./fixtures";
 /**
  * Sales invoice list (POS-20, read only) on the MSW mocks: the honest empty state, thirty made-up invoices over two pages
  * with the figures of the whole filtered set, the status, search and date filters, the API's date-range message, Reprint /
- * Share / Cancel shown disabled as "Not built yet", a failed load with Try again, a person without the permission and the
+ * Share / Cancel shown disabled with what to do instead, a failed load with Try again, a person without the permission and the
  * keyboard. Counter billing is not built, so nothing can be created here.
  */
 const rowsOf = (page: Page) => page.locator('[data-testid="si-table"] tbody tr, [data-testid="si-row"]');
@@ -20,8 +20,9 @@ test.describe("sales invoices", () => {
     await expect(page.getByText("No sales invoices yet. Invoices appear here once counter billing is in.")).toBeVisible();
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("si-not-built")).toContainText("Not built yet");
-    await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new/");
+    await expect(page.getByTestId("si-note")).toContainText("Open an invoice by its number");
+    await page.getByTestId("si-new").click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/new\/$/);
   });
 
   test("invoices show words for status, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {

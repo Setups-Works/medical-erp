@@ -222,12 +222,12 @@ public class OrderFulfilmentService {
                 throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_QTY_EXCEEDS_PENDING", "More than is pending on the order for " + ol.itemName() + ".").setProperty("field", at + "qty");
             }
             if (paid.signum() > 0) {
-                lines.add(new SalesInvoiceService.CreateLine(ol.itemId(), batch.id(), plain(paid), discountFor(ol, batch), "0", "0"));
+                lines.add(new SalesInvoiceService.CreateLine(ol.itemId(), batch.id(), plain(paid), plain(ol.discountPct()), "0", "0", false, ol.rate()));
                 orderLineByNo.add(ol.id());
                 freeByNo.add(false);
             }
             if (free.signum() > 0) {
-                lines.add(new SalesInvoiceService.CreateLine(ol.itemId(), batch.id(), plain(free), "100", "0", "0"));
+                lines.add(new SalesInvoiceService.CreateLine(ol.itemId(), batch.id(), plain(free), "100", "0", "0", false, ol.rate()));
                 orderLineByNo.add(ol.id());
                 freeByNo.add(true);
             }
@@ -268,17 +268,6 @@ public class OrderFulfilmentService {
 
     private LocalDate lastBlocked() {
         return today().minusDays(1).plusDays(settings.number("stock.expiry_block_days"));
-    }
-
-    /** The order's agreed price as a discount off the batch's MRP: rate x (1 - line discount) against MRP, 2 decimals, never below 0 (a price above MRP is billed at MRP). */
-    private static String discountFor(Line ol, Batch batch) {
-        BigDecimal mrp = batch.mrp();
-        if (mrp == null || mrp.signum() <= 0) {
-            return "0";
-        }
-        BigDecimal net = ol.rate().multiply(HUNDRED.subtract(ol.discountPct())).divide(HUNDRED, 8, RoundingMode.HALF_UP);
-        BigDecimal pct = HUNDRED.subtract(net.multiply(HUNDRED).divide(mrp, 2, RoundingMode.HALF_UP)).max(BigDecimal.ZERO).min(HUNDRED);
-        return pct.setScale(2, RoundingMode.HALF_UP).toPlainString();
     }
 
     private static BigDecimal number(String text, String field) {

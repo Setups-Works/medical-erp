@@ -51,7 +51,7 @@ export function LicenseScreen() {
           {data.keyLast4 && <p className="text-[12.5px] text-ink-3">Key ending {data.keyLast4}</p>}
           <LicenseCertificate certificate={data.certificate} />
           <p className="text-[12.5px] text-ink-3">
-            To renew or upgrade, contact MENO from <Link href="/help" className="underline">Help and support</Link>.
+            To renew or upgrade, contact MENO from <Link href="/help/" className="underline">Help and support</Link>.
           </p>
         </Card>
       )}

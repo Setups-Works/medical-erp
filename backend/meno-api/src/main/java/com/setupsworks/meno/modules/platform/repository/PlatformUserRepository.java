@@ -6,7 +6,10 @@ import java.util.UUID;
 
 import com.setupsworks.meno.modules.platform.domain.PlatformUser;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -14,6 +17,11 @@ import org.springframework.data.repository.query.Param;
 public interface PlatformUserRepository extends JpaRepository<PlatformUser, UUID> {
 
     Optional<PlatformUser> findByEmail(String email);
+
+    /** As {@link #findByEmail}, holding the row until the transaction ends, so parallel wrong passwords each count. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select u from PlatformUser u where u.email = :email")
+    Optional<PlatformUser> lockByEmail(@Param("email") String email);
 
     @Query(value = "select permission_code from platform_user_permission where user_id = :userId order by 1",
             nativeQuery = true)

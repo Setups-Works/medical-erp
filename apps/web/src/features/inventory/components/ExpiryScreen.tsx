@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { ExpiryAction, ExpiryBatch, ExpirySummary } from "@meno/api-client";
 import { Badge, Button, Callout, Card, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@meno/ui";
@@ -10,12 +11,12 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { EXPIRY_PAGE_SIZE, useExpiry } from "../queries";
-import { EXPIRED_WINDOW, EXPIRY_PERMISSION, actionLabel, batchValueText, countText, expiryRowTone, formatQty, isSearchTooShort, stockSearchHref, windowKeys, windowLabel, windowNote } from "../utils";
+import { EXPIRED_WINDOW, EXPIRY_PERMISSION, actionHref, actionLabel, batchValueText, countText, expiryRowTone, formatQty, isSearchTooShort, stockSearchHref, windowKeys, windowLabel, windowNote } from "../utils";
 
 /**
  * Expiry dashboard (/inventory/expiry, INV-05): batches with stock that expire within a window (the windows come from the
  * API) or are already expired, with a count and value per window. The actions on expiring stock (return to supplier,
- * discount, transfer) are listed as not built yet, with the API's reason, and are never clickable. Read-only; needs
+ * discount, transfer) open the page that does each. Read-only; needs
  * inventory.stock.view. Keyboard: "/" focuses search, Esc clears it, the window choice is a radio group (arrow keys).
  */
 export function ExpiryScreen() {
@@ -110,23 +111,23 @@ export function ExpiryScreen() {
   );
 }
 
-/** What can be done with expiring stock. Every action is off today; the API says why, and we show that sentence. */
+/** What can be done with expiring stock: each action opens the page that does it. */
 function ActionsCard({ actions }: { actions: readonly ExpiryAction[] }) {
+  const router = useRouter();
   if (actions.length === 0) return null;
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="expiry-actions">
       <div>
         <h2 className="font-display text-[15px] font-semibold text-ink">Actions on expiring stock</h2>
-        <p className="text-[12.5px] text-ink-3">These are not built yet, so nothing here changes your stock.</p>
+        <p className="text-[12.5px] text-ink-3">Each one opens its own page. Nothing here changes your stock.</p>
       </div>
       <ul className="flex flex-col divide-y divide-line">
         {actions.map((a) => (
           <li key={a.key} className="flex flex-col gap-1.5 py-2.5 first:pt-0 last:pb-0 sm:flex-row sm:items-center sm:gap-3" data-testid={`expiry-action-${a.key}`}>
-            <Button variant="outline" size="sm" disabled={!a.available} className="sm:w-48 sm:justify-start">
+            <Button variant="outline" size="sm" disabled={!a.available || !actionHref(a.key)} className="sm:w-48 sm:justify-start" onClick={() => router.push(actionHref(a.key)!)}>
               {actionLabel(a.key)}
             </Button>
             <span className="flex min-w-0 flex-wrap items-center gap-2 text-[12.5px] text-ink-3">
-              {!a.available && <Badge tint="slate">Not built yet</Badge>}
               {a.reason}
             </span>
           </li>

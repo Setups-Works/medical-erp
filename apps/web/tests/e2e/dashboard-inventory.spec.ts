@@ -2,11 +2,11 @@ import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Inventory dashboard happy path (DSH-04) on the MSW mocks: stock value and the expiry counts have values and link to the
- * stock overview; the other tiles are "Not available yet" with the server's reason. Runs on the counter-pc and phone projects.
+ * Inventory dashboard happy path (DSH-04) on the MSW mocks: every tile has a value; stock value and the expiry counts link to the
+ * stock overview. Runs on the counter-pc and phone projects.
  */
 test.describe("inventory dashboard", () => {
-  test("owner sees six tiles: four with values, two not available yet, none showing 0", async ({ page }) => {
+  test("owner sees six tiles, each with its value", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/dashboard/inventory/");
     await expect(page.getByRole("heading", { level: 1, name: "Inventory dashboard" })).toBeVisible();
@@ -22,13 +22,11 @@ test.describe("inventory dashboard", () => {
     await expect(page.getByTestId("tile-NEAR_EXPIRY")).toContainText("batches");
     await expect(page.getByTestId("tile-EXPIRED").getByTestId("tile-value")).toHaveText("2");
 
-    // The rest say they are not available yet, with the server's reason.
     await expect(page.getByTestId("tile-LOW_STOCK").getByTestId("tile-value")).toHaveText("4");
     await expect(page.getByTestId("tile-LOW_STOCK")).toContainText("medicines at or below their reorder level");
-    await expect(page.getByTestId("tile-unavailable")).toHaveCount(2);
-    await expect(page.getByTestId("tile-unavailable").first()).toHaveText("Not available yet");
-    await expect(page.getByTestId("tile-DEAD_STOCK")).toContainText("no-movement days are to be confirmed");
-    await expect(page.getByTestId("tile-PENDING_GRNS")).toContainText("Needs purchase receipts");
+    await expect(page.getByTestId("tile-unavailable")).toHaveCount(0);
+    await expect(page.getByTestId("tile-DEAD_STOCK")).toContainText("medicines that have stopped selling");
+    await expect(page.getByTestId("tile-PENDING_GRNS")).toContainText("order lines still to come");
   });
 
   test("the value tiles lead to the stock overview", async ({ page }) => {

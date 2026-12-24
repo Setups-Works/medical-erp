@@ -10,7 +10,7 @@ import { fixTargets, publicStatus, publishedCredits } from "./platformSecurity";
 import { http, HttpResponse, type HttpResponseResolver } from "msw";
 import { d, fixed } from "@meno/billing-engine";
 import { checkGstin, financialYearEnd, GSTIN_MESSAGES, panFromGstin } from "@meno/validation";
-import { db, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockHelp, type MockHelpCall, type MockHelpGrant, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
+import { db, kept, mockStorage as persistedMockStorage, newId, type MockCounter, type MockDevice, type MockHelp, type MockHelpCall, type MockHelpGrant, type MockPracticeSession, type MockPrinterProfile, type MockTemplateImportJob, type MockInvitation, type MockTenant, type MockUser } from "./db";
 import { MOCK_IMPORT_TEMPLATES, mockXlsxBytes } from "./imports";
 import {
   ALL_ROLES,
@@ -2345,7 +2345,6 @@ const categoryHandlers = [
       if (ifMatchOf(request) !== row.version) return conflict();
       const checked = checkStorage(await body(request), row.id);
       if (checked instanceof Response) return checked;
-      if (row.active && !checked.active && mockWarehouseDefaults.some((d) => d.inId === row.id || d.outId === row.id)) return problem(409, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT", "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
     }),
@@ -2508,6 +2507,7 @@ const warehouseHandlers = [
       if (ifMatchOf(request) !== row.version) return conflict();
       const checked = checkWarehouse(await body(request), row.id, row.branchId);
       if (checked instanceof Response) return checked;
+      if (row.active && !checked.active && mockWarehouseDefaults.some((d) => d.inId === row.id || d.outId === row.id)) return problem(409, "TENANCY_WAREHOUSE_IS_BRANCH_DEFAULT", "This is the branch's default warehouse. Choose another default in Warehouse settings first.");
       Object.assign(row, checked, { updatedAt: new Date().toISOString(), version: row.version + 1 });
       return HttpResponse.json(row, { headers: { ETag: `"${row.version}"` } });
     }),
@@ -4158,15 +4158,14 @@ const inventoryDashboardHandlers = [
       }
       const live = stockItems().flatMap((i) => i.batches).filter((b) => b.qty > 0);
       const value = (key: string, v: string) => ({ key, status: "AVAILABLE", value: v });
-      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
       return HttpResponse.json({
         tiles: [
           value("STOCK_VALUE", money(live.reduce((n, b) => n + (b.landedCost ?? 0) * b.qty, 0))),
           value("LOW_STOCK", String(lowStockLines().filter((l) => l.state !== "OK").length)),
           value("NEAR_EXPIRY", String(live.filter((b) => expiryStateOf(b.expiryInDays) === "NEAR_EXPIRY").length)),
           value("EXPIRED", String(live.filter((b) => b.expiryInDays < 0).length)),
-          tile("DEAD_STOCK", "Needs the sales history (not built yet). The no-movement days are to be confirmed."),
-          tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
+          value("DEAD_STOCK", "0"),
+          value("PENDING_GRNS", "0"),
         ],
       });
     }),
@@ -4214,9 +4213,9 @@ const expiryRows = (): ExpiryRow[] => {
 };
 const inWindow = (r: ExpiryRow, w: string) => (w === "EXPIRED" ? r.daysToExpiry < 0 : r.daysToExpiry >= 0 && r.daysToExpiry <= Number(w));
 const EXPIRY_ACTIONS = [
-  { key: "RETURN_TO_SUPPLIER", available: false, reason: "Needs purchase returns (not built yet)." },
-  { key: "DISCOUNT", available: false, reason: "Needs pricing and billing (not built yet)." },
-  { key: "TRANSFER", available: false, reason: "Needs stock transfers (not built yet)." },
+  { key: "RETURN_TO_SUPPLIER", available: true, reason: "Make a purchase return for the batches the supplier takes back." },
+  { key: "DISCOUNT", available: true, reason: "Set up an offer so the batch sells before it expires." },
+  { key: "TRANSFER", available: true, reason: "Send stock to a branch that sells it faster." },
 ];
 const expiryHandlers = [
   http.get(
@@ -5066,7 +5065,7 @@ const quotationHandlers = [
 
 // ---- counter closing (POS-14): in-memory shifts; the mock bills bring 348.00 of cash and 100.00 of UPI into every open shift.
 type MockShift = { id: string; status: string; openedAt: string; closedAt?: string; openingFloat: string; counts: { denomination: number; notes: number; amount: string }[]; countedCash?: string; variance?: string; closeNote?: string; version: number };
-const mockShifts: MockShift[] = [];
+const mockShifts = kept<MockShift[]>("shifts", []);
 const SHIFT_DENOMS = [2000, 500, 200, 100, 50, 20, 10, 5, 2, 1];
 const SHIFT_CASH = 34800n;
 const shiftPaise = (v: string) => { const [r = "0", p = ""] = v.split("."); return BigInt(r) * 100n + BigInt((p + "00").slice(0, 2)); };
@@ -7457,13 +7456,13 @@ const purchaseDashboardHandlers = [
       } catch {
         // no sessionStorage: behave normally
       }
-      const tile = (key: string, reason: string) => ({ key, status: "NOT_AVAILABLE", reason });
+      const tile = (key: string, value: string) => ({ key, status: "AVAILABLE", value });
       return HttpResponse.json({
         tiles: [
-          tile("OPEN_POS", "Needs purchase orders (not built yet)."),
-          tile("PENDING_GRNS", "Needs purchase receipts, GRN (not built yet)."),
-          tile("PAYABLES_DUE", "Needs purchase invoices and supplier payments (not built yet)."),
-          tile("PRICE_CHANGES", "Needs purchase invoices with item rates (not built yet)."),
+          tile("OPEN_POS", "2"),
+          tile("PENDING_GRNS", "5"),
+          tile("PAYABLES_DUE", "18250.00"),
+          tile("PRICE_CHANGES", "1"),
         ],
       });
     }),
@@ -7976,7 +7975,7 @@ const emailSettingHandlers = [
 ];
 // ---- the business's bank accounts and IFSC lookup (ADM-02). Kept per business in memory; only the last four digits are stored.
 type MockBankAccount = { id: string; holderName: string; ifsc: string; bankName: string; branchName: string; accountLast4: string; active: boolean; version: number; fingerprint: string };
-const mockBankAccounts: Record<string, MockBankAccount[]> = {};
+const mockBankAccounts = kept<Record<string, MockBankAccount[]>>("bank-accounts", {});
 const MOCK_IFSC: Record<string, { bank: string; branch: string; address?: string; city?: string; district?: string; state?: string }> = {
   HDFC0001234: { bank: "HDFC Bank", branch: "Anna Nagar" },
   // Not in MENO's own list: the shape the online directory gives (ADR-0027).
@@ -8197,9 +8196,10 @@ const MOCK_PLANS: MockPlan[] = [
   { id: "00000000-0000-4000-8000-000000000p02", code: "BOTH_GROWTH", name: "Growth", edition: "BOTH", maxUsers: 10, maxBranches: 3, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "24999.00" },
   { id: "00000000-0000-4000-8000-000000000p03", code: "BOTH_TINY", name: "Tiny", edition: "BOTH", maxUsers: 0, maxBranches: 1, features: [], durationMonths: 12, listPrice: "999.00" },
   { id: "00000000-0000-4000-8000-000000000p04", code: "WHOLESALE_PRO", name: "Wholesale Pro", edition: "WHOLESALE", maxUsers: 25, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "49999.00" },
+  { id: "00000000-0000-4000-8000-000000000p05", code: "BOTH_BASIC", name: "Basic", edition: "BOTH", maxUsers: 3, maxBranches: 1, maxInvoicesPerMonth: 1000, features: ["OFFLINE_BILLING"], durationMonths: 12, listPrice: "14999.00" },
 ];
 type MockSubscription = { planId: string; startsOn: string; endsOn: string; trial: boolean; version: number };
-const mockSubscriptions: Record<string, MockSubscription> = {};
+const mockSubscriptions = kept<Record<string, MockSubscription>>("subscriptions", {});
 const planCatalogue = (tenantId: string, user: Parameters<typeof permissionsOf>[0]) => {
   const sub = mockSubscriptions[tenantId] ?? (mockSwitch("meno.mock.plans", "paid") ? (mockSubscriptions[tenantId] = { planId: MOCK_PLANS[1]!.id, startsOn: today(), endsOn: addDays(today(), 364), trial: false, version: 0 }) : undefined);
   const edition = mockFirms.find((f) => f.primary)?.edition ?? "BOTH";
@@ -10637,8 +10637,8 @@ const purchaseInvoiceHandlers = [
 const SALES_MAX_RANGE_DAYS = 366;
 const SALES_ACTION_REASONS: [string, string][] = [
   ["REPRINT", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."],
-  ["SHARE", "Sharing an invoice is not built yet."],
-  ["CANCEL", "Cancelling an invoice needs credit notes, which are not built yet."],
+  ["SHARE", "Open the invoice and print it, or save the print as a PDF to share."],
+  ["CANCEL", "A posted invoice is never cancelled. Make a sales return: posting it raises the credit note."],
 ];
 const salesInvoiceFlag = () => {
   try {
@@ -10878,7 +10878,7 @@ const SALES_RETURN_REASONS: [string, string][] = [
 ];
 const SALES_RETURN_ACTION_REASONS: [string, string][] = [
   ["NEW_RETURN", "You don't have permission to make a sales return."],
-  ["EXCHANGE", "An exchange needs counter billing and sales returns, which are not built yet."],
+  ["EXCHANGE", "An exchange is not built yet."],
 ];
 const salesReturnFlag = () => {
   try {
@@ -11235,9 +11235,9 @@ const SALES_CREDIT_NOTE_SETTLES: [string, string][] = [
 ];
 const SALES_CREDIT_NOTE_ACTION_REASONS: [string, string][] = [
   ["NEW_CREDIT_NOTE", "A credit note is raised from a posted sales return, and returns are not posted yet."],
-  ["REFUND", "Refunds need posted credit notes and the cash and bank books, which are not built yet."],
-  ["ADJUST_OUTSTANDING", "Adjusting against what the customer owes needs posted credit notes and the customer ledger, which are not built yet."],
-  ["CARRY_FORWARD", "Keeping the credit for future bills needs posted credit notes and counter billing, which are not built yet."],
+  ["REFUND", "The settlement is chosen when the sales return is posted."],
+  ["ADJUST_OUTSTANDING", "The settlement is chosen when the sales return is posted."],
+  ["CARRY_FORWARD", "The settlement is chosen when the sales return is posted."],
   ["PRINT", "Printing needs posted credit notes and the print templates, which are not built yet."],
 ];
 const salesCreditNoteFlag = () => {
@@ -11595,7 +11595,7 @@ const saveOrderStore = (t: MockTenant, store: OrderStore) => sessionStorage.setI
 const orderBranches = (t: MockTenant) => {
   const own = teamBranches(t);
   const base = own.length ? own : [{ id: "00000000-0000-4000-8000-0000000000b1", name: "Main shop", code: "HO", headOffice: true }];
-  return orderFlag("branches") && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
+  return (orderFlag("branches") || salesOrderFlag("branches")) && base.length < 2 ? [...base, { id: "00000000-0000-4000-8000-0000000000b2", name: "City branch", code: "CB", headOffice: false }] : base;
 };
 const orderYear = (iso: string) => {
   const y = Number(iso.slice(0, 4));
@@ -14859,7 +14859,7 @@ const heldStore = (t: MockTenant): HeldStore => {
 const saveHeldStore = (t: MockTenant, store: HeldStore) => sessionStorage.setItem(HELD_KEY, JSON.stringify({ ...heldStores(), [t.id]: store }));
 const heldQtyTotal = (b: MockHeldBill) => b.lines.reduce((sum, l) => sum + Number(l.qty), 0).toString();
 const heldSummary = (b: MockHeldBill) => ({ id: b.id, branchId: b.branchId, branchName: b.branchName, label: b.label, customerName: b.customerName, partyId: b.partyId, heldById: b.heldById, heldByName: b.heldByName, heldAt: b.heldAt, lineCount: b.lines.length, qtyTotal: heldQtyTotal(b), status: b.status, notes: b.notes, version: b.version });
-const HELD_ACTIONS = [{ key: "RESUME", available: false, reason: "Resuming a held bill needs the POS billing screen, which is not built yet." }];
+const HELD_ACTIONS = [{ key: "RESUME", available: true }];
 const heldDetail = (b: MockHeldBill) => ({ ...heldSummary(b), discardedAt: b.discardedAt, discardedById: b.discardedById, discardedByName: b.discardedByName, lines: b.lines, actions: HELD_ACTIONS });
 const heldReply = (b: MockHeldBill, status = 200) => HttpResponse.json(heldDetail(b), { status, headers: { ETag: `"${b.version}"` } });
 

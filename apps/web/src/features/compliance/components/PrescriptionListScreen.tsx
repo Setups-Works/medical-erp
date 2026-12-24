@@ -44,7 +44,7 @@ export function PrescriptionListScreen() {
         <Field label="Schedule">
           <Select value={schedule} onValueChange={(v) => { setSchedule(v === "ALL" ? "" : v); setPage(0); }} options={[{ value: "ALL", label: "All schedules" }, ...(options.data?.schedules ?? []).flatMap((s) => s.code && s.label ? [{ value: s.code, label: s.label }] : [])]} />
         </Field>
-        {permissions.has(MANAGE) && <Link className="inline-flex h-9 shrink-0 items-center justify-center rounded-ctl bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90" href="/compliance/prescriptions/new">Capture prescription</Link>}
+        {permissions.has(MANAGE) && <Link className="inline-flex h-9 shrink-0 items-center justify-center rounded-ctl bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90" href="/compliance/prescriptions/new/">Capture prescription</Link>}
       </div>
       {(q.trim().length === 1 || (from && to && from > to)) && <p className="text-[12.5px] text-ink-3">{q.trim().length === 1 ? "Type at least 2 characters to search." : "The start date must be before the end date."}</p>}
       <div className="grid gap-3 sm:grid-cols-2">
@@ -76,6 +76,6 @@ export function PrescriptionListScreen() {
       </Link>)}
     </div>
     <Pagination page={page} size={PRESCRIPTION_PAGE_SIZE} totalItems={list.data?.totalItems ?? 0} totalPages={list.data?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="prescriptions" />
-      {list.data?.items?.length === 0 && permissions.has(MANAGE) && <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions/new">Capture a prescription</Link>}
+      {list.data?.items?.length === 0 && permissions.has(MANAGE) && <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions/new/">Capture a prescription</Link>}
   </ReportPage>;
 }

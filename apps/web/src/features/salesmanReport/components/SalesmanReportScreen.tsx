@@ -35,7 +35,7 @@ export function SalesmanReportScreen() {
     return <ReportPage {...header}><Callout tone="warning">You don&rsquo;t have permission to see this report. Ask the business owner if you need it.</Callout></ReportPage>;
   }
   const columns: TableColumn<SalesmanReportRow>[] = [
-    { key: "name", header: "Salesman", cell: (r) => (r.salesmanId ? <span className="flex items-center gap-2"><Link href="/masters/salesmen" className="underline-offset-2 hover:underline">{r.name}</Link>{!r.active && <Badge tint="slate">Inactive</Badge>}</span> : r.name) },
+    { key: "name", header: "Salesman", cell: (r) => (r.salesmanId ? <span className="flex items-center gap-2"><Link href="/masters/salesmen/" className="underline-offset-2 hover:underline">{r.name}</Link>{!r.active && <Badge tint="slate">Inactive</Badge>}</span> : r.name) },
     { key: "pct", header: "Commission %", numeric: true, cell: (r) => (r.salesmanId ? (r.commissionPercent ?? <span className="text-ink-3">not set</span>) : "") },
     { key: "cust", header: "Customers", numeric: true, cell: (r) => (r.salesmanId ? r.customers : "") },
     { key: "bills", header: "Bills", numeric: true, cell: (r) => r.bills },

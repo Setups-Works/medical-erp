@@ -61,7 +61,7 @@ class HeldBillController {
             description = "Newest first. status = HELD (default), DISCARDED or ALL; branchId; q finds a label, "
                     + "customer name or medicine name (2+ characters); mine = true shows only the bills the signed-in "
                     + "person held. The summary counts follow branchId and mine, not status or q. actions says what "
-                    + "the screen may offer (RESUME is not available yet). Needs sales.held.view.")
+                    + "the screen may offer (RESUME: recall it at the counter). Needs sales.held.view.")
     @ApiResponse(responseCode = "200", description = "One page of held bills")
     @ApiResponse(responseCode = "400", description = "SALES_HELD_SEARCH_TOO_SHORT, SALES_HELD_STATUS_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")

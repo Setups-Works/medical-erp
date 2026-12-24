@@ -3,7 +3,7 @@ import { signUpThroughForm } from "./fixtures";
 
 /**
  * Expiry dashboard happy path (INV-05) on the MSW mocks: window tabs with counts from the API's summary, the batch table in
- * words, search, paging, the actions that are not built yet, honest empty states, the link to the Stock overview and the
+ * words, search, paging, the actions that open their pages, honest empty states, the link to the Stock overview and the
  * no-permission notice. Runs on the counter-pc and phone projects.
  */
 async function openExpiry(page: Page) {
@@ -71,16 +71,17 @@ test.describe("expiry dashboard", () => {
     await expect(page.getByRole("radio", { name: /Next 90 days/ })).toBeChecked();
   });
 
-  test("the actions are listed as not built yet and cannot be pressed", async ({ page }) => {
+  test("each action opens the page that does it", async ({ page }) => {
     await signUpThroughForm(page);
     await openExpiry(page);
     const actions = page.getByTestId("expiry-actions");
     for (const [key, label] of [["RETURN_TO_SUPPLIER", "Return to supplier"], ["DISCOUNT", "Discount"], ["TRANSFER", "Transfer"]] as const) {
       const row = page.getByTestId(`expiry-action-${key}`);
-      await expect(row.getByRole("button", { name: label })).toBeDisabled();
-      await expect(row).toContainText("Not built yet");
+      await expect(row.getByRole("button", { name: label })).toBeEnabled();
     }
-    await expect(actions).toContainText("Needs purchase returns");
+    await expect(actions).toContainText("Make a purchase return");
+    await actions.getByRole("button", { name: "Transfer" }).click();
+    await expect(page).toHaveURL(/\/inventory\/transfers\//);
   });
 
   test("a medicine links to the Stock overview, searched for it", async ({ page }) => {

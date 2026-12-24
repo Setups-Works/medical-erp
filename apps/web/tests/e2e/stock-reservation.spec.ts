@@ -14,7 +14,7 @@ test.describe("stock reservation", () => {
     await page.getByTestId("tab-claims").click();
     await page.getByTestId("resv-new").click();
     await page.getByTestId("resv-submit").click();
-    await expect(page.getByTestId("resv-form")).toContainText("Choose the branch.");
+    await expect(page.getByTestId("resv-form")).toContainText("Choose the medicine.");
     await page.getByTestId("resv-branch").click();
     await page.getByRole("option", { name: "Main shop" }).click();
     await page.getByTestId("resv-qty").fill("0");

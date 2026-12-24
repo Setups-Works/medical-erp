@@ -113,6 +113,6 @@ function Groups({ d }: { d: FinalAccounts }) {
 }
 
 function More() {
-  const links = [{ href: "/finance/trial-balance", label: "Trial balance" }, { href: "/finance/ledger", label: "Ledger report" }, { href: "/finance/account-groups", label: "Ledger groups" }, { href: "/reports/outstanding", label: "Outstanding and ageing" }, { href: "/finance/day-book", label: "Day book" }];
+  const links = [{ href: "/finance/trial-balance/", label: "Trial balance" }, { href: "/finance/ledger/", label: "Ledger report" }, { href: "/finance/account-groups/", label: "Ledger groups" }, { href: "/reports/outstanding/", label: "Outstanding and ageing" }, { href: "/finance/day-book/", label: "Day book" }];
   return <ul className="flex flex-col gap-2" data-testid="final-more">{links.map((l) => <li key={l.href}><Link href={l.href} className="text-[13.5px] text-ink underline underline-offset-4">{l.label}</Link></li>)}</ul>;
 }

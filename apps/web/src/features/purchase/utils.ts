@@ -1,6 +1,6 @@
 import { isApiError, type PurchaseTile } from "@meno/api-client";
 import { d, fixed } from "@meno/billing-engine";
-import { formatDate, type Tint } from "@meno/ui";
+import { formatDate, formatMoney, type Tint } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const ORDERS_HREF = "/purchase/orders/";
@@ -137,6 +137,26 @@ export const TILE_TITLES: Record<string, string> = {
   PRICE_CHANGES: "Price changes",
 };
 
+const TILE_UNITS: Record<string, [one: string, many: string]> = {
+  OPEN_POS: ["order waiting for goods", "orders waiting for goods"],
+  PENDING_GRNS: ["order line still to come", "order lines still to come"],
+  PRICE_CHANGES: ["medicine cost more or less than last time", "medicines cost more or less than last time"],
+};
+const TILE_HREFS: Record<string, string> = {
+  OPEN_POS: "/purchase/orders/",
+  PENDING_GRNS: "/purchase/pending/",
+  PRICE_CHANGES: "/purchase/price-analysis/",
+};
+
+/** The small words under a count; none for money. */
+export function tileUnit(key: string | undefined, value: string): string | undefined {
+  const units = key ? TILE_UNITS[key] : undefined;
+  return units ? (value.trim() === "1" ? units[0] : units[1]) : undefined;
+}
+
+/** The page behind a tile's figure. */
+export const tileHref = (key: string | undefined): string | undefined => (key ? TILE_HREFS[key] : undefined);
+
 const ORDER = Object.keys(TILE_TITLES);
 
 /** "OPEN_POS" -> "Open purchase orders"; an unknown key "FOO_BAR" -> "Foo bar" so a new server tile still reads sensibly. */
@@ -160,11 +180,11 @@ export function sortTiles(tiles: readonly PurchaseTile[]): PurchaseTile[] {
 export type TileView = { kind: "value"; value: string } | { kind: "unavailable"; reason?: string };
 
 /**
- * What a tile shows. A value string is shown as the server sent it (never parsed or formatted: it may be money).
+ * What a tile shows: money with its symbol, a count as the server sent it.
  * No value (null, undefined or blank) is "not available", whatever the status says, so nothing is ever shown as 0.
  */
 export function tileView(tile: PurchaseTile): TileView {
   const value = tile.value?.trim();
-  if (value) return { kind: "value", value: tile.value as string };
+  if (value) return { kind: "value", value: tile.key === "PAYABLES_DUE" ? formatMoney(value) : (tile.value as string) };
   return { kind: "unavailable", reason: tile.reason?.trim() || undefined };
 }

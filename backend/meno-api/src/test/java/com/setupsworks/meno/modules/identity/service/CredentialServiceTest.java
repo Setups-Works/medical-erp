@@ -44,7 +44,7 @@ class CredentialServiceTest {
         service = new CredentialService(users, tenants, encoder, props, Clock.fixed(NOW, ZoneOffset.UTC));
         user = new AppUser(tenantId, "Owner@Test.Local", encoder.encode("right-pass"), "Owner",
                 Set.of("OWNER"), NOW);
-        when(users.findByEmail("owner@test.local")).thenReturn(Optional.of(user));
+        when(users.lockByEmail("owner@test.local")).thenReturn(Optional.of(user));
         when(users.findById(user.getId())).thenReturn(Optional.of(user));
         when(tenants.isActive(tenantId)).thenReturn(true);
     }
@@ -71,7 +71,7 @@ class CredentialServiceTest {
 
     @Test
     void unknownEmailGivesTheSameResultAsAWrongPassword() {
-        when(users.findByEmail(anyString())).thenReturn(Optional.empty());
+        when(users.lockByEmail(anyString())).thenReturn(Optional.empty());
 
         assertThat(service.check("ghost@test.local", "x")).isInstanceOf(Result.InvalidCredentials.class);
     }
@@ -86,7 +86,7 @@ class CredentialServiceTest {
 
     @Test
     void mobileInAnyCommonFormFindsTheSameUser() {
-        when(users.findByMobile("+919876543210")).thenReturn(Optional.of(user));
+        when(users.lockByMobile("+919876543210")).thenReturn(Optional.of(user));
 
         for (String mobile : new String[] {"9876543210", "+919876543210", "919876543210", "98765 43210", "98765-43210"}) {
             assertThat(service.check(mobile, "right-pass")).isInstanceOf(Result.Ok.class);
@@ -98,6 +98,6 @@ class CredentialServiceTest {
         for (String identifier : new String[] {"5876543210", "98765", "", "  ", "abc"}) {
             assertThat(service.check(identifier, "right-pass")).isInstanceOf(Result.InvalidCredentials.class);
         }
-        verify(users, never()).findByMobile(anyString());
+        verify(users, never()).lockByMobile(anyString());
     }
 }

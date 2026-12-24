@@ -135,7 +135,7 @@ export function PrescriptionCaptureScreen() {
       </section>}
       {savedId && error && attachment && <Button type="button" variant="outline" loading={upload.isPending} onClick={retryUpload}>Retry file upload</Button>}
       <div className="flex flex-col-reverse justify-end gap-2 sm:flex-row">
-        <Link className="inline-flex h-9 items-center justify-center rounded-ctl px-3 text-[13px] text-ink shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover" href="/compliance/prescriptions">Cancel</Link>
+        <Link className="inline-flex h-9 items-center justify-center rounded-ctl px-3 text-[13px] text-ink shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover" href="/compliance/prescriptions/">Cancel</Link>
         {!savedId && <Button type="submit" loading={form.formState.isSubmitting}>Save encrypted record</Button>}
         {savedId && <Button type="button" variant="outline" onClick={() => router.replace(`/compliance/prescriptions/detail/?id=${encodeURIComponent(savedId)}`)}>Continue to prescription</Button>}
       </div>

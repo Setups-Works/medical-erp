@@ -143,9 +143,10 @@ public class CounterPinService implements CounterPins {
     public Result verify(UUID userId, String pin) {
         UUID tenantId = TenantContext.requireTenantId();
         Instant now = clock.instant();
-        AppUser user = users.findById(userId).filter(u -> u.getTenantId().equals(tenantId)).orElse(null);
-        UserPinStore.Pin stored = user == null ? null : pins.lock(tenantId, userId).orElse(null);
-        if (stored == null) {
+        // The PIN row is locked before the person is read, so a second sign-in at the same moment sees what the first one saved.
+        UserPinStore.Pin stored = pins.lock(tenantId, userId).orElse(null);
+        AppUser user = stored == null ? null : users.findById(userId).filter(u -> u.getTenantId().equals(tenantId)).orElse(null);
+        if (user == null) {
             passwordEncoder.matches(pin, dummyHash);
             return new Result.Invalid();
         }

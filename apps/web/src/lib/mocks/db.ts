@@ -153,4 +153,11 @@ export const mockStorage = {
   },
 };
 
+/** A mock list or map that handlers change in place, kept across a full page reload: read once, written back when the page goes away. */
+export function kept<T extends object>(key: string, initial: T): T {
+  const value = mockStorage.get(key, initial);
+  if (typeof window !== "undefined") window.addEventListener("pagehide", () => mockStorage.set(key, value));
+  return value;
+}
+
 export const newId = () => crypto.randomUUID();

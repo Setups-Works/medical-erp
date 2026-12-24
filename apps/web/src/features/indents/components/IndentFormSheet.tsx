@@ -50,6 +50,10 @@ export function IndentFormSheet({ options, indent, onDone }: { options: IndentOp
     }
     setWantSuggestions(true);
     void suggestions.refetch().then((r) => {
+      if (r.isError) {
+        setFormError(problemMessage(r.error, "Couldn’t read the min / max levels."));
+        return;
+      }
       const items = r.data?.items ?? [];
       if (items.length === 0) {
         toast.message("Nothing is below its minimum level, or it is already on an open indent.");

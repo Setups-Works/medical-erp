@@ -52,7 +52,9 @@ class SalesInvoiceServiceTest {
             mock(org.springframework.context.ApplicationEventPublisher.class),
             mock(com.setupsworks.meno.modules.party.api.CreditGate.class),
             mock(com.setupsworks.meno.modules.party.api.CustomerDues.class),
-            mock(com.setupsworks.meno.modules.sales.api.TenderAccounts.class));
+            mock(com.setupsworks.meno.modules.sales.api.TenderAccounts.class),
+            mock(com.setupsworks.meno.modules.party.api.CustomerLookup.class), mock(DistributorRateService.class),
+            mock(com.setupsworks.meno.modules.sales.api.PrescriptionCheck.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);

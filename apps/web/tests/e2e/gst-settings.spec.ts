@@ -196,7 +196,7 @@ test.describe("GST configuration", () => {
     await page.goto("/gst/settings/");
     await openTab(page, "Tax rates");
     await expect(page.getByText("No tax rates yet.")).toBeVisible();
-    await expect(page.getByText("Nothing is pre-loaded")).toBeVisible();
+    await expect(page.getByText("pick a common medicine rate")).toBeVisible();
     await openTab(page, "HSN rates");
     await expect(page.getByText("No HSN rates yet.")).toBeVisible();
     await expect(page.getByTestId("add-hsn-rate")).toBeDisabled();

@@ -4,7 +4,7 @@ import { signUpThroughForm } from "./fixtures";
 /**
  * Suspended bills (POS-09, /sales/pos/held) on the MSW mocks: the seeded list, search, the status filter, "Only mine",
  * paging, the details drawer, discarding (with its confirmation, a stale version and a bill that is no longer held),
- * "Resume at the counter" shown as not built yet, the honest empty state, a failed load with retry, a person without the
+ * "Recall at the counter" opening the counter, the honest empty state, a failed load with retry, a person without the
  * permission, a view-only person, the keyboard, and the phone and counter-PC widths. Bills are synthetic: the mock seeds
  * four open bills and one discarded one. A held bill reserves no stock and works out no price or tax.
  */
@@ -43,7 +43,7 @@ test.describe("suspended bills", () => {
     await expect(page.getByText(/ago|Just now/).first()).toBeVisible();
     await expect(page.getByTestId("hld-open-count")).toHaveText("4");
     await expect(page.getByTestId("hld-discarded-count")).toHaveText("1");
-    await expect(page.getByTestId("hld-note")).toContainText("reserves no stock");
+    await expect(page.getByTestId("hld-note")).toContainText("keeps its stock aside");
     await expect(page.getByTestId("hld-note")).toContainText("up to 50 open bills");
     await expect(page.getByRole("button", { name: /hold a new bill|new bill/i })).toHaveCount(0);
     await expect(page.getByText("Left without buying")).toHaveCount(0);
@@ -106,7 +106,7 @@ test.describe("suspended bills", () => {
     await expect(page.getByTestId("hld-open-count")).toHaveText("60");
   });
 
-  test("a row opens a drawer with the lines as sent, and Resume says it is not built yet", async ({ page }) => {
+  test("a row opens a drawer with the lines as sent, and Recall opens the counter", async ({ page }) => {
     await open(page);
     await rows(page).first().click();
     const drawer = page.getByTestId("hld-drawer");
@@ -121,11 +121,11 @@ test.describe("suspended bills", () => {
     await expect(lines).toContainText("₹112.50");
     await expect(lines).toContainText("10%");
     await expect(page.getByTestId("hld-drawer-note")).toContainText("Totals are worked out at the counter");
-    await expect(page.getByTestId("hld-drawer-resume")).toBeDisabled();
-    await expect(page.getByTestId("hld-resume-note")).toHaveText("Not built yet");
-    await expect(page.getByTestId("hld-resume-reason")).toContainText("needs the POS billing screen");
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
+    await rows(page).first().click();
+    await page.getByTestId("hld-drawer-resume").click();
+    await expect(page).toHaveURL(/\/sales\/pos\/\?recall=1/);
   });
 
   test("the list is keyboard operable: Enter opens the drawer and Escape closes it", async ({ page }) => {
@@ -229,7 +229,7 @@ test.describe("suspended bills", () => {
     await page.reload();
     await rows(page).first().click();
     await expect(page.getByTestId("hld-drawer")).toBeVisible();
-    await expect(page.getByTestId("hld-drawer-resume")).toBeDisabled();
+    await expect(page.getByTestId("hld-drawer-resume")).toHaveCount(0);
     await expect(page.getByTestId("hld-drawer-discard")).toHaveCount(0);
   });
 

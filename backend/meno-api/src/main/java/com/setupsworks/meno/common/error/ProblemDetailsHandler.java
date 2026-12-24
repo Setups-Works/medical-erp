@@ -15,6 +15,7 @@ import org.springframework.context.MessageSourceResolvable;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.HttpStatusCode;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
@@ -25,6 +26,8 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+
+import tools.jackson.databind.DatabindException;
 
 /**
  * Turns {@link MenoException} into Problem Details (docs/api/API_GUIDELINES.md).
@@ -48,6 +51,13 @@ class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
         body.setProperty("code", ex.code());
         ex.properties().forEach(body::setProperty);
         return ResponseEntity.status(ex.status()).body(body);
+    }
+
+    /** Two people saved the same record at the same moment and the other one won: 409, the same answer as a stale {@code If-Match}. */
+    @ExceptionHandler(org.springframework.dao.ConcurrencyFailureException.class)
+    ResponseEntity<ProblemDetail> handleConcurrentChange(org.springframework.dao.ConcurrencyFailureException ex) {
+        return handleMenoException(new MenoException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+                "Someone else changed this just now. Reload to see the latest, then try again."));
     }
 
     /**
@@ -97,6 +107,25 @@ class ProblemDetailsHandler extends ResponseEntityExceptionHandler {
                     "message", String.valueOf(e.getDefaultMessage()))));
         });
         return validationProblem(errors);
+    }
+
+    /** A body Jackson can't read: names the field when it knows it, instead of Spring's bare "Failed to read request". Never echoes the value. */
+    @Override
+    protected ResponseEntity<Object> handleHttpMessageNotReadable(HttpMessageNotReadableException ex,
+            HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (ex.getCause() instanceof DatabindException bad && !bad.getPath().isEmpty()) {
+            StringBuilder field = new StringBuilder();
+            bad.getPath().forEach(ref -> {
+                if (ref.getPropertyName() == null) {
+                    field.append('[').append(ref.getIndex()).append(']');
+                } else {
+                    field.append(field.isEmpty() ? "" : ".").append(ref.getPropertyName());
+                }
+            });
+            return validationProblem(List.of(Map.of("field", field.toString(), "code", "INVALID",
+                    "message", "This value is missing or not in the expected format.")));
+        }
+        return super.handleHttpMessageNotReadable(ex, headers, status, request);
     }
 
     private static ResponseEntity<Object> validationProblem(List<Map<String, String>> errors) {

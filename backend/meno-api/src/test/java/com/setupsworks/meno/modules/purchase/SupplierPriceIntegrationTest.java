@@ -89,6 +89,14 @@ class SupplierPriceIntegrationTest {
         invoice(owner, books, supplier, "PI/4", "2026-06-02", "DRAFT", both, "10", "2");
         invoice(owner, books, supplier, "PI/5", "2026-05-01", "POSTED", lastOnly, "5", "12.25");
         invoice(owner, books, other, "PI/6", "2026-05-02", "POSTED", onlyOther, "5", "7");
+
+        // The price analysis page (PUR-15) with purchases on file: without filters, with them, and one medicine's history.
+        call(get("/api/v1/purchase/price-analysis/items"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(3))
+                .andExpect(jsonPath("$.items.length()").value(3));
+        call(get("/api/v1/purchase/price-analysis/items?from=2026-05-01&to=2026-05-31&supplierId=" + supplier), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(2));
+        call(get("/api/v1/purchase/price-analysis/items/" + both), owner).andExpect(status().isOk());
         call(put(BASE + supplier + "/prices/" + both).contentType(MediaType.APPLICATION_JSON).content(rate("93")), owner)
                 .andExpect(status().isOk());
         call(put(BASE + supplier + "/prices/" + agreedOnly).contentType(MediaType.APPLICATION_JSON).content(rate("4.5")),

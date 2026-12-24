@@ -189,7 +189,7 @@ export function CustomerHealthCard({ customerId }: { customerId: string }) {
               View
             </Button>
             {status.data?.consentRecorded && permissions.has("compliance.prescription.view") && (
-              <Link href={`/compliance/patients/detail?id=${customerId}`} className="text-[13px] underline" data-testid="health-history-link">Prescription history</Link>
+              <Link href={`/compliance/patients/detail/?id=${customerId}`} className="text-[13px] underline" data-testid="health-history-link">Prescription history</Link>
             )}
           </div>
         </div>

@@ -156,6 +156,7 @@ test.describe("printer profiles and counters", () => {
     await page.goto("/dashboard/");
     await signOut(page);
     await signIn(page, "priya@e2e.test", "x");
+    await expect(page).not.toHaveURL(/\/login\//);
     await page.goto("/onboarding/devices/");
     await expect(page.getByTestId("printer-profile-add")).toHaveCount(0);
     await expect(page.getByText(/permission/i).first()).toBeVisible();

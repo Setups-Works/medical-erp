@@ -1,7 +1,9 @@
 package com.setupsworks.meno.modules.sales.service;
 
+import com.setupsworks.meno.modules.sales.api.PrescriptionCheck;
 import com.setupsworks.meno.modules.sales.api.TenderAccounts;
 import com.setupsworks.meno.modules.party.api.CustomerDues;
+import com.setupsworks.meno.modules.party.api.CustomerLookup;
 import com.setupsworks.meno.modules.party.api.CreditGate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -15,6 +17,7 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.setupsworks.meno.common.error.MenoException;
+import com.setupsworks.meno.common.gst.GstCalculator;
 import com.setupsworks.meno.common.persistence.Uuids;
 import com.setupsworks.meno.modules.audit.api.AuditAction;
 import com.setupsworks.meno.modules.audit.api.AuditEntity;
@@ -64,11 +67,11 @@ public class SalesInvoiceService {
     /** Money is shown at the stored scale: numeric(18,4). */
     static final int MONEY_SCALE = 4;
 
-    /** The things a person will be able to do with an invoice. None is built yet, and the API says so. */
+    /** What can be done with an invoice from the list, and what to do instead when it can't. */
     public enum ActionKey {
         REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
-        SHARE("Sharing an invoice is not built yet."),
-        CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
+        SHARE("Open the invoice and print it, or save the print as a PDF to share."),
+        CANCEL("A posted invoice is never cancelled. Make a sales return: posting it raises the credit note.");
 
         private final String reason;
 
@@ -106,12 +109,19 @@ public class SalesInvoiceService {
     private final CreditGate credit;
     private final CustomerDues dues;
     private final TenderAccounts tenders;
+    private final CustomerLookup customers;
+    private final DistributorRateService distributorRates;
+    private final PrescriptionCheck prescriptions;
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
             NumberSeriesFacade numbers, SettingsFacade settings, com.setupsworks.meno.modules.tenancy.api.LookupLists lookups,
             AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders) {
+            ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders,
+            CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions) {
+        this.prescriptions = prescriptions;
+        this.customers = customers;
+        this.distributorRates = distributorRates;
         this.lookups = lookups;
         this.credit = credit;
         this.dues = dues;
@@ -192,9 +202,16 @@ public class SalesInvoiceService {
     public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
     }
 
-    /** {@code replacement}: the line replaces returned goods (RET-07); the combined distributor bill shows it in its own section. */
+    /**
+     * {@code replacement}: the line replaces returned goods (RET-07); the combined distributor bill shows it in its own section.
+     * {@code agreedRate}: the rate before GST a sales order already agreed; null = work it out.
+     */
     public record CreateLine(UUID itemId, UUID batchId, String qty, String discountPct,
-            String cashDiscountPct, String specialDiscountPct, boolean replacement) {
+            String cashDiscountPct, String specialDiscountPct, boolean replacement, BigDecimal agreedRate) {
+        public CreateLine(UUID itemId, UUID batchId, String qty, String discountPct, String cashDiscountPct, String specialDiscountPct, boolean replacement) {
+            this(itemId, batchId, qty, discountPct, cashDiscountPct, specialDiscountPct, replacement, null);
+        }
+
         public CreateLine(UUID itemId, UUID batchId, String qty, String discountPct, String cashDiscountPct, String specialDiscountPct) {
             this(itemId, batchId, qty, discountPct, cashDiscountPct, specialDiscountPct, false);
         }
@@ -222,6 +239,8 @@ public class SalesInvoiceService {
     private static final java.util.regex.Pattern PERCENT = java.util.regex.Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
     private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
+    /** Rounding a rate to paise may put rate + GST a paisa over the MRP; more than that is a wrong rate. */
+    private static final BigDecimal MRP_SLACK = new BigDecimal("0.01");
     private static final java.util.regex.Pattern PERCENT_AMOUNT = java.util.regex.Pattern.compile("^\\d{1,10}(\\.\\d{1,2})?$");
 
     @Transactional(readOnly = true)
@@ -284,6 +303,7 @@ public class SalesInvoiceService {
                     "tcsPct");
         }
 
+        requirePrescription(saleType, branch.id(), in.lines().stream().map(CreateLine::itemId).toList());
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
         var fy = years.forBranchOn(branch.id(), today).orElseThrow(
                 () -> bad("SALES_NO_FINANCIAL_YEAR", "There is no financial year for today's date.", null));
@@ -297,8 +317,9 @@ public class SalesInvoiceService {
         BigDecimal sgst = BigDecimal.ZERO;
         BigDecimal igst = BigDecimal.ZERO;
         String branchState = store.branchState(tenantId, branch.id()).orElse(null);
-        String partyState = party == null || party.gstin() == null || party.gstin().length() < 2
-                ? branchState : party.gstin().substring(0, 2);
+        // The buyer's GSTIN state, else the state of their billing address: a buyer without a GSTIN in another state is still inter-state.
+        String partyState = party == null ? branchState
+                : customers.taxPlace(tenantId, party.id()).map(CustomerLookup.TaxPlace::stateCode).orElse(branchState);
         boolean intra = partyState != null && partyState.equals(branchState);
 
         for (int i = 0; i < in.lines().size(); i++) {
@@ -327,38 +348,38 @@ public class SalesInvoiceService {
             BigDecimal specialPct = inLine.specialDiscountPct() == null || inLine.specialDiscountPct().isBlank()
                     ? nullToZero(party == null ? null : party.specialDiscountPct())
                     : percent(inLine.specialDiscountPct(), "lines[" + i + "].specialDiscountPct");
-            BigDecimal lineGross = qty.multiply(batch.mrp()).setScale(4, RoundingMode.HALF_UP);
-            BigDecimal lineDiscount = lineGross.multiply(lineDiscountPct).divide(HUNDRED, 4, RoundingMode.HALF_UP);
-            lineDiscount = lineDiscount.add(lineGross.multiply(cashPct).divide(HUNDRED, 4, RoundingMode.HALF_UP))
-                    .add(lineGross.multiply(specialPct).divide(HUNDRED, 4, RoundingMode.HALF_UP))
-                    .setScale(4, RoundingMode.HALF_UP);
-            if (lineDiscount.compareTo(lineGross) > 0) {
-                throw bad("SALES_DISCOUNT_TOO_HIGH", "The line discount can't exceed the line amount.", "lines[" + i + "].discountPct");
+            BigDecimal gstRate = item.gstRate();
+            if (gstRate == null) {
+                throw bad("SALES_TAX_RATE_MISSING", "There is no GST rate for " + item.name() + ". Set its HSN code and rate first.", "lines[" + i + "].itemId");
             }
-            BigDecimal lineTaxable = lineGross.subtract(lineDiscount).setScale(4, RoundingMode.HALF_UP);
-            BigDecimal lineCgst = BigDecimal.ZERO;
-            BigDecimal lineSgst = BigDecimal.ZERO;
-            BigDecimal lineIgst = BigDecimal.ZERO;
-            if (!in.compositionScheme()) {
-                BigDecimal tax = item.gstRate();
-                if (intra) {
-                    BigDecimal half = tax.divide(new BigDecimal("2"), 4, RoundingMode.HALF_UP);
-                    lineCgst = lineTaxable.multiply(half).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-                    lineSgst = lineTaxable.multiply(half).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-                } else {
-                    lineIgst = lineTaxable.multiply(tax).divide(HUNDRED, 2, RoundingMode.HALF_UP);
-                }
-                cgst = cgst.add(lineCgst);
-                sgst = sgst.add(lineSgst);
-                igst = igst.add(lineIgst);
+            // A bill of supply carries no tax, so nothing is added to a trade rate or taken out of the MRP.
+            BigDecimal charged = in.compositionScheme() ? BigDecimal.ZERO : gstRate;
+            boolean wholesale = saleType.equals("WHOLESALE");
+            BigDecimal rate = wholesale ? tradeRate(tenantId, in.partyId(), inLine, batch, charged) : batch.mrp();
+            if (wholesale && rate.multiply(charged.add(HUNDRED)).divide(HUNDRED, 4, RoundingMode.HALF_UP).subtract(batch.mrp()).compareTo(MRP_SLACK) > 0) {
+                throw bad("SALES_ABOVE_MRP", item.name() + ", batch " + batch.batchNo() + ": the rate with GST is above the MRP. Correct the PTR or the price list first.", "lines[" + i + "].batchId");
             }
-            BigDecimal lineTotal = lineTaxable.add(lineCgst).add(lineSgst).add(lineIgst).setScale(4, RoundingMode.HALF_UP);
+            GstCalculator.LineResult priced = GstCalculator.line(
+                    new GstCalculator.LineInput(rate, qty, lineDiscountPct, null, charged, cashPct, specialPct),
+                    wholesale ? GstCalculator.PriceMode.EXCLUSIVE : GstCalculator.PriceMode.MRP_INCLUSIVE, intra,
+                    GstCalculator.SplitRounding.CGST_FIRST);
+            BigDecimal lineGross = priced.gross().setScale(4, RoundingMode.HALF_UP);
+            BigDecimal lineTaxable = priced.taxable().setScale(4, RoundingMode.HALF_UP);
+            BigDecimal lineTotal = priced.total().setScale(4, RoundingMode.HALF_UP);
+            // Trade, cash and special discount together: what the gross lost before GST was added (wholesale) or taken out (retail).
+            BigDecimal lineDiscount = lineGross.subtract(wholesale ? lineTaxable : lineTotal);
+            BigDecimal lineCgst = priced.cgst();
+            BigDecimal lineSgst = priced.sgst();
+            BigDecimal lineIgst = priced.igst();
+            cgst = cgst.add(lineCgst);
+            sgst = sgst.add(lineSgst);
+            igst = igst.add(lineIgst);
             gross = gross.add(lineGross);
             discount = discount.add(lineDiscount);
             taxable = taxable.add(lineTaxable);
             rows.add(new SalesInvoiceStore.CreateLine(Uuids.v7(), i + 1, inLine.itemId(), item.name(),
                     batch.id(), batch.batchNo(), batch.expiry(), qty, BigDecimal.ZERO, batch.mrp(),
-                    batch.mrp(), lineDiscountPct, cashPct, specialPct, lineDiscount, item.gstRate(),
+                    rate, lineDiscountPct, cashPct, specialPct, lineDiscount, gstRate,
                     lineTaxable, lineCgst, lineSgst, lineIgst, lineTotal));
         }
         // DOC-06: additional charges, taxed as the setting says, part of the posted totals and posted to their own ledger.
@@ -399,8 +420,10 @@ public class SalesInvoiceService {
         sgst = sgst.setScale(4, RoundingMode.HALF_UP);
         igst = igst.setScale(4, RoundingMode.HALF_UP);
         taxable = taxable.setScale(4, RoundingMode.HALF_UP);
-        BigDecimal netBeforeAdjustments = taxable.add(chargesTotal).add(cgst).add(sgst).add(igst).add(tcsAmount).add(tdsAmount).setScale(4, RoundingMode.HALF_UP);
-        BigDecimal net = netBeforeAdjustments.setScale(2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
+        // TCS is collected on top; TDS is what the buyer holds back when paying, so it is recorded but never raises the invoice.
+        BigDecimal netBeforeAdjustments = taxable.add(chargesTotal).add(cgst).add(sgst).add(igst).add(tcsAmount).setScale(4, RoundingMode.HALF_UP);
+        // CALCULATIONS.md §3: to the nearest rupee while the setting is on, the same as the counter.
+        BigDecimal net = netBeforeAdjustments.setScale(settings.flag("pricing.round_grand_total") ? 0 : 2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
         BigDecimal roundOff = net.subtract(netBeforeAdjustments).setScale(4, RoundingMode.HALF_UP);
 
         var h = new SalesInvoiceStore.CreateHeader(id, branch.id(), branch.companyId(), fy.id(), docNo, today,
@@ -410,7 +433,7 @@ public class SalesInvoiceService {
                 in.compositionScheme(), tcsPct, tcsAmount, tdsPct, tdsAmount,
                 party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id(), saleType.equals("WHOLESALE") ? "DRUG_WHOLESALE" : "DRUG_RETAIL").orElse(null),
                 pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
-        store.insert(tenantId, h, rows, idempotencyKey, userId, clock.instant());
+        store.insert(tenantId, h, rows, partyState, idempotencyKey, userId, clock.instant());
         List<Integer> replacementLines = new java.util.ArrayList<>();
         for (int i = 0; i < in.lines().size(); i++) {
             if (in.lines().get(i).replacement()) {
@@ -421,6 +444,31 @@ public class SalesInvoiceService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id,
                 "Created draft sales invoice " + docNo));
         return new CreateResult(id, 0, false);
+    }
+
+    /** POS-06: this page takes no prescription, so a retail sale of a medicine that needs one is refused; it is billed at the counter. */
+    private void requirePrescription(String saleType, UUID branchId, List<UUID> itemIds) {
+        if ("RETAIL".equals(saleType)) {
+            prescriptions.enforce(branchId, itemIds.stream().filter(java.util.Objects::nonNull).distinct().toList(), null);
+        }
+    }
+
+    /**
+     * The wholesale rate before GST: what the order agreed, else the customer's price list or its margin rule (PRC-02, PRC-03), else
+     * the batch's PTR, else the MRP without its GST, so a retailer is never billed above the MRP.
+     */
+    private BigDecimal tradeRate(UUID tenantId, UUID partyId, CreateLine line, SalesInvoiceStore.BatchFacts batch, BigDecimal gstRate) {
+        if (line.agreedRate() != null) {
+            return line.agreedRate();
+        }
+        if (partyId != null) {
+            String listed = distributorRates.resolve(tenantId, partyId, line.itemId()).rate();
+            if (listed != null) {
+                return new BigDecimal(listed);
+            }
+        }
+        return batch.ptr() != null && batch.ptr().signum() > 0 ? batch.ptr()
+                : batch.mrp().multiply(HUNDRED).divide(gstRate.add(HUNDRED), 4, RoundingMode.HALF_UP);
     }
 
     /**
@@ -456,6 +504,8 @@ public class SalesInvoiceService {
         if (header.partyId() != null) {
             requireValidRetailerLicence(tenantId, header.partyId(), null);
         }
+        // The schedule rule may have been confirmed since the draft was made (POS-06).
+        requirePrescription(header.saleType(), header.branchId(), store.lines(tenantId, id).stream().map(SalesInvoiceStore.Line::itemId).toList());
         // PTY-07 / PTY-34: an invoice left on the customer's account passes the credit rules before anything is written.
         if (tenders.onAccount(tenantId, header.partyId(), header.paymentMode())) {
             CreditGate.Decision decision = credit.enforce(tenantId, header.partyId(),

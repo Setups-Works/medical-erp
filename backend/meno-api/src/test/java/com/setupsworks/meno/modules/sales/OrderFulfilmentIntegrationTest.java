@@ -104,6 +104,10 @@ class OrderFulfilmentIntegrationTest {
                         r[0], o.tenantId(), b.branch(), r[1], r[2], r[3]);
                 jdbc.update("insert into stock_balance (batch_id, tenant_id, branch_id, qty, created_at, updated_at) values (?, ?, ?, ?, now(), now())", r[0], o.tenantId(), b.branch(), r[4]);
             }
+            UUID rate = Uuids.v7();
+            jdbc.update("insert into tax_rate (id, tenant_id, rate, cess, valid_from, created_at, updated_at) values (?, ?, 12, 0, current_date - 400, now(), now())", rate, o.tenantId());
+            jdbc.update("insert into hsn_tax (id, tenant_id, hsn, tax_rate_id, valid_from, created_at, updated_at) values (?, ?, '3004', ?, current_date - 400, now(), now())", Uuids.v7(), o.tenantId(), rate);
+            jdbc.update("update item set hsn_code = '3004' where id in (?, ?)", amox, cetri);
             jdbc.update("insert into pharmacist (id, tenant_id, name, reg_no, council_state, is_active, created_at, updated_at) values (?, ?, 'Test Pharmacist', 'REG-1', '33', true, now(), now())", pharmacist, o.tenantId());
             jdbc.update("insert into sales_print_template (id, tenant_id, code, name, paper_size, active, created_at, updated_at) values (?, ?, 'A4', 'A4', 'A4', true, now(), now()) on conflict do nothing", Uuids.v7(), o.tenantId());
             return null;
@@ -150,6 +154,8 @@ class OrderFulfilmentIntegrationTest {
         // Stock left: amox 0, cetri 46. The order's agreed price: 80 less 5% = 76 a pack; 6 x 76 = 456 taxable for amox, 4 x 30 = 120 for cetri.
         assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select qty::text from stock_balance where batch_id = ?", String.class, s.amoxBatch()))).startsWith("0");
         assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select taxable_total from sales_invoice where id = ?::uuid", java.math.BigDecimal.class, invoiceId))).isEqualByComparingTo("576");
+        // Plus 12% GST: 645.12, rounded to 645.
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select grand_total from sales_invoice where id = ?::uuid", java.math.BigDecimal.class, invoiceId))).isEqualByComparingTo("645");
         // The backorder: 6 paid-or-free amox are still pending (4 paid + 2 free).
         call(get(BASE + "/pending"), o).andExpect(jsonPath("$.items[0].status").value("PARTIAL")).andExpect(jsonPath("$.items[0].pending").value("6")).andExpect(jsonPath("$.items[0].pendingLines").value(1))
                 .andExpect(jsonPath("$.items[0].fulfilledPct").value(62));

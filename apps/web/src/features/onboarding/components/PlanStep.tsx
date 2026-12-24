@@ -60,7 +60,7 @@ export function PlanStep() {
       saveLabel={current && !paid && selected === current.planId ? "Keep this plan" : data?.trial?.enabled === false && !current ? "Choose plan" : `Start ${days}-day trial`}
       extraActions={
         <>
-          <Link href="/onboarding/license" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] text-ink-2 hover:bg-hover hover:text-ink pointer-coarse:h-10">
+          <Link href="/onboarding/license/" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] text-ink-2 hover:bg-hover hover:text-ink pointer-coarse:h-10">
             I have a license key
           </Link>
           {(canSkip || (step?.status === "TODO" && !!current)) && (

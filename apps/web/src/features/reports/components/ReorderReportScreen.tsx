@@ -55,7 +55,7 @@ export function ReorderReportScreen() {
         ) : undefined
       }
       footer={
-        <Link href="/inventory/reorder" className="underline underline-offset-4">
+        <Link href="/inventory/reorder/" className="underline underline-offset-4">
           Order from the suggestions
         </Link>
       }

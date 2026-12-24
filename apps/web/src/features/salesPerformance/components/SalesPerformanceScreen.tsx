@@ -22,10 +22,10 @@ const STATUS: Record<string, { label: string; tint: Tint }> = {
 
 type View = { value: string; label: string; one: string; noun: string; documents: string; amount: string; active: string; unassigned?: string; view: string; export: string; file: string; href: (id: string) => string };
 const VIEWS: View[] = [
-  { value: "CUSTOMER", label: "Customers", one: "Customer", noun: "customers", documents: "Bills", amount: "Sales", active: "Buying customers", unassigned: "Walk-in bills", view: "reporting.salesregister.view", export: "reporting.salesregister.export", file: "sales-performance-customer.csv", href: (id) => `/masters/customers/detail?id=${id}` },
+  { value: "CUSTOMER", label: "Customers", one: "Customer", noun: "customers", documents: "Bills", amount: "Sales", active: "Buying customers", unassigned: "Walk-in bills", view: "reporting.salesregister.view", export: "reporting.salesregister.export", file: "sales-performance-customer.csv", href: (id) => `/masters/customers/detail/?id=${id}` },
   { value: "SALESMAN", label: "Salesmen", one: "Salesman", noun: "salesmen", documents: "Bills", amount: "Sales", active: "Salesmen with sales", unassigned: "Bills with no salesman", view: "reporting.salesman.view", export: "reporting.salesman.export", file: "sales-performance-salesman.csv", href: () => "/reports/salesmen" },
-  { value: "PRODUCT", label: "Medicines", one: "Medicine", noun: "medicines", documents: "Bills", amount: "Sales", active: "Medicines sold", view: "reporting.sales.view", export: "reporting.sales.export", file: "sales-performance-product.csv", href: (id) => `/masters/items/detail?id=${id}` },
-  { value: "VENDOR", label: "Suppliers", one: "Supplier", noun: "suppliers", documents: "Invoices", amount: "Purchases", active: "Suppliers bought from", view: "reporting.purchase.view", export: "reporting.purchase.export", file: "sales-performance-vendor.csv", href: (id) => `/masters/suppliers/detail?id=${id}` },
+  { value: "PRODUCT", label: "Medicines", one: "Medicine", noun: "medicines", documents: "Bills", amount: "Sales", active: "Medicines sold", view: "reporting.sales.view", export: "reporting.sales.export", file: "sales-performance-product.csv", href: (id) => `/masters/items/detail/?id=${id}` },
+  { value: "VENDOR", label: "Suppliers", one: "Supplier", noun: "suppliers", documents: "Invoices", amount: "Purchases", active: "Suppliers bought from", view: "reporting.purchase.view", export: "reporting.purchase.export", file: "sales-performance-vendor.csv", href: (id) => `/masters/suppliers/detail/?id=${id}` },
 ];
 
 const signed = (pct?: string | null) => (pct == null ? "" : `${Number(pct) > 0 ? "+" : ""}${pct}%`);

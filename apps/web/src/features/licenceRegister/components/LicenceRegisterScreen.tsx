@@ -22,7 +22,7 @@ function when(daysLeft: number | undefined | null) {
 }
 
 /** Where a party's own page is: customers and retailers share the customer page, suppliers have theirs. */
-const partyHref = (r: PartyLicenceRow) => (r.partyType === "SUPPLIER" ? `/masters/suppliers/detail?id=${r.partyId}` : `/masters/customers/detail?id=${r.partyId}`);
+const partyHref = (r: PartyLicenceRow) => (r.partyType === "SUPPLIER" ? `/masters/suppliers/detail/?id=${r.partyId}` : `/masters/customers/detail/?id=${r.partyId}`);
 
 /**
  * Drug licence management (/compliance/licences, CMP-05, PTY-04): the business's own licences (company and the branches the viewer works at) and its suppliers', retailers' and customers'

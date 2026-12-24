@@ -21,7 +21,7 @@ test.describe("sales credit notes", () => {
     await expect(page.getByText("No credit notes yet. Credit notes appear here once counter billing and returns are in.")).toBeVisible();
     await expect(figures(page)).toContainText("Credit notes");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("scn-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("scn-not-built")).toContainText("raised by posting a sales return");
     await expect(page.getByTestId("scn-header-actions").getByRole("button", { name: "New credit note" })).toBeDisabled();
   });
 
@@ -127,20 +127,20 @@ test.describe("sales credit notes", () => {
     await expect(drawer.getByTestId("scn-drawer-totals")).toContainText("SGST");
     await expect(drawer.getByTestId("scn-drawer-totals")).not.toContainText("IGST");
     await expect(drawer.getByTestId("scn-drawer-net")).toContainText("₹");
-    await expect(drawer.getByTestId("scn-drawer-not-built")).toContainText("Not built yet");
+    await expect(drawer.getByTestId("scn-drawer-not-built")).toContainText("Printing is not built yet");
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
   });
 
-  test("New credit note and the settlement actions are disabled and say Not built yet with the API's reason", async ({ page }) => {
+  test("New credit note and the settlement actions say where they are done", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/credit-notes/");
     const actions = page.getByTestId("scn-actions");
     await expect(page.getByTestId("scn-header-actions").getByRole("button", { name: "New credit note" })).toBeDisabled();
-    await expect(actions).toContainText("Not built yet");
+    await expect(actions).toContainText("Where these are done");
     await expect(actions.getByTestId("scn-action-new_credit_note")).toContainText("raised from a posted sales return");
-    await expect(actions.getByTestId("scn-action-refund")).toContainText("Refunds need posted credit notes");
+    await expect(actions.getByTestId("scn-action-refund")).toContainText("The settlement is chosen when the sales return is posted");
     await expect(actions.getByTestId("scn-action-adjust_outstanding")).toContainText("Adjust against outstanding");
     await expect(actions.getByTestId("scn-action-carry_forward")).toContainText("Use on future bills");
   });

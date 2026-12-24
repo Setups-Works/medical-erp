@@ -24,7 +24,7 @@ export function LicenseBanner() {
     <div className="mb-3 print:hidden" data-testid="license-banner">
       <Callout tone={data.state === "EXPIRED" ? "critical" : "warning"}>
         {message}{" "}
-        <Link href="/admin/license" className="underline">
+        <Link href="/admin/license/" className="underline">
           License
         </Link>
       </Callout>

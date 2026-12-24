@@ -10,7 +10,7 @@ import { REFILL_STATE, flagOptions } from "../utils";
 import { ListControls } from "./ListControls";
 
 const COLUMNS: TableColumn<IntelligenceRefill>[] = [
-  { key: "customer", header: "Customer", className: "py-2 min-w-[130px]", cell: (r) => <span className="flex flex-col"><Link href={`/crm/customers/detail?id=${encodeURIComponent(r.customerId ?? "")}`} className="font-medium text-ink underline-offset-2 hover:underline">{r.customerName}</Link>{r.phone && <span className="text-[12px] text-ink-3">{r.phone}</span>}</span> },
+  { key: "customer", header: "Customer", className: "py-2 min-w-[130px]", cell: (r) => <span className="flex flex-col"><Link href={`/crm/customers/detail/?id=${encodeURIComponent(r.customerId ?? "")}`} className="font-medium text-ink underline-offset-2 hover:underline">{r.customerName}</Link>{r.phone && <span className="text-[12px] text-ink-3">{r.phone}</span>}</span> },
   { key: "medicine", header: "Medicine", cell: (r) => r.itemName },
   { key: "state", header: "Status", cell: (r) => <Badge tint={REFILL_STATE[r.state ?? ""]?.tint ?? "slate"}>{REFILL_STATE[r.state ?? ""]?.label ?? r.state}</Badge> },
   { key: "expected", header: "Expected", className: "whitespace-nowrap", cell: (r) => formatDate(r.expected ?? "") },

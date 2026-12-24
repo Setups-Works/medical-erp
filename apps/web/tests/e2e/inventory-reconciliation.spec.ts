@@ -31,7 +31,7 @@ test.describe("stock reconciliation", () => {
     await expect(less).toContainText("−3");
     await expect(less).toContainText("System shows less than the ledger");
 
-    await expect(page.getByTestId("recon-notes")).toContainText("needs stock count, which is not built yet");
+    await expect(page.getByTestId("recon-notes")).toContainText("use Stock audit");
     await expect(page.getByTestId("recon-notes")).toContainText("never changes a balance");
     await expect(page.getByTestId("recon-notes")).toContainText("every night");
     await expect(runs(page)).toHaveCount(2);

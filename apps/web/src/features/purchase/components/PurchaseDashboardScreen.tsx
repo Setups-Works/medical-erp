@@ -1,23 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { isApiError, type PurchaseTile } from "@meno/api-client";
 import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
-import { useOrders, usePurchaseDashboard } from "../queries";
-import { usePendingOrderLines } from "../mergeQueries";
-import { sortTiles, tileTitle, tileView } from "../utils";
+import { usePurchaseDashboard } from "../queries";
+import { sortTiles, tileHref, tileTitle, tileUnit, tileView } from "../utils";
 
 const PERMISSION = "purchase.dashboard.view";
 
 /**
- * Purchase dashboard (/purchase, PUR-12). Four headline tiles from GET /api/v1/dashboard/purchase. Open orders and pending lines are filled
- * from their lists; a tile with no figure is said plainly and never shown as 0.
+ * Purchase dashboard (/purchase, PUR-12). Four headline tiles from GET /api/v1/dashboard/purchase, each linked to the page
+ * behind its figure. A tile the server can't work out says why and is never shown as 0. No number maths here.
  */
 export function PurchaseDashboardScreen() {
   const permissions = usePermissions();
   const dashboard = usePurchaseDashboard();
-  const issued = useOrders({ status: "ISSUED" }, 0);
-  const pending = usePendingOrderLines({}, 0, 1);
   const denied = (!permissions.isPending && !permissions.isError && !permissions.has(PERMISSION)) || (dashboard.isError && isApiError(dashboard.error) && dashboard.error.status === 403);
 
   const header = <PageHeader eyebrow="Purchase" title="Purchase dashboard" description="Open orders, pending receipts, payables due and price changes at a glance." className="mb-0" />;
@@ -60,7 +58,7 @@ export function PurchaseDashboardScreen() {
     );
   }
 
-  const tiles = sortTiles(dashboard.data.tiles ?? []).map((t) => liveTile(t, issued.data?.totalItems, pending.data?.totalItems));
+  const tiles = sortTiles(dashboard.data.tiles ?? []);
   return (
     <div className="flex flex-col gap-6" data-testid="purchase-dashboard">
       {header}
@@ -75,24 +73,20 @@ export function PurchaseDashboardScreen() {
   );
 }
 
-/** Orders and pending lines come from their own lists; payables and price changes have no total yet, so they say where to look. */
-function liveTile(tile: PurchaseTile, openOrders: number | undefined, pendingLines: number | undefined): PurchaseTile {
-  if (tile.key === "OPEN_POS" && openOrders !== undefined) return { ...tile, status: "AVAILABLE", value: String(openOrders), reason: undefined };
-  if (tile.key === "PENDING_GRNS" && pendingLines !== undefined) return { ...tile, status: "AVAILABLE", value: String(pendingLines), reason: undefined };
-  if (tile.key === "PAYABLES_DUE") return { ...tile, reason: "There is no total across suppliers yet. Open a supplier to see what you owe them." };
-  if (tile.key === "PRICE_CHANGES") return { ...tile, reason: "Open Price analysis to compare purchase rates." };
-  return tile;
-}
-
 function Tile({ tile }: { tile: PurchaseTile }) {
   const view = tileView(tile);
+  const unit = view.kind === "value" ? tileUnit(tile.key, view.value) : undefined;
+  const href = tileHref(tile.key);
   return (
     <Card className="flex h-full flex-col gap-2" data-testid={`tile-${tile.key ?? "unknown"}`}>
       <h2 className="text-[13px] font-medium text-ink-3">{tileTitle(tile.key)}</h2>
       {view.kind === "value" ? (
-        <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
-          {view.value}
-        </p>
+        <>
+          <p className="break-words text-[24px] font-medium tabular-nums text-ink" data-testid="tile-value">
+            {href ? <Link href={href} className="hover:underline">{view.value}</Link> : view.value}
+          </p>
+          {unit && <p className="text-[12.5px] text-ink-3">{unit}</p>}
+        </>
       ) : (
         <>
           <p className="text-[15px] text-ink-3" data-testid="tile-unavailable">

@@ -36,8 +36,13 @@ export function WholesaleInvoiceScreen() {
       <div className="flex flex-col gap-4"><PageHeader eyebrow="Wholesale" title="Wholesale invoice" /><Callout tone="critical">{problemMessage(q.error, "Couldn’t open this invoice.")}</Callout></div>
     );
   }
+  if (!id) {
+    return (
+      <div className="flex flex-col gap-4"><PageHeader eyebrow="Wholesale" title="Wholesale invoice" /><Callout tone="info">Open an invoice from <Link href="/sales/invoices/" className="underline underline-offset-2">Sales invoices</Link> to see it here.</Callout></div>
+    );
+  }
   const v = q.data;
-  if (!v) return <Skeleton className="h-64" />;
+  if (!v) return <div className="flex flex-col gap-4"><PageHeader eyebrow="Wholesale" title="Wholesale invoice" /><Skeleton className="h-64" /></div>;
   const inv = v.invoice;
   return (
     <div className="flex flex-col gap-4" data-testid="whi">
@@ -45,8 +50,8 @@ export function WholesaleInvoiceScreen() {
       <div className="flex flex-wrap items-center gap-2">
         <Badge tint={inv?.status === "POSTED" ? "green" : "slate"}>{inv?.status === "POSTED" ? "Posted" : inv?.status}</Badge>
         {v.einvoice?.irn && <Badge tint="blue">E-invoice</Badge>}
-        <Link href={`/sales/invoices/detail?id=${encodeURIComponent(inv?.id ?? "")}`} className="text-[13px] text-ink underline underline-offset-4">Invoice details</Link>
-        <Link href={`/sales/invoices/print?id=${encodeURIComponent(inv?.id ?? "")}`} className="text-[13px] text-ink underline underline-offset-4" data-testid="whi-print">Print (A4)</Link>
+        <Link href={`/sales/invoices/detail/?id=${encodeURIComponent(inv?.id ?? "")}`} className="text-[13px] text-ink underline underline-offset-4">Invoice details</Link>
+        <Link href={`/sales/invoices/print/?id=${encodeURIComponent(inv?.id ?? "")}`} className="text-[13px] text-ink underline underline-offset-4" data-testid="whi-print">Print (A4)</Link>
       </div>
 
       <Card className="flex flex-col gap-3" data-testid="whi-combined">

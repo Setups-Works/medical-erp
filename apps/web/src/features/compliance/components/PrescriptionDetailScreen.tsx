@@ -30,7 +30,7 @@ export function PrescriptionDetailScreen({ attachmentsOnly = false }: { attachme
     ? { eyebrow: "Compliance / Prescriptions", title: "Prescription attachments", description: "Manage encrypted prescription files. Choose and record a purpose before opening this record." }
     : { eyebrow: "Compliance / Prescriptions", title: "Prescription details", description: "Restricted patient data. Choose and record a purpose before opening this record." };
   if (denied) return <ReportPage {...header}><Callout tone="warning">You don&rsquo;t have permission to read prescription details.</Callout></ReportPage>;
-  if (!id) return <ReportPage {...header}><Callout tone="warning">Choose a prescription record from the list to view its details.</Callout><Link className="mt-3 inline-flex text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Return to prescription records</Link></ReportPage>;
+  if (!id) return <ReportPage {...header}><Callout tone="warning">Choose a prescription record from the list to view its details.</Callout><Link className="mt-3 inline-flex text-[13px] font-medium text-data underline" href="/compliance/prescriptions/">Return to prescription records</Link></ReportPage>;
 
   const choosePurpose = (value: string) => {
     setPurpose(value);
@@ -59,7 +59,7 @@ export function PrescriptionDetailScreen({ attachmentsOnly = false }: { attachme
         <div className="flex flex-wrap gap-4">
           {attachmentsOnly && <Link className="text-[13px] font-medium text-data underline" href={`/compliance/prescriptions/detail/?id=${encodeURIComponent(id)}${purpose ? `&purpose=${encodeURIComponent(purpose)}` : ""}`}>Prescription details</Link>}
           {!attachmentsOnly && detail.data && <Link className="text-[13px] font-medium text-data underline" href={`/compliance/prescriptions/files/?id=${encodeURIComponent(id)}${purpose ? `&purpose=${encodeURIComponent(purpose)}` : ""}`}>Manage attachments</Link>}
-          <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions">Back to list</Link>
+          <Link className="text-[13px] font-medium text-data underline" href="/compliance/prescriptions/">Back to list</Link>
         </div>
       </div>
       {options.isError && <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void options.refetch()}>Try again</Button>}>{problemMessage(options.error, "Couldn't load prescription access options.")}</Callout>}

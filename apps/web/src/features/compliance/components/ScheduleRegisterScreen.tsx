@@ -182,7 +182,7 @@ export function ScheduleRegisterScreen({
       footer={<Pagination page={page} size={pageSize} totalItems={entries.data?.totalItems ?? 0} totalPages={entries.data?.totalPages ?? 0} onPageChange={setPage} busy={entries.isFetching} noun="entries" />}
     >
       <div className="flex flex-col gap-2" data-testid="register-notes">
-        <Callout tone="warning">Counter billing is not built yet, so entries come from captured prescriptions, not from sales. State and narcotic register formats are not confirmed.</Callout>
+        <Callout tone="warning">Entries come from captured prescriptions. The bill number appears once the prescription is linked to its sale. State and narcotic register formats are not confirmed.</Callout>
         {schedule === "X" && <Callout tone="warning" data-testid="register-x-limits">Schedule X: record each duplicate prescription copy below. State register formats are not confirmed, so check yours with your drug inspector.</Callout>}
         <Callout tone="info">Opening this register shows patient names and addresses, so every page you view and every download is logged with your name and the purpose you chose.</Callout>
       </div>

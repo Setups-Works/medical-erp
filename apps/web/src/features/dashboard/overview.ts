@@ -14,7 +14,7 @@ const TITLES: Record<string, { title: string; href: string }> = {
   PURCHASES: { title: "Purchases", href: "/purchase/invoices/" },
   MARGIN_PCT: { title: "Gross margin", href: "/reports/profit/" },
   COLLECTED: { title: "Cash collected", href: "/dashboard/finance/" },
-  RECEIVABLES: { title: "Receivables", href: "/wholesale/customers/" },
+  RECEIVABLES: { title: "Receivables", href: "/reports/outstanding/" },
   PAYABLES: { title: "Payables", href: "/purchase/invoices/" },
 };
 

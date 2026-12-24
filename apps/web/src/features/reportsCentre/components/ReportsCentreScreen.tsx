@@ -5,7 +5,7 @@ import type { ReportCentre, ReportCentreReport } from "@meno/api-client";
 import { Badge, Button, Callout, EmptyState, Icon, PageHeader, Skeleton, formatDate } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useReportCentre, useSetFavourite } from "../queries";
-import { groupReports } from "../utils";
+import { groupReports, reportHref } from "../utils";
 import { SavedFilters } from "./SavedFilters";
 
 /**
@@ -54,7 +54,7 @@ function Body({ centre }: { centre: ReportCentre }) {
           <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]">
             {recent.map(({ report, openedAt }) => (
               <li key={report.code} className="flex items-center justify-between gap-3 px-4 py-2.5">
-                <Link href={report.route ?? "/reports"} className="text-[13.5px] text-ink underline-offset-2 hover:underline">{report.label}</Link>
+                <Link href={reportHref(report.route)} className="text-[13.5px] text-ink underline-offset-2 hover:underline">{report.label}</Link>
                 <span className="text-[12.5px] text-ink-3">{formatDate(openedAt)}</span>
               </li>
             ))}
@@ -108,7 +108,7 @@ function ReportRow({ report }: { report: ReportCentreReport }) {
         <Icon name="star" className={on ? "fill-current text-ink" : undefined} />
       </button>
       <div className="flex min-w-0 flex-1 flex-col">
-        <Link href={report.route ?? "/reports"} className="text-[13.5px] font-medium text-ink underline-offset-2 hover:underline">{report.label}</Link>
+        <Link href={reportHref(report.route)} className="text-[13.5px] font-medium text-ink underline-offset-2 hover:underline">{report.label}</Link>
         <span className="text-[12.5px] text-ink-3">{report.description}</span>
       </div>
       {set.isError && <Badge tint="red">Couldn&rsquo;t save</Badge>}

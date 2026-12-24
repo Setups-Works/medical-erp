@@ -58,7 +58,6 @@ export const SALES_INVOICE_PERMISSION = "sales.invoice.view";
 export const WALK_IN_CUSTOMER = "Walk-in customer";
 export const SALES_INVOICE_EMPTY = "No sales invoices yet. Invoices appear here once counter billing is in.";
 export const SALES_INVOICE_EMPTY_FILTERED = "No sales invoices match.";
-export const NOT_BUILT_YET = "Not built yet";
 export const SALES_INVOICES_HREF = "/sales/invoices/";
 
 /** PAGES.md route /sales/invoices/[id]; served as /sales/invoices/detail?id= because the static export can't pre-render ids (ADR-0003). */

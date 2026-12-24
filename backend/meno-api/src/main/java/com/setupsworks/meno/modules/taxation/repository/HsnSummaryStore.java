@@ -63,6 +63,22 @@ public class HsnSummaryStore {
                    and (cast(:companyId as uuid) is null or s.company_id = :companyId)
                    and (cast(:branchId as uuid) is null or s.branch_id = :branchId)
                  group by l.sac_code, l.service_id, l.gst_rate
+                union all
+                -- Charges taxed on the invoice (DOC-06) are part of the supply: added to the medicine whose rate they took.
+                select i.hsn_code, i.id, i.name, u.code, u.name, x.gst_rate, 0, 0, 0, sum(x.amount),
+                       sum(case when s.igst_total = 0 then x.gst_amount / 2 else 0 end),
+                       sum(case when s.igst_total = 0 then x.gst_amount / 2 else 0 end),
+                       sum(case when s.igst_total = 0 then 0 else x.gst_amount end), sum(x.amount + x.gst_amount)
+                  from sales_invoice_charge x
+                  join sales_invoice s on s.id = x.invoice_id and s.tenant_id = x.tenant_id
+                  join lateral (select l.item_id from sales_line l where l.tenant_id = x.tenant_id and l.invoice_id = x.invoice_id
+                                 order by l.gst_rate desc, l.line_no limit 1) top on true
+                  join item i on i.id = top.item_id and i.tenant_id = x.tenant_id
+                  left join unit u on u.id = i.pack_unit_id and u.tenant_id = i.tenant_id
+                 where s.tenant_id = :tenantId and s.status = 'POSTED' and s.doc_date between :from and :to and x.gst_rate > 0
+                   and (cast(:companyId as uuid) is null or s.company_id = :companyId)
+                   and (cast(:branchId as uuid) is null or s.branch_id = :branchId)
+                 group by i.hsn_code, i.id, i.name, u.code, u.name, x.gst_rate
                 """, params(tenantId, from, to, companyId, branchId),
                 (rs, n) -> new ItemLines(rs.getString("hsn"), rs.getObject("item_id", UUID.class),
                         rs.getString("item_name"), rs.getString("unit_code"), rs.getString("unit_label"),

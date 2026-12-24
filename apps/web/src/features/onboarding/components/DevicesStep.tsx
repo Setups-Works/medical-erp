@@ -47,7 +47,7 @@ export function DevicesStep() {
         {branches.length === 0 ? (
           <Callout tone="warning">
             Add a branch first: each device belongs to one branch.{" "}
-            <Link href="/onboarding/branches" className="underline underline-offset-2">
+            <Link href="/onboarding/branches/" className="underline underline-offset-2">
               Go to branches
             </Link>
           </Callout>
