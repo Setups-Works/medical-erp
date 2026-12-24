@@ -129,6 +129,7 @@ export const Segmented = forwardRef<HTMLDivElement, ChoiceProps>(function Segmen
             )}
           >
             {o.label}
+            {o.count !== undefined && <span aria-hidden className="ml-1.5 tabular-nums text-ink-4">{o.count}</span>}
           </button>
         );
       })}

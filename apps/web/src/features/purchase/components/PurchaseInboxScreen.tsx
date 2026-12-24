@@ -3,11 +3,12 @@
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { InboxBill, InboxSettings } from "@meno/api-client";
-import { Badge, Button, Callout, Card, ConfirmDialog, Field, Input, PageHeader, Pagination, Segmented, Select, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Button, Callout, Card, ConfirmDialog, Field, Input, PageHeader, Pagination, Segmented, Select, Skeleton, formatInstantInZone, StatusText } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { INBOX_PAGE_SIZE, type InboxStatus, useDismissInboxBill, useDownloadInboxFile, useInbox, useInboxBills, useSaveInbox } from "../inboxQueries";
 import { InboxReviewSheet } from "./InboxReviewSheet";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const PERMISSION = "purchase.inbox.manage";
 const ZONE = "Asia/Kolkata";
@@ -24,10 +25,11 @@ const STATUS: Record<InboxStatus, { label: string; tint: "amber" | "green" | "sl
  */
 export function PurchaseInboxScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const allowed = permissions.isError || permissions.has(PERMISSION);
   return (
     <div className="flex flex-col gap-4" data-testid="purchase-inbox">
-      <PageHeader eyebrow="Purchase" title="Purchase inbox" description="Supplier bills sent by email become draft purchases for you to check." className="mb-0" />
+      <PageHeader eyebrow={eyebrow} title="Purchase inbox" className="mb-0" />
       {permissions.isPending ? (
         <Skeleton className="h-40" />
       ) : allowed ? (
@@ -90,7 +92,7 @@ function Inbox() {
                     <p className="truncate text-[13.5px] font-medium text-ink">{b.supplierName ?? b.sender}</p>
                     <p className="truncate text-[12px] text-ink-3">{[b.fileName, b.subject, b.invoiceNo && `Invoice ${b.invoiceNo}`, b.receivedAt && formatInstantInZone(b.receivedAt, ZONE)].filter(Boolean).join(" · ")}</p>
                   </div>
-                  <Badge tint={STATUS[b.status as InboxStatus]?.tint ?? "slate"}>{STATUS[b.status as InboxStatus]?.label ?? b.status}</Badge>
+                  <StatusText tint={STATUS[b.status as InboxStatus]?.tint ?? "slate"}>{STATUS[b.status as InboxStatus]?.label ?? b.status}</StatusText>
                 </div>
                 {b.status === "NEEDS_REVIEW" && (b.reasons ?? []).map((r) => <p key={r} className="text-[13px] text-ink-2">{r}</p>)}
                 {(b.rateChanges ?? []).length > 0 && (

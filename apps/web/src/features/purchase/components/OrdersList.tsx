@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { PurchaseOrderSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { canCancel, canIssue, orderHref, orderStatus } from "../utils";
 
@@ -53,7 +53,7 @@ export function OrdersList({ rows, loading, filtered, showBranch, canManage, onO
   );
   const badge = (r: PurchaseOrderSummary) => {
     const s = orderStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
 
   if (!wide) {

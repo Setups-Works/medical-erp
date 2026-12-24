@@ -1,7 +1,7 @@
 "use client";
 
 import type { DebitNoteSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { returnStatus } from "../utils";
 
@@ -20,7 +20,7 @@ export function DebitNotesList({ rows, loading, filtered, onOpen }: Props) {
   );
   const badge = (r: DebitNoteSummary) => {
     const s = returnStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
 
   if (!wide) {

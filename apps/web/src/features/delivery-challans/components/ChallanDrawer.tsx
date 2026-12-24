@@ -3,7 +3,7 @@
 "use client";
 
 import type { DeliveryChallanDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, StatusText } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChallan } from "../queries";
 import { ChallanCasesSection } from "./ChallanCasesSection";
@@ -38,7 +38,7 @@ export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeli
       ) : (
         <div className="flex flex-col gap-5" data-testid="dc-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             <span className="ml-auto flex flex-wrap gap-2 print:hidden">
               <Button size="sm" variant="outline" onClick={() => window.print()} data-testid="dc-print">
                 Print packing slip

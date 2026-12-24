@@ -6,6 +6,7 @@ import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, 
 import { salesCreditNoteFilter } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_CREDIT_NOTE_PAGE_SIZE, useSalesCreditNoteOptions, useSalesCreditNotes } from "../salesCreditNoteQueries";
 import { HEADER_ACTION_KEY, SALES_CREDIT_NOTE_PERMISSION, creditNoteActionLabel, isCreditNoteDateRangeError, salesCreditNoteErrorMessage } from "../salesCreditNoteUtils";
@@ -28,6 +29,7 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  */
 export function SalesCreditNotesScreen() {
   const permissions = usePermissions();
+  const area = useDocEyebrow("Sales");
   const canView = permissions.has(SALES_CREDIT_NOTE_PERMISSION);
   const [status, setStatus] = useState(ALL);
   const [settle, setSettle] = useState(ALL);
@@ -44,6 +46,11 @@ export function SalesCreditNotesScreen() {
   const filter = { q, status: status === ALL ? undefined : status, settleMode: settle === ALL ? undefined : settle, from: from || undefined, to: to || undefined };
   const notes = useSalesCreditNotes(filter, page, (canView || permissions.isPending) && datesOk);
   const options = useSalesCreditNoteOptions(canView);
+  const nAll = useSalesCreditNotes({}, 0, canView);
+  const nDraft = useSalesCreditNotes({ status: "DRAFT" }, 0, canView);
+  const nPosted = useSalesCreditNotes({ status: "POSTED" }, 0, canView);
+  const nCancelled = useSalesCreditNotes({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (notes.isError && isApiError(notes.error) && notes.error.status === 403);
 
   useEffect(() => setPage(0), [q, status, settle, from, to]);
@@ -51,9 +58,8 @@ export function SalesCreditNotesScreen() {
   const data = notes.data;
   const actions = data?.actions ?? [];
   const header = {
-    eyebrow: "Sales",
+    eyebrow: area,
     title: "Credit notes",
-    description: "Customer adjustments: what was given back for returned goods and how it is settled.",
     actions: (
       <div className="flex flex-wrap items-center gap-2" data-testid="scn-header-actions">
         {actions
@@ -95,7 +101,7 @@ export function SalesCreditNotesScreen() {
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search note number, customer or return" label="Search credit notes" data-testid="scn-search" />
-        <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+        <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
       </div>
       {searchError && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       <FilterBar canClear={Boolean(from || to || settle !== ALL)} onClear={() => { setFrom(""); setTo(""); setSettle(ALL); }} data-testid="scn-filters">
@@ -154,7 +160,7 @@ export function SalesCreditNotesScreen() {
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-ink-3" data-testid="scn-not-built">
+          <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="scn-not-built">
             A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.
           </p>
         </section>

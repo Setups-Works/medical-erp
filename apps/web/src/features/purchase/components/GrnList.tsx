@@ -1,7 +1,7 @@
 "use client";
 
 import type { GoodsReceiptSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { canCancelGrn, canInvoiceGrn, grnStatus, showQty } from "../grnUtils";
 
@@ -45,7 +45,7 @@ export function GrnList({ rows, loading, filtered, showBranch, canManage, canInv
   );
   const badge = (r: GoodsReceiptSummary) => {
     const s = grnStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
 
   if (!wide) {

@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problem";
 import { usePurchaseInvoice } from "../entryQueries";
 import { billFindings } from "../entryTotals";
 import { INVOICE_PAGE_SIZE, useInvoices } from "../queries";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 /**
  * Purchase verification (/purchase/verification, PUR-14): the supplier bills not yet in stock, each with what the server
@@ -16,6 +17,7 @@ import { INVOICE_PAGE_SIZE, useInvoices } from "../queries";
  */
 export function PurchaseVerificationScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const canView = permissions.has("purchase.invoice.view");
   const denied = !permissions.isPending && !permissions.isError && !canView;
   const [page, setPage] = useState(0);
@@ -23,9 +25,9 @@ export function PurchaseVerificationScreen() {
   const rows = drafts.data?.items ?? [];
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow,
     title: "Purchase verification",
-    description: "Check a supplier's bill before it is added to stock.",
+    
   };
 
   if (denied) {

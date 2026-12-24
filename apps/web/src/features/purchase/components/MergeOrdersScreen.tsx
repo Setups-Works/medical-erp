@@ -15,6 +15,7 @@ import { showQty } from "../grnUtils";
 import { PENDING_PAGE_SIZE, PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { groupByOrder, receiveOrdersHref, type PendingOrder } from "../mergeUtils";
 import { GrnPicker } from "./GrnPicker";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 /**
  * Merge purchase orders (/purchase/orders/merge, PUR-19). Without a supplier it is the pending-lines report: everything
@@ -24,6 +25,7 @@ import { GrnPicker } from "./GrnPicker";
  */
 export function MergeOrdersScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const canView = permissions.has("purchase.order.view");
   const canReceive = permissions.has("purchase.grn.manage");
   const denied = !permissions.isPending && !permissions.isError && !canView;
@@ -41,9 +43,9 @@ export function MergeOrdersScreen() {
   const grnOptions = useGrnOptions(canReceive);
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow,
     title: "Merge purchase orders",
-    description: "What is still to come on your orders. Receive several orders of one supplier in one goods received note.",
+    
   };
 
   if (denied) {

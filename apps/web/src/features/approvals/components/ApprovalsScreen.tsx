@@ -6,7 +6,7 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import type { ApprovalRuleView, ApprovalSummary } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Input, Pagination, ReportPage, SearchInput, Select, Skeleton, Textarea, formatDate, type TableColumn, type Tint } from "@meno/ui";
+import { Badge, Button, Callout, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Input, Pagination, ReportPage, SearchInput, Select, Skeleton, Textarea, formatDate, type TableColumn, type Tint, StatusText } from "@meno/ui";
 import { approvalNoteForm, approvalRejectForm, approvalRuleForm, type ApprovalRuleForm } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -69,7 +69,7 @@ export function ApprovalsScreen({ fixedType }: { fixedType?: string } = {}) {
     { key: "amount", header: "Value", numeric: true, cell: (r) => <span className="tabular-nums">{valueText(r)}</span> },
     { key: "by", header: "Asked by", cell: (r) => r.requestedBy ?? "" },
     { key: "on", header: "Asked", cell: (r) => formatDate((r.requestedAt ?? "").slice(0, 10)) },
-    { key: "status", header: "Status", cell: (r) => <Badge tint={meta(r.status).tint}>{meta(r.status).label}</Badge> },
+    { key: "status", header: "Status", cell: (r) => <StatusText tint={meta(r.status).tint}>{meta(r.status).label}</StatusText> },
   ];
   const rules = options.data?.rules ?? [];
 
@@ -198,7 +198,7 @@ export function ApprovalDetail({ id }: { id: string }) {
   return (
     <div className="flex flex-col gap-4" data-testid="approval-detail">
       <div className="flex flex-wrap items-center gap-2">
-        <Badge tint={m.tint}>{m.label}</Badge>
+        <StatusText tint={m.tint}>{m.label}</StatusText>
         <span className="text-[13px] text-ink-3">{d.typeLabel}</span>
       </div>
       <p className="text-[14px] text-ink">{d.summary}</p>

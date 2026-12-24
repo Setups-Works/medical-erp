@@ -1,7 +1,7 @@
 "use client";
 
 import type { SalesOrderDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useSalesOrder } from "../queries";
 import { canCancel, canConfirm, salesOrderStatus } from "../utils";
@@ -33,7 +33,7 @@ export function SalesOrderDrawer({ id, onClose, canManage, onConfirm, onCancel }
       ) : (
         <div className="flex flex-col gap-5" data-testid="so-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             {canManage && (canConfirm(o.status) || canCancel(o.status)) && (
               <span className="ml-auto flex gap-2">
                 {canConfirm(o.status) && (

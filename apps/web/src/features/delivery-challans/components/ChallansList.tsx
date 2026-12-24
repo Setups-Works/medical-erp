@@ -1,7 +1,7 @@
 "use client";
 
 import type { DeliveryChallanSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanStatus } from "../utils";
 
@@ -51,7 +51,7 @@ export function ChallansList({ rows, loading, filtered, showBranch, canManage, r
   );
   const badge = (r: DeliveryChallanSummary) => {
     const s = challanStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
 
   if (!wide) {

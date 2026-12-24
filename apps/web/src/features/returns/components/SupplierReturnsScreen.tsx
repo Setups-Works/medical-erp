@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@meno/ui";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select, formatCount, StatStrip } from "@meno/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useSupplier } from "@/features/party/queries";
 import { supplierHref } from "@/features/party/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { RETURN_PAGE_SIZE, useReturnOptions, useReturns } from "../queries";
 import { NEW_RETURN_HREF, RETURNS_HREF, returnErrorMessage, returnStatus } from "../utils";
@@ -28,6 +30,7 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
 export function SupplierReturnsScreen() {
   const router = useRouter();
   const permissions = usePermissions();
+  const area = useDocEyebrow("Purchase");
   const canView = permissions.has("returns.purchase.view");
   const supplierId = useSearchParams().get("supplier") ?? "";
   const supplier = useSupplier(supplierId);
@@ -41,6 +44,11 @@ export function SupplierReturnsScreen() {
   const filter = { status: status === ALL ? undefined : status, supplierId: supplierId || undefined, reason: reason === ALL ? undefined : reason, q, from: from || undefined, to: to || undefined };
   const returns = useReturns(filter, page, canView || permissions.isPending);
   const options = useReturnOptions(canView);
+  const nAll = useReturns({}, 0, canView);
+  const nDraft = useReturns({ status: "DRAFT" }, 0, canView);
+  const nPosted = useReturns({ status: "POSTED" }, 0, canView);
+  const nCancelled = useReturns({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const [openId, setOpenId] = useState<string | null>(null);
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (returns.isError && isApiError(returns.error) && returns.error.status === 403);
 
@@ -56,13 +64,12 @@ export function SupplierReturnsScreen() {
   const clearable = Boolean(from || to || reason !== ALL);
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow: area,
     title: "Supplier returns",
-    description: "Goods you are sending back to your suppliers, and where each return stands.",
     actions: permissions.has("returns.purchase.manage") ? (
-      <Button onClick={() => router.push(NEW_RETURN_HREF)} data-testid="ret-new">
+      <NewButton onClick={() => router.push(NEW_RETURN_HREF)} data-testid="ret-new">
         New purchase return
-      </Button>
+      </NewButton>
     ) : undefined,
   };
 
@@ -80,14 +87,25 @@ export function SupplierReturnsScreen() {
     <>
       <ListPage
         {...header}
+        figures={<StatStrip data-testid="ret-figures" stats={[
+          { label: "Drafts", value: counts.DRAFT === undefined ? undefined : formatCount(counts.DRAFT), hint: "not posted yet" },
+          { label: "Posted", value: counts.POSTED === undefined ? undefined : formatCount(counts.POSTED), hint: "debited to suppliers" },
+          { label: "Cancelled", value: counts.CANCELLED === undefined ? undefined : formatCount(counts.CANCELLED), hint: "dropped" },
+          { label: "All returns", value: counts.ALL === undefined ? undefined : formatCount(counts.ALL), hint: "every branch" },
+        ]} />}
         toolbar={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search return number or supplier" label="Search supplier returns" data-testid="ret-search" />
-            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
           </>
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={RETURN_PAGE_SIZE} totalItems={returns.data?.totalItems ?? 0} totalPages={returns.data?.totalPages ?? 0} onPageChange={setPage} busy={returns.isFetching} noun="returns" />}
+        note={
+          <span data-testid="ret-not-built">
+          A draft is a record only. Open it to post it.
+          </span>
+        }
       >
         {supplierId && (
           <p className="flex flex-wrap items-center gap-2 text-[13.5px] text-ink" data-testid="ret-supplier-chip">
@@ -128,9 +146,6 @@ export function SupplierReturnsScreen() {
         ) : (
           <ReturnsList rows={rows} loading={returns.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="ret-not-built">
-          A draft is a record only. Open it to post it.
-        </p>
       </ListPage>
 
       <ReturnDrawer id={openId} onClose={() => setOpenId(null)} />

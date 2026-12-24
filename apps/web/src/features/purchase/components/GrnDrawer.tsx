@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import type { GoodsReceiptDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { problemMessage } from "@/lib/problem";
 import { useGoodsReceipt } from "../grnQueries";
 import { GRN_STOCK_NOTE, canCancelGrn, canInvoiceGrn, grnStatus, invoiceFromGrnHref, showQty } from "../grnUtils";
@@ -35,7 +35,7 @@ export function GrnDrawer({ id, onClose, canManage, canInvoice, onCancel }: { id
       ) : (
         <div className="flex flex-col gap-5" data-testid="grn-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             <span className="ml-auto flex flex-wrap gap-2">
               {canManage && canCancelGrn(n.status) && (
                 <Button size="sm" variant="outline" onClick={() => onCancel(n)} data-testid="grn-drawer-cancel">

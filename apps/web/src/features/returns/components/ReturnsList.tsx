@@ -1,7 +1,7 @@
 "use client";
 
 import type { PurchaseReturnSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { returnStatus } from "../utils";
 
@@ -25,7 +25,7 @@ export function ReturnsList({ rows, loading, filtered, showBranch, onOpen }: Pro
   );
   const badge = (r: PurchaseReturnSummary) => {
     const s = returnStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
 
   if (!wide) {

@@ -2,7 +2,7 @@
 
 import type { SalesReturnSummary } from "@meno/api-client";
 import Link from "next/link";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { returnStatus } from "../utils";
 import { SALES_RETURN_EMPTY, SALES_RETURN_EMPTY_FILTERED, customerLabel, linesText, salesReturnHref } from "../salesReturnUtils";
@@ -37,7 +37,7 @@ export function SalesReturnsList({ rows, loading, filtered, showBranch, onOpen }
   );
   const badge = (r: SalesReturnSummary) => {
     const s = returnStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
   const customer = (r: SalesReturnSummary) => <span className={r.customerName ? "truncate text-ink" : "truncate text-ink-3"}>{customerLabel(r.customerName)}</span>;
 

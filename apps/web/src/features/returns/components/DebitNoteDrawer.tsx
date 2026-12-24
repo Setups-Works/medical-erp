@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { d, fixed } from "@meno/billing-engine";
-import { Badge, Button, Callout, Sheet, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useDebitNote } from "../debitNoteQueries";
@@ -36,7 +36,7 @@ export function DebitNoteDrawer({ id, onClose }: { id: string | null; onClose: (
       ) : (
         <div className="flex flex-col gap-5" data-testid="dn-drawer">
           <div>
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Supplier" value={[n.supplier?.name, n.supplier?.code].filter(Boolean).join(" · ")} />
