@@ -17304,6 +17304,8 @@ const marketplaceHandlers = [
   ),
 ];
 
+const mockLinkedDevice = { provider: "CLOUD_API", available: true, linked: false, status: "DISCONNECTED", dailyLimit: 200, maxDailyLimit: 1000, sentToday: 0 };
+
 export const builtHandlers = [
   ...posHandlers,
   ...offerHandlers,
@@ -17469,6 +17471,20 @@ export const builtHandlers = [
   http.get(`${API}/accounting/integrations/tally/masters`, () => new HttpResponse("<ENVELOPE/>", { headers: { "Content-Type": "application/xml" } })),
   http.get(`${API}/accounting/integrations/zoho`, () => HttpResponse.json({ connected: false, enabled: false, synced: 0 })),
   http.get(`${API}/whatsapp-connection`, () => HttpResponse.json({ connected: false, enabled: false, language: "en", accepted: 0, delivered: 0, read: 0, failed: 0 })),
+  http.get(`${API}/whatsapp-linked-device`, () => HttpResponse.json(mockLinkedDevice)),
+  http.post(`${API}/whatsapp-linked-device`, async ({ request }) => {
+    const { dailyLimit } = (await request.json()) as { dailyLimit: number };
+    Object.assign(mockLinkedDevice, { linked: true, status: "PAIRING", dailyLimit, qr: "https://wa.me/settings/linked_devices#mock-not-a-real-code" });
+    return HttpResponse.json(mockLinkedDevice);
+  }),
+  http.delete(`${API}/whatsapp-linked-device`, () => {
+    Object.assign(mockLinkedDevice, { linked: false, status: "LOGGED_OUT", qr: undefined });
+    return HttpResponse.json(mockLinkedDevice);
+  }),
+  http.put(`${API}/whatsapp-provider`, async ({ request }) => {
+    mockLinkedDevice.provider = ((await request.json()) as { provider: string }).provider;
+    return HttpResponse.json(mockLinkedDevice);
+  }),
   http.get(`${API}/crm/invoice-shares/settings`, () => HttpResponse.json({})),
   http.post(`${API}/crm/invoice-shares`, () => HttpResponse.json({ sent: false, reason: "WhatsApp is not connected." })),
   http.get(`${API}/gst/returns/summary`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy", gstin: "33ABCDE1234F1Z5" }], companyId: "c1", months: [{ period: "2026-12", outputTax: "50.00", inputCredit: "20.00", cashPayable: "30.00" }] })),

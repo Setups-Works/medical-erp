@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class WhatsAppUsageStore {
 
-    public record Template(UUID id, String name, String language, String category, String status, String rejectionReason, Instant updatedAt, long version) {
+    public record Template(UUID id, String name, String language, String category, String status, String rejectionReason, Instant updatedAt, long version, String body) {
     }
 
     public record Rate(String category, LocalDate effectiveFrom, BigDecimal rate) {
@@ -40,7 +40,7 @@ public class WhatsAppUsageStore {
     }
 
     private static final RowMapper<Template> TEMPLATE = (rs, n) -> new Template(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("language"), rs.getString("category"), rs.getString("status"),
-            rs.getString("rejection_reason"), rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
+            rs.getString("rejection_reason"), rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"), rs.getString("body"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -51,28 +51,33 @@ public class WhatsAppUsageStore {
     // ---------------------------------------------------------------- templates
 
     public List<Template> templates(UUID tenantId) {
-        return jdbc.query("select id, name, language, category, status, rejection_reason, updated_at, version from whatsapp_template where tenant_id = :t order by name, language", new MapSqlParameterSource("t", tenantId), TEMPLATE);
+        return jdbc.query("select id, name, language, category, status, rejection_reason, updated_at, version, body from whatsapp_template where tenant_id = :t order by name, language", new MapSqlParameterSource("t", tenantId), TEMPLATE);
     }
 
     public Optional<Template> template(UUID tenantId, UUID id) {
-        return jdbc.query("select id, name, language, category, status, rejection_reason, updated_at, version from whatsapp_template where tenant_id = :t and id = :id", new MapSqlParameterSource("t", tenantId).addValue("id", id), TEMPLATE).stream().findFirst();
+        return jdbc.query("select id, name, language, category, status, rejection_reason, updated_at, version, body from whatsapp_template where tenant_id = :t and id = :id", new MapSqlParameterSource("t", tenantId).addValue("id", id), TEMPLATE).stream().findFirst();
     }
 
     public Optional<String> categoryOf(UUID tenantId, String name) {
         return jdbc.queryForList("select category from whatsapp_template where tenant_id = :t and name = :n order by updated_at desc limit 1", new MapSqlParameterSource("t", tenantId).addValue("n", name), String.class).stream().findFirst();
     }
 
-    /** False when the name and language are already taken. */
-    public boolean insertTemplate(UUID tenantId, UUID id, String name, String language, String category, String status, String reason, UUID by, Instant now) {
-        return jdbc.update("""
-                insert into whatsapp_template (id, tenant_id, name, language, category, status, rejection_reason, created_at, created_by, updated_at, updated_by)
-                values (:id, :t, :n, :l, :c, :s, :r, :now, :by, :now, :by) on conflict (tenant_id, name, language) do nothing""",
-                new MapSqlParameterSource("id", id).addValue("t", tenantId).addValue("n", name).addValue("l", language).addValue("c", category).addValue("s", status).addValue("r", reason).addValue("now", Timestamp.from(now)).addValue("by", by)) == 1;
+    /** The text a linked phone sends for this template, if the business has written it. */
+    public Optional<String> bodyOf(UUID tenantId, String name) {
+        return jdbc.queryForList("select body from whatsapp_template where tenant_id = :t and name = :n and body is not null order by language limit 1", new MapSqlParameterSource("t", tenantId).addValue("n", name), String.class).stream().findFirst();
     }
 
-    public boolean updateTemplate(UUID tenantId, UUID id, long version, String category, String status, String reason, Instant now, UUID by) {
-        return jdbc.update("update whatsapp_template set category = :c, status = :s, rejection_reason = :r, updated_at = :now, updated_by = :by, version = version + 1 where tenant_id = :t and id = :id and version = :v",
-                new MapSqlParameterSource("c", category).addValue("s", status).addValue("r", reason).addValue("now", Timestamp.from(now)).addValue("by", by).addValue("t", tenantId).addValue("id", id).addValue("v", version)) == 1;
+    /** False when the name and language are already taken. */
+    public boolean insertTemplate(UUID tenantId, UUID id, String name, String language, String category, String status, String reason, String body, UUID by, Instant now) {
+        return jdbc.update("""
+                insert into whatsapp_template (id, tenant_id, name, language, category, status, rejection_reason, body, created_at, created_by, updated_at, updated_by)
+                values (:id, :t, :n, :l, :c, :s, :r, :body, :now, :by, :now, :by) on conflict (tenant_id, name, language) do nothing""",
+                new MapSqlParameterSource("id", id).addValue("t", tenantId).addValue("n", name).addValue("l", language).addValue("c", category).addValue("s", status).addValue("r", reason).addValue("body", body).addValue("now", Timestamp.from(now)).addValue("by", by)) == 1;
+    }
+
+    public boolean updateTemplate(UUID tenantId, UUID id, long version, String category, String status, String reason, String body, Instant now, UUID by) {
+        return jdbc.update("update whatsapp_template set category = :c, status = :s, rejection_reason = :r, body = :body, updated_at = :now, updated_by = :by, version = version + 1 where tenant_id = :t and id = :id and version = :v",
+                new MapSqlParameterSource("c", category).addValue("s", status).addValue("r", reason).addValue("body", body).addValue("now", Timestamp.from(now)).addValue("by", by).addValue("t", tenantId).addValue("id", id).addValue("v", version)) == 1;
     }
 
     public boolean deleteTemplate(UUID tenantId, UUID id) {

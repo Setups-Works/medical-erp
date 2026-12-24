@@ -68,6 +68,22 @@ services:
       redis:
         condition: service_healthy
 
+  # Linked-phone WhatsApp (ADR-0032), unofficial and off unless asked for:
+  #   docker compose --profile api --profile whatsapp up -d
+  whatsapp-gateway:
+    profiles: [whatsapp]
+    build:
+      context: .
+      dockerfile: infrastructure/docker/whatsapp-gateway.Dockerfile
+    image: meno-whatsapp-gateway:local
+    environment:
+      MENO_API_URL: http://api:8080
+      MENO_WHATSAPP_GATEWAY_SECRET: ${MENO_WHATSAPP_GATEWAY_SECRET:-}
+      MENO_WHATSAPP_SESSION_KEY: ${MENO_WHATSAPP_SESSION_KEY:-}
+    volumes:
+      - whatsapp-sessions:/data
+    ports: ["127.0.0.1:8090:8090"]
+
 secrets:
   jwt_private:
     file: ./.secrets/jwt_private.pem
@@ -76,3 +92,4 @@ secrets:
 
 volumes:
   pgdata:
+  whatsapp-sessions:

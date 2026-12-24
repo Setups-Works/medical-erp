@@ -53,7 +53,7 @@ import tools.jackson.databind.json.JsonMapper;
  * sealed and never returned.
  */
 @Service
-public class WhatsAppCloudService implements WhatsAppMedia {
+public class WhatsAppCloudService {
 
     public static final String MANAGE = "notification.whatsapp.manage";
 
@@ -106,8 +106,7 @@ public class WhatsAppCloudService implements WhatsAppMedia {
         this.insecureMedia = apiUrl.startsWith("http://");
     }
 
-    @Override
-    public Media fetch(String mediaId, long maxBytes) {
+    WhatsAppMedia.Media fetch(String mediaId, long maxBytes) {
         UUID tenantId = TenantContext.requireTenantId();
         Connection c = tx.execute(s -> jdbc.query("select * from whatsapp_connection where tenant_id = ?",
                 (rs, i) -> open(tenantId, rs), tenantId).stream().findFirst().orElse(null));
@@ -125,7 +124,7 @@ public class WhatsAppCloudService implements WhatsAppMedia {
             if (bytes == null || bytes.length > maxBytes) {
                 throw mediaFailed();
             }
-            return new Media(about.path("mime_type").asString("application/octet-stream"), bytes);
+            return new WhatsAppMedia.Media(about.path("mime_type").asString("application/octet-stream"), bytes);
         } catch (RestClientException e) {
             throw mediaFailed();
         }
@@ -292,7 +291,7 @@ public class WhatsAppCloudService implements WhatsAppMedia {
     }
 
     /** Reports can arrive out of order, so a status never moves backwards. */
-    private void apply(UUID tenantId, String messageId, String status) {
+    void apply(UUID tenantId, String messageId, String status) {
         List<String> order = List.of("ACCEPTED", "SENT", "DELIVERED", "READ", "FAILED");
         String next = status.toUpperCase(java.util.Locale.ROOT);
         if (order.indexOf(next) <= 0) {

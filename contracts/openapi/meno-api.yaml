@@ -52589,6 +52589,64 @@ paths:
           description: OK
       tags:
       - Notifications
+  /api/v1/whatsapp-linked-device:
+    delete:
+      operationId: unlinkWhatsAppDevice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppLinkedDevice"
+          description: OK
+      tags:
+      - Notifications
+    get:
+      operationId: getWhatsAppLinkedDevice
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppLinkedDevice"
+          description: OK
+      tags:
+      - Notifications
+    post:
+      operationId: linkWhatsAppDevice
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppLinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppLinkedDevice"
+          description: OK
+      tags:
+      - Notifications
+  /api/v1/whatsapp-provider:
+    put:
+      operationId: chooseWhatsAppProvider
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/WhatsAppProviderRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WhatsAppLinkedDevice"
+          description: OK
+      tags:
+      - Notifications
   /api/v1/whatsapp-usage:
     get:
       description: "Needs notification.whatsapp.view. month = YYYY-MM (this month\
@@ -96514,6 +96572,42 @@ components:
       - language
       - phoneNumberId
       - verifyToken
+    WhatsAppLinkRequest:
+      type: object
+      properties:
+        acceptRisk:
+          type: boolean
+        dailyLimit:
+          type: integer
+          format: int32
+          maximum: 2000
+          minimum: 1
+    WhatsAppLinkedDevice:
+      type: object
+      properties:
+        available:
+          type: boolean
+        dailyLimit:
+          type: integer
+          format: int32
+        lastError:
+          type: string
+        linked:
+          type: boolean
+        maxDailyLimit:
+          type: integer
+          format: int32
+        phoneLast4:
+          type: string
+        provider:
+          type: string
+        qr:
+          type: string
+        sentToday:
+          type: integer
+          format: int64
+        status:
+          type: string
     WhatsAppMessage:
       type: object
       properties:
@@ -96562,6 +96656,14 @@ components:
           type: string
         label:
           type: string
+    WhatsAppProviderRequest:
+      type: object
+      properties:
+        provider:
+          type: string
+          pattern: CLOUD_API|LINKED_DEVICE
+      required:
+      - provider
     WhatsAppRate:
       type: object
       properties:
@@ -96585,6 +96687,8 @@ components:
     WhatsAppTemplate:
       type: object
       properties:
+        body:
+          type: string
         category:
           type: string
         id:
@@ -96606,6 +96710,8 @@ components:
     WhatsAppTemplateRequest:
       type: object
       properties:
+        body:
+          type: string
         category:
           type: string
         id:

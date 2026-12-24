@@ -19,8 +19,11 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
     private final String provider;
 
     private final WhatsAppUsageService usage;
+    private final String countryCode;
 
-    ConfiguredWhatsAppSender(WhatsAppProperties properties, WhatsAppUsageService usage) {
+    ConfiguredWhatsAppSender(WhatsAppProperties properties, WhatsAppUsageService usage,
+            @org.springframework.beans.factory.annotation.Value("${meno.whatsapp.default-country-code:91}") String countryCode) {
+        this.countryCode = countryCode;
         this.usage = usage;
         this.provider = properties.provider().trim().toLowerCase(Locale.ROOT);
         if (!provider.equals("none") && !provider.equals("log")) {
@@ -35,9 +38,27 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
         this.cloud = cloud;
     }
 
+    private WhatsAppLinkedDeviceService linked;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    void setLinked(WhatsAppLinkedDeviceService linked) {
+        this.linked = linked;
+    }
+
+    /** The business's linked phone when it chose that way, else null. */
+    private java.util.UUID linkedTenant() {
+        return linked == null ? null : com.setupsworks.meno.security.TenantContext.tenantId()
+                .filter(t -> WhatsAppLinkedDeviceService.LINKED_DEVICE.equals(linked.provider(t))).orElse(null);
+    }
+
     /** A business's own connection comes first; otherwise the server's local provider. */
     @Override
     public boolean enabled() {
+        var phone = linkedTenant();
+        if (phone != null) {
+            // Never fall back to another way: the business chose this one.
+            return linked.ready(phone);
+        }
         return !provider.equals("none") || (cloud != null
                 && com.setupsworks.meno.security.TenantContext.tenantId().map(cloud::connected).orElse(false));
     }
@@ -61,13 +82,18 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
             return;
         }
         if (!enabled()) {
-            log.warn("WhatsApp message to {} not sent: meno.whatsapp.provider is none", masked(message.to()));
+            log.warn("WhatsApp message to {} not sent: WhatsApp is not connected", masked(message.to()));
             return;
         }
         // The month's cap may refuse it (recorded as BLOCKED); a message that goes is recorded with its category and cost (NTF-08).
         WhatsAppUsageService.Decision decision = usage.admit(message);
         if (!decision.allowed()) {
             log.warn("WhatsApp message to {} not sent: the monthly cap was reached", masked(message.to()));
+            return;
+        }
+        var phone = linkedTenant();
+        if (phone != null) {
+            sendLinked(phone, message, decision);
             return;
         }
         try {
@@ -84,6 +110,36 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
             usage.record(message, decision, false, "The provider could not send it.");
             throw e;
         }
+    }
+
+    /** No Meta charge on a linked phone; the business's own daily limit protects the number. */
+    private void sendLinked(java.util.UUID tenant, OutgoingWhatsApp message, WhatsAppUsageService.Decision decision) {
+        var free = new WhatsAppUsageService.Decision(true, decision.category(), java.math.BigDecimal.ZERO);
+        var device = linked.device(tenant).orElseThrow();
+        if (usage.sentToday(tenant) >= device.dailyLimit()) {
+            usage.blocked(message, free, "The linked phone's daily limit was reached.");
+            log.warn("WhatsApp message to {} not sent: the daily limit was reached", masked(message.to()));
+            return;
+        }
+        String body = usage.templateBody(tenant, message.template()).orElse(null);
+        if (body == null) {
+            usage.record(message, free, false, "Write the message text for this template first.");
+            throw new com.setupsworks.meno.common.error.MenoException(org.springframework.http.HttpStatus.UNPROCESSABLE_ENTITY,
+                    "WHATSAPP_TEMPLATE_TEXT_MISSING", "Write the message text for the template " + message.template() + " first.");
+        }
+        try {
+            linked.send(tenant, device, international(message.to()), message.template(),
+                    WhatsAppLinkedDeviceService.render(body, message.parameters()));
+            usage.record(message, free, true, null);
+        } catch (RuntimeException e) {
+            usage.record(message, free, false, "The linked phone could not send it.");
+            throw e;
+        }
+    }
+
+    private String international(String to) {
+        String digits = to.replaceAll("[^0-9]", "");
+        return digits.length() == 10 ? countryCode + digits : digits;
     }
 
     private static String masked(String to) {
