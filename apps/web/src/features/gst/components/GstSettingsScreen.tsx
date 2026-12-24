@@ -24,7 +24,7 @@ export function GstSettingsScreen() {
     <PageHeader
       eyebrow="GST & Compliance"
       title="GST configuration"
-      description="Registrations, tax rates and the rate for each HSN code. Rates are what your accountant confirms: MENO ships none."
+      description="Registrations, tax rates and the rate for each HSN code. Save the rates your accountant confirms: common medicine rates are ready to pick."
       className="mb-0"
     />
   );

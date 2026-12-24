@@ -22405,6 +22405,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tax-rates/presets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggested GST rates
+         * @description Common pharmacy rates that fill the add form. The same for every business; none applies until it is saved with POST.
+         */
+        get: operations["listRatePresets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tax-rates/{id}": {
         parameters: {
             query?: never;
@@ -44332,6 +44352,19 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        TaxRatePreset: {
+            cess?: string;
+            code?: string;
+            label?: string;
+            note?: string;
+            rate?: string;
+            sourceUrl?: string;
+            /** Format: date */
+            validFrom?: string;
+        };
+        TaxRatePresets: {
+            items?: components["schemas"]["TaxRatePreset"][];
         };
         TaxSection: {
             code?: string;
@@ -95875,6 +95908,35 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaxRate"];
+                };
+            };
+        };
+    };
+    listRatePresets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The presets, in display order */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRatePresets"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxRatePresets"];
                 };
             };
         };
