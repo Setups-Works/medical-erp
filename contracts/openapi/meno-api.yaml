@@ -26387,6 +26387,46 @@ paths:
         \ 5 MB)"
       tags:
       - Party tax details
+  /api/v1/parties/{id}/whatsapp-consent:
+    put:
+      description: Needs party.reminder.manage or party.customer.create. Read it from
+        the party's reminders.
+      operationId: setPartyWhatsappConsent
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PartyWhatsappConsentRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: Saved
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: PARTY_NOT_FOUND
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PartyReminderView"
+          description: "PARTY_REMINDER_PHONE_REQUIRED, PARTY_REMINDER_SMS_CUSTOMER_ONLY"
+      summary: Record a customer's WhatsApp consent
+      tags:
+      - Payment reminders
   /api/v1/parties/{partyId}/licences/{licenceId}/scan:
     get:
       operationId: licenceScan
@@ -78679,6 +78719,13 @@ components:
           maxLength: 50
           minLength: 0
           pattern: "[A-Z0-9_]*"
+    PartyWhatsappConsentRequest:
+      type: object
+      properties:
+        agreed:
+          type: boolean
+      required:
+      - agreed
     PasskeyList:
       type: object
       properties:

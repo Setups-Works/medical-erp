@@ -3667,6 +3667,14 @@ const customerHandlers = [
     mockReminders[key] = { ...b, daysBefore: [...b.daysBefore].sort((x, y) => x - y), version: m ? m.version + 1 : 0 };
     return HttpResponse.json(reminderView(String(params.id), mockReminders[key]), { headers: { ETag: `"${mockReminders[key]!.version}"` } });
   })),
+  http.put(`${API}/parties/:id/whatsapp-consent`, withAuth(async ({ tenant, user, params, request }) => {
+    if (!permissionsOf(user).some((p) => p === "party.reminder.manage" || p === "party.customer.create")) return denied();
+    const key = `${tenant.id}:${String(params.id)}`;
+    const { agreed } = (await request.json()) as { agreed: boolean };
+    const m = mockReminders[key];
+    mockReminders[key] = m ? { ...m, whatsappOptIn: agreed, viaWhatsapp: m.viaWhatsapp && agreed, version: m.version + 1 } : { daysBefore: [], viaInApp: false, viaSms: false, viaEmail: false, viaWhatsapp: false, whatsappOptIn: agreed, version: 0 };
+    return HttpResponse.json(reminderView(String(params.id), mockReminders[key]));
+  })),
   http.delete(`${API}/parties/:id/reminders`, withAuth(({ tenant, user, params }) => {
     if (!permissionsOf(user).includes("party.reminder.manage")) return denied();
     delete mockReminders[`${tenant.id}:${String(params.id)}`];

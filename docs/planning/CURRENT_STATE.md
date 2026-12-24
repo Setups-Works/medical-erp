@@ -8,6 +8,7 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 
 | Area | Status | Notes |
 |---|---|---|
+| Branch picker cards (24-12-2026) | built, checked on mock data, tests not run | "Choose your branch" shows each branch as a card: name, Head office badge, code, city and its firm's GSTIN (or "No GSTIN"), with the picked one outlined and ticked. Web only; uses `firmGstin` from `GET /api/v1/branches`. |
 | Edit a draft purchase order (24-12-2026) | built, backend tests pass, screen not tried in a browser | `PUT /api/v1/purchase-orders/{id}` (DRAFT only, `If-Match`, `purchase.order.manage`, the order's branch, audited before / after) and `/purchase/orders/edit?id=` from the list, drawer and order page. Number, order date and branch stay. Changing the supplier or lines withdraws a pending or approved approval; an order placed online is refused (withdraw it there). A trigger keeps the lines of non-draft orders fixed (V202612304600). Not re-linked: short book entries and indent lines that led to the order. |
 | Invoice actions and purchase/sales placeholders wired (24-12-2026) | built, tests not run | Invoice details: Send on WhatsApp, **Send by SMS** (new `POST /api/v1/crm/invoice-shares/sms`, SMS purpose `INVOICE`, variables name, bill number, total; needs the business's DLT template switched on and an SMS provider on the server) and Cancel invoice, which opens a sales return on that invoice (posting it raises the credit note). Issued purchase orders and confirmed sales orders can be sent from the shop's own WhatsApp. Purchase dashboard shows open orders and pending lines. **Still not built:** editing a draft order, emailing orders, payables and price-change totals, exchange, returns without a bill, printing credit notes, invoice from a challan. |
 | Purchase and sales screens, mockup redesign (24-12-2026) | built, not tried on the real backend | Purchase and sales pages follow `docs/design/mockups/dashboard-demo.html`: area and branch line, figures strip, filter pills with counts, ledger tables, `C` for new; New purchase order and New sales invoice use the document-form layout. Checked on mock data at 1280 and 375 px; unit and e2e tests not run. **No endpoint, so not shown:** financial year in the header; open order value and due this week; payable in 15 days and claimable ITC; today's sales, retail / wholesale split and retailer outstanding; on the purchase order list supplier GSTIN, received quantity, value with GST, Receive, From reorder suggestions, Sent / Partially received / Closed; purchase order send-by, validity and payment terms; sales invoice totals estimate. Dashboard, marketplace, discount approvals, dosage labels and quick bill keep the old header. |
@@ -323,14 +324,20 @@ Draft purchase and sales returns can be posted: stock ledger, debit / credit not
 Found by walking sign-up → onboarding → purchase → counter → wholesale → payments → returns → GST → books on a local server:
 - Sales invoices were billed at MRP plus GST; now PTR / price list plus GST for wholesale and MRP inclusive for retail (`sales/AGENTS.md`).
 - GSTR-1, GSTR-3B and the HSN summary left out freight and other taxed charges, and wholesale lines had no HSN; the returns now agree with the ledger.
-- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304800`, both off.
+- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304900`, both off.
 - Go-live now needs a bill number series in every branch. Customer segments by drug schedule no longer fail. An unreadable request names the field.
 - Purchase and Inventory dashboard tiles, the expiry actions and several "not built yet" notes now reflect what exists.
 - Two sign-ins of one person at the same moment ended in a server error, and wrong passwords sent together counted as one towards the lockout: the row is now locked (staff console too). Any other clash of two saves answers 409 `COMMON_VERSION_CONFLICT`.
 - Purchase price analysis failed as soon as one purchase was posted. Invoices round to the rupee while `pricing.round_grand_total` is on.
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
-- A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612304900`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
+- A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612305000`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
 - On a phone the cheque register, period locks, WhatsApp templates and stock requests had lost their row buttons; messages now show at the top, off the bottom action bar.
 
+## Edit customer from the customer page (24-12-2026)
+- Built: an Edit customer button (name, mobile, billing address, health profile, WhatsApp answer), a consent card and a bill prompt. GSTIN, type and print name still have no write API.
+
+## WhatsApp consent on its own (24-12-2026)
+- Built: `PUT /api/v1/parties/{id}/whatsapp-consent`, a tick on Add customer, the counter new / edit customer dialogs, the customer page and beside Send on WhatsApp on a bill; payment reminders need not be on (`V202612304900`).
+
 ## WhatsApp works without template setup (24-12-2026)
-- Built: a linked phone sends the ready-made wording when the business has none; bill sharing needs no setup; message screens pick from a list with a preview instead of typing a name; friendlier wording signed with the business name (`V202612304800`).
+- Built: a linked phone sends the ready-made wording when the business has none; bill sharing needs no setup; message screens pick from a list with a preview instead of typing a name; friendlier wording signed with the business name (`V202612304900`).

@@ -1,9 +1,10 @@
 "use client";
 
+import { toast } from "sonner";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { CustomFieldsCard } from "@/features/customFields/components/CustomFieldsCard";
-import { useEffect } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isApiError, type CustomerDetail } from "@meno/api-client";
 import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
 import { customerHistoryHref } from "@/features/crm/utils";
@@ -19,6 +20,8 @@ import { PartyTermsCard } from "./PartyTermsCard";
 import { PartyInterestCard } from "./PartyInterestCard";
 import { PartyTaxCard } from "./PartyTaxCard";
 import { PartyReminderCard } from "./PartyReminderCard";
+import { EditCustomerDialog } from "@/features/pos/components/EditCustomerDialog";
+import { WhatsAppConsent } from "./WhatsAppConsent";
 import { PartyRoleLinkCard } from "./PartyRoleLinkCard";
 import { PartyTransportCard } from "./PartyTransportCard";
 
@@ -46,6 +49,9 @@ export function CustomerDetailsScreen() {
   }, [router]);
 
   const data = customer.data;
+  const [editing, setEditing] = useState(false);
+  const editButton = useRef<HTMLButtonElement>(null);
+  const canEdit = Boolean(data) && permissions.has("party.customer.create") && !data?.mergedIntoId;
   // The history is for retail customers (a retailer has none) and needs the bills as well as the customer.
   const canHistory = data?.type === "CUSTOMER" && permissions.has("sales.invoice.view") && !data.mergedIntoId;
   const header = (
@@ -66,8 +72,13 @@ export function CustomerDetailsScreen() {
       }
       description="Profile and business details."
       actions={
-        id && (canHistory || permissions.has("party.ledger.view") || permissions.has("party.outstanding.view")) ? (
+        id && (canEdit || canHistory || permissions.has("party.ledger.view") || permissions.has("party.outstanding.view")) ? (
           <div className="flex flex-wrap items-center gap-2">
+            {canEdit && (
+              <Button ref={editButton} size="sm" onClick={() => setEditing(true)} data-testid="customer-edit">
+                Edit customer
+              </Button>
+            )}
             {canHistory && (
               <Link href={customerHistoryHref(id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="customer-history-link">
                 History
@@ -155,6 +166,18 @@ export function CustomerDetailsScreen() {
         <Profile customer={data} />
         <Business customer={data} />
       </div>
+      <WhatsAppConsent partyId={id} />
+      {editing && (
+        <EditCustomerDialog
+          id={id}
+          onClose={() => setEditing(false)}
+          onClosed={() => editButton.current?.focus()}
+          onSaved={() => {
+            setEditing(false);
+            toast.success("Customer saved.");
+          }}
+        />
+      )}
       <PartyProfileCards partyId={id} createPermission="party.customer.create" profile={data.profile} />
       <PartyTermsCard id={id} customer={true} />
       <PartyTransportCard id={id} />

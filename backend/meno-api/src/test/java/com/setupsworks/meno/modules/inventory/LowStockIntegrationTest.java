@@ -332,7 +332,7 @@ class LowStockIntegrationTest {
         call(get("/api/v1/dashboard/inventory"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[1].key").value("LOW_STOCK")).andExpect(jsonPath("$.tiles[1].status").value("AVAILABLE"))
                 .andExpect(jsonPath("$.tiles[1].value").value("5")).andExpect(jsonPath("$.tiles[1].reason").doesNotExist())
-                .andExpect(jsonPath("$.tiles[4].status").value("AVAILABLE")) // dead stock and pending GRNs have figures too
+                .andExpect(jsonPath("$.tiles[4].status").value("AVAILABLE")) // dead stock and pending GRNs are real figures now
                 .andExpect(jsonPath("$.tiles[5].status").value("AVAILABLE"));
 
         // A change to the stock is seen at once: stock up C's neighbour F above its minimum and it leaves the list.

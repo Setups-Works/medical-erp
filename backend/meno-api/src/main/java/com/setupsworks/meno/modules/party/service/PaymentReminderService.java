@@ -136,6 +136,11 @@ public class PaymentReminderService implements PaymentReminders {
         }
         RuleRow before = store.find(tenantId, partyId).orElse(null);
         UUID by = TenantContext.userId().orElse(null);
+        // A row that only records consent is not a rule yet, so the screen sends no version for it.
+        boolean consentOnly = before != null && before.daysBefore().isEmpty();
+        if (consentOnly && version == null) {
+            version = before.version();
+        }
         if (before == null ? version != null : version == null || before.version() != version) {
             throw CustomerGroupService.conflict();
         }
@@ -146,7 +151,7 @@ public class PaymentReminderService implements PaymentReminders {
         } else if (!store.update(tenantId, partyId, to, version, by, clock.instant())) {
             throw CustomerGroupService.conflict();
         }
-        audit(party, partyId, before == null ? AuditAction.CREATE : AuditAction.UPDATE, "Set the payment reminders");
+        audit(party, partyId, before == null || consentOnly ? AuditAction.CREATE : AuditAction.UPDATE, "Set the payment reminders");
         return view(partyId, party, store.find(tenantId, partyId).orElseThrow());
     }
 
@@ -158,10 +163,63 @@ public class PaymentReminderService implements PaymentReminders {
         if (party.merged()) {
             throw PartyMergeService.merged();
         }
+        boolean agreed = store.find(tenantId, partyId).map(RuleRow::whatsappOptIn).orElse(false);
         if (!store.delete(tenantId, partyId, version)) {
             throw CustomerGroupService.conflict();
         }
+        // Removing the reminders does not withdraw the customer's consent.
+        if (agreed) {
+            store.insert(tenantId, partyId, consentOnly(partyId), TenantContext.userId().orElse(null), clock.instant());
+        }
         audit(party, partyId, AuditAction.DELETE, "Removed the payment reminders");
+    }
+
+    /** Records whether a customer agreed to WhatsApp messages. It works with payment reminders switched off. */
+    @Transactional
+    public ReminderView setWhatsappConsent(UUID partyId, boolean agreed) {
+        // Whoever adds or corrects a customer, at the counter too, may record what the customer said.
+        if (!permissions.has(MANAGE)) {
+            permissions.require(PartyAddService.CUSTOMER_CREATE);
+        }
+        UUID tenantId = TenantContext.requireTenantId();
+        Party party = party(tenantId, partyId);
+        if (party.merged()) {
+            throw PartyMergeService.merged();
+        }
+        if ("SUPPLIER".equals(party.type())) {
+            throw unprocessable("PARTY_REMINDER_SMS_CUSTOMER_ONLY", "Consent is recorded for customers only.");
+        }
+        if (agreed && party.phone() == null) {
+            throw unprocessable("PARTY_REMINDER_PHONE_REQUIRED", "Add the customer's phone number first.");
+        }
+        RuleRow before = store.find(tenantId, partyId).orElse(null);
+        if (agreed == (before != null && before.whatsappOptIn())) {
+            return view(partyId, party, before);
+        }
+        UUID by = TenantContext.userId().orElse(null);
+        if (before == null) {
+            store.insert(tenantId, partyId, consentOnly(partyId), by, clock.instant());
+        } else if (before.daysBefore().isEmpty() && !agreed) {
+            if (!store.delete(tenantId, partyId, before.version())) {
+                throw CustomerGroupService.conflict();
+            }
+        } else {
+            boolean whatsappOn = before.viaWhatsapp() && agreed;
+            // Withdrawing may remove the only channel; the team is then told instead.
+            boolean inApp = before.viaInApp() || !(before.viaSms() || before.viaEmail() || whatsappOn);
+            RuleRow to = new RuleRow(partyId, before.daysBefore(), inApp, before.viaSms(), before.viaEmail(), whatsappOn,
+                    agreed, before.overdueEveryDays(), 0);
+            if (!store.update(tenantId, partyId, to, before.version(), by, clock.instant())) {
+                throw CustomerGroupService.conflict();
+            }
+        }
+        audit(party, partyId, AuditAction.UPDATE,
+                agreed ? "Recorded that the customer agreed to WhatsApp messages" : "Removed the WhatsApp consent");
+        return view(partyId, party, store.find(tenantId, partyId).orElse(null));
+    }
+
+    private static RuleRow consentOnly(UUID partyId) {
+        return new RuleRow(partyId, List.of(), false, false, false, false, true, null, 0);
     }
 
     @Override
@@ -258,8 +316,9 @@ public class PaymentReminderService implements PaymentReminders {
 
     private ReminderView view(UUID partyId, Party party, RuleRow rule) {
         boolean customer = !"SUPPLIER".equals(party.type());
-        return new ReminderView(partyId, party.type(), settings.flag(SETTING), rule != null,
-                rule == null ? List.of() : rule.daysBefore(), rule == null || rule.viaInApp(), rule != null && rule.viaSms(),
+        boolean configured = rule != null && !rule.daysBefore().isEmpty();
+        return new ReminderView(partyId, party.type(), settings.flag(SETTING), configured,
+                rule == null ? List.of() : rule.daysBefore(), !configured || rule.viaInApp(), rule != null && rule.viaSms(),
                 rule != null && rule.viaEmail(), rule != null && rule.viaWhatsapp(), rule != null && rule.whatsappOptIn(),
                 rule == null ? null : rule.overdueEveryDays(), settings.number(MAX_SENDS), customer && sms.enabled(),
                 customer && email.enabled(), customer && whatsapp.enabled(), party.email() != null, party.phone() != null,

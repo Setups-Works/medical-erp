@@ -7,7 +7,9 @@ import { Controller, useForm } from "react-hook-form";
 import { isApiError, type PartyOptions } from "@meno/api-client";
 import { Button, Callout, Dialog, DialogContent, Field, Input, Select, Skeleton, SuggestInput } from "@meno/ui";
 import { INDIAN_MOBILE_PATTERN, partyForm, toPartyRequest, type GstinRule, type PartyFormInput, type PartyFormValues } from "@meno/validation";
+import { WhatsAppConsentField, useCanRecordConsent } from "@/features/party/components/WhatsAppConsent";
 import { useAddCustomer, useCustomers, usePartyOptions } from "@/features/party/queries";
+import { useRecordWhatsappConsent } from "@/features/party/taxQueries";
 import { PARTY_CODES } from "@/features/party/utils";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
@@ -56,6 +58,9 @@ export function NewCustomerDialog({ seed, patient, onClose, onClosed, onSaved }:
 function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: PartyOptions } & Omit<Props, "onClosed">) {
   const add = useAddCustomer();
   const [failure, setFailure] = useState<string | null>(null);
+  const [whatsapp, setWhatsapp] = useState(false);
+  const recordConsent = useRecordWhatsappConsent();
+  const canRecordConsent = useCanRecordConsent();
   const schema = useMemo(() => partyForm(Object.fromEntries((options.registrationTypes ?? []).map((r) => [r.code ?? "", (r.gstinRule ?? "OPTIONAL") as GstinRule])), PARTY_CODES), [options]);
   const kinds = (options.customerTypes ?? []).map((k) => ({ value: k.code ?? "", label: k.label ?? "" }));
   const states = (options.states ?? []).map((s) => ({ value: s.code ?? "", label: s.name ?? "" }));
@@ -92,6 +97,7 @@ function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: P
     try {
       const created = await add.mutateAsync(toPartyRequest(values));
       if (anyNotes(notes) && created.id) await saveNotes(created.id);
+      if (whatsapp && created.id) await recordConsent.mutateAsync({ partyId: created.id, agreed: true }).catch(() => undefined);
       onSaved({ id: created.id ?? "", name: created.name ?? values.name, phone: values.contacts[0]?.mobile });
     } catch (e) {
       const named = isApiError(e) ? e.problem.field : undefined;
@@ -169,6 +175,7 @@ function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: P
           <Controller control={form.control} name="kind" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={kinds} />} />
         </Field>
       </div>
+      {canRecordConsent && <WhatsAppConsentField checked={whatsapp} onChange={setWhatsapp} />}
       {patient && <PatientNotesFields value={notes} onChange={(next) => { setNotes(next); setNotesError(null); }} genders={patient.genders} consentText={patient.consentText} error={notesError} />}
       {failure && <Callout tone="critical">{failure}</Callout>}
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">

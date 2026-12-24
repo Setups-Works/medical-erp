@@ -7,6 +7,9 @@ Every place MENO sends WhatsApp, the values it fills in, and the ready-made word
 2. That is all for a **linked phone**: every message below has ready-made wording that is used until the business writes its own. Screens that ask for a message already have the ready-made one selected and show what the customer will read.
 3. For the **Cloud API**, Meta must approve each message first: add it from the library (**Add**, or **Add all**; it starts as **Draft**), register the same words and name with Meta, then mark it Approved.
 
+## Customer consent
+Messages go only to a customer who agreed. Record it on **Add customer**, the counter's new or edit customer dialogs, **Edit customer**, the **WhatsApp messages** card on the customer's page, or beside **Send on WhatsApp** on a bill. Anyone who can add customers or manage reminders may record it; every change is audited. Payment reminders do not need to be on.
+
 ## The messages
 | Message | Template name | Values in order | Name used | Set up on | Who gets it |
 |---|---|---|---|---|---|
