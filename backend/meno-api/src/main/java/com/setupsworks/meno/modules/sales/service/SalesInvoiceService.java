@@ -32,6 +32,7 @@ import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.meno.modules.sales.domain.SalesInvoiceRules.StatusFilter;
 import com.setupsworks.meno.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.meno.modules.sales.api.SalePosted;
+import com.setupsworks.meno.modules.sales.repository.SellerTaxStore.SellerTax;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -113,12 +114,15 @@ public class SalesInvoiceService {
     private final DistributorRateService distributorRates;
     private final PrescriptionCheck prescriptions;
 
+    private final SellerTaxes sellerTax;
+
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
             NumberSeriesFacade numbers, SettingsFacade settings, com.setupsworks.meno.modules.tenancy.api.LookupLists lookups,
             AuditRecorder audit, Clock clock,
             ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders,
-            CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions) {
+            CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions, SellerTaxes sellerTax) {
+        this.sellerTax = sellerTax;
         this.prescriptions = prescriptions;
         this.customers = customers;
         this.distributorRates = distributorRates;
@@ -281,6 +285,10 @@ public class SalesInvoiceService {
                     "Composition-scheme billing is off for this tenant. Turn on the configuration before using a bill of supply.",
                     "compositionScheme");
         }
+        // The firm's registration decides: a composition dealer or an unregistered firm collects no GST.
+        SellerTax seller = sellerTax.ofBranch(tenantId, branch.id());
+        boolean composition = in.compositionScheme() || seller.composition();
+        boolean billOfSupply = composition || !seller.chargesTax();
         String printTemplate = in.printTemplate() == null ? "A4" : in.printTemplate().trim().toUpperCase(java.util.Locale.ROOT);
         if (!store.templateExists(tenantId, printTemplate)) {
             throw bad("SALES_PRINT_TEMPLATE_INVALID", "Choose an available invoice print template.", "printTemplate");
@@ -353,7 +361,7 @@ public class SalesInvoiceService {
                 throw bad("SALES_TAX_RATE_MISSING", "There is no GST rate for " + item.name() + ". Set its HSN code and rate first.", "lines[" + i + "].itemId");
             }
             // A bill of supply carries no tax, so nothing is added to a trade rate or taken out of the MRP.
-            BigDecimal charged = in.compositionScheme() ? BigDecimal.ZERO : gstRate;
+            BigDecimal charged = billOfSupply ? BigDecimal.ZERO : gstRate;
             boolean wholesale = saleType.equals("WHOLESALE");
             BigDecimal rate = wholesale ? tradeRate(tenantId, in.partyId(), inLine, batch, charged) : batch.mrp();
             if (wholesale && rate.multiply(charged.add(HUNDRED)).divide(HUNDRED, 4, RoundingMode.HALF_UP).subtract(batch.mrp()).compareTo(MRP_SLACK) > 0) {
@@ -379,7 +387,7 @@ public class SalesInvoiceService {
             taxable = taxable.add(lineTaxable);
             rows.add(new SalesInvoiceStore.CreateLine(Uuids.v7(), i + 1, inLine.itemId(), item.name(),
                     batch.id(), batch.batchNo(), batch.expiry(), qty, BigDecimal.ZERO, batch.mrp(),
-                    rate, lineDiscountPct, cashPct, specialPct, lineDiscount, gstRate,
+                    rate, lineDiscountPct, cashPct, specialPct, lineDiscount, charged,
                     lineTaxable, lineCgst, lineSgst, lineIgst, lineTotal));
         }
         // DOC-06: additional charges, taxed as the setting says, part of the posted totals and posted to their own ledger.
@@ -389,7 +397,7 @@ public class SalesInvoiceService {
         if (in.charges() != null && !in.charges().isEmpty()) {
             java.util.Set<String> kinds = lookups.options("invoice_charge_kind").stream().map(com.setupsworks.meno.modules.tenancy.api.LookupLists.LookupItem::code).collect(java.util.stream.Collectors.toSet());
             BigDecimal gstRate = BigDecimal.ZERO;
-            if (!in.compositionScheme() && "HIGHEST_LINE_RATE".equals(settings.option("billing.charges_gst"))) {
+            if (!billOfSupply && "HIGHEST_LINE_RATE".equals(settings.option("billing.charges_gst"))) {
                 gstRate = rows.stream().map(SalesInvoiceStore.CreateLine::gstRate).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
             }
             java.util.Set<String> seenKinds = new java.util.HashSet<>();
@@ -429,8 +437,8 @@ public class SalesInvoiceService {
         var h = new SalesInvoiceStore.CreateHeader(id, branch.id(), branch.companyId(), fy.id(), docNo, today,
                 saleType, in.partyId(), party == null ? null : party.name(),
                 party == null ? null : party.gstin(), in.paymentMode(), gross, discount, taxable,
-                cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, in.compositionScheme(),
-                in.compositionScheme(), tcsPct, tcsAmount, tdsPct, tdsAmount,
+                cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, composition,
+                billOfSupply, tcsPct, tcsAmount, tdsPct, tdsAmount,
                 party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id(), saleType.equals("WHOLESALE") ? "DRUG_WHOLESALE" : "DRUG_RETAIL").orElse(null),
                 pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
         store.insert(tenantId, h, rows, partyState, idempotencyKey, userId, clock.instant());

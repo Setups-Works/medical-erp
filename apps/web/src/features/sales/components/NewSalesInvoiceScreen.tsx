@@ -273,10 +273,7 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
       <div className="grid items-start gap-4 lg:grid-cols-2">
       <Card className="flex flex-col gap-3">
         <h2 className="text-[14px] font-medium text-ink">Tax options</h2>
-        <label className="flex items-center gap-2 text-[13.5px] text-ink">
-          <Checkbox {...form.register("compositionScheme")} />
-          Composition scheme — bill of supply (OFF by default)
-        </label>
+        <p className="text-[12.5px] text-ink-3">GST follows the company&rsquo;s registration: a composition or unregistered company bills without GST.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="TCS %"><Input inputMode="decimal" {...form.register("tcsPct")} /></Field>
           <Field label="TCS amount"><Input inputMode="decimal" {...form.register("tcsAmount")} /></Field>

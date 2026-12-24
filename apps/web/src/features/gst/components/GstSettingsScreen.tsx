@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { HsnRatesTab } from "./HsnRatesTab";
-import { NotBuiltBlock } from "./NotBuiltBlock";
+import { RatesNote } from "./RatesNote";
 import { RegistrationsTab } from "./RegistrationsTab";
 import { TaxRatesTab } from "./TaxRatesTab";
 
@@ -57,7 +57,7 @@ export function GstSettingsScreen() {
           <HsnRatesTab onOpenTaxRates={() => setTab("rates")} />
         </TabsContent>
       </Tabs>
-      <NotBuiltBlock />
+      <RatesNote />
     </div>
   );
 }

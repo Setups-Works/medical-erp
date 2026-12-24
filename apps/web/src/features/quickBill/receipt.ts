@@ -6,7 +6,7 @@
 import type { SalesPrintCopy, SalesPrintView } from "@meno/api-client";
 import { formatDate, formatMoney } from "@meno/ui";
 import { formatQty } from "@/features/inventory/utils";
-import { amountInWords, verifyPath } from "@/features/sales/printUtils";
+import { amountInWords, billTitle, verifyPath } from "@/features/sales/printUtils";
 
 /** `center` and `bold` are for the printer; shared text ignores them. */
 export type ReceiptLine = { text: string; center?: boolean; bold?: boolean };
@@ -68,7 +68,8 @@ export function receiptLines(view: SalesPrintView, copy: SalesPrintCopy | null, 
   if (head?.gstin) add(`GSTIN ${head.gstin}`, centre);
   if (show("DRUG_LICENCE") && inv.sellerDl) add(`Drug licence ${inv.sellerDl}`, centre);
   if (show("HEADER_LINES")) add(view.wording?.headerLines, centre);
-  add(view.practice ? "PRACTICE - NOT A TAX INVOICE" : inv.billOfSupply ? "BILL OF SUPPLY" : "TAX INVOICE", { center: true, bold: true });
+  add(billTitle(view), { center: true, bold: true });
+  add(head?.billStatement, centre);
   rule();
   two(`No. ${inv.docNo ?? ""}`, inv.docDate ? plain(formatDate(inv.docDate)) : "");
   add(`Customer: ${inv.customer?.name || "Walk-in customer"}`);

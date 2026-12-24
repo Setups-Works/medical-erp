@@ -329,4 +329,4 @@ Found by walking sign-up → onboarding → purchase → counter → wholesale �
 - Two sign-ins of one person at the same moment ended in a server error, and wrong passwords sent together counted as one towards the lockout: the row is now locked (staff console too). Any other clash of two saves answers 409 `COMMON_VERSION_CONFLICT`.
 - Purchase price analysis failed as soon as one purchase was posted. Invoices round to the rupee while `pricing.round_grand_total` is on.
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
-- Still open: a firm registered as not registered or composition is charged GST on its bills (bill of supply is not built).
+- A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612304900`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.

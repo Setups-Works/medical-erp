@@ -1,5 +1,7 @@
 /** Bill reprint (/sales/invoices/[id]/print, POS-10 / POS-25 / POS-27): the paper sizes, the QR link and the amount in words. */
 
+import type { SalesPrintView } from "@meno/api-client";
+
 export const PRINT_PERMISSION = "sales.invoice.print";
 
 /** PAGES.md route /sales/invoices/[id]/print; served as /sales/invoices/print?id= (static export, ADR-0003). */
@@ -39,6 +41,13 @@ function wholeInWords(digits: string): string {
   if (thousand > 0) out.push(`${below1000(thousand)} Thousand`);
   if (n > 0n) out.push(below1000(Number(n)));
   return out.join(" ");
+}
+
+/** What the bill is called. A firm that may not collect GST prints a bill of supply under the composition scheme, and a plain invoice when it has no GSTIN. */
+export function billTitle(view: Pick<SalesPrintView, "practice" | "invoice" | "letterhead">): string {
+  if (view.practice) return "PRACTICE - NOT A TAX INVOICE";
+  if (!view.invoice?.billOfSupply) return "TAX INVOICE";
+  return view.invoice.compositionScheme || view.letterhead?.gstin ? "BILL OF SUPPLY" : "INVOICE";
 }
 
 /**

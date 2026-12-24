@@ -60,8 +60,9 @@ public class SalesInvoicePrintService {
             Instant printedAt) {}
 
     @Schema(name = "SalesPrintLetterhead")
+    /** {@code billStatement}: what the law makes a composition dealer print on a bill of supply; null on any other bill. */
     public record PrintLetterhead(String companyName, String tradeName, String gstin, String companyAddress,
-            String companyPhone, String companyEmail, String branchAddress, String branchPhone) {}
+            String companyPhone, String companyEmail, String branchAddress, String branchPhone, String billStatement) {}
 
     /** One row of the GST summary a printed bill carries: the lines of one rate added up (exact decimals, in Java). */
     @Schema(name = "SalesPrintTaxRow")
@@ -263,7 +264,7 @@ public class SalesInvoicePrintService {
 
     private static PrintLetterhead letterhead(Letterhead l) {
         return new PrintLetterhead(l.companyName(), l.tradeName(), l.gstin(), l.companyAddress(), l.companyPhone(),
-                l.companyEmail(), l.branchAddress(), l.branchPhone());
+                l.companyEmail(), l.branchAddress(), l.branchPhone(), l.billStatement());
     }
 
     private static PrintCopy copy(PrintRow r) {

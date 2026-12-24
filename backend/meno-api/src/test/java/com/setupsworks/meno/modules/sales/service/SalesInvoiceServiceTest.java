@@ -54,7 +54,7 @@ class SalesInvoiceServiceTest {
             mock(com.setupsworks.meno.modules.party.api.CustomerDues.class),
             mock(com.setupsworks.meno.modules.sales.api.TenderAccounts.class),
             mock(com.setupsworks.meno.modules.party.api.CustomerLookup.class), mock(DistributorRateService.class),
-            mock(com.setupsworks.meno.modules.sales.api.PrescriptionCheck.class));
+            mock(com.setupsworks.meno.modules.sales.api.PrescriptionCheck.class), mock(SellerTaxes.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);

@@ -65,7 +65,7 @@ export function ChequeRegisterTab({ canManage }: { canManage: boolean }) {
         <Field label="to" optional><DatePicker value={to} onChange={setTo} min={from || undefined} placeholder="Any date" /></Field>
       </FilterBar>
       {list.isError ? <Callout tone="critical">{problemMessage(list.error, "Couldn’t load the register.")}</Callout> : (
-        <DataList items={d?.items ?? []} getKey={(r) => r.id ?? ""} columns={columns} stacked={(r) => (<><span className="flex items-center gap-2"><span className="font-mono text-[13px] font-medium">{r.number}</span><Badge tint={CHEQUE_STATUS[r.status ?? ""]?.tint ?? "slate"}>{CHEQUE_STATUS[r.status ?? ""]?.label ?? r.status}</Badge></span><span className="text-[12.5px] text-ink-2">{r.payee} · {formatMoney(r.amount)}</span></>)} loading={list.isPending} emptyTitle="No cheque has been issued yet." data-testid="cheque-list" />
+        <DataList items={d?.items ?? []} getKey={(r) => r.id ?? ""} columns={columns} stacked={(r) => (<><span className="flex items-center gap-2"><span className="font-mono text-[13px] font-medium">{r.number}</span><Badge tint={CHEQUE_STATUS[r.status ?? ""]?.tint ?? "slate"}>{CHEQUE_STATUS[r.status ?? ""]?.label ?? r.status}</Badge></span><span className="text-[12.5px] text-ink-2">{r.payee} · {formatMoney(r.amount)}</span>{columns.find((c) => c.id === "act")?.cell(r)}</>)} loading={list.isPending} emptyTitle="No cheque has been issued yet." data-testid="cheque-list" />
       )}
       <Pagination page={page} size={CHEQUE_PAGE_SIZE} totalItems={d?.totalItems ?? 0} totalPages={d?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="cheques" />
       <ChequePrintSheet id={printId} onClose={() => setPrintId(null)} />

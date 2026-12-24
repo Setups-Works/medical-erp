@@ -189,7 +189,7 @@ class GiftVoucherIntegrationTest {
         // Another company of the same business can't take it.
         UUID other = Uuids.v7();
         TenantContext.callAs(a.tenantId(), a.userId(), () -> {
-            jdbc.update("insert into company (id, tenant_id, is_primary, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, false, 'UNREGISTERED', 'Second Medicals', 'ABCDE1234G', "
+            jdbc.update("insert into company (id, tenant_id, is_primary, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, false, 'REGULAR', 'Second Medicals', 'ABCDE1234G', "
                     + "'2 Test Street', '600001', 'Chennai', '33', now(), now())", other, a.tenantId());
             return jdbc.update("insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, ?, 'Second shop', 'SEC', false, "
                     + "'2 Test Street', '600001', 'Chennai', '33', now(), now())", other, a.tenantId(), other);
@@ -316,7 +316,7 @@ class GiftVoucherIntegrationTest {
             jdbc.update("""
                     insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city,
                                          state_code, created_at, updated_at)
-                    values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
+                    values (?, ?, 'REGULAR', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai',
                             '33', now(), now())""", company, who.tenantId());
             jdbc.update("""
                     insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin,

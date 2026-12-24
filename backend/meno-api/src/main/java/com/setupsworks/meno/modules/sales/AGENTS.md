@@ -95,7 +95,7 @@ SALES_PRINT_TEMPLATE_INVALID, SALES_PRINT_NOT_POSTED, SALES_VERIFICATION_NOT_FOU
 2. Idempotency-Key mandatory on post.
 3. Retail vs wholesale behaviour switched by edition, not by duplicated code.
 4. `/sales/invoices/new` creates and posts draft invoices; `sales_print_template` supplies print formats, never a hard-coded rate or GST option.
-5. GST-07 composition/bill-of-supply and GST-08 TCS/TDS are configuration-gated OFF until Prakalya/CA sign-off.
+5. GST-07: a composition company always bills without GST (its registration decides); choosing it by hand on one invoice, and GST-08 TCS/TDS, are configuration-gated OFF until Prakalya/CA sign-off.
 6. CMP-04: invoice create requires `pharmacistId`; it must be active and serve the selected branch (or all branches). `SalesInvoiceStore` snapshots the name, registration number and council state; a posted invoice cannot lose that snapshot.
 7. Party discount defaults are copied onto sales-line snapshots; later party changes do not alter a posted document.
 
@@ -281,4 +281,5 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - **Wholesale**: the rate before GST is the sales order's agreed rate, else the customer's price list / margin rule (`DistributorRateService`), else the batch PTR, else the MRP without its GST. GST is added on top; a rate that passes the MRP once GST is added is refused (`SALES_ABOVE_MRP`). **Retail**: the MRP, with the GST inside it. Both through `GstCalculator`. Before this, both were billed at MRP plus GST.
 - A medicine with no GST rate is refused (`SALES_TAX_RATE_MISSING`), never billed at 0%. TDS is recorded but never raises the invoice. The buyer's state comes from the GSTIN, else the billing address, and is stored as `place_of_supply`.
 - Each line snapshots HSN, maker, pack and schedule. A retail sale of a medicine that needs a prescription is refused here (POS-06): it is billed at the counter, which takes the prescription.
-- Not built: cess on these lines; GST switched off for a company registered as unregistered or composition (the bill of supply is chosen by hand, behind `taxation.composition.enabled`).
+- **Who may collect GST** (GST-07, R-14, R-53): `SellerTaxes.ofBranch` reads `registration_type_rule.can_charge_tax` of the branch's company. When it is false (COMPOSITION, UNREGISTERED) the counter, quotations, the offline price list and sales invoices all bill at 0% (the MRP is then all price), store rate 0 on the lines so a return taxes nothing, and set `bill_of_supply`; `composition_scheme` also prints `bill_statement`. The practice company keeps GST, which is what it teaches. A sale already posted never changes.
+- Not built: cess on these lines; input tax credit is still booked on a composition or unregistered company's own purchases.

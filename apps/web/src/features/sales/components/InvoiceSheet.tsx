@@ -6,7 +6,7 @@ import type { SalesPrintCopy, SalesPrintTaxRow, SalesPrintView } from "@meno/api
 import { formatDate, formatMoney } from "@meno/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
-import { PAPER_PAGE, amountInWords, isThermal, verifyPath } from "../printUtils";
+import { PAPER_PAGE, amountInWords, billTitle, isThermal, verifyPath } from "../printUtils";
 import { InvoiceQr } from "./InvoiceQr";
 
 const SIGNED = (rows: SalesPrintTaxRow[] | undefined, key: "cgst" | "sgst" | "igst") => (rows ?? []).some((r) => Number(r[key] ?? 0) !== 0);
@@ -28,7 +28,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
   const qrValue = token && !view.practice && typeof window !== "undefined" ? `${window.location.origin}${verifyPath(token)}` : null;
   const showIgst = SIGNED(view.taxSummary, "igst");
   // A practice bill (AUT-12) must never pass for a real one: neither heading is allowed and there is no QR to verify.
-  const gstTitle = view.practice ? "PRACTICE - NOT A TAX INVOICE" : inv?.billOfSupply ? "BILL OF SUPPLY" : "TAX INVOICE";
+  const gstTitle = billTitle(view);
   const rows = view.taxSummary ?? [];
   const rule = "border-t border-dashed";
   // The design's own terms replace the Settings terms when set.
@@ -71,6 +71,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
         {show("DRUG_LICENCE") && inv.sellerDl && <p>Drug licence {inv.sellerDl}</p>}
         {show("HEADER_LINES") && view.wording?.headerLines && <p className="whitespace-pre-line" data-testid="sheet-header-lines">{view.wording.headerLines}</p>}
         <p className="mt-1 font-semibold" data-testid="sheet-title">{gstTitle}</p>
+        {head?.billStatement && <p data-testid="sheet-bill-statement">{head.billStatement}</p>}
       </header>
 
       <dl className={`mt-2 grid ${thermal ? "grid-cols-1" : "grid-cols-2"} gap-x-4 ${rule} py-1`} style={{ borderColor: "black" }}>

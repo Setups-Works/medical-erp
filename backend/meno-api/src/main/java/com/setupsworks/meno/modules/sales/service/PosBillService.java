@@ -55,6 +55,7 @@ import com.setupsworks.meno.modules.tenancy.api.LookupLists;
 import com.setupsworks.meno.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.meno.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.meno.modules.sales.api.SalePosted;
+import com.setupsworks.meno.modules.sales.repository.SellerTaxStore.SellerTax;
 import com.setupsworks.meno.security.PermissionChecker;
 import com.setupsworks.meno.security.TenantContext;
 
@@ -117,6 +118,8 @@ public class PosBillService {
     private final GiftVoucherService giftVouchers;
     private final BluetoothPrinterProperties printer;
 
+    private final SellerTaxes sellerTax;
+
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
             BranchDirectory branches, BranchAccess branchAccess, BranchFiscalYear years, NumberSeriesFacade numbers,
@@ -125,7 +128,8 @@ public class PosBillService {
             ApplicationEventPublisher events, com.setupsworks.meno.modules.inventory.api.StockReservations reservations,
             DispensingFacts facts, ServiceItemStore serviceItems,
             com.setupsworks.meno.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers,
-            BluetoothPrinterProperties printer) {
+            BluetoothPrinterProperties printer, SellerTaxes sellerTax) {
+        this.sellerTax = sellerTax;
         this.printer = printer;
         this.offers = offers;
         this.giftVouchers = giftVouchers;
@@ -324,15 +328,16 @@ public class PosBillService {
         List<UUID> stockOf = java.util.stream.Stream.concat(found.stream().map(Item::id), parts.keySet().stream()).distinct().toList();
         Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branch, stockOf, lastBlockedDate()).stream().collect(Collectors.groupingBy(Batch::itemId));
         LocalDate today = today();
+        SellerTax seller = sellerTax.ofBranch(tenantId, branch);
         List<PosBundle> bundles = kits.stream().map(k -> {
             List<PosBundlePart> ps = k.parts().stream().filter(p -> parts.containsKey(p.itemId()))
-                    .map(p -> new PosBundlePart(plain(p.qty()), posItem(parts.get(p.itemId()), batches, today))).toList();
+                    .map(p -> new PosBundlePart(plain(p.qty()), posItem(parts.get(p.itemId()), batches, today, seller))).toList();
             // Sellable when every component has a batch holding at least one kit's worth.
             boolean sellable = ps.size() == k.parts().size() && k.parts().stream().allMatch(p -> batches.getOrDefault(p.itemId(), List.of()).stream()
                     .anyMatch(b -> b.onHandQty().compareTo(p.qty()) >= 0));
             return new PosBundle(k.id(), k.code(), k.name(), k.barcodeMatch(), sellable, ps);
         }).toList();
-        return new PosItems(found.stream().map(i -> posItem(i, batches, today)).toList(), bundles, similar && !found.isEmpty());
+        return new PosItems(found.stream().map(i -> posItem(i, batches, today, seller)).toList(), bundles, similar && !found.isEmpty());
     }
 
     // ------------------------------------------------------------------ counter lookups
@@ -373,27 +378,28 @@ public class PosBillService {
         Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branchId, same.stream().map(Item::id).toList(), lastBlockedDate())
                 .stream().collect(Collectors.groupingBy(Batch::itemId));
         LocalDate today = today();
+        SellerTax seller = sellerTax.ofBranch(tenantId, branchId);
         boolean seesMargin = permissions.has(MARGIN);
         List<CounterChoices.Candidate<Substitute>> all = same.stream().map(i -> {
             // A price above the printed MRP can't be billed (PRC-08), so that batch is not a recommendation.
             Batch first = batches.getOrDefault(i.id(), List.of()).stream().filter(b -> packRate(b).compareTo(b.mrp()) <= 0).findFirst().orElse(null);
-            BigDecimal margin = first == null ? null : margin(i, first, today);
-            return new CounterChoices.Candidate<>(new Substitute(i, first, margin, posItem(i, batches, today, seesMargin ? margin : null)),
+            BigDecimal margin = first == null ? null : margin(i, first, today, seller);
+            return new CounterChoices.Candidate<>(new Substitute(i, first, margin, posItem(i, batches, today, seller, seesMargin ? margin : null)),
                     first == null ? null : first.expiryDate(), margin);
         }).toList();
         return CounterChoices.rank(all, settings.number("pricing.recommend_expiry_weight"), settings.number("pricing.recommend_margin_weight"));
     }
 
     /** Percent of the price before GST; null when the cost or the tax rate isn't recorded. */
-    private BigDecimal margin(Item item, Batch batch, LocalDate today) {
+    private BigDecimal margin(Item item, Batch batch, LocalDate today, SellerTax seller) {
         TaxRateDirectory.Rate tax = item.hsnCode() == null ? null : taxRates.forHsn(item.hsnCode(), today).orElse(null);
         if (batch.unitCost() == null || batch.unitCost().signum() <= 0 || tax == null || packRate(batch).signum() <= 0) {
             return null;
         }
         BigDecimal rate = packRate(batch);
         if (settings.flag("pricing.mrp_inclusive")) {
-            BigDecimal cess = tax.cess() == null ? BigDecimal.ZERO : tax.cess();
-            rate = rate.multiply(HUNDRED).divide(HUNDRED.add(tax.rate()).add(cess), 4, RoundingMode.HALF_UP);
+            BigDecimal cess = tax.cess() == null ? BigDecimal.ZERO : seller.rate(tax.cess());
+            rate = rate.multiply(HUNDRED).divide(HUNDRED.add(seller.rate(tax.rate())).add(cess), 4, RoundingMode.HALF_UP);
         }
         return Margin.compute(rate, batch.unitCost()).marginPct();
     }
@@ -502,11 +508,12 @@ public class PosBillService {
         Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branchId, found.stream().map(Item::id).toList(), lastBlockedDate())
                 .stream().collect(Collectors.groupingBy(Batch::itemId));
         LocalDate today = today();
-        return found.stream().map(i -> posItem(i, batches, today)).toList();
+        SellerTax seller = sellerTax.ofBranch(tenantId, branchId);
+        return found.stream().map(i -> posItem(i, batches, today, seller)).toList();
     }
 
-    private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today) {
-        return posItem(i, batches, today, null);
+    private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today, SellerTax seller) {
+        return posItem(i, batches, today, seller, null);
     }
 
     /** MKT-07: the near-expiry discount, held to the person's own limit; null when none applies. */
@@ -519,10 +526,10 @@ public class PosBillService {
         return pct.signum() > 0 ? plain(pct) : null;
     }
 
-    private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today, BigDecimal margin) {
+    private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today, SellerTax seller, BigDecimal margin) {
         return new PosItem(i.id(), i.code(), i.name(), i.genericName(), i.composition(), i.manufacturerName(), i.packLabel(), plain(i.unitsPerPack()),
                 i.hsnCode(), i.schedule(),
-                i.hsnCode() == null ? null : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(r.rate())).orElse(null),
+                i.hsnCode() == null ? null : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(seller.rate(r.rate()))).orElse(null),
                 i.discontinued(), i.barcodeMatch(),
                 batches.getOrDefault(i.id(), List.of()).stream().map(b -> new PosBatch(b.id(), b.batchNo(), b.expiryDate(), amount(b.mrp()), amount(packRate(b)),
                         plain(b.onHandQty()), suggestedDiscount(i, b, today))).toList(), plain(margin));
@@ -678,7 +685,7 @@ public class PosBillService {
                     t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
                     idempotencyKey, walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(),
                     priced.customerGstin(), priced.placeOfSupply(), doctor == null ? null : doctor.id(), doctor == null ? null : doctor.name(),
-                    priced.servicesTotal(), t.offerDiscount()), lines, money.payments(), userId, clock.instant());
+                    priced.servicesTotal(), t.offerDiscount(), !priced.seller().chargesTax(), priced.seller().composition()), lines, money.payments(), userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw new MenoException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_IN_PROGRESS",
                     "This bill is already being saved. Try again in a moment.");
@@ -715,7 +722,8 @@ public class PosBillService {
     }
 
     private record Priced(List<PricedLine> lines, List<PosBillStore.ServiceLine> services, BigDecimal servicesTotal,
-            PosMaths.Totals totals, String customerGstin, String placeOfSupply, boolean interState, Offers.Ask ask, Offers.Outcome offers) {
+            PosMaths.Totals totals, String customerGstin, String placeOfSupply, boolean interState, Offers.Ask ask, Offers.Outcome offers,
+            SellerTax seller) {
     }
 
     // ------------------------------------------------------------------ people and safety (POS-05, POS-30, CMP-13)
@@ -788,6 +796,8 @@ public class PosBillService {
         String place = buyer != null && buyer.stateCode() != null && "CUSTOMER_STATE".equals(settings.option("billing.counter_place_of_supply"))
                 ? buyer.stateCode() : shopState;
         boolean intraState = place == null || shopState == null || place.equals(shopState);
+        // A composition dealer or an unregistered firm may not collect GST: the MRP is then all price, on a bill of supply.
+        SellerTax seller = sellerTax.ofBranch(tenantId, branchId);
         Map<UUID, BigDecimal> taken = new HashMap<>();
         Map<UUID, BigDecimal> soldOfItem = new HashMap<>();
         boolean reservedBlocksSale = settings.flag("stock.reserved_blocks_sale");
@@ -839,7 +849,7 @@ public class PosBillService {
                         "There is no GST rate for " + item.name() + ". Set its HSN code and rate first.")
                         .setProperty("field", at + "itemId");
             }
-            PosMaths.Line asked = new PosMaths.Line(packRate(batch), batch.mrp(), item.unitsPerPack(), qty, loose, pct, billPct, rate.rate(), rate.cess());
+            PosMaths.Line asked = new PosMaths.Line(packRate(batch), batch.mrp(), item.unitsPerPack(), qty, loose, pct, billPct, seller.rate(rate.rate()), seller.rate(rate.cess()));
             PosMaths.Priced p = PosMaths.price(asked, mode, intraState);
             if (p.aboveMrp()) {
                 throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_POS_ABOVE_MRP",
@@ -861,7 +871,7 @@ public class PosBillService {
                         "Batch " + batch.batchNo() + " has only " + plain(batch.onHandQty()) + " left.")
                         .setProperty("field", at + "qty");
             }
-            out.add(new PricedLine(item, batch, loose, pct, rate.rate(), rate.cess(),
+            out.add(new PricedLine(item, batch, loose, pct, seller.rate(rate.rate()), seller.rate(rate.cess()),
                     fefo(l.fefoReason(), batch, batches.get(0), item, at), convertedFrom(tenantId, l, at), asked, p));
         }
         Offers.Ask ask = offerAsk(tenantId, branchId, bill, out, moment, checkLimits);
@@ -872,10 +882,10 @@ public class PosBillService {
             }
         }
         List<PosMaths.Priced> priced = new ArrayList<>(out.stream().map(PricedLine::priced).toList());
-        List<PosBillStore.ServiceLine> services = services(tenantId, bill.services(), mode, intraState, priced);
+        List<PosBillStore.ServiceLine> services = services(tenantId, bill.services(), mode, intraState, seller, priced);
         BigDecimal servicesTotal = services.stream().map(PosBillStore.ServiceLine::total).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new Priced(out, services, servicesTotal, PosMaths.totals(priced, settings.flag("pricing.round_grand_total")),
-                buyer == null ? null : buyer.gstin(), place, !intraState, ask, offered);
+                buyer == null ? null : buyer.gstin(), place, !intraState, ask, offered, seller);
     }
 
     /** What the offers look at: every line, with a prescription medicine's worth nothing unless the business lets offers count for them. */
@@ -893,7 +903,7 @@ public class PosBillService {
 
     /** POS-26: the price and GST come from the service, and the bill discount is for medicines only. Adds to {@code priced}. */
     private List<PosBillStore.ServiceLine> services(UUID tenantId, List<NewService> wanted, PriceMode mode, boolean intraState,
-            List<PosMaths.Priced> priced) {
+            SellerTax seller, List<PosMaths.Priced> priced) {
         Map<UUID, ServiceItemStore.Row> found = serviceItems.find(tenantId, wanted.stream().map(NewService::serviceId).distinct().toList())
                 .stream().filter(r -> r.values().active()).collect(Collectors.toMap(ServiceItemStore.Row::id, Function.identity()));
         List<PosBillStore.ServiceLine> out = new ArrayList<>();
@@ -906,9 +916,9 @@ public class PosBillService {
             ServiceItemStore.Values v = row.values();
             BigDecimal qty = quantity(wanted.get(i).qty(), "services[" + i + "].qty");
             PosMaths.Priced p = PosMaths.price(new PosMaths.Line(v.rate(), v.rate(), null, qty, null, BigDecimal.ZERO, BigDecimal.ZERO,
-                    v.gstRate(), BigDecimal.ZERO), mode, intraState);
+                    seller.rate(v.gstRate()), BigDecimal.ZERO), mode, intraState);
             priced.add(p);
-            out.add(new PosBillStore.ServiceLine(row.id(), v.name(), v.sacCode(), qty, v.rate(), v.gstRate(), v.gstExempt(), p.taxable(),
+            out.add(new PosBillStore.ServiceLine(row.id(), v.name(), v.sacCode(), qty, v.rate(), seller.rate(v.gstRate()), v.gstExempt(), p.taxable(),
                     p.cgst(), p.sgst(), p.igst(), p.total()));
         }
         return out;

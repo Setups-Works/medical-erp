@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { Toaster } from "sonner";
 import { DesktopBridge } from "@/components/DesktopBridge";
 import { env } from "@/config/env";
@@ -37,14 +37,30 @@ function useLocalMocks() {
   return ready;
 }
 
+const PHONE = "(max-width: 639px)";
+
+/** Phones keep their action buttons at the bottom of the screen, so a message shown there would cover them. */
+function useIsPhone() {
+  return useSyncExternalStore(
+    (onChange) => {
+      const m = matchMedia(PHONE);
+      m.addEventListener("change", onChange);
+      return () => m.removeEventListener("change", onChange);
+    },
+    () => matchMedia(PHONE).matches,
+    () => false,
+  );
+}
+
 export function Providers({ children }: { children: React.ReactNode }) {
   const [client] = useState(makeQueryClient);
   const ready = useLocalMocks();
+  const phone = useIsPhone();
   return (
     <QueryClientProvider client={client}>
       {ready ? children : null}
       <DesktopBridge />
-      <Toaster position="bottom-right" toastOptions={{ className: "!bg-raised !text-ink !shadow-pop !rounded-tile !border-0 !font-sans" }} />
+      <Toaster position={phone ? "top-center" : "bottom-right"} toastOptions={{ className: "!bg-raised !text-ink !shadow-pop !rounded-tile !border-0 !font-sans" }} />
     </QueryClientProvider>
   );
 }

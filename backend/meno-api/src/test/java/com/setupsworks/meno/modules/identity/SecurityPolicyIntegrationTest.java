@@ -199,7 +199,7 @@ class SecurityPolicyIntegrationTest {
         UUID branch = Uuids.v7();
         UUID device = Uuids.v7();
         TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
-            jdbc.update("insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33', now(), now())", company, owner.tenantId());
+            jdbc.update("insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, 'REGULAR', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33', now(), now())", company, owner.tenantId());
             jdbc.update("insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', now(), now())", branch, owner.tenantId(), company);
             jdbc.update("insert into device (id, tenant_id, branch_id, name, status, created_at, updated_at) values (?, ?, ?, 'Counter 1', 'ACTIVE', now(), now())", device, owner.tenantId(), branch);
             return null;
