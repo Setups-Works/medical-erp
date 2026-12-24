@@ -29,6 +29,7 @@ Messages go only to a customer who agreed. Record it on **Add customer**, the co
 - "Automatic" names are server defaults; a server that overrides them (`MENO_*_WHATSAPP_TEMPLATE`) needs a template with that name instead.
 - **Daily summary:** the library wording is `{{message}}`, the whole summary, and works on a linked phone only. For the Cloud API, create a template with `{{1}}` for the date and one more placeholder for each section chosen.
 - Messages to customers go only to those who agreed to WhatsApp.
+- A bill saved at the counter for a named customer is sent at once, and the Bill saved window says whether it went. Walk-in bills and bills kept offline are not sent.
 - Purchase orders, goods receipts and supplier bills are **not** sent over WhatsApp today. On the purchase side only "requested medicine is in stock" is.
 - MENO's own set-up reminders to business owners (Platform → Onboarding) are the platform's templates, not the business's.
 
