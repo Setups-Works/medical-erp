@@ -16,6 +16,8 @@ const FIELDS = [
   ["sellingRate", "Selling rate", "decimal"],
   ["schemePct", "Scheme %", "decimal"],
   ["discountPct", "Discount %", "decimal"],
+  ["cashDiscountPct", "Cash discount %", "decimal"],
+  ["specialDiscountPct", "Special discount %", "decimal"],
 ] as const;
 
 /** One medicine on the invoice. `agreed` is the supplier's agreed rate, shown when the typed rate is above it (PTY-14). */

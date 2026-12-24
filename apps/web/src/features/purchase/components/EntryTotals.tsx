@@ -20,7 +20,7 @@ export function EntryTotals({ estimate: t, lineCount, billTotal }: { estimate: E
       <h2 className="mb-2.5 text-[14px] font-medium text-ink">Totals</h2>
       <dl>
         <Row label={`Gross · ${lineCount} ${lineCount === 1 ? "line" : "lines"}, ${t.qty} qty + ${t.free} free`} value={formatMoney(t.gross)} />
-        <Row label="Less: scheme and trade discount" value={formatMoney(t.discount)} />
+        <Row label="Less: discounts" value={formatMoney(t.discount)} />
         <Row label="Taxable value" value={formatMoney(t.taxable)} testId="estimate-taxable" />
         {t.rates.map((r) => <Row key={r.rate} quiet label={`GST ${r.rate}% on ${formatMoney(r.taxable)}`} value={formatMoney(r.gst)} />)}
         <Row label="GST" value={t.complete ? formatMoney(t.gst) : "Worked out on save"} />

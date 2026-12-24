@@ -122,7 +122,7 @@ export function invoiceLinesFromGrn(note: GoodsReceiptDetail, today: string): { 
     lines.push({
       itemId: l.itemId ?? "", itemName: l.itemName ?? "", batchNo: l.batchNo ?? "", expiry: year && month ? `${month}/${year}` : "",
       qty: showQty(fixed(good, 3)), freeQty: free, mrp: showQty(l.mrp),
-      rate: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "",
+      rate: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "",
     });
   }
   return { lines, leftOut };

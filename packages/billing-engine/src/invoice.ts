@@ -11,6 +11,9 @@ export type LineInput = {
   qty: DecimalString;
   discountPct?: DecimalString;
   schemePct?: DecimalString;
+  /** Cash then special discount (PTY-27), each off what scheme and trade discount leave. */
+  cashDiscountPct?: DecimalString;
+  specialDiscountPct?: DecimalString;
   gstRate: DecimalString;
 };
 
@@ -31,6 +34,11 @@ function discountsOf(gross: Dec, l: LineInput, order: DiscountOrder = "SCHEME_FI
   return { scheme, discount: round(gross.minus(scheme).times(l.discountPct ?? "0").div(100), 4) };
 }
 
+function afterCashAndSpecial(amount: Dec, l: LineInput) {
+  const left = amount.minus(round(amount.times(l.cashDiscountPct ?? "0").div(100), 4));
+  return left.minus(round(left.times(l.specialDiscountPct ?? "0").div(100), 4));
+}
+
 /**
  * One line, CALCULATIONS.md §2–§4: scheme % first, then trade discount on what is left (order is a tenant
  * setting applied by the caller), 4-dp intermediates, GST rounded to 2 dp per line, CGST/SGST split per setting.
@@ -39,7 +47,7 @@ export function calcLine(l: LineInput, mode: PriceMode, intraState: boolean, opt
   const g = d(l.gstRate);
   const gross = round(d(l.rate).times(l.qty), 4);
   const { scheme, discount } = discountsOf(gross, l, opts.discountOrder);
-  const amount = gross.minus(scheme).minus(discount);
+  const amount = afterCashAndSpecial(gross.minus(scheme).minus(discount), l);
   let taxable: Dec;
   let gst: Dec;
   if (mode === "MRP_INCLUSIVE") {
@@ -123,7 +131,7 @@ export function calcLineWithCess(l: CessLineInput, mode: PriceMode, intraState: 
   const gross = round(d(l.rate).times(l.qty), 4);
   const scheme = round(gross.times(l.schemePct ?? "0").div(100), 4);
   const discount = round(gross.minus(scheme).times(l.discountPct ?? "0").div(100), 4);
-  const amount = gross.minus(scheme).minus(discount);
+  const amount = afterCashAndSpecial(gross.minus(scheme).minus(discount), l);
   const taxable4 = round(amount.times(100).div(g.plus(c).plus(100)), 4);
   const tax = round(amount.minus(taxable4), 2);
   const cess = round(tax.times(c).div(g.plus(c)), 2);

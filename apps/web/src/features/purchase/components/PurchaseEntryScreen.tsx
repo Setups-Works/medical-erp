@@ -22,6 +22,7 @@ import { canInvoiceGrn, grnErrorMessage, invoiceLinesFromGrn } from "../grnUtils
 import { useOrderOptions, useRateLookup } from "../queries";
 import { EntryLinesGrid } from "./EntryLinesGrid";
 import { EntryTotals } from "./EntryTotals";
+import { usePartyTerms } from "@/features/party/groupQueries";
 import { PurchaseInvoiceView } from "./PurchaseInvoiceView";
 import { PurchaseLineRow } from "./PurchaseLineRow";
 import { RateContractsPanel } from "./RateContractsPanel";
@@ -29,7 +30,7 @@ import { SearchPicker } from "./SearchPicker";
 
 const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
 const today = () => isoDateInZone("Asia/Kolkata");
-const EMPTY = { batchNo: "", expiry: "", qty: "", freeQty: "", rate: "", mrp: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "" };
+const EMPTY = { batchNo: "", expiry: "", qty: "", freeQty: "", rate: "", mrp: "", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" };
 
 const INVOICES_HREF = "/purchase/invoices/";
 
@@ -65,6 +66,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const supplierQ = searchTerm(useDebouncedValue(supplierText));
   const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
   const rates = useRateLookup(form.watch("supplierId"));
+  const terms = usePartyTerms(form.watch("supplierId")).data;
   const agreed = useMemo(() => new Map((rates.data?.items ?? []).filter((r) => r.itemId && r.agreedRate).map((r) => [r.itemId as string, r.agreedRate as string])), [rates.data]);
 
   const [medicineText, setMedicineText] = useState("");
@@ -105,7 +107,9 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const addLine = (id: string) => {
     const item = medicineHits?.find((i) => i.id === id);
     if (!item || (maxLines && lines.fields.length >= maxLines)) return;
-    lines.append({ ...EMPTY, itemId: id, itemName: item.name ?? "" }, { focusName: `lines.${lines.fields.length}.batchNo` });
+    // The supplier's usual discounts (PTY-27) start on each new line; the bill in hand can change them.
+    const usual = (v?: string) => (v && /[1-9]/.test(v) ? v : "");
+    lines.append({ ...EMPTY, discountPct: usual(terms?.discountPct), cashDiscountPct: usual(terms?.cashDiscountPct), specialDiscountPct: usual(terms?.specialDiscountPct), itemId: id, itemName: item.name ?? "" }, { focusName: `lines.${lines.fields.length}.batchNo` });
     setMedicineText("");
   };
 
@@ -129,6 +133,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
           lines: v.lines.map((l) => ({
             itemId: l.itemId, batchNo: l.batchNo, expiry: l.expiry, qty: l.qty, freeQty: blank(l.freeQty), rate: l.rate, mrp: l.mrp,
             ptr: blank(l.ptr), pts: blank(l.pts), sellingRate: blank(l.sellingRate), schemePct: blank(l.schemePct), discountPct: blank(l.discountPct),
+            cashDiscountPct: blank(l.cashDiscountPct), specialDiscountPct: blank(l.specialDiscountPct),
           })),
         },
       });

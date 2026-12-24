@@ -73,7 +73,8 @@ final class VectorEngine {
     }
 
     private static GstCalculator.LineInput line(JsonNode l) {
-        return new GstCalculator.LineInput(num(l, "rate"), num(l, "qty"), num(l, "discountPct"), num(l, "schemePct"), num(l, "gstRate"));
+        return new GstCalculator.LineInput(num(l, "rate"), num(l, "qty"), num(l, "discountPct"), num(l, "schemePct"), num(l, "gstRate"),
+                num(l, "cashDiscountPct"), num(l, "specialDiscountPct"));
     }
 
     private static List<BigDecimal> numbers(JsonNode array) {

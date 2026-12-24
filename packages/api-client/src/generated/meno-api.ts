@@ -38033,6 +38033,7 @@ export interface components {
         };
         PurchaseEntryLine: {
             batchNo?: string;
+            cashDiscountPct?: string;
             cgst?: string;
             discountPct?: string;
             expiry?: string;
@@ -38053,11 +38054,13 @@ export interface components {
             schemePct?: string;
             sellingRate?: string;
             sgst?: string;
+            specialDiscountPct?: string;
             taxable?: string;
             total?: string;
         };
         PurchaseEntryLineRequest: {
             batchNo: string;
+            cashDiscountPct?: string;
             discountPct?: string;
             expiry: string;
             freeQty?: string;
@@ -38070,6 +38073,7 @@ export interface components {
             rate: string;
             schemePct?: string;
             sellingRate?: string;
+            specialDiscountPct?: string;
         };
         PurchaseEntryRequest: {
             /** Format: uuid */
