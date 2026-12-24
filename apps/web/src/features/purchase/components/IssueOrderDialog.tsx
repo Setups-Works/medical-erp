@@ -17,7 +17,7 @@ export function IssueOrderDialog({ order, error, onError, onClose }: { order: Or
       description={
         <>
           {error && <span className="mb-2 block text-critical" data-testid="po-issue-error">{error}</span>}
-          The order is marked Issued, ready to send to the supplier. A draft can&rsquo;t be edited yet, so check it first. Sending it by email or WhatsApp is not built yet.
+          The order is marked Issued, ready to send to the supplier. A draft can&rsquo;t be edited yet, so check it first. Open it afterwards to send it on WhatsApp.
         </>
       }
       confirmLabel="Issue order"

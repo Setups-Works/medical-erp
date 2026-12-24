@@ -77,12 +77,12 @@ public class SalesInvoiceService {
         }
     }
 
-    /** Actions of the details page. Share is split by channel (POS-11 WhatsApp and SMS). None is built yet. */
+    /** Actions of the details page. Share is split by channel (POS-11 WhatsApp and SMS). */
     public enum DetailActionKey {
         REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
-        SHARE_WHATSAPP("Sharing on WhatsApp needs a WhatsApp provider, which is not set up yet."),
-        SHARE_SMS("Sharing by SMS needs an SMS provider, which is not set up yet."),
-        CANCEL("Cancelling an invoice needs credit notes, which are not built yet.");
+        SHARE_WHATSAPP("Only a posted invoice with a named customer can be sent."),
+        SHARE_SMS("Only a posted invoice with a named customer can be sent."),
+        CANCEL("Only a posted invoice can be cancelled, by a sales return.");
 
         private final String reason;
 
@@ -585,8 +585,16 @@ public class SalesInvoiceService {
                 h.pharmacistRegNo(), h.pharmacistCouncilState(), lines,
                 totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
                 Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k,
-                        k == DetailActionKey.REPRINT && h.status().equals("POSTED"), k.reason)).toList(),
+                        available(k, h.status().equals("POSTED"), h.partyId() != null), k.reason)).toList(),
                 counter(tenantId, id));
+    }
+
+    /** Sharing needs someone to send to; cancelling is a sales return, so only what was posted can be. */
+    private static boolean available(DetailActionKey key, boolean posted, boolean named) {
+        return switch (key) {
+            case REPRINT, CANCEL -> posted;
+            case SHARE_WHATSAPP, SHARE_SMS -> posted && named;
+        };
     }
 
     private DetailCounter counter(UUID tenantId, UUID id) {

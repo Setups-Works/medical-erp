@@ -118,7 +118,7 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
         footer={<Pagination page={page} size={SALES_ORDER_PAGE_SIZE} totalItems={orders.data?.totalItems ?? 0} totalPages={orders.data?.totalPages ?? 0} onPageChange={setPage} busy={orders.isFetching} noun="orders" />}
         note={
           <span data-testid="so-not-built">
-          Not built yet: editing a draft, dispatching an order and its delivery challan, and sending an order by WhatsApp.
+          Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.
           </span>
         }
       >

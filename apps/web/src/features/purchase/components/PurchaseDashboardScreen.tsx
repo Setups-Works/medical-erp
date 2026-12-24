@@ -3,19 +3,21 @@
 import { isApiError, type PurchaseTile } from "@meno/api-client";
 import { Button, Callout, Card, PageHeader, Skeleton } from "@meno/ui";
 import { usePermissions } from "@/hooks/usePermissions";
-import { usePurchaseDashboard } from "../queries";
+import { useOrders, usePurchaseDashboard } from "../queries";
+import { usePendingOrderLines } from "../mergeQueries";
 import { sortTiles, tileTitle, tileView } from "../utils";
 
 const PERMISSION = "purchase.dashboard.view";
 
 /**
- * Purchase dashboard (/purchase, PUR-12). Four headline tiles from GET /api/v1/dashboard/purchase. There are no
- * purchase order, GRN, payment or purchase invoice tables yet, so every tile arrives "not available" with the server's reason: it is said plainly
- * and nothing is shown as 0. A real value, when one arrives, is printed exactly as the server sent it (no number maths).
+ * Purchase dashboard (/purchase, PUR-12). Four headline tiles from GET /api/v1/dashboard/purchase. Open orders and pending lines are filled
+ * from their lists; a tile with no figure is said plainly and never shown as 0.
  */
 export function PurchaseDashboardScreen() {
   const permissions = usePermissions();
   const dashboard = usePurchaseDashboard();
+  const issued = useOrders({ status: "ISSUED" }, 0);
+  const pending = usePendingOrderLines({}, 0, 1);
   const denied = (!permissions.isPending && !permissions.isError && !permissions.has(PERMISSION)) || (dashboard.isError && isApiError(dashboard.error) && dashboard.error.status === 403);
 
   const header = <PageHeader eyebrow="Purchase" title="Purchase dashboard" description="Open orders, pending receipts, payables due and price changes at a glance." className="mb-0" />;
@@ -58,11 +60,10 @@ export function PurchaseDashboardScreen() {
     );
   }
 
-  const tiles = sortTiles(dashboard.data.tiles ?? []);
+  const tiles = sortTiles(dashboard.data.tiles ?? []).map((t) => liveTile(t, issued.data?.totalItems, pending.data?.totalItems));
   return (
     <div className="flex flex-col gap-6" data-testid="purchase-dashboard">
       {header}
-      <Callout tone="info">Figures appear here once purchase orders, goods received notes (GRNs), supplier payments and purchase invoices are built.</Callout>
       <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4" data-testid="purchase-tiles">
         {tiles.map((tile) => (
           <li key={tile.key ?? tileTitle(tile.key)} className="min-w-0">
@@ -72,6 +73,15 @@ export function PurchaseDashboardScreen() {
       </ul>
     </div>
   );
+}
+
+/** Orders and pending lines come from their own lists; payables and price changes have no total yet, so they say where to look. */
+function liveTile(tile: PurchaseTile, openOrders: number | undefined, pendingLines: number | undefined): PurchaseTile {
+  if (tile.key === "OPEN_POS" && openOrders !== undefined) return { ...tile, status: "AVAILABLE", value: String(openOrders), reason: undefined };
+  if (tile.key === "PENDING_GRNS" && pendingLines !== undefined) return { ...tile, status: "AVAILABLE", value: String(pendingLines), reason: undefined };
+  if (tile.key === "PAYABLES_DUE") return { ...tile, reason: "There is no total across suppliers yet. Open a supplier to see what you owe them." };
+  if (tile.key === "PRICE_CHANGES") return { ...tile, reason: "Open Price analysis to compare purchase rates." };
+  return tile;
 }
 
 function Tile({ tile }: { tile: PurchaseTile }) {
