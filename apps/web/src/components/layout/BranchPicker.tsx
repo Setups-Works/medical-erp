@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Dialog, DialogContent, Icon } from "@meno/ui";
+import { Badge, Button, Dialog, DialogContent, Icon } from "@meno/ui";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { ALL_BRANCHES, setActiveBranch, useStoredBranch } from "@/stores/activeBranch";
 import { setBranchPickerOpen, useBranchPickerOpen } from "@/stores/branchPicker";
@@ -23,17 +23,39 @@ export function BranchPicker() {
   return (
     <Dialog open={open} onOpenChange={(next) => !next && choose(branch?.id ?? ALL_BRANCHES)}>
       <DialogContent title="Choose your branch" data-testid="branch-picker">
-        <ul className="flex max-h-[60vh] flex-col gap-1 overflow-y-auto">
-          {[...items.map((b) => ({ id: b.id ?? "", name: b.name })), { id: ALL_BRANCHES, name: "All branches" }].map((b) => (
-            <li key={b.id}>
-              <Button variant="ghost" className="w-full justify-between" onClick={() => choose(b.id)} aria-current={stored === b.id || undefined}>
-                <span className="min-w-0 truncate">{b.name}</span>
-                {stored === b.id && <Icon name="check" />}
-              </Button>
-            </li>
+        <ul className="flex max-h-[60vh] flex-col gap-2 overflow-y-auto">
+          {items.map((b) => (
+            <BranchCard key={b.id} selected={stored === b.id} onClick={() => choose(b.id ?? "")}>
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 truncate text-[13.5px] font-medium text-ink">{b.name}</span>
+                {b.headOffice && <Badge>Head office</Badge>}
+              </span>
+              <span className="truncate text-[12.5px] text-ink-3">{[b.code, b.city].filter(Boolean).join(" · ")}</span>
+              <span className="text-[12.5px] text-ink-2">{b.firmGstin ? <>GSTIN <span className="font-mono">{b.firmGstin}</span></> : "No GSTIN"}</span>
+            </BranchCard>
           ))}
+          <BranchCard selected={stored === ALL_BRANCHES} onClick={() => choose(ALL_BRANCHES)}>
+            <span className="text-[13.5px] font-medium text-ink">All branches</span>
+          </BranchCard>
         </ul>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** One choice in the picker. The picked one has an ink border and a tick. */
+function BranchCard({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <li>
+      <Button
+        variant="outline"
+        className={`h-auto w-full justify-between gap-3 rounded-card p-3 text-left whitespace-normal pointer-coarse:h-auto ${selected ? "shadow-[inset_0_0_0_1.5px_var(--ink)]" : ""}`}
+        onClick={onClick}
+        aria-current={selected || undefined}
+      >
+        <span className="flex min-w-0 flex-col gap-0.5">{children}</span>
+        {selected && <Icon name="check" />}
+      </Button>
+    </li>
   );
 }
