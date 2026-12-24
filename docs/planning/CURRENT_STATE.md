@@ -334,6 +334,8 @@ Found by walking sign-up → onboarding → purchase → counter → wholesale �
 - Purchase price analysis failed as soon as one purchase was posted. Invoices round to the rupee while `pricing.round_grand_total` is on.
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
 - A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612312100`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
+- The bill PDF sent on WhatsApp follows the same rule as the printed bill: it carries the composition statement, and a firm without a GSTIN gets "INVOICE".
+- Counter search: an Enter pressed right after typing (before the search starts) adds the medicine instead of being lost; a slow scanner's unknown code opens the unknown barcode dialog.
 - On a phone the cheque register, period locks, WhatsApp templates and stock requests had lost their row buttons; messages now show at the top, off the bottom action bar.
 
 ## Edit customer from the customer page (24-12-2026)

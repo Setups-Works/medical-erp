@@ -22,6 +22,25 @@ import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.Inv
 class SalesBillPdfTest {
 
     @Test
+    void aFirmThatMayNotCollectGstIsTitledByItsRegistration() throws IOException {
+        String statement = "Composition taxable person, not eligible to collect tax on supplies";
+        try (var pdf = Loader.loadPDF(SalesBillPdf.render(untaxed("33ABCDE1234F1Z5", true, statement)))) {
+            assertThat(new PDFTextStripper().getText(pdf)).contains("BILL OF SUPPLY", statement).doesNotContain("TAX INVOICE");
+        }
+        assertThat(SalesBillPdf.title(untaxed(null, false, null))).isEqualTo("INVOICE");
+    }
+
+    private static SalesBillPdf.Data untaxed(String gstin, boolean composition, String statement) {
+        var totals = new DetailTotals("100.00", "0.00", "100.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "100.00");
+        var invoice = new InvoiceDetail(UUID.randomUUID(), "INV/26-27/000002", LocalDate.of(2026, 12, 24), UUID.randomUUID(),
+                "Main", UUID.randomUUID(), "Care", "POSTED", "RETAIL", null, "Cash", "A4", composition, true, "0.00", "0.00",
+                "0.00", "0.00", null, null, null, null, null, null, List.of(), totals, null, null, null, null, 0, List.of(), null);
+        return new SalesBillPdf.Data(invoice,
+                new Letterhead("Care Medicals", "Care Medicals", gstin, "1 Main Road", null, null, null, null, statement),
+                List.of("MRP"), null, null, null, null, List.of(), null, false);
+    }
+
+    @Test
     void showsTheStoredFiguresAndRunsOnToAnotherPage() throws IOException {
         var lines = IntStream.rangeClosed(1, 60).mapToObj(n -> new DetailLine(UUID.randomUUID(), n, UUID.randomUUID(),
                 "Paracetamol 500 " + n, "B" + n, LocalDate.of(2028, 1, 31), "2.00", "0.00", "25.00", "22.50", "0.00",
