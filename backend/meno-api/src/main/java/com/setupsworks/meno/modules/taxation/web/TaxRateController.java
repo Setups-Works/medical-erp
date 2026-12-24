@@ -9,6 +9,7 @@ import com.setupsworks.meno.modules.taxation.service.TaxRateService;
 import com.setupsworks.meno.modules.taxation.service.TaxRateService.NewRate;
 import com.setupsworks.meno.modules.taxation.service.TaxRateService.TaxRate;
 import com.setupsworks.meno.modules.taxation.service.TaxRateService.TaxRatePage;
+import com.setupsworks.meno.modules.taxation.service.TaxRateService.TaxRatePresets;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -38,7 +39,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(path = "/api/v1/tax-rates", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Tax rates", description = "The business's own GST rates (rate and cess percentages) with the dates they "
-        + "apply. Nothing is pre-filled: the accountant records what applies.")
+        + "apply. None is added for a business: it saves what applies.")
 class TaxRateController {
 
     private final TaxRateService service;
@@ -56,6 +57,15 @@ class TaxRateController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
         return service.list(active, page, size);
+    }
+
+    @Operation(summary = "Suggested GST rates", description = "Common pharmacy rates that fill the add form. The same "
+            + "for every business; none applies until it is saved with POST.")
+    @ApiResponse(responseCode = "200", description = "The presets, in display order")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/presets")
+    TaxRatePresets listRatePresets() {
+        return service.presets();
     }
 
     @Operation(summary = "Add a tax rate", description = "Percentages 0 to 100 with up to 2 decimals, as text. A saved "

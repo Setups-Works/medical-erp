@@ -28,6 +28,11 @@ public class TaxRateStore {
     public record Page(List<Row> rows, long total) {
     }
 
+    /** A suggested rate from tax_rate_preset (the same for every tenant). */
+    public record Preset(String code, String label, String note, BigDecimal rate, BigDecimal cess, LocalDate validFrom,
+            String sourceUrl) {
+    }
+
     private static final String SELECT = """
             select t.id, t.rate, t.cess, t.valid_from, t.valid_to, t.updated_at, t.version,
                    (select count(*) from hsn_tax h where h.tenant_id = t.tenant_id and h.tax_rate_id = t.id) as in_use
@@ -43,6 +48,12 @@ public class TaxRateStore {
 
     TaxRateStore(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public List<Preset> presets() {
+        return jdbc.query("select code, label, note, rate, cess, valid_from, source_url from tax_rate_preset order by sort_order, code",
+                (rs, n) -> new Preset(rs.getString("code"), rs.getString("label"), rs.getString("note"), rs.getBigDecimal("rate"),
+                        rs.getBigDecimal("cess"), rs.getDate("valid_from").toLocalDate(), rs.getString("source_url")));
     }
 
     /** Newest first. {@code active} null = all; true = valid on {@code today}; false = ended or not started yet. */

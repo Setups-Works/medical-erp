@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useState } from "react";
-import { Controller, useForm } from "react-hook-form";
+import { Controller, useForm, useWatch } from "react-hook-form";
 import { Button, Callout, DatePicker, Field, Input } from "@meno/ui";
 import { taxRateForm, type TaxRateForm as TaxRateFormInput, type TaxRateValues } from "@meno/validation";
 import { useCreateTaxRate } from "../queries";
@@ -10,6 +10,7 @@ import { applyGstError } from "../errors";
 import { SAVED_RATE_HINT, emptyTaxRateForm, formToNewTaxRateRequest } from "../utils";
 import { useEscapeClose } from "../useEscapeClose";
 import { OptionalDate } from "./OptionalDate";
+import { TaxRatePresets } from "./TaxRatePresets";
 
 const FIELDS = ["rate", "cess", "validFrom", "validTo"] as const;
 
@@ -25,6 +26,7 @@ export function TaxRateForm({ onDone }: { onDone: () => void }) {
   const { errors, isSubmitting } = form.formState;
   const close = useCallback(onDone, [onDone]);
   useEscapeClose(close);
+  const typedRate = useWatch({ control: form.control, name: "rate" });
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
@@ -39,6 +41,13 @@ export function TaxRateForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3 rounded-card p-3 shadow-[inset_0_0_0_1px_var(--line)]" data-testid="tax-rate-form" aria-label="Add tax rate">
       {formError && <Callout tone="critical">{formError}</Callout>}
+      <TaxRatePresets
+        selected={typedRate}
+        onPick={(p) => {
+          form.reset({ rate: p.rate, cess: Number(p.cess) === 0 ? "" : p.cess, validFrom: p.validFrom, validTo: "" });
+          setFormError(null);
+        }}
+      />
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
         <Field label="Rate (%)" error={errors.rate?.message} hint="0 to 100, up to 2 decimals." required>
           <Input autoComplete="off" autoFocus inputMode="decimal" maxLength={6} className="font-mono" {...form.register("rate")} />

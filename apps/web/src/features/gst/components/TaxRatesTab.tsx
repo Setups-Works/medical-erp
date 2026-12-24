@@ -19,7 +19,7 @@ const STATUS_OPTIONS = [
 ] as const;
 
 /**
- * Tax rates: the rates the pharmacy's accountant confirms (nothing is pre-loaded). Each shows its rate, cess, period, how
+ * Tax rates: the rates the pharmacy's accountant confirms (presets only fill the form). Each shows its rate, cess, period, how
  * many HSN codes use it and whether it is in force; a saved rate is only ever given an end date. Add and end inline,
  * Esc closes the form. Needs taxation.settings.manage (the API checks every call).
  */
@@ -114,7 +114,7 @@ export function TaxRatesTab() {
             ) : (
               <>
                 <span className="font-medium text-ink">No tax rates yet.</span>
-                <span className="max-w-md px-4 text-[12.5px] text-ink-3">Your accountant confirms which rates to record. Nothing is pre-loaded: add each rate yourself.</span>
+                <span className="max-w-md px-4 text-[12.5px] text-ink-3">Choose Add rate and pick a common medicine rate, or type your own.</span>
               </>
             )
           }

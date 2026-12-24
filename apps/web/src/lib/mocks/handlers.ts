@@ -3370,6 +3370,15 @@ const hsnView = (h: MockHsnRate) => {
 const isActiveToday = (r: { validFrom: string; validTo?: string }) => r.validFrom <= today() && (!r.validTo || r.validTo >= today());
 const gstHandlers = [
   http.get(`${API}/gst/registrations`, withAuth(({ user }) => (canTax(user) ? HttpResponse.json({ items: MOCK_REGISTRATIONS }) : denied()))),
+  // Placeholder numbers, not statutory rates: the real presets are the API's reference data.
+  http.get(
+    `${API}/tax-rates/presets`,
+    withAuth(({ user }) =>
+      canTax(user)
+        ? HttpResponse.json({ items: [{ code: "MEDICINE", label: "Sample preset", note: "A made-up rate for local development.", rate: "3.25", cess: "0.00", validFrom: "2025-01-01", sourceUrl: "https://example.test/rates" }] })
+        : denied(),
+    ),
+  ),
   http.get(
     `${API}/tax-rates`,
     withAuth(({ user, request }) => {
