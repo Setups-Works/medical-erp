@@ -191,6 +191,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | Roles and their dashboards | `docs/product/ROLES_AND_DASHBOARDS.md` |
 | Who owns which module / screen | `docs/team/OWNERSHIP_MATRIX.md` |
 | App sidebar | `docs/design/NAVIGATION.md` |
+| Every WhatsApp message, its values and wording | `docs/product/WHATSAPP_MESSAGES.md` |
 | Tables and conventions | `docs/database/DATA_MODEL.md` |
 | REST conventions | `docs/api/API_GUIDELINES.md` |
 | Security | `docs/security/SECURITY.md` |

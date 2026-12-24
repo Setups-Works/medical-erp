@@ -9,6 +9,7 @@ import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useCreateTemplate, useDeleteTemplate, useUpdateTemplate, useWhatsAppSummary, useWhatsAppTemplates } from "../queries";
 import { STATUS_LABEL, STATUS_TINT } from "../utils";
+import { TemplateLibrary } from "./TemplateLibrary";
 
 /** The templates the business uses and where each stands at Meta (draft, waiting, approved, rejected with the reason, paused). A message's category, and so its cost, follows its template's category. */
 export function TemplatesPanel() {
@@ -36,6 +37,7 @@ export function TemplatesPanel() {
           stacked={(t) => (<><span className="flex items-center gap-2"><span className="font-mono">{t.name}</span><Badge tint={STATUS_TINT[t.status ?? "DRAFT"]}>{STATUS_LABEL[t.status ?? "DRAFT"]}</Badge></span><span className="text-[12.5px] text-ink-3">{t.language} · {t.category}</span></>)}
           loading={list.isPending} emptyTitle="No template is on the list." data-testid="wa-template-list" />
       )}
+      <TemplateLibrary canManage={canManage} />
       {editing !== null && <TemplateSheet template={editing === "new" ? null : editing} categories={summary.data?.categories ?? []} statuses={summary.data?.statuses ?? []} onClose={() => setEditing(null)} />}
       <ConfirmDialog open={deleting !== null} onOpenChange={(o) => !o && setDeleting(null)} title="Remove this template?" description="Past messages keep their category and cost. New messages with this name use the default category." confirmLabel="Remove" tone="destructive" pending={remove.isPending}
         onConfirm={() => deleting && remove.mutate(deleting.id ?? "", { onSuccess: () => { toast.success("Template removed."); setDeleting(null); }, onError: (e) => toast.error(problemMessage(e, "Couldn’t remove the template.")) })} />

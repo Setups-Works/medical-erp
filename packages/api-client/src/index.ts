@@ -441,6 +441,7 @@ export type PrintDesign = S["PrintDesign"];
 export type WhatsAppUsageSummary = S["WhatsAppUsageSummary"];
 export type WhatsAppUsageTotal = S["WhatsAppUsageTotal"];
 export type WhatsAppTemplate = S["WhatsAppTemplate"];
+export type WhatsAppLibraryTemplate = S["WhatsAppLibraryTemplate"];
 export type WhatsAppRate = S["WhatsAppRate"];
 export type WhatsAppMessage = S["WhatsAppMessage"];
 export type OwnerDigestSettings = S["OwnerDigestSettings"];

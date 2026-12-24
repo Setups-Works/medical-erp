@@ -482,6 +482,9 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 - `whatsapp_linked_device(id, tenant_id unique, status DISCONNECTED|PAIRING|CONNECTED|LOGGED_OUT, phone_last4, daily_limit 1..2000, risk_accepted_at/by, connected_at, last_error, updated_at/by)`, RLS. The phone's keys are **not** in the database; the gateway keeps them encrypted.
 - `whatsapp_template.body varchar(1024)`: the words a linked phone sends; `{{1}}`… filled from the message.
 
+### WhatsApp template library (V202612304300, module `notification`)
+- Platform list `whatsapp_library_template(code pk, sort_order, area, used_for, name unique, category, body, values_hint, used_on, automatic, cloud_ready)`; no business data. Messages: `docs/product/WHATSAPP_MESSAGES.md`.
+
 ### WhatsApp usage and cost (NTF-08, V202612241800, module `notification`)
 - `whatsapp_template(id, tenant_id, name ^[a-z0-9_]{1,80}$, language, category UTILITY|MARKETING|AUTHENTICATION|SERVICE, status DRAFT|PENDING|APPROVED|REJECTED|PAUSED, rejection_reason only when REJECTED, audit columns, version)`, unique (tenant, name, language). `whatsapp_rate(tenant_id, category, effective_from, rate numeric(18,4) 0..1000)`: effective-dated, entered by the business. `whatsapp_message(id, tenant_id, branch_id, template_name, category, to_masked (last 4 digits), status SENT|FAILED|BLOCKED, reason, cost numeric(18,4) (0 unless SENT), sent_at)`. `whatsapp_cap(tenant_id pk, monthly_messages, monthly_cost, alert_percent 1..100, version)` and `whatsapp_cap_alert(tenant_id, month, level ALERT|LIMIT)` (one alert per level per month). All RLS. Permissions `notification.whatsapp.view|manage` (owner).
 

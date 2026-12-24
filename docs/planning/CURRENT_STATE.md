@@ -179,6 +179,10 @@ The planned `/compliance/registers` route now reuses the existing schedule-regis
 
 | Pricing (discount caps, PRC-06) | partial | Existing category, party, customer-group and role settings feed `POST /api/v1/pricing/discount-policy/check` (V202612181400 adds nullable cap columns and `pricing.discount_caps_enabled=false`). The evaluator returns `approvalRequired`, but no POS sale-posting or approval workflow consumes it. Minimum-cap composition and approval behavior remain ⚠ pending Prakalya's sign-off (R-57). |
 
+## WhatsApp template library (24-12-2026)
+
+- Built: ready-made wording for all 12 business WhatsApp messages, Add / Add all on the Templates tab. `docs/product/WHATSAPP_MESSAGES.md`.
+
 ## WhatsApp through a linked phone (24-12-2026, ADR-0032)
 
 - Built: provider choice, QR linking, daily limit, template message text, delivery reports, incoming messages, `apps/whatsapp-gateway` (Baileys), compose profile `whatsapp`.
