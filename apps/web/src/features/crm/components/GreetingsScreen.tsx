@@ -11,6 +11,7 @@ import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
 import { CustomerPick, type PickedCustomer } from "./CustomerPick";
+import { TemplatePicker } from "./TemplatePicker";
 
 /** /crm/greetings (CRM-12): birthday, anniversary and festival messages. */
 export function GreetingsScreen() {
@@ -66,9 +67,11 @@ export function GreetingsScreen() {
 }
 
 function Settings({ book }: { book: GreetingBook }) {
+  // Nothing saved yet: offer the ready-made wishes, so one press sets both up.
+  const untouched = !book.birthdayTemplate && !book.anniversaryTemplate;
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const form = useForm<GreetingSettingsValues>({ resolver: zodResolver(greetingSettingsForm), values: { birthdayTemplate: book.birthdayTemplate ?? "", anniversaryTemplate: book.anniversaryTemplate ?? "", automatic: book.automatic ?? false } });
+  const form = useForm<GreetingSettingsValues>({ resolver: zodResolver(greetingSettingsForm), values: { birthdayTemplate: untouched ? "birthday_wish" : (book.birthdayTemplate ?? ""), anniversaryTemplate: untouched ? "anniversary_wish" : (book.anniversaryTemplate ?? ""), automatic: book.automatic ?? false } });
   const save = useMutation({
     mutationFn: (v: GreetingSettingsValues) => api.put("/api/v1/crm/greetings", { body: { birthdayTemplate: v.birthdayTemplate || undefined, anniversaryTemplate: v.anniversaryTemplate || undefined, automatic: v.automatic } }),
     onSuccess: (data) => qc.setQueryData(keys.greetings, data),
@@ -86,12 +89,8 @@ function Settings({ book }: { book: GreetingBook }) {
     <Card className="p-4">
       <form noValidate onSubmit={submit} className="grid gap-3 sm:grid-cols-3">
         {error && <Callout tone="critical">{error}</Callout>}
-        <Field label="Birthday template" error={errors.birthdayTemplate?.message}>
-          <Input maxLength={80} {...form.register("birthdayTemplate")} />
-        </Field>
-        <Field label="Anniversary template" error={errors.anniversaryTemplate?.message}>
-          <Input maxLength={80} {...form.register("anniversaryTemplate")} />
-        </Field>
+        <Controller control={form.control} name="birthdayTemplate" render={({ field }) => <TemplatePicker label="Birthday message" readyMade="birthday_wish" optional value={field.value ?? ""} onChange={field.onChange} error={errors.birthdayTemplate?.message} />} />
+        <Controller control={form.control} name="anniversaryTemplate" render={({ field }) => <TemplatePicker label="Anniversary message" readyMade="anniversary_wish" optional value={field.value ?? ""} onChange={field.onChange} error={errors.anniversaryTemplate?.message} />} />
         <label className="flex items-center gap-2 text-[13.5px] text-ink">
           <Checkbox {...form.register("automatic")} />
           Send every morning
@@ -110,7 +109,7 @@ function Festivals() {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   const [festivalId, setFestivalId] = useState(() => crypto.randomUUID());
-  const form = useForm<FestivalValues>({ resolver: zodResolver(festivalForm), defaultValues: { name: "", date: "", template: "" } });
+  const form = useForm<FestivalValues>({ resolver: zodResolver(festivalForm), defaultValues: { name: "", date: "", template: "festival_wish" } });
   const add = useMutation({
     mutationFn: (v: FestivalValues) => api.post("/api/v1/crm/greetings/festivals", { body: { id: festivalId, ...v } }),
     onSuccess: (data) => qc.setQueryData(keys.greetings, data),
@@ -136,9 +135,7 @@ function Festivals() {
         <Field label="Date" error={errors.date?.message}>
           <Controller control={form.control} name="date" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} />} />
         </Field>
-        <Field label="Festival template" error={errors.template?.message}>
-          <Input maxLength={80} {...form.register("template")} />
-        </Field>
+        <Controller control={form.control} name="template" render={({ field }) => <TemplatePicker label="Message" readyMade="festival_wish" value={field.value} onChange={field.onChange} error={errors.template?.message} />} />
         <div>
           <Button type="submit" size="sm" loading={add.isPending}>
             Add festival

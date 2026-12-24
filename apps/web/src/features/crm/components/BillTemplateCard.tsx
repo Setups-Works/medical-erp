@@ -2,36 +2,38 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Button, Callout, Card, Field, Input } from "@meno/ui";
-import { templateName } from "@meno/validation";
+import { Button, Callout, Card } from "@meno/ui";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { TemplatePicker } from "./TemplatePicker";
 
-/** NTF-03: the approved template used by "Send on WhatsApp" on a bill. Placeholders: name, bill number, total. */
+const READY_MADE = "bill_ready";
+
+/** NTF-03: the wording used by "Send on WhatsApp" on a bill. The ready-made one is used until another is chosen. */
 export function BillTemplateCard() {
   const qc = useQueryClient();
   const current = useQuery({ queryKey: keys.invoiceShare, queryFn: () => api.get("/api/v1/crm/invoice-shares/settings") });
-  const [typed, setTyped] = useState<string | null>(null);
-  const value = typed ?? current.data?.template ?? "";
-  const valid = value === "" || templateName.safeParse(value).success;
+  const [picked, setPicked] = useState<string | null>(null);
+  const value = picked ?? current.data?.template ?? READY_MADE;
   const save = useMutation({
-    mutationFn: () => api.put("/api/v1/crm/invoice-shares/settings", { body: { template: value || undefined } }),
-    onSuccess: (data) => qc.setQueryData(keys.invoiceShare, data),
+    mutationFn: () => api.put("/api/v1/crm/invoice-shares/settings", { body: { template: value } }),
+    onSuccess: (data) => {
+      qc.setQueryData(keys.invoiceShare, data);
+      void qc.invalidateQueries({ queryKey: keys.whatsappUsage.all });
+    },
   });
   return (
-    <Card className="flex flex-col gap-3 p-4">
-      {save.isError && <Callout tone="critical">{problemMessage(save.error, "Couldn't save the template.")}</Callout>}
+    <Card className="flex max-w-xl flex-col gap-3 p-4">
+      <h2 className="text-[14px] font-medium text-ink">Bill message</h2>
+      <p className="text-[12.5px] text-ink-3">Sent when you press Send on WhatsApp on a bill. The blanks are filled with the customer’s name, bill number and total.</p>
+      {save.isError && <Callout tone="critical">{problemMessage(save.error, "Couldn't save the message.")}</Callout>}
       {save.isSuccess && <Callout tone="info">Saved.</Callout>}
-      <div className="grid gap-3 sm:grid-cols-3">
-        <Field label="Bill message template" error={valid ? undefined : "Use small letters, numbers and _."}>
-          <Input maxLength={80} value={value} onChange={(e) => setTyped(e.target.value)} />
-        </Field>
-        <div className="self-end">
-          <Button size="sm" loading={save.isPending} disabled={!valid} onClick={() => save.mutate()}>
-            Save template
-          </Button>
-        </div>
+      <TemplatePicker label="Message" readyMade={READY_MADE} value={value} onChange={setPicked} data-testid="bill-template" />
+      <div>
+        <Button size="sm" loading={save.isPending} onClick={() => save.mutate()}>
+          Save
+        </Button>
       </div>
     </Card>
   );

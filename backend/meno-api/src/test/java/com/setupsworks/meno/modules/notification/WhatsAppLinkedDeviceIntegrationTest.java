@@ -107,8 +107,12 @@ class WhatsAppLinkedDeviceIntegrationTest {
     }
 
     private void send(SignedUp who) {
+        send(who, "bill_ready", List.of("INV-1", "120.00"));
+    }
+
+    private void send(SignedUp who, String template, List<String> values) {
         TenantContext.callAs(who.tenantId(), who.userId(), () -> {
-            sender.send(new WhatsAppSender.OutgoingWhatsApp("9876543210", "bill_ready", List.of("INV-1", "120.00"), "log"));
+            sender.send(new WhatsAppSender.OutgoingWhatsApp("9876543210", template, values, "log"));
             return null;
         });
     }
@@ -138,22 +142,26 @@ class WhatsAppLinkedDeviceIntegrationTest {
         // The risk must be accepted.
         call(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"acceptRisk\":false,\"dailyLimit\":1}"), owner)
                 .andExpect(status().isBadRequest());
-        call(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"acceptRisk\":true,\"dailyLimit\":1}"), owner)
+        call(post(URL).contentType(MediaType.APPLICATION_JSON).content("{\"acceptRisk\":true,\"dailyLimit\":2}"), owner)
                 .andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CONNECTED"))
                 .andExpect(jsonPath("$.phoneLast4").value("2345"));
 
-        // Without the words for the template nothing goes out.
-        assertThatThrownBy(() -> send(owner)).isInstanceOf(MenoException.class).hasMessageContaining("Write the message text");
+        // A template of the business's own with no words sends nothing.
+        assertThatThrownBy(() -> send(owner, "my_own_wording", List.of())).isInstanceOf(MenoException.class)
+                .hasMessageContaining("Write the message text");
         assertThat(SENT).isEmpty();
+        // A library message needs no setup: the ready-made words go, filled in and signed.
+        send(owner, "payment_reminder", List.of("INV-0", "50.00", "01 Jan 2027"));
+        assertThat(SENT).singleElement().asString().contains("Rs 50.00 is to be paid on bill INV-0").doesNotContain("{{");
         call(post("/api/v1/whatsapp-usage/templates").contentType(MediaType.APPLICATION_JSON).content(
                 "{\"id\":\"%s\",\"name\":\"bill_ready\",\"language\":\"en\",\"category\":\"UTILITY\",\"status\":\"APPROVED\",\"body\":\"Bill {{1}}: Rs {{2}}\"}"
                         .formatted(UUID.randomUUID())), owner).andExpect(status().isCreated()).andExpect(jsonPath("$.body").value("Bill {{1}}: Rs {{2}}"));
 
         send(owner);
-        assertThat(SENT).singleElement().asString().contains("919876543210").contains("Bill INV-1: Rs 120.00");
-        // The daily limit (1) holds the next one.
+        assertThat(SENT).hasSize(2).last().asString().contains("919876543210").contains("Bill INV-1: Rs 120.00");
+        // The daily limit (2) holds the next one.
         send(owner);
-        assertThat(SENT).hasSize(1);
+        assertThat(SENT).hasSize(2);
 
         // A delivery report counts only when signed and fresh.
         UUID device = one(owner, "select id from whatsapp_linked_device where tenant_id = ?", UUID.class);
@@ -166,7 +174,7 @@ class WhatsAppLinkedDeviceIntegrationTest {
                 .andExpect(status().isForbidden());
         mvc.perform(post(hook).header("X-Meno-Timestamp", now).header("X-Meno-Signature", sign(now, report)).content(report))
                 .andExpect(status().isOk());
-        assertThat(one(owner, "select status from whatsapp_delivery where tenant_id = ?", String.class)).isEqualTo("DELIVERED");
+        assertThat(one(owner, "select status from whatsapp_delivery where tenant_id = ? and provider_message_id = 'WA1'", String.class)).isEqualTo("DELIVERED");
 
         // The library adds every message with its wording, once; a linked phone needs no approval.
         String library = "/api/v1/whatsapp-usage/library";

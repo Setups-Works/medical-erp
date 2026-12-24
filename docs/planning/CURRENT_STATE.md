@@ -323,10 +323,17 @@ Draft purchase and sales returns can be posted: stock ledger, debit / credit not
 Found by walking sign-up → onboarding → purchase → counter → wholesale → payments → returns → GST → books on a local server:
 - Sales invoices were billed at MRP plus GST; now PTR / price list plus GST for wholesale and MRP inclusive for retail (`sales/AGENTS.md`).
 - GSTR-1, GSTR-3B and the HSN summary left out freight and other taxed charges, and wholesale lines had no HSN; the returns now agree with the ledger.
-- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304700`, both off.
+- Composition and TCS / TDS on an invoice ended in a server error (their settings were never defined): `V202612304800`, both off.
 - Go-live now needs a bill number series in every branch. Customer segments by drug schedule no longer fail. An unreadable request names the field.
 - Purchase and Inventory dashboard tiles, the expiry actions and several "not built yet" notes now reflect what exists.
 - Two sign-ins of one person at the same moment ended in a server error, and wrong passwords sent together counted as one towards the lockout: the row is now locked (staff console too). Any other clash of two saves answers 409 `COMMON_VERSION_CONFLICT`.
 - Purchase price analysis failed as soon as one purchase was posted. Invoices round to the rupee while `pricing.round_grand_total` is on.
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
+<<<<<<< HEAD
 - A company registered as composition or not registered no longer collects GST on its bills (GST-07, `V202612304900`): counter, quotations, offline and invoices; a composition bill is titled Bill of supply and carries the statement. Still open: input tax credit on such a company's own purchases.
+=======
+- Still open: a firm registered as not registered or composition is charged GST on its bills (bill of supply is not built).
+
+## WhatsApp works without template setup (24-12-2026)
+- Built: a linked phone sends the ready-made wording when the business has none; bill sharing needs no setup; message screens pick from a list with a preview instead of typing a name; friendlier wording signed with the business name (`V202612304800`).
+>>>>>>> origin/develop

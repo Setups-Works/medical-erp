@@ -15,10 +15,8 @@ test.describe("customer feedback", () => {
     await expect(page.getByTestId("fb-list")).toContainText("Called the customer");
     await page.getByTestId("fb-enabled").check();
     await page.getByTestId("fb-settings-save").click();
-    await expect(page.getByTestId("fb-settings")).toContainText("Name the approved template");
-    await page.getByTestId("fb-template").fill("bill_with_feedback");
-    await page.getByTestId("fb-settings-save").click();
-    await expect(page.getByTestId("fb-settings")).not.toContainText("Name the approved template");
+    await expect(page.getByTestId("fb-template")).toContainText("Ready-made message");
+    await expect(page.getByText("Saved.")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
