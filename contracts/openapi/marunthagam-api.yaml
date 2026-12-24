@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
-  description: "Marunthagam Pharmacy ERP backend. Errors are RFC 9457 Problem Details with\
-    \ a stable `code` (MODULE_REASON). Sign in with POST /api/v1/auth/login, then\
-    \ press Authorize and paste the accessToken."
+  description: "Marunthagam Pharmacy ERP backend. Errors are RFC 9457 Problem Details\
+    \ with a stable `code` (MODULE_REASON). Sign in with POST /api/v1/auth/login,\
+    \ then press Authorize and paste the accessToken."
   title: Marunthagam API
   version: v1
 servers:
@@ -32,6 +32,9 @@ tags:
 - description: "Customers with their credit limit, what they owe and how much credit\
     \ is left."
   name: Credit limit list
+- description: "The distributor's side: give a customer who is not on Marunthagam\
+    \ a way to order in the browser."
+  name: Retailer portal access
 - description: Suggestions to move non-moving or short-expiry stock to branches that
     sell it or to the warehouse.
   name: Stock reallocation
@@ -80,17 +83,15 @@ tags:
   name: Hospital pharmacy
 - description: Scans of a supplier's or customer's licences.
   name: Party licences
+- description: "Marunthagam's default roles and your own: names, permissions, reset,\
+    \ archive."
+  name: Roles
+- description: "Marunthagam staff only: GST invoices to license buyers."
+  name: Platform license invoices
 - description: "OMN-02: a customer orders, follows and repeats an order."
   name: Order page
 - description: "TDS and TCS sections, fixed assets and loans."
   name: Finance registers
-- description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
-    \ export the portal's bulk-upload file and record the number the portal gave.\
-    \ Marunthagam never generates or cancels a bill on the portal. Every change sends If-Match\
-    \ (the version)."
-  name: E-way bills
-- description: Which features Marunthagam has switched on for this business.
-  name: Feature flags
 - description: "Medicines that must be stored cold, with their temperature range."
   name: Cold-chain medicines
 - description: Configured schedule register view from captured prescriptions; every
@@ -98,8 +99,6 @@ tags:
   name: Schedule registers
 - description: "Who owes the business, and whom the business owes, with ageing."
   name: Party balances
-- description: "Marunthagam staff only (ADR-0020): the plan each business is on."
-  name: Platform subscriptions
 - description: Open bills to micro and small suppliers against the legal payment limit.
   name: MSME payables
 - description: "The business's GST registrations (its companies), read-only. They\
@@ -114,8 +113,6 @@ tags:
 - description: "Billing points of a branch, each with an optional default printer\
     \ profile."
   name: Counters
-- description: "Marunthagam staff only (ADR-0020): the plan catalogue."
-  name: Platform plans
 - description: The end-of-day summary sent to the owner by email and WhatsApp.
   name: Owner digest
 - description: "The business's DLT sender header and entity id, its registered templates,\
@@ -130,15 +127,10 @@ tags:
     \ rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED.\
     \ Quantities are decimal text with 3 decimals."
   name: GRN checks
-- description: Messages Marunthagam sends to another program when something happens.
-  name: Webhooks
 - description: "The medicine master: list, search, filters, read and change one."
   name: Medicines
 - description: Open a staff invitation link and join the business.
   name: Invitations
-- description: A retailer on Marunthagam orders from a distributor on Marunthagam. Each sees only
-    its own side of the link.
-  name: Online ordering
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -147,6 +139,8 @@ tags:
 - description: "Device sync, failed jobs, e-invoice and e-way queues, licence and\
     \ backups of the signed-in business."
   name: Tenant health
+- description: "Marunthagam staff only (ADR-0020): the businesses and the dashboard."
+  name: Platform customers
 - description: "Shops and warehouses: name, code, address, contact and their own licences."
   name: Branches
 - description: Verify a GSTIN and fetch its registration details.
@@ -155,6 +149,9 @@ tags:
   name: Printer profiles
 - description: "Choose the fields, logo, terms and copies of printed documents."
   name: Print designer
+- description: "Marunthagam staff only (ADR-0020): businesses between sign-up and\
+    \ their first bills."
+  name: Onboarding pipeline
 - description: What sold from each batch and who received a batch (recalls).
   name: Batch-wise sales
 - description: Stock grouped by the batch categories a pharmacy made.
@@ -183,15 +180,11 @@ tags:
   name: Drug schedules
 - description: "Posted purchase rates by medicine, supplier and time."
   name: Purchase price analysis
-- description: "Marunthagam staff only (ADR-0020): license keys sold."
-  name: Platform licenses
 - description: "Cheque books per bank account, their numbered leaves, print layouts\
     \ and the issued-cheque register."
   name: Cheque management
 - description: "Value of the stock as on a date, by branch or by medicine."
   name: Stock valuation
-- description: Marunthagam staff only.
-  name: Keys and secrets
 - description: Money headline numbers for the owner and the accountant.
   name: Financial dashboard
 - description: "The widget library (permission-aware), the landing route and the highlights."
@@ -235,6 +228,10 @@ tags:
   name: Activity
 - description: Confirm the owner's email (one-time link) and mobile (SMS code).
   name: Verification
+- description: Marunthagam staff only.
+  name: Keys and secrets
+- description: "Marunthagam staff only (ADR-0020): the plan catalogue."
+  name: Platform plans
 - description: "Each salesman's customers, sales, returns and commission."
   name: Salesman report
 - description: The PIN used to switch user at a counter computer.
@@ -251,6 +248,10 @@ tags:
 - description: "The companies (GST registrations) of one business: add, change, switch\
     \ off."
   name: Firms
+- description: "Marunthagam staff only (ADR-0020): findings, incidents and the CERT-In\
+    \ clock, certifications, ASVS reviews per release, controls, detection rules and\
+    \ alerts."
+  name: Platform security
 - description: "The business's stock, pricing and printing settings, grouped for the\
     \ Settings page. Labels, help, limits and options come from data."
   name: Settings
@@ -274,8 +275,6 @@ tags:
 - description: A second person approves a document above a value before it is acted
     on.
   name: Approvals
-- description: Marunthagam staff only (ADR-0020). Tenant tokens get 403 here.
-  name: Platform
 - description: "Routes and beats, delivery trips and scheme claims."
   name: Wholesale planning
 - description: "The business's own details, changed after set-up."
@@ -290,14 +289,15 @@ tags:
   name: Purchase orders
 - description: Opening balance and customer group of one supplier or customer.
   name: Party terms
+- description: Which features Marunthagam has switched on for this business.
+  name: Feature flags
 - description: The business's GSP / IRP account for e-invoices and e-way bills.
   name: GST provider
-- description: "Marunthagam staff only (ADR-0020): findings, incidents and the CERT-In clock,\
-    \ certifications, ASVS reviews per release, controls, detection rules and alerts."
-  name: Platform security
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
+- description: "Marunthagam staff only (ADR-0020): the plan each business is on."
+  name: Platform subscriptions
 - description: "Salt + strength + unit sets, each stored once."
   name: Compositions
 - description: "Ask for a set-up call and give or stop time-boxed support access.\
@@ -326,8 +326,6 @@ tags:
   name: Warehouse settings
 - description: Interest rate and basis on overdue payments.
   name: Party interest
-- description: "Marunthagam staff only (ADR-0020): the businesses and the dashboard."
-  name: Platform customers
 - description: "Distributor bills received by email, drafts to review."
   name: Purchase inbox
 - description: "Tenant-scoped, encrypted prescription records and attachments."
@@ -339,6 +337,10 @@ tags:
   name: Restricted medicine alerts
 - description: Kits sold as one line and made of component medicines (master only).
   name: Bundles
+- description: Messages Marunthagam sends to another program when something happens.
+  name: Webhooks
+- description: Marunthagam staff only (ADR-0020). Tenant tokens get 403 here.
+  name: Platform
 - description: Priced offers convertible to a POS bill.
   name: Quotations
 - description: Posted wholesale invoices and their e-invoice (IRN) state.
@@ -353,11 +355,6 @@ tags:
     \ or the ledger (record the receipt on Receipts). Status: OPEN, CLOSED, CANCELLED.\
     \ Amounts are decimal text, 2 decimals. Every change sends If-Match (the version)."
   name: Collection sheets
-- description: "Marunthagam staff only (ADR-0020): hardware keys, just-in-time elevation,\
-    \ two-person approval of destructive actions and break-glass accounts."
-  name: Privileged access
-- description: "Public: what Marunthagam aims for, what is in place and what is not yet."
-  name: Accessibility statement
 - description: Which medicine goes in which case of a challan (packing slip per case)
     and the delivery acknowledgement register.
   name: Challan parcels
@@ -387,9 +384,9 @@ tags:
     \ CANCELLED. Quantities are decimal text with 3 decimals, money decimal text with\
     \ 4."
   name: Supplier claims
-- description: "The distributor's side: give a customer who is not on Marunthagam a way to\
-    \ order in the browser."
-  name: Retailer portal access
+- description: "Public: what Marunthagam aims for, what is in place and what is not\
+    \ yet."
+  name: Accessibility statement
 - description: "Sales invoice list, details and printing."
   name: Sales invoices
 - description: Prescriptions received from clinic software and ABDM integrators.
@@ -399,18 +396,15 @@ tags:
 - description: "Sales, discounts, returns and cancellations by person, salesman, outlet\
     \ and counter."
   name: Staff performance
-- description: "Marunthagam staff only (ADR-0020): businesses between sign-up and their first\
-    \ bills."
-  name: Onboarding pipeline
 - description: "Targets by salesman, area, company or medicine, achievement, incentive\
     \ slabs and the leaderboard."
   name: Sales targets
 - description: "Security score, passkey coverage, administrators, sessions, devices,\
     \ risky events and the security policy."
   name: Security centre
-- description: "Marunthagam staff only: recovery targets, backups and their copies, restore\
-    \ drills and performance budgets."
-  name: Reliability
+- description: "The business's license: activate the key Marunthagam sold you, and\
+    \ see the plan it gives."
+  name: License
 - description: What a distributor agreed for a medicine between two dates.
   name: Rate contracts
 - description: "No prescription, no sale: what a bill needs before it can be posted."
@@ -426,8 +420,6 @@ tags:
     \ REJECTED, CANCELLED. Quantities are decimal text with 3 decimals, money decimal\
     \ text with 4."
   name: Customer claims
-- description: "Marunthagam staff only: GST invoices to license buyers."
-  name: Platform license invoices
 - description: "Bank balances, entries the bank has not cleared yet and cheque status."
   name: Bank dashboard
 - description: The banned and recalled drugs a pharmacy records from official notices.
@@ -439,11 +431,6 @@ tags:
 - description: "Record receipts to customers, allocate them to invoices, track cheques\
     \ and reverse a wrong payment."
   name: Customer receipts
-- description: "Marunthagam's default roles and your own: names, permissions, reset, archive."
-  name: Roles
-- description: "Marunthagam staff only (ADR-0020): feature flags, release channels and the\
-    \ staged desktop rollout."
-  name: Platform releases
 - description: Medicines at or below their reorder level.
   name: Low stock
 - description: "Prefix, digits and next number of each document type, per branch and\
@@ -451,6 +438,9 @@ tags:
   name: Number series
 - description: "Categories and therapeutic classes: two levels each."
   name: Medicine categories
+- description: "Marunthagam staff only (ADR-0020): hardware keys, just-in-time elevation,\
+    \ two-person approval of destructive actions and break-glass accounts."
+  name: Privileged access
 - description: "Chart of accounts, general ledger and trial balance."
   name: Books
 - description: "Which invoices of one customer are still open, and how old they are."
@@ -497,6 +487,9 @@ tags:
     \ text with 3. A draft is a record only; posting it takes the stock out and raises\
     \ the debit note."
   name: Purchase returns
+- description: A retailer on Marunthagam orders from a distributor on Marunthagam.
+    Each sees only its own side of the link.
+  name: Online ordering
 - description: "The goods of a confirmed sales order packed into parcels, handed to\
     \ a transporter and acknowledged. Not a tax document and no stock moves. Status:\
     \ PACKED, DISPATCHED, DELIVERED, CANCELLED. Quantities are decimal text with 3\
@@ -516,6 +509,9 @@ tags:
 - description: "Close a date range of a company's books: no posting, back-dating or\
     \ reversal into it."
   name: Period lock
+- description: "Marunthagam staff only (ADR-0020): feature flags, release channels\
+    \ and the staged desktop rollout."
+  name: Platform releases
 - description: "PAN, TDS, related party and MSME details."
   name: Party tax details
 - description: "What is owed by one customer: posted sales invoices and credit notes."
@@ -560,9 +556,6 @@ tags:
 - description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
     \ MRP check."
   name: Ceiling prices
-- description: "The business's license: activate the key Marunthagam sold you, and see the\
-    \ plan it gives."
-  name: License
 - description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
     \ the history and draft returns against a posted invoice exist. A draft is a record\
     \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
@@ -653,6 +646,9 @@ tags:
 - description: "Exports as jobs: reports and masters in CSV, Excel or PDF, watermarked,\
     \ restricted data by approval, and reports emailed on a schedule."
   name: Export centre
+- description: "Marunthagam staff only: recovery targets, backups and their copies,\
+    \ restore drills and performance budgets."
+  name: Reliability
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
@@ -677,9 +673,16 @@ tags:
 - description: Brand names with the company that makes and the company that sells
     them.
   name: Brands
+- description: "Marunthagam staff only (ADR-0020): license keys sold."
+  name: Platform licenses
 - description: "Whether the business emails, the sender name and reply-to address,\
     \ and which kinds of email (invoices, reports, alerts) are allowed."
   name: Email notifications
+- description: "Prepare the data of an e-way bill for a posted invoice above the limit,\
+    \ export the portal's bulk-upload file and record the number the portal gave.\
+    \ Marunthagam never generates or cancels a bill on the portal. Every change sends\
+    \ If-Match (the version)."
+  name: E-way bills
 paths:
   /api/v1/accountant-access:
     get:
@@ -3084,8 +3087,8 @@ paths:
   /api/v1/admin/roles/{code}/permissions:
     put:
       description: "If-Match: permissionsVersion (0 while a default role still has\
-        \ Marunthagam's list). For a default role this makes your own copy of its list; reset\
-        \ brings Marunthagam's back."
+        \ Marunthagam's list). For a default role this makes your own copy of its\
+        \ list; reset brings Marunthagam's back."
       operationId: setRolePermissions
       parameters:
       - in: path
@@ -15575,8 +15578,8 @@ paths:
       - Document masters
   /api/v1/drug-schedules:
     get:
-      description: "Null values mean not confirmed yet; Marunthagam ships no statutory values.\
-        \ itemCount = medicines classified under the schedule; unclassifiedItemCount\
+      description: "Null values mean not confirmed yet; Marunthagam ships no statutory\
+        \ values. itemCount = medicines classified under the schedule; unclassifiedItemCount\
         \ = medicines with no schedule yet. Not paged: there are a handful of schedules."
       operationId: listDrugSchedules
       responses:
@@ -23201,8 +23204,8 @@ paths:
       - Distributor marketplace
   /api/v1/marketplace/items:
     get:
-      description: "Distributors linked on Marunthagam live, the others from their price\
-        \ list or rate contract. Cheapest first."
+      description: "Distributors linked on Marunthagam live, the others from their\
+        \ price list or rate contract. Cheapest first."
       operationId: searchMarketplace
       parameters:
       - in: query
@@ -24661,8 +24664,8 @@ paths:
       - Set-up help
   /api/v1/onboarding/help/call-requests:
     post:
-      description: One open request per business. Marunthagam staff handling requests is
-        not built yet. Send an optional Idempotency-Key (UUID); a repeat is refused
+      description: One open request per business. Marunthagam staff handling requests
+        is not built yet. Send an optional Idempotency-Key (UUID); a repeat is refused
         with 409 while the first is open.
       operationId: requestSetUpCall
       parameters:
@@ -31104,7 +31107,8 @@ paths:
       - Platform security
   /api/v1/platform/status/notices:
     get:
-      description: "Marunthagam staff, platform.security.view. At most 200, newest first."
+      description: "Marunthagam staff, platform.security.view. At most 200, newest\
+        \ first."
       operationId: listStatusNotices
       responses:
         "200":
@@ -40068,9 +40072,10 @@ paths:
       description: "Orders of every branch of the tenant, newest first. Filters (all\
         \ optional): status (DRAFT, CONFIRMED, CANCELLED), customerId, branchId, q\
         \ (order number or customer name, 2+ characters), from / to (order date, inclusive),\
-        \ source (PHONE, WHATSAPP, VISIT, OTHER, Marunthagam), incoming=true (only the sources\
-        \ configured as incoming, meno.sales.order.incoming-sources, default PHONE,\
-        \ WHATSAPP, Marunthagam and PORTAL: the Retailer orders inbox). Needs sales.order.view."
+        \ source (PHONE, WHATSAPP, VISIT, OTHER, Marunthagam), incoming=true (only\
+        \ the sources configured as incoming, meno.sales.order.incoming-sources, default\
+        \ PHONE, WHATSAPP, Marunthagam and PORTAL: the Retailer orders inbox). Needs\
+        \ sales.order.view."
       operationId: list_4
       parameters:
       - in: query
@@ -53449,8 +53454,8 @@ paths:
         \ the e-invoice schema needs (your GSTIN and address, the customer's address,\
         \ an HSN on every medicine). Sends the invoice to the provider and stores\
         \ the IRN, acknowledgement and signed QR on the invoice. Only the built-in\
-        \ TEST provider exists: its IRNs are not registered anywhere. Marunthagam prepares\
-        \ e-invoices; it does not claim to file anything."
+        \ TEST provider exists: its IRNs are not registered anywhere. Marunthagam\
+        \ prepares e-invoices; it does not claim to file anything."
       operationId: makeWholesaleEInvoice
       parameters:
       - in: path

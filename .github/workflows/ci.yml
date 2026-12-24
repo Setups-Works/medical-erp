@@ -2,6 +2,7 @@
 # branch protection: "Backend verify" and "API image + scan".
 # "Frontend checks" (typecheck, test, check:design, check:hardcode) runs whenever apps/web has a package.json (it does
 # since PR #57). "Guards" runs check:hardcode and the commit-message rule on every PR, whatever tool wrote the code.
+# "Backend verify (shard n of 6)" splits the backend test classes across runners.
 # "E2E (shard n of 12)" runs the Playwright suite, split across runners.
 # "Calculation parity" (Hub #377) runs every contracts/test-vectors case in Java and TypeScript and fails if either misses one.
 # CodeQL is its own workflow (codeql.yml).
@@ -69,9 +70,13 @@ jobs:
         run: infrastructure/nginx/test-config.sh
 
   backend:
-    name: Backend verify
+    name: Backend verify (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # the full suite passed 20 minutes on 2026-12-23 (run 51242661836)
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # every shard reports its own failures
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
         working-directory: backend/marunthagam-api
@@ -84,7 +89,13 @@ jobs:
           cache: maven
       # Unit + Modulith boundaries + PostgreSQL 17 integration tests (Docker is available on the runner).
       # Two test JVMs, each with its own database containers: every test still runs, in less time.
-      - run: ./mvnw -B -ntp verify -DforkCount=2 -DreuseForks=true
+      # The test classes are dealt round-robin across the shards, so each one runs in exactly one of them.
+      - name: Pick this shard's test classes
+        run: |
+          find src/test/java \( -name '*Test.java' -o -name '*Tests.java' -o -name 'Test*.java' \) | sed 's#^src/test/java/##' \
+            | LC_ALL=C sort | awk -v n=${{ strategy.job-total }} -v s=${{ matrix.shard }} '(NR - 1) % n == s - 1' > "$RUNNER_TEMP/shard-tests.txt"
+          wc -l < "$RUNNER_TEMP/shard-tests.txt"
+      - run: ./mvnw -B -ntp verify -DforkCount=2 -DreuseForks=true -Dsurefire.includesFile="$RUNNER_TEMP/shard-tests.txt"
       # OpenApiExportTest rewrote the spec; a diff means the PR changed the API without committing it (rule 9).
       - name: OpenAPI spec is committed
         working-directory: .
@@ -97,7 +108,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: surefire-reports
+          name: surefire-reports-${{ matrix.shard }}
           path: backend/marunthagam-api/target/surefire-reports/
           retention-days: 7
 

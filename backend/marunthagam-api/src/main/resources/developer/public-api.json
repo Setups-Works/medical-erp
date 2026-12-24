@@ -790,7 +790,7 @@
             "description" : "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY"
           }
         },
-        "summary" : "Ask for a bulk change; someone approves it in Marunthagam",
+        "summary" : "Ask for a bulk change; someone approves it in MENO",
         "security" : [ {
           "oauth2" : [ "items.write" ]
         } ],
