@@ -21,7 +21,8 @@ test.describe("sales invoices", () => {
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
     await expect(page.getByTestId("si-note")).toContainText("Open an invoice by its number");
-    await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new/");
+    await page.getByTestId("si-new").click();
+    await expect(page).toHaveURL(/\/sales\/invoices\/new\/$/);
   });
 
   test("invoices show words for status, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {
