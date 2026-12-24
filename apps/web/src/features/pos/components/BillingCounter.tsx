@@ -20,7 +20,7 @@ import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { NEW_SALES_RETURN_HREF, SALES_RETURN_MANAGE_PERMISSION } from "@/features/returns/salesReturnUtils";
 import { applyConversions, billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type BillService, type CartLine } from "../cart";
-import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePosSafety, usePostBill } from "../queries";
+import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePosSafety, usePostBill, useShareBill } from "../queries";
 import { keepBillForLater, keepOfflineBill } from "../offlineQueue";
 import { offlineQuote, offlineWarnings, searchOffline } from "../offline/engine";
 import type { OfflineCounter } from "../offline/useOfflineCounter";
@@ -105,6 +105,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const key = useIdempotencyKey();
   const holdKey = useIdempotencyKey();
   const post = usePostBill();
+  const share = useShareBill();
   const queryClient = useQueryClient();
   const hold = useHoldBill();
 
@@ -225,6 +226,9 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
       const bill = await post.mutateAsync({ body: request, key: billKey });
       setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length + services.length });
       afterBill(hasCashDrawer, payments, bill.changeDue);
+      // Not awaited: the counter moves on, and a failed message never undoes the bill.
+      if (customer.id && bill.id && permissions.has(PRINT_PERMISSION)) share.mutate(bill.id);
+      else share.reset();
       if (benefit?.points && customer.id && total) void redeemPoints(benefit.points, customer.id, total);
       clear();
       setLayer(null);
@@ -727,7 +731,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
       {info && <ItemInfoDialog item={info} onClose={() => setInfo(null)} onClosed={focusSearch} />}
       {unknownCode && <UnknownBarcodeDialog code={unknownCode} canAdd={permissions.has("catalog.item.manage")} onClose={() => setUnknownCode("")} onClosed={focusSearch} />}
       {slip && <ProvisionalSlipDialog slip={slip} onClose={() => setSlip(null)} onClosed={focusSearch} />}
-      {saved && <BillSavedDialog saved={saved} canPrint={permissions.has(PRINT_PERMISSION)} onClose={() => setSaved(null)} onClosed={focusSearch} />}
+      {saved && <BillSavedDialog whatsapp={share.isPending ? "Sending the bill on WhatsApp…" : share.isError ? problemMessage(share.error, "Couldn't send the bill on WhatsApp.") : share.data ? (share.data.sent ? "Bill sent on WhatsApp." : `Not sent on WhatsApp: ${share.data.reason}`) : undefined} saved={saved} canPrint={permissions.has(PRINT_PERMISSION)} onClose={() => setSaved(null)} onClosed={focusSearch} />}
     </div>
   );
 }

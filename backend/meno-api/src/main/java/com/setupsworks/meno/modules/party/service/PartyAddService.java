@@ -143,7 +143,10 @@ public class PartyAddService {
         List<PartyInput.Address> addresses = in.addresses();
         List<PartyInput.Licence> licences = in.licences() == null ? List.of() : in.licences();
         String primaryMobile = checkContacts(contacts);
-        PartyInput.Address billing = checkAddresses(addresses, gstin);
+        // POS-31: a person with no GSTIN may be saved without any address. A started address is still checked in full.
+        boolean noAddress = addresses.isEmpty() && "CUSTOMER".equals(partyType) && gstin == null;
+        PartyInput.Address billing = noAddress ? null : checkAddresses(addresses, gstin);
+        String stateCode = billing == null ? null : billing.stateCode();
         checkLicences(licences);
 
         boolean supplier = "SUPPLIER".equals(partyType);
@@ -170,7 +173,7 @@ public class PartyAddService {
         UUID id;
         try {
             id = master.insertParty(tenantId, new PartyMasterStore.NewParty(partyType, in.kind(), code, name,
-                    blank(in.printName()), registration.code(), gstin, billing.stateCode(), primaryMobile,
+                    blank(in.printName()), registration.code(), gstin, stateCode, primaryMobile,
                     in.rateMode(), in.creditDays(), creditLimit), userId, now);
             if (portal != null && List.of("ACTIVE", "SUSPENDED").contains(portal.status())) {
                 master.saveGstFacts(tenantId, id, new PartyMasterStore.GstFacts(portal.status(), portal.legalName(),
@@ -207,7 +210,7 @@ public class PartyAddService {
         if (portal != null && !"UNKNOWN".equals(portal.status())) {
             after.put("gstStatus", portal.status());
         }
-        after.put("stateCode", billing.stateCode());
+        after.put("stateCode", stateCode);
         after.put("rateMode", in.rateMode());
         after.put("creditDays", in.creditDays());
         after.put("creditLimit", creditLimit == null ? null : creditLimit.toPlainString());
