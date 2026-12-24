@@ -464,6 +464,7 @@ const printerHandlers = [
 // "error" (every read fails with a 500) / "noaccess" (the person has no practice permission). The invited staff member is a billing operator: view only.
 // There is no second company here: the "practice company" shows the same mock data, only `inside` and the screens' practice bar differ.
 let insidePractice = false;
+let mockPayUrl: string | undefined;
 const canPractice = (u: MockUser, p: "view" | "manage") => permissionsOf(u).includes(`tenancy.practice.${p}`);
 const practiceVisible = (u: MockUser) => canPractice(u, "view") || canPractice(u, "manage");
 function practiceView(t: MockTenant) {
@@ -17436,10 +17437,18 @@ export const builtHandlers = [
           due: "680.00",
           status: "DUE",
           payments: [{ id: "pay-1", invoiceId: "inv-1", paidOn: "2026-12-05", amount: "500.00", reference: "UPI-1" }],
+          payUrl: mockPayUrl,
         },
       ],
+      onlinePayment: true,
+      testMode: true,
     }),
   ),
+  http.post(`${API}/subscription/invoices/:id/payment-link`, () => {
+    mockPayUrl = "https://rzp.io/rzp/mock";
+    return HttpResponse.json({ url: mockPayUrl });
+  }),
+  http.post(`${API}/subscription/invoices/:id/payment-check`, () => new HttpResponse(null, { status: 204 })),
   http.get(`${API}/compliance/retention`, () =>
     HttpResponse.json({
       policies: [{ code: "GST_RECORDS", label: "GST records", legalBasis: "CGST Act s.36", minimumYears: 6, keepYears: 6, legalHold: false }],

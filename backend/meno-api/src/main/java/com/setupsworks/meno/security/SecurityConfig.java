@@ -74,6 +74,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.POST, "/api/v1/invitations/*/accept").permitAll()
                         // Invoice QR (POS-25): whoever scans the printed code has no account; the token is the key.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
+                        // MENO's payment gateway (ADM-10): the signature over the body is checked in the service.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/billing-gateway/webhook").permitAll()
                         // Meta's delivery reports: verified by verify token and request signature in the service.
                         .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
                         .requestMatchers("/api/v1/public/whatsapp-gateway/*").permitAll()

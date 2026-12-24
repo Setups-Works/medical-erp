@@ -463,6 +463,10 @@ V202612211100 points the `BRANCH_COMPARISON` report row at `/reports/branches`.
 ### License console (LIC-02, LIC-08, V202612240900)
 - `license` gains `idempotency_key` (unique) and checks on buyer GSTIN, email and phone. `license_event` (insert-only; type, summary, reason, staff, time; platform only). Permissions `platform.license.view|manage`; privileged actions `LICENSE_CHANGE`, `LICENSE_REVOKE`, `LICENSE_TRANSFER`.
 
+### Online payment of MENO invoices (ADM-10, V202612305100)
+- `platform_payment_link` (invoice, tenant, provider link id, url, amount, status CREATED / PAID / CANCELLED / EXPIRED; one CREATED row per invoice). Written by the system scope; a business reads its own (RLS `tenant_read`).
+- `platform_invoice_payment.source` MANUAL / GATEWAY; `created_by` is empty only for GATEWAY.
+
 ### License invoices (LIC-11, V202612241000)
 - `platform_billing_profile` (effective-dated MENO details, SAC, rate, prefixes), `platform_invoice_series` (fy, kind), `platform_invoice` (insert-only invoice / credit note with supplier and buyer snapshot; tenant may read its own). Permission `platform.billing.manage`.
 
