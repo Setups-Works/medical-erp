@@ -1,6 +1,8 @@
 # Landing page (public marketing site) — plan
 
-> Status: **proposal**, not started. Owner: Nitheesh. Listed in `docs/planning/PRODUCTION_READINESS.md` (P7 launch checklist: "marketing site"), pulled forward so pilot pharmacies have somewhere to land.
+> **Built as a multi-page site: see [MARKETING_SITE.md](MARKETING_SITE.md).** This is the first plan, kept for its reasons; the copy rules in §4 still apply. Where the two differ, MARKETING_SITE.md is right.
+>
+> Original status: proposal. Owner: Nitheesh. Listed in `docs/planning/PRODUCTION_READINESS.md` (P7 launch checklist: "marketing site"), pulled forward so pilot pharmacies have somewhere to land.
 
 ## 1. Goal
 

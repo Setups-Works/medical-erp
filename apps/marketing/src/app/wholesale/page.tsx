@@ -1,121 +1,44 @@
-import type { Metadata } from "next";
-import { CountUp } from "@/components/CountUp";
-import { CtaBand } from "@/components/CtaBand";
-import { Eyebrow } from "@/components/Eyebrow";
-import { PageHero } from "@/components/PageHero";
-import { Timeline } from "@/components/Timeline";
+import { CtaBand } from "@/components/layout/CtaBand";
+import { PageHero } from "@/components/layout/PageHero";
+import { Section } from "@/components/layout/Section";
+import { SlidePanels, type SlidePanel } from "@/components/layout/SlidePanels";
+import { ButtonLink } from "@/components/ui/Button";
+import { cta } from "@/content/site";
+import { moduleBySlug } from "@/content/modules";
+import { SchemeDemo } from "@/features/demos/SchemeDemo";
+import { FeatureList } from "@/features/FeatureList";
+import { ArtStage } from "@/features/home/ArtStage";
+import { ConnectDemo } from "@/features/network/ConnectDemo";
+import { SamplePanel } from "@/features/SamplePanel";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Wholesale edition",
-  description: "Orders, price lists, schemes, credit control, e-invoice and e-way bill for pharmaceutical distributors.",
-};
+export const metadata = pageMeta("Distributors", "Software for medicine distributors: take the order, check the dues, send the van, collect the money.", "/wholesale/");
 
-const flow = [
-  { t: "Order comes in", d: "By phone or WhatsApp. Pick the retailer and their price list loads with it." },
-  { t: "Schemes apply themselves", d: "10 + 1, percentage or value schemes are worked out line by line, free quantity included." },
-  { t: "Credit is checked", d: "Over the limit or overdue? The order is held for approval instead of quietly going out." },
-  { t: "Invoice, e-invoice, e-way bill", d: "Batches are picked by expiry, the IRN and QR are generated where required, and the e-way bill follows." },
-  { t: "Collections close the loop", d: "Payments are matched to bills, ageing updates, and the retailer's statement is a click away." },
+const flow: SlidePanel[] = [
+  { name: "Order", icon: "bell", title: "It arrives however they like", text: "By phone, by salesman, from a linked shop or through the web portal. All in one list.",
+    art: <SamplePanel className="bg-paper" sample={{ head: "New orders", side: "This morning", rows: [{ a: "Annai Medicals", note: "Linked shop", b: "₹4,320.00" }, { a: "Sri Medicals", note: "Salesman, Route 4", b: "₹11,860.00" }, { a: "City Clinic", note: "Web portal", b: "₹7,140.00" }], total: { a: "To confirm", b: "3" } }} /> },
+  { name: "Check", icon: "shield", title: "Three questions before yes", text: "Do they owe too much, is their licence valid, does the scheme apply? Answered before you confirm.",
+    art: <SamplePanel className="bg-paper" sample={{ head: "Annai Medicals", side: "Checked", rows: [{ a: "Credit used", note: "Limit ₹60,000", b: "₹42,300" }, { a: "Drug licence", note: "Valid to 03/2028", b: "OK" }, { a: "Scheme 10 + 1", b: "Applied" }], total: { a: "Order", b: "Approved" } }} /> },
+  { name: "Pick", icon: "box", title: "Rack by rack, oldest first", text: "The pick list follows your shelves and takes the earliest expiry.",
+    art: <SamplePanel className="bg-paper" sample={{ head: "Pick list 84", side: "12 lines", rows: [{ a: "A-03, Telmisartan 40", note: "Batch TM311, exp 06/27", b: "66" }, { a: "A-07, Cefixime 200", note: "Batch CF2304, exp 09/27", b: "20" }, { a: "C-01, ORS sachet", note: "Batch OR077, exp 11/27", b: "100" }], total: { a: "Picked", b: "9 of 12" } }} /> },
+  { name: "Dispatch", icon: "move", title: "Scanned into the box, then the van", text: "Each batch is scanned against the invoice, so the wrong strip doesn’t travel.",
+    art: <SamplePanel className="bg-paper" sample={{ head: "Route 4, morning", side: "11 stops", rows: [{ a: "Annai Medicals", note: "2 boxes", b: "Loaded" }, { a: "Sri Medicals", note: "5 boxes", b: "Loaded" }, { a: "City Clinic", note: "1 wrong strip", b: "Stopped" }], total: { a: "Van leaves", b: "10:30" } }} /> },
+  { name: "Collect", icon: "check", title: "Bills go out, money comes back", text: "Hand a collector the bills for the route. Match the cash and cheques when they return.",
+    art: <SamplePanel className="bg-paper" sample={{ head: "Route 4, evening", side: "Collected", rows: [{ a: "Cash", b: "₹18,400.00" }, { a: "Cheques", note: "2, due 02/01", b: "₹22,750.00" }, { a: "Not paid", note: "1 shop, call tomorrow", b: "₹6,200.00" }], total: { a: "Matched", b: "₹41,150.00" } }} /> },
 ];
 
 export default function WholesalePage() {
+  const m = moduleBySlug("wholesale")!;
   return (
     <>
-      <PageHero
-        eyebrow="Wholesale edition · distributors"
-        title={[{ text: "Sell to retailers on credit " }, { text: "without losing sleep", sun: true }]}
-        lead="Orders, price lists, schemes and credit limits checked on every invoice, with e-invoice and e-way bill built in."
-        secondary={{ label: "See the order flow", href: "#flow" }}
-      />
-
-      <section className="sec center" style={{ borderTop: "none", paddingTop: 0 }}>
-        <div className="wrap">
-          <div className="ws-grid reveal">
-            <div className="card">
-              <div className="micro">Order · Kaveri Medicals</div>
-              <div className="bill-line">
-                <span>
-                  <b style={{ fontWeight: 600 }}>Cefixime 200 mg</b> <span style={{ color: "var(--subtle)" }}>· 10 tabs</span>
-                </span>
-                <span className="num" style={{ color: "var(--muted)" }}>
-                  × 50
-                </span>
-                <span className="chip chip--ok">+5 free</span>
-              </div>
-              <div className="bill-line">
-                <span>
-                  <b style={{ fontWeight: 600 }}>Pantoprazole 40 mg</b> <span style={{ color: "var(--subtle)" }}>· 15 tabs</span>
-                </span>
-                <span className="num" style={{ color: "var(--muted)" }}>
-                  × 30
-                </span>
-                <span className="chip chip--ok">+3 free</span>
-              </div>
-              <div className="bill-line">
-                <span>
-                  <b style={{ fontWeight: 600 }}>ORS sachet</b> <span style={{ color: "var(--subtle)" }}>· 21 g</span>
-                </span>
-                <span className="num" style={{ color: "var(--muted)" }}>
-                  × 200
-                </span>
-                <span className="chip chip--line">Price list B</span>
-              </div>
-              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 14 }}>Scheme 10 + 1 applied automatically.</div>
-            </div>
-
-            <div className="card">
-              <div className="micro">Credit · Kaveri Medicals</div>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 14 }}>
-                <span style={{ fontSize: 40, fontWeight: 300, letterSpacing: "-0.04em", lineHeight: 1 }}>
-                  <CountUp to={42300} prefix="₹" />
-                </span>
-                <span style={{ color: "var(--muted)", fontSize: 14 }}>of ₹60,000 limit</span>
-              </div>
-              <div className="credit">
-                <span style={{ ["--w" as string]: "70.5%" }} />
-              </div>
-              <div className="bill-line" style={{ marginTop: 14 }}>
-                <span>Overdue over 30 days</span>
-                <span />
-                <span className="num">₹0</span>
-              </div>
-              <div className="bill-line">
-                <span>This order</span>
-                <span />
-                <span className="num">₹14,860</span>
-              </div>
-              <div style={{ marginTop: 14 }}>
-                <span className="chip chip--ok">✓ Within limit · ₹2,840 left after this order</span>
-              </div>
-            </div>
-
-            <div className="card">
-              <div className="micro">Invoice W-2291 · statutory</div>
-              {["Batches picked by expiry", "Invoice posted", "e-Invoice IRN + QR", "e-Way bill"].map((s, i) => (
-                <div className="estep" key={s}>
-                  <span className="estep__dot" style={{ ["--i" as string]: i }}>
-                    ✓
-                  </span>
-                  {s}
-                </div>
-              ))}
-              <div style={{ fontSize: 13, color: "var(--muted)", marginTop: 12 }}>
-                Generated through a GST provider where your turnover requires it.
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="sec center" id="flow">
-        <div className="wrap">
-          <Eyebrow>From order to collection</Eyebrow>
-          <h2 className="h2">One flow, every check built in</h2>
-          <Timeline steps={flow} />
-        </div>
-      </section>
-
-      <CtaBand title="Bring your order desk and accounts onto one system" secondary={{ label: "All features", href: "/features/#wholesale" }} />
+      <PageHero title="For distributors who sell on trust" lead="Take the order, apply the scheme, check the credit and the licence, send the van. Every step leaves a record." art={<ArtStage slug="wholesale" />}>
+        <ButtonLink href={cta.href}>{cta.label}</ButtonLink><ButtonLink href="/features/wholesale/" variant="outline" className="bg-paper">Wholesale features</ButtonLink>
+      </PageHero>
+      <Section title="From the phone call to the cheque" text="Follow one morning’s orders to the evening’s money." className="pt-0 md:pt-0"><SlidePanels panels={flow} label="From order to collection" /></Section>
+      <Section tone="wash" title="Your retailers order on your screen" text="Give a shop a code. From then on it sees your price and stock, and its orders arrive as drafts for you to confirm." action={<ButtonLink href="/network/">The distributor network</ButtonLink>}><ConnectDemo /></Section>
+      <Section title="An order that checks itself" text={m.demoNote}><SchemeDemo /></Section>
+      <Section tone="soft" title="Everything in the wholesale edition"><FeatureList features={m.features} /></Section>
+      <CtaBand second={{ label: "All features", href: "/features/" }} />
     </>
   );
 }

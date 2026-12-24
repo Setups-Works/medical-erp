@@ -1,15 +1,13 @@
 import type { MetadataRoute } from "next";
-import { siteUrl } from "@/content/site";
+import { ease, extras } from "@/content/ease";
+import { policies } from "@/content/legal";
+import { modules } from "@/content/modules";
+import { site } from "@/content/site";
 
-// Static export: generated once at build time.
 export const dynamic = "force-static";
 
-const routes = ["", "features", "solutions", "gst", "integrations", "demo", "compare", "roadmap", "glossary", "retail", "wholesale", "offline", "security", "pricing", "pilot", "about", "contact", "faq", "privacy", "terms"];
+const pages = ["/", "/features/", "/retail/", "/wholesale/", "/network/", "/different/", "/offline/", ...[...ease, ...extras].map((e) => e.href), "/demo/", "/security/", "/roles/", "/pricing/", "/about/", "/early-access/", "/contact/", "/faq/", "/glossary/", "/legal/", ...policies.map((p) => p.href)];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return routes.map((r) => ({
-    url: `${siteUrl}/${r ? `${r}/` : ""}`,
-    changeFrequency: "monthly",
-    priority: r === "" ? 1 : r === "privacy" || r === "terms" ? 0.3 : 0.7,
-  }));
+  return [...pages, ...modules.map((m) => `/features/${m.slug}/`)].map((path) => ({ url: new URL(path, site.url).href }));
 }

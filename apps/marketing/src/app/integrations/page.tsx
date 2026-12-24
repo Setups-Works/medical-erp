@@ -1,58 +1,28 @@
-import type { Metadata } from "next";
-import { Connections } from "@/components/Connections";
-import { CtaBand } from "@/components/CtaBand";
-import { Eyebrow } from "@/components/Eyebrow";
-import { PageHero } from "@/components/PageHero";
+import Link from "next/link";
+import { CtaBand } from "@/components/layout/CtaBand";
+import { PageHero } from "@/components/layout/PageHero";
+import { Section } from "@/components/layout/Section";
+import { Stagger } from "@/components/motion/Stagger";
+import { Icon } from "@/components/ui/Icon";
+import { Note } from "@/components/ui/Note";
+import { extras } from "@/content/ease";
+import { IntegrationBoard } from "@/features/IntegrationBoard";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Integrations",
-  description: "Barcode scanners, printers, UPI, WhatsApp, Excel and CSV imports, GST exports, e-invoice and Tally: what Marunthagam connects to and when.",
-};
-
-const rows = [
-  { n: "Barcode scanner", p: "P4", d: "Scan-first billing and item lookup." },
-  { n: "Thermal and A4/A5 printing", p: "P4", d: "2\"/3\" thermal and A4/A5 invoices with templates." },
-  { n: "WhatsApp and SMS bill share", p: "P4", d: "Send a bill link to the customer." },
-  { n: "Distributor CSV and Excel import", p: "P3", d: "Import purchase files with item mapping that remembers your codes." },
-  { n: "Import from your current software", p: "P3", d: "Items, opening stock, parties and outstanding." },
-  { n: "UPI QR on screen and bill", p: "P5", d: "A QR with the amount." },
-  { n: "e-Invoice and e-way bill", p: "P5", d: "For wholesale bills, through a GST provider." },
-  { n: "Tally export", p: "P5", d: "Vouchers and masters for your accountant." },
-  { n: "GSTR-1 and GSTR-3B export", p: "P6", d: "Prepared and validated data. You or your CA file it." },
-];
+export const metadata = pageMeta("Integrations", "Printers, scanners, UPI, WhatsApp, SMS, Tally, Zoho Books, GST files, and an API for your own programs.", "/integrations/");
 
 export default function IntegrationsPage() {
   return (
     <>
-      <PageHero
-        eyebrow="Integrations"
-        title={[{ text: "Plugs into the counter " }, { text: "and the books", sun: true }]}
-        lead="Hardware, files and GST: the things a pharmacy already uses. Each connection arrives in the phase shown below."
-        secondary={{ label: "See the roadmap", href: "/roadmap/" }}
-      />
-      <Connections />
-      <section className="sec sec--tint center">
-        <div className="wrap">
-          <Eyebrow>When each arrives</Eyebrow>
-          <h2 className="h2">What connects, and in which phase</h2>
-          <div className="card x-cmpwrap" style={{ marginTop: 40, textAlign: "left" }}>
-            <table className="x-cmp" style={{ minWidth: 560 }}>
-              <thead><tr><th scope="col">Connection</th><th scope="col">Planned phase</th><th scope="col">What it does</th></tr></thead>
-              <tbody>
-                {rows.map((r) => (
-                  <tr key={r.n}>
-                    <th scope="row">{r.n}</th>
-                    <td><span className="chip chip--dark">{r.p}</span></td>
-                    <td style={{ textAlign: "left" }}>{r.d}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="x-note">Some connections use third-party providers (a GST provider, a WhatsApp Business provider) that may have their own costs. We will be upfront about them.</p>
-        </div>
-      </section>
-      <CtaBand />
+      <PageHero title="Works with what’s already on the counter" lead="Keep your printer, scanner, WhatsApp number and accountant. Built means it exists in the product now being tested. Planned means it doesn’t yet." stage={<><IntegrationBoard /><Note of="partners" /></>} />
+      <Section tone="wash" title="Not on the list?">
+        <Stagger className="grid gap-4 md:grid-cols-2">
+          {[{ ...extras[2]!, d: "Keys, webhooks and a practice copy, for your developer or ours to connect almost anything." }, { ...extras[1]!, d: "Moving over for good? Bring your lists, stock and balances with you." }].map((e) => (
+            <Link key={e.href} href={e.href} className="group flex min-h-[250px] flex-col justify-between gap-8 rounded-panel bg-paper p-7 sm:p-10"><span className="flex items-start justify-between"><span className="grid size-16 place-items-center rounded-[20px] bg-green text-paper"><Icon name={e.icon} className="size-8" /></span><Icon name="arrow" className="size-8 text-green transition-transform duration-500 ease-out-expo group-hover:translate-x-1.5" /></span><span><span className="block text-[clamp(1.6rem,2.7vw,2.3rem)] leading-tight font-semibold tracking-[-0.036em]">{e.label}</span><span className="mt-2 block max-w-[44ch] text-ink-2">{e.d}</span></span></Link>
+          ))}
+        </Stagger>
+      </Section>
+      <CtaBand title="Use something else?" text="Tell us what your shop depends on and we’ll give you a straight answer." second={{ label: "Contact us", href: "/contact/" }} />
     </>
   );
 }
