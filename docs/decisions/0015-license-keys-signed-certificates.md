@@ -5,7 +5,7 @@
 - Deciders: Nitheesh
 
 ## Context
-MENO is sold to pharmacy businesses. The MENO team (super admin) must create a license for each buyer with a plan, edition, limits and an expiry, and the buyer must switch MENO on by entering a key. Licensing must also work for the **offline desktop** (ADR-0004), must never put sales or stock data at risk (AGENTS.md §1), and plans must be data, not code (ADR-0014). Details: `docs/architecture/LICENSING.md`.
+Marunthagam is sold to pharmacy businesses. The Marunthagam team (super admin) must create a license for each buyer with a plan, edition, limits and an expiry, and the buyer must switch Marunthagam on by entering a key. Licensing must also work for the **offline desktop** (ADR-0004), must never put sales or stock data at risk (AGENTS.md §1), and plans must be data, not code (ADR-0014). Details: `docs/architecture/LICENSING.md`.
 
 ## Options considered
 1. **Self-contained signed key** (the key itself is a signed blob holding plan and dates). Works offline with no server, but keys are long and hard to type, can't be revoked or extended, and limits can't change without a new key.

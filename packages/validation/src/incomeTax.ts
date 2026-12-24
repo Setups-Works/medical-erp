@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { moneyInput } from "./fields";
 
-// ---------------------------------------------------------------- income-tax overview (ACX-10): mirrors IncomeTaxController in meno-api
+// ---------------------------------------------------------------- income-tax overview (ACX-10): mirrors IncomeTaxController in marunthagam-api
 
 export const TAX_SCHEMES = ["REGULAR", "PRESUMPTIVE"] as const;
 export const CHALLAN_MAX = 40;

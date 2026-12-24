@@ -1,5 +1,5 @@
 /**
- * TEMPORARY corrections for gaps in the springdoc output of meno-api (contracts/openapi/meno-api.yaml), so the
+ * TEMPORARY corrections for gaps in the springdoc output of marunthagam-api (contracts/openapi/marunthagam-api.yaml), so the
  * typed client matches what the controllers really return. Each line names the backend fix; once it is made and
  * the spec regenerated, delete the line here.
  *
@@ -13,7 +13,7 @@
  * 4. Branch.Details and Company.Details share the name "Details", so BranchView.details / Branches.suggestion are
  *    typed as the company record → annotate Branch.Details with @Schema(name = "BranchDetails").
  */
-import type { components } from "./generated/meno-api";
+import type { components } from "./generated/marunthagam-api";
 
 type S = components["schemas"];
 

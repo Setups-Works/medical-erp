@@ -1,4 +1,4 @@
-import type { IconName } from "@meno/ui";
+import type { IconName } from "@marunthagam/ui";
 import { NAV_ITEMS } from "./nav.generated";
 
 /**
@@ -10,7 +10,7 @@ import { NAV_ITEMS } from "./nav.generated";
 /** B = both editions, R = retail only, W = wholesale only (NAVIGATION.md "Edition"). */
 export type NavEdition = "B" | "R" | "W";
 
-/** What the business sells as (GET /api/v1/me/edition). `null` while it is loading, and for MENO staff: both editions show. */
+/** What the business sells as (GET /api/v1/me/edition). `null` while it is loading, and for Marunthagam staff: both editions show. */
 export type CompanyEdition = "RETAIL" | "WHOLESALE" | "BOTH" | null;
 
 export type NavItemSpec = {
@@ -42,7 +42,7 @@ const GROUP_ICONS: Readonly<Record<string, IconName>> = {
   Reports: "bar-chart",
   "GST & Compliance": "shield",
   Administration: "settings",
-  // Platform sidebar (MENO staff)
+  // Platform sidebar (Marunthagam staff)
   Overview: "layout-dashboard",
   Customers: "building",
   Operations: "database",

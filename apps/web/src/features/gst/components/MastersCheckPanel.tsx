@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { MastersCheck, PartyIssue } from "@meno/api-client";
-import { Badge, Callout, Card, DataTable, formatCount, formatDate, type TableColumn } from "@meno/ui";
+import type { MastersCheck, PartyIssue } from "@marunthagam/api-client";
+import { Badge, Callout, Card, DataTable, formatCount, formatDate, type TableColumn } from "@marunthagam/ui";
 import { editItemHref } from "@/features/catalog/utils";
 import { partyTypeLabel } from "../validationUtils";
 

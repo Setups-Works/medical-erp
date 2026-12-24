@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { SALES_ORDER_QTY_PATTERN } from "./salesOrder";
 
-// ---------------------------------------------------------------- delivery challan (DOC-01, WHS-05, WHS-20): mirrors DeliveryChallanRules in meno-api
+// ---------------------------------------------------------------- delivery challan (DOC-01, WHS-05, WHS-20): mirrors DeliveryChallanRules in marunthagam-api
 
 export const CHALLAN_PARCELS_MAX = 999;
 export const CHALLAN_DEFAULT_NOTES_MAX = 500;

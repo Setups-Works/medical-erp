@@ -2,8 +2,8 @@
 
 import { forwardRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import type { PosItem } from "@meno/api-client";
-import { Button, Callout, Field, Input, formatDate, formatMoney } from "@meno/ui";
+import type { PosItem } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, formatDate, formatMoney } from "@marunthagam/ui";
 import { parseScan } from "@/features/counts/scan";
 import { totalStock, type PosBatchRef } from "@/features/pos/cart";
 import { usePosItems } from "@/features/pos/queries";

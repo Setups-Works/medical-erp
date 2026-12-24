@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { HomeWidget } from "@meno/api-client";
-import { Button, Callout, Kbd, PageHeader, Segmented, formatDayLong, formatMoney } from "@meno/ui";
+import type { HomeWidget } from "@marunthagam/api-client";
+import { Button, Callout, Kbd, PageHeader, Segmented, formatDayLong, formatMoney } from "@marunthagam/ui";
 import { locate } from "@/config/nav";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { EXPIRY_PERMISSION, LOWSTOCK_VIEW } from "@/features/inventory/utils";

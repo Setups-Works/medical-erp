@@ -37,7 +37,7 @@ describe("license key: typing", () => {
     expect(groupLicenseKeyInput(display.toLowerCase().replaceAll("-", " ") + " extra characters")).toBe(display.slice(0, 5) + display.slice(5).replace(/-/g, "").slice(0, 20).replace(/(.{5})(?=.)/g, "$1-"));
   });
 
-  it("adds MENO when only the 20 characters are pasted, and reads look-alikes", () => {
+  it("adds Marunthagam when only the 20 characters are pasted, and reads look-alikes", () => {
     expect(groupLicenseKeyInput(display.slice(5))).toBe(display);
     expect(groupLicenseKeyInput("MENO-OILLO")).toBe("MENO-01110");
   });
@@ -48,7 +48,7 @@ describe("license key: typing", () => {
   });
 
   it("says what is wrong in plain words", () => {
-    expect(licenseKeyMessage("MENO-12345")).toMatch(/doesn't look like a MENO license key/);
+    expect(licenseKeyMessage("MENO-12345")).toMatch(/doesn't look like a Marunthagam license key/);
     const wrongCheck = display.slice(0, -1) + (display.endsWith("0") ? "1" : "0");
     expect(licenseKeyMessage(wrongCheck)).toMatch(/typing mistake/);
     expect(licenseKeyForm.safeParse({ licenseKey: "" }).success).toBe(false);

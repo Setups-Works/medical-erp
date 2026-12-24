@@ -57,11 +57,11 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn("animate-pulse rounded-ctl bg-sunken", className)} />;
 }
 
-/** MENO wordmark. Instrument Serif is used only here (DESIGN_LANGUAGE §1). */
+/** Marunthagam wordmark. Instrument Serif is used only here (DESIGN_LANGUAGE §1). */
 export function Wordmark({ className, size = 28 }: { className?: string; size?: number }) {
   return (
     <span className={cn("font-brand leading-none tracking-[-0.01em] text-ink", className)} style={{ fontSize: size }}>
-      MENO
+      Marunthagam
     </span>
   );
 }

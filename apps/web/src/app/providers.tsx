@@ -18,7 +18,7 @@ function makeQueryClient() {
 
 /**
  * Starts MSW before the first request — LOCAL DEV ONLY. The literal NODE_ENV check lets the production build drop
- * the mock code completely, so staging and production always use the real meno-api.
+ * the mock code completely, so staging and production always use the real marunthagam-api.
  */
 function useLocalMocks() {
   const wanted = process.env.NODE_ENV === "development" && env.apiMocking !== "off";

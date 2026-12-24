@@ -37,7 +37,7 @@ export function GstFetch() {
             <><C>GET https://api.gstverify.dubey.app/api/v1/gst/details?gstin=33AAJCN0778N1ZZ&amp;full=false</C></>,
             <><C>full=false</C>: basic details, no key needed (that&apos;s what the demo uses). <C>full=true</C> answers <B>403</B> &quot;API key or sign in required&quot;.</>,
             <>A wrong <em>or</em> unknown GSTIN answers <B>400</B> <C>Invalid GSTIN / UID</C>. Timeouts and 5xx mean &quot;service down&quot;: the user types the details by hand.</>,
-            <>No CORS headers, so a browser page can&apos;t call it. The Hub calls it from its server (<C>/api/learn/gst</C>); MENO will call it only from meno-api.</>,
+            <>No CORS headers, so a browser page can&apos;t call it. The Hub calls it from its server (<C>/api/learn/gst</C>); Marunthagam will call it only from marunthagam-api.</>,
           ]}
         />
         <pre className="avoid-break overflow-x-auto rounded-tile bg-sunken p-3 font-mono text-[12px] leading-relaxed text-ink">{`{ "success": true, "credits_used": 0.0,
@@ -55,7 +55,7 @@ export function GstFetch() {
       "city": "Chennai", "state": "Tamil Nadu", "pincode": "600087" } } }`}</pre>
         <Sub>What fills what</Sub>
         <Table
-          head={["Response field", "MENO field (supplier / customer form)", "Tab"]}
+          head={["Response field", "Marunthagam field (supplier / customer form)", "Tab"]}
           mono={[0]}
           rows={[
             ["tradeNam (else lgnm)", "Name, print name (editable)", "Books"],
@@ -81,10 +81,10 @@ export function GstFetch() {
         </Callout>
       </Section>
 
-      <Section title="How MENO builds it for real (P3)">
+      <Section title="How Marunthagam builds it for real (P3)">
         <Flow
           steps={[
-            { title: "Party form (web)", sub: "4 free checks; Fetch calls meno-api only", tone: "green" },
+            { title: "Party form (web)", sub: "4 free checks; Fetch calls marunthagam-api only", tone: "green" },
             { title: "GET /api/v1/parties/gstin/{gstin}", sub: "party module: permission check, tenant from token", tone: "blue" },
             { title: "GstinVerifier port", sub: "integrations: provider adapter (INT-17), key in Key Vault, 8 s timeout", tone: "violet" },
             { title: "Cache + audit", sub: "result kept with source and fetch date", tone: "amber" },
@@ -117,7 +117,7 @@ export function GstFetch() {
           { q: "A GSTIN starts with 29 but the billing PIN is in Chennai. What happens?", a: "Save is blocked: the GSTIN's state code (29, Karnataka) must match the billing address state (33, Tamil Nadu)." },
           { q: "Why check the 15th character in the browser?", a: "It catches nearly every single-character typo for free, so we never spend an API call (or fill the wrong party) on a mistyped GSTIN." },
           { q: "The provider is down. Can the user still add the supplier?", a: "Yes. Fetch shows a friendly message and the user types the details by hand; saving never depends on the provider." },
-          { q: "Where does the API key live?", a: "Only in meno-api's secrets (Key Vault). The web and desktop apps call meno-api, never the provider." },
+          { q: "Where does the API key live?", a: "Only in marunthagam-api's secrets (Key Vault). The web and desktop apps call marunthagam-api, never the provider." },
           { q: "Which fields can Fetch never fill?", a: "Contacts, drug licences, bank accounts, MSME, credit terms and party type: the GST portal doesn't have them." },
         ]}
       />

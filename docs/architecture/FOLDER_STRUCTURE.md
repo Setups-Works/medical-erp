@@ -9,7 +9,7 @@ medical-ERP/  (repo: meno)
 ├── README.md · CONTRIBUTING.md
 ├── base-plan.md                  Original plan (superseded by docs/ where different)
 ├── .claude/agents/               Role sub-agents: backend, frontend, qa, devops, BA, reviewer
-├── .cursor/rules/meno.mdc        Cursor rules → AGENTS.md
+├── .cursor/rules/marunthagam.mdc        Cursor rules → AGENTS.md
 ├── .github/
 │   ├── CODEOWNERS                Path ownership (Nitheesh second reviewer everywhere)
 │   ├── PULL_REQUEST_TEMPLATE.md
@@ -35,9 +35,9 @@ medical-ERP/  (repo: meno)
 │   │   └── resources/icons/  tests/
 │   └── mobile/                   Deferred to P7 (README only)
 │
-├── backend/meno-api/             Spring Boot modular monolith                            [Kamesh + Nitheesh]
+├── backend/marunthagam-api/             Spring Boot modular monolith                            [Kamesh + Nitheesh]
 │   └── src/
-│       ├── main/java/com/setupsworks/meno/
+│       ├── main/java/com/setupsworks/marunthagam/
 │       │   ├── config/ security/ tenancy/ integrations/{gst,whatsapp,sms,storage,tally}/
 │       │   ├── common/{error,money,web,persistence,events}/
 │       │   └── modules/          21 modules × {api,web,service,domain,repository,mapper} + AGENTS.md
@@ -45,14 +45,14 @@ medical-ERP/  (repo: meno)
 │       │       catalog party pricing purchase inventory sales returns compliance
 │       │       payment accounting taxation reporting fieldsales
 │       ├── main/resources/db/{migration,seed}/
-│       └── test/java/com/setupsworks/meno/{architecture,support,modules/*,scenarios}/
+│       └── test/java/com/setupsworks/marunthagam/{architecture,support,modules/*,scenarios}/
 │
-├── packages/                     Shared TS (@meno/*)
+├── packages/                     Shared TS (@marunthagam/*)
 │   ├── ui/                       Tokens + shadcn components                             [Meyyarivu]
 │   ├── api-client/               Generated client                                       [Nitheesh]
 │   ├── types/  validation/  billing-engine/  config/
 │
-├── project-management/        MENO Hub: team boards, tasks, comments, live (Next.js + MongoDB) [Nitheesh]
+├── project-management/        Marunthagam Hub: team boards, tasks, comments, live (Next.js + MongoDB) [Nitheesh]
 ├── contracts/                    openapi/ · test-vectors/{gst,pricing,schemes}/ · sync/  [Nitheesh]
 ├── infrastructure/               docker/ nginx/ azure/ monitoring/ backup/ scripts/     [Jeeva]
 ├── scripts/                      design check, codegen, seed, scaffolding

@@ -13,7 +13,7 @@ describe("phone alerts (MOB-01)", () => {
 
   it("makes one message, with the title of a single alert or the number of several", () => {
     expect(alertMessage([])).toBeNull();
-    expect(alertMessage([a])).toEqual({ title: "MENO", body: a.title });
-    expect(alertMessage([a, b])).toEqual({ title: "MENO", body: "2 new alerts" });
+    expect(alertMessage([a])).toEqual({ title: "Marunthagam", body: a.title });
+    expect(alertMessage([a, b])).toEqual({ title: "Marunthagam", body: "2 new alerts" });
   });
 });

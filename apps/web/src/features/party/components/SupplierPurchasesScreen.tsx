@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type PurchaseInvoiceRow, type PurchaseItemRow } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, Segmented, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type PurchaseInvoiceRow, type PurchaseItemRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, Segmented, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { PURCHASE_PAGE_SIZE, useSupplierPurchaseItems, useSupplierPurchases, type PurchaseFilter } from "../queries";

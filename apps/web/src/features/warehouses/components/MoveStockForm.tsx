@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { LocationLine, Warehouse } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select } from "@meno/ui";
-import { locationMoveForm, NOT_ASSIGNED, type LocationMoveForm } from "@meno/validation";
+import type { LocationLine, Warehouse } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { locationMoveForm, NOT_ASSIGNED, type LocationMoveForm } from "@marunthagam/validation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError } from "@/lib/problem";
 import { useMoveStock } from "../queries";

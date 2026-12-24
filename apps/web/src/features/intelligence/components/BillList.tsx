@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { IntelligenceBill } from "@meno/api-client";
-import { formatDate, formatMoney } from "@meno/ui";
+import type { IntelligenceBill } from "@marunthagam/api-client";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 
 export function BillList({ bills }: { bills: IntelligenceBill[] }) {
   if (bills.length === 0) return <p className="text-[13px] text-ink-3">No bills at your branches.</p>;

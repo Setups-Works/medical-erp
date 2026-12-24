@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, Input, PageHeader, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
-import type { CashEntry, CashEntryList } from "@meno/api-client";
-import { cashEntryForm, type CashEntryForm } from "@meno/validation";
+import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, Input, PageHeader, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@marunthagam/ui";
+import type { CashEntry, CashEntryList } from "@marunthagam/api-client";
+import { cashEntryForm, type CashEntryForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { d, fixed } from "@meno/billing-engine";
-import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { useSalesReturn } from "../salesReturnQueries";
 import { customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 import { returnStatus } from "../utils";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button } from "@meno/ui";
+import { Badge, Button } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";

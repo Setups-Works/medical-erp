@@ -2,7 +2,7 @@ import { type Money, add, div, m, mul, pct, round, sub } from "./money";
 
 /**
  * Teaching copy of the line and invoice maths in docs/architecture/CALCULATIONS.md.
- * MENO's real engines are Java `taxation`/`pricing` and `packages/billing-engine`; this one only explains them.
+ * Marunthagam's real engines are Java `taxation`/`pricing` and `packages/billing-engine`; this one only explains them.
  */
 export type PriceMode = "EXCLUSIVE" | "MRP_INCLUSIVE";
 

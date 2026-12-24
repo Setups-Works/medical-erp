@@ -676,7 +676,7 @@ export const keys = {
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
   shortcuts: ["shortcuts"] as const,
-  // the language a person sees MENO in (tenancy /api/v1/me/language, PLT-18)
+  // the language a person sees Marunthagam in (tenancy /api/v1/me/language, PLT-18)
   myLanguage: ["my-language"] as const,
   // the counter PIN and who can be switched to (PLT-10)
   counterPin: ["counter-pin"] as const,
@@ -808,7 +808,7 @@ export const keys = {
     rows: (id: string, jobStatus: string, rowStatus: string, page: number) => ["imports", "rows", id, jobStatus, rowStatus, page] as const,
   },
 
-  // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
+  // platform (Marunthagam staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
     plans: ["platform", "plans"] as const,
     licensesAll: ["platform", "licenses"] as const,
@@ -941,7 +941,7 @@ export const keys = {
     logins: ["fieldSales", "logins"] as const,
   },
 
-  // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a MENO sign-in's data
+  // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a Marunthagam sign-in's data
   portal: {
     all: ["portal"] as const,
     me: ["portal", "me"] as const,

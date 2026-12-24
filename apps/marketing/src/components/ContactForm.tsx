@@ -6,7 +6,7 @@ import { ArrowIcon } from "./ArrowIcon";
 
 /*
  * Phase 1 contact (LANDING_PAGE.md §5): no backend yet, so the form builds an email and opens the visitor's mail app.
- * Phase 2 posts to meno-api `POST /api/v1/public/demo-requests`, never to a Next.js route.
+ * Phase 2 posts to marunthagam-api `POST /api/v1/public/demo-requests`, never to a Next.js route.
  */
 const KINDS = ["Medical shop", "Pharmacy chain", "Distributor", "Other"] as const;
 type Fields = { name: string; business: string; phone: string; email: string; city: string; message: string };
@@ -40,7 +40,7 @@ export function ContactForm({ purpose = "demo" }: { purpose?: "demo" | "pilot" }
     const errs = validate(f);
     setErrors(errs);
     if (Object.keys(errs).length) return;
-    const subject = purpose === "pilot" ? `MENO pilot application: ${f.business}` : `MENO demo request: ${f.business}`;
+    const subject = purpose === "pilot" ? `Marunthagam pilot application: ${f.business}` : `Marunthagam demo request: ${f.business}`;
     const body = [
       `Name: ${f.name}`,
       `Business: ${f.business} (${kind})`,

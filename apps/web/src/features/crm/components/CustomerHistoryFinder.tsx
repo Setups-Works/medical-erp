@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Badge, Button, Callout, EmptyState, ListPage, PageHeader, Pagination, SearchInput, Segmented, Skeleton } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, ListPage, PageHeader, Pagination, SearchInput, Segmented, Skeleton } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { CUSTOMER_PAGE_SIZE, useCustomers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

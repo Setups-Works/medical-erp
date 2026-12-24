@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { canMerge, kindWord, linkNote, mergeProblem, partyFacts, partyLabel, partySearchTerm, survivorHref } from "../../src/features/party/mergeUtils";
 
 const err = (status: number, code: string, detail?: string, errors?: unknown[]) => new ApiError(status, { code, detail, errors });

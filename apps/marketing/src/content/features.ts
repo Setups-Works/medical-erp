@@ -49,7 +49,7 @@ export const modules: Module[] = [
     id: "purchase",
     tag: "PURCHASE",
     title: "Purchase entry in minutes, not an afternoon",
-    body: "Import the distributor's file once and MENO remembers how their codes map to your items.",
+    body: "Import the distributor's file once and Marunthagam remembers how their codes map to your items.",
     color: "var(--green)",
     points: [
       "Fast keyboard purchase entry with schemes and free quantity",
@@ -77,7 +77,7 @@ export const modules: Module[] = [
     id: "gst",
     tag: "GST",
     title: "Returns-ready GST data, every month",
-    body: "MENO prepares, validates and exports. You or your CA file.",
+    body: "Marunthagam prepares, validates and exports. You or your CA file.",
     color: "var(--sun-3)",
     points: [
       "Exact GST maths on every line, identical online and offline",
@@ -104,7 +104,7 @@ export const modules: Module[] = [
     id: "compliance",
     tag: "COMPLIANCE HELPERS",
     title: "Registers that keep themselves",
-    body: "MENO helps you keep records. The pharmacist's legal responsibility stays with the pharmacist.",
+    body: "Marunthagam helps you keep records. The pharmacist's legal responsibility stays with the pharmacist.",
     color: "var(--red)",
     points: [
       "Schedule classification on every medicine: H, H1, X, G, OTC",

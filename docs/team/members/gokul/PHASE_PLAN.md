@@ -1,13 +1,13 @@
 # Gokul — phase plan
 
-Frontend engineer (joined 25-11-2026). Feature tasks for PRC, GST, DSH, RPT, ANX, CRM, ENG, DLV, OMN screens come from FEATURES.md in MENO Hub; this list is the groundwork around them. Several items were handed over from Meyyarivu, Nitheesh and Ashok when you joined. Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORDER.md).
+Frontend engineer (joined 25-11-2026). Feature tasks for PRC, GST, DSH, RPT, ANX, CRM, ENG, DLV, OMN screens come from FEATURES.md in Marunthagam Hub; this list is the groundwork around them. Several items were handed over from Meyyarivu, Nitheesh and Ashok when you joined. Do tasks in the **Step** order shown in Marunthagam Hub and in [TASK_ORDER.md](TASK_ORDER.md).
 
 ## P0 Foundation
-- [ ] Onboarding day 1–3 (`docs/team/ONBOARDING.md`): GitHub with 2FA, MENO Hub account (change the first password), local setup, first small docs PR through the normal review flow
+- [ ] Onboarding day 1–3 (`docs/team/ONBOARDING.md`): GitHub with 2FA, Marunthagam Hub account (change the first password), local setup, first small docs PR through the normal review flow
 - [ ] Read AGENTS.md, `apps/web/AGENTS.md`, `docs/design/DESIGN_LANGUAGE.md`, `docs/design/NAVIGATION.md`, `docs/architecture/VALIDATION_AND_BUSINESS_RULES.md`, GLOSSARY.md and HOW_A_PHARMACY_WORKS.md
 - [ ] Learn the frontend stack (Next.js App Router static export, TanStack Query, RHF + Zod, shadcn/ui, Tailwind v4, decimal.js); pair sessions with Meyyarivu
-- [ ] Learn the money and tax rules your screens show: CALCULATIONS.md (GST, MRP-inclusive pricing, schemes, rounding) and the GST section of COMPLIANCE.md; run `pnpm --filter @meno/billing-engine test`
-- [ ] MENO Hub → Learn: learning guide and developer guide; write `NOTES.md` in your folder with questions for Nitheesh
+- [ ] Learn the money and tax rules your screens show: CALCULATIONS.md (GST, MRP-inclusive pricing, schemes, rounding) and the GST section of COMPLIANCE.md; run `pnpm --filter @marunthagam/billing-engine test`
+- [ ] Marunthagam Hub → Learn: learning guide and developer guide; write `NOTES.md` in your folder with questions for Nitheesh
 
 ## P1 Platform core
 - [ ] First screen on Meyyarivu's patterns: report filter bar + ReportPage skeleton (web `reports/`)

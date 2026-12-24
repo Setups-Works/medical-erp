@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { formErrors, shopOrderForm } from "@meno/validation";
-import { Badge, Button, Callout, Card, Input, Skeleton, Textarea } from "@meno/ui";
+import { formErrors, shopOrderForm } from "@marunthagam/validation";
+import { Badge, Button, Callout, Card, Input, Skeleton, Textarea } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCancelShopOrder, usePlaceOrder, useShop, useShopItems, useShopOrder } from "../shopQueries";
 

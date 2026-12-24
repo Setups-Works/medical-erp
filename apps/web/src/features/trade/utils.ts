@@ -1,5 +1,5 @@
-import type { TradeCatalogueItem } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import type { TradeCatalogueItem } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 
 export function tradeStatus(status?: string, waitingFor?: string): { label: string; tint: Tint } {
   switch (status) {

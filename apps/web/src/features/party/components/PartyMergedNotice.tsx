@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Callout } from "@meno/ui";
+import { Callout } from "@marunthagam/ui";
 
 /** "Merged into <name>" on a supplier / customer that Party merge (PTY-31) retired; links to the survivor. Nothing when it was not merged. */
 export function PartyMergedNotice({ intoId, intoName, href, noun }: { intoId?: string; intoName?: string; href: (id: string) => string; noun: string }) {

@@ -1,6 +1,6 @@
 # Licensing — license keys, plans and entitlements
 
-> How MENO is sold and switched on. The MENO team (super admin) creates a **license** for a buyer; the buyer enters its **license key** once; MENO then knows the buyer's **plan, edition, limits and expiry** and enforces them. Decision record: [ADR-0015](../decisions/0015-license-keys-signed-certificates.md). Features: `LIC-01 … LIC-11` in [FEATURES.md](../product/FEATURES.md) §23. Module: `subscription` (owner Nitheesh). Teaching lesson: MENO Hub → Learn → "Licensing: how MENO is sold and switched on".
+> How Marunthagam is sold and switched on. The Marunthagam team (super admin) creates a **license** for a buyer; the buyer enters its **license key** once; Marunthagam then knows the buyer's **plan, edition, limits and expiry** and enforces them. Decision record: [ADR-0015](../decisions/0015-license-keys-signed-certificates.md). Features: `LIC-01 … LIC-11` in [FEATURES.md](../product/FEATURES.md) §23. Module: `subscription` (owner Nitheesh). Teaching lesson: MENO Hub → Learn → "Licensing: how Marunthagam is sold and switched on".
 >
 > ⚠ Items marked ⚠ are business rules Nitheesh must confirm before build (prices, grace length, what is blocked after expiry).
 
@@ -8,7 +8,7 @@
 
 | Word | Meaning |
 |---|---|
-| **Plan** | A product package defined by the MENO team as data: edition, limits, features, duration, grace days. Example: `RETAIL_STD_1Y`. |
+| **Plan** | A product package defined by the Marunthagam team as data: edition, limits, features, duration, grace days. Example: `RETAIL_STD_1Y`. |
 | **License** | One sale: a buyer + a plan + start and expiry dates (+ optional limit overrides). Has one **license key**. |
 | **License key** | The code the buyer types: `MENO-7K3QP-9XW2M-H4TZR-C8VNF`. Proves the buyer paid. It is **not** the license itself; it only points to it. |
 | **Activation** | Entering the key in a tenant: the license is bound to that tenant, forever (until transferred by a super admin). |
@@ -20,8 +20,8 @@
 ```mermaid
 sequenceDiagram
     autonumber
-    participant SA as Super admin (MENO team)
-    participant API as meno-api (subscription)
+    participant SA as Super admin (Marunthagam team)
+    participant API as marunthagam-api (subscription)
     participant DB as PostgreSQL
     participant OW as Buyer (business owner)
     participant D as Desktop app
@@ -137,7 +137,7 @@ Super-admin actions require 2FA (PLT-09) and are checked by **permission** (`pla
 ## 9. Security checklist
 
 - Keys: CSPRNG, check character, HMAC-hashed with a secret pepper, shown once, never logged (log `key_last4` only).
-- Activation: rate-limited, same error for "unknown key" and "already used elsewhere" ("That key can't be activated. Check it or contact MENO support."), every attempt recorded.
+- Activation: rate-limited, same error for "unknown key" and "already used elsewhere" ("That key can't be activated. Check it or contact Marunthagam support."), every attempt recorded.
 - Signing key: Ed25519 private key only in secrets; `kid` rotation keeps old public keys in the apps until their certificates expire.
 - The server re-checks the database on every protected action; the certificate is only for offline use and display.
 - Tests: cross-tenant (tenant A can't read B's license), permission tests for every platform endpoint, a tampered certificate is rejected, a revoked license stops a desktop within one certificate lifetime, an expired tenant can still sync bills made before expiry.

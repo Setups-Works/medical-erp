@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { SmsTemplateView } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select } from "@meno/ui";
-import { smsTestForm } from "@meno/validation";
+import type { SmsTemplateView } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { smsTestForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useSendSmsTest } from "../queries";

@@ -6,7 +6,7 @@ import { RolesTabs } from "@/components/RolesTabs";
 
 export const metadata: Metadata = {
   title: "Solutions by role",
-  description: "What MENO gives the owner, billing operator, inventory manager, accountant and wholesale distributor.",
+  description: "What Marunthagam gives the owner, billing operator, inventory manager, accountant and wholesale distributor.",
 };
 
 export default function SolutionsPage() {
@@ -15,7 +15,7 @@ export default function SolutionsPage() {
       <PageHero
         eyebrow="Solutions"
         title={[{ text: "The right screen for " }, { text: "the person at it", sun: true }]}
-        lead="A pharmacy is run by several people with different jobs. MENO shows each of them what they need and hides what they shouldn't touch."
+        lead="A pharmacy is run by several people with different jobs. Marunthagam shows each of them what they need and hides what they shouldn't touch."
         secondary={{ label: "All features", href: "/features/" }}
       />
       <section className="sec" style={{ borderTop: "none", paddingTop: 0 }}>

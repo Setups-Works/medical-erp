@@ -1,8 +1,8 @@
 # Kamesh — phase plan
 
-Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORDER.md).
+Do tasks in the **Step** order shown in Marunthagam Hub and in [TASK_ORDER.md](TASK_ORDER.md).
 
-Backend only. Feature tasks for CAT, PTY, PRC, PUR, INV, IJX, MKT, POS, WHS, DOC, RET, CMP, GST come from FEATURES.md in MENO Hub; this list is the module groundwork around them.
+Backend only. Feature tasks for CAT, PTY, PRC, PUR, INV, IJX, MKT, POS, WHS, DOC, RET, CMP, GST come from FEATURES.md in Marunthagam Hub; this list is the module groundwork around them.
 
 ## P0 Foundation
 - [x] Learn: Spring Boot 4 basics, Spring Data JPA, Flyway, Testcontainers, Spring Modulith (links in `docs/team/ONBOARDING.md`)
@@ -23,7 +23,7 @@ From 25-11-2026 you also build the backend foundation: **backend skeleton (Hub #
 - [ ] Item search endpoint (trigram index, < 150 ms)
 
 ## P3 Purchase & inventory
-- [ ] `taxation` GstCalculator & `pricing` engine passing test vectors (pair with Nitheesh): Java twin of every `@meno/billing-engine` function listed in `docs/architecture/BACKEND_IMPLEMENTATION.md` §4; `TestVectorsTest` loads all 72 vectors
+- [ ] `taxation` GstCalculator & `pricing` engine passing test vectors (pair with Nitheesh): Java twin of every `@marunthagam/billing-engine` function listed in `docs/architecture/BACKEND_IMPLEMENTATION.md` §4; `TestVectorsTest` loads all 72 vectors
 - [ ] `inventory`: batch, movement ledger, stock_balance, adjustments, nightly reconciliation job
 - [ ] `purchase`: PO, GRN, verification, invoice entry, posting, reversal, duplicate detection, import pipeline
 

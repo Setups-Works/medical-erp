@@ -1,5 +1,5 @@
-import type { HomeDay } from "@meno/api-client";
-import { formatMoney, formatWeekday } from "@meno/ui";
+import type { HomeDay } from "@marunthagam/api-client";
+import { formatMoney, formatWeekday } from "@marunthagam/ui";
 import { BarChart, type ChartSeries } from "../BarChart";
 import { ChartLegend } from "../ChartLegend";
 import { DashCard } from "../DashCard";

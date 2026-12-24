@@ -2,7 +2,7 @@
 # Switch Deploy API from publish profiles (long-lived passwords) to OIDC (SEC-08, ADR-0018).
 # A person with Owner on the subscription runs this once; agents never run it.
 # It creates a user-assigned managed identity (no app registration needed), trusts GitHub's OIDC tokens
-# for the repo's staging / production Environments, lets it deploy only to the two MENO apps, stores the
+# for the repo's staging / production Environments, lets it deploy only to the two Marunthagam apps, stores the
 # ids as Environment variables, deletes the publish-profile secrets and turns basic-auth publishing off.
 # Rollback: delete the identity (az identity delete -g nitheesh_group -n id-meno-github-deploy), re-enable SCM basic
 # auth on the apps and set AZURE_WEBAPP_PUBLISH_PROFILE again (docs/deployment/AZURE_APP_SERVICE.md).

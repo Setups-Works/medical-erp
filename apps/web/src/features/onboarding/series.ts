@@ -1,4 +1,4 @@
-import { SERIES_MAX_LENGTH } from "@meno/validation";
+import { SERIES_MAX_LENGTH } from "@marunthagam/validation";
 import { seriesLength } from "@/features/admin/utils";
 
 /** How many digits a suggested series starts with; fewer when the prefix leaves less room. */

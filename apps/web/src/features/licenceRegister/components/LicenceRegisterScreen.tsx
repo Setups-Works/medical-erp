@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { OwnLicenceRow, PartyLicenceRow } from "@meno/api-client";
-import { Badge, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, type DataColumn } from "@meno/ui";
+import type { OwnLicenceRow, PartyLicenceRow } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, type DataColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

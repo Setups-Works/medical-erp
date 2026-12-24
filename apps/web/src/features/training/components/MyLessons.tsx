@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { MyTraining } from "@meno/api-client";
-import { Badge, Button, Card, Progress } from "@meno/ui";
+import type { MyTraining } from "@marunthagam/api-client";
+import { Badge, Button, Card, Progress } from "@marunthagam/ui";
 import { LESSON_STATUS } from "../utils";
 import { CertificateCard } from "./CertificateCard";
 import { LessonSheet } from "./LessonSheet";

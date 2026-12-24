@@ -4,8 +4,8 @@ import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Callout, Card, Checkbox, Field, Input, formatDate } from "@meno/ui";
-import { paymentGatewayForm, type PaymentGatewayValues } from "@meno/validation";
+import { Badge, Button, Callout, Card, Checkbox, Field, Input, formatDate } from "@marunthagam/ui";
+import { paymentGatewayForm, type PaymentGatewayValues } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
@@ -35,7 +35,7 @@ export function PaymentLinksCard() {
         <h2 className="text-[14px] font-medium text-ink">Payment links (Razorpay)</h2>
         {d && <Badge tint={d.enabled ? "green" : undefined}>{!d.connected ? "Not set up" : d.enabled ? "On" : "Off"}</Badge>}
       </div>
-      <p className="text-[12.5px] text-ink-3">Connects and tests your account. MENO does not create links or take payments yet.</p>
+      <p className="text-[12.5px] text-ink-3">Connects and tests your account. Marunthagam does not create links or take payments yet.</p>
       {status.isError && <Callout tone="critical">{problemMessage(status.error, "Couldn't load the status.")}</Callout>}
       {test.isError && <Callout tone="critical">{problemMessage(test.error, "Couldn't test the keys.")}</Callout>}
       {error && <Callout tone="critical">{error}</Callout>}

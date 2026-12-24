@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PlatformBusiness } from "@meno/api-client";
-import { Badge, Callout, Skeleton, formatDate } from "@meno/ui";
+import type { PlatformBusiness } from "@marunthagam/api-client";
+import { Badge, Callout, Skeleton, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useBusinessSubscription } from "../businessQueries";
 import { StatusPanel } from "./StatusPanel";

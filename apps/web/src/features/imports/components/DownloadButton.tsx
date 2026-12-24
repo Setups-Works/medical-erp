@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { Button, Icon } from "@meno/ui";
+import { Button, Icon } from "@marunthagam/ui";
 import { importMessage, saveTextFile } from "../utils";
 
 /** Fetches a CSV with the signed-in session (a plain link would carry no token) and saves it as a file. */

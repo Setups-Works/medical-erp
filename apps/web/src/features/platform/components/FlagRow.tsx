@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PlatformFlag } from "@meno/api-client";
-import { Badge, Button } from "@meno/ui";
+import type { PlatformFlag } from "@marunthagam/api-client";
+import { Badge, Button } from "@marunthagam/ui";
 import { FlagForm } from "./FlagForm";
 import { FlagOverrides } from "./FlagOverrides";
 

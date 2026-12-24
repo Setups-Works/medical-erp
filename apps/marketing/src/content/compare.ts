@@ -2,7 +2,7 @@
  * Competitor comparison for /compare. Source: docs/product/research/COMPETITOR_AUDIT.md §6 (second pass, 24-11-2026).
  * `v` has one character per product in `products` order: "1" = the vendor advertises it on a page we read,
  * "0" = not found there (which is NOT proof it does not exist). Vendor claims are unverified.
- * MENO's column is always "planned": the product is in its foundation phase.
+ * Marunthagam's column is always "planned": the product is in its foundation phase.
  */
 export const products = ["Marg", "Vyapar", "eVitalRx", "GoFrugal", "Varthagam"] as const;
 
@@ -33,7 +33,7 @@ export const compareRows: CompareRow[] = [
   { a: "Owner app and phone queries", cat: "Platform", v: "10111", ids: "MOB-01" },
 ];
 
-/** Where MENO aims to be different. Competitor pages we read did not advertise these (not proof they lack them). */
+/** Where Marunthagam aims to be different. Competitor pages we read did not advertise these (not proof they lack them). */
 export const differences = [
   { t: "Offline with safe sync", d: "Conflict handling and idempotent replay, not just “works offline”." },
   { t: "One GST engine", d: "The same maths on the server and the offline counter, proven with shared test vectors." },

@@ -1,11 +1,11 @@
 groups:
-  - name: meno-api
+  - name: marunthagam-api
     rules:
       - alert: ApiDown
-        expr: up{job="meno-api"} == 0
+        expr: up{job="marunthagam-api"} == 0
         for: 2m
         labels: {severity: critical}
-        annotations: {summary: "meno-api is not answering scrapes for 2 minutes"}
+        annotations: {summary: "marunthagam-api is not answering scrapes for 2 minutes"}
       - alert: HighErrorRate
         expr: sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) / sum(rate(http_server_requests_seconds_count[5m])) > 0.05
         for: 5m

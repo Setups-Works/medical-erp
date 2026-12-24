@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 

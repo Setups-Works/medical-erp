@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, DataTable, Pagination, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, DataTable, Pagination, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { PORTAL_PAGE_SIZE, usePortalOrders, useSessionEnd } from "../queries";
 import { portalOrderStatus } from "../utils";

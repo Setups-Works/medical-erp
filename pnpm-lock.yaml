@@ -218,16 +218,16 @@ importers:
       '@hookform/resolvers':
         specifier: 5.2.1
         version: 5.2.1(react-hook-form@7.62.0(react@19.1.10))
-      '@meno/api-client':
+      '@marunthagam/api-client':
         specifier: workspace:*
         version: link:../../packages/api-client
-      '@meno/billing-engine':
+      '@marunthagam/billing-engine':
         specifier: workspace:*
         version: link:../../packages/billing-engine
-      '@meno/ui':
+      '@marunthagam/ui':
         specifier: workspace:*
         version: link:../../packages/ui
-      '@meno/validation':
+      '@marunthagam/validation':
         specifier: workspace:*
         version: link:../../packages/validation
       '@tanstack/react-query':

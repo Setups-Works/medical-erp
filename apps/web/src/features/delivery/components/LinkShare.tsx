@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout } from "@meno/ui";
+import { Button, Callout } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { useMakeLink } from "../trackingQueries";

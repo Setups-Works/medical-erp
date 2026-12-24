@@ -2,8 +2,8 @@
 
 import { useRef } from "react";
 import { useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { useKeyText, Button, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
-import type { PurchaseOrderForm, PurchaseOrderValues } from "@meno/validation";
+import { useKeyText, Button, Icon, Input, formatMoney, moveInGrid } from "@marunthagam/ui";
+import type { PurchaseOrderForm, PurchaseOrderValues } from "@marunthagam/validation";
 import { lineAmount } from "../utils";
 
 type Form = UseFormReturn<PurchaseOrderForm, unknown, PurchaseOrderValues>;

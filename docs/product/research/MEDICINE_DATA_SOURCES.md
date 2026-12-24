@@ -17,7 +17,7 @@ Written 2026-12-13 from public web pages for Hub #760. **Desk research only**: n
 
 ## To do before choosing (Prakalya or Jeeva)
 - Ask GS1 India for DataKart Premium API pricing and the share of Indian pharma GTINs covered.
-- Ask one commercial vendor for a sample, licence terms for use inside MENO, and refresh frequency.
+- Ask one commercial vendor for a sample, licence terms for use inside Marunthagam, and refresh frequency.
 - Read the licence file of any community dataset before using it; check NPPA and CDSCO terms of use.
 - Run 100 real bill items against the shortlist (Hub #756) for the hit rate.
 

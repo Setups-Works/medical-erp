@@ -15,7 +15,7 @@ export default function LearnPage() {
   return (
     <div className="mx-auto max-w-[1040px]">
       <PageHeader
-        title="Learn MENO"
+        title="Learn Marunthagam"
         subtitle="A daily course on the product, pharmacy billing, architecture, calculations and workflows, with worked invoices and ledgers. One lesson per day."
         actions={
           <Link href="/learn/print" className="flex h-8 items-center gap-1.5 rounded-ctl bg-ink px-3 text-[13px] font-medium text-paper hover:opacity-90">
@@ -29,7 +29,7 @@ export default function LearnPage() {
         <BookOpen className="size-6 shrink-0" />
         <div className="min-w-[200px] flex-1">
           <p className="text-[15px] font-semibold">New to pharmacy billing? Start with the Learning guide</p>
-          <p className="text-[13px] text-ink-2">Simple English, worked bills, four calculators, a searchable glossary, and every MENO feature and screen.</p>
+          <p className="text-[13px] text-ink-2">Simple English, worked bills, four calculators, a searchable glossary, and every Marunthagam feature and screen.</p>
         </div>
         <span className="flex items-center gap-1 text-[13px] font-medium">
           Open guide <ArrowRight className="size-3.5" />

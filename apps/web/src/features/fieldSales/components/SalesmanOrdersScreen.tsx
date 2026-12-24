@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button, Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Wordmark } from "@meno/ui";
+import { Button, Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, Wordmark } from "@marunthagam/ui";
 import { useOnline } from "@/hooks/useOnline";
 import { usePermissions } from "@/hooks/usePermissions";
 import { keepPageForOffline } from "@/lib/offlinePage";
@@ -30,7 +30,7 @@ export function SalesmanOrdersScreen() {
       <div className="mx-auto min-h-dvh w-full max-w-[1240px] bg-paper px-4 pt-4 pb-12 md:px-8">
         <Wordmark size={26} />
         <Callout className="my-4">
-          {connected ? "MENO can't be reached, or you are signed out." : "No connection."} You can see the day saved on this phone and take orders. They are sent when you are back online and signed in.
+          {connected ? "Marunthagam can't be reached, or you are signed out." : "No connection."} You can see the day saved on this phone and take orders. They are sent when you are back online and signed in.
         </Callout>
         <Work />
       </div>

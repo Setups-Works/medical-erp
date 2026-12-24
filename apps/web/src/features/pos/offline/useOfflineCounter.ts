@@ -7,7 +7,7 @@ import { useSessionUser } from "@/lib/session";
 import { useReachable } from "@/stores/connection";
 import { usePractising } from "@/stores/practice";
 import { takenByBills, type Taken } from "./engine";
-import type { OfflineCatalogue } from "@meno/api-client";
+import type { OfflineCatalogue } from "@marunthagam/api-client";
 
 export type OfflineCounter = { catalogue: OfflineCatalogue; taken: Taken };
 

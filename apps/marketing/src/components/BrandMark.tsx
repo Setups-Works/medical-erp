@@ -1,4 +1,4 @@
-/** MENO mark: an ink tile with a warm plus. Decorative unless a label is given. */
+/** Marunthagam mark: an ink tile with a warm plus. Decorative unless a label is given. */
 export function BrandMark({ size = 26, label }: { size?: number; label?: string }) {
   return (
     <svg

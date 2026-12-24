@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Pharmacist } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Select, Tabs, TabsList, TabsTrigger, formatDate, type DataColumn } from "@meno/ui";
+import type { Pharmacist } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Select, Tabs, TabsList, TabsTrigger, formatDate, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

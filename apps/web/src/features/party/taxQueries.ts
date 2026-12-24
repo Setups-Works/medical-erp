@@ -3,7 +3,7 @@
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PartyTaxRequest } from "@meno/api-client";
+import type { PartyTaxRequest } from "@marunthagam/api-client";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";

@@ -8,7 +8,7 @@ Prove that money, stock, validation and tenant isolation are always right, and g
 
 - `docs/testing/` (strategy, plans, test cases, reports)
 - `apps/web/tests/e2e/` (Playwright)
-- `backend/meno-api/src/test/java/.../scenarios/` (end-to-end business scenarios)
+- `backend/marunthagam-api/src/test/java/.../scenarios/` (end-to-end business scenarios)
 - `contracts/test-vectors/` **format** and runner (content with Prakalya)
 - API collections (`docs/testing/api-collections/`, Bruno or Postman)
 

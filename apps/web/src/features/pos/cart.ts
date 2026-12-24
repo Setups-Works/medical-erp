@@ -1,4 +1,4 @@
-import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosConversion, PosItem, PosLastBill } from "@meno/api-client";
+import type { HeldBillDetail, HeldBillHoldRequest, HeldBillLine, PosBillRequest, PosConversion, PosItem, PosLastBill } from "@marunthagam/api-client";
 
 export type PosBatchRef = NonNullable<PosItem["batches"]>[number];
 

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CreditListRow } from "@meno/api-client";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { creditAskForm } from "@meno/validation";
+import type { CreditListRow } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { creditAskForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useAskCreditOverride } from "../queries";

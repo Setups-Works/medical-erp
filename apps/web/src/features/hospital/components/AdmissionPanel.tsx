@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Card, ConfirmDialog, Field, Input, formatMoney, Select, Skeleton, formatDate } from "@meno/ui";
-import { formErrors, indentForm } from "@meno/validation";
+import { Badge, Button, Callout, Card, ConfirmDialog, Field, Input, formatMoney, Select, Skeleton, formatDate } from "@marunthagam/ui";
+import { formErrors, indentForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useAddBill, useAdmission, useCancelAdmission, useCloseIndent, useDischarge, useRaiseIndent, useStartClaim } from "../queries";
 

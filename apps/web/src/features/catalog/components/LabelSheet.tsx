@@ -1,7 +1,7 @@
 /** @jsxImportSource react */
 // Printed papers stay in English (PLT-18, ADR-0025).
 import type { CSSProperties } from "react";
-import { BarcodeSvg, barcodeSymbol } from "@meno/ui";
+import { BarcodeSvg, barcodeSymbol } from "@marunthagam/ui";
 import type { LabelData } from "../labelUtils";
 
 type Props = {

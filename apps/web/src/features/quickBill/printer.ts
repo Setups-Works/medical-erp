@@ -3,7 +3,7 @@
  * characteristics a printer may use, how much is written at a time and the paper widths come from the server's
  * configuration (ADR-0031). The desktop counter prints through the operating system instead.
  */
-import type { PosOptions } from "@meno/api-client";
+import type { PosOptions } from "@marunthagam/api-client";
 import type { ReceiptLine } from "./receipt";
 
 export type PrinterConfig = NonNullable<PosOptions["bluetoothPrinter"]>;
@@ -84,7 +84,7 @@ export async function connectPrinter(config: PrinterConfig): Promise<{ name: str
   }
   if (!characteristic) {
     chosen = null;
-    throw new PrinterError(`${device.name ?? "That device"} isn't a printer MENO knows. Choose another, or ask for its ids to be added.`);
+    throw new PrinterError(`${device.name ?? "That device"} isn't a printer Marunthagam knows. Choose another, or ask for its ids to be added.`);
   }
   const target = characteristic;
   return {

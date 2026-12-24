@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Callout, DataTable, Field, Input, formatDate } from "@meno/ui";
-import { scheduleXCopyForm } from "@meno/validation";
+import { Badge, Button, Callout, DataTable, Field, Input, formatDate } from "@marunthagam/ui";
+import { scheduleXCopyForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

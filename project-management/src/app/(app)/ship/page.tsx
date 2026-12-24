@@ -28,7 +28,7 @@ export default function Ship() {
 
   return (
     <div className="mx-auto max-w-[1180px]">
-      <PageHeader title="Ship MENO" subtitle="The whole software on one screen: how far we are, what to build next, and the prompts that let every AI agent finish it." actions={<Link href="/ship/pages"><Button variant="primary">All pages + prompts</Button></Link>} />
+      <PageHeader title="Ship Marunthagam" subtitle="The whole software on one screen: how far we are, what to build next, and the prompts that let every AI agent finish it." actions={<Link href="/ship/pages"><Button variant="primary">All pages + prompts</Button></Link>} />
 
       {!o || !reports ? (
         <Skeleton className="h-96" />

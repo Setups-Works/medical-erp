@@ -1,6 +1,6 @@
 # apps/marketing — AGENTS.md
 
-Public marketing site for MENO. Plan and copy rules: `docs/product/LANDING_PAGE.md`.
+Public marketing site for Marunthagam. Plan and copy rules: `docs/product/LANDING_PAGE.md`.
 
 ## Design source
 
@@ -21,14 +21,14 @@ scroll-in fade + 12px rise (400ms, 60ms stagger), accordion gallery that opens o
 `/contact` · `/faq` · `/privacy` · `/terms` (drafts, marked pending legal review) · 404 · `sitemap.xml`.
 Added: `/solutions` (roles) · `/gst` (GST + compliance, month-end stepper) · `/integrations` · `/demo` (POS, offline,
 dashboard, expiry heatmap, keyboard, time-saved calculator, all on sample data) · `/compare` (from
-`docs/product/research/COMPETITOR_AUDIT.md`; MENO is always "planned", ✓ = advertised, dash = not found) ·
+`docs/product/research/COMPETITOR_AUDIT.md`; Marunthagam is always "planned", ✓ = advertised, dash = not found) ·
 `/roadmap` · `/glossary`. Copy for these lives in `src/content/{compare,roadmap,roles,glossary}.ts`.
 
 ## Rules
 
 - **Next.js static export**, served by Nginx. No API routes, no server actions, no tenant data, no secrets.
-  The contact/pilot forms open the visitor's email app (phase 1); phase 2 posts to `meno-api`, never a Next.js route.
-- **Not the app.** No `@meno/ui` / `@meno/api-client` imports; the ERP bundle never ships marketing code.
+  The contact/pilot forms open the visitor's email app (phase 1); phase 2 posts to `marunthagam-api`, never a Next.js route.
+- **Not the app.** No `@marunthagam/ui` / `@marunthagam/api-client` imports; the ERP bundle never ships marketing code.
 - **Copy** lives in `src/content/site.ts` and `src/content/features.ts`. Honesty rules: no invented customers,
   ratings, logos, testimonials or prices; GST is "prepare, validate, export", never "file"; later-phase features are
   tagged "Later"; medicine and people names on mock-ups are invented. Demo money maths uses integer paise.

@@ -3,8 +3,8 @@
  * papers stay in English (ADR-0025). Every figure is the API's decimal text; nothing is added up here. It carries what
  * the printed invoice carries, except the QR codes.
  */
-import type { SalesPrintCopy, SalesPrintView } from "@meno/api-client";
-import { formatDate, formatMoney } from "@meno/ui";
+import type { SalesPrintCopy, SalesPrintView } from "@marunthagam/api-client";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { amountInWords, verifyPath } from "@/features/sales/printUtils";
 

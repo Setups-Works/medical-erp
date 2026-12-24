@@ -20,15 +20,15 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0014](0014-configuration-over-hardcoding.md) | Configuration over hard-coding, four-layer validation | Accepted |
 | [0015](0015-license-keys-signed-certificates.md) | License keys + server-side licenses + Ed25519-signed certificates | Proposed |
 | [0016](0016-tamper-evident-records-and-device-signing.md) | Hash-chained posted records and device-signed offline bills | Proposed |
-| [0017](0017-ai-assistant-shared-llm.md) | AI assistant on one shared LLM provider, behind meno-api tools | Proposed |
-| [0018](0018-azure-app-service.md) | Azure App Service (Java 21, shared B1 plan) for meno-api until the pilot | Accepted |
-| [0019](0019-per-tenant-roles-overlay.md) | Per-tenant roles as an overlay on MENO's default roles | Proposed |
-| [0020](0020-platform-staff-realm.md) | A separate realm for MENO platform staff | Proposed |
-| [0021](0021-pincode-online-lookup.md) | PIN codes missing from MENO's list are looked up online (api.postalpincode.in) | Accepted |
+| [0017](0017-ai-assistant-shared-llm.md) | AI assistant on one shared LLM provider, behind marunthagam-api tools | Proposed |
+| [0018](0018-azure-app-service.md) | Azure App Service (Java 21, shared B1 plan) for marunthagam-api until the pilot | Accepted |
+| [0019](0019-per-tenant-roles-overlay.md) | Per-tenant roles as an overlay on Marunthagam's default roles | Proposed |
+| [0020](0020-platform-staff-realm.md) | A separate realm for Marunthagam platform staff | Proposed |
+| [0021](0021-pincode-online-lookup.md) | PIN codes missing from Marunthagam's list are looked up online (api.postalpincode.in) | Accepted |
 | [0024](0024-field-sales-on-the-web.md) | Salesman field orders as a web page with an offline day in the browser | Proposed |
 | [0025](0025-screen-languages.md) | Screens translated where elements are created, with the English text as the key | Proposed |
 | [0026](0026-public-api-keys.md) | Other programs use the ordinary API with a scoped key | Proposed |
-| [0027](0027-ifsc-online-lookup.md) | IFSC codes missing from MENO's list are looked up online (ifsc.razorpay.com) | Accepted |
+| [0027](0027-ifsc-online-lookup.md) | IFSC codes missing from Marunthagam's list are looked up online (ifsc.razorpay.com) | Accepted |
 | [0028](0028-field-collection-and-camera-count-on-the-web.md) | Field collection and camera stock counting are web pages (MOB-03, MOB-05) | Proposed |
 | [0029](0029-offline-copy-in-the-vault.md) | The desktop's offline copy is an encrypted vault file, not a database | Accepted |
 | [0030](0030-owner-overview-on-the-web.md) | The owner app is a web page; phone alerts need it open (MOB-01) | Proposed |

@@ -1,5 +1,5 @@
-import { passwordStrength } from "@meno/validation";
-import { cn } from "@meno/ui";
+import { passwordStrength } from "@marunthagam/validation";
+import { cn } from "@marunthagam/ui";
 
 const LABELS = ["Too short", "Weak", "Good", "Strong"] as const;
 

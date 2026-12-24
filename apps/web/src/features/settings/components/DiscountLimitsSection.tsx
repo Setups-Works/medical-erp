@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Callout, Card, Skeleton } from "@meno/ui";
+import { Callout, Card, Skeleton } from "@marunthagam/ui";
 import { keys } from "@/lib/query/keys";
 import { problemMessage } from "@/lib/problem";
 import { useDiscountLimits } from "../queries";

@@ -1,7 +1,7 @@
 "use client";
 
-import type { SalesCreditNoteSummary } from "@meno/api-client";
-import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
+import type { SalesCreditNoteSummary } from "@marunthagam/api-client";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { customerLabel } from "../salesReturnUtils";
 import { SALES_CREDIT_NOTE_EMPTY, SALES_CREDIT_NOTE_EMPTY_FILTERED, settleText } from "../salesCreditNoteUtils";

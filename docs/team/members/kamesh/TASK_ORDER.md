@@ -1,7 +1,7 @@
 # Kamesh — task order
 
 > **Generated** by `npm run task-order` in `project-management/` from the docs. Don't edit by hand: change the plan docs or `docs/team/OWNERSHIP_MATRIX.md`, then re-run it.
-> The Step numbers are the same as in MENO Hub → **My tasks**, where every task has its full description and checklist.
+> The Step numbers are the same as in Marunthagam Hub → **My tasks**, where every task has its full description and checklist.
 
 **How to use it:** work from the lowest open step. Finish a step (merged, checklist ticked, card in Done) before starting the next. If you are blocked, take the next step and say so at stand-up. Tasks shared with someone show who in **With**.
 
@@ -62,7 +62,7 @@
 
 | Step | Task | Type | With |
 |---|---|---|---|
-| 37 | `taxation` GstCalculator & `pricing` engine passing test vectors (pair with Nitheesh): Java twin of every `@meno/billing-engine` function listed in `docs/architecture/BACKEND_IMPLEMENTATION.md` §4; `TestVectorsTest` loads all 72 vectors | Groundwork | — |
+| 37 | `taxation` GstCalculator & `pricing` engine passing test vectors (pair with Nitheesh): Java twin of every `@marunthagam/billing-engine` function listed in `docs/architecture/BACKEND_IMPLEMENTATION.md` §4; `TestVectorsTest` loads all 72 vectors | Groundwork | — |
 | 38 | `inventory`: batch, movement ledger, stock_balance, adjustments, nightly reconciliation job | Groundwork | — |
 | 39 | `purchase`: PO, GRN, verification, invoice entry, posting, reversal, duplicate detection, import pipeline | Groundwork | — |
 | 40 | AUT-10 Data step: start fresh, Excel templates or migrate from current software; dry run, review and approve before commit; masters → opening stock by batch → outstanding → ledger openings | Feature | Meyyarivu |
@@ -272,7 +272,7 @@
 | 229 | PTY-28 Agent master and party agent/salesman with commission %; commission report | Feature | Ashok |
 | 230 | PUR-16 PDF / scanned purchase bill import: read lines from a distributor PDF or photo into a draft purchase that is reviewed before posting (brings MKT-09 forward for purchases) | Feature | Meyyarivu |
 | 231 | PUR-17 Optimal stock levels: min / max per item and branch computed from sales velocity, lead time and expiry risk; request fulfilment rate (short-book hits vs misses) | Feature | Meyyarivu |
-| 232 | MKT-03 Retailer → distributor online ordering (ERP-to-ERP): a retailer on MENO sends a PO that arrives as a sales order at a distributor on MENO, with live stock, rates and schemes; item codes, HSN and GST mapped automatically | Feature | Meyyarivu |
+| 232 | MKT-03 Retailer → distributor online ordering (ERP-to-ERP): a retailer on Marunthagam sends a PO that arrives as a sales order at a distributor on Marunthagam, with live stock, rates and schemes; item codes, HSN and GST mapped automatically | Feature | Meyyarivu |
 | 233 | MKT-10 Consolidated multi-branch dashboard for chains | Feature | Meyyarivu |
 | 234 | WHS-11 Routes and beats (web): retailers per route, visit days | Feature | Meyyarivu |
 | 235 | WHS-12 Delivery planning: schedule dispatches by route/vehicle, pick lists per trip | Feature | Meyyarivu |
@@ -307,7 +307,7 @@
 | 259 | AIA-05 Sales tools: `get_sales_summary` (period ≤ 366 days, group by day / week / month, compare to previous period or last year), `get_top_items`, `get_payment_mode_split`, from reporting views, tenant time zone | Feature | Nitheesh |
 | 260 | AIA-06 Stock tools: `get_low_stock_items`, `get_expiring_batches`, `search_inventory` (name, salt or barcode) through read-only `StockQueryFacade` and `CatalogFacade` | Feature | Nitheesh |
 | 261 | AIA-07 Bill quote tool: `quote_bill` prices lines through `PricingEngine` + `GstCalculator` (passes every case in `contracts/test-vectors/`); a quote only, never an invoice; the model explains, it never calculates | Feature | Nitheesh |
-| 262 | PUR-18 Distributor marketplace: compare rates, schemes and stock across connected distributors and place POs from one screen (extends MKT-03 beyond MENO-to-MENO) (verify) partner agreements | Feature | Meyyarivu |
+| 262 | PUR-18 Distributor marketplace: compare rates, schemes and stock across connected distributors and place POs from one screen (extends MKT-03 beyond Marunthagam-to-Marunthagam) (verify) partner agreements | Feature | Meyyarivu |
 | 263 | MKT-09 AI-assisted item onboarding: create items and a draft purchase from a photo or PDF of a supplier bill | Feature | Meyyarivu |
 | 264 | WHS-10 Retailer self-ordering portal (web) | Feature | Meyyarivu |
 | 265 | GST-08 TCS/TDS fields where applicable (verify) | Feature | Gokul |

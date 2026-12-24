@@ -1,7 +1,7 @@
-import { isApiError, type GoodsReceiptDetail } from "@meno/api-client";
-import { d, fixed } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
-import type { PurchaseLineForm } from "@meno/validation";
+import { isApiError, type GoodsReceiptDetail } from "@marunthagam/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import type { Tint } from "@marunthagam/ui";
+import type { PurchaseLineForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const GRN_HREF = "/purchase/grn/";

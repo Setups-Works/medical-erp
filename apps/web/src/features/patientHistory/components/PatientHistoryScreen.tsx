@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { PatientHistoryItem } from "@meno/api-client";
-import { Badge, Callout, Card, Field, Pagination, ReportPage, Select, Skeleton, formatDate } from "@meno/ui";
-import { prescriptionAccessPurposes } from "@meno/validation";
+import type { PatientHistoryItem } from "@marunthagam/api-client";
+import { Badge, Callout, Card, Field, Pagination, ReportPage, Select, Skeleton, formatDate } from "@marunthagam/ui";
+import { prescriptionAccessPurposes } from "@marunthagam/validation";
 import { purposeLabel } from "@/features/compliance/register";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

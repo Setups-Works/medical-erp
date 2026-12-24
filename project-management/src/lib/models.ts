@@ -105,7 +105,7 @@ const notificationSchema = new Schema(
   { timestamps: { createdAt: true, updatedAt: false } },
 );
 
-/** Product map: the MENO sidebar (docs/design/NAVIGATION.md) and capability list (docs/product/COVERAGE.md). */
+/** Product map: the Marunthagam sidebar (docs/design/NAVIGATION.md) and capability list (docs/product/COVERAGE.md). */
 const productItemSchema = new Schema({
   kind: { type: String, enum: ["menu", "capability", "page", "role", "feature"], required: true },
   group: { type: String, default: "" },

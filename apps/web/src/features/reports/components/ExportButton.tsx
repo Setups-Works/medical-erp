@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@meno/ui";
+import { Button, Icon } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

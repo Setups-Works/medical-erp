@@ -1,6 +1,6 @@
-import { isApiError } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
-import { CLAIM_QTY_PATTERN, CLAIM_RATE_PATTERN } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
+import { CLAIM_QTY_PATTERN, CLAIM_RATE_PATTERN } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const CLAIMS_HREF = "/purchase/claims/";

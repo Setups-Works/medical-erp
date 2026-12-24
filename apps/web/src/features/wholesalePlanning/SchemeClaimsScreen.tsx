@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, Card, DataTable, DatePicker, Field, formatDate, formatMoney } from "@meno/ui";
-import { schemeClaimForm, schemeSettleForm } from "@meno/validation";
+import { Callout, Card, DataTable, DatePicker, Field, formatDate, formatMoney } from "@marunthagam/ui";
+import { schemeClaimForm, schemeSettleForm } from "@marunthagam/validation";
 import { RegisterForm } from "@/features/financeRegisters/RegisterForm";
 import { indiaToday } from "@/features/platform/utils";
 import { api } from "@/lib/api";

@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 /** Row outcome as the API sends it → label and badge tint. */

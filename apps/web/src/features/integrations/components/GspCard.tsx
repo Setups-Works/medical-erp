@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import type { GspConnection } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, Input, formatDate } from "@meno/ui";
-import { formErrors, gspForm } from "@meno/validation";
+import type { GspConnection } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, Input, formatDate } from "@marunthagam/ui";
+import { formErrors, gspForm } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ChequeFormat } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Select, Skeleton } from "@meno/ui";
-import { chequeFormatForm, type ChequeFormatForm } from "@meno/validation";
+import type { ChequeFormat } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { chequeFormatForm, type ChequeFormatForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useChequeFormats, useChequeOptions, useSaveChequeFormat } from "../queries";

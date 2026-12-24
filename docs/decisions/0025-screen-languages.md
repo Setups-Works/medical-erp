@@ -10,7 +10,7 @@ PLT-18 asks for Tamil and Hindi beside English. The web app has some 5,000 Engli
 ## Options considered
 1. **A translation library with keys.** The usual way, and it handles plurals and sentences with values in them. It means editing every screen, and every new screen must follow it.
 2. **Translate inside the shared components of `packages/ui`.** Fewer edits, but plain headings and paragraphs in the screens stay in English.
-3. **Translate where React elements are created.** `apps/web` compiles its JSX against `@meno/ui/jsx-runtime`, which looks each whole phrase up in a phrase book.
+3. **Translate where React elements are created.** `apps/web` compiles its JSX against `@marunthagam/ui/jsx-runtime`, which looks each whole phrase up in a phrase book.
 
 ## Decision (proposed)
 Option 3.

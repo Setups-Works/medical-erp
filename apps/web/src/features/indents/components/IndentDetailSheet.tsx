@@ -2,15 +2,15 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { IndentDetail, IndentLine } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Field, Skeleton, Textarea, formatDate, StatusText } from "@meno/ui";
-import { indentReasonForm } from "@meno/validation";
+import type { IndentDetail, IndentLine } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Field, Skeleton, Textarea, formatDate, StatusText } from "@marunthagam/ui";
+import { indentReasonForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCancelIndent, useIndent, useReceiveTransfer, useSubmitIndent } from "../queries";
 import { lineOutcome, statusMeta } from "../utils";
 import { IndentFormSheet } from "./IndentFormSheet";
-import type { IndentOptions } from "@meno/api-client";
+import type { IndentOptions } from "@marunthagam/api-client";
 
 /**
  * One indent with what happened to every line (PUR-20): the outlet changes a draft, submits it, withdraws it before head office

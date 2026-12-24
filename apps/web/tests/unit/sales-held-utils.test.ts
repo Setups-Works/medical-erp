@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { billName, canDiscardHeld, customerName, heldErrorMessage, heldStatus, isHeldStale, qtyWithFree, relativeTime, sentAmount, sentDiscount } from "@/features/sales/heldUtils";
 
 const NOW = Date.parse("2026-12-08T10:00:00Z");

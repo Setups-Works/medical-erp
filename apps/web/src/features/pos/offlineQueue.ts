@@ -1,7 +1,7 @@
 "use client";
 
-import type { PosBillRequest } from "@meno/api-client";
-import { isApiError, isNoAnswerStatus } from "@meno/api-client";
+import type { PosBillRequest } from "@marunthagam/api-client";
+import { isApiError, isNoAnswerStatus } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
 import { deviceBridge } from "@/lib/desktopDevice";

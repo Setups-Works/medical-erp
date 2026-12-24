@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { instantFromZone } from "@meno/ui";
-import type { StatusNoticeValues, StatusUpdateValues } from "@meno/validation";
+import { instantFromZone } from "@marunthagam/ui";
+import type { StatusNoticeValues, StatusUpdateValues } from "@marunthagam/validation";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 

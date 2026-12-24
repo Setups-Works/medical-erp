@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Button, Callout, Card, Field, Icon, PageHeader, SearchInput, Segmented, Select, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Field, Icon, PageHeader, SearchInput, Segmented, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useExportItems, useItemOptions, type ItemFilter } from "../queries";

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { endDateForm, hsnRateForm, taxRateForm } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { endDateForm, hsnRateForm, taxRateForm } from "@marunthagam/validation";
 import {
   activeParam,
   endBeforeStart,

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Input, formatInstantInZone } from "@meno/ui";
+import { Button, Callout, Card, Input, formatInstantInZone } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useQuarantinedBills, useResolveOfflineBill } from "../offlineQueries";
 

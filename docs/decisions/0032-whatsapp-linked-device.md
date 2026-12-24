@@ -7,8 +7,8 @@ The Meta Cloud API needs a business account, approved templates and a fee per me
 
 ## Decision
 - Each business chooses: **Cloud API** (official, default) or **linked phone** (linked like WhatsApp Web by scanning a QR code).
-- The linked phone runs in `apps/whatsapp-gateway`, a small Node service using Baileys (MIT). Baileys has no Java equivalent we would trust, and an unofficial protocol library should not live inside `meno-api`.
-- The gateway is a transport only: no business rules and no database. `meno-api` keeps the choice, consent, limits and history.
+- The linked phone runs in `apps/whatsapp-gateway`, a small Node service using Baileys (MIT). Baileys has no Java equivalent we would trust, and an unofficial protocol library should not live inside `marunthagam-api`.
+- The gateway is a transport only: no business rules and no database. `marunthagam-api` keeps the choice, consent, limits and history.
 - API to gateway: bearer secret. Gateway to API: HMAC-signed reports. The phone's keys are AES-256-GCM encrypted on the gateway's disk.
 - **Off by default**: a server must configure the gateway, and each business must accept the risk.
 

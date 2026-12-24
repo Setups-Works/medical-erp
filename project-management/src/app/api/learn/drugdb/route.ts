@@ -4,7 +4,7 @@ import { HttpError, route } from "@/lib/api";
 /*
  * Teaching-only proxy for the Learn lesson "Indian medicine data" (Day 19).
  * DrugDB sends no CORS headers, so the browser can't call it directly. This route also keeps the
- * key server-side, the same pattern MENO's INT-11 adapter will use. Signed-in users only, read-only,
+ * key server-side, the same pattern Marunthagam's INT-11 adapter will use. Signed-in users only, read-only,
  * nothing stored. Without DRUGDB_API_KEY, DrugDB applies its visitor limits (400 searches a day).
  */
 const BASE = "https://drugdb.in/v1";

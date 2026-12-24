@@ -3,7 +3,7 @@
  * store, not React Query: it must survive sign-out clears and never pause when the network is down.
  */
 import { useSyncExternalStore } from "react";
-import type { OfflineCatalogue } from "@meno/api-client";
+import type { OfflineCatalogue } from "@marunthagam/api-client";
 
 export type OfflineState = {
   catalogue: OfflineCatalogue | null;

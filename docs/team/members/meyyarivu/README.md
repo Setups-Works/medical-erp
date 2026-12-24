@@ -6,7 +6,7 @@ Own the frontend foundation and the high-speed transactional screens — POS, pu
 
 ## You own (CODEOWNER)
 
-Full split: [OWNERSHIP_MATRIX.md](../../OWNERSHIP_MATRIX.md). You build **most of MENO's transactional screens**: every feature with prefix AUT, NAV, NTF, SEC, PUR, INV, IJX, MKT, POS, WHS, DOC, DSK, MOB.
+Full split: [OWNERSHIP_MATRIX.md](../../OWNERSHIP_MATRIX.md). You build **most of Marunthagam's transactional screens**: every feature with prefix AUT, NAV, NTF, SEC, PUR, INV, IJX, MKT, POS, WHS, DOC, DSK, MOB.
 
 - `packages/ui/` (tokens, shadcn components), `packages/validation/` (Zod schemas)
 - `docs/design/` (token changes need Nitheesh)

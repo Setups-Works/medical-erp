@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dispatchForm } from "@meno/validation";
+import { dispatchForm } from "@marunthagam/validation";
 
 describe("dispatch details form (WHS-16)", () => {
   const empty = { orderNo: "", orderDate: "", lrNo: "", lrDate: "", transporterName: "", vehicleNo: "", cases: "", weightKg: "" };

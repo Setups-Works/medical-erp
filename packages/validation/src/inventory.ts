@@ -1,6 +1,6 @@
 /**
  * Racks (CAT-07) and stock adjustments (INV-07): mirror RackController and StockAdjustmentController / AdjustmentRules
- * in meno-api. The API has the last word (a taken rack code, a decrease below zero, the reason's direction are answered
+ * in marunthagam-api. The API has the last word (a taken rack code, a decrease below zero, the reason's direction are answered
  * there). Quantities stay strings (AGENTS.md rule 5); the only checks here are on their text.
  */
 import { z } from "zod";

@@ -1,6 +1,6 @@
 /** @jsxImportSource react */
 // Printed papers stay in English (PLT-18, ADR-0025).
-import type { DosageLabelForm } from "@meno/validation";
+import type { DosageLabelForm } from "@marunthagam/validation";
 
 export type PrintableLabel = { lineNo: number; medicine: string; batch: string; expiry: string; form: DosageLabelForm };
 type Props = { supplier: string; address: string; billNo: string; labels: PrintableLabel[] };

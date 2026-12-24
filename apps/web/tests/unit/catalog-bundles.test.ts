@@ -1,4 +1,4 @@
-import { ApiError, type Bundle, type BundleComponent } from "@meno/api-client";
+import { ApiError, type Bundle, type BundleComponent } from "@marunthagam/api-client";
 import { describe, expect, it } from "vitest";
 import { bundleErrorTarget, bundleToForm, bundleToUpdateRequest, componentIssue, componentSummary, emptyBundleForm, fieldPath, formToCreateRequest, formToUpdateRequest, unusableCount } from "@/features/catalog/bundles";
 

@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import type { NotificationItem } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, PageHeader, Pagination, Segmented, Skeleton } from "@meno/ui";
+import type { NotificationItem } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, PageHeader, Pagination, Segmented, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { NOTIFICATION_PAGE_SIZE, useMarkAllRead, useMarkRead, useNotifications } from "../queries";

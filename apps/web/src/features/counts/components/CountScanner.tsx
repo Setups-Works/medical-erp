@@ -2,8 +2,8 @@
 
 import { useCallback, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Field, Input, formatDate } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, formatDate } from "@marunthagam/ui";
 import { useBarcodeCamera } from "@/hooks/useBarcodeCamera";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";

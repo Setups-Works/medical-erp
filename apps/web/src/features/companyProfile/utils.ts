@@ -1,5 +1,5 @@
-import type { CompanyProfileRequest, CompanyProfileView } from "@meno/api-client";
-import type { CompanyProfileForm } from "@meno/validation";
+import type { CompanyProfileRequest, CompanyProfileView } from "@marunthagam/api-client";
+import type { CompanyProfileForm } from "@marunthagam/validation";
 
 /** A saved profile as form values; the phone comes back as +91XXXXXXXXXX and the form shows 10 digits. */
 export function profileToForm(p: CompanyProfileView): CompanyProfileForm {

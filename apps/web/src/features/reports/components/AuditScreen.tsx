@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { AuditEntry } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Pagination, Select, cn, type DataColumn } from "@meno/ui";
+import type { AuditEntry } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Pagination, Select, cn, type DataColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { AUDIT_PAGE_SIZE, useAuditEvents, useAuditOptions, type AuditFilter } from "../queries";

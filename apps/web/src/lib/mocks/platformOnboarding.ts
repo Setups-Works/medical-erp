@@ -1,4 +1,4 @@
-/** MSW handlers for /platform/onboarding (PLT-28). Local dev and e2e only; fixed synthetic businesses, same codes and rules as meno-api. */
+/** MSW handlers for /platform/onboarding (PLT-28). Local dev and e2e only; fixed synthetic businesses, same codes and rules as marunthagam-api. */
 import { http, HttpResponse } from "msw";
 import { STAFF, problem, staffToken } from "./platform";
 
@@ -28,8 +28,8 @@ const view = (r: Row) => ({
 });
 const templates = (r: Row) =>
   r.stage === "FIRST_BILLS" ? [] : [
-    { template: "SETUP_REMINDER", label: "Continue your set-up", subject: `Continue setting up ${r.name} on MENO`, body: `Hello,\n\nThe set-up of ${r.name} is waiting at "${label(r.stage)}".\n\nThe MENO team` },
-    { template: "SETUP_OFFER_HELP", label: "Offer a set-up call", subject: `Can we help you set up ${r.name}?`, body: `Hello,\n\nWe can go through "${label(r.stage)}" with you on a call.\n\nThe MENO team` },
+    { template: "SETUP_REMINDER", label: "Continue your set-up", subject: `Continue setting up ${r.name} on Marunthagam`, body: `Hello,\n\nThe set-up of ${r.name} is waiting at "${label(r.stage)}".\n\nThe Marunthagam team` },
+    { template: "SETUP_OFFER_HELP", label: "Offer a set-up call", subject: `Can we help you set up ${r.name}?`, body: `Hello,\n\nWe can go through "${label(r.stage)}" with you on a call.\n\nThe Marunthagam team` },
   ];
 const channels = [
   { code: "EMAIL", label: "Email", sendsTo: "o***@shop.test" },

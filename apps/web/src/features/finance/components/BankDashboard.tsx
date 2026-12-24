@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Callout, Card, DataTable, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import type { BankDashboardAccount } from "@meno/api-client";
+import { Callout, Card, DataTable, Skeleton, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import type { BankDashboardAccount } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 import { useBankDashboard } from "../booksQueries";
 import { BankEntriesCard } from "./BankEntriesCard";

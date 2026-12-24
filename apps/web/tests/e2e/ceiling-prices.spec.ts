@@ -28,7 +28,7 @@ async function open(page: Page) {
 test.describe("ceiling prices", () => {
   test("says where the prices come from and that the check only advises, and starts empty", async ({ page }) => {
     await open(page);
-    await expect(page.getByTestId("ceiling-notes")).toContainText("Ceiling prices are entered by your pharmacy from NPPA notifications. MENO does not supply or update them.");
+    await expect(page.getByTestId("ceiling-notes")).toContainText("Ceiling prices are entered by your pharmacy from NPPA notifications. Marunthagam does not supply or update them.");
     await expect(page.getByTestId("ceiling-notes")).toContainText("Advisory only: purchase and billing do not check these prices until they are built.");
     await expect(page.getByTestId("ceiling-list")).toContainText("No ceiling prices recorded.");
     await page.getByRole("tab", { name: "MRP check" }).click();

@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Skeleton } from "@meno/ui";
+import { Skeleton } from "@marunthagam/ui";
 import { platformSession, usePlatformStaff } from "../session";
 
 /** Staff pages: no staff session (first visit, reload, expired token) → /platform/login with ?next=. */

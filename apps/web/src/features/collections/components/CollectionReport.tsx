@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, DatePicker, Field, FilterBar, Progress, Skeleton, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@meno/ui";
+import { Button, Callout, DatePicker, Field, FilterBar, Progress, Skeleton, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCollectionReport } from "../queries";
 

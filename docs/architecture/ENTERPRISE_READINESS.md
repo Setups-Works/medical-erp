@@ -1,4 +1,4 @@
-# Enterprise readiness: the standards MENO is held to
+# Enterprise readiness: the standards Marunthagam is held to
 
 > What turns a pharmacy billing app into enterprise software a 50-store chain or a large distributor can trust. Every target here is a number someone can test; every number lives in configuration or an SLO file, not in code. Owners: Nitheesh (platform, security), Jeeva (infrastructure, reliability), Ashok (performance and accessibility testing), Prakalya (support process). Features: FEATURES §31. ⚠ = confirm before committing to a customer.
 

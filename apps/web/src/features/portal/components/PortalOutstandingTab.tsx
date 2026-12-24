@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Callout, Card, DataTable, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Card, DataTable, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { usePortalOutstanding, useSessionEnd } from "../queries";
 

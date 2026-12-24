@@ -1,8 +1,8 @@
 "use client";
 
 import { Controller, type UseFormReturn } from "react-hook-form";
-import { Field, FieldGroup, Input, Select } from "@meno/ui";
-import type { ItemAddForm } from "@meno/validation";
+import { Field, FieldGroup, Input, Select } from "@marunthagam/ui";
+import type { ItemAddForm } from "@marunthagam/validation";
 import { useSuppliers } from "@/features/party/queries";
 import { useWarehouses } from "@/features/warehouses/queries";
 import { usePermissions } from "@/hooks/usePermissions";

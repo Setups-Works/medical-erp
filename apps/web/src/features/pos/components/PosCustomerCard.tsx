@@ -3,8 +3,8 @@
 import { NO_WALK_IN, type WalkInDetails } from "../walkIn";
 import { WalkInFields } from "./WalkInFields";
 import { useState } from "react";
-import { Button, Callout, Input, Popover, PopoverContent, PopoverTrigger } from "@meno/ui";
-import { INDIAN_MOBILE_PATTERN } from "@meno/validation";
+import { Button, Callout, Input, Popover, PopoverContent, PopoverTrigger } from "@marunthagam/ui";
+import { INDIAN_MOBILE_PATTERN } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { customerHref } from "@/features/party/utils";

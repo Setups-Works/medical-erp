@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { d, fixed } from "@meno/billing-engine";
-import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@meno/ui";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useDebitNote } from "../debitNoteQueries";

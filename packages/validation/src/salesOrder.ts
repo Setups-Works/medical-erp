@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- sales order (WHS-01): mirrors SalesOrderRules / SalesOrderService in meno-api
+// ---------------------------------------------------------------- sales order (WHS-01): mirrors SalesOrderRules / SalesOrderService in marunthagam-api
 
 /** Quantity and free quantity: below 100000, up to 3 decimals. Same pattern as SalesOrderRules. */
 export const SALES_ORDER_QTY_PATTERN = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;

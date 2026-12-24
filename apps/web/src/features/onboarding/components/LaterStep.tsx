@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Callout, Card, Icon, PageHeader } from "@meno/ui";
+import { Button, Callout, Card, Icon, PageHeader } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChecklist, useSkipStep } from "../queries";
 import { nextRoute, stepCopy } from "../utils";

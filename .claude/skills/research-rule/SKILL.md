@@ -1,6 +1,6 @@
 ---
 name: research-rule
-description: Resolve a missing or unconfirmed MENO business, tax or legal rule by researching the web, recording it with its source, and building it as configuration. Use whenever a rule is not in docs/ or the issue (GST rate, e-invoice threshold, drug schedule, retention, TDS, rounding), or when a feature has a ⚠. Never ask the developer and never guess.
+description: Resolve a missing or unconfirmed Marunthagam business, tax or legal rule by researching the web, recording it with its source, and building it as configuration. Use whenever a rule is not in docs/ or the issue (GST rate, e-invoice threshold, drug schedule, retention, TDS, rounding), or when a feature has a ⚠. Never ask the developer and never guess.
 ---
 
 # Research a rule

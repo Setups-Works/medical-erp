@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { WhatsAppTemplate } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Select, Textarea, type DataColumn } from "@meno/ui";
-import { whatsappTemplateForm } from "@meno/validation";
+import type { WhatsAppTemplate } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Select, Textarea, type DataColumn } from "@marunthagam/ui";
+import { whatsappTemplateForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useCreateTemplate, useDeleteTemplate, useUpdateTemplate, useWhatsAppSummary, useWhatsAppTemplates } from "../queries";

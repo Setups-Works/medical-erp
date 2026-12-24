@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { salesOrderFormFor } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { salesOrderFormFor } from "@marunthagam/validation";
 import { canCancel, canConfirm, isNumberSeriesMissing, isStale, salesLineAmount, salesOrderErrorMessage, salesOrderStatus, salesOrderSubtotal, statusFromQuery, trimDecimal } from "@/features/sales-orders/utils";
 
 const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });

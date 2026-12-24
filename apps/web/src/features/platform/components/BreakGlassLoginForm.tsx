@@ -4,8 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input, PasswordInput, Textarea } from "@meno/ui";
-import { breakGlassLogin, type BreakGlassLoginForm as FormValues, type BreakGlassLoginValues } from "@meno/validation";
+import { Button, Callout, Field, Input, PasswordInput, Textarea } from "@marunthagam/ui";
+import { breakGlassLogin, type BreakGlassLoginForm as FormValues, type BreakGlassLoginValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { usePlatformBreakGlass } from "../queries";
 

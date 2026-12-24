@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { AdjustmentSummary } from "@meno/api-client";
-import { Button, Callout, DataList, ListPage, Pagination, SearchInput, Segmented, formatCount, type DataColumn } from "@meno/ui";
+import type { AdjustmentSummary } from "@marunthagam/api-client";
+import { Button, Callout, DataList, ListPage, Pagination, SearchInput, Segmented, formatCount, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { formatDateTime } from "@/features/reports/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

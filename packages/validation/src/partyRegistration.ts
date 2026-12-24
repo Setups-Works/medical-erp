@@ -1,5 +1,5 @@
 /**
- * Party registration links (PTY-33): mirrors PartyRegistrationService in meno-api (who the link is for, email, note, reject
+ * Party registration links (PTY-33): mirrors PartyRegistrationService in marunthagam-api (who the link is for, email, note, reject
  * reason). The API checks every rule again. The party's own form is the Add customer form (`partyForm`).
  */
 import { z } from "zod";

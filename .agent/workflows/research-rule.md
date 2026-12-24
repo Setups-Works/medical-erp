@@ -1,5 +1,5 @@
 ---
-description: Resolve a missing or unconfirmed MENO business, tax or legal rule by researching the web, recording it with its source, and building it as configuration
+description: Resolve a missing or unconfirmed Marunthagam business, tax or legal rule by researching the web, recording it with its source, and building it as configuration
 ---
 
 Same playbook as `.claude/skills/research-rule/SKILL.md` (every AI agent follows the same steps):

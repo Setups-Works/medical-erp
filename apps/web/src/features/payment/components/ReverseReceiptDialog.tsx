@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Textarea, formatMoney } from "@meno/ui";
-import { RECEIPT_REASON_MAX, reverseReceiptForm, type ReverseReceiptValues } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Textarea, formatMoney } from "@marunthagam/ui";
+import { RECEIPT_REASON_MAX, reverseReceiptForm, type ReverseReceiptValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useReverseReceipt } from "../receiptQueries";
 import { receiptProblem } from "../receiptUtils";

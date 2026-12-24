@@ -1,8 +1,8 @@
 "use client";
 
 import { createPortal } from "react-dom";
-import type { PosQuote } from "@meno/api-client";
-import { Button, Dialog, DialogContent, Icon, Kbd, formatDate, formatMoney } from "@meno/ui";
+import type { PosQuote } from "@marunthagam/api-client";
+import { Button, Dialog, DialogContent, Icon, Kbd, formatDate, formatMoney } from "@marunthagam/ui";
 import { printBill } from "@/features/sales/desktopPrint";
 
 export type ProvisionalSlip = {

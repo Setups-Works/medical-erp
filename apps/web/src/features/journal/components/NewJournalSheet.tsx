@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { JournalLedger } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, Input, Select, formatMoney, isoDateInZone } from "@meno/ui";
-import { journalForm, journalLinesProblem, journalTotals, type JournalKind, type JournalLineDraft } from "@meno/validation";
+import type { JournalLedger } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, Input, Select, formatMoney, isoDateInZone } from "@marunthagam/ui";
+import { journalForm, journalLinesProblem, journalTotals, type JournalKind, type JournalLineDraft } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useJournalOptions, usePostJournal } from "../queries";

@@ -1,6 +1,6 @@
 /**
  * The keyboard movement every screen shares (KEYBOARD_SHORTCUTS.md "Lists" and "Forms"): pure decisions first, then the
- * few DOM lookups, so a screen gets the keys by using the @meno/ui parts and writes no key handling of its own.
+ * few DOM lookups, so a screen gets the keys by using the @marunthagam/ui parts and writes no key handling of its own.
  */
 
 /** Where ↑ ↓ Home End land in a list of `count` rows. `current` is -1 when no row has focus; null leaves the list. */

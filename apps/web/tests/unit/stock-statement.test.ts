@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { StockStatementRow } from "@meno/api-client";
-import { statementEmailFor, statementFilter } from "@meno/validation";
+import type { StockStatementRow } from "@marunthagam/api-client";
+import { statementEmailFor, statementFilter } from "@marunthagam/validation";
 import { groupByCompany, monthLabel, monthOptions, qty } from "@/features/stock-statement/utils";
 
 const row = (itemId: string, manufacturerId?: string, manufacturerName?: string): StockStatementRow => ({ itemId, itemName: itemId, manufacturerId, manufacturerName });

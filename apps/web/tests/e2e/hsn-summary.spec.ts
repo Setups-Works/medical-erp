@@ -24,7 +24,7 @@ test.describe("HSN summary", () => {
     await expect(page.getByRole("link", { name: "Open medicines" })).toHaveAttribute("href", /\/masters\/items\/$/);
     await expect(page.getByTestId("hsn-totals")).toContainText("1,876.50");
     await expect(page.getByTestId("report-figures")).toContainText("Invoices");
-    await expect(page.getByTestId("hsn-notes")).toContainText("This summary is for review. MENO prepares GST data; it does not file returns.");
+    await expect(page.getByTestId("hsn-notes")).toContainText("This summary is for review. Marunthagam prepares GST data; it does not file returns.");
     await expect(page.getByTestId("hsn-notes")).toContainText("Not included yet: credit notes and returns, purchases.");
   });
 

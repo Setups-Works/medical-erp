@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, PageHeader, Select, Skeleton } from "@meno/ui";
+import { Button, Callout, PageHeader, Select, Skeleton } from "@marunthagam/ui";
 import { usePosOptions } from "@/features/pos/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

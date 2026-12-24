@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SalesTargetCreateRequest, SalesTargetUpdateRequest } from "@meno/api-client";
+import type { SalesTargetCreateRequest, SalesTargetUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import type { TargetScope } from "./utils";

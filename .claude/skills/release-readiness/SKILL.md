@@ -1,11 +1,11 @@
 ---
 name: release-readiness
-description: Check MENO against the seven release gates (QA, security, compliance, offline sync, data and no hard-coding, deploy, pilot) and report what is signed off and what blocks release. Use when asked "are we ready to release", "is the software complete", "release checklist", or when the Hub shows Software build complete.
+description: Check Marunthagam against the seven release gates (QA, security, compliance, offline sync, data and no hard-coding, deploy, pilot) and report what is signed off and what blocks release. Use when asked "are we ready to release", "is the software complete", "release checklist", or when the Hub shows Software build complete.
 ---
 
 # Release readiness
 
-The gates and owners are on Hub → Ship MENO and in `docs/team/SHIP_MENO.md`. For each gate gather evidence, do not assume:
+The gates and owners are on Hub → Ship Marunthagam and in `docs/team/SHIP_MENO.md`. For each gate gather evidence, do not assume:
 
 1. **Flows tested:** scenario tests in `docs/testing/TEST_STRATEGY.md` pass; golden vectors pass in Java and the TS billing engine; Playwright green, no skips (`grep -rn "skip\|@Disabled"`).
 2. **Security and tenants:** every tenant endpoint has a cross-tenant test (`AgentGuardsTest`); RLS on every tenant table; scans clean; no secrets in git.

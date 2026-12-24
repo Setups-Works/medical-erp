@@ -1,4 +1,4 @@
-import { formatDateLong } from "@meno/ui";
+import { formatDateLong } from "@marunthagam/ui";
 
 /** Labels for the closed access-purpose codes the API sends (the codes themselves come from /options). */
 export const PURPOSE_LABELS: Record<string, string> = {

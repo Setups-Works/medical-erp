@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, formatMoney } from "@meno/ui";
+import { Callout, formatMoney } from "@marunthagam/ui";
 import { useCreditStanding } from "../queries";
 import { ageText } from "../utils";
 

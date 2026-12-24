@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { EwayBillDetail, EwayRow } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@meno/ui";
-import { EWAY_REASON_DEFAULT_MAX, ewayCancelFor, ewayGeneratedFor, ewayPartBFor } from "@meno/validation";
+import type { EwayBillDetail, EwayRow } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { EWAY_REASON_DEFAULT_MAX, ewayCancelFor, ewayGeneratedFor, ewayPartBFor } from "@marunthagam/validation";
 import { useCancelEway, useEwayOptions, useEwayReadiness, usePrepareEway, useRecordEway, useUpdateEwayPartB, type PartBBody } from "../queries";
 import { EWAY_FIELD, ewayError, isStale } from "../utils";
 

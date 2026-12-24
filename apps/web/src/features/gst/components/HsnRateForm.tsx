@@ -1,11 +1,11 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { TaxRate } from "@meno/api-client";
+import type { TaxRate } from "@marunthagam/api-client";
 import { useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Button, Callout, DatePicker, Field, Input, Select } from "@meno/ui";
-import { hsnRateForm, type HsnRateForm as HsnRateFormInput, type HsnRateValues } from "@meno/validation";
+import { Button, Callout, DatePicker, Field, Input, Select } from "@marunthagam/ui";
+import { hsnRateForm, type HsnRateForm as HsnRateFormInput, type HsnRateValues } from "@marunthagam/validation";
 import { useCreateHsnRate } from "../queries";
 import { applyGstError } from "../errors";
 import { emptyHsnRateForm, formToNewHsnRateRequest, rateLabel } from "../utils";

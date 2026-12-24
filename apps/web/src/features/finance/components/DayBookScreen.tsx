@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader } from "@meno/ui";
+import { PageHeader } from "@marunthagam/ui";
 import { BooksGate } from "./BooksGate";
 import { DayBookView } from "./DayBookView";
 

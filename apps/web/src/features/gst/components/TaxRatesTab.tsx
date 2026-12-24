@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { TaxRate } from "@meno/api-client";
-import { Button, Callout, DataList, Pagination, Segmented, type DataColumn } from "@meno/ui";
+import type { TaxRate } from "@marunthagam/api-client";
+import { Button, Callout, DataList, Pagination, Segmented, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { RATE_PAGE_SIZE, useEndTaxRate, useTaxRates } from "../queries";
 import { SAVED_RATE_HINT, activeParam, inUseText, percentText, periodText, rateLabel, todayIso, type StatusFilter } from "../utils";

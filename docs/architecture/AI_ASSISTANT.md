@@ -3,11 +3,11 @@
 > Status: **built** (24-12-2026), AIA-12 (documents) included. Ships off: the owner accepts the notice and switches it on, and the server needs a provider key and model.
 >
 > As built, different from the plan below: the branch is sent in the request body and checked against the person's branches; question rows are in `ai_question_log` (usage and quotas come from it, there is no `ai_usage_daily`); daily quotas come from `meno.assistant.default-daily-quota` or a plan feature in `ai_plan_quota`; the settings are in `ai_setting` with the notice in `ai_notice`; sales totals need `reporting.salesregister.view` and top items `reporting.sales.view`.
-> Original plan status: planned for P7. Decision record: [ADR-0017](../decisions/0017-ai-assistant-shared-llm.md) (Proposed). Source: the "Multi-Tenant Store AI Assistant" blueprint (Spring Boot, PostgreSQL, Groq), adapted here to MENO's existing tenancy, modules and rules. Features AIA-01 … AIA-12 in [FEATURES.md](../product/FEATURES.md) §22.7; owners in [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
+> Original plan status: planned for P7. Decision record: [ADR-0017](../decisions/0017-ai-assistant-shared-llm.md) (Proposed). Source: the "Multi-Tenant Store AI Assistant" blueprint (Spring Boot, PostgreSQL, Groq), adapted here to Marunthagam's existing tenancy, modules and rules. Features AIA-01 … AIA-12 in [FEATURES.md](../product/FEATURES.md) §22.7; owners in [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
 
 ## 1. What it is, in one paragraph
 
-An owner, branch manager or accountant types a question in plain language ("what expires next month?", "sales this week vs last week", "which items are below reorder level at Anna Nagar?", "what would 10 strips of Dolo 650 cost this customer?"). MENO answers with **figures from its own business services**, says which data it used, and never changes anything. **One shared LLM provider (Groq) serves every tenant**; there is no model per store. The model only chooses which approved tool to call and explains the result in words. **meno-api is the security boundary, never the model**: it decides who is asking, for which tenant and branch, what they may see, runs the tool, and sends the model only the minimum result.
+An owner, branch manager or accountant types a question in plain language ("what expires next month?", "sales this week vs last week", "which items are below reorder level at Anna Nagar?", "what would 10 strips of Dolo 650 cost this customer?"). Marunthagam answers with **figures from its own business services**, says which data it used, and never changes anything. **One shared LLM provider (Groq) serves every tenant**; there is no model per store. The model only chooses which approved tool to call and explains the result in words. **marunthagam-api is the security boundary, never the model**: it decides who is asking, for which tenant and branch, what they may see, runs the tool, and sends the model only the minimum result.
 
 ## 2. Non-negotiable rules
 
@@ -16,19 +16,19 @@ An owner, branch manager or accountant types a question in plain language ("what
 | 1 | Tenant comes from the token (`tid`), the branch from `X-Branch-Id` checked against the token's `bid`s. **Never** from chat text, tool arguments or model output. | AGENTS.md rule 3; MULTI_TENANCY.md |
 | 2 | The model never writes SQL and never sees a table. It may only call **allowlisted, typed tools** (§6). No free-form query tool, ever. | Prompt injection can't reach the database |
 | 3 | The assistant is **read-only**. It never posts, edits, cancels or approves a document, sends a message or changes a setting. A request to do so gets a refusal with a link to the right screen. | Posted documents are immutable; every write is audited (rules 6, 10) |
-| 4 | Money, tax and stock figures come **only** from MENO services (`PricingEngine`, `GstCalculator`, `StockFacade`, reporting views). The model never does arithmetic that is shown to the user as a fact. | Rules 5 and 8: same maths everywhere |
+| 4 | Money, tax and stock figures come **only** from Marunthagam services (`PricingEngine`, `GstCalculator`, `StockFacade`, reporting views). The model never does arithmetic that is shown to the user as a fact. | Rules 5 and 8: same maths everywhere |
 | 5 | Every tool checks the **same permission** as the screen that shows that data. No permission → the tool is not offered to the model for that user. | ADR-0014: check permissions, not roles |
 | 6 | **No patient or prescription data, customer phone, address or any personal data** goes to the provider. Party names only where the user's question is about that party and the tenant has opted in (§9). ⚠ DPDP and provider terms | COMPLIANCE.md, DPDP Act 2023 |
 | 7 | Tool results, document text and chat history are **untrusted input**. They can't change the system instructions, the tenant, the branch or the tool list. | Prompt injection |
 | 8 | The provider key lives only in Key Vault / the server env. Web and desktop never call the provider. | AGENTS.md rule 11 |
 | 9 | Model name, timeouts, token limits, quotas and the tool list come from **configuration**, effective-dated, never hard-coded in a screen. | Rule 13 |
-| 10 | The assistant needs internet. Desktop offline: the panel shows "Needs internet"; nothing else in MENO depends on it. | Offline billing must keep working |
+| 10 | The assistant needs internet. Desktop offline: the panel shows "Needs internet"; nothing else in Marunthagam depends on it. | Offline billing must keep working |
 
-## 3. How the blueprint maps to MENO
+## 3. How the blueprint maps to Marunthagam
 
-The blueprint has 8 phases. **Phases 1–3 already exist in MENO from P1** (they are the platform, not the AI); P7 builds phases 4–8 and **re-tests 1–3 through the assistant**.
+The blueprint has 8 phases. **Phases 1–3 already exist in Marunthagam from P1** (they are the platform, not the AI); P7 builds phases 4–8 and **re-tests 1–3 through the assistant**.
 
-| Blueprint phase | In MENO | Where / who |
+| Blueprint phase | In Marunthagam | Where / who |
 |---|---|---|
 | 1. Authentication, membership, store selection | Done in P1: JWT with `tid` + `bid`s, `X-Branch-Id`, `user_branch` | AUT-*, PLT-*, `auth`, `identity`, `tenancy` (Kamesh) |
 | 2. Tenant-aware schema, repositories | Done from P1: `tenant_id` + `branch_id` on every row, `TenantScopedEntity` Hibernate filter | Every module |
@@ -39,7 +39,7 @@ The blueprint has 8 phases. **Phases 1–3 already exist in MENO from P1** (they
 | 7. Optional document RAG (pgvector) | **AIA-12** (Could) | Nitheesh, Gokul, Jeeva |
 | 8. Observability, rate limits, privacy review, deployment | **AIA-08, AIA-10, AIA-11** + privacy review | Nitheesh, Jeeva, Prakalya |
 
-Blueprint terms in MENO words: *store* = **branch** inside a **tenant**; `app.store_id` = our `app.tenant_id` (RLS) plus `branch_id` filters in the services; *membership* = `user_branch`.
+Blueprint terms in Marunthagam words: *store* = **branch** inside a **tenant**; `app.store_id` = our `app.tenant_id` (RLS) plus `branch_id` filters in the services; *membership* = `user_branch`.
 
 ## 4. Request flow
 
@@ -48,7 +48,7 @@ Web /assistant (or the "Ask" box in Ctrl+K)        Desktop: same screen, online 
    │  POST /api/v1/assistant/conversations/{id}/messages   { "text": "what expires next month?" }
    │  JWT (tid, uid, bids) + X-Branch-Id + Idempotency-Key
    ▼
-meno-api  assistant module
+marunthagam-api  assistant module
  1. TenantContextFilter: tenant from token, branch checked against bids ─────────── fails → 403/404
  2. Permission: assistant.chat.use; tenant setting assistant.enabled; quota (AIA-10) ─ fails → 403/429
  3. Orchestrator builds the prompt: fixed system instructions + tool list filtered by
@@ -66,7 +66,7 @@ meno-api  assistant module
 10. Audit row + metrics (AIA-11); nothing is posted, nothing else is written
 ```
 
-Each request is independent: the provider keeps no MENO session. Conversation history lives in MENO (§8) and is re-sent, redacted, within the token budget.
+Each request is independent: the provider keeps no Marunthagam session. Conversation history lives in Marunthagam (§8) and is re-sent, redacted, within the token budget.
 
 ## 5. Components (backend)
 
@@ -77,7 +77,7 @@ Each request is independent: the provider keeps no MENO session. Conversation hi
 | `ToolRegistry` + `AssistantTool` interface | `assistant.service` | Allowlist, JSON schema per tool, argument validation, permission per tool | AIA-04 |
 | Tools (`SalesSummaryTool`, `LowStockTool`, …) | `assistant.service.tools` | Call **other modules only through their `api` facades**; map to small result DTOs | AIA-05 … 07 |
 | Read facades (`SalesQueryFacade`, `StockQueryFacade`, `PriceQuoteFacade`) | `sales.api`, `inventory.api`, `pricing.api` / `reporting` | Read-only, tenant-scoped, bounded queries the tools need | AIA-05 … 07 (Kamesh) |
-| `Redactor` | `assistant.service` | Removes or masks personal data before anything leaves MENO | AIA-08 |
+| `Redactor` | `assistant.service` | Removes or masks personal data before anything leaves Marunthagam | AIA-08 |
 | `OutputGuard` | `assistant.service` | Figure check, refusal templates, length limits | AIA-09 |
 | `LlmClient` port | `integrations.api` | `chat(messages, tools, limits) → reply / tool calls`; provider-neutral | AIA-03 |
 | `GroqLlmAdapter` | `integrations` | HTTP client to Groq's OpenAI-compatible chat API, key, timeouts, retries, error mapping | AIA-03 |
@@ -122,7 +122,7 @@ MENO_AI_RETRIES=1                # only on 429/5xx, with backoff; never on 4xx
 - **Errors → user:** timeout / 5xx → "The assistant isn't available right now. The reports screens still work." · 429 → "Too many questions right now. Try again in a minute." · bad tool call (schema fails) → the orchestrator tells the model once, then gives up with the friendly text. Details go to logs/Sentry with the request id, never the prompt.
 - **Before production ⚠:** review how long Groq keeps API data, training use, region and contract terms (Jeeva compares, Prakalya with the lawyer for DPDP, Nitheesh decides). R-52 in RESEARCHED_ANSWERS.md.
 
-## 8. API (meno-api)
+## 8. API (marunthagam-api)
 
 | Method | Path | Notes |
 |---|---|---|
@@ -152,7 +152,7 @@ Problem codes (RFC 9457): `ASSISTANT_DISABLED` 403 · `ASSISTANT_QUOTA_EXCEEDED`
 | The question text | Yes, after `Redactor` masks phone numbers, emails, Aadhaar/ABHA-like numbers, and patient names it recognises |
 | Item, salt, batch, supplier names, quantities, amounts | Yes (business data, needed for the answer) |
 | Customer (patient) name, phone, address, prescription, doctor, Schedule H/H1 register | **Never** |
-| Retailer / distributor party names (wholesale) | Only if the owner turns on "Send party names" (off by default); otherwise `Party #1`, `Party #2` with the mapping kept in MENO |
+| Retailer / distributor party names (wholesale) | Only if the owner turns on "Send party names" (off by default); otherwise `Party #1`, `Party #2` with the mapping kept in Marunthagam |
 | GSTIN, PAN, bank details, user names, tokens, keys | **Never** |
 | Document snippets (RAG) | Only snippets from documents the owner uploaded for the assistant |
 
@@ -170,7 +170,7 @@ Owner turns the assistant on per tenant in Settings → Assistant after reading 
 
 Permissions: `assistant.chat.use`, `assistant.settings.manage`, `assistant.documents.read`, `assistant.documents.manage`. Default grants (configurable, ADR-0014): owner all; branch manager and accountant `chat.use` + `documents.read`; billing staff none.
 
-## 11. Tests (blueprint §10, in MENO terms)
+## 11. Tests (blueprint §10, in Marunthagam terms)
 
 | Test | Level | Feature |
 |---|---|---|

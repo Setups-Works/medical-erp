@@ -1,5 +1,5 @@
-import type { Pharmacist, PharmacistRequest } from "@meno/api-client";
-import type { PharmacistForm, PharmacistValues } from "@meno/validation";
+import type { Pharmacist, PharmacistRequest } from "@marunthagam/api-client";
+import type { PharmacistForm, PharmacistValues } from "@marunthagam/validation";
 
 export type PharmacistTab = "ACTIVE" | "INACTIVE" | "ALL";
 

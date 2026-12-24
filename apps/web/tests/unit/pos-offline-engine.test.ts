@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { OfflineCatalogue, PosBillRequest } from "@meno/api-client";
+import type { OfflineCatalogue, PosBillRequest } from "@marunthagam/api-client";
 import { blockedOffline, businessDate, catalogueProblem, offlineQuote, offlineWarnings, searchOffline, takenByBills } from "@/features/pos/offline/engine";
 import vectors from "../../../../contracts/test-vectors/pricing/counter.json";
 

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PrintDesign } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, Field, Input, ReportPage, Select, Skeleton, Textarea } from "@meno/ui";
-import { printDesignForm } from "@meno/validation";
+import type { PrintDesign } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, Field, Input, ReportPage, Select, Skeleton, Textarea } from "@marunthagam/ui";
+import { printDesignForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { InvoiceSheet } from "@/features/sales/components/InvoiceSheet";

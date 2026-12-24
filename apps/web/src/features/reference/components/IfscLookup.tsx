@@ -1,8 +1,8 @@
 "use client";
 
-import type { IfscInfo } from "@meno/api-client";
-import { Callout, Icon } from "@meno/ui";
-import { IFSC_PATTERN } from "@meno/validation";
+import type { IfscInfo } from "@marunthagam/api-client";
+import { Callout, Icon } from "@marunthagam/ui";
+import { IFSC_PATTERN } from "@marunthagam/validation";
 import { useIfsc } from "../queries";
 
 /**

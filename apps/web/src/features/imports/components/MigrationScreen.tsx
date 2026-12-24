@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Callout, Field, PageHeader, Select, Skeleton } from "@meno/ui";
+import { Button, Callout, Field, PageHeader, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { DataImportRow } from "@/features/onboarding/components/DataImportRow";

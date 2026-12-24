@@ -1,5 +1,5 @@
 /**
- * Lets a developer's AI agent work a MENO Hub task by its number (#123), the same way a person would in the UI.
+ * Lets a developer's AI agent work a Marunthagam Hub task by its number (#123), the same way a person would in the UI.
  * The workflow is in docs/team/AGENT_TASK_WORKFLOW.md.
  *
  *   npm run agent-task -- show    <n>
@@ -143,7 +143,7 @@ const REPO = join(process.cwd(), "..");
 const readDoc = (rel: string) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), "utf8") : "");
 
 const VALIDATION_CATALOGUE = "docs/business-requirements/frs/FRS-validation-catalogue.md";
-const VERIFY = "cd backend/meno-api && ./mvnw verify  ·  pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav";
+const VERIFY = "cd backend/marunthagam-api && ./mvnw verify  ·  pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav";
 
 /** The page's definition of done: one line per feature, then the layers every page needs. */
 function doneWhen(ids: string[], route: string) {
@@ -174,7 +174,7 @@ function featureRows(ids: string[]) {
 function modulesFor(ids: string[]) {
   const mods = new Set<string>();
   for (const row of featureRows(ids)) for (const m of row.match(/`([a-z]+)`/g) ?? []) mods.add(m.replace(/`/g, ""));
-  return [...mods].filter((m) => existsSync(join(REPO, "backend/meno-api/src/main/java/com/setupsworks/meno/modules", m)));
+  return [...mods].filter((m) => existsSync(join(REPO, "backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules", m)));
 }
 
 /** Other docs that mention the page's route or features (specs like ONBOARDING.md, MASTER_FIELDS.md). */
@@ -207,7 +207,7 @@ function existingCode(route: string) {
     out.push(`  web: ${file}${placeholder ? "  (placeholder only, build the real screen)" : ""}`);
   }
   if (!out.length) out.push("  web: no screen yet (create it under apps/web/src/app/...)");
-  const modsRoot = "backend/meno-api/src/main/java/com/setupsworks/meno/modules";
+  const modsRoot = "backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules";
   const seg = segs[0] ?? "";
   for (const m of existsSync(join(REPO, modsRoot)) ? readdirSync(join(REPO, modsRoot)) : []) {
     const web = join(modsRoot, m, "web");
@@ -249,8 +249,8 @@ async function printBrief(p: Awaited<ReturnType<typeof pageBrief>>) {
     ...(existsSync(join(REPO, VALIDATION_CATALOGUE)) ? [`  ${VALIDATION_CATALOGUE}   (field rules: every one goes in Zod AND Bean Validation AND a DB constraint)`] : []),
     "  docs/api/API_GUIDELINES.md · docs/database/DATA_MODEL.md · docs/architecture/MULTI_TENANCY.md",
     "  docs/design/DESIGN_LANGUAGE.md · docs/design/NAVIGATION.md",
-    "  backend/meno-api/AGENTS.md · apps/web/AGENTS.md · packages/ui/AGENTS.md · packages/api-client/AGENTS.md",
-    ...mods.map((m) => `  backend/meno-api/src/main/java/com/setupsworks/meno/modules/${m}/AGENTS.md`),
+    "  backend/marunthagam-api/AGENTS.md · apps/web/AGENTS.md · packages/ui/AGENTS.md · packages/api-client/AGENTS.md",
+    ...mods.map((m) => `  backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/${m}/AGENTS.md`),
     ...relatedDocs(p.route, ids).filter((d) => d !== VALIDATION_CATALOGUE).map((d) => `  ${d}   (mentions this page / its features)`),
     "",
     "WHAT EXISTS",

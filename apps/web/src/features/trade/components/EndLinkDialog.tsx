@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { ConfirmDialog } from "@meno/ui";
+import { ConfirmDialog } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEndConnection } from "../queries";
 

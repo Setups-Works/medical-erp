@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { RestrictedAlertRow } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, Field, Pagination, ReportPage, SearchInput, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { RestrictedAlertRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, Field, Pagination, ReportPage, SearchInput, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -16,7 +16,7 @@ const VIEW = "compliance.alerts.view";
  * Restricted medicine alerts (/compliance/alerts, CMP-09): for every restricted medicine, the warning and the steps counter
  * billing will show, taken only from what the pharmacy recorded in Drug classification, plus whether the medicine is on the
  * banned / recalled list. Read only. Counter billing does not exist yet, so nothing is shown or blocked at the sale: the page
- * says so. MENO supplies no rule: a choice nobody recorded reads "Not confirmed yet". Needs compliance.alerts.view.
+ * says so. Marunthagam supplies no rule: a choice nobody recorded reads "Not confirmed yet". Needs compliance.alerts.view.
  * Keyboard: "/" focuses search.
  */
 export function RestrictedAlertsScreen() {
@@ -95,7 +95,7 @@ export function RestrictedAlertsScreen() {
           Counter billing stops a sale without a prescription only for schedules where your pharmacy recorded that one is needed.
         </Callout>
         <Callout tone="info">
-          MENO does not come with the legal rules. Every step here is what your pharmacy recorded in{" "}
+          Marunthagam does not come with the legal rules. Every step here is what your pharmacy recorded in{" "}
           <Link href="/masters/schedules/" className="underline underline-offset-2 hover:text-ink" data-testid="alert-classification-link">
             Drug classification
           </Link>

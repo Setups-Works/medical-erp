@@ -1,5 +1,5 @@
-import type { LicenseInvoice } from "@meno/api-client";
-import { formatDate, formatMoney } from "@meno/ui";
+import type { LicenseInvoice } from "@marunthagam/api-client";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 import { amountInWords } from "@/features/sales/printUtils";
 
 /** The printed tax invoice or credit note (CGST Rules r. 46 / r. 53), from the figures the server stored. */

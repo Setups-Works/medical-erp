@@ -2,7 +2,7 @@ import { app } from "electron";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** Used only when nothing is configured: a meno-api on this machine (developers). Never a hosted address. */
+/** Used only when nothing is configured: a marunthagam-api on this machine (developers). Never a hosted address. */
 export const DEFAULT_API_URL = "http://localhost:8080";
 
 /** Accepts an http(s) origin only; returns it without path or trailing slash, or null. */
@@ -18,7 +18,7 @@ export function parseApiOrigin(value: unknown): string | null {
 }
 
 /**
- * Where meno-api lives. Order: MENO_API_URL env, then `config.json` in the app's user-data folder
+ * Where marunthagam-api lives. Order: MENO_API_URL env, then `config.json` in the app's user-data folder
  * (`{ "apiUrl": "https://…" }`, written by IT or the installer), then the local default. No secrets here.
  */
 /** Minutes of no keyboard or mouse before the app signs out (SEC-09). `config.json` `idleLockMinutes`; 0 switches it off. */

@@ -1,4 +1,4 @@
-import type { Checklist } from "@meno/api-client";
+import type { Checklist } from "@marunthagam/api-client";
 
 /** Only same-app relative paths may be used as ?next= targets (no open redirects to other sites). */
 export function safeNext(next: string | null | undefined): string | null {
@@ -23,8 +23,8 @@ export const withSlash = (path: string) => (path.endsWith("/") ? path : `${path}
  */
 const START_LABELS: Record<string, { label: string; description: string }> = {
   TRIAL: { label: "Free trial", description: "Start now and set up at your own pace." },
-  DEMO: { label: "Book a demo", description: "We walk you through MENO first." },
-  LICENSE_KEY: { label: "I have a license key", description: "You bought MENO from us or a partner." },
+  DEMO: { label: "Book a demo", description: "We walk you through Marunthagam first." },
+  LICENSE_KEY: { label: "I have a license key", description: "You bought Marunthagam from us or a partner." },
 };
 
 export function startOption(code: string) {

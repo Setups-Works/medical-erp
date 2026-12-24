@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type TradeScheme } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@meno/ui";
-import { tradeSchemeForm, TRADE_NAME_MAX, TRADE_NOTES_MAX, type TradeSchemeForm, type TradeSchemeValues } from "@meno/validation";
+import { isApiError, type TradeScheme } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { tradeSchemeForm, TRADE_NAME_MAX, TRADE_NOTES_MAX, type TradeSchemeForm, type TradeSchemeValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateTradeScheme, useUpdateTradeScheme, type TradeKind } from "../queries";
 import { KIND_OPTIONS, kindHelp, qtyText } from "../utils";

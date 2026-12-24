@@ -1,6 +1,6 @@
 # Ashok — phase plan
 
-QA lead + frontend. Legend: **[FE]** frontend; everything else is QA. Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORDER.md). MENO Hub also gives you one **QA task per module per phase** for your areas (see the QA column in OWNERSHIP_MATRIX.md) (e.g. "QA: Purchase · P3") listing every feature to test, plus the 15 critical scenarios.
+QA lead + frontend. Legend: **[FE]** frontend; everything else is QA. Do tasks in the **Step** order shown in Marunthagam Hub and in [TASK_ORDER.md](TASK_ORDER.md). Marunthagam Hub also gives you one **QA task per module per phase** for your areas (see the QA column in OWNERSHIP_MATRIX.md) (e.g. "QA: Purchase · P3") listing every feature to test, plus the 15 critical scenarios.
 
 ## P0 Foundation
 - [x] Review `docs/testing/TEST_STRATEGY.md`; adapt to our tools

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Callout, Field, Input, Select } from "@meno/ui";
-import { stockRequestForm } from "@meno/validation";
+import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { stockRequestForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { ItemPicker } from "@/features/catalog/components/ItemPicker";
 import { searchTerm } from "@/features/catalog/utils";

@@ -1,4 +1,4 @@
-# Builds the MENO desktop installers (macOS .dmg/.zip, Windows .exe) from apps/desktop + the apps/web static build
+# Builds the Marunthagam desktop installers (macOS .dmg/.zip, Windows .exe) from apps/desktop + the apps/web static build
 # and publishes them as a GitHub Release. The installed app auto-updates from that release (apps/desktop/src/updater).
 #   release:   git tag desktop-v0.2.0 && git push origin desktop-v0.2.0        (or: gh workflow run "Desktop release" -f version=0.2.0)
 #   try build: gh workflow run "Desktop release" -f version=0.0.0-test -f publish=false   (installers appear as run artifacts)
@@ -47,7 +47,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - name: Web static build (real meno-api, no mocks)
+      - name: Web static build (real marunthagam-api, no mocks)
         run: pnpm --filter web build
       - name: Compile desktop
         run: pnpm --filter desktop build

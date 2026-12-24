@@ -28,7 +28,7 @@ import { TopBarStatus } from "./TopBarStatus";
 import { UserMenu } from "./UserMenu";
 
 /**
- * The frame: sidebar, top bar and page. Shared by the tenant app and the MENO staff pages. The account menu sits at the
+ * The frame: sidebar, top bar and page. Shared by the tenant app and the Marunthagam staff pages. The account menu sits at the
  * foot of the sidebar, and in the top bar on a phone, where the sidebar is hidden.
  */
 export function ShellFrame({ menu, items, home, label, account, status, children }: { menu: NavGroup[]; items: readonly NavItemSpec[]; home: string; label: string; account: (row: boolean) => React.ReactNode; status?: React.ReactNode; children: React.ReactNode }) {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { DoseReminders } from "./DoseReminders";
 import { FollowUps } from "./FollowUps";
 import { Refills } from "./Refills";

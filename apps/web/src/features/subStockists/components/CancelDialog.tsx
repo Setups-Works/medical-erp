@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Dialog, DialogContent, Field, Input } from "@meno/ui";
-import { SUB_REASON_MAX } from "@meno/validation";
+import { Button, Callout, Dialog, DialogContent, Field, Input } from "@marunthagam/ui";
+import { SUB_REASON_MAX } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 type Props = { title: string; pending: boolean; onClose: () => void; onConfirm: (reason: string) => Promise<unknown> };

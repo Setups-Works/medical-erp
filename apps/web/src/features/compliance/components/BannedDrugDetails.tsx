@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { BannedDrug, BannedDrugOptions } from "@meno/api-client";
-import { Badge, Button, Sheet, formatDate } from "@meno/ui";
+import type { BannedDrug, BannedDrugOptions } from "@marunthagam/api-client";
+import { Badge, Button, Sheet, formatDate } from "@marunthagam/ui";
 import { isLifted, targetText } from "../bannedDrugs";
 import { BannedDrugLiftDialog } from "./BannedDrugLiftDialog";
 

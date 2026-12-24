@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Skeleton } from "@meno/ui";
+import { Skeleton } from "@marunthagam/ui";
 import { useFetchChecklist, useSession } from "../queries";
 import { landingPath } from "../utils";
 

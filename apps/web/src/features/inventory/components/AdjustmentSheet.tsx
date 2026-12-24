@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { isApiError, type AdjustmentLine, type AdjustmentView } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Dialog, DialogClose, DialogContent, Field, Sheet, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
-import { ADJUSTMENT_NOTE_MAX, approveForm, rejectForm, type ApproveForm } from "@meno/validation";
+import { isApiError, type AdjustmentLine, type AdjustmentView } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Dialog, DialogClose, DialogContent, Field, Sheet, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
+import { ADJUSTMENT_NOTE_MAX, approveForm, rejectForm, type ApproveForm } from "@marunthagam/validation";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -171,7 +171,7 @@ function Lines({ lines, decided }: { lines: readonly AdjustmentLine[]; decided: 
   );
 }
 
-/** Approve (note optional) or Reject (note required): one small dialog, Zod from @meno/validation. */
+/** Approve (note optional) or Reject (note required): one small dialog, Zod from @marunthagam/validation. */
 function DecisionDialog({ mode, id, version, docNo, onClose, onFailed, onDone }: { mode: "approve" | "reject"; id: string; version: number; docNo: string; onClose: () => void; onFailed: (message: string) => void; onDone: () => void }) {
   const approve = useApproveAdjustment();
   const reject = useRejectAdjustment();

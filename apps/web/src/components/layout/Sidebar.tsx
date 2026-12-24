@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { Button, Icon, Kbd, Wordmark, cn } from "@meno/ui";
+import { Button, Icon, Kbd, Wordmark, cn } from "@marunthagam/ui";
 import type { NavGroup, NavItemSpec } from "@/config/nav";
 import { WIDE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { withShortcut } from "@/config/shortcuts";
@@ -15,7 +15,7 @@ import { sidebarStore, useSidebar } from "@/stores/sidebar";
  * and wider the panel pushes the page and the choice is remembered; narrower, it covers the page and closes after
  * a click; under 768 px the rail is hidden and the panel opens from the top bar's menu button.
  * Look: docs/design/mockups/dashboard-demo.html (wordmark and collapse button, groups, account at the foot).
- * The shell passes the menu: the tenant app (NAVIGATION.md sidebar) or MENO staff (NAVIGATION.md platform sidebar).
+ * The shell passes the menu: the tenant app (NAVIGATION.md sidebar) or Marunthagam staff (NAVIGATION.md platform sidebar).
  */
 export function Sidebar({ menu, active, home, label, account }: { menu: NavGroup[]; active: NavItemSpec | null; home: string; label: string; account?: (row: boolean) => React.ReactNode }) {
   const pathname = usePathname();
@@ -96,7 +96,7 @@ export function Sidebar({ menu, active, home, label, account }: { menu: NavGroup
       >
         <div className={cn("flex h-14 shrink-0 items-center", open ? "justify-between pr-2.5 pl-[18px]" : "justify-center")}>
           {(open || !wide) && (
-            <Link href={home} aria-label={label === "Main" ? "MENO home" : `MENO ${label.toLowerCase()} home`} className="flex items-baseline gap-1.5 rounded-tab">
+            <Link href={home} aria-label={label === "Main" ? "Marunthagam home" : `Marunthagam ${label.toLowerCase()} home`} className="flex items-baseline gap-1.5 rounded-tab">
               {open ? <Wordmark size={26} /> : <span className="font-brand text-[26px] leading-none text-ink">M</span>}
               {open && <span className="text-[11px] font-medium text-ink-4">{label === "Main" ? "Pharmacy ERP" : label}</span>}
             </Link>

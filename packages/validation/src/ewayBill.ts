@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- e-way bill workflow (WHS-07): mirrors EwayRules / EwayBillService in meno-api
+// ---------------------------------------------------------------- e-way bill workflow (WHS-07): mirrors EwayRules / EwayBillService in marunthagam-api
 
 export const EWAY_DISTANCE_MIN = 1;
 export const EWAY_DISTANCE_MAX = 4000;

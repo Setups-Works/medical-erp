@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@meno/ui";
-import { CHALLAN_DEFAULT_REASON_MAX, cancelChallanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { CHALLAN_DEFAULT_REASON_MAX, cancelChallanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@marunthagam/validation";
 import { usePartyTransport } from "@/features/party/groupQueries";
 import { useDocumentMasters } from "@/features/sales/queries";
 import { usePermissions } from "@/hooks/usePermissions";

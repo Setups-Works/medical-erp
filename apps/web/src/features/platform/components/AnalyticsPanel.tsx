@@ -1,7 +1,7 @@
 "use client";
 
-import type { PlatformAnalytics } from "@meno/api-client";
-import { Badge, Callout, Card, Skeleton, formatCount, formatMoney } from "@meno/ui";
+import type { PlatformAnalytics } from "@marunthagam/api-client";
+import { Badge, Callout, Card, Skeleton, formatCount, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { usePlatformAnalytics } from "../businessQueries";
 
@@ -23,7 +23,7 @@ function Figure({ label, value, watch, id }: { label: string; value: number | un
 
 /**
  * DSH-09: the platform at a glance, beyond the business list: which plans people are on, what that is worth (an estimate
- * from plan list prices; payments are not built), how much they use MENO and what needs MENO's attention.
+ * from plan list prices; payments are not built), how much they use Marunthagam and what needs Marunthagam's attention.
  */
 export function AnalyticsPanel({ enabled }: { enabled: boolean }) {
   const q = usePlatformAnalytics(enabled);

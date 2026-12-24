@@ -1,7 +1,7 @@
 import Decimal from "decimal.js";
 
 /**
- * Money and quantity maths for MENO (AGENTS.md rule 5): decimal.js only, never JS numbers.
+ * Money and quantity maths for Marunthagam (AGENTS.md rule 5): decimal.js only, never JS numbers.
  * 40 significant digits, HALF_UP everywhere, as in docs/architecture/CALCULATIONS.md §3.
  */
 export const Dec = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP });

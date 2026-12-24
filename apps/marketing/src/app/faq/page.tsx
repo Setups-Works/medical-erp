@@ -6,7 +6,7 @@ import { faqs } from "@/content/site";
 
 export const metadata: Metadata = {
   title: "FAQ",
-  description: "Answers about MENO: offline billing, GST, Schedule H1, data import, mobile apps, pricing and data safety.",
+  description: "Answers about Marunthagam: offline billing, GST, Schedule H1, data import, mobile apps, pricing and data safety.",
 };
 
 const more = [
@@ -19,12 +19,12 @@ const more = [
     a: "Yes. Companies and branches live under one account, with branch-wise stock, transfers between branches and reports per branch.",
   },
   {
-    q: "Does MENO work for distributors?",
+    q: "Does Marunthagam work for distributors?",
     a: "Yes, through the Wholesale edition: sales orders, price lists, schemes, credit limits, collections, e-invoice and e-way bill.",
   },
   {
     q: "Can my CA get the data they need?",
-    a: "MENO prepares and exports GSTR-1 and GSTR-3B data and keeps the ledgers your CA works from. A Tally export is planned for a later phase.",
+    a: "Marunthagam prepares and exports GSTR-1 and GSTR-3B data and keeps the ledgers your CA works from. A Tally export is planned for a later phase.",
   },
   {
     q: "Which languages are supported?",

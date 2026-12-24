@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, Card, DatePicker, EmptyState, Field, PageHeader, Pagination, Segmented, Select, Skeleton, formatInstantInZone, instantFromZone } from "@meno/ui";
-import { loginHistoryPeriod } from "@meno/validation";
+import { Callout, Card, DatePicker, EmptyState, Field, PageHeader, Pagination, Segmented, Select, Skeleton, formatInstantInZone, instantFromZone } from "@marunthagam/ui";
+import { loginHistoryPeriod } from "@marunthagam/validation";
 import { SessionsCard } from "@/features/devices/components/SessionsCard";
 import { useAuditEvents, useAuditOptions } from "@/features/reports/queries";
 import { usePermissions } from "@/hooks/usePermissions";

@@ -1,4 +1,4 @@
-import type { PosBillRequest, PosQuote, SalesPrintView } from "@meno/api-client";
+import type { PosBillRequest, PosQuote, SalesPrintView } from "@marunthagam/api-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { chunks, escposReceipt } from "@/features/quickBill/printer";
 import { enqueue, fromEarlierDay, markQueued, queueBlock, queuedFor, removeQueued } from "@/features/quickBill/queue";

@@ -1,4 +1,4 @@
-import { phraseKey, setDictionary, type Dictionary } from "@meno/ui";
+import { phraseKey, setDictionary, type Dictionary } from "@marunthagam/ui";
 
 const SOURCE = "en";
 

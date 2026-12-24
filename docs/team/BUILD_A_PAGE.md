@@ -1,6 +1,6 @@
 # Build a page (page-wise development)
 
-MENO is built **one page at a time, end to end, by one developer with their AI agent**: every feature on the page, its validation, SQL (if needed), backend and frontend, on one branch, in one PR. Nitheesh or Meyyarivu (repository maintainers) review and merge, and **the merge ticks everything on MENO Hub by itself**. The page list is [`docs/product/PAGES.md`](../product/PAGES.md), tracked on MENO Hub → **Pages**.
+Marunthagam is built **one page at a time, end to end, by one developer with their AI agent**: every feature on the page, its validation, SQL (if needed), backend and frontend, on one branch, in one PR. Nitheesh or Meyyarivu (repository maintainers) review and merge, and **the merge ticks everything on Marunthagam Hub by itself**. The page list is [`docs/product/PAGES.md`](../product/PAGES.md), tracked on Marunthagam Hub → **Pages**.
 
 This playbook is the same for every agent (Claude Code, Antigravity, Codex, Cursor…). The developer only has to say one of:
 
@@ -81,14 +81,14 @@ The brief's **DONE WHEN** list is the definition of done. It has one line per fe
 | **Features** | Every feature ID on the page row, fully working, except ⚠ parts (wait for @prakalya) and features of a later phase (finish with `--partial`, see step 7). |
 | **Validation** | Every field rule for this page from the validation catalogue and `VALIDATION_AND_BUSINESS_RULES.md`, in **all four layers**: Zod schema in `packages/validation` (UI), Bean Validation on the request record (API), the service rule (domain), and a DB constraint. Same rule, same message everywhere. |
 | **SQL** (only if the data model changes) | New Flyway file `V<yyyyMMddHHmm>__<what>.sql`: `tenant_id`, RLS, audit columns, `version`, constraints for every invariant. Update `docs/database/DATA_MODEL.md`. Never edit an applied migration. |
-| **Backend** (`backend/meno-api`) | Every endpoint the page calls, in the right module (`api` package for cross-module use). Request DTO records, service rules, Problem Details errors, audit, idempotency for money/stock. Integration tests (Testcontainers) **including a cross-tenant test**. Regenerate OpenAPI (`contracts/openapi/meno-api.yaml`) and `packages/api-client`. If the page needs no backend work, say so in the PR. |
+| **Backend** (`backend/marunthagam-api`) | Every endpoint the page calls, in the right module (`api` package for cross-module use). Request DTO records, service rules, Problem Details errors, audit, idempotency for money/stock. Integration tests (Testcontainers) **including a cross-tenant test**. Regenerate OpenAPI (`contracts/openapi/marunthagam-api.yaml`) and `packages/api-client`. If the page needs no backend work, say so in the PR. |
 | **Frontend** (`apps/web`) | The screen from `packages/ui` per `DESIGN_LANGUAGE.md`, wired to the real endpoints through `packages/api-client` and TanStack Query hooks in `features/<name>/queries.ts`. Keyboard operable, 1280 px and 375 px, Light and Dark. MSW mocks only for local dev. Replace any placeholder screen; add the nav entry if the page is new. |
 | **Docs** | `DATA_MODEL.md` (schema), folder `AGENTS.md` files you made stale, `docs/planning/CURRENT_STATE.md`. |
 
 ## 5. Verify
 
 ```bash
-cd backend/meno-api && ./mvnw verify
+cd backend/marunthagam-api && ./mvnw verify
 ```
 
 ```bash

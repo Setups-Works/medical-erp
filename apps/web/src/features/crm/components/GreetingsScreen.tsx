@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GreetingBook } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, DataTable, DatePicker, Field, Input, PageHeader, formatDate } from "@meno/ui";
-import { festivalForm, greetingSettingsForm, type FestivalValues, type GreetingSettingsValues } from "@meno/validation";
+import type { GreetingBook } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, DataTable, DatePicker, Field, Input, PageHeader, formatDate } from "@marunthagam/ui";
+import { festivalForm, greetingSettingsForm, type FestivalValues, type GreetingSettingsValues } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
@@ -23,7 +23,7 @@ export function GreetingsScreen() {
       <PageHeader eyebrow="CRM" title="Greetings" description="Only customers who agreed to WhatsApp get them. Turning that off on the customer stops them." />
       {book.isError && <Callout tone="critical">{problemMessage(book.error, "Couldn't load the greetings.")}</Callout>}
       {send.isError && <Callout tone="critical">{problemMessage(send.error, "Couldn't send the greetings.")}</Callout>}
-      {book.data && !book.data.connected && <Callout tone="warning">WhatsApp is not connected, so no greeting leaves MENO yet.</Callout>}
+      {book.data && !book.data.connected && <Callout tone="warning">WhatsApp is not connected, so no greeting leaves Marunthagam yet.</Callout>}
       {book.data && (
         <>
           <Settings book={book.data} />

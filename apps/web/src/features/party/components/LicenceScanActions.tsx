@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef } from "react";
-import { Button, Input } from "@meno/ui";
+import { Button, Input } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useDownloadLicenceScan, useUploadLicenceScan } from "../licenceQueries";

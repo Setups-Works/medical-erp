@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { IssueLicenseRequest } from "@meno/api-client";
+import type { IssueLicenseRequest } from "@marunthagam/api-client";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 

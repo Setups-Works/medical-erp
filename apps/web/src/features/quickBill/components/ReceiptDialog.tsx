@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import type { PosBill, PosOptions } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Icon, Select, formatMoney } from "@meno/ui";
+import type { PosBill, PosOptions } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Icon, Select, formatMoney } from "@marunthagam/ui";
 import { usePrintInvoice, usePrintView } from "@/features/sales/queries";
 import { PRINT_PERMISSION, printHref } from "@/features/sales/printUtils";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";

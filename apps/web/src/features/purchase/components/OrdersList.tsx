@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { PurchaseOrderSummary } from "@meno/api-client";
-import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
+import type { PurchaseOrderSummary } from "@marunthagam/api-client";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { canCancel, canEdit, canIssue, editOrderHref, orderHref, orderStatus } from "../utils";
 

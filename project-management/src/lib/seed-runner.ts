@@ -22,7 +22,7 @@ import {
 } from "./plan-content";
 
 /**
- * Imports the whole MENO plan from ../docs into the hub. When every imported task is Done, MENO is in production.
+ * Imports the whole Marunthagam plan from ../docs into the hub. When every imported task is Done, Marunthagam is in production.
  *   - member plan items      docs/team/members/<name>/PHASE_PLAN.md
  *   - production readiness   docs/planning/PRODUCTION_READINESS.md
  *   - product features       docs/product/FEATURES.md (placed on their phase board)

@@ -27,7 +27,7 @@ Limits answer `429` Problem Details `COMMON_RATE_LIMITED` with `Retry-After`; ov
 
 ## Verify (anyone)
 
-- API: `./mvnw verify` in `backend/meno-api` (`EdgeProtectionIntegrationTest`, `AuthenticatedRateLimitFilterTest`, `RateLimitIntegrationTest`).
+- API: `./mvnw verify` in `backend/marunthagam-api` (`EdgeProtectionIntegrationTest`, `AuthenticatedRateLimitFilterTest`, `RateLimitIntegrationTest`).
 - Nginx: `infrastructure/nginx/test-config.sh` (Docker only; CI job "Nginx config").
 
 ## Nginx rollout (VM setup, later; a human does this)

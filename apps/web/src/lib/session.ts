@@ -3,7 +3,7 @@
  * HttpOnly meno_refresh cookie, so a reload restores the session with POST /auth/refresh (SECURITY.md).
  */
 import { useSyncExternalStore } from "react";
-import type { TokenResponse } from "@meno/api-client";
+import type { TokenResponse } from "@marunthagam/api-client";
 import { isPractising } from "@/stores/practice";
 import { deviceBridge } from "./desktopDevice";
 

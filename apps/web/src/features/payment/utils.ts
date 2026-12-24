@@ -1,6 +1,6 @@
-import type { SupplierPaymentSummaryRow } from "@meno/api-client";
-import { d, fixed, type Dec } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
+import type { SupplierPaymentSummaryRow } from "@marunthagam/api-client";
+import { d, fixed, type Dec } from "@marunthagam/billing-engine";
+import type { Tint } from "@marunthagam/ui";
 
 export const PAYMENT_VIEW = "payment.supplier.view";
 export const PAYMENT_MANAGE = "payment.supplier.manage";

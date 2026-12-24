@@ -1,6 +1,6 @@
-import type { RestrictedAlertRow, RestrictedAlertWarning } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
-import { restrictedAlertFilter, type RestrictedAlertFilter } from "@meno/validation";
+import type { RestrictedAlertRow, RestrictedAlertWarning } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
+import { restrictedAlertFilter, type RestrictedAlertFilter } from "@marunthagam/validation";
 import type { AlertFilter } from "./queries";
 
 export const ALERT_PAGE_SIZE = 25;

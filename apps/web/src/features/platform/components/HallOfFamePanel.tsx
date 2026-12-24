@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, formatDate } from "@meno/ui";
+import { Badge, Button, formatDate } from "@marunthagam/ui";
 import { useDisclosureCredits } from "../disclosureQueries";
 import { useSecurityOptions } from "../securityQueries";
 import { DisclosureCreditForm } from "./DisclosureCreditForm";

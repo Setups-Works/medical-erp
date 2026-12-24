@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import type { SupplierOfferList } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@meno/ui";
-import { supplierOfferListForm } from "@meno/validation";
+import type { SupplierOfferList } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@marunthagam/ui";
+import { supplierOfferListForm } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

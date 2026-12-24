@@ -2,7 +2,7 @@
 """Writes contracts/licensing/license-key-vectors.json (LIC-03, docs/architecture/LICENSING.md section 3).
 
 An independent implementation of the key format (Crockford Base32, Luhn mod-32 check character over the 19 characters
-after the MENO prefix). Java (LicenseKeyCodecTest) and TypeScript (packages/validation licenseKey.test.ts) must pass
+after the Marunthagam prefix). Java (LicenseKeyCodecTest) and TypeScript (packages/validation licenseKey.test.ts) must pass
 every case. The keys below are made up for the vectors and are not issued to anyone. Run from the repo root.
 """
 import json

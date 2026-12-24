@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type Counter, type Device } from "@meno/api-client";
-import { Badge, Button, formatDate, Icon, Input, Select } from "@meno/ui";
-import { DEVICE_NAME_MAX, deviceName, NO_PRINTER_PROFILE } from "@meno/validation";
+import { isApiError, type Counter, type Device } from "@marunthagam/api-client";
+import { Badge, Button, formatDate, Icon, Input, Select } from "@marunthagam/ui";
+import { DEVICE_NAME_MAX, deviceName, NO_PRINTER_PROFILE } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useAssignCounter, useChangeDevice } from "../queries";
 import { STALE_MESSAGE } from "../utils";

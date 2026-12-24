@@ -8,8 +8,8 @@ const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono"
 const brand = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-brand-serif" });
 
 export const metadata: Metadata = {
-  title: "MENO Hub",
-  description: "Project management for the MENO pharmacy ERP team",
+  title: "Marunthagam Hub",
+  description: "Project management for the Marunthagam pharmacy ERP team",
 };
 
 // Paints the saved theme before React loads, so dark mode never flashes white.

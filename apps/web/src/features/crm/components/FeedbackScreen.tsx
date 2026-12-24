@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { FeedbackRow } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Field, Input, PageHeader, Pagination, Select, formatCount, formatDate, type DataColumn, type Tint } from "@meno/ui";
-import { feedbackFollowUpForm } from "@meno/validation";
+import type { FeedbackRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Field, Input, PageHeader, Pagination, Select, formatCount, formatDate, type DataColumn, type Tint } from "@marunthagam/ui";
+import { feedbackFollowUpForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

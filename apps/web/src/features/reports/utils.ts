@@ -1,5 +1,5 @@
 import { addDays, format, parseISO } from "date-fns";
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";

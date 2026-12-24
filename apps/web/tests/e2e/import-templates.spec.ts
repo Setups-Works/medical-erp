@@ -28,7 +28,7 @@ test.describe("import templates", () => {
       mimeType: "text/csv",
       buffer: Buffer.from("vendorName\nTest", "utf8"),
     });
-    await expect(page.getByText("Upload an .xlsx file created from a MENO import template.")).toBeVisible();
+    await expect(page.getByText("Upload an .xlsx file created from a Marunthagam import template.")).toBeVisible();
 
     // Upload a workbook with errors and check the row-numbered error table + failed-rows export.
     await page.getByTestId("import-file-input").setInputFiles({

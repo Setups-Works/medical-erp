@@ -1,5 +1,5 @@
-import type { PurchaseEntryDetail } from "@meno/api-client";
-import { calcLine, d, fixed, round, type Dec } from "@meno/billing-engine";
+import type { PurchaseEntryDetail } from "@marunthagam/api-client";
+import { calcLine, d, fixed, round, type Dec } from "@marunthagam/billing-engine";
 
 /** The typed parts of a line that the totals need. Money and quantities stay decimal text. */
 export type EstimateLine = { qty: string; freeQty: string; rate: string; schemePct: string; discountPct: string; cashDiscountPct?: string; specialDiscountPct?: string };

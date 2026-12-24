@@ -1,4 +1,4 @@
-import type { HomeKpi } from "@meno/api-client";
+import type { HomeKpi } from "@marunthagam/api-client";
 import { kpiView } from "../../overview";
 import { KpiGrid } from "../KpiGrid";
 import { KpiTile } from "../KpiTile";

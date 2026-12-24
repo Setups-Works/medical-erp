@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { AdvanceTaxPayment, IncomeTaxOverview } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataTable, PageHeader, Select, formatDate, formatMoney } from "@meno/ui";
+import type { AdvanceTaxPayment, IncomeTaxOverview } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataTable, PageHeader, Select, formatDate, formatMoney } from "@marunthagam/ui";
 import { DashboardSkeleton } from "@/features/dashboard/components/DashboardSkeleton";
 import { KpiGrid } from "@/features/dashboard/components/KpiGrid";
 import { KpiTile } from "@/features/dashboard/components/KpiTile";
@@ -18,7 +18,7 @@ const header = { eyebrow: "Dashboard", title: "Income-tax overview", description
 
 /**
  * /dashboard/income-tax (ACX-10): turnover and profit of the books in a tax year, and how much of the owner's own tax estimate is
- * due by each advance-tax date. MENO never works out the income tax. Needs accounting.incometax.view; changes need .manage.
+ * due by each advance-tax date. Marunthagam never works out the income tax. Needs accounting.incometax.view; changes need .manage.
  */
 export function IncomeTaxScreen() {
   const permissions = usePermissions();
@@ -122,7 +122,7 @@ function Overview({ t }: { t: IncomeTaxOverview }) {
             },
           ]}
         />
-        <p className="text-[12.5px] text-ink-3">{`${t.law}. MENO reminds you before each date once you have entered an estimate; change the days under Notification settings. MENO doesn't pay or file anything.`}</p>
+        <p className="text-[12.5px] text-ink-3">{`${t.law}. Marunthagam reminds you before each date once you have entered an estimate; change the days under Notification settings. Marunthagam doesn't pay or file anything.`}</p>
       </section>
 
       <section className="flex flex-col gap-3" aria-label="Payments">

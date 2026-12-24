@@ -1,5 +1,5 @@
 /**
- * Re-imports the MENO plan into the hub database (safe to run many times).
+ * Re-imports the Marunthagam plan into the hub database (safe to run many times).
  *   npm run seed        (reads .env.local / .env)
  */
 import mongoose from "mongoose";

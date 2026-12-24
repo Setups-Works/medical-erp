@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import type { BranchSettingsView } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, PageHeader, Pagination, Select, Skeleton } from "@meno/ui";
+import type { BranchSettingsView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Field, PageHeader, Pagination, Select, Skeleton } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

@@ -1,5 +1,5 @@
-import type { ReportCentreFilter, ReportCentreReport } from "@meno/api-client";
-import { formatDate } from "@meno/ui";
+import type { ReportCentreFilter, ReportCentreReport } from "@marunthagam/api-client";
+import { formatDate } from "@marunthagam/ui";
 
 /** Reports grouped by their catalogue group, groups and reports in catalogue order. */
 export function groupReports(reports: readonly ReportCentreReport[]): { group: string; reports: ReportCentreReport[] }[] {

@@ -1,7 +1,7 @@
 "use client";
 
-import type { PrivilegedAction } from "@meno/api-client";
-import { Badge, Button, Callout } from "@meno/ui";
+import type { PrivilegedAction } from "@marunthagam/api-client";
+import { Badge, Button, Callout } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useUpdatePrivilegedAction } from "../privilegedQueries";
 

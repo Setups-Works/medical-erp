@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { Books, OnboardingOptions } from "@meno/api-client";
-import { Callout, ChoiceCards, DatePicker, Field, formatFinancialYear } from "@meno/ui";
-import { booksStep, financialYearChoices, financialYearEnd, type BooksForm } from "@meno/validation";
+import type { Books, OnboardingOptions } from "@marunthagam/api-client";
+import { Callout, ChoiceCards, DatePicker, Field, formatFinancialYear } from "@marunthagam/ui";
+import { booksStep, financialYearChoices, financialYearEnd, type BooksForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useBooks, useOnboardingOptions, useSaveBooks } from "../queries";
 import { useGoNext } from "../useGoNext";

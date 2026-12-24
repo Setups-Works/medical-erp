@@ -1,4 +1,4 @@
-import type { PosLineColumn } from "@meno/validation";
+import type { PosLineColumn } from "@marunthagam/validation";
 
 export const POS_COLUMN_OPTIONS: { value: PosLineColumn; label: string }[] = [
   { value: "MANUFACTURER", label: "Manufacturer" },

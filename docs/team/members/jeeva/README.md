@@ -2,7 +2,7 @@
 
 ## Your job in one line
 
-Make it boring to build, test, ship, monitor and recover MENO — on a student budget.
+Make it boring to build, test, ship, monitor and recover Marunthagam — on a student budget.
 
 ## You own (CODEOWNER)
 

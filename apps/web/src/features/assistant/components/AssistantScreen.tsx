@@ -2,9 +2,9 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import type { AssistantMessage } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Icon, Sheet, Skeleton, Textarea, cn } from "@meno/ui";
-import { assistantQuestionForm } from "@meno/validation";
+import type { AssistantMessage } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Icon, Sheet, Skeleton, Textarea, cn } from "@marunthagam/ui";
+import { assistantQuestionForm } from "@marunthagam/validation";
 import { useOnline } from "@/hooks/useOnline";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

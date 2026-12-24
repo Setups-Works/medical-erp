@@ -1,7 +1,7 @@
 "use client";
 
-import type { TaxRatePreset } from "@meno/api-client";
-import { Button, formatDate } from "@meno/ui";
+import type { TaxRatePreset } from "@marunthagam/api-client";
+import { Button, formatDate } from "@marunthagam/ui";
 import { useTaxRateChoices, useTaxRatePresets } from "../queries";
 import { percentText } from "../utils";
 

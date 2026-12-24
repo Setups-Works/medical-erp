@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ApiKey, ApiKeySecret } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, PageHeader, Sheet, formatCount, formatDate, type TableColumn } from "@meno/ui";
+import type { ApiKey, ApiKeySecret } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, PageHeader, Sheet, formatCount, formatDate, type TableColumn } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

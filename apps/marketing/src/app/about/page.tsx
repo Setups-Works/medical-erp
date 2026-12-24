@@ -6,7 +6,7 @@ import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = {
   title: "About",
-  description: "MENO is built by Setups Works in India: pharmacy software that keeps billing at the counter and keeps money and stock right.",
+  description: "Marunthagam is built by Setups Works in India: pharmacy software that keeps billing at the counter and keeps money and stock right.",
 };
 
 const principles = [
@@ -22,9 +22,9 @@ export default function AboutPage() {
   return (
     <>
       <PageHero
-        eyebrow="About MENO"
+        eyebrow="About Marunthagam"
         title={[{ text: "Pharmacy management, " }, { text: "simplified", sun: true }]}
-        lead="Most pharmacies still run on old single-PC software: weak expiry control, H1 registers by hand, painful GST returns and no view of the shop from outside it. Cloud tools exist, but they stop when the internet does. We're building MENO to fix that."
+        lead="Most pharmacies still run on old single-PC software: weak expiry control, H1 registers by hand, painful GST returns and no view of the shop from outside it. Cloud tools exist, but they stop when the internet does. We're building Marunthagam to fix that."
         primary={{ label: "Talk to us", href: "/contact/" }}
       />
 
@@ -81,19 +81,19 @@ export default function AboutPage() {
           </div>
           <div className="reveal reveal--right">
             <p className="body" style={{ fontSize: 17 }}>
-              MENO is designed and built by Setups Works: engineers, a pharmacy business analyst, QA and DevOps working side by side.
+              Marunthagam is designed and built by Setups Works: engineers, a pharmacy business analyst, QA and DevOps working side by side.
               Every pharmacy and tax rule is written down and checked before it becomes code, and every money or stock flow is
               tested end to end.
             </p>
             <p className="body" style={{ fontSize: 17, marginTop: 16 }}>
-              We&apos;re running MENO with pilot pharmacies before launch, because the best judge of counter software is a counter
+              We&apos;re running Marunthagam with pilot pharmacies before launch, because the best judge of counter software is a counter
               with a queue.
             </p>
           </div>
         </div>
       </section>
 
-      <CtaBand title="Want to help shape MENO?" secondary={{ label: "Pilot program", href: "/pilot/" }} />
+      <CtaBand title="Want to help shape Marunthagam?" secondary={{ label: "Pilot program", href: "/pilot/" }} />
     </>
   );
 }

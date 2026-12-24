@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useMyTraining } from "../queries";
 import { MyLessons } from "./MyLessons";

@@ -1,12 +1,12 @@
 /**
- * Supplier price list (PTY-11): mirrors SupplierPriceController / SupplierPriceService in meno-api and the
+ * Supplier price list (PTY-11): mirrors SupplierPriceController / SupplierPriceService in marunthagam-api and the
  * supplier_item_rate constraints (V202612031400). The rate is the purchase rate (PTR) before GST; it stays a string
  * (AGENTS.md rule 5): above 0, up to 10 whole digits and 4 decimals. These shape rules are this task's own; Prakalya to
  * confirm.
  */
 import { z } from "zod";
 
-/** Same pattern and message as SupplierPriceService in meno-api. */
+/** Same pattern and message as SupplierPriceService in marunthagam-api. */
 export const AGREED_RATE_PATTERN = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/;
 export const AGREED_RATE_MESSAGE = "Enter a rate above 0, with up to 4 decimals.";
 
@@ -23,7 +23,7 @@ export const agreedRateForm = z.object({
 export type AgreedRateForm = z.input<typeof agreedRateForm>;
 export type AgreedRateValues = z.output<typeof agreedRateForm>;
 
-// ---------------------------------------------------------------- purchase order (PUR-01): mirrors PurchaseOrderRules / PurchaseOrderService in meno-api
+// ---------------------------------------------------------------- purchase order (PUR-01): mirrors PurchaseOrderRules / PurchaseOrderService in marunthagam-api
 
 /** Quantity: above 0, below 100000, up to 3 decimals. Same pattern and message as PurchaseOrderRules. */
 export const ORDER_QTY_PATTERN = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;

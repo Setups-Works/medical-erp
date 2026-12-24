@@ -2,9 +2,9 @@
 /**
  * Full OpenAPI → TypeScript client pipeline (Hub #8, AGENTS.md rule 9):
  *
- *   1. Export the live OpenAPI spec from meno-api (`./mvnw -Pexport-openapi test`)
- *      to `contracts/openapi/meno-api.yaml` (skipped when `--skip-export` is passed).
- *   2. Regenerate `packages/api-client/src/generated/` (`meno-api.ts`, `proposed.ts`)
+ *   1. Export the live OpenAPI spec from marunthagam-api (`./mvnw -Pexport-openapi test`)
+ *      to `contracts/openapi/marunthagam-api.yaml` (skipped when `--skip-export` is passed).
+ *   2. Regenerate `packages/api-client/src/generated/` (`marunthagam-api.ts`, `proposed.ts`)
  *      from `contracts/openapi/` via `openapi-typescript`.
  *
  * Usage:
@@ -29,18 +29,18 @@ function run(cmd, cmdArgs, cwd = root) {
 
 if (!skipExport) {
   const mvnw = process.platform === "win32" ? "mvnw.cmd" : "./mvnw";
-  console.log("→ Exporting OpenAPI spec from backend/meno-api…");
-  run(mvnw, ["-B", "-ntp", "-Pexport-openapi", "test"], join(root, "backend/meno-api"));
+  console.log("→ Exporting OpenAPI spec from backend/marunthagam-api…");
+  run(mvnw, ["-B", "-ntp", "-Pexport-openapi", "test"], join(root, "backend/marunthagam-api"));
 }
 
-console.log("→ Generating @meno/api-client TypeScript types…");
+console.log("→ Generating @marunthagam/api-client TypeScript types…");
 const pnpm = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
-run(pnpm, ["--filter", "@meno/api-client", "gen"], root);
+run(pnpm, ["--filter", "@marunthagam/api-client", "gen"], root);
 
 if (check) {
   const paths = skipExport
     ? ["packages/api-client/src/generated"]
-    : ["contracts/openapi/meno-api.yaml", "packages/api-client/src/generated"];
+    : ["contracts/openapi/marunthagam-api.yaml", "packages/api-client/src/generated"];
 
   // `git status` marks generated LF files modified on Windows with core.autocrlf=true even when the normalized content
   // is unchanged; compare the generated content against HEAD instead.

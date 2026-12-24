@@ -79,7 +79,7 @@ export function Masters() {
           ]}
         />
         <Callout tone="note" title="GSTIN tells you the state">
-          The first 2 digits of a GSTIN are the state code. MENO checks the pattern, the check digit, and that the code matches the party&apos;s state. Characters 3–12 are the PAN.
+          The first 2 digits of a GSTIN are the state code. Marunthagam checks the pattern, the check digit, and that the code matches the party&apos;s state. Characters 3–12 are the PAN.
         </Callout>
       </Section>
 

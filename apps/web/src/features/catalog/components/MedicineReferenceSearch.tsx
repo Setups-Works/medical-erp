@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { MedicineReferenceProduct } from "@meno/api-client";
-import { Callout, Input } from "@meno/ui";
+import type { MedicineReferenceProduct } from "@marunthagam/api-client";
+import { Callout, Input } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 import { REFERENCE_MIN, useMedicineReferenceProduct, useMedicineReferenceSearch } from "../addQueries";
 import { mrpHint } from "../addUtils";
@@ -33,7 +33,7 @@ type Props = {
  * from the Indian medicine reference are listed under it. Picking one fills the rest of the form. Keyboard: type,
  * ↓ / ↑ walk the matches, Enter or Space picks the focused one, Esc closes the list (Enter in the box still just
  * saves or does nothing special). If the reference is down the form simply keeps working by hand. The list is inline (not a
- * popup) so the dialog or tab can't clip it. Calls only meno-api, never the provider.
+ * popup) so the dialog or tab can't clip it. Calls only marunthagam-api, never the provider.
  */
 export function MedicineReferenceSearch({ value, onChange, onBlur, onPick, saved = false, ...aria }: Props) {
   // After a pick the name equals the picked product: don't search for it again, and Esc hides the list until the next edit.

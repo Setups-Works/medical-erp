@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Webhook, WebhookList, WebhookSecret } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, Sheet, formatDate } from "@meno/ui";
+import type { Webhook, WebhookList, WebhookSecret } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, Sheet, formatDate } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { useDeleteWebhook, useRenewWebhook, useTestWebhook } from "../queries";
@@ -39,7 +39,7 @@ export function WebhookSheet({ webhook, list, onClose, onSecret }: { webhook: We
       {webhook && editing && <WebhookForm list={list} webhook={webhook} onSaved={onClose} onCancel={() => setEditing(false)} />}
       {webhook && !editing && (
         <div className="flex flex-col gap-5 text-[13.5px] text-ink-2" data-testid="webhook-details">
-          {webhook.stoppedReason && <Callout tone="critical" title="MENO stopped this webhook">{`${webhook.stoppedReason} Check the program, then choose Change and switch it on.`}</Callout>}
+          {webhook.stoppedReason && <Callout tone="critical" title="Marunthagam stopped this webhook">{`${webhook.stoppedReason} Check the program, then choose Change and switch it on.`}</Callout>}
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2">
             <dt className="text-ink-3">Status</dt><dd><Badge tint={webhook.enabled ? "green" : "slate"}>{webhook.enabled ? "On" : "Off"}</Badge></dd>
             <dt className="text-ink-3">Address</dt><dd className="break-all font-mono text-[12.5px]" translate="no">{webhook.url}</dd>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { DocumentMasterList } from "@/features/sales/components/DocumentMasterList";
 import { usePermissions } from "@/hooks/usePermissions";
 import { CommissionReport } from "./CommissionReport";

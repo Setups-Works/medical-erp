@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { DoseSettings } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox } from "@meno/ui";
+import type { DoseSettings } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDoseSettings, useSaveDoseSettings } from "../doseQueries";
 import { TemplatePicker } from "./TemplatePicker";

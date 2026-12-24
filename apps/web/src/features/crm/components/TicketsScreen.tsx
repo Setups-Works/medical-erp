@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CustomerTicket } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Input, PageHeader, Pagination, Select, formatCount, formatDate, type DataColumn, type Tint } from "@meno/ui";
+import type { CustomerTicket } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Input, PageHeader, Pagination, Select, formatCount, formatDate, type DataColumn, type Tint } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

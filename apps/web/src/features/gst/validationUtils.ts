@@ -1,4 +1,4 @@
-import type { InvoiceCheck } from "@meno/api-client";
+import type { InvoiceCheck } from "@marunthagam/api-client";
 
 export type ValidationView = "INVOICES" | "MASTERS";
 export type StatusChoice = "OPEN" | "DRAFT" | "POSTED" | "REVERSED";

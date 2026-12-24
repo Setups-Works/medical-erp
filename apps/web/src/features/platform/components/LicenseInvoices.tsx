@@ -3,9 +3,9 @@
 import { useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { LicenseInvoice, SoldLicense } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
-import { licenseInvoiceForm, type LicenseInvoiceValues } from "@meno/validation";
+import type { LicenseInvoice, SoldLicense } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
+import { licenseInvoiceForm, type LicenseInvoiceValues } from "@marunthagam/validation";
 import { useSignupOptions } from "@/features/auth/queries";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCreditNote, useLicenseInvoices, useRaiseInvoice, useRecordPayment } from "../licenseInvoiceQueries";

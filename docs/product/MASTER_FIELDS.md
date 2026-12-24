@@ -1,13 +1,13 @@
 # Master fields: supplier, customer and product
 
-> Live demo of these forms: MENO Hub → Learn → Day 21.
+> Live demo of these forms: Marunthagam Hub → Learn → Day 21.
 >
 > Field-by-field specification of the three busiest master screens. Every field lists its tab, type, where its options come from, whether it is required, and the feature that builds it. Validation patterns: [VALIDATION_AND_BUSINESS_RULES.md](../architecture/VALIDATION_AND_BUSINESS_RULES.md) §4. Tables: [DATA_MODEL.md](../database/DATA_MODEL.md) § party, § catalog. Masters overview: [MASTERS.md](MASTERS.md).
 >
-> Origin: on 24-11-2026 the team compared MENO's plan with the vendor, customer and product screens of a general-purpose Indian ERP. Everything useful for a pharmacy was added here and to [FEATURES.md](FEATURES.md) §24; fields that only make sense for apparel or engineering goods are listed as "not for MENO" with the reason. Pharmacy fields that general ERPs lack (drug licences, schedule, salt, storage) are added on top.
+> Origin: on 24-11-2026 the team compared Marunthagam's plan with the vendor, customer and product screens of a general-purpose Indian ERP. Everything useful for a pharmacy was added here and to [FEATURES.md](FEATURES.md) §24; fields that only make sense for apparel or engineering goods are listed as "not for Marunthagam" with the reason. Pharmacy fields that general ERPs lack (drug licences, schedule, salt, storage) are added on top.
 > Owners: Kamesh (`party`, `catalog` backend), Ashok (master screens), Nitheesh (accounting, TDS/MSME), Prakalya (FRS + acceptance tests). ⚠ rows need CA or pharmacist confirmation before they ship.
 
-**Legend.** Status: **Plan** = already in FEATURES.md (ID given) · **New** = added in §24 · **No** = not for MENO. Required: **Y** = always, **C** = conditional (rule in the notes), blank = optional. Options "API" = from a configuration table / master, never hard-coded (rule 13).
+**Legend.** Status: **Plan** = already in FEATURES.md (ID given) · **New** = added in §24 · **No** = not for Marunthagam. Required: **Y** = always, **C** = conditional (rule in the notes), blank = optional. Options "API" = from a configuration table / master, never hard-coded (rule 13).
 
 ## 0. Screen layout (all three masters)
 

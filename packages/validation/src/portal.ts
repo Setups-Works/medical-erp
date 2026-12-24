@@ -2,7 +2,7 @@ import { z } from "zod";
 import { newPassword } from "./auth";
 import { TRADE_ORDER_NOTES_MAX, TRADE_QTY_MESSAGE, isTradeQty } from "./trade";
 
-// ---------------------------------------------------------------- retailer portal (WHS-10): mirrors PortalController and PortalAccessService in meno-api
+// ---------------------------------------------------------------- retailer portal (WHS-10): mirrors PortalController and PortalAccessService in marunthagam-api
 
 /** bcrypt takes 72 bytes; a letter outside English counts for more than one. */
 const PORTAL_PASSWORD_MAX_BYTES = 72;

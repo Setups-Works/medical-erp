@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /** /admin/billing (ADM-10) on the MSW mocks. */
-test("shows MENO's invoices with the balance and payments", async ({ page }) => {
+test("shows Marunthagam's invoices with the balance and payments", async ({ page }) => {
   await signUpThroughForm(page);
   await page.goto("/admin/billing/");
   await expect(page.getByRole("heading", { level: 1, name: "Billing & invoices" })).toBeVisible();

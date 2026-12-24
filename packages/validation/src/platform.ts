@@ -1,6 +1,6 @@
 /**
- * MENO staff sign-in (ADR-0020) and reference file loads (PLT-22, /platform/reference-data). Mirrors
- * PlatformLoginRequest and the multipart POST /api/v1/platform/reference-data/{code}/loads in meno-api.
+ * Marunthagam staff sign-in (ADR-0020) and reference file loads (PLT-22, /platform/reference-data). Mirrors
+ * PlatformLoginRequest and the multipart POST /api/v1/platform/reference-data/{code}/loads in marunthagam-api.
  */
 import { z } from "zod";
 import { email } from "./fields";

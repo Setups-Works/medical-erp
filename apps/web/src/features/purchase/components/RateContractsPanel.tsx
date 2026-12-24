@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, DatePicker, Field, Input, Skeleton, formatDate, isoDateInZone } from "@meno/ui";
-import { rateContractForm, type RateContractForm } from "@meno/validation";
+import { Button, Callout, Card, DatePicker, Field, Input, Skeleton, formatDate, isoDateInZone } from "@marunthagam/ui";
+import { rateContractForm, type RateContractForm } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

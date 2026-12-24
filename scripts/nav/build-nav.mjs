@@ -4,7 +4,7 @@
  *
  *   label, route, edition, features, section, shortcut, permission   docs/design/NAVIGATION.md (sidebar table)
  *   live      the screen exists: apps/web/src/app/(app)<route>/page.tsx
- *   PLATFORM_ITEMS from the "Platform sidebar" table (MENO staff, ADR-0020); live = app/platform/(staff)<route>/page.tsx
+ *   PLATFORM_ITEMS from the "Platform sidebar" table (Marunthagam staff, ADR-0020); live = app/platform/(staff)<route>/page.tsx
  *   also      pages that aren't in the sidebar (docs/product/PAGES.md) but belong to this item: same first path
  *             segment and a shared feature ID, e.g. /admin/roles (PLT-07) → Users & Roles (PLT-06, PLT-07)
  *
@@ -136,7 +136,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
 ${body}
 ];
 
-/** MENO staff sidebar (NAVIGATION.md "Platform sidebar"). */
+/** Marunthagam staff sidebar (NAVIGATION.md "Platform sidebar"). */
 export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
 ${platformBody}
 ];

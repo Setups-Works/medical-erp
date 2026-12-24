@@ -27,8 +27,8 @@ deploy() {
 
   work="$(mktemp -d)"
   trap 'rm -rf "$work"' EXIT
-  (cd "$ROOT" && pnpm --filter @meno/whatsapp-gateway build &&
-    pnpm --filter @meno/whatsapp-gateway deploy --prod --legacy --config.node-linker=hoisted "$work/app")
+  (cd "$ROOT" && pnpm --filter @marunthagam/whatsapp-gateway build &&
+    pnpm --filter @marunthagam/whatsapp-gateway deploy --prod --legacy --config.node-linker=hoisted "$work/app")
   cp -R "$ROOT/apps/whatsapp-gateway/dist" "$work/app/"
   (cd "$work/app" && zip -qr ../app.zip package.json dist node_modules)
   az webapp deploy -g "$RG" -n "$APP" --src-path "$work/app.zip" --type zip --track-status false -o none

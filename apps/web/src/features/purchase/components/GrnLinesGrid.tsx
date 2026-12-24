@@ -2,8 +2,8 @@
 
 import { useRef } from "react";
 import { Controller, useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { useKeyText, Badge, Button, DatePicker, Field, Icon, Input, moveInGrid } from "@meno/ui";
-import type { GoodsReceiptForm, GoodsReceiptValues } from "@meno/validation";
+import { useKeyText, Badge, Button, DatePicker, Field, Icon, Input, moveInGrid } from "@marunthagam/ui";
+import type { GoodsReceiptForm, GoodsReceiptValues } from "@marunthagam/validation";
 import { isExpiredOn, todayIso } from "../grnUtils";
 
 type Form = UseFormReturn<GoodsReceiptForm, unknown, GoodsReceiptValues>;

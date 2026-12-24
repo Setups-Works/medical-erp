@@ -1,8 +1,8 @@
 "use client";
 
-import type { SalesReturnSummary } from "@meno/api-client";
+import type { SalesReturnSummary } from "@marunthagam/api-client";
 import Link from "next/link";
-import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { returnStatus } from "../utils";
 import { SALES_RETURN_EMPTY, SALES_RETURN_EMPTY_FILTERED, customerLabel, linesText, salesReturnHref } from "../salesReturnUtils";

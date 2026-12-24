@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, EmptyState, SearchInput, Select, Skeleton } from "@meno/ui";
+import { Callout, EmptyState, SearchInput, Select, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useReleaseOptions, useSetChannel, useTenantSearch } from "../queries";
 

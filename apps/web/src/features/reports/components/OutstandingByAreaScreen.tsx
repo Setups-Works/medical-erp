@@ -2,8 +2,8 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { isApiError, type OutstandingGroupRow } from "@meno/api-client";
-import { Button, Callout, DataTable, DatePicker, Field, ReportPage, Segmented, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type OutstandingGroupRow } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, DatePicker, Field, ReportPage, Segmented, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
@@ -26,7 +26,7 @@ type Grouping = "AREA" | "ROUTE" | "SALESMAN";
 /**
  * Outstanding by area / route (/reports/outstanding/by-area, RPT-17): balances and ageing as on a date, grouped by the
  * party's city, delivery route or salesman. Print (or save as PDF) with the browser; the WhatsApp link opens a message
- * with the totals for the person to send. MENO sends nothing itself. Needs party.outstanding.view.
+ * with the totals for the person to send. Marunthagam sends nothing itself. Needs party.outstanding.view.
  */
 export function OutstandingByAreaScreen() {
   const permissions = usePermissions();

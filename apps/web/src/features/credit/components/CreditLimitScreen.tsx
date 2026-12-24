@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type CreditListRow } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, formatInstantInZone, formatMoney, type DataColumn } from "@meno/ui";
+import { isApiError, type CreditListRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, formatInstantInZone, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

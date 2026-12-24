@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- sales targets (WHS-22): mirrors SalesTargetRules in meno-api
+// ---------------------------------------------------------------- sales targets (WHS-22): mirrors SalesTargetRules in marunthagam-api
 
 export const TARGET_AMOUNT_PATTERN = /^(0|[1-9][0-9]{0,9})(\.[0-9]{1,2})?$/;
 export const TARGET_AMOUNT_MESSAGE = "Enter a number above 0, with up to 2 decimals.";

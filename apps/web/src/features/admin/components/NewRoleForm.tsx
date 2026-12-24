@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { RoleSummary } from "@meno/api-client";
-import { Button, Callout, Card, Field, Input, Select, Textarea } from "@meno/ui";
-import { roleForm, type RoleForm } from "@meno/validation";
+import type { RoleSummary } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { roleForm, type RoleForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateRole } from "../queries";
 

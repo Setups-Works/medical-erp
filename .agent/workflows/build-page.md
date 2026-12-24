@@ -1,5 +1,5 @@
 ---
-description: Build a MENO page end to end (every feature, validation, SQL if needed, backend, frontend, one PR) when asked to "build / create / make the <X> page" or given a pasted Hub → Pages row
+description: Build a Marunthagam page end to end (every feature, validation, SQL if needed, backend, frontend, one PR) when asked to "build / create / make the <X> page" or given a pasted Hub → Pages row
 ---
 
 Follow `docs/team/BUILD_A_PAGE.md` step by step (it is the same playbook for every AI agent):

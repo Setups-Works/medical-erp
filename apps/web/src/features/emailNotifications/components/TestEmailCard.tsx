@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { emailTestAddress } from "@meno/validation";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { emailTestAddress } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useSendTestEmail } from "../queries";
 
@@ -40,7 +40,7 @@ export function TestEmailCard() {
       {send.isError && <Callout tone="critical">{problemMessage(send.error, "Couldn't send the test email.")}</Callout>}
       {send.isSuccess && (
         <Callout tone={send.data.serverConfigured ? "success" : "warning"} data-testid="email-test-result">
-          {send.data.serverConfigured ? `Test email sent to ${send.data.sentTo}. It can take a minute to arrive.` : "MENO has no mail server set up yet, so nothing was delivered."}
+          {send.data.serverConfigured ? `Test email sent to ${send.data.sentTo}. It can take a minute to arrive.` : "Marunthagam has no mail server set up yet, so nothing was delivered."}
         </Callout>
       )}
     </section>

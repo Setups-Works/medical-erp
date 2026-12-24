@@ -2,8 +2,8 @@
  * Pure helpers for Bundles / kits (CAT-26): form <-> request, the one-line component summary, which components are no
  * longer usable, and where an API problem belongs. Kept apart from utils.ts so the screen's logic is unit-tested without React.
  */
-import { isApiError, type Bundle, type BundleComponent, type BundleUpdateRequest, type NewBundleRequest } from "@meno/api-client";
-import type { BundleForm, BundleValues } from "@meno/validation";
+import { isApiError, type Bundle, type BundleComponent, type BundleUpdateRequest, type NewBundleRequest } from "@marunthagam/api-client";
+import type { BundleForm, BundleValues } from "@marunthagam/validation";
 
 export const BUNDLE_VIEW = "catalog.bundle.view";
 export const BUNDLE_MANAGE = "catalog.bundle.manage";

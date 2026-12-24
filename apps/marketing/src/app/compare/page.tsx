@@ -7,8 +7,8 @@ import { PageHero } from "@/components/PageHero";
 import { differences, notAdopted } from "@/content/compare";
 
 export const metadata: Metadata = {
-  title: "MENO vs other pharmacy software",
-  description: "An honest, sourced comparison of MENO with Marg, Vyapar, eVitalRx, GoFrugal and Varthagam: what they advertise, what MENO plans, and where MENO aims to differ.",
+  title: "Marunthagam vs other pharmacy software",
+  description: "An honest, sourced comparison of Marunthagam with Marg, Vyapar, eVitalRx, GoFrugal and Varthagam: what they advertise, what Marunthagam plans, and where Marunthagam aims to differ.",
 };
 
 export default function ComparePage() {
@@ -16,8 +16,8 @@ export default function ComparePage() {
     <>
       <PageHero
         eyebrow="Compare"
-        title={[{ text: "How MENO stacks up against " }, { text: "what's out there", sun: true }]}
-        lead="We audited five pharmacy products feature by feature. Here is what they advertise, what MENO plans, and where we aim to be different. MENO is in its foundation phase, so every MENO entry is planned, not shipped."
+        title={[{ text: "How Marunthagam stacks up against " }, { text: "what's out there", sun: true }]}
+        lead="We audited five pharmacy products feature by feature. Here is what they advertise, what Marunthagam plans, and where we aim to be different. Marunthagam is in its foundation phase, so every Marunthagam entry is planned, not shipped."
         primary={{ label: "Book a demo", href: "/contact/" }}
         secondary={{ label: "See the roadmap", href: "/roadmap/" }}
       />
@@ -33,7 +33,7 @@ export default function ComparePage() {
 
       <section className="sec sec--tint center">
         <div className="wrap">
-          <Eyebrow>Where MENO aims to differ</Eyebrow>
+          <Eyebrow>Where Marunthagam aims to differ</Eyebrow>
           <h2 className="h2">Built around integrity, not just features</h2>
           <p className="lead">The pages we read did not advertise these. That is not proof the others lack them.</p>
           <div className="grid-auto" style={{ marginTop: 48, textAlign: "left" }}>

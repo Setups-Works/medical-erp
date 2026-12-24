@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, formatMoney } from "@meno/ui";
+import { EmptyState, formatMoney } from "@marunthagam/ui";
 import { useSalesTrend } from "@/features/reports/salesRegisterQueries";
 import { BarChart, type ChartSeries } from "../BarChart";
 import { ChartLegend } from "../ChartLegend";

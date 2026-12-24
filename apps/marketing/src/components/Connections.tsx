@@ -30,7 +30,7 @@ export function Connections() {
           <div className="hub">
             <div className="hub__mid">
               <div className="hub__core">
-                <BrandMark size={48} label="MENO" />
+                <BrandMark size={48} label="Marunthagam" />
               </div>
             </div>
           </div>

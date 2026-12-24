@@ -1,5 +1,5 @@
 /**
- * Suspended (held) bills (POS-09): mirrors HeldBillRules / HeldBillService in meno-api and the held_bill constraints
+ * Suspended (held) bills (POS-09): mirrors HeldBillRules / HeldBillService in marunthagam-api and the held_bill constraints
  * (V202612083000). A held bill reserves no stock and works out no price or tax: quantity, free quantity, MRP, rate and
  * discount are kept exactly as sent. Numbers stay strings (AGENTS.md rule 5). The limits (lines, open bills) come from
  * the list's `limits`; the fallbacks are used until it has answered.

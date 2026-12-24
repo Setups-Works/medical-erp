@@ -3,7 +3,7 @@
  * counter's branch. Safe to call at any time: passes don't overlap, sending is idempotent by the bill's key, and the
  * copy is replaced whole.
  */
-import type { OfflineCatalogue } from "@meno/api-client";
+import type { OfflineCatalogue } from "@marunthagam/api-client";
 import { toast } from "sonner";
 import { sendWaitingBills } from "@/features/pos/offlineQueue";
 import { api } from "@/lib/api";

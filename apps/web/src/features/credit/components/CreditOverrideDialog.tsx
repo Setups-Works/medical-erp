@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { CreditListLimits, CreditListRow } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Input, Select, Textarea, formatInstantInZone, formatMoney } from "@meno/ui";
-import { CREDIT_REASON_MAX, creditOverrideForm, type CreditOverrideForm, type CreditOverrideValues } from "@meno/validation";
+import type { CreditListLimits, CreditListRow } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Input, Select, Textarea, formatInstantInZone, formatMoney } from "@marunthagam/ui";
+import { CREDIT_REASON_MAX, creditOverrideForm, type CreditOverrideForm, type CreditOverrideValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useGrantCreditOverride, useRevokeCreditOverride } from "../queries";
 import { OVERRIDE_NOTE, hourChoices } from "../utils";

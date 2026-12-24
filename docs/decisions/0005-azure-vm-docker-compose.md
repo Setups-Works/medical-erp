@@ -6,7 +6,7 @@
 Hosting must fit Azure for Students credit, be operable by a fresher DevOps engineer, and match local development.
 
 ## Decision
-Ubuntu VM(s) running Docker Compose (nginx, meno-api, redis, monitoring). PostgreSQL on Azure Database for PostgreSQL Flexible Server (B1ms). Files and backups on Azure Blob. Images on GHCR. Infra described with Bicep in `infrastructure/azure`.
+Ubuntu VM(s) running Docker Compose (nginx, marunthagam-api, redis, monitoring). PostgreSQL on Azure Database for PostgreSQL Flexible Server (B1ms). Files and backups on Azure Blob. Images on GHCR. Infra described with Bicep in `infrastructure/azure`.
 
 ## Consequences
 + Same compose locally and in cloud; cheapest viable option; managed DB backups/PITR.

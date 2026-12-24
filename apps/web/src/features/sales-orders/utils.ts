@@ -1,6 +1,6 @@
-import { isApiError } from "@meno/api-client";
-import { d, fixed } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const SALES_ORDERS_HREF = "/sales/orders/";

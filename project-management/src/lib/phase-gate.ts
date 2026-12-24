@@ -203,7 +203,7 @@ export const AUTONOMY = [
 export const buildPromptMulti = (p: Pick<MapItem, "name" | "route">) =>
   [
     PREFLIGHT,
-    `You are building one MENO page: ${p.name} (${p.route}). Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.`,
+    `You are building one Marunthagam page: ${p.name} (${p.route}). Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.`,
     "Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md and docs/team/AI_BUILD_PROMPT.md exactly.",
     `1. cd project-management && npm run agent-task -- start-page "${p.route}" (prints the brief and the exact PR title). Read every doc it lists.`,
     "2. git fetch origin && git switch -c feature/<BE#>-<page-name> origin/develop",

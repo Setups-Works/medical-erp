@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { ItemDetail, ItemSummary } from "@meno/api-client";
-import { itemMergeForm } from "@meno/validation";
-import { Badge, Button, Callout, Card, ConfirmDialog, PageHeader, Skeleton } from "@meno/ui";
+import type { ItemDetail, ItemSummary } from "@marunthagam/api-client";
+import { itemMergeForm } from "@marunthagam/validation";
+import { Badge, Button, Callout, Card, ConfirmDialog, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useMergeItems } from "../queries";
@@ -18,7 +18,7 @@ const RULES = [
   "Their manufacturer, dosage form and schedule must be the same.",
   "The duplicate becomes inactive and records which medicine it was merged into. Nothing is copied to the medicine you keep.",
   "A merge cannot be undone.",
-  "Stock, price, purchase and sales history will move to the kept medicine once those parts of MENO exist.",
+  "Stock, price, purchase and sales history will move to the kept medicine once those parts of Marunthagam exist.",
 ];
 
 /**

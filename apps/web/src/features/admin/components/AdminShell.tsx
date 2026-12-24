@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Icon, cn, type IconName } from "@meno/ui";
+import { Icon, cn, type IconName } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { withSlash } from "@/features/onboarding/utils";
 

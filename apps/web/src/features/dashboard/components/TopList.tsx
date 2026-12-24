@@ -1,4 +1,4 @@
-import { EmptyState } from "@meno/ui";
+import { EmptyState } from "@marunthagam/ui";
 import { barHeights } from "../trend";
 import { DashCard } from "./DashCard";
 import { MeterRow } from "./MeterRow";

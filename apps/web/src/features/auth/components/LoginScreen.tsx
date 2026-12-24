@@ -5,10 +5,10 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input, PasswordInput } from "@meno/ui";
-import { loginRequest, type LoginForm, type LoginRequest } from "@meno/validation";
+import { Button, Callout, Field, Input, PasswordInput } from "@marunthagam/ui";
+import { loginRequest, type LoginForm, type LoginRequest } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { env } from "@/config/env";
 import { useFetchChecklist, useLogin, useStepUpLogin } from "../queries";
 import { landingPath, safeNext } from "../utils";
@@ -113,7 +113,7 @@ export function LoginScreen() {
         </Button>
       </form>
       <p className="mt-6 text-center text-[13.5px] text-ink-3">
-        New to MENO?{" "}
+        New to Marunthagam?{" "}
         <Link href="/signup/" className="font-medium text-ink underline-offset-4 hover:underline">
           Create an account
         </Link>

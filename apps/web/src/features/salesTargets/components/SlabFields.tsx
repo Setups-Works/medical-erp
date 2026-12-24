@@ -1,8 +1,8 @@
 "use client";
 
 import { useFieldArray, type UseFormReturn } from "react-hook-form";
-import { Button, Field, Input } from "@meno/ui";
-import { TARGET_MAX_SLABS, type SalesTargetValues } from "@meno/validation";
+import { Button, Field, Input } from "@marunthagam/ui";
+import { TARGET_MAX_SLABS, type SalesTargetValues } from "@marunthagam/validation";
 
 /** The incentive slabs of a target: from how many percent of the target, and what it pays. */
 export function SlabFields({ form }: { form: UseFormReturn<SalesTargetValues> }) {

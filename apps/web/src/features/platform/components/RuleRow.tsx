@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { SecurityRule } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Field, Input } from "@meno/ui";
-import { ruleEdit, type RuleEdit, type RuleEditForm } from "@meno/validation";
+import type { SecurityRule } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, Field, Input } from "@marunthagam/ui";
+import { ruleEdit, type RuleEdit, type RuleEditForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useUpdateRule } from "../securityQueries";
 import { SeverityBadge } from "./SecurityPart";

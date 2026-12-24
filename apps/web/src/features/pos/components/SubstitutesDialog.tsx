@@ -1,7 +1,7 @@
 "use client";
 
-import type { PosItem } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Skeleton, formatMoney } from "@meno/ui";
+import type { PosItem } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Skeleton, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { totalStock, type PosBatchRef } from "../cart";
 import { usePosSubstitutes } from "../queries";

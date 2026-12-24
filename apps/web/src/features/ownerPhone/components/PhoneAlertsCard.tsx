@@ -1,11 +1,11 @@
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { DashCard } from "@/features/dashboard/components/DashCard";
 import type { PhoneAlertState } from "../usePhoneAlerts";
 
 const WORDS: Record<PhoneAlertState, string> = {
-  on: "On. New alerts and requests show on this phone while MENO stays open, also in the background.",
-  off: "Get a notification on this phone for new alerts and requests while MENO stays open.",
-  blocked: "Notifications are blocked for MENO. Allow them in your browser's site settings, then come back.",
+  on: "On. New alerts and requests show on this phone while Marunthagam stays open, also in the background.",
+  off: "Get a notification on this phone for new alerts and requests while Marunthagam stays open.",
+  blocked: "Notifications are blocked for Marunthagam. Allow them in your browser's site settings, then come back.",
   unsupported: "This browser can't show notifications here. On an iPhone, add this page to the Home screen first.",
 };
 

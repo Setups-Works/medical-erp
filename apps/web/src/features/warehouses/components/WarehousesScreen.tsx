@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import type { Warehouse } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, PageHeader, Segmented, Skeleton } from "@meno/ui";
+import type { Warehouse } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, PageHeader, Segmented, Skeleton } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

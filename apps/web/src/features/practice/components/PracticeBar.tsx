@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { isApiError } from "@meno/api-client";
-import { Button, Icon, cn } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Icon, cn } from "@marunthagam/ui";
 import { withSlash } from "@/features/onboarding/utils";
 import { leavePractice, usePractising } from "@/stores/practice";
 import { useCompletePracticeStep, usePracticeProgress } from "../queries";

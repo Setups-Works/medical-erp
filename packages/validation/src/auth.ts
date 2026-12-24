@@ -1,5 +1,5 @@
 /**
- * Auth form schemas, mirroring meno-api request records:
+ * Auth form schemas, mirroring marunthagam-api request records:
  * AuthController.LoginRequest, SignupController.SignupRequest, VerificationController.VerifyRequest (built) and
  * ForgotPassword / ResetPassword / AcceptInvitation / VerifyMobile (proposed: contracts/openapi/proposed/auth.yaml).
  * The password minimum is served by GET /api/v1/auth/signup/options (minPasswordLength), so it is a parameter here.
@@ -18,7 +18,7 @@ export function newPassword(minLength: number) {
 }
 
 /**
- * Sign in with email or Indian mobile (PLT-08). Mirrors LoginRequest: @NotBlank @Size(max=254) identifier; meno-api
+ * Sign in with email or Indian mobile (PLT-08). Mirrors LoginRequest: @NotBlank @Size(max=254) identifier; marunthagam-api
  * normalises it the same way (AppUser.normalizeMobile). Sends a lower-cased email or the bare 10 digits.
  */
 export const loginIdentifier = z

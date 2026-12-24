@@ -1,7 +1,7 @@
 "use client";
 
-import { isApiError } from "@meno/api-client";
-import { Callout, PageHeader, formatMoney } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Callout, PageHeader, formatMoney } from "@marunthagam/ui";
 import { DashboardError } from "@/features/dashboard/components/DashboardError";
 import { DashboardSkeleton } from "@/features/dashboard/components/DashboardSkeleton";
 import { KpiGrid } from "@/features/dashboard/components/KpiGrid";

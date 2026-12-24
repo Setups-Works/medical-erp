@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CustomerHistoryReturn } from "@meno/api-client";
-import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Pagination, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import { customerHistoryFilter } from "@meno/validation";
+import type { CustomerHistoryReturn } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Pagination, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { customerHistoryFilter } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { HISTORY_PAGE_SIZE, useCustomerHistoryReturns } from "../queries";
 import { settleModeText } from "../utils";

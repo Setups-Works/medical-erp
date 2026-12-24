@@ -68,7 +68,7 @@ export const GAPS: Gap[] = [
 
   g("external", "sms", "Messaging", "SMS invitations, bill SMS and OTP", ["/admin/users"], "SMS senders exist but no provider is configured.", "Choose an SMS provider with DLT templates, put its keys in the environment, test end to end."),
   g("external", "gst-provider", "GST", "Real e-invoice and e-way bill provider", ["/gst"], "Only a TEST provider (CURRENT_STATE.md).", "Onboard a GSP, then verify on its sandbox before switching on."),
-  g("external", "platform-payments", "Platform", "Online payment for MENO subscriptions and payment links", ["/admin/billing"], "Payments are recorded by hand; no payment link is created.", "Connect the gateway with test keys, verify webhooks and reconciliation."),
+  g("external", "platform-payments", "Platform", "Online payment for Marunthagam subscriptions and payment links", ["/admin/billing"], "Payments are recorded by hand; no payment link is created.", "Connect the gateway with test keys, verify webhooks and reconciliation."),
   g("external", "without-bill", "Sales", "Sales return without the original bill", ["/sales/returns/new"], "The rule is not confirmed.", "Research and record the rule, then build it as a setting that is off by default."),
   g("external", "mobile", "Mobile", "Mobile app, including the stock count app (MOB-01 to MOB-05)", ["mobile:/stock-count"], "apps/mobile holds only a README, although the Hub counts its phase as complete.", "Deferred by ADR-0008. Needs that ADR to be accepted before any code."),
   g("external", "crash-halt", "Platform", "Stop a desktop rollout automatically on crashes", ["/platform/releases"], "Needs crash reports from the desktop app.", "Add crash reporting to the desktop app, then a halt threshold as configuration."),
@@ -92,7 +92,7 @@ const gapRules = (id: string) => `${COMMON}
   The merge moves this item to Done on Hub → Not built yet. Put the line in only when everything under "Done when" is built; otherwise leave it out and say what is left.`;
 
 export function gapPrompt(x: Gap): string {
-  return `${x.kind === "stale" ? "Fix this outdated message in MENO" : "Build this missing feature in MENO, end to end"}: ${x.title} (${x.area}).
+  return `${x.kind === "stale" ? "Fix this outdated message in Marunthagam" : "Build this missing feature in Marunthagam, end to end"}: ${x.title} (${x.area}).
 
 Screens: ${x.routes.join(", ")}
 Today: ${x.evidence}
@@ -102,7 +102,7 @@ ${gapRules(x.id)}`;
 }
 
 export function noticePrompt(route: string, items: { file: string; line: number; text: string }[]): string {
-  return `The MENO screen ${route} shows "not built" messages. For each one, check the code: if the feature exists, fix the message and link to it; if not, build it end to end.
+  return `The Marunthagam screen ${route} shows "not built" messages. For each one, check the code: if the feature exists, fix the message and link to it; if not, build it end to end.
 
 ${items.map((n) => `- ${n.file}:${n.line}: "${n.text}"`).join("\n")}
 
@@ -110,7 +110,7 @@ ${RULES}`;
 }
 
 export function unverifiedPrompt(area: string, note: string): string {
-  return `Verify this MENO area, which docs/planning/CURRENT_STATE.md marks as not verified: ${area}
+  return `Verify this Marunthagam area, which docs/planning/CURRENT_STATE.md marks as not verified: ${area}
 
 Notes: ${note}
 

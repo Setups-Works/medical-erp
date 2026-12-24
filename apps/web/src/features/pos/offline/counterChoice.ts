@@ -1,5 +1,5 @@
 /** Which counter this computer billed at last, kept so the screen looks the same without a connection. Not sensitive. */
-import type { PosLineColumn } from "@meno/validation";
+import type { PosLineColumn } from "@marunthagam/validation";
 
 export type CounterChoice = { id: string; name: string; branchId: string; columns: PosLineColumn[]; hasCashDrawer: boolean };
 

@@ -3,9 +3,9 @@
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { HelpView } from "@meno/api-client";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Textarea, formatDateLong, isoDateInZone } from "@meno/ui";
-import { HELP_CALL_NOTE_MAX, callRequestForm, type CallRequestFormInput, type CallRequestFormValues } from "@meno/validation";
+import type { HelpView } from "@marunthagam/api-client";
+import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Textarea, formatDateLong, isoDateInZone } from "@marunthagam/ui";
+import { HELP_CALL_NOTE_MAX, callRequestForm, type CallRequestFormInput, type CallRequestFormValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { addDaysIso, formatInstantInZone, formatPhone } from "../help";
 import { useCancelCall, useRequestCall } from "../queries";
@@ -22,7 +22,7 @@ export function HelpCallCard({ help, canManage }: { help: HelpView; canManage: b
         <h2 className="text-[15px] font-medium text-ink">Book a set-up call</h2>
         <p className="mt-1 text-[13.5px] text-ink-2">Tell us when you would like a call and on which number.</p>
       </div>
-      <Callout tone="info">Handling call requests is not built into MENO&rsquo;s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.</Callout>
+      <Callout tone="info">Handling call requests is not built into Marunthagam&rsquo;s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.</Callout>
       {call ? <OpenCall help={help} canManage={canManage} /> : canManage ? <CallForm help={help} /> : <p className="text-[13.5px] text-ink-3">Only the owner can ask for a call.</p>}
     </Card>
   );

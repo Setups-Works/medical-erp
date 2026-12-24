@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CertificationEdit, CertinReport, ControlEdit, FindingCreate, FindingEdit, IncidentCreate, IncidentEdit, ReviewCreate, RuleEdit } from "@meno/validation";
+import type { CertificationEdit, CertinReport, ControlEdit, FindingCreate, FindingEdit, IncidentCreate, IncidentEdit, ReviewCreate, RuleEdit } from "@marunthagam/validation";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 

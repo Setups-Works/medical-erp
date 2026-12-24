@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, EmptyState, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, EmptyState, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCounters, useDeviceOptions, useDevices } from "../queries";

@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Pharmacist, type PharmacistOptions } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select } from "@meno/ui";
-import { pharmacistForm, type PharmacistForm as PharmacistFormInput, type PharmacistValues } from "@meno/validation";
+import { isApiError, type Pharmacist, type PharmacistOptions } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select } from "@marunthagam/ui";
+import { pharmacistForm, type PharmacistForm as PharmacistFormInput, type PharmacistValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSavePharmacist } from "../queries";
 import { PHARMACIST_FIELD_FOR_CODE, PHARMACIST_VERSION_CONFLICT_TEXT, formToPharmacistRequest, pharmacistToForm } from "../pharmacists";

@@ -1,6 +1,6 @@
 /**
  * NPPA / DPCO ceiling prices (/compliance/ceiling-prices, CMP-12). Mirrors CeilingPriceController.NewCeilingPriceRequest,
- * CeilingPriceService and the compliance_ceiling_price table in meno-api. RULES NOT CONFIRMED (R-21): the price is per
+ * CeilingPriceService and the compliance_ceiling_price table in marunthagam-api. RULES NOT CONFIRMED (R-21): the price is per
  * the medicine's pack, excluding GST; the pharmacy copies it from an NPPA notification. The price stays a string
  * (AGENTS.md rule 5). The upper limit and the earliest date are configuration (meno.compliance.ceiling.*), so the API
  * answers for them (COMPLIANCE_CEILING_PRICE_INVALID / _DATE_INVALID) and the form shows its message. Same words as the API.

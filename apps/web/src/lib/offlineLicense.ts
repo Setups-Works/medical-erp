@@ -11,7 +11,7 @@ export type OfflineLicenseState = "OK" | "CLOCK" | "STALE" | "ENDED";
 
 export const OFFLINE_LICENSE_MESSAGE: Record<Exclude<OfflineLicenseState, "OK">, string> = {
   CLOCK: "This computer's date looks wrong. Set the correct date and time, then connect to MENO.",
-  STALE: "This computer has been offline too long to check the license. Connect to MENO to keep billing.",
+  STALE: "This computer has been offline too long to check the license. Connect to Marunthagam to keep billing.",
   ENDED: "The license and its grace days have ended. New bills can't be made until it is renewed.",
 };
 

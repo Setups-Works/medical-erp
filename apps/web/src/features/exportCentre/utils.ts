@@ -1,4 +1,4 @@
-import type { ExportJob } from "@meno/api-client";
+import type { ExportJob } from "@marunthagam/api-client";
 
 type Tint = "amber" | "green" | "slate" | "red" | "blue";
 

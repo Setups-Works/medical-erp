@@ -23,14 +23,14 @@ export default function Home() {
 
   return (
     <div className="mx-auto max-w-[1180px]">
-      <PageHeader title={me ? `${greeting()}, ${me.name}` : " "} subtitle="Where MENO stands today. Everything updates live as the team works." />
+      <PageHeader title={me ? `${greeting()}, ${me.name}` : " "} subtitle="Where Marunthagam stands today. Everything updates live as the team works." />
 
       <section className="card mb-6 p-5">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div>
             <h2 className="text-[15.5px] font-semibold">Road to production</h2>
             <p className="mt-0.5 text-[13px] text-ink-3">
-              Every task across P0–P7. When all of them are Done, MENO is live with pilot customers.{" "}
+              Every task across P0–P7. When all of them are Done, Marunthagam is live with pilot customers.{" "}
               <Link href="/product" className="text-data hover:underline">
                 See the product map
               </Link>

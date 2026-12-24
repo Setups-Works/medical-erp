@@ -2,8 +2,8 @@
 
 import { useEffect } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type PortalMe, type PortalOrderRequest } from "@meno/api-client";
-import type { PortalSignInValues } from "@meno/validation";
+import { isApiError, type PortalMe, type PortalOrderRequest } from "@marunthagam/api-client";
+import type { PortalSignInValues } from "@marunthagam/validation";
 import { keys } from "@/lib/query/keys";
 import { portalApi } from "@/lib/portalApi";
 

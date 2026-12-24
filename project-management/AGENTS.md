@@ -1,6 +1,6 @@
-# project-management (MENO Hub) — AGENTS.md
+# project-management (Marunthagam Hub) — AGENTS.md
 
-Internal team tool, **not part of the MENO product**. Owner: Nitheesh. Read `README.md` first.
+Internal team tool, **not part of the Marunthagam product**. Owner: Nitheesh. Read `README.md` first.
 
 ## Layout
 
@@ -17,7 +17,7 @@ scripts/agent-task.ts npm run agent-task: AI agents start/tick/comment/review a 
 
 ## Rules
 
-1. Same design language as MENO (`../docs/design/DESIGN_LANGUAGE.md`): tokens in `src/app/globals.css` only, Light/Dark, no raw hex in components, lucide icons, no native alert/confirm/date inputs.
+1. Same design language as Marunthagam (`../docs/design/DESIGN_LANGUAGE.md`): tokens in `src/app/globals.css` only, Light/Dark, no raw hex in components, lucide icons, no native alert/confirm/date inputs.
 2. Every API route goes through `route()` in `src/lib/api.ts` (session check + error mapping) and validates input with Zod.
 3. Every mutation must call `logActivity`, `publish(...)` (live update) and `notify` where a person is affected.
 4. Never put real emails, passwords or connection strings in code. They belong in `.env.local` (`HUB_TEAM_EMAILS`, `SEED_DEFAULT_PASSWORD`, `MONGODB_URI`, `HUB_SMTP_*`).

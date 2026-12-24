@@ -110,7 +110,7 @@ export function ProductCarousel({ children, labels }: { children: React.ReactNod
         className={drag !== null ? "carousel__viewport is-dragging" : "carousel__viewport"}
         tabIndex={0}
         aria-roledescription="carousel"
-        aria-label="MENO editions and modules"
+        aria-label="Marunthagam editions and modules"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}

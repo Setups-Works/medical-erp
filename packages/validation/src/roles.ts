@@ -1,5 +1,5 @@
 /**
- * Role management (/admin/roles, PLT-07). Mirrors NewRoleRequest / RenameRoleRequest in meno-api
+ * Role management (/admin/roles, PLT-07). Mirrors NewRoleRequest / RenameRoleRequest in marunthagam-api
  * RoleAdminController: a name of 1–60 characters and an optional description up to 300, no control characters.
  * Whether a name is free is the API's answer (IDENTITY_ROLE_NAME_TAKEN).
  */

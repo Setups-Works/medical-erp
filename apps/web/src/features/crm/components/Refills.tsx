@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RefillBook } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, DataTable, Field, Input, formatDate } from "@meno/ui";
-import { refillForm, type RefillValues } from "@meno/validation";
+import type { RefillBook } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, DataTable, Field, Input, formatDate } from "@marunthagam/ui";
+import { refillForm, type RefillValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -25,7 +25,7 @@ export function Refills() {
     <div className="flex flex-col gap-4">
       {book.isError && <Callout tone="critical">{problemMessage(book.error, "Couldn't load the refills.")}</Callout>}
       {send.isError && <Callout tone="critical">{problemMessage(send.error, "Couldn't send the reminders.")}</Callout>}
-      {book.data && !book.data.connected && <Callout tone="warning">WhatsApp is not connected, so no reminder leaves MENO yet. Call the customers on this list.</Callout>}
+      {book.data && !book.data.connected && <Callout tone="warning">WhatsApp is not connected, so no reminder leaves Marunthagam yet. Call the customers on this list.</Callout>}
       {book.data && <Settings book={book.data} />}
       <div>
         <Button size="sm" loading={send.isPending} disabled={!book.data?.connected || !book.data?.template} onClick={() => send.mutate()}>

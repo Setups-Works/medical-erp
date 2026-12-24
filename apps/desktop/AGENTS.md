@@ -25,7 +25,7 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 ## What exists today (desktop shell, online only)
 
 - `src/main/index.ts`: single window; loads the `apps/web` static export through a private `meno://app` origin (not `file://`), so `/_next/...` assets, deep links and refresh work like under Nginx. CSP set on every response; `contextIsolation`, `sandbox`, no Node in the renderer; external links go to the system browser; permission requests denied.
-- `/api/*` on that origin is forwarded to meno-api (`src/main/config.ts`): `MENO_API_URL`, else `config.json` in the user-data folder (`{ "apiUrl": "https://…" }`), else `http://localhost:8080` (developers). The web build keeps `NEXT_PUBLIC_API_BASE_URL=""` (same origin). Never put secrets in the config.
+- `/api/*` on that origin is forwarded to marunthagam-api (`src/main/config.ts`): `MENO_API_URL`, else `config.json` in the user-data folder (`{ "apiUrl": "https://…" }`), else `http://localhost:8080` (developers). The web build keeps `NEXT_PUBLIC_API_BASE_URL=""` (same origin). Never put secrets in the config.
 - `src/main/menu.ts` + `menuTemplate.ts` (NAV-03): the web app sends the signed-in person's edition- and permission-filtered menu (`window.meno.menu.set`, validated in `parseMenuData`); **Go** and **New** come from it, File / Edit / View / Window / Help send `meno:command` (answered by `apps/web/src/components/layout/DesktopMenuSync.tsx`). Signed out, no screen is named.
 - `src/preload/index.ts`: `window.meno.app`, `window.meno.onNavigate` and `window.meno.print` (silent printing, `src/devices/printer/silentPrint.ts`).
 - `src/updater/index.ts`: auto-update from GitHub Releases (`electron-updater`, checks at start and every 4 h, "Restart now / Later"; Help → Check for updates). Active only in the installed app. **macOS applies updates only to a signed + notarised app**: until a Developer ID certificate is added (secrets in `.github/workflows/desktop-release.yml`) Mac users install the new DMG by hand.
@@ -60,7 +60,7 @@ Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop star
 2. The preload API is the contract: `window.meno.{local, sync, print, device, app}`; types in `packages/types/src/desktop.ts`. Changing it = PR reviewed by Nitheesh + Meyyarivu.
 3. Local data is a **read-only snapshot + outbox**. Never edit reference data locally.
 4. Every outbox document has a UUIDv7, device id and a local number from the device's series block.
-5. All money maths through `@meno/billing-engine`.
+5. All money maths through `@marunthagam/billing-engine`.
 6. Never log patient names, Rx details or tokens. Logs go to a rotating file + Sentry (scrubbed).
 7. Sync engine must be idempotent and resumable after crash/power cut at any line (use SQLite transactions).
 

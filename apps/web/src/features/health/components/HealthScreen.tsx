@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Callout, Icon, PageHeader, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Badge, Button, Callout, Icon, PageHeader, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useTenantHealth } from "../queries";

@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GiftVoucher, GiftVoucherSaleRequest } from "@meno/api-client";
+import type { GiftVoucher, GiftVoucherSaleRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

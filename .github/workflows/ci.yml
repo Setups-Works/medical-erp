@@ -2,6 +2,7 @@
 # branch protection: "Backend verify" and "API image + scan".
 # "Frontend checks" (typecheck, test, check:design, check:hardcode) runs whenever apps/web has a package.json (it does
 # since PR #57). "Guards" runs check:hardcode and the commit-message rule on every PR, whatever tool wrote the code.
+# "Backend verify (shard n of 6)" splits the backend test classes across runners.
 # "E2E (shard n of 12)" runs the Playwright suite, split across runners.
 # "Calculation parity" (Hub #377) runs every contracts/test-vectors case in Java and TypeScript and fails if either misses one.
 # CodeQL is its own workflow (codeql.yml).
@@ -69,12 +70,16 @@ jobs:
         run: infrastructure/nginx/test-config.sh
 
   backend:
-    name: Backend verify
+    name: Backend verify (shard ${{ matrix.shard }} of ${{ strategy.job-total }})
     runs-on: ubuntu-24.04
-    timeout-minutes: 40 # the full suite passed 20 minutes on 2026-12-23 (run 51242661836)
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false # every shard reports its own failures
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6]
     defaults:
       run:
-        working-directory: backend/meno-api
+        working-directory: backend/marunthagam-api
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -84,21 +89,27 @@ jobs:
           cache: maven
       # Unit + Modulith boundaries + PostgreSQL 17 integration tests (Docker is available on the runner).
       # Two test JVMs, each with its own database containers: every test still runs, in less time.
-      - run: ./mvnw -B -ntp verify -DforkCount=2 -DreuseForks=true
+      # The test classes are dealt round-robin across the shards, so each one runs in exactly one of them.
+      - name: Pick this shard's test classes
+        run: |
+          find src/test/java \( -name '*Test.java' -o -name '*Tests.java' -o -name 'Test*.java' \) | sed 's#^src/test/java/##' \
+            | LC_ALL=C sort | awk -v n=${{ strategy.job-total }} -v s=${{ matrix.shard }} '(NR - 1) % n == s - 1' > "$RUNNER_TEMP/shard-tests.txt"
+          wc -l < "$RUNNER_TEMP/shard-tests.txt"
+      - run: ./mvnw -B -ntp verify -DforkCount=2 -DreuseForks=true -Dsurefire.includesFile="$RUNNER_TEMP/shard-tests.txt"
       # OpenApiExportTest rewrote the spec; a diff means the PR changed the API without committing it (rule 9).
       - name: OpenAPI spec is committed
         working-directory: .
         run: |
-          if ! git diff --exit-code -- contracts/openapi/meno-api.yaml; then
-            echo "::error::contracts/openapi/meno-api.yaml is out of date. Run ./mvnw verify in backend/meno-api and commit it."
+          if ! git diff --exit-code -- contracts/openapi/marunthagam-api.yaml; then
+            echo "::error::contracts/openapi/marunthagam-api.yaml is out of date. Run ./mvnw verify in backend/marunthagam-api and commit it."
             exit 1
           fi
       - name: Test reports
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: surefire-reports
-          path: backend/meno-api/target/surefire-reports/
+          name: surefire-reports-${{ matrix.shard }}
+          path: backend/marunthagam-api/target/surefire-reports/
           retention-days: 7
 
   parity:
@@ -116,18 +127,18 @@ jobs:
           distribution: temurin
           java-version: "21"
           cache: maven
-      - run: pnpm install --frozen-lockfile --filter @meno/billing-engine...
+      - run: pnpm install --frozen-lockfile --filter @marunthagam/billing-engine...
       # TypeScript engine: every vector must pass (vectors.test.ts).
       - name: TypeScript vectors
         working-directory: packages/billing-engine
         run: pnpm exec vitest run --reporter=json --outputFile="$RUNNER_TEMP/vitest.json"
       # Java: TestVectorsTest loads every vector; unimplemented ones must be listed in contracts/parity/java-pending.txt.
       - name: Java vectors
-        working-directory: backend/meno-api
+        working-directory: backend/marunthagam-api
         run: ./mvnw -B -ntp test -Dtest=TestVectorsTest
       # Both sides must have run the same vectors; fails on any missed vector or count mismatch.
       - name: Compare Java and TypeScript
-        run: node scripts/vectors/check-parity.mjs backend/meno-api/target/vector-parity/java.json "$RUNNER_TEMP/vitest.json"
+        run: node scripts/vectors/check-parity.mjs backend/marunthagam-api/target/vector-parity/java.json "$RUNNER_TEMP/vitest.json"
 
   image:
     name: API image + scan
@@ -138,23 +149,23 @@ jobs:
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
       - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
-          context: backend/meno-api
+          context: backend/marunthagam-api
           file: infrastructure/docker/api.Dockerfile
-          tags: meno-api:ci
+          tags: marunthagam-api:ci
           load: true
           cache-from: type=gha
           cache-to: type=gha,mode=max
       # Fails on fixable CRITICAL vulnerabilities in the OS packages or the jar's dependencies.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by SHA (third-party action)
         with:
-          image-ref: meno-api:ci
+          image-ref: marunthagam-api:ci
           severity: CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       # HIGH is reported but does not block yet.
       - uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0, pinned by SHA (third-party action)
         with:
-          image-ref: meno-api:ci
+          image-ref: marunthagam-api:ci
           severity: HIGH
           ignore-unfixed: true
           exit-code: "0"
@@ -173,7 +184,7 @@ jobs:
       - name: SBOM of the image (CycloneDX)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
-          image-ref: meno-api:ci
+          image-ref: marunthagam-api:ci
           format: cyclonedx
           output: sbom-api-image.cdx.json
           skip-setup-trivy: true

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
-import type { PurchaseOrderDetail } from "@meno/api-client";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
+import type { PurchaseOrderDetail } from "@marunthagam/api-client";
 import { SendTextButton } from "@/components/SendTextButton";
 import { problemMessage } from "@/lib/problem";
 import { useOrder } from "../queries";

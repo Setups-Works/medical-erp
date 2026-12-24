@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { EXPORT_COLUMNS, exportMessage, fileNameFromDisposition, filterChoices } from "@/features/catalog/utils";
 
 const problem = (status: number, code: string, extra: Record<string, unknown> = {}) => new ApiError(status, { status, code, title: "Error", ...extra });

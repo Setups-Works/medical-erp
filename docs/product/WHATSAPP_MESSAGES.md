@@ -1,6 +1,6 @@
-# WhatsApp messages in MENO
+# WhatsApp messages in Marunthagam
 
-Every place MENO sends WhatsApp, the values it fills in, and the ready-made wording. The same list is in the app: **Administration → Integrations → WhatsApp → Templates, usage and cost → Templates → Ready-made templates**.
+Every place Marunthagam sends WhatsApp, the values it fills in, and the ready-made wording. The same list is in the app: **Administration → Integrations → WhatsApp → Templates, usage and cost → Templates → Ready-made templates**.
 
 ## Set up once
 1. Choose how to send on the WhatsApp page: **WhatsApp Business** (Meta Cloud API) or **Linked phone** (scan the QR code; unofficial, ADR-0032).
@@ -18,7 +18,7 @@ Messages go only to a customer who agreed. Record it on **Add customer**, the co
 | Account statement | the statement |
 
 - A **linked phone** sends the PDF with the words as its caption. It needs the gateway of this release; an older one sends the words alone.
-- **Cloud API:** register `bill_ready`, `bill_feedback`, `payment_reminder` and `account_statement` with a **Document** header, or WhatsApp refuses the file and MENO sends the words alone.
+- **Cloud API:** register `bill_ready`, `bill_feedback`, `payment_reminder` and `account_statement` with a **Document** header, or WhatsApp refuses the file and Marunthagam sends the words alone.
 - The bill lists the medicines bought, so it goes only to the customer it belongs to, with their WhatsApp consent. Letters outside English print as "?" in the PDF.
 
 ## The messages
@@ -42,7 +42,7 @@ Messages go only to a customer who agreed. Record it on **Add customer**, the co
 - Messages to customers go only to those who agreed to WhatsApp.
 - A bill saved at the counter for a named customer is sent at once, and the Bill saved window says whether it went. Walk-in bills and bills kept offline are not sent.
 - Purchase orders, goods receipts and supplier bills are **not** sent over WhatsApp today. On the purchase side only "requested medicine is in stock" is.
-- MENO's own set-up reminders to business owners (Platform → Onboarding) are the platform's templates, not the business's.
+- Marunthagam's own set-up reminders to business owners (Platform → Onboarding) are the platform's templates, not the business's.
 
 ## Ready-made wording
 

@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError, type BatchCategory } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Input, Textarea } from "@meno/ui";
+import { isApiError, type BatchCategory } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Input, Textarea } from "@marunthagam/ui";
 import {
   BATCH_CATEGORY_DESCRIPTION_MAX,
   batchCategoryForm,
@@ -13,7 +13,7 @@ import {
   type BatchCategoryValues,
   type NewBatchCategoryForm,
   type NewBatchCategoryValues,
-} from "@meno/validation";
+} from "@marunthagam/validation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError } from "@/lib/problem";
 import { useCreateBatchCategory, useUpdateBatchCategory } from "../queries";

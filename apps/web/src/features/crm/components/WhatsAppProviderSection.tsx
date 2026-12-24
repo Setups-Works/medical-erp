@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { WhatsAppLinkedDevice } from "@meno/api-client";
-import { Callout, Card, ChoiceCards } from "@meno/ui";
+import type { WhatsAppLinkedDevice } from "@marunthagam/api-client";
+import { Callout, Card, ChoiceCards } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, Skeleton } from "@meno/ui";
+import { Button, Callout, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useAlertRules } from "../queries";
 import { AlertRuleRow } from "./AlertRuleRow";
@@ -14,7 +14,7 @@ export function AlertRulesCard({ canManage }: { canManage: boolean }) {
         <h2 id="alert-rules-title" className="text-[14px] font-medium text-ink">
           Alert rules
         </h2>
-        <p className="text-[12.5px] text-ink-3">Choose which alerts your business wants and how early. Alerts start arriving as each part of MENO is switched on.</p>
+        <p className="text-[12.5px] text-ink-3">Choose which alerts your business wants and how early. Alerts start arriving as each part of Marunthagam is switched on.</p>
       </div>
       {rules.isPending ? (
         <Skeleton className="h-40 w-full" />
