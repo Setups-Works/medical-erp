@@ -106,7 +106,7 @@ public final class PartyInput {
             @Pattern(regexp = MONEY_PATTERN, message = MONEY_MESSAGE) String creditLimit,
             @NotEmpty(message = "Add at least one contact.") @Size(max = 20, message = "Up to 20 contacts.")
             List<@Valid @NotNull Contact> contacts,
-            @NotEmpty(message = "Add the billing address.") @Size(max = 20, message = "Up to 20 addresses.")
+            @NotNull(message = "Add the billing address.") @Size(max = 20, message = "Up to 20 addresses.")
             List<@Valid @NotNull Address> addresses,
             @Size(max = 30, message = "Up to 30 licences.") List<@Valid @NotNull Licence> licences) {
     }

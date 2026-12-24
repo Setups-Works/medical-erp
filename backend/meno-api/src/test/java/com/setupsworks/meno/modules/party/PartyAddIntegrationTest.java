@@ -154,6 +154,13 @@ class PartyAddIntegrationTest {
         call(get(CUSTOMERS + "/" + JsonPath.read(res, "$.id")), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.type").value("CUSTOMER")).andExpect(jsonPath("$.stateCode").value("33"))
                 .andExpect(jsonPath("$.profile.kind").value("RETAIL"));
+        // POS-31: a person with no GSTIN needs no address; a retailer and a supplier still do.
+        String noAddress = party("Counter Person", "RETAIL", "UNREGISTERED", null, "33", "[]")
+                .replaceAll("(?s)\"addresses\":\\[.*?\\],\\s*\"licences\"", "\"addresses\":[],\"licences\"");
+        call(post(CUSTOMERS).contentType(MediaType.APPLICATION_JSON).content(noAddress), owner)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.type").value("CUSTOMER"));
+        post422(owner, noAddress.replace("Counter Person", "Counter Shop").replace("\"RETAIL\"", "\"RETAILER\""),
+                "PARTY_BILLING_ADDRESS_REQUIRED", "addresses");
         // A supplier type is not a customer type.
         call(post(CUSTOMERS).contentType(MediaType.APPLICATION_JSON)
                 .content(party("Delta", "DISTRIBUTOR", "UNREGISTERED", null, "33", "[]")), owner)

@@ -61,7 +61,7 @@ function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: P
   const [whatsapp, setWhatsapp] = useState(false);
   const recordConsent = useRecordWhatsappConsent();
   const canRecordConsent = useCanRecordConsent();
-  const schema = useMemo(() => partyForm(Object.fromEntries((options.registrationTypes ?? []).map((r) => [r.code ?? "", (r.gstinRule ?? "OPTIONAL") as GstinRule])), PARTY_CODES), [options]);
+  const schema = useMemo(() => partyForm(Object.fromEntries((options.registrationTypes ?? []).map((r) => [r.code ?? "", (r.gstinRule ?? "OPTIONAL") as GstinRule])), PARTY_CODES, { addressOptional: true }), [options]);
   const kinds = (options.customerTypes ?? []).map((k) => ({ value: k.code ?? "", label: k.label ?? "" }));
   const states = (options.states ?? []).map((s) => ({ value: s.code ?? "", label: s.name ?? "" }));
   const mobileTyped = Boolean(seed.mobile);
@@ -69,7 +69,11 @@ function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: P
   const [notes, setNotes] = useState<PatientNotes>({ ...NO_NOTES, age: patient ? (seed.age ?? "") : "", gender: patient ? (seed.gender ?? "") : "" });
   const [notesError, setNotesError] = useState<string | null>(null);
   const form = useForm<PartyFormInput, unknown, PartyFormValues>({
-    resolver: zodResolver(schema),
+    // An address left wholly blank is not sent; a started one must be complete.
+    resolver: (values, context, resolverOptions) => {
+      const blank = values.addresses.every((a) => !`${a.line1}${a.pincode}${a.stateCode}${a.city}`.trim());
+      return zodResolver(schema)(blank ? { ...values, addresses: [] } : values, context, resolverOptions);
+    },
     defaultValues: {
       code: "", name: seed.name ?? "", printName: "", gstin: "", rateMode: "", creditDays: "", creditLimit: "",
       kind: kinds[0]?.value ?? "",
@@ -147,13 +151,13 @@ function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: P
             </Callout>
           </div>
         )}
-        <Field label="Address" required className="sm:col-span-2" error={address?.line1?.message}>
+        <Field label="Address" optional className="sm:col-span-2" error={address?.line1?.message}>
           <Input autoComplete="off" placeholder="House, street, area" data-testid="pos-new-address" {...form.register("addresses.0.line1")} />
         </Field>
-        <Field label="PIN code" required error={address?.pincode?.message}>
+        <Field label="PIN code" error={address?.pincode?.message}>
           <Input inputMode="numeric" maxLength={6} data-testid="pos-new-pin" {...form.register("addresses.0.pincode")} />
         </Field>
-        <Field label="City" required error={address?.city?.message}>
+        <Field label="City" error={address?.city?.message}>
           <Controller control={form.control} name="addresses.0.city" render={({ field }) => <SuggestInput {...field} suggestions={citySuggestions(place.data)} data-testid="pos-new-city" />} />
         </Field>
         <div className="empty:hidden sm:col-span-2">
@@ -168,7 +172,7 @@ function CustomerForm({ options, seed, patient, onClose, onSaved }: { options: P
             }}
           />
         </div>
-        <Field label="State" required error={address?.stateCode?.message}>
+        <Field label="State" error={address?.stateCode?.message}>
           <Controller control={form.control} name="addresses.0.stateCode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={states} placeholder="Choose the state" />} />
         </Field>
         <Field label="Customer type" required error={errors.kind?.message}>
