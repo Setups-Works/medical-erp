@@ -112,7 +112,7 @@ test.describe("delivery challans and dispatch", () => {
     await expect(page.getByTestId("dc-case").first()).toContainText("Case 1");
     await expect(page.getByTestId("dc-unassigned")).toContainText("2.000");
     await expect(page.getByTestId("dc-print-slips")).toBeVisible();
-    await expect(page.getByTestId("cases-save")).toHaveCount(0);
+    await expect(page.getByRole("heading", { name: /^Cases of / })).toHaveCount(0);
     await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Acknowledgements (POD)" }).or(page.getByRole("radio", { name: "Acknowledgements (POD)" })).click();
     await expect(page.getByTestId("pod-report")).toBeVisible();
@@ -128,7 +128,7 @@ test.describe("delivery challans and dispatch", () => {
     await expect(page.getByText("Say why you are cancelling this challan.")).toBeVisible();
     await page.getByTestId("dc-cancel-reason").fill("Customer postponed");
     await page.getByTestId("dc-action-submit").click();
-    await expect(page.getByText(/cancelled\./)).toBeVisible();
+    await expect(page.getByText(/^Challan .+ cancelled\.$/)).toBeVisible();
     await page.goto("/sales/challans/new/");
     await page.getByRole("combobox", { name: /Sales order/ }).click();
     await page.getByRole("option").first().click();

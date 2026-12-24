@@ -20,7 +20,7 @@ test.describe("sales invoices", () => {
     await expect(page.getByText("No sales invoices yet. Invoices appear here once counter billing is in.")).toBeVisible();
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("si-not-built")).toContainText("read only");
+    await expect(page.getByTestId("si-note")).toContainText("Open an invoice by its number");
     await expect(page.getByRole("link", { name: /new invoice/i })).toHaveAttribute("href", "/sales/invoices/new/");
   });
 
