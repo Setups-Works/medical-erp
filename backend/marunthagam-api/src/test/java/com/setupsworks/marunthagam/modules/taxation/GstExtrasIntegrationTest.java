@@ -63,6 +63,9 @@ class GstExtrasIntegrationTest {
         String mine = com.jayway.jsonpath.JsonPath.read(mvc.perform(get("/api/v1/gst/composition?year=2026-27").header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.quarters.length()").value(4))
                 .andExpect(jsonPath("$.quarters[0].due").value("2026-07-18"))
+                // Notification 05/2026: goods and services rows from October 2026.
+                .andExpect(jsonPath("$.quarters[1].rows.length()").value(3))
+                .andExpect(jsonPath("$.quarters[2].rows.length()").value(5))
                 .andExpect(jsonPath("$.annualDue").value("2027-06-30")).andReturn().getResponse().getContentAsString(), "$.companyId");
         mvc.perform(get("/api/v1/gst/composition?year=2026-27&companyId=" + mine).header("Authorization", stranger))
                 .andExpect(status().isNotFound());

@@ -26951,6 +26951,7 @@ export interface components {
             composition?: boolean;
             gstin?: string;
             quarters?: components["schemas"]["CompositionQuarter"][];
+            suppliers?: components["schemas"]["Gstr3bRow"][];
             year?: string;
         };
         CompositionStatusRequest: {

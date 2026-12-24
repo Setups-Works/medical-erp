@@ -60006,6 +60006,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/CompositionQuarter"
+        suppliers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Gstr3bRow"
         year:
           type: string
     CompositionStatusRequest:
