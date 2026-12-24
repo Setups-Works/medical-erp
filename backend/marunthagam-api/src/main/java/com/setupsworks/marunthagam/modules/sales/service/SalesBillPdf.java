@@ -64,6 +64,17 @@ final class SalesBillPdf {
         }
     }
 
+    /** The same words as the printed bill (web billTitle): a firm without a GSTIN prints a plain invoice. */
+    static String title(Data d) {
+        if (d.practice()) {
+            return "PRACTICE - NOT A TAX INVOICE";
+        }
+        if (!d.invoice().billOfSupply()) {
+            return "TAX INVOICE";
+        }
+        return d.invoice().compositionScheme() || has(d.letterhead().gstin()) ? "BILL OF SUPPLY" : "INVOICE";
+    }
+
     private static void draw(Sheet s, Data d) throws IOException {
         InvoiceDetail inv = d.invoice();
         Letterhead head = d.letterhead();
@@ -88,8 +99,10 @@ final class SalesBillPdf {
             }
         }
         s.y -= 4;
-        s.centre(s.bold, 11, d.practice() ? "PRACTICE - NOT A TAX INVOICE"
-                : inv.billOfSupply() ? "BILL OF SUPPLY" : "TAX INVOICE");
+        s.centre(s.bold, 11, title(d));
+        if (has(head.billStatement())) {
+            s.centre(s.plain, 9, head.billStatement());
+        }
         s.rule();
 
         s.pair("Invoice no. " + inv.docNo(), "Date " + inv.docDate().format(DATE));

@@ -24,6 +24,8 @@ async function pickSupplier(page: Page, name = "Sample Distributors") {
 async function addMedicine(page: Page, search: string, name: RegExp) {
   await page.getByTestId("pos-search").fill(search);
   await page.getByTestId("pos-matches").getByRole("button", { name }).click();
+  // The cursor goes back to the search one frame later; typing before that would land there.
+  await expect(page.getByTestId("pos-search")).toBeFocused();
 }
 
 /** The quantity / rate box of line `i` (0-based). */

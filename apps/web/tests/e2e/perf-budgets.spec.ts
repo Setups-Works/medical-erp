@@ -26,6 +26,8 @@ test.describe("performance budgets", () => {
     await page.goto("/sales/pos/");
     const box = page.getByTestId("pos-search");
     await expect(box).toBeVisible();
+    // The mock server answers the page's first calls on this same thread (about 20 ms each), which the real app never does: let them finish, then measure typing.
+    await page.waitForLoadState("networkidle");
     // Installed in the page: from the key press (keydown) to the first frame after the input was handled.
     await page.evaluate(() => {
       const w = window as unknown as { __keystrokes: number[] };
