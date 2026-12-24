@@ -17,6 +17,14 @@ const config: NextConfig = {
   // On Vercel the slash redirect would run before the /api rewrite (vercel.json), and marunthagam-api has no slash routes.
   skipTrailingSlashRedirect: true,
   images: { unoptimized: true },
+  // A cache written under the old package names still compiles JSX against them, and Vercel restores it between builds.
+  // Change the suffix whenever a workspace package is renamed.
+  webpack: (webpackConfig) => {
+    if (webpackConfig.cache && webpackConfig.cache !== true && webpackConfig.cache.type === "filesystem") {
+      webpackConfig.cache.version = `${webpackConfig.cache.version ?? ""}|marunthagam`;
+    }
+    return webpackConfig;
+  },
   reactStrictMode: true,
   transpilePackages: ["@marunthagam/ui", "@marunthagam/validation", "@marunthagam/api-client", "@marunthagam/billing-engine"],
   ...(isBuild ? {} : { rewrites: async () => [{ source: "/api/:path*", destination: `${apiOrigin}/api/:path*` }, { source: "/.well-known/security.txt", destination: `${apiOrigin}/.well-known/security.txt` }] }),
