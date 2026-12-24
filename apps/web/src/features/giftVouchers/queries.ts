@@ -40,5 +40,14 @@ export const useExtendVoucher = () =>
   useVoucherChange(({ id, version, ...body }: Change & { expiresOn: string; reason: string }) => api.put("/api/v1/gift-vouchers/{id}/expiry", { params: { id }, body, ifMatch: version }));
 export const useCloseVoucher = () => useVoucherChange(({ id, version }: Change) => api.post("/api/v1/gift-vouchers/{id}/close", { params: { id }, ifMatch: version }));
 
+/** The chosen customer's vouchers that can still pay here, for a reminder at the counter. */
+export const useCustomerVouchers = (partyId: string, branchId: string | undefined, enabled: boolean) =>
+  useQuery({
+    queryKey: keys.giftVouchers.usable(partyId, branchId),
+    queryFn: () => api.get("/api/v1/gift-vouchers/usable", { query: { partyId, branchId } }),
+    enabled: enabled && Boolean(partyId),
+    staleTime: 0,
+  });
+
 /** Asked by the counter; the code goes in the body so it stays out of addresses and logs. */
 export const useCheckVoucher = () => useMutation({ mutationFn: (body: { code: string; branchId?: string }) => api.post("/api/v1/gift-vouchers/check", { body }) });

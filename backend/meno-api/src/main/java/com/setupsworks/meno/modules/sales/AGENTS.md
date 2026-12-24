@@ -250,6 +250,7 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 ## Gift vouchers (CRM-09, `/crm/vouchers`)
 - `/api/v1/gift-vouchers` (`GiftVoucherService`, `GiftVoucherStore`, pure `domain/GiftVoucherRules`); `sales.voucher.view|manage`, and `/check` for `sales.bill.create`. The balance moves only with a `gift_voucher_entry`, with the voucher row locked.
 - The code is as good as cash: show it only to `sales.voucher.manage` on one voucher; lists, audit, books and `sales_payment.reference` keep its last four letters. It never goes in a URL path.
+- `GET /gift-vouchers/usable?partyId&branchId` (`sales.bill.create`) gives the counter a chosen customer's usable vouchers (last four letters, balance, last day), never the code: POS only reminds, the customer still shows the code.
 - A bill pays with tender `VOUCHER` and the code as the reference; `PosBillService` calls `redeem` in the bill's transaction, so a refused voucher refuses the bill.
 - Sale, refund and expiry publish `api.GiftVoucherPosted`; accounting posts them (`GiftVoucherPoster`). Cash ones are part of `CashShiftStore.live`.
 
