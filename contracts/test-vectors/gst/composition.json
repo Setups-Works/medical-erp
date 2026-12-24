@@ -6,7 +6,7 @@
     "source": "Rule: a composition or unregistered seller collects no GST (CGST Act s.10(4), s.32(1)), so the MRP is all price. RESEARCHED_ANSWERS R-14, R-53; NOT yet confirmed by Prakalya / CA.",
     "input": {
       "fn": "counterBill",
-      "mode": "INCLUSIVE",
+      "mode": "MRP_INCLUSIVE",
       "intraState": true,
       "roundToRupee": false,
       "chargesGst": false,
@@ -54,7 +54,7 @@
     "source": "Rule: a composition or unregistered seller collects no GST (CGST Act s.10(4), s.32(1)), so the MRP is all price. RESEARCHED_ANSWERS R-14, R-53; NOT yet confirmed by Prakalya / CA.",
     "input": {
       "fn": "counterBill",
-      "mode": "INCLUSIVE",
+      "mode": "MRP_INCLUSIVE",
       "intraState": true,
       "roundToRupee": true,
       "chargesGst": false,
