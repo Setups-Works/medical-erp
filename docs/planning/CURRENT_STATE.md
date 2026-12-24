@@ -332,6 +332,9 @@ Found by walking sign-up → onboarding → purchase → counter → wholesale �
 - 39 inside links lacked the closing slash, so a click reloaded the whole app (`tests/unit/links.test.ts` guards it); unit tests under `src/` now run.
 - Still open: a firm registered as not registered or composition is charged GST on its bills (bill of supply is not built).
 
+## Edit customer from the customer page (24-12-2026)
+- Built: an Edit customer button (name, mobile, billing address, health profile, WhatsApp answer), a consent card and a bill prompt. GSTIN, type and print name still have no write API.
+
 ## WhatsApp consent on its own (24-12-2026)
 - Built: `PUT /api/v1/parties/{id}/whatsapp-consent`, a tick on Add customer, the counter new / edit customer dialogs, the customer page and beside Send on WhatsApp on a bill; payment reminders need not be on (`V202612304900`).
 
