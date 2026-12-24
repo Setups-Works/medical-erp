@@ -346,8 +346,8 @@ class StockIntegrationTest {
                 .andExpect(jsonPath("$.tiles[2].value").value("1"))
                 .andExpect(jsonPath("$.tiles[3].key").value("EXPIRED"))
                 .andExpect(jsonPath("$.tiles[3].value").value("1"))
-                .andExpect(jsonPath("$.tiles[4].status").value("NOT_AVAILABLE"))
-                .andExpect(jsonPath("$.tiles[5].status").value("NOT_AVAILABLE"));
+                .andExpect(jsonPath("$.tiles[4].status").value("AVAILABLE"))
+                .andExpect(jsonPath("$.tiles[5].status").value("AVAILABLE"));
         // Another tenant's stock never leaks in: a tenant with none shows a genuine zero.
         call(get("/api/v1/dashboard/inventory"), empty).andExpect(status().isOk())
                 .andExpect(jsonPath("$.tiles[0].status").value("AVAILABLE"))

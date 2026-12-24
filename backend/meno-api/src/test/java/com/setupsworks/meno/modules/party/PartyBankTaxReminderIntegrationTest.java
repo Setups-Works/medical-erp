@@ -372,7 +372,7 @@ class PartyBankTaxReminderIntegrationTest {
         UUID customer = party(owner, "CUSTOMER", "Delta Stores", null);
         TenantContext.callAs(owner.tenantId(), owner.userId(),
                 () -> jdbc.update("update party set phone = '9876543210' where id = ?", customer));
-        String url = "/api/v1/parties/" + customer + "/whatsapp-consent";
+        String url = "/api/v1/parties/{id}/whatsapp-consent".replace("{id}", customer.toString());
 
         call(put(url), stranger.bearer(), "{\"agreed\":true}", null).andExpect(status().isNotFound());
         call(put(url), owner.bearer(), "{}", null).andExpect(status().isBadRequest());
