@@ -43,7 +43,7 @@ test.describe("platform reference data", () => {
   test("staff load a PIN code file, a bad file is refused, and a reload asks to sign in again", async ({ page }) => {
     await signIn(page);
     const pin = page.getByTestId("dataset-PINCODE");
-    await expect(pin.getByText("Not loaded")).toBeVisible();
+    await expect(pin.getByText("Online", { exact: true })).toBeVisible();
     await expect(page.getByTestId("dataset-HSN").getByText("Later · P3")).toBeVisible();
     await expect(page.getByTestId("load-HSN")).toHaveCount(0);
 
