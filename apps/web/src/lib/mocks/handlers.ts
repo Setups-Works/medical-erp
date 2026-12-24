@@ -11758,6 +11758,46 @@ const purchaseOrderHandlers = [
       return orderReply(order, 201);
     }),
   ),
+  http.put(
+    `${API}/purchase-orders/:id`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (orderFlag("error")) return problem(500, "HTTP_500", "Server error.");
+      if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+      const store = orderStore(tenant);
+      const o = findOrder(store, params.id);
+      if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+      const v = orderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (orderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "PURCHASE_ORDER_NOT_DRAFT", `Only a draft order can be changed. This one is ${o.status.toLowerCase()}.`);
+      const b = (await request.json()) as { supplierId?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; rate?: string }[] };
+      const lines = b.lines ?? [];
+      if (lines.length === 0) return problem(400, "PURCHASE_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+      const built: MockOrderLine[] = [];
+      for (const [i, l] of lines.entries()) {
+        const item = mockItems().find((x) => x.id === l.itemId);
+        if (!item) return problem(404, "PURCHASE_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field: `lines[${i}].itemId` });
+        if (!ORDER_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "PURCHASE_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+        if (!ORDER_RATE.test(l.rate ?? "")) return problem(400, "PURCHASE_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), amount: fixed(d(l.qty ?? "0").times(d(l.rate ?? "0")), 4) });
+      }
+      const next: MockOrder = {
+        ...o,
+        supplierId: supplier.id,
+        supplierName: supplier.name,
+        supplierCode: supplier.code,
+        expectedDate: b.expectedDate || undefined,
+        notes: (b.notes ?? "").trim() || undefined,
+        lines: built,
+        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
+        version: o.version + 1,
+      };
+      saveOrderStore(tenant, upsertOrder(store, next));
+      return orderReply(next);
+    }),
+  ),
   http.post(
     `${API}/purchase-orders/:id/issue`,
     withAuth(({ user, tenant, request, params }) => {

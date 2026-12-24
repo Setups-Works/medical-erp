@@ -6,7 +6,7 @@ import type { PurchaseOrderDetail } from "@meno/api-client";
 import { SendTextButton } from "@/components/SendTextButton";
 import { problemMessage } from "@/lib/problem";
 import { useOrder } from "../queries";
-import { canCancel, canIssue, orderHref, orderStatus } from "../utils";
+import { canCancel, canEdit, canIssue, editOrderHref, orderHref, orderStatus } from "../utils";
 
 /**
  * Read-only look at one order in the side drawer (the full order page, PUR-13, is linked from here): who and
@@ -49,6 +49,11 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
             )}
             {canManage && (canIssue(o.status) || canCancel(o.status)) && (
               <span className="ml-auto flex gap-2">
+                {canEdit(o.status) && o.id && (
+                  <Link href={editOrderHref(o.id)} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="po-drawer-edit">
+                    Edit
+                  </Link>
+                )}
                 {canIssue(o.status) && (
                   <Button size="sm" onClick={() => onIssue(o)} data-testid="po-drawer-issue">
                     Issue
@@ -98,7 +103,7 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
           <p className="text-right text-[14px] font-medium text-ink">
             Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="po-drawer-subtotal">{formatMoney(o.subtotal)}</span>
           </p>
-          <p className="text-[12.5px] text-ink-3">Rates are before GST. Editing a draft and sending by email are not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Rates are before GST. Sending by email is not built yet.</p>
         </div>
       )}
     </Sheet>

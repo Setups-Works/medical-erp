@@ -1954,7 +1954,7 @@
     },
     "/api/v1/sales-orders/{id}" : {
       "get" : {
-        "operationId" : "get_10",
+        "operationId" : "get_11",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2364,7 +2364,7 @@
     },
     "/api/v1/sales/invoices/{id}" : {
       "get" : {
-        "operationId" : "get_8",
+        "operationId" : "get_9",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2557,7 +2557,7 @@
     },
     "/api/v1/sales-credit-notes/{id}" : {
       "get" : {
-        "operationId" : "get_11",
+        "operationId" : "get_12",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",

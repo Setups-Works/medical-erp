@@ -27,6 +27,7 @@ import com.setupsworks.meno.modules.identity.api.BranchAccess;
 import com.setupsworks.meno.modules.party.api.SupplierLookup;
 import com.setupsworks.meno.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.meno.modules.purchase.api.PurchaseOrderCancelling;
+import com.setupsworks.meno.modules.purchase.api.PurchaseOrderEditing;
 import com.setupsworks.meno.modules.purchase.domain.PurchaseOrderRules;
 import com.setupsworks.meno.modules.purchase.domain.PurchaseOrderStatus;
 import com.setupsworks.meno.modules.purchase.repository.PurchaseOrderStore;
@@ -46,13 +47,15 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Purchase orders (PUR-01): what the pharmacy asks a supplier for. Reading needs {@code purchase.order.view}; creating,
- * issuing and cancelling need {@code purchase.order.manage}. Tenant from the token only.
+ * changing, issuing and cancelling need {@code purchase.order.manage}. Tenant from the token only.
  *
  * <p>Rules this task set itself (⚠ Prakalya to confirm; the list is also in the module AGENTS.md):
  * <ul>
  * <li>An order is DRAFT when created, can be ISSUED (needs at least one line and an active supplier) and can be
- * CANCELLED from DRAFT or ISSUED with a reason; a cancelled order is final. Nothing is deleted. Editing a draft is not
- * built.</li>
+ * CANCELLED from DRAFT or ISSUED with a reason; a cancelled order is final. An order is never deleted.</li>
+ * <li>Only a DRAFT can be changed: supplier, expected date, notes and lines (the lines are replaced). Number, order date
+ * and branch stay, and the person must work at that branch. A change of supplier or lines withdraws any approval asked or
+ * given for it. An order placed online with a distributor (MKT-03) is withdrawn there instead.</li>
  * <li>The order date is today (injected Clock) and cannot be chosen; the expected date, when given, is not before it.</li>
  * <li>The supplier must be an active supplier of this tenant; a medicine must be active and not discontinued; a
  * medicine appears once per order; at most {@code meno.purchase.order.max-lines} lines (200).</li>
@@ -149,6 +152,9 @@ public class PurchaseOrderService {
     }
 
     public record NewOrder(UUID supplierId, UUID branchId, LocalDate expectedDate, String notes, List<NewLine> lines) {
+    }
+
+    public record ChangedOrder(UUID supplierId, LocalDate expectedDate, String notes, List<NewLine> lines) {
     }
 
     public record Filters(String status, UUID supplierId, UUID branchId, String q, LocalDate from, LocalDate to) {
@@ -250,6 +256,39 @@ public class PurchaseOrderService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PURCHASE_ORDER, id,
                 "Purchase order " + docNo + " to " + supplier.name()).after(snapshot(order)));
         return new Created(order, false);
+    }
+
+    /** Replaces the content of a DRAFT. {@code ifMatch} is the version the screen last read. */
+    @Transactional
+    public OrderDetail update(UUID id, ChangedOrder cmd, String ifMatch) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Header order = find(tenantId, id, true);
+        checkVersion(order, ifMatch);
+        if (!status(order.status()).canEdit()) {
+            throw new MenoException(HttpStatus.CONFLICT, "PURCHASE_ORDER_NOT_DRAFT",
+                    "Only a draft order can be changed. This one is " + order.status().toLowerCase() + ".");
+        }
+        branch(tenantId, order.branchId());
+        List<PurchaseOrderStore.NewLine> lines = checkLines(cmd.lines());
+        SupplierRef supplier = activeSupplier(tenantId, cmd.supplierId());
+        checkItems(cmd.lines());
+        PurchaseOrderRules.checkExpectedDate(cmd.expectedDate(), order.docDate());
+        // A listener may refuse (an order placed with a distributor online has its own copy of the lines, MKT-03).
+        events.publishEvent(new PurchaseOrderEditing(tenantId, id));
+        OrderDetail before = detail(tenantId, order);
+        BigDecimal subtotal = PurchaseOrderRules.subtotal(lines.stream().map(PurchaseOrderStore.NewLine::amount).toList());
+        UUID userId = TenantContext.userId().orElse(null);
+        store.update(tenantId, id, supplier.id(), cmd.expectedDate(), PurchaseOrderRules.clean(cmd.notes()), subtotal,
+                lines, userId, clock.instant());
+        OrderDetail after = detail(tenantId, find(tenantId, id, false));
+        // What an approver was asked about is the supplier and the lines: change either and they must be asked again.
+        if (!before.supplier().id().equals(after.supplier().id()) || !before.lines().equals(after.lines())) {
+            approvals.withdraw("PURCHASE", id, userId);
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PURCHASE_ORDER, id,
+                "Changed purchase order " + order.docNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
     }
 
     /** DRAFT to ISSUED. {@code ifMatch} is the version the screen last read. */
@@ -456,6 +495,7 @@ public class PurchaseOrderService {
         m.put("supplierId", o.supplier().id().toString());
         m.put("docDate", o.docDate().toString());
         m.put("expectedDate", o.expectedDate() == null ? null : o.expectedDate().toString());
+        m.put("notes", o.notes());
         m.put("subtotal", o.subtotal());
         List<Map<String, String>> lines = new ArrayList<>();
         for (OrderLine l : o.lines()) {

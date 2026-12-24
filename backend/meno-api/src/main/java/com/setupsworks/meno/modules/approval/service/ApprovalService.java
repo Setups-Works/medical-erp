@@ -157,6 +157,18 @@ public class ApprovalService implements ApprovalGate {
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
+    public void withdraw(String type, UUID entityId, UUID by) {
+        UUID tenantId = TenantContext.requireTenantId();
+        store.live(tenantId, type, entityId).ifPresent(live -> {
+            if (store.withdraw(tenantId, live.id(), by, clock.instant())) {
+                audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.APPROVAL, live.id(),
+                        "Approval withdrawn because the document changed: " + live.summary()));
+            }
+        });
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
     public void requireSecondPerson(String type, String change, String summary) {
         UUID tenantId = TenantContext.requireTenantId();
         if (!store.rule(tenantId, type).map(Rule::enabled).orElse(false)) {

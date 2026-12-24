@@ -278,16 +278,8 @@
       ]
     },
     {
-      "file": "apps/web/src/features/purchase/components/IssueOrderDialog.tsx",
-      "line": 20,
-      "text": "The order is marked Issued, ready to send to the supplier. A draft can’t be edited yet, so check it first. Sending it by email or WhatsApp is not built yet.",
-      "routes": [
-        "/purchase/orders/detail"
-      ]
-    },
-    {
       "file": "apps/web/src/features/purchase/components/OrderDetailsScreen.tsx",
-      "line": 282,
+      "line": 287,
       "text": "Received quantity for each line is not available yet. What is still to come on issued orders is under Purchase orders, \"Pending lines and merge\". This page can’t yet say whether the order is pending, partly received or closed, and it shows no linked goods received notes or invoices.",
       "routes": [
         "/purchase/orders/detail"
@@ -295,8 +287,8 @@
     },
     {
       "file": "apps/web/src/features/purchase/components/OrderDrawer.tsx",
-      "line": 94,
-      "text": "Rates are before GST. Sending the order by email or WhatsApp and editing a draft are not built yet.",
+      "line": 106,
+      "text": "Rates are before GST. Sending by email is not built yet.",
       "routes": [
         "/purchase/orders"
       ]
@@ -304,15 +296,7 @@
     {
       "file": "apps/web/src/features/purchase/components/PurchaseOrdersScreen.tsx",
       "line": 126,
-      "text": "Not built yet: sending an order by email or WhatsApp, and editing a draft. See Suppliers for each supplier’s agreed rates.",
-      "routes": [
-        "/purchase/orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/purchase/components/PurchaseOrdersScreen.tsx",
-      "line": 177,
-      "text": "The order is marked Issued, ready to send to the supplier. A draft can’t be edited yet, so check it first. Sending it by email or WhatsApp is not built yet.",
+      "text": "Open an issued order to send it on WhatsApp. Sending by email is not built yet. See Suppliers for each supplier’s agreed rates.",
       "routes": [
         "/purchase/orders"
       ]
@@ -344,7 +328,7 @@
     },
     {
       "file": "apps/web/src/features/returns/components/NewSalesReturnScreen.tsx",
-      "line": 88,
+      "line": 91,
       "text": "Not available yet: a return without the original bill (the rule is not confirmed) and exchange.",
       "routes": [
         "/sales/returns/new"
@@ -393,15 +377,15 @@
     {
       "file": "apps/web/src/features/sales-orders/components/NewSalesOrderScreen.tsx",
       "line": 370,
-      "text": "Not built yet: editing a draft, dispatching the order and its delivery challan.",
+      "text": "Pack and dispatch the confirmed order from Delivery challans. Editing a draft is not built yet.",
       "routes": [
         "/sales/orders/new"
       ]
     },
     {
       "file": "apps/web/src/features/sales-orders/components/SalesOrderDrawer.tsx",
-      "line": 94,
-      "text": "Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Editing a draft and dispatch are not built yet.",
+      "line": 101,
+      "text": "Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Editing a draft is not built yet.",
       "routes": [
         "/sales/orders",
         "/wholesale/retailer-orders"
@@ -410,18 +394,10 @@
     {
       "file": "apps/web/src/features/sales-orders/components/SalesOrdersScreen.tsx",
       "line": 121,
-      "text": "Not built yet: editing a draft, dispatching an order and its delivery challan, and sending an order by WhatsApp.",
+      "text": "Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.",
       "routes": [
         "/sales/orders",
         "/wholesale/retailer-orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/sales/components/SalesInvoicesScreen.tsx",
-      "line": 155,
-      "text": "Not built yet: counter billing and the actions above. Open an invoice by its number to see its lines. This list is read only.",
-      "routes": [
-        "/sales/invoices"
       ]
     },
     {
@@ -434,6 +410,10 @@
     }
   ],
   "unverified": [
+    {
+      "area": "Invoice actions and purchase/sales placeholders wired (24-12-2026)",
+      "note": "Invoice details: Send on WhatsApp, Send by SMS (new `POST /api/v1/crm/invoice-shares/sms`, SMS purpose `INVOICE`, variables name, bill number, total; needs the business's DLT template switched on and an SMS provider on the server) and Cancel invoice, which opens a sales return on that invoice (posting it raises the credit note). Issued purchase orders and confirmed sales orders can be sent from th"
+    },
     {
       "area": "Purchase and sales screens, mockup redesign (24-12-2026)",
       "note": "Purchase and sales pages follow `docs/design/mockups/dashboard-demo.html`: area and branch line, figures strip, filter pills with counts, ledger tables, `C` for new; New purchase order and New sales invoice use the document-form layout. Checked on mock data at 1280 and 375 px; unit and e2e tests not run. No endpoint, so not shown: financial year in the header; open order value and due this week; p"

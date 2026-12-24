@@ -298,6 +298,7 @@ export type DebitNoteDetail = S["DebitNoteDetail"];
 export type PurchaseOrderLine = S["OrderLine"];
 export type PurchaseOrderOptions = S["OrderOptions"];
 export type PurchaseOrderRequest = S["PurchaseOrderCreateRequest"];
+export type PurchaseOrderUpdateRequest = S["PurchaseOrderUpdateRequest"];
 export type SupplierPage = S["SupplierPage"];
 // sales orders (WHS-01)
 export type SalesOrderSummary = S["SalesOrderSummary"];
