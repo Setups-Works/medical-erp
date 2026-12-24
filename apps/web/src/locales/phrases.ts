@@ -689,6 +689,7 @@ Scan a barcode or press F2 and type a medicine or salt name.|பார்கோ�
 Previous|முந்தையது|पिछला
 Next|அடுத்தது|अगला
 Choose your branch|உங்கள் கிளையைத் தேர்ந்தெடுக்கவும்|अपनी शाखा चुनें
+No GSTIN|GSTIN இல்லை|GSTIN नहीं
 Customer and product intelligence|வாடிக்கையாளர் மற்றும் மருந்து நுண்ணறிவு|ग्राहक और उत्पाद जानकारी
 Refills|மறு கொள்முதல்கள்|दोबारा खरीद
 Usual gap|வழக்கமான இடைவெளி|सामान्य अंतराल
