@@ -14,6 +14,7 @@ import com.setupsworks.meno.modules.identity.api.PermissionHolders;
 import com.setupsworks.meno.modules.notification.api.EmailSender;
 import com.setupsworks.meno.modules.notification.api.InAppNotifier;
 import com.setupsworks.meno.modules.notification.api.SmsSender;
+import com.setupsworks.meno.modules.notification.api.BillDocuments;
 import com.setupsworks.meno.modules.notification.api.WhatsAppSender;
 import com.setupsworks.meno.modules.party.api.PaymentReminders;
 import com.setupsworks.meno.modules.party.repository.PartyReminderStore;
@@ -59,6 +60,7 @@ public class PaymentReminderService implements PaymentReminders {
     private final SmsSender sms;
     private final EmailSender email;
     private final WhatsAppSender whatsapp;
+    private BillDocuments billDocuments;
     private final PaymentReminderProperties properties;
     private final AuditRecorder audit;
     private final Clock clock;
@@ -222,6 +224,11 @@ public class PaymentReminderService implements PaymentReminders {
         return new RuleRow(partyId, List.of(), false, false, false, false, true, null, 0);
     }
 
+    @org.springframework.beans.factory.annotation.Autowired
+    void setBillDocuments(BillDocuments billDocuments) {
+        this.billDocuments = billDocuments;
+    }
+
     @Override
     @Transactional(readOnly = true)
     public List<UUID> tenantsWithRules() {
@@ -278,8 +285,11 @@ public class PaymentReminderService implements PaymentReminders {
                     afterCommit(() -> email.send(new EmailSender.OutgoingEmail(party.email(), "Payment reminder: bill " + b.docNo(), text)));
                 }
                 if (rule.viaWhatsapp() && rule.whatsappOptIn() && party.phone() != null && whatsapp.enabled()) {
+                    // Made now, while the bill can be read; empty for a due that is not a sales bill.
+                    var bill = billDocuments.salesBill(b.docId()).orElse(null);
                     afterCommit(() -> whatsapp.send(new WhatsAppSender.OutgoingWhatsApp("+91" + party.phone(),
-                            properties.whatsappTemplate(), List.of(b.docNo(), b.openAmount(), DATE.format(b.dueDate())), text)));
+                            properties.whatsappTemplate(), List.of(b.docNo(), b.openAmount(), DATE.format(b.dueDate())), text)
+                            .with(bill)));
                 }
             }
             sent++;

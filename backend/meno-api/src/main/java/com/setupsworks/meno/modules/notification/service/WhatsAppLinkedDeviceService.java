@@ -237,8 +237,9 @@ public class WhatsAppLinkedDeviceService {
         return text.toString();
     }
 
-    void send(UUID tenantId, Device device, String number, String template, String text) {
-        String messageId = gateway.send(device.id(), number, text);
+    void send(UUID tenantId, Device device, String number, String template, String text,
+            com.setupsworks.meno.modules.notification.api.WhatsAppSender.Document document) {
+        String messageId = gateway.send(device.id(), number, text, document);
         if (!messageId.isEmpty()) {
             tx.executeWithoutResult(s -> jdbc.update("""
                     insert into whatsapp_delivery (tenant_id, provider_message_id, template, status, updated_at)

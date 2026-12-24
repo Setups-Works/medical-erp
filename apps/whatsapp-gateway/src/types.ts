@@ -16,6 +16,12 @@ export interface Media {
   bytes: Buffer;
 }
 
+/** A PDF sent with the message text as its caption. */
+export interface Attachment {
+  fileName: string;
+  bytes: Buffer;
+}
+
 export class GatewayError extends Error {
   readonly status: number;
   readonly code: string;
@@ -32,6 +38,6 @@ export interface Gateway {
   start(id: string): Promise<SessionStatus>;
   status(id: string): SessionStatus;
   logout(id: string): Promise<void>;
-  send(id: string, to: string, text: string): Promise<{ messageId: string }>;
+  send(id: string, to: string, text: string, document?: Attachment): Promise<{ messageId: string }>;
   media(id: string, messageId: string, maxBytes: number): Promise<Media>;
 }
