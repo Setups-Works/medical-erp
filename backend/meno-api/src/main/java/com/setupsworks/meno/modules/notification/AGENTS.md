@@ -95,3 +95,4 @@ Also follow `backend/meno-api/AGENTS.md` (module template) and root `AGENTS.md` 
 - `WhatsAppLinkedDeviceService` + `WhatsAppGatewayClient` talk to `apps/whatsapp-gateway`; reports come back signed (HMAC, 5 minute window) on `/api/v1/public/whatsapp-gateway/{id}`. Off unless `meno.whatsapp.gateway.url` and a 32+ character `secret` are set.
 - The phone path sends `whatsapp_template.body`, costs 0, obeys the monthly cap and its own daily limit.
 - `WhatsAppMediaRouter` is the one `WhatsAppMedia`: ids starting `linked:` come from the gateway.
+- **Template library** (`V202612304300`, `whatsapp_library_template`, platform list): `GET/POST /api/v1/whatsapp-usage/library` copies wording into the business's templates, never over its own. A new WhatsApp send needs a library row and a row in `docs/product/WHATSAPP_MESSAGES.md`.

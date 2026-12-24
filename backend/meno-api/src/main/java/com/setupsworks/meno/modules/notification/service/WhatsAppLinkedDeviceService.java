@@ -53,7 +53,7 @@ public class WhatsAppLinkedDeviceService {
     static final String MEDIA_PREFIX = "linked:";
 
     private static final Set<String> STATES = Set.of("DISCONNECTED", "PAIRING", "CONNECTED", "LOGGED_OUT");
-    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{(\\d{1,2})}}");
+    private static final Pattern PLACEHOLDER = Pattern.compile("\\{\\{(\\d{1,2}|message)}}");
     private static final Duration SIGNATURE_AGE = Duration.ofMinutes(5);
 
     @Schema(name = "WhatsAppLinkedDevice")
@@ -217,10 +217,15 @@ public class WhatsAppLinkedDeviceService {
     }
 
     /** The words that go out: the business's text for the template with the values filled in. */
-    static String render(String body, List<String> parameters) {
+    static String render(String body, List<String> parameters, String message) {
         Matcher m = PLACEHOLDER.matcher(body);
         StringBuilder text = new StringBuilder();
         while (m.find()) {
+            // {{message}} is the whole text the sender wrote, for messages whose number of values varies.
+            if (m.group(1).equals("message")) {
+                m.appendReplacement(text, Matcher.quoteReplacement(message));
+                continue;
+            }
             int n = Integer.parseInt(m.group(1));
             if (n < 1 || n > parameters.size()) {
                 throw new MenoException(HttpStatus.UNPROCESSABLE_ENTITY, "WHATSAPP_TEMPLATE_PLACEHOLDER",

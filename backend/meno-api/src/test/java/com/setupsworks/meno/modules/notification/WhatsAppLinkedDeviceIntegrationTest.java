@@ -168,6 +168,23 @@ class WhatsAppLinkedDeviceIntegrationTest {
                 .andExpect(status().isOk());
         assertThat(one(owner, "select status from whatsapp_delivery where tenant_id = ?", String.class)).isEqualTo("DELIVERED");
 
+        // The library adds every message with its wording, once; a linked phone needs no approval.
+        String library = "/api/v1/whatsapp-usage/library";
+        call(get(library), owner).andExpect(jsonPath("$.length()").value(12))
+                // The business's own bill_ready already counts, and adding must not overwrite its words.
+                .andExpect(jsonPath("$[?(@.added==true)].code").value(org.hamcrest.Matchers.contains("BILL")));
+        for (int i = 0; i < 2; i++) {
+            call(post(library).contentType(MediaType.APPLICATION_JSON).content("{}"), owner).andExpect(status().isOk())
+                    .andExpect(jsonPath("$[?(@.added==false)].code").isEmpty());
+        }
+        assertThat(one(owner, "select count(*) from whatsapp_template where tenant_id = ? and body is not null and status = 'APPROVED'", Long.class)).isEqualTo(12L);
+        assertThat(one(owner, "select body from whatsapp_template where tenant_id = ? and name = 'bill_ready'", String.class)).isEqualTo("Bill {{1}}: Rs {{2}}");
+        // Through the Cloud API it starts as a draft, and wording only a linked phone can send is refused.
+        call(get(library), other).andExpect(jsonPath("$[?(@.added==true)].code").isEmpty());
+        call(post(library).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"OWNER_DIGEST\"}"), other).andExpect(status().isBadRequest());
+        call(post(library).contentType(MediaType.APPLICATION_JSON).content("{\"code\":\"BILL\"}"), other).andExpect(status().isOk());
+        assertThat(one(other, "select status from whatsapp_template where tenant_id = ?", String.class)).isEqualTo("DRAFT");
+
         // Another business sees none of it and unlinking its own touches nothing.
         call(get(URL), other).andExpect(jsonPath("$.linked").value(false)).andExpect(jsonPath("$.provider").value("CLOUD_API"))
                 .andExpect(jsonPath("$.sentToday").value(0));

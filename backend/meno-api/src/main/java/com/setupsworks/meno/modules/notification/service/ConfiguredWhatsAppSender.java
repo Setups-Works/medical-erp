@@ -129,7 +129,7 @@ class ConfiguredWhatsAppSender implements WhatsAppSender {
         }
         try {
             linked.send(tenant, device, international(message.to()), message.template(),
-                    WhatsAppLinkedDeviceService.render(body, message.parameters()));
+                    WhatsAppLinkedDeviceService.render(body, message.parameters(), message.logText()));
             usage.record(message, free, true, null);
         } catch (RuntimeException e) {
             usage.record(message, free, false, "The linked phone could not send it.");

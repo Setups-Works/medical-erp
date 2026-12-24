@@ -24,6 +24,7 @@ import com.setupsworks.meno.modules.notification.api.AlertRecipients;
 import com.setupsworks.meno.modules.notification.api.InAppNotifier;
 import com.setupsworks.meno.modules.notification.api.WhatsAppSender.OutgoingWhatsApp;
 import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore;
+import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore.LibraryEntry;
 import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore.Cap;
 import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore.Template;
 import com.setupsworks.meno.modules.notification.repository.WhatsAppUsageStore.Total;
@@ -82,6 +83,14 @@ public class WhatsAppUsageService {
 
     @Schema(name = "WhatsAppTemplate")
     public record TemplateView(String id, String name, String language, String category, String status, String rejectionReason, Instant updatedAt, long version, String body) {
+    }
+
+    @Schema(name = "WhatsAppLibraryTemplate")
+    public record LibraryView(String code, String area, String usedFor, String name, String category, String body, String values, String usedOn, boolean automatic, boolean cloudReady, boolean added) {
+    }
+
+    @Schema(name = "WhatsAppLibraryAddRequest")
+    public record LibraryAddRequest(String code) {
     }
 
     @Schema(name = "WhatsAppTemplateRequest")
@@ -314,6 +323,53 @@ public class WhatsAppUsageService {
             store.deleteTemplate(tenantId, id);
             audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.WHATSAPP_USAGE, id, "Removed the WhatsApp template " + current.name()));
         });
+    }
+
+    // ---------------------------------------------------------------- the ready-made library
+
+    public List<LibraryView> library() {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        // In one transaction, so row-level security sees the business.
+        return tx.execute(s -> {
+            List<Template> own = store.templates(tenantId);
+            return store.library().stream().map(e -> {
+                var mine = own.stream().filter(t -> t.name().equals(e.name())).toList();
+                return new LibraryView(e.code(), e.area(), e.usedFor(), e.name(), e.category(), e.body(), e.values(), e.usedOn(), e.automatic(), e.cloudReady(), !mine.isEmpty() && mine.stream().anyMatch(t -> t.body() != null));
+            }).toList();
+        });
+    }
+
+    /**
+     * Copies library wording into the business's own list: one message, or all that are missing when {@code code} is null.
+     * Adding again changes nothing. A linked phone needs no approval, so there it is ready at once; for the Cloud API it
+     * starts as a draft until Meta has approved it.
+     */
+    public List<LibraryView> addFromLibrary(LibraryAddRequest r) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        String code = r == null || r.code() == null || r.code().isBlank() ? null : r.code();
+        UUID by = TenantContext.userId().orElse(null);
+        tx.executeWithoutResult(s -> {
+            boolean linked = store.sendsByLinkedPhone(tenantId);
+            var chosen = store.library().stream().filter(e -> code == null ? linked || e.cloudReady() : e.code().equals(code)).toList();
+            if (chosen.isEmpty()) {
+                throw bad("code", "Choose a message from the library.");
+            }
+            for (LibraryEntry e : chosen) {
+                if (!linked && !e.cloudReady()) {
+                    throw bad("code", "This wording works on a linked phone only. Write your own template for the Cloud API.");
+                }
+                Instant now = clock.instant();
+                boolean listed = store.templates(tenantId).stream().anyMatch(t -> t.name().equals(e.name()));
+                boolean changed = listed ? store.fillBody(tenantId, e.name(), e.body(), now, by)
+                        : store.insertTemplate(tenantId, UUID.randomUUID(), e.name(), "en", e.category(), linked ? "APPROVED" : "DRAFT", null, e.body(), by, now);
+                if (changed) {
+                    audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.WHATSAPP_USAGE, e.name(), "Added the WhatsApp template " + e.name() + " from the library"));
+                }
+            }
+        });
+        return library();
     }
 
     // ---------------------------------------------------------------- rates and cap

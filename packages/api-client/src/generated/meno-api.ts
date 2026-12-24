@@ -23171,6 +23171,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/whatsapp-usage/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ready-made wording for every message the business can send
+         * @description Needs notification.whatsapp.view. added = the business's list has this name with a message text.
+         */
+        get: operations["listWhatsAppLibrary"];
+        put?: never;
+        /**
+         * Copy library wording into the business's templates
+         * @description Needs notification.whatsapp.manage. No code = every message not there yet. Adding again changes nothing.
+         */
+        post: operations["addWhatsAppLibraryTemplates"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/whatsapp-usage/messages": {
         parameters: {
             query?: never;
@@ -45594,6 +45618,22 @@ export interface components {
             language: string;
             phoneNumberId: string;
             verifyToken: string;
+        };
+        WhatsAppLibraryAddRequest: {
+            code?: string;
+        };
+        WhatsAppLibraryTemplate: {
+            added?: boolean;
+            area?: string;
+            automatic?: boolean;
+            body?: string;
+            category?: string;
+            cloudReady?: boolean;
+            code?: string;
+            name?: string;
+            usedFor?: string;
+            usedOn?: string;
+            values?: string;
         };
         WhatsAppLinkRequest: {
             acceptRisk?: boolean;
@@ -97929,6 +97969,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WhatsAppCapState"];
+                };
+            };
+        };
+    };
+    listWhatsAppLibrary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppLibraryTemplate"][];
+                };
+            };
+        };
+    };
+    addWhatsAppLibraryTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppLibraryAddRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppLibraryTemplate"][];
                 };
             };
         };
