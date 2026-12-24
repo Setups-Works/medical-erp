@@ -3,7 +3,7 @@
 > Owner: Meyyarivu (registry, shortcut sheet, screens) · Nitheesh (desktop menu accelerators in Electron main) · QA: Ashok · Pharmacist check: Prakalya.
 > Features: NAV-02 (command search), NAV-04 (global shortcuts), NAV-05 (transaction screens), NAV-03 (desktop menu bar), MKT-08 (per-user customisation). The POS counter has its own map: [POS_KEYBOARD.md](POS_KEYBOARD.md).
 
-MENO is used all day at counter PCs. Every screen must be usable **without a mouse**, and the same key must mean the same thing everywhere.
+Marunthagam is used all day at counter PCs. Every screen must be usable **without a mouse**, and the same key must mean the same thing everywhere.
 
 ## Rules
 

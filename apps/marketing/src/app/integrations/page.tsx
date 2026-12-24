@@ -6,7 +6,7 @@ import { PageHero } from "@/components/PageHero";
 
 export const metadata: Metadata = {
   title: "Integrations",
-  description: "Barcode scanners, printers, UPI, WhatsApp, Excel and CSV imports, GST exports, e-invoice and Tally: what MENO connects to and when.",
+  description: "Barcode scanners, printers, UPI, WhatsApp, Excel and CSV imports, GST exports, e-invoice and Tally: what Marunthagam connects to and when.",
 };
 
 const rows = [

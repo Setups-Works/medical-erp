@@ -1,4 +1,4 @@
-import { Icon } from "@meno/ui";
+import { Icon } from "@marunthagam/ui";
 
 /** The sheet widths, as a share of the preview column: a thermal roll is narrow, A4 fills it. Keys are the paper_size list codes. */
 const PAPER: Record<string, { label: string; width: string; mono?: boolean }> = {

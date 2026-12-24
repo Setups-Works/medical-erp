@@ -1,7 +1,7 @@
 "use client";
 
-import type { MarketplaceItem, MarketplaceOffer } from "@meno/api-client";
-import { Badge, Button, Card, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@meno/ui";
+import type { MarketplaceItem, MarketplaceOffer } from "@marunthagam/api-client";
+import { Badge, Button, Card, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@marunthagam/ui";
 import { offerKeys, offerSource, offerStock } from "../marketplaceUtils";
 
 type Props = { item: MarketplaceItem; inBasket: boolean; onAdd: (item: MarketplaceItem, choice: string | null) => void; onMatch: (offer: MarketplaceOffer) => void };

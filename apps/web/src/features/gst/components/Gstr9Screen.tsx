@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Callout, DataTable, Field, PageHeader, Select, formatMoney } from "@meno/ui";
+import { Button, Callout, DataTable, Field, PageHeader, Select, formatMoney } from "@marunthagam/ui";
 import { indiaToday } from "@/features/platform/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";

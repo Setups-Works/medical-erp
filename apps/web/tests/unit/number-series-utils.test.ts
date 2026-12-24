@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { numberSeriesForm } from "@meno/validation";
+import { numberSeriesForm } from "@marunthagam/validation";
 import { emptyNumberSeriesForm, formToNewSeriesRequest, formToSeriesUpdateRequest, fyShort, lengthText, seriesLength, seriesPreview, seriesToForm } from "@/features/admin/utils";
 
 describe("number series preview", () => {

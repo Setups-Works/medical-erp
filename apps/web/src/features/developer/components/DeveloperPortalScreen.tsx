@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { env } from "@/config/env";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -10,7 +10,7 @@ import { PortalMessages } from "./PortalMessages";
 import { PortalPractice } from "./PortalPractice";
 import { PortalStart } from "./PortalStart";
 
-/** /developers (INT-16, ADM-12): everything someone needs to connect a program to MENO. */
+/** /developers (INT-16, ADM-12): everything someone needs to connect a program to Marunthagam. */
 export function DeveloperPortalScreen() {
   const permissions = usePermissions();
   const allowed = permissions.has("developer.key.view");
@@ -20,7 +20,7 @@ export function DeveloperPortalScreen() {
   const origin = env.apiBaseUrl || (typeof window === "undefined" ? "" : window.location.origin);
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="Administration" title="Developer portal" description="Connect your web shop, accounting or other program to MENO." className="mb-2" />
+      <PageHeader eyebrow="Administration" title="Developer portal" description="Connect your web shop, accounting or other program to Marunthagam." className="mb-2" />
       {!allowed && !permissions.isPending && <Callout tone="warning">You don&rsquo;t have permission to see the developer portal. Ask the business owner if you need it.</Callout>}
       {keys.isError && <Callout tone="critical">{problemMessage(keys.error, "Couldn’t load the API keys.")}</Callout>}
       {allowed && (

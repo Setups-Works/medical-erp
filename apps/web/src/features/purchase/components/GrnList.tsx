@@ -1,7 +1,7 @@
 "use client";
 
-import type { GoodsReceiptSummary } from "@meno/api-client";
-import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@meno/ui";
+import type { GoodsReceiptSummary } from "@marunthagam/api-client";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { canCancelGrn, canInvoiceGrn, grnStatus, showQty } from "../grnUtils";
 

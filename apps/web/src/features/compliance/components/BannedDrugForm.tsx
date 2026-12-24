@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type BannedDrugOptions } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Segmented, Textarea } from "@meno/ui";
-import { bannedDrugForm, type BannedDrugForm as BannedDrugFormInput, type BannedDrugValues } from "@meno/validation";
+import { isApiError, type BannedDrugOptions } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Segmented, Textarea } from "@marunthagam/ui";
+import { bannedDrugForm, type BannedDrugForm as BannedDrugFormInput, type BannedDrugValues } from "@marunthagam/validation";
 import { ItemPicker, type PickedItem } from "@/features/catalog/components/ItemPicker";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { BANNED_FIELD_FOR_CODE, bannedFormDefaults, formToBannedRequest, todayIso } from "../bannedDrugs";
@@ -53,7 +53,7 @@ export function BannedDrugForm({ options, onClose }: { options: BannedDrugOption
     <Dialog open onOpenChange={(o) => !o && !isSubmitting && onClose()}>
       <DialogContent
         title="Add a banned or recalled drug"
-        description="Record it from the official notice. This list is for your records and the checks MENO will make later."
+        description="Record it from the official notice. This list is for your records and the checks Marunthagam will make later."
         footer={
           <>
             <Button variant="outline" onClick={onClose} disabled={isSubmitting}>

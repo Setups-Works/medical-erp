@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type ReorderLevel } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DataList, Pagination, type DataColumn } from "@meno/ui";
+import { isApiError, type ReorderLevel } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, DataList, Pagination, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { LEVEL_PAGE_SIZE, useRemoveReorderLevel, useReorderLevels } from "../queries";

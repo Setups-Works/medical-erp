@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { cancelQuotationForm, newQuotationFormFor } from "@meno/validation";
+import { cancelQuotationForm, newQuotationFormFor } from "@marunthagam/validation";
 
 describe("quotation form (POS-19)", () => {
   const schema = newQuotationFormFor("2026-12-22", 90, 3);

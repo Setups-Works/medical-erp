@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Restore a MENO backup into a database (Hub #138 / #374). Run it to prove a backup works, or in a disaster.
+# Restore a Marunthagam backup into a database (Hub #138 / #374). Run it to prove a backup works, or in a disaster.
 #   restore.sh <file.dump> <target-database> [--force]
 # Uses the standard PG* variables. It checks the sha256 file when present, refuses a target whose name contains
 # "prod" unless --force is given, and creates the database if it does not exist.

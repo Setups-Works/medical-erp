@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon, Kbd } from "@meno/ui";
+import { Button, Icon, Kbd } from "@marunthagam/ui";
 import type { NavItemSpec } from "@/config/nav";
 import { shortcutKeys } from "@/config/shortcuts";
 import { commandPaletteStore } from "@/stores/commandPalette";

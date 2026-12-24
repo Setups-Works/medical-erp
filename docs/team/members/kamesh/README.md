@@ -2,14 +2,14 @@
 
 ## Your job in one line
 
-Build the business modules of `meno-api` so every purchase, sale, return and payment leaves stock and money exactly right.
+Build the business modules of `marunthagam-api` so every purchase, sale, return and payment leaves stock and money exactly right.
 
 ## You own (CODEOWNER)
 
 Full split: [OWNERSHIP_MATRIX.md](../../OWNERSHIP_MATRIX.md). You are the **backend owner of the core money and stock modules**: every feature with prefix CAT, PTY, PRC, PUR, INV, IJX, MKT, POS, WHS, DOC, RET, CMP, GST.
 
-- `backend/meno-api/src/main/java/com/setupsworks/meno/modules/{catalog,party,pricing,purchase,inventory,sales,returns,compliance,taxation}/`
-- `backend/meno-api/src/main/resources/db/migration/` for those modules (Nitheesh approves money/stock tables)
+- `backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/{catalog,party,pricing,purchase,inventory,sales,returns,compliance,taxation}/`
+- `backend/marunthagam-api/src/main/resources/db/migration/` for those modules (Nitheesh approves money/stock tables)
 - `docs/database/DATA_MODEL.md`, `docs/api/` endpoint docs, the `AGENTS.md` of your modules
 
 Platform, finance, reporting and notification modules are Nitheesh's (`auth`, `tenancy`, `identity`, `audit`, `files`, `sync`, `notification`, `payment`, `accounting`, `reporting`). Use their `api/` packages; ask for changes through a PR.

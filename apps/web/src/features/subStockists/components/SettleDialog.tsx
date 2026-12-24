@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { SubStockist } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea, formatMoney, isoDateInZone } from "@meno/ui";
-import { subStockistSettleForm, SUB_NOTES_MAX, SUB_REFERENCE_MAX, type SubStockistSettleValues } from "@meno/validation";
+import type { SubStockist } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea, formatMoney, isoDateInZone } from "@marunthagam/ui";
+import { subStockistSettleForm, SUB_NOTES_MAX, SUB_REFERENCE_MAX, type SubStockistSettleValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSettle, useSettlementPreview } from "../queries";
 

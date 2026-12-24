@@ -1,10 +1,10 @@
 # GSTIN fetch (PTY-15, INT-17)
 
-> Status: **endpoint built 26-11-2026** (`GET /api/v1/gstin-verifications/{gstin}`, `party` + `integrations`), provider switch `MENO_GSTIN_PROVIDER` = `none` (default) | `gstverify`. Fetch buttons on the forms and the audit table are still to do. Provider **not decided** ⚠ (R-31): Jeeva compares providers and Nitheesh decides in P2. Live learning demo: MENO Hub → Learn → Day 22. Field rules: [MASTER_FIELDS.md](MASTER_FIELDS.md) §1.1 and §1.5.
+> Status: **endpoint built 26-11-2026** (`GET /api/v1/gstin-verifications/{gstin}`, `party` + `integrations`), provider switch `MENO_GSTIN_PROVIDER` = `none` (default) | `gstverify`. Fetch buttons on the forms and the audit table are still to do. Provider **not decided** ⚠ (R-31): Jeeva compares providers and Nitheesh decides in P2. Live learning demo: Marunthagam Hub → Learn → Day 22. Field rules: [MASTER_FIELDS.md](MASTER_FIELDS.md) §1.1 and §1.5.
 
 ## 1. What it does
 
-On the supplier and customer forms, the user types a GSTIN and presses **Fetch**. MENO verifies it with a GST verification provider and fills name, legal name, billing address, state, PAN, GST registration type and GST status. Everything stays editable except legal name and status. A cancelled or suspended GSTIN warns at purchase and sale (PTY-15). If the provider is down, the user types the details by hand: **saving never depends on the provider**.
+On the supplier and customer forms, the user types a GSTIN and presses **Fetch**. Marunthagam verifies it with a GST verification provider and fills name, legal name, billing address, state, PAN, GST registration type and GST status. Everything stays editable except legal name and status. A cancelled or suspended GSTIN warns at purchase and sale (PTY-15). If the provider is down, the user types the details by hand: **saving never depends on the provider**.
 
 ## 2. Candidate provider: GST verify API (checked live 25-11-2026)
 
@@ -34,7 +34,7 @@ Real response (basic details):
 
 ## 3. Field map
 
-| Provider field | MENO field | Tab | Editable |
+| Provider field | Marunthagam field | Tab | Editable |
 |---|---|---|---|
 | `tradeNam` (else `lgnm`) | Name, print name | Books | Yes |
 | `lgnm` | Legal name | Books | No |
@@ -55,9 +55,9 @@ Every filled field is marked "From GST portal" until the user edits it. The part
 3. Characters 3–12 are a valid PAN pattern.
 4. Check character: base-36 values of characters 1–14, weights 1, 2, 1, 2…; sum the two base-36 digits of each product; check = (36 − sum mod 36) mod 36.
 
-All four run in the browser (Zod, `packages/validation`) **and** again in meno-api (Bean Validation). A GSTIN that fails never reaches the provider.
+All four run in the browser (Zod, `packages/validation`) **and** again in marunthagam-api (Bean Validation). A GSTIN that fails never reaches the provider.
 
-## 5. API (meno-api)
+## 5. API (marunthagam-api)
 
 `GET /api/v1/gstin-verifications/{gstin}` · module `party` · permission `party.supplier.create` or `party.customer.create` · tenant from the token.
 
@@ -79,7 +79,7 @@ All four run in the browser (Zod, `packages/validation`) **and** again in meno-a
 ## 6. How it is built
 
 ```
-web party form ──► meno-api party: GstinVerificationController → GstinVerificationService
+web party form ──► marunthagam-api party: GstinVerificationController → GstinVerificationService
                                      │  (validates §4, permission, rate limit per tenant)
                                      ▼
                    integrations: GstinVerifier port ──► GstVerifyAdapter (INT-17) ──► provider

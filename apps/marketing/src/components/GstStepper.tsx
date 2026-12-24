@@ -11,7 +11,7 @@ const STAGES: Stage[] = [
   { title: "Export", body: "Gives you GSTR-1 and GSTR-3B data to upload yourself or hand to your CA.", lines: [{ t: "GSTR-1 data", c: "ok", v: "Ready" }, { t: "GSTR-3B summary", c: "ok", v: "Ready" }, { t: "Filing", c: "amb", v: "You file" }] },
 ];
 
-/** Plays a month-end check. MENO prepares, validates and exports; it never files on your behalf. */
+/** Plays a month-end check. Marunthagam prepares, validates and exports; it never files on your behalf. */
 export function GstStepper() {
   const [shown, setShown] = useState<number[]>([0, 0, 0]);
   const [busy, setBusy] = useState(false);

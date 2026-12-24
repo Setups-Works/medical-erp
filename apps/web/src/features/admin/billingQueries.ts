@@ -4,10 +4,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
-/** MENO's invoices to this business (ADM-10). */
+/** Marunthagam's invoices to this business (ADM-10). */
 export const useTenantBills = () => useQuery({ queryKey: keys.tenantBills, queryFn: () => api.get("/api/v1/subscription/invoices") });
 
-/** The link that pays an invoice through MENO's gateway; asking again returns the same one. */
+/** The link that pays an invoice through Marunthagam's gateway; asking again returns the same one. */
 export function usePayLink() {
   const qc = useQueryClient();
   return useMutation({

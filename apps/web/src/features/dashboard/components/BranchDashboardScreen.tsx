@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type BranchFigures } from "@meno/api-client";
-import { Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { branchPeriodFor } from "@meno/validation";
+import { isApiError, type BranchFigures } from "@marunthagam/api-client";
+import { Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { branchPeriodFor } from "@marunthagam/validation";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

@@ -1,4 +1,4 @@
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { customerHref, supplierHref } from "./utils";
 
 /** Search starts at 2 letters, like the API (PARTY_SEARCH_TOO_SHORT). */

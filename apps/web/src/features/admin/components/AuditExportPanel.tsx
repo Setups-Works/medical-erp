@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, DatePicker, Field, Select } from "@meno/ui";
+import { Button, Callout, Card, DatePicker, Field, Select } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useExportAudit } from "@/features/reports/queries";
 import { dayRange } from "@/features/reports/utils";

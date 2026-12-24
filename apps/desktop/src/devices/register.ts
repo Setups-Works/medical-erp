@@ -37,7 +37,7 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   });
   ipcMain.handle("meno:backup-restore", async (_e, passphrase: unknown) => {
     if (!goodPassphrase(passphrase)) return { ok: false, reason: "passphrase" };
-    const chosen = await dialog.showOpenDialog({ properties: ["openFile"], filters: [{ name: "MENO backup", extensions: ["menobackup"] }] });
+    const chosen = await dialog.showOpenDialog({ properties: ["openFile"], filters: [{ name: "Marunthagam backup", extensions: ["menobackup"] }] });
     const file = chosen.filePaths[0];
     if (chosen.canceled || !file) return { ok: false, reason: "cancelled" };
     const bills = statSync(file).size <= 50_000_000 ? openBackup(readFileSync(file, "utf8"), passphrase) : null;

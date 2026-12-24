@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import type { CollectionSheetDetail } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { CollectionSheetDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

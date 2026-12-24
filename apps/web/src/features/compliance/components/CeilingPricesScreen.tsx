@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { CEILING_ADVISORY_NOTE, CEILING_SOURCE_NOTE } from "../utils";
 import { CeilingEntriesTab } from "./CeilingEntriesTab";
@@ -13,7 +13,7 @@ type Tab = "prices" | "mrp";
 
 /**
  * Ceiling prices (/compliance/ceiling-prices, CMP-12): the NPPA / DPCO ceiling prices the pharmacy has recorded, and the
- * MRP check results of the batches in stock. RULES NOT CONFIRMED (R-21): MENO ships no price and does not update them,
+ * MRP check results of the batches in stock. RULES NOT CONFIRMED (R-21): Marunthagam ships no price and does not update them,
  * and the check is advisory (statutory honesty, rule 15). Needs compliance.ceiling.view; adding and ending entries needs
  * compliance.ceiling.manage. Not a sidebar row: it is reached by its address.
  */

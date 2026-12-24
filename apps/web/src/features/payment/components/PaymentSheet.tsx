@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { isApiError, type SupplierPaymentDetail } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Sheet, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import { isApiError, type SupplierPaymentDetail } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Sheet, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

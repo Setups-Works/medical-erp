@@ -3,7 +3,7 @@ export type MockingMode = "all" | "missing" | "off";
 
 /**
  * MSW mocks are for LOCAL development only. Staging and production builds (`next build` runs with
- * NODE_ENV=production) always talk to the real meno-api and its database, whatever NEXT_PUBLIC_API_MOCKING says.
+ * NODE_ENV=production) always talk to the real marunthagam-api and its database, whatever NEXT_PUBLIC_API_MOCKING says.
  */
 export const IS_LOCAL_DEV = process.env.NODE_ENV === "development";
 

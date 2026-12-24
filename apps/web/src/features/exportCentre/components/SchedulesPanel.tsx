@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ExportSchedule } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, formatDate, type DataColumn } from "@meno/ui";
+import type { ExportSchedule } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, formatDate, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDeleteSchedule, useExportOptions, useExportSchedules, useUpdateSchedule, type ScheduleBody } from "../queries";
 import { WEEKDAYS } from "../utils";

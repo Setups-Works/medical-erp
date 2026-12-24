@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PlatformBusiness } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, PageHeader, Pagination, SearchInput, Segmented, Skeleton, formatCount, formatDate } from "@meno/ui";
+import type { PlatformBusiness } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, PageHeader, Pagination, SearchInput, Segmented, Skeleton, formatCount, formatDate } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -19,9 +19,9 @@ const STATUS = [
 const CHANNEL: Record<string, string> = { STABLE: "Stable", EARLY_ACCESS: "Early access" };
 
 /**
- * /platform (PLT-15, DSH-09): how many businesses use MENO, how big they are and how far through set-up. Staff with
+ * /platform (PLT-15, DSH-09): how many businesses use Marunthagam, how big they are and how far through set-up. Staff with
  * platform.customer.manage also give a business a plan (PLT-14) and suspend or resume it; plan, revenue, usage and health figures (DSH-09) sit above the list, and a business that allowed it can be looked at in a read-only support session (PLT-15). Licence keys and billing
- * arrive with LIC-02, LIC-08 and ADM-10. MENO staff only: the API checks the permission on every call.
+ * arrive with LIC-02, LIC-08 and ADM-10. Marunthagam staff only: the API checks the permission on every call.
  */
 export function PlatformDashboardScreen() {
   const staff = usePlatformStaff();
@@ -35,7 +35,7 @@ export function PlatformDashboardScreen() {
   useEffect(() => setPage(0), [q, status]);
   const dashboard = usePlatformDashboard(allowed);
   const businesses = useBusinesses(q, status, page, allowed);
-  const header = <PageHeader eyebrow="Platform" title="Platform dashboard" description="The businesses using MENO, how big they are and how far set-up has got." className="mb-0" />;
+  const header = <PageHeader eyebrow="Platform" title="Platform dashboard" description="The businesses using Marunthagam, how big they are and how far set-up has got." className="mb-0" />;
 
   if (!allowed) {
     return (

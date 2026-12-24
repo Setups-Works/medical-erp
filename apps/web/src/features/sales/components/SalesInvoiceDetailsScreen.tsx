@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { isApiError, type SalesInvoiceDetail, type SalesInvoiceDetailLine } from "@meno/api-client";
-import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
+import { isApiError, type SalesInvoiceDetail, type SalesInvoiceDetailLine } from "@marunthagam/api-client";
+import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";

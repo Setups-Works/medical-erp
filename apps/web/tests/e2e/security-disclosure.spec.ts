@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * Responsible disclosure (SEC-16) on the MSW mocks: the public /security/disclosure page shows how to report, the
- * response times, the fix targets, the scope and the hall of fame; MENO staff record a reporter and publish the credit
+ * response times, the fix targets, the scope and the hall of fame; Marunthagam staff record a reporter and publish the credit
  * from /platform/security. Fake data only. (security.txt itself is plain text from the API, covered by its integration test.)
  */
 test("the public page says how to report, how fast we answer and who is thanked", async ({ page }) => {

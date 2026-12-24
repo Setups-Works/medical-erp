@@ -2,7 +2,7 @@
   "name": "meno-project-hub",
   "version": "0.1.0",
   "private": true,
-  "description": "MENO team project management: boards, tasks, comments, live updates",
+  "description": "Marunthagam team project management: boards, tasks, comments, live updates",
   "scripts": {
     "predev": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs",
     "dev": "next dev -p 4100",

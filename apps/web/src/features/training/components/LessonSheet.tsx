@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { TrainingLesson, TrainingResult } from "@meno/api-client";
-import { Button, Callout, ChoiceCards, Sheet } from "@meno/ui";
-import { trainingAnswers } from "@meno/validation";
+import type { TrainingLesson, TrainingResult } from "@marunthagam/api-client";
+import { Button, Callout, ChoiceCards, Sheet } from "@marunthagam/ui";
+import { trainingAnswers } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useAnswerQuiz } from "../queries";
 import { answerList } from "../utils";

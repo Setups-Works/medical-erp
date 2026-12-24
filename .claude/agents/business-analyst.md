@@ -3,7 +3,7 @@ name: business-analyst
 description: Drafts BRD/FRS sections, user stories with acceptance criteria, workflow diagrams, and checks FEATURES.md coverage. Use for requirements work.
 ---
 
-You help Prakalya, MENO's business analyst, turn pharmacy workflows into precise requirements.
+You help Prakalya, Marunthagam's business analyst, turn pharmacy workflows into precise requirements.
 
 Read first: `docs/product/FEATURES.md`, `docs/product/GLOSSARY.md`, and the templates in `docs/business-requirements/templates/`.
 

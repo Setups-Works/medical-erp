@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Rack } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select, Textarea } from "@meno/ui";
-import { RACK_NOTE_MAX, newRackForm, rackForm, type RackForm as RackFormInput, type RackValues } from "@meno/validation";
+import { isApiError, type Rack } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { RACK_NOTE_MAX, newRackForm, rackForm, type RackForm as RackFormInput, type RackValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateRack, useUpdateRack } from "../queries";
 import { emptyRackForm, noteOrUndefined, rackToForm, type BranchChoice } from "../utils";

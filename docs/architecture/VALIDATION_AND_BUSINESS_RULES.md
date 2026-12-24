@@ -1,6 +1,6 @@
 # Validation, business rules and "no hard-coding"
 
-> **Mandatory reading for every developer and every AI agent before writing MENO code.** MENO is an ERP: it holds money, stock, tax and legal records for real businesses. A missing check is not a small bug. It is a wrong invoice, a lost batch or a compliance breach. Reviewers reject PRs that break any rule marked **MUST**.
+> **Mandatory reading for every developer and every AI agent before writing Marunthagam code.** Marunthagam is an ERP: it holds money, stock, tax and legal records for real businesses. A missing check is not a small bug. It is a wrong invoice, a lost batch or a compliance breach. Reviewers reject PRs that break any rule marked **MUST**.
 
 Related: [CALCULATIONS.md](CALCULATIONS.md) (money maths), [MULTI_TENANCY.md](MULTI_TENANCY.md), [DATA_MODEL.md](../database/DATA_MODEL.md), [API_GUIDELINES.md](../api/API_GUIDELINES.md), [COMPLIANCE.md](../compliance/COMPLIANCE.md).
 
@@ -8,7 +8,7 @@ Related: [CALCULATIONS.md](CALCULATIONS.md) (money maths), [MULTI_TENANCY.md](MU
 
 ## 1. Database: PostgreSQL only
 
-- **MUST** use PostgreSQL (17) for all MENO product data: one database per environment, shared schema, RLS per tenant (ADR-0013). No MongoDB, MySQL or document stores inside the product. (MongoDB is used only by the internal team tool `project-management/`, never by MENO.)
+- **MUST** use PostgreSQL (17) for all Marunthagam product data: one database per environment, shared schema, RLS per tenant (ADR-0013). No MongoDB, MySQL or document stores inside the product. (MongoDB is used only by the internal team tool `project-management/`, never by Marunthagam.)
 - **MUST** make PostgreSQL enforce what it can: `NOT NULL`, `CHECK`, `UNIQUE`, foreign keys, exclusion constraints, deferred triggers for balanced vouchers. The database is the last line of defence when application code has a bug.
 - Desktop offline storage is SQLite only as a **cache + outbox** (OFFLINE_SYNC.md); PostgreSQL stays the system of record.
 
@@ -16,7 +16,7 @@ Related: [CALCULATIONS.md](CALCULATIONS.md) (money maths), [MULTI_TENANCY.md](MU
 
 | Layer | Where | Purpose | Tooling |
 |---|---|---|---|
-| 1. UI | `apps/web` forms | Fast feedback, prevent obvious mistakes | Zod schemas from `@meno/validation`, React Hook Form |
+| 1. UI | `apps/web` forms | Fast feedback, prevent obvious mistakes | Zod schemas from `@marunthagam/validation`, React Hook Form |
 | 2. API contract | Controller request records | Reject malformed input with field errors | Jakarta Bean Validation (`@NotNull`, `@Size`, `@Pattern`, custom `@Gstin`, `@Hsn`…) |
 | 3. Domain | Entities / services | Business rules that need state (stock, credit, expiry, period lock) | Domain methods that throw `BusinessRuleViolation(code)` |
 | 4. Database | PostgreSQL | Invariants that must never break even with buggy code | Constraints, RLS, triggers |
@@ -55,7 +55,7 @@ Rules:
 - **MUST NOT** write business numbers in code (`if (gstRate == 12)`, `days < 90`, `amount > 50000`). Read them from configuration through a typed facade (`SettingsFacade`, `TaxRateRepository`, `ApprovalPolicy`).
 - **MUST NOT** branch on role names (`if (role == "PHARMACIST")`). Check **permissions** (`permissionChecker.require("sales.discount.override")`).
 - **MUST NOT** hard-code option lists in the UI (states, units, payment modes, schedules). Load them from the API (cached with TanStack Query).
-- Backend: tenant settings through `tenancy.api.SettingsFacade`, platform option lists through `tenancy.api.LookupLists`. How to add a setting or a list: `backend/meno-api/.../modules/tenancy/AGENTS.md` ("Settings and option lists").
+- Backend: tenant settings through `tenancy.api.SettingsFacade`, platform option lists through `tenancy.api.LookupLists`. How to add a setting or a list: `backend/marunthagam-api/.../modules/tenancy/AGENTS.md` ("Settings and option lists").
 - Enums in code are allowed only for **closed, structural** sets that never change per tenant (document status `DRAFT/POSTED/REVERSED`, movement type). Everything business-variable is data.
 - Effective-dated configuration: rates and statutory values have `valid_from` / `valid_to`. Documents use the value valid **on the document date**, and snapshot it on the document.
 - Seed data (default roles, states, HSN sample rates) lives in Flyway seed migrations, clearly marked, and can be changed per tenant where appropriate.
@@ -71,8 +71,8 @@ Prakalya maintains the full catalogue in [FRS-validation-catalogue.md](../busine
 | Drug licence no. | Required for pharmacies/retailers/suppliers per edition; free text with trimmed length 3–40; expiry date required and in the future for active use ⚠ format per state |
 | Phone (India) | 10 digits starting 6–9 (store E.164 `+91…`) |
 | Email | RFC-compliant, lower-cased, max 254 |
-| PIN code | 6 digits, not starting with 0; must exist in the PIN directory (PLT-22), which fills state, district and city. Looked up in MENO's list, then India Post's online directory (ADR-0021). In forms today an unknown PIN shows "We don't know this PIN" and the person types city and district (saving is not blocked) |
-| IFSC | `^[A-Z]{4}0[A-Z0-9]{6}$`; looked up in the IFSC directory (PLT-22), which fills bank and branch: MENO's list, then ifsc.razorpay.com (ADR-0027). An unknown IFSC, or a lookup that fails, asks the person to type the bank and branch (saving is not blocked) |
+| PIN code | 6 digits, not starting with 0; must exist in the PIN directory (PLT-22), which fills state, district and city. Looked up in Marunthagam's list, then India Post's online directory (ADR-0021). In forms today an unknown PIN shows "We don't know this PIN" and the person types city and district (saving is not blocked) |
+| IFSC | `^[A-Z]{4}0[A-Z0-9]{6}$`; looked up in the IFSC directory (PLT-22), which fills bank and branch: Marunthagam's list, then ifsc.razorpay.com (ADR-0027). An unknown IFSC, or a lookup that fails, asks the person to type the bank and branch (saving is not blocked) |
 | Bank account no. | 9–18 digits, entered twice to confirm; stored encrypted, shown as last 4 |
 | Udyam (MSME) no. | `^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$` |
 | FSSAI licence no. | 14 digits |
@@ -110,7 +110,7 @@ Prakalya maintains the full catalogue in [FRS-validation-catalogue.md](../busine
 
 ## 6. Statutory and safety boundaries
 
-- **GST:** MENO **prepares, validates and exports** GSTR data, e-invoice and e-way bill payloads. Do **not** claim, label or build "direct filing" or government API connectivity until the integration and authorisation actually exist and are approved (ADR needed). UI copy says "Prepare" / "Export", not "File".
+- **GST:** Marunthagam **prepares, validates and exports** GSTR data, e-invoice and e-way bill payloads. Do **not** claim, label or build "direct filing" or government API connectivity until the integration and authorisation actually exist and are approved (ADR needed). UI copy says "Prepare" / "Export", not "File".
 - **Schedules and registers:** implement exact statutory workflows only after the rule is confirmed in COMPLIANCE.md by a qualified pharmacy compliance professional (central and state rules). Until then, the feature stays behind a flag.
 - **Substitutes:** suggestions match salt, strength, dosage form and release type. The UI must say they are "same composition" and **must not** present them as clinically interchangeable; the pharmacist decides.
 - **Reminders and patient data:** refill and follow-up reminders require recorded customer consent and an opt-out; store the minimum patient data needed (DPDP Act, ⚠ legal review).

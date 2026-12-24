@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Textarea } from "@meno/ui";
-import { licenseIssueForm, type LicenseIssueValues } from "@meno/validation";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { licenseIssueForm, type LicenseIssueValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useIssueLicense } from "../licenseQueries";
 import { LicenseKeyNotice } from "./LicenseKeyNotice";

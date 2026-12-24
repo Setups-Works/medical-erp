@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { isApiError, type ReorderRow } from "@meno/api-client";
-import { Button, Callout, DataTable, Field, FilterBar, ReportPage, Select, type TableColumn } from "@meno/ui";
+import { isApiError, type ReorderRow } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, Field, FilterBar, ReportPage, Select, type TableColumn } from "@marunthagam/ui";
 import { useReorderSuggestions } from "@/features/purchase/reorderQueries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ReferenceDataset, ReferenceLoad } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Icon, formatDate } from "@meno/ui";
+import type { ReferenceDataset, ReferenceLoad } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Icon, formatDate } from "@marunthagam/ui";
 import { cadence, count, statusOf } from "../utils";
 import { DatasetFact as Fact } from "./DatasetFact";
 import { LoadFileForm } from "./LoadFileForm";

@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { HealthCheckView } from "@meno/api-client";
-import { Badge, Card, Icon, formatInstantInZone, type IconName } from "@meno/ui";
+import type { HealthCheckView } from "@marunthagam/api-client";
+import { Badge, Card, Icon, formatInstantInZone, type IconName } from "@marunthagam/ui";
 import { STATUS, ageText, statusOf, untilText } from "../utils";
 
 const ZONE = "Asia/Kolkata";

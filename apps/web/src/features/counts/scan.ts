@@ -3,7 +3,7 @@
  * belongs to and what the row's counted quantity becomes. A pack's GS1 DataMatrix or QR carries the GTIN (01), expiry
  * (17) and batch (10), which picks the batch; a plain EAN only picks the medicine.
  */
-import { d } from "@meno/billing-engine";
+import { d } from "@marunthagam/billing-engine";
 
 export type Scanned = {
   /** Codes to look up, best first. */

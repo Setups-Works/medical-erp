@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { TeamInvitation } from "@meno/api-client";
-import { Badge, Button, formatDate, Icon, type Tint } from "@meno/ui";
+import type { TeamInvitation } from "@marunthagam/api-client";
+import { Badge, Button, formatDate, Icon, type Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useInvitationAction } from "../queries";
 

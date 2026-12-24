@@ -1,6 +1,6 @@
-# MENO Hub (PMS) on Azure App Service
+# Marunthagam Hub (PMS) on Azure App Service
 
-MENO Hub (`project-management/`) is the team's project tracker. It runs on Vercel today. This runbook moves it to
+Marunthagam Hub (`project-management/`) is the team's project tracker. It runs on Vercel today. This runbook moves it to
 Azure App Service. **Deploy:** `.github/workflows/deploy-pms.yml` (push to `develop` touching the Hub, or run it by
 hand). **Owner:** Nitheesh. Keep Vercel running until step 7 says it's safe to switch off.
 
@@ -19,7 +19,7 @@ Run these yourself (agents don't change Azure). Names below are suggestions.
 
 ```bash
 RG=nitheesh_group
-PLAN=untitled-ws-free-f1    # the existing B1 plan (Linux) shared with meno-api
+PLAN=untitled-ws-free-f1    # the existing B1 plan (Linux) shared with marunthagam-api
 APP=meno-pms                # becomes https://meno-pms.azurewebsites.net (must be globally unique)
 
 # 1. App on the existing plan (Linux, Node 22). No new plan, no extra cost.

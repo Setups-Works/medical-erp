@@ -2,7 +2,7 @@
   "name": "desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "MENO desktop shell (Electron): runs the apps/web static build.",
+  "description": "Marunthagam desktop shell (Electron): runs the apps/web static build.",
   "main": "dist/main/index.js",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -71,7 +71,7 @@
       "hardenedRuntime": false
     },
     "dmg": {
-      "title": "MENO ${version}"
+      "title": "Marunthagam ${version}"
     },
     "win": {
       "icon": "resources/icons/icon.png",

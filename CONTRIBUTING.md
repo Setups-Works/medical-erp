@@ -1,4 +1,4 @@
-# Contributing to MENO
+# Contributing to Marunthagam
 
 > **Never push to `main` or `develop`.** Create a branch (`feature/<issue#>-name`), push it, and open a Pull Request. No exceptions, including for AI agents. See [docs/team/WORKFLOW.md](docs/team/WORKFLOW.md).
 

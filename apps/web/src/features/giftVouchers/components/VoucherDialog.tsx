@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { GiftVoucher, GiftVoucherOptions } from "@meno/api-client";
-import { Badge, Button, Callout, Dialog, DialogContent, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import type { GiftVoucher, GiftVoucherOptions } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Dialog, DialogContent, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useVoucher } from "../queries";
 import { entryLabel, voucherActions, voucherBadge } from "../utils";

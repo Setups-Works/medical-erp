@@ -23,7 +23,7 @@ process.stdout.write(merge.stdout ?? "");
 if (merge.status !== 0) {
   const files = sh("diff", "--name-only", "--diff-filter=U").split("\n").filter(Boolean);
   const rule = (f) =>
-    /(^|\/)generated\//.test(f) || f === "contracts/openapi/meno-api.yaml" ? "GENERATED: do not hand-merge. Resolve the .yaml by keeping both sides' endpoints, then run `pnpm gen:api`."
+    /(^|\/)generated\//.test(f) || f === "contracts/openapi/marunthagam-api.yaml" ? "GENERATED: do not hand-merge. Resolve the .yaml by keeping both sides' endpoints, then run `pnpm gen:api`."
     : /pnpm-lock\.yaml$|package-lock\.json$/.test(f) ? "LOCKFILE: take develop's (`git checkout --theirs`), then `pnpm install`."
     : /db\/migration\//.test(f) ? "MIGRATION: never edit one that is merged. Rename YOUR file to a later free version."
     : /(CURRENT_STATE|DATA_MODEL|AGENTS)\.md$/.test(f) ? "DOCS: keep BOTH sides' rows/paragraphs (each page adds its own)."

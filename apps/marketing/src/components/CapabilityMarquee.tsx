@@ -19,7 +19,7 @@ function Row({ items, reverse }: { items: string[]; reverse?: boolean }) {
 /** Where the reference shows customer logos we show capabilities: no invented customers (LANDING_PAGE.md §4). */
 export function CapabilityMarquee() {
   return (
-    <section aria-label="What MENO covers" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
+    <section aria-label="What Marunthagam covers" style={{ borderTop: "1px solid var(--line)", borderBottom: "1px solid var(--line)" }}>
       <div className="mq-head">EVERYTHING A PHARMACY RUNS ON, IN ONE PLACE</div>
       <Row items={capabilitiesA} />
       <Row items={capabilitiesB} reverse />

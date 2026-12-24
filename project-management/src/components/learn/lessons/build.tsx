@@ -7,7 +7,7 @@ export function Architecture() {
     <>
       <Section title="The whole system in one sentence">
         <p>
-          A <B>single Spring Boot backend</B> (<C>meno-api</C>) owns every business rule and all data in <B>PostgreSQL</B>. A <B>Next.js static web app</B> is the screen in the browser. An <B>Electron desktop app</B> wraps the
+          A <B>single Spring Boot backend</B> (<C>marunthagam-api</C>) owns every business rule and all data in <B>PostgreSQL</B>. A <B>Next.js static web app</B> is the screen in the browser. An <B>Electron desktop app</B> wraps the
           same screens and adds an <B>offline SQLite store and sync engine</B> for the counter. Everything runs in <B>Docker</B> on an <B>Azure VM</B> behind <B>Nginx</B>.
         </p>
       </Section>
@@ -29,7 +29,7 @@ export function Architecture() {
               tone: "green",
               items: [
                 { title: "Nginx", sub: "TLS, serves the web app, proxies /api" },
-                { title: "meno-api", sub: "Spring Boot modular monolith" },
+                { title: "marunthagam-api", sub: "Spring Boot modular monolith" },
                 { title: "Redis", sub: "Cache, rate limits, locks" },
                 { title: "Prometheus · Grafana · Loki", sub: "Metrics and logs" },
               ],
@@ -46,11 +46,11 @@ export function Architecture() {
           ]}
         />
         <Callout tone="rule" title="One backend">
-          Next.js has <B>no API routes, no server actions and no database access</B>. It only calls <C>/api/v1</C>. All maths, checks and data live in <C>meno-api</C>.
+          Next.js has <B>no API routes, no server actions and no database access</B>. It only calls <C>/api/v1</C>. All maths, checks and data live in <C>marunthagam-api</C>.
         </Callout>
       </Section>
 
-      <Section title="Inside meno-api: modules">
+      <Section title="Inside marunthagam-api: modules">
         <Layers
           layers={[
             { name: "Platform", tone: "slate", items: ["auth", "tenancy", "identity", "subscription", "audit", "notification", "files", "sync"].map((t) => ({ title: t })) },
@@ -106,7 +106,7 @@ export function Architecture() {
           rows={[
             ["apps/web", "Back office + POS + wholesale screens"],
             ["apps/desktop", "Electron: offline SQLite, sync, printing, barcode"],
-            ["backend/meno-api", "The Spring Boot modular monolith"],
+            ["backend/marunthagam-api", "The Spring Boot modular monolith"],
             ["packages/ui", "Design system (shadcn, tokens)"],
             ["packages/api-client", "Generated from the OpenAPI spec, never hand-written"],
             ["packages/billing-engine", "Offline GST/pricing maths (TypeScript, decimal.js)"],
@@ -123,7 +123,7 @@ export function Architecture() {
       <Section title="Check yourself">
         <Quiz
           items={[
-            { q: "A developer wants to add a Next.js API route that reads stock. Allowed?", a: "No. Next.js is only a client of /api/v1; stock is read through meno-api." },
+            { q: "A developer wants to add a Next.js API route that reads stock. Allowed?", a: "No. Next.js is only a client of /api/v1; stock is read through marunthagam-api." },
             { q: "sales needs to check stock. Can it call inventory's repository?", a: "No. It calls inventory's api facade (StockFacade)." },
             { q: "Why is the ledger voucher an event and not a direct call?", a: "It is a side effect; the event is persisted and retried, and the sale doesn't depend on accounting being up." },
           ]}

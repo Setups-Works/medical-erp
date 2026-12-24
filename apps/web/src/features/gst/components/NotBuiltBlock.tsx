@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card } from "@meno/ui";
+import { Card } from "@marunthagam/ui";
 
 const LINK = "text-ink underline underline-offset-2 hover:text-ink-2";
 

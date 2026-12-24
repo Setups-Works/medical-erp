@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Icon } from "@meno/ui";
+import { Button, Callout, Icon } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { CashDrawerNote, PrintTest, ScanTest } from "@/features/devices/components/HardwareChecks";
 import { DeviceRegisterForm } from "@/features/devices/components/DeviceRegisterForm";
@@ -41,7 +41,7 @@ export function DevicesStep() {
     >
       <div className="flex flex-col gap-6">
         <Callout tone="info">
-          The MENO desktop app isn't released yet. Until it is, billing runs in the browser and the checks below use your browser.
+          The Marunthagam desktop app isn't released yet. Until it is, billing runs in the browser and the checks below use your browser.
         </Callout>
 
         {branches.length === 0 ? (

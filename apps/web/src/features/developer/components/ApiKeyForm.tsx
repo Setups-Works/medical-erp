@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { ApiKey, ApiKeyList, ApiKeySecret } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DatePicker, Field, Input, Textarea } from "@meno/ui";
-import { addressList, apiKeyForm, type ApiKeyForm as Values } from "@meno/validation";
+import type { ApiKey, ApiKeyList, ApiKeySecret } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DatePicker, Field, Input, Textarea } from "@marunthagam/ui";
+import { addressList, apiKeyForm, type ApiKeyForm as Values } from "@marunthagam/validation";
 import { toast } from "sonner";
 import { applyApiError } from "@/lib/problem";
 import { useChangeApiKey, useCreateApiKey } from "../queries";

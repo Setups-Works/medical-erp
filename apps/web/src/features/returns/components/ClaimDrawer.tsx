@@ -1,7 +1,7 @@
 "use client";
 
-import type { SupplierClaimDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
+import type { SupplierClaimDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useClaim, useClaimAction } from "../claimQueries";
 import { CLAIM_NOT_BUILT, canAnswerClaim, canCancelClaim, canSendClaim, claimErrorMessage, claimStatus } from "../claimUtils";

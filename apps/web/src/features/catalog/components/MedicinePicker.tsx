@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { ItemSummary } from "@meno/api-client";
-import { Badge, Button, Field, Input, Skeleton, cn } from "@meno/ui";
+import type { ItemSummary } from "@marunthagam/api-client";
+import { Badge, Button, Field, Input, Skeleton, cn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useItemPick } from "../queries";

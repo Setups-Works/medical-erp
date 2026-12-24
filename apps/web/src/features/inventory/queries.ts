@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@meno/api-client";
+import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

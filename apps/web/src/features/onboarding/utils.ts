@@ -1,7 +1,7 @@
-import type { Checklist, CompanyDetails, GstinView, Option, StepStatus } from "@meno/api-client";
-import { formatDateLong, type SelectOption } from "@meno/ui";
-import type { CompanyForm } from "@meno/validation";
-import type { IconName } from "@meno/ui";
+import type { Checklist, CompanyDetails, GstinView, Option, StepStatus } from "@marunthagam/api-client";
+import { formatDateLong, type SelectOption } from "@marunthagam/ui";
+import type { CompanyForm } from "@marunthagam/validation";
+import type { IconName } from "@marunthagam/ui";
 
 /** Screen copy per step code (the API sends codes, routes and status; words are the UI's job). */
 export const STEP_COPY: Record<string, { title: string; description: string; icon: IconName }> = {

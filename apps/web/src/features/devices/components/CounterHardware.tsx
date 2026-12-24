@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Button, Field, Input, Select } from "@meno/ui";
+import { Button, Field, Input, Select } from "@marunthagam/ui";
 import type { DisplayConfig, DrawerConfig, HardwareBridge, HardwareConfig } from "@/lib/desktopHardware";
 
 const OFF: HardwareConfig = { drawer: { kind: "off" }, display: { kind: "off" } };
@@ -81,7 +81,7 @@ export function CounterHardware({ bridge }: { bridge: HardwareBridge }) {
       <div className="flex flex-wrap gap-2">
         <Button onClick={() => void save()} data-testid="hardware-save">Save</Button>
         <Button variant="outline" onClick={() => void test(() => bridge.openDrawer())} data-testid="drawer-open">Open drawer</Button>
-        <Button variant="outline" onClick={() => void test(() => bridge.display("MENO", "Display test"))}>Test display</Button>
+        <Button variant="outline" onClick={() => void test(() => bridge.display("Marunthagam", "Display test"))}>Test display</Button>
       </div>
     </section>
   );

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SecurityEvent } from "@meno/api-client";
-import { Badge, Callout, DataTable, Pagination, formatDate, type TableColumn } from "@meno/ui";
+import type { SecurityEvent } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, Pagination, formatDate, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { SECURITY_PAGE_SIZE, useSecurityEvents } from "../queries";
 import { EVENT_LABEL, EVENT_TINT } from "../utils";

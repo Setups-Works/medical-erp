@@ -2,7 +2,7 @@
 
 import { setActiveBranch } from "@/stores/activeBranch";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import type { AcceptInvitationRequest, SignupRequest } from "@meno/api-client";
+import type { AcceptInvitationRequest, SignupRequest } from "@marunthagam/api-client";
 import { signChallenge } from "@/features/platform/webauthn";
 import { clearDay } from "@/features/fieldSales/device";
 import { api } from "@/lib/api";

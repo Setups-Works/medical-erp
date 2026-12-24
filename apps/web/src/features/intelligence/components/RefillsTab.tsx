@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { IntelligenceRefill } from "@meno/api-client";
-import { Badge, Callout, DataTable, Pagination, formatDate, type TableColumn } from "@meno/ui";
+import type { IntelligenceRefill } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, Pagination, formatDate, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { INTELLIGENCE_PAGE_SIZE, useExpectedRefills } from "../queries";
 import { useListState } from "../useListState";

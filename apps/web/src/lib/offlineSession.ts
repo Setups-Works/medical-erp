@@ -3,7 +3,7 @@
  * cookie. Who is signed in and what they may do are kept encrypted on the computer until they sign out, the server
  * refuses the session, or the offline copy gets too old. No password or token is kept, and there is no offline sign-in.
  */
-import type { TokenResponse } from "@meno/api-client";
+import type { TokenResponse } from "@marunthagam/api-client";
 import { deviceBridge } from "./desktopDevice";
 
 export type OfflineSession = { user: NonNullable<TokenResponse["user"]>; me: unknown; savedAt: number };

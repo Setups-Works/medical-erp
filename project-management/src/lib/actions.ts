@@ -32,7 +32,7 @@ async function emailNotification(targets: string[], n: { text: string; boardId?:
   const users = await User.find({ _id: { $in: targets }, active: true }).select("email").lean();
   const link = n.boardId ? hubUrl(`/boards/${n.boardId}${n.taskId ? `?task=${n.taskId}` : ""}`) : hubUrl("/");
   await Promise.all(
-    users.map((u) => sendMail({ to: u.email, subject: `[MENO Hub] ${n.text}`, text: `${n.text}\n\nOpen it: ${link}\n\n— MENO Hub` })),
+    users.map((u) => sendMail({ to: u.email, subject: `[Marunthagam Hub] ${n.text}`, text: `${n.text}\n\nOpen it: ${link}\n\n— Marunthagam Hub` })),
   );
 }
 

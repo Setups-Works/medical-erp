@@ -1,5 +1,5 @@
-import { Badge } from "@meno/ui";
-import type { ImportJobView } from "@meno/api-client";
+import { Badge } from "@marunthagam/ui";
+import type { ImportJobView } from "@marunthagam/api-client";
 import { statusMeta } from "../utils";
 
 /** The job's state in words (UPLOADED … DISCARDED are the API's; the labels are ours). */

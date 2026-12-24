@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, StatusText } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, StatusText } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useHeldBill } from "../heldQueries";
 import { HELD_NOTE, RESUME_HREF, RESUME_LABEL, billName, canDiscardHeld, customerName, exactTime, heldErrorMessage, heldStatus, qtyWithFree, relativeTime, sentAmount, sentDiscount } from "../heldUtils";

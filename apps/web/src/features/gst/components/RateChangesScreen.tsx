@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { RateChangeSummary } from "@meno/api-client";
-import { Button, Callout, DataList, Pagination, ReportPage, SearchInput, Sheet, formatDate, isoDateInZone, type DataColumn } from "@meno/ui";
+import type { RateChangeSummary } from "@marunthagam/api-client";
+import { Button, Callout, DataList, Pagination, ReportPage, SearchInput, Sheet, formatDate, isoDateInZone, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Card } from "@meno/ui";
+import { Card } from "@marunthagam/ui";
 import { useItemProfile } from "../addQueries";
 
 /** The price and buying defaults saved with a medicine; nothing is shown when none were set. */

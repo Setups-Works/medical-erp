@@ -8,7 +8,7 @@ export const MAX_IMPORT_UPLOAD_BYTES = 5 * 1024 * 1024;
 
 export function checkImportFile(file: File | undefined | null): string | null {
   if (!file) return "Choose an .xlsx Excel workbook to validate.";
-  if (!file.name.toLowerCase().endsWith(".xlsx")) return "Upload an .xlsx file created from a MENO import template.";
+  if (!file.name.toLowerCase().endsWith(".xlsx")) return "Upload an .xlsx file created from a Marunthagam import template.";
   if (file.size === 0) return "This file is empty. Fill at least one data row and try again.";
   if (file.size > MAX_IMPORT_UPLOAD_BYTES) return "Keep import workbooks under 5 MB.";
   return null;

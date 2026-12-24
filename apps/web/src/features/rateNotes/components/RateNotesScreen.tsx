@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { RateNoteSummary } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { RateNoteSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

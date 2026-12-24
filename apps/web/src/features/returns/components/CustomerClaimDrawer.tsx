@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCustomerClaim } from "../customerClaimQueries";
 import { CUSTOMER_CLAIM_NOT_BUILT, canAnswerCustomerClaim, customerClaimStatus } from "../customerClaimUtils";

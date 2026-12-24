@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm, type FieldPath } from "react-hook-form";
-import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, FilterBar, Input, PageHeader, SearchInput, Segmented, Select, SuggestInput } from "@meno/ui";
-import { bulkUpdateForm, type BulkItemFieldKey, type BulkUpdateForm, type BulkUpdateValues } from "@meno/validation";
+import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, FilterBar, Input, PageHeader, SearchInput, Segmented, Select, SuggestInput } from "@marunthagam/ui";
+import { bulkUpdateForm, type BulkItemFieldKey, type BulkUpdateForm, type BulkUpdateValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import {
   BULK_ITEM_FIELDS,

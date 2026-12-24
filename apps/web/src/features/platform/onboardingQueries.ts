@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { OnboardingNudgeRequest } from "@meno/api-client";
+import type { OnboardingNudgeRequest } from "@marunthagam/api-client";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 

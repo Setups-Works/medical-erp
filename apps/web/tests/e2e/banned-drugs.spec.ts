@@ -14,7 +14,7 @@ test.describe("banned and recalled drugs", () => {
 
     // Honest about what this is: nothing shipped, nothing enforced.
     const notices = page.getByTestId("banned-notices");
-    await expect(notices).toContainText("This list is kept by your pharmacy from official CDSCO and gazette notices. MENO does not supply or update it.");
+    await expect(notices).toContainText("This list is kept by your pharmacy from official CDSCO and gazette notices. Marunthagam does not supply or update it.");
     await expect(notices).toContainText("Not enforced yet: billing and purchase do not check this list until they are built.");
     await expect(page.getByTestId("banned-list")).toContainText("No banned or recalled drugs recorded.");
     await expect(page.getByTestId("banned-tab-active")).toHaveText("Active (0)");

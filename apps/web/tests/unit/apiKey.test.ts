@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressList, apiKeyForm } from "@meno/validation";
+import { addressList, apiKeyForm } from "@marunthagam/validation";
 import { tokenExample } from "@/features/developer/utils";
 
 const ok = { name: "Web shop", scopes: ["items.read"], requestsPerMinute: "60", allowedIps: "", expiresOn: "" };

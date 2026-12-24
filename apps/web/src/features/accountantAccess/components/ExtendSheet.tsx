@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { AccountantAccess } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field } from "@meno/ui";
-import { accountantExtendForm } from "@meno/validation";
+import type { AccountantAccess } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field } from "@marunthagam/ui";
+import { accountantExtendForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useAccountantOptions, useExtendAccountant } from "../queries";

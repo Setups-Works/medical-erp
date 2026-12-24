@@ -1,5 +1,5 @@
 /**
- * Team step (AUT-09, ONBOARDING.md step 9). Mirrors TeamInvitationRequest in meno-api TeamController:
+ * Team step (AUT-09, ONBOARDING.md step 9). Mirrors TeamInvitationRequest in marunthagam-api TeamController:
  * fullName 1–100, email or 10-digit mobile (at least one), a role code and 1–50 branch ids from GET /team/options.
  * Whether SMS can carry the link comes from the API (options.smsAvailable), never from code.
  */

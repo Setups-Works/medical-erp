@@ -1,4 +1,4 @@
-# meno-api on Azure App Service (student setup)
+# marunthagam-api on Azure App Service (student setup)
 
 Owner: Jeeva. Approver: Nitheesh. Decision: [ADR-0018](../decisions/0018-azure-app-service.md). Workflows: [`ci.yml`](../../.github/workflows/ci.yml), [`deploy-api.yml`](../../.github/workflows/deploy-api.yml).
 
@@ -6,7 +6,7 @@ Owner: Jeeva. Approver: Nitheesh. Decision: [ADR-0018](../decisions/0018-azure-a
 flowchart LR
     pr[Pull request] -->|CI: Backend verify + API image scan| review[Review + merge]
     review -->|manual: Run workflow on develop| stg[GitHub Environment staging] --> appS["App Service (B1, Java 21)<br/>https://meno-api-staging.azurewebsites.net"]
-    review -->|manual: Run workflow on main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://meno-api-productionuction.azurewebsites.net"]
+    review -->|manual: Run workflow on main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://marunthagam-api-productionuction.azurewebsites.net"]
     appS --> pg[("PostgreSQL Flexible B1ms<br/>meno_staging · meno_prod")]
     appP --> pg
 ```
@@ -22,10 +22,10 @@ Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Action
 
 | Resource | Name | Notes |
 |---|---|---|
-| Resource group | `nitheesh_group` (Central India) | Shared with Nitheesh's other apps; MENO resources are tagged `project=meno` |
+| Resource group | `nitheesh_group` (Central India) | Shared with Nitheesh's other apps; Marunthagam resources are tagged `project=meno` |
 | App Service plan | `untitled-ws-free-f1` (despite the name: **Basic B2** on 24-12-2026, already paid) | Linux, 2 vCPU, 3.5 GB, shared with two other apps; no daily CPU quota, Always On |
 | Web apps | `meno-api-staging`, `meno-api-production` | Java 21 SE, HTTPS only, TLS 1.2+, FTPS off, Always On, app settings filled (DB, JWT keys per env, bootstrap owner) |
-| Retired | `rg-meno` with plan `asp-meno-free` (F1) and apps `meno-api-stg` / `meno-api-prod` | **Delete by hand** (`az group delete -n rg-meno`): F1's 60 CPU minutes a day ran out during the first deploy and stopped both apps (QuotaExceeded) |
+| Retired | `rg-meno` with plan `asp-meno-free` (F1) and apps `marunthagam-api-stg` / `meno-api-prod` | **Delete by hand** (`az group delete -n rg-meno`): F1's 60 CPU minutes a day ran out during the first deploy and stopped both apps (QuotaExceeded) |
 | PostgreSQL | `untitled-ws-pg-13oct26` in `nitheesh_group` (shared, B1ms, v16) | Databases `meno_staging`, `meno_prod` (created 26-11-2026); roles `meno_stg_owner` / `meno_stg_app`, `meno_prod_owner` / `meno_prod_app` (staging credentials cannot open the production database) |
 | GitHub Environments | `staging` (branch `develop` only), `production` (branch `main` only) | `AZURE_WEBAPP_NAME` + `AZURE_WEBAPP_PUBLISH_PROFILE` until OIDC is switched on |
 
@@ -92,9 +92,9 @@ Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **
 | `MENO_JWT_PRIVATE_KEY` | PEM text of `jwt_private.pem` | a **different** key | **yes** |
 | `MENO_JWT_PUBLIC_KEY` | PEM text of `jwt_public.pem` | matching public key | no |
 | `MENO_COOKIE_SECURE` | `true` | `true` | no |
-| `MENO_API_DOCS_ENABLED` | `false` (turned off 24-12-2026: building `/v3/api-docs` ran the API out of Metaspace; use `contracts/openapi/meno-api.yaml`) | `false` | no |
+| `MENO_API_DOCS_ENABLED` | `false` (turned off 24-12-2026: building `/v3/api-docs` ran the API out of Metaspace; use `contracts/openapi/marunthagam-api.yaml`) | `false` | no |
 | `MENO_BOOTSTRAP_TENANT` / `_EMAIL` / `_PASSWORD` | first start only, then delete | first start only, then delete | password yes |
-| `MENO_PLATFORM_BOOTSTRAP_EMAIL` / `_NAME` / `_PASSWORD` | first MENO staff admin (ADR-0020): created on a start while `platform_user` is empty; password ≥ 12 characters or the API won't start; delete the password once signed in | same | password yes |
+| `MENO_PLATFORM_BOOTSTRAP_EMAIL` / `_NAME` / `_PASSWORD` | first Marunthagam staff admin (ADR-0020): created on a start while `platform_user` is empty; password ≥ 12 characters or the API won't start; delete the password once signed in | same | password yes |
 | `MENO_PINCODE_PROVIDER` | `postalpincode` (default; online lookup for PINs missing from the list, ADR-0021) | `postalpincode` | no |
 | `MENO_IFSC_PROVIDER` | `razorpay` (default; online lookup for IFSCs missing from the list, ADR-0027) | `razorpay` | no |
 

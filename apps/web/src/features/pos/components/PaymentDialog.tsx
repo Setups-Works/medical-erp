@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { PosOptions } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Input, formatMoney } from "@meno/ui";
-import { voucherCode } from "@meno/validation";
+import type { PosOptions } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Input, formatMoney } from "@marunthagam/ui";
+import { voucherCode } from "@marunthagam/validation";
 import { AMOUNT, VOUCHER, VOUCHER_CODE_NEEDED, paise, rupees, wholeBill, type Payment } from "../payment";
 import { VoucherCodeField } from "./VoucherCodeField";
 

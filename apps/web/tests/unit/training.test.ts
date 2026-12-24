@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { trainingAnswers } from "@meno/validation";
+import { trainingAnswers } from "@marunthagam/validation";
 import { answerList } from "@/features/training/utils";
 
 describe("training quiz answers", () => {

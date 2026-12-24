@@ -1,4 +1,4 @@
-import { formatKeys, isMac } from "@meno/ui/keys";
+import { formatKeys, isMac } from "@marunthagam/ui/keys";
 import { SHORTCUTS } from "./shortcuts.generated";
 
 /**

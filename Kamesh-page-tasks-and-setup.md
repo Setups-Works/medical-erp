@@ -8,7 +8,7 @@ Your next work is the 14 P2 master pages (catalog + party + GST settings), built
 
 Each page is one branch and one PR: SQL (if needed), backend and frontend together. The full playbook is `docs/team/BUILD_A_PAGE.md`; with Claude Code you can just say "build the Unit master page" and the `build-page` skill follows it.
 
-1. From `project-management/`: `npm run agent-task -- start-page "/masters/units"`. This creates your BE + FE cards on MENO Hub, moves them to In progress and prints the brief.
+1. From `project-management/`: `npm run agent-task -- start-page "/masters/units"`. This creates your BE + FE cards on Marunthagam Hub, moves them to In progress and prints the brief.
 2. Read every doc the brief lists (module `AGENTS.md`, `VALIDATION_AND_BUSINESS_RULES.md`, `DATA_MODEL.md`, `MASTER_FIELDS.md`, `DESIGN_LANGUAGE.md`).
 3. Branch from `develop`: `feature/<BE#>-<page-name>`. Never commit to `main` or `develop`.
 4. Build: Flyway migration (tenant_id, RLS, audit columns, version) → backend module with a cross-tenant integration test → regenerate OpenAPI + `packages/api-client` → screen in `apps/web` wired to the real API.
@@ -150,7 +150,7 @@ MENO_COOKIE_DOMAIN=localhost
 MENO_API_DOCS_ENABLED=true
 MENO_MAIL_HOST=mailpit
 MENO_MAIL_PORT=1025
-MENO_MAIL_FROM="MENO Dev <no-reply@meno.local>"
+MENO_MAIL_FROM="Marunthagam Dev <no-reply@meno.local>"
 MENO_MAIL_AUTH=false
 MENO_MAIL_STARTTLS=false
 MENO_MAIL_SSL=false
@@ -209,9 +209,9 @@ HUB_AGENT_AS=kamesh
 Your setup is done when all four steps work. Use three terminals.
 
 1. Start the databases: `docker compose up -d` (Postgres on 5432, Redis on 6379, Mailpit inbox at http://localhost:8025).
-2. Start the backend: `cd backend/meno-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local`. Open http://localhost:8080/swagger-ui.html, call **login** with the bootstrap email, press **Authorize**, then call **me**.
+2. Start the backend: `cd backend/marunthagam-api && ./mvnw spring-boot:run -Dspring-boot.run.profiles=local`. Open http://localhost:8080/swagger-ui.html, call **login** with the bootstrap email, press **Authorize**, then call **me**.
 3. Start the web app: `pnpm dev:web`, open http://localhost:3000 and sign in with the same account.
-4. Run the checks once: `cd backend/meno-api && ./mvnw verify` (needs Docker running), then `pnpm typecheck && pnpm test && pnpm check:design` from the repo root. Both must be green.
+4. Run the checks once: `cd backend/marunthagam-api && ./mvnw verify` (needs Docker running), then `pnpm typecheck && pnpm test && pnpm check:design` from the repo root. Both must be green.
 
 Check the Hub link too: `cd project-management && npm run agent-task -- page "/masters/units"` should print the Unit master brief without changing anything.
 

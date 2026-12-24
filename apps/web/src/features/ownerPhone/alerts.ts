@@ -12,5 +12,5 @@ export function newAlerts(seen: ReadonlySet<string> | null, current: readonly Al
 export function alertMessage(fresh: readonly Alert[]): { title: string; body: string } | null {
   const first = fresh[0];
   if (!first) return null;
-  return fresh.length === 1 ? { title: "MENO", body: first.title } : { title: "MENO", body: `${fresh.length} new alerts` };
+  return fresh.length === 1 ? { title: "Marunthagam", body: first.title } : { title: "Marunthagam", body: `${fresh.length} new alerts` };
 }

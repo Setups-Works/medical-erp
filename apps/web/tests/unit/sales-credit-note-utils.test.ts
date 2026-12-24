@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { creditNoteActionLabel, isCreditNoteDateRangeError, salesCreditNoteErrorMessage, settleText } from "@/features/returns/salesCreditNoteUtils";
 import { returnStatus } from "@/features/returns/utils";
 

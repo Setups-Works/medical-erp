@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Callout, Card, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Badge, Button, Callout, Card, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEndOtherSessions, useEndSession, useSignInSessions } from "../sessionQueries";
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DiscontinueRequest, NewUnitConversionRequest, NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@meno/api-client";
-import type { ItemMergeForm } from "@meno/validation";
+import type { DiscontinueRequest, NewUnitConversionRequest, NewUnitRequest, UnitUpdateRequest, ScheduleRuleRequest, BrandUpdateRequest, ManufacturerRequest, CategoryUpdateRequest, NewBrandRequest, NewCompositionRequest, NewSaltRequest, SaltUpdateRequest, ItemUpdateRequest, NewCategoryRequest, Paths, StorageConditionRequest } from "@marunthagam/api-client";
+import type { ItemMergeForm } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { isVersionConflict } from "./discontinued";
 import { keys } from "@/lib/query/keys";

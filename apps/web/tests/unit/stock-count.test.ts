@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { countCancelForm, countedQtyField, newCountFormFor } from "@meno/validation";
+import { countCancelForm, countedQtyField, newCountFormFor } from "@marunthagam/validation";
 
 describe("stock count forms (INV-09)", () => {
   it("a counted quantity is empty or 0 or more with up to 3 decimals", () => {

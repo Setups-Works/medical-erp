@@ -1,5 +1,5 @@
 ---
-description: Work through EVERY open MENO page and board card in phase order until the Hub has nothing left to build, shipping each one (ship-page) and merging as checks go green
+description: Work through EVERY open Marunthagam page and board card in phase order until the Hub has nothing left to build, shipping each one (ship-page) and merging as checks go green
 ---
 
 Same playbook as `.claude/skills/ship-all/SKILL.md` (every AI agent follows the same steps):

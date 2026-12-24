@@ -1,7 +1,7 @@
 "use client";
 
-import type { PosItem } from "@meno/api-client";
-import { Badge, Dialog, DialogContent, formatDate, formatMoney } from "@meno/ui";
+import type { PosItem } from "@marunthagam/api-client";
+import { Badge, Dialog, DialogContent, formatDate, formatMoney } from "@marunthagam/ui";
 import { DrugReference } from "@/features/catalog/components/DrugReference";
 import { totalStock } from "../cart";
 import { scheduleTint } from "../schedule";

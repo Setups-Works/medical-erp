@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { isApiError } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney } from "@marunthagam/ui";
 import { PartyMergedNotice } from "@/features/party/components/PartyMergedNotice";
 import { creditDaysText, customerHref, customerLedgerHref } from "@/features/party/utils";
 import { usePermissions } from "@/hooks/usePermissions";

@@ -1,13 +1,13 @@
 /**
- * MSW handlers for the MENO staff realm (ADR-0020) and /platform/reference-data (PLT-22). Local dev and e2e only.
- * Same paths, codes and rules as meno-api's platform module; the CSV check is simplified (header + row count).
+ * MSW handlers for the Marunthagam staff realm (ADR-0020) and /platform/reference-data (PLT-22). Local dev and e2e only.
+ * Same paths, codes and rules as marunthagam-api's platform module; the CSV check is simplified (header + row count).
  * Fake staff account: admin@meno.test / platform-pass-12.
  */
 import { http, HttpResponse } from "msw";
 
 const API = "*/api/v1";
 const KEY = "meno.mock-platform.v1";
-export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "MENO Admin", password: "platform-pass-12", permissions: ["platform.support.manage", "platform.customer.manage", "platform.billing.manage", "platform.customer.view", "platform.license.manage", "platform.license.view", "platform.onboarding.manage", "platform.plan.manage", "platform.privileged.approve", "platform.privileged.manage", "platform.privileged.request", "platform.privileged.view", "platform.reference.manage", "platform.reliability.manage", "platform.reliability.view", "platform.reference.view", "platform.release.manage", "platform.release.view", "platform.security.manage", "platform.security.view", "platform.support.start"] };
+export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "Marunthagam Admin", password: "platform-pass-12", permissions: ["platform.support.manage", "platform.customer.manage", "platform.billing.manage", "platform.customer.view", "platform.license.manage", "platform.license.view", "platform.onboarding.manage", "platform.plan.manage", "platform.privileged.approve", "platform.privileged.manage", "platform.privileged.request", "platform.privileged.view", "platform.reference.manage", "platform.reliability.manage", "platform.reliability.view", "platform.reference.view", "platform.release.manage", "platform.release.view", "platform.security.manage", "platform.security.view", "platform.support.start"] };
 
 type Dataset = {
   code: string; name: string; description: string; sourceName: string; sourceUrl?: string; licence: string; attribution?: string;

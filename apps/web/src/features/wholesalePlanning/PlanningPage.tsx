@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader } from "@meno/ui";
+import { Callout, PageHeader } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 
 export function PlanningPage({ title, description, view, manage, children }: { title: string; description: string; view: string; manage: string; children: (canManage: boolean) => React.ReactNode }) {

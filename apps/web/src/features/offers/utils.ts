@@ -1,6 +1,6 @@
-import type { Offer, OfferRequest } from "@meno/api-client";
-import { formatDate, type Tint } from "@meno/ui";
-import type { OfferValues } from "@meno/validation";
+import type { Offer, OfferRequest } from "@marunthagam/api-client";
+import { formatDate, type Tint } from "@marunthagam/ui";
+import type { OfferValues } from "@marunthagam/validation";
 
 export const OFFER_VIEW = "pricing.offer.view";
 export const OFFER_MANAGE = "pricing.offer.manage";

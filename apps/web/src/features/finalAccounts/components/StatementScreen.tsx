@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { FinalAccounts, FinalAccountsSide } from "@meno/api-client";
-import { Callout, DatePicker, Field, ReportPage, Skeleton } from "@meno/ui";
-import { finalAccountsPeriod } from "@meno/validation";
+import type { FinalAccounts, FinalAccountsSide } from "@marunthagam/api-client";
+import { Callout, DatePicker, Field, ReportPage, Skeleton } from "@marunthagam/ui";
+import { finalAccountsPeriod } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useFinalAccounts } from "../queries";

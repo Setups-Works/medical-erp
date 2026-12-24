@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CustomerTicket, CustomerTicketDetail, CustomerTicketOptions } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select, Skeleton, Textarea, formatDate } from "@meno/ui";
-import { customerTicketChangeForm, customerTicketNoteForm } from "@meno/validation";
+import type { CustomerTicket, CustomerTicketDetail, CustomerTicketOptions } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
+import { customerTicketChangeForm, customerTicketNoteForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useAddTicketNote, useChangeTicket, useTicket } from "../ticketQueries";
 

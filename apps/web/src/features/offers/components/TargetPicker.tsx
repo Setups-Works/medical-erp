@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, Icon, Input, Select } from "@meno/ui";
-import type { OfferTargetValues } from "@meno/validation";
+import { Button, Field, Icon, Input, Select } from "@marunthagam/ui";
+import type { OfferTargetValues } from "@marunthagam/validation";
 import { useItems, useManufacturers } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

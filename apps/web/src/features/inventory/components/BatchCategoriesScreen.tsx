@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type BatchCategory } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Pagination, ReportPage, SearchInput, Tabs, TabsList, TabsTrigger, type DataColumn } from "@meno/ui";
+import { isApiError, type BatchCategory } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Pagination, ReportPage, SearchInput, Tabs, TabsList, TabsTrigger, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

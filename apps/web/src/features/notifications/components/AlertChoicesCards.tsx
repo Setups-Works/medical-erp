@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, Checkbox, Skeleton } from "@meno/ui";
+import { Button, Callout, Checkbox, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useMyAlerts, useRoleAlerts, useSetMyAlert, useSetRoleAlert } from "../queries";
 

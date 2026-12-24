@@ -14,7 +14,7 @@ export function GstCalculations() {
       <Section title="GST in two minutes">
         <List3 />
         <Callout tone="verify">
-          Rates in these lessons (5%, 12%, 18%) are <B>illustrative</B>. MENO never hard-codes a rate: it reads <C>hsn_tax</C> valid on the document date. Items marked ⚠ VERIFY in CALCULATIONS.md must be confirmed by a
+          Rates in these lessons (5%, 12%, 18%) are <B>illustrative</B>. Marunthagam never hard-codes a rate: it reads <C>hsn_tax</C> valid on the document date. Items marked ⚠ VERIFY in CALCULATIONS.md must be confirmed by a
           pharmacist / CA before they are built.
         </Callout>
       </Section>
@@ -136,7 +136,7 @@ line_total  = taxable + gst`}</pre>
         focus={0}
         intro={
           <>
-            The free goods are <B>half a pack per 10 packs</B>. For Amoxa (strip of 10 capsules), 10 strips → ½ strip = <B>5 loose capsules</B> free. For Paracip, 20 strips → 2 halves = <B>1 whole strip</B> free. MENO
+            The free goods are <B>half a pack per 10 packs</B>. For Amoxa (strip of 10 capsules), 10 strips → ½ strip = <B>5 loose capsules</B> free. For Paracip, 20 strips → 2 halves = <B>1 whole strip</B> free. Marunthagam
             stores loose free goods in the item&apos;s base unit using the unit conversion (strip → capsule) from the medicine master.
           </>
         }
@@ -148,7 +148,7 @@ line_total  = taxable + gst`}</pre>
         <GstPlayground />
       </Section>
 
-      <Section title="Where this maths lives in MENO">
+      <Section title="Where this maths lives in Marunthagam">
         <Table
           head={["Where", "Implementation"]}
           mono={[1]}

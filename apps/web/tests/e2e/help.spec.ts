@@ -14,7 +14,7 @@ test("searches help and opens a ticket", async ({ page }) => {
   await form.getByLabel("Priority").click();
   await page.getByRole("option", { name: "High" }).click();
   await form.getByLabel("What happened").fill("Nothing comes out.");
-  await form.getByRole("button", { name: "Send to MENO" }).click();
+  await form.getByRole("button", { name: "Send to Marunthagam" }).click();
   await expect(page.getByTestId("ticket-row")).toContainText("Printer does not print");
   await page.setViewportSize({ width: 375, height: 812 });
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);

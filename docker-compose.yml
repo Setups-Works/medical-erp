@@ -1,6 +1,6 @@
 # Local stack (Hub #132). Copy .env.example to .env first, then:
 #   docker compose up -d                 postgres, redis, mailpit
-#   docker compose --profile api up -d   + meno-api built from infrastructure/docker/api.Dockerfile
+#   docker compose --profile api up -d   + marunthagam-api built from infrastructure/docker/api.Dockerfile
 # JWT keys for the api profile: scripts/dev/gen-jwt-keys.sh (writes .secrets/, gitignored).
 # Object storage (MinIO in the docs) is left out: the minio/minio image is no longer published on Docker Hub
 # and nothing uses files yet. Pick a replacement when the files module lands.
@@ -52,9 +52,9 @@ services:
   api:
     profiles: [api]
     build:
-      context: backend/meno-api
+      context: backend/marunthagam-api
       dockerfile: ../../infrastructure/docker/api.Dockerfile
-    image: meno-api:local
+    image: marunthagam-api:local
     env_file: .env
     environment:
       MENO_DB_URL: jdbc:postgresql://postgres:5432/meno

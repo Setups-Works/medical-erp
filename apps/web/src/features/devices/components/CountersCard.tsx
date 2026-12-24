@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Counter, DeviceOptions } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton } from "@meno/ui";
+import type { Counter, DeviceOptions } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCounters, usePrinterProfiles } from "../queries";
 import { CounterForm } from "./CounterForm";

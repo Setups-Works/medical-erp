@@ -8,14 +8,14 @@ import { Timeline } from "@/components/Timeline";
 
 export const metadata: Metadata = {
   title: "Pilot program",
-  description: "Join the MENO pilot: guided setup, data import, on-site training and early-access pricing for our first pharmacies.",
+  description: "Join the Marunthagam pilot: guided setup, data import, on-site training and early-access pricing for our first pharmacies.",
 };
 
 const steps = [
   { t: "A short call", d: "We learn how your counters, purchases and accounts work today, and what hurts most." },
   { t: "Your data comes across", d: "Items, opening stock, customers, suppliers and outstanding are imported from Excel, CSV or your current software's export." },
   { t: "Counters set up and trained", d: "We install the desktop app, connect printers and scanners, and train your billing staff on the shortcuts." },
-  { t: "Go live, side by side", d: "Run MENO with your old system until you're confident. We watch the numbers with you." },
+  { t: "Go live, side by side", d: "Run Marunthagam with your old system until you're confident. We watch the numbers with you." },
   { t: "Weekly check-ins", d: "Tell us what's slow or missing. Pilot feedback decides what we build next." },
 ];
 
@@ -30,7 +30,7 @@ export default function PilotPage() {
     <>
       <PageHero
         eyebrow="Pilot program · 2026"
-        title={[{ text: "Help shape MENO, " }, { text: "and get set up first", sun: true }]}
+        title={[{ text: "Help shape Marunthagam, " }, { text: "and get set up first", sun: true }]}
         lead="We're onboarding a small group of pharmacies and distributors before launch. Hands-on setup for you; honest feedback for us."
         primary={{ label: "Apply now", href: "#apply" }}
         secondary={{ label: "How a pilot runs", href: "#how" }}
@@ -41,7 +41,7 @@ export default function PilotPage() {
       <section className="sec center" id="how">
         <div className="wrap">
           <Eyebrow>How a pilot usually runs</Eyebrow>
-          <h2 className="h2">From first call to your counters running on MENO</h2>
+          <h2 className="h2">From first call to your counters running on Marunthagam</h2>
           <Timeline steps={steps} />
         </div>
       </section>

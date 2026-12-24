@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { manufacturerForm } from "@meno/validation";
+import { manufacturerForm } from "@marunthagam/validation";
 import { companyRoleText, companyUsageText, emptyManufacturerForm, formToManufacturerRequest, manufacturerToForm } from "@/features/catalog/utils";
 
 const parse = (patch: Partial<typeof emptyManufacturerForm>) => manufacturerForm.safeParse({ ...emptyManufacturerForm, name: "Alpha", ...patch });

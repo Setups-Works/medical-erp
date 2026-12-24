@@ -12,7 +12,7 @@ import { SavingsCalculator } from "@/components/SavingsCalculator";
 
 export const metadata: Metadata = {
   title: "Live demos",
-  description: "Try MENO in your browser: bill a prescription, switch the internet off, explore the owner dashboard, scan expiry and estimate time saved. Sample data only.",
+  description: "Try Marunthagam in your browser: bill a prescription, switch the internet off, explore the owner dashboard, scan expiry and estimate time saved. Sample data only.",
 };
 
 function Block({ id, eyebrow, title, lead, children, tint }: { id: string; eyebrow: string; title: string; lead?: string; children: React.ReactNode; tint?: boolean }) {
@@ -33,7 +33,7 @@ export default function DemoPage() {
     <>
       <PageHero
         eyebrow="Live demos · no sign-up"
-        title={[{ text: "Try MENO " }, { text: "before you talk to anyone", sun: true }]}
+        title={[{ text: "Try Marunthagam " }, { text: "before you talk to anyone", sun: true }]}
         lead="Everything below runs in your browser on sample data with invented names. Nothing is saved or sent."
         primary={{ label: "Book a guided demo", href: "/contact/" }}
       >
@@ -43,7 +43,7 @@ export default function DemoPage() {
           ))}
         </div>
       </PageHero>
-      <Block id="pos" eyebrow="Retail POS" title="Bill a prescription" lead="Add a Schedule H1 medicine and MENO asks for the prescription before it lets the bill through."><PosDemo /></Block>
+      <Block id="pos" eyebrow="Retail POS" title="Bill a prescription" lead="Add a Schedule H1 medicine and Marunthagam asks for the prescription before it lets the bill through."><PosDemo /></Block>
       <Block id="offline" eyebrow="Offline billing" title="Pull the plug, keep billing" tint><OfflineDemo /></Block>
       <Block id="dashboard" eyebrow="Owner dashboard" title="Every branch, one screen" lead="Switch branch and range, and hover the bars."><OwnerDashboard /></Block>
       <Block id="expiry" eyebrow="Expiry control" title="See losses before they happen" tint><ExpiryHeatmap /></Block>

@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ReportCentre, ReportCentreReport } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Icon, PageHeader, Skeleton, formatDate } from "@meno/ui";
+import type { ReportCentre, ReportCentreReport } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Icon, PageHeader, Skeleton, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useReportCentre, useSetFavourite } from "../queries";
 import { groupReports, reportHref } from "../utils";

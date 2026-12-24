@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, DataTable, Pagination, Segmented, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, DataTable, Pagination, Segmented, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { TRADE_PAGE_SIZE, useDistributorOrders } from "../queries";
 import { tradeStatus } from "../utils";

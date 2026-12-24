@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ColdChainItem } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Input, Skeleton } from "@meno/ui";
+import type { ColdChainItem } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Input, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useColdChainItems } from "../queries";
 import { temperatureText } from "../utils";

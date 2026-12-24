@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout } from "@meno/ui";
+import { Button, Callout } from "@marunthagam/ui";
 
 /** A secret, shown the one time it exists. */
 export function SecretNotice({ title, rows, note, onDone }: { title: string; rows: { label: string; value: string; testId?: string }[]; note?: string; onDone: () => void }) {

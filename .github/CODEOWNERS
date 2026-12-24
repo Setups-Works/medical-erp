@@ -19,32 +19,32 @@
 # Generated from docs/team/OWNERSHIP_MATRIX.md: change that file first.
 
 # Backend modules
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/catalog/         @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/party/           @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/pricing/         @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/purchase/        @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/inventory/       @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/sales/           @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/returns/         @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/compliance/      @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/taxation/        @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/auth/            @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/tenancy/         @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/identity/        @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/subscription/    @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/audit/           @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/files/           @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/sync/            @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/notification/    @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/payment/         @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/accounting/      @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/delivery/        @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/channels/        @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/reporting/       @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/assistant/       @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/java/com/setupsworks/meno/modules/fieldsales/      @nitheeshdr @kamesh77-git @Meyyarivu
-/backend/meno-api/src/main/resources/db/migration/                            @kamesh77-git @nitheeshdr @Meyyarivu
-/backend/meno-api/src/test/java/com/setupsworks/meno/scenarios/               @ashok-gh @kamesh77-git
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/catalog/         @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/party/           @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/pricing/         @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/purchase/        @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/inventory/       @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/sales/           @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/returns/         @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/compliance/      @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/taxation/        @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/auth/            @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/tenancy/         @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/identity/        @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/subscription/    @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/audit/           @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/files/           @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/sync/            @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/notification/    @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/payment/         @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/accounting/      @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/delivery/        @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/channels/        @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/reporting/       @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/assistant/       @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/fieldsales/      @nitheeshdr @kamesh77-git @Meyyarivu
+/backend/marunthagam-api/src/main/resources/db/migration/                            @kamesh77-git @nitheeshdr @Meyyarivu
+/backend/marunthagam-api/src/test/java/com/setupsworks/marunthagam/scenarios/               @ashok-gh @kamesh77-git
 
 # Frontend (Meyyarivu: shell + transactional screens)
 /apps/web/                              @Meyyarivu @nitheeshdr

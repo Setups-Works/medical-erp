@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { TradeScheme } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, isoDateInZone, type DataColumn } from "@meno/ui";
+import type { TradeScheme } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, isoDateInZone, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { isSearchTooShort } from "@/features/inventory/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

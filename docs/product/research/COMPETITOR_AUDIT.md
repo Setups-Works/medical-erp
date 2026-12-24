@@ -1,6 +1,6 @@
 # Competitor feature audit: Marg ERP, VarthagamSoft and others (24-11-2026)
 
-> Owner: Nitheesh · Research: Prakalya to confirm with pharmacy visits · Result: [FEATURES.md](../FEATURES.md) §27 (21 new features), §29 (19 more after the five-product pass) and §30 (6 from an ERP codebase review), new pages in [PAGES.md](../PAGES.md), tasks in MENO Hub.
+> Owner: Nitheesh · Research: Prakalya to confirm with pharmacy visits · Result: [FEATURES.md](../FEATURES.md) §27 (21 new features), §29 (19 more after the five-product pass) and §30 (6 from an ERP codebase review), new pages in [PAGES.md](../PAGES.md), tasks in Marunthagam Hub.
 
 ## 1. What was compared
 
@@ -15,7 +15,7 @@ Vendor claims are not verified. Before a feature is built, Prakalya checks it wi
 
 ## 2. Coverage summary
 
-| Area | Their features | MENO before this audit | Gap closed by |
+| Area | Their features | Marunthagam before this audit | Gap closed by |
 |---|---|---|---|
 | Counter billing (barcode, FEFO, split payment, shift close, WhatsApp bill, offline) | All | Planned (POS-01…POS-28, DSK-02) | — |
 | Batch / expiry (30/60/90 reports, expiry returns, replacement, credit notes) | All | Planned (INV-03…05, RET-04/05/07) | — |
@@ -46,13 +46,13 @@ Vendor claims are not verified. Before a feature is built, Prakalya checks it wi
 | **Owner daily digest** (bills, stock, sales auto-mailed) | Varthagam Starter | Scheduled reports only (RPT-11) | NTF-07 |
 | **Retailer app usable by non-customers of the software** | Varthagam Smart Retailer | Planned as MKT-03 / WHS-10 | — |
 
-## 3. Things MENO already does that these products don't advertise
+## 3. Things Marunthagam already does that these products don't advertise
 
 Offline desktop with safe sync and conflict handling (not just "works offline"), GST maths shared by server and offline client with test vectors, ledger-based stock (no direct edits), tenant isolation, effective-dated configuration (no hard-coded rates), maker-checker on bank-detail changes, NPPA ceiling check, patient safety warnings, statutory registers generated from sales.
 
 ## 4. Finding: GST rate rationalisation (Sept 2025)
 
-A comparison source states that the 12 % slab was removed from 22-09-2025 and medicines now fall under Nil, 5 % or 18 % ⚠ (not yet checked against a CBIC notification). MENO never hard-codes rates (`hsn_tax`, effective-dated), so no design change is needed. Actions:
+A comparison source states that the 12 % slab was removed from 22-09-2025 and medicines now fall under Nil, 5 % or 18 % ⚠ (not yet checked against a CBIC notification). Marunthagam never hard-codes rates (`hsn_tax`, effective-dated), so no design change is needed. Actions:
 - Illustrative examples using 12 % in CALCULATIONS.md and the Hub lessons stay valid as maths examples but are marked "illustrative rate".
 - GST-15 adds the operational roll-out (bulk effective-dated change, drafts re-priced, MRP relabel prompts).
 - Compliance row added: confirm the current rate list per HSN with the CA before seeding `hsn_tax`.
@@ -67,9 +67,9 @@ A comparison source states that the 12 % slab was removed from 22-09-2025 and me
 
 ## 6. Five-product audit (second pass, 24-11-2026)
 
-Each product's own pages were read (Marg: help-centre menus of Marg Books and a listing, because margcompusoft.com fails with a certificate error). ✓ = advertised · — = not found on the pages read (may still exist). MENO column = feature IDs.
+Each product's own pages were read (Marg: help-centre menus of Marg Books and a listing, because margcompusoft.com fails with a certificate error). ✓ = advertised · — = not found on the pages read (may still exist). Marunthagam column = feature IDs.
 
-| Area | Marg | Vyapar | eVitalRx | GoFrugal | Varthagam | MENO |
+| Area | Marg | Vyapar | eVitalRx | GoFrugal | Varthagam | Marunthagam |
 |---|---|---|---|---|---|---|
 | Onboarding: trial, guided set-up, migration | ✓ demo, training | ✓ 15–30 min set-up, Excel import | ✓ 7-day trial, paid migration, remote set-up | ✓ consultant, approve data, HyperCare | ✓ 10-day trial, migration | AUT-04…15, PLT-26 |
 | Clone company set-up | ✓ Clone Setup | — | — | — | — | **PLT-31** |

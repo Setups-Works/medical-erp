@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { SecurityCertificationView } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, Field, Input, Select, formatDate, isoDateInZone } from "@meno/ui";
-import { certificationEdit, type CertificationEdit, type CertificationEditForm } from "@meno/validation";
+import type { SecurityCertificationView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, Field, Input, Select, formatDate, isoDateInZone } from "@marunthagam/ui";
+import { certificationEdit, type CertificationEdit, type CertificationEditForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useUpdateCertification } from "../securityQueries";
 import { CERT_STATUS, toOptions } from "./SecurityPart";

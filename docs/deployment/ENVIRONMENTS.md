@@ -2,7 +2,7 @@
 
 ## Local services (docker-compose, P1)
 
-Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`, then `docker compose up -d` (postgres, redis, mailpit) or `scripts/dev/gen-jwt-keys.sh && docker compose --profile api up -d --build` (+ meno-api on :8080). The postgres container creates `meno_owner` (Flyway) and `meno_app` (runtime) on first start. MinIO is not included yet: the `minio/minio` image is no longer published on Docker Hub, and nothing stores files yet.
+Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`, then `docker compose up -d` (postgres, redis, mailpit) or `scripts/dev/gen-jwt-keys.sh && docker compose --profile api up -d --build` (+ marunthagam-api on :8080). The postgres container creates `meno_owner` (Flyway) and `meno_app` (runtime) on first start. MinIO is not included yet: the `minio/minio` image is no longer published on Docker Hub, and nothing stores files yet.
 
 | Service | Image (pin exact version in P1) | Port | Purpose |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | redis | redis:7 | 6379 | cache, rate limit, locks |
 | minio | minio/minio | 9000/9001 | S3-compatible files |
 | mailpit | axllent/mailpit | 8025 | catch-all email |
-| meno-api | built locally | 8080 | backend (profile `api`) |
+| marunthagam-api | built locally | 8080 | backend (profile `api`) |
 | web | built locally / `pnpm dev` | 3000 | frontend |
 
 ## Configuration rules

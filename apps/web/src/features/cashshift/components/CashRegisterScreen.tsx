@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { CashShiftTransaction } from "@meno/api-client";
-import { Badge, Callout, DataList, Field, Pagination, ReportPage, Select, Skeleton, formatMoney, type DataColumn } from "@meno/ui";
+import type { CashShiftTransaction } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, Field, Pagination, ReportPage, Select, Skeleton, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SHIFT_PAGE_SIZE, useCurrentShift, useShift, useShiftOptions, useShiftTransactions, useShifts } from "../queries";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Device } from "@meno/api-client";
-import { Button, Callout, Card, Select } from "@meno/ui";
+import type { Device } from "@marunthagam/api-client";
+import { Button, Callout, Card, Select } from "@marunthagam/ui";
 import { deviceBridge } from "@/lib/desktopDevice";
 import { useLinkThisDevice, useThisDevice } from "../sessionQueries";
 

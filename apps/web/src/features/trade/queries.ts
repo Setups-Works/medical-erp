@@ -1,8 +1,8 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { TradeOrderRequest } from "@meno/api-client";
-import type { InviteRetailerValues, JoinDistributorValues } from "@meno/validation";
+import type { TradeOrderRequest } from "@marunthagam/api-client";
+import type { InviteRetailerValues, JoinDistributorValues } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

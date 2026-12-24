@@ -1,5 +1,5 @@
 /**
- * Company profile (/admin/company): mirrors CompanyProfileController.CompanyProfileRequest in meno-api and the tenant /
+ * Company profile (/admin/company): mirrors CompanyProfileController.CompanyProfileRequest in marunthagam-api and the tenant /
  * company constraints (ck_tenant_name, ck_company_pin, ck_company_phone, ck_company_email). The choices for the lists
  * (business type, branch count, …) come from the API (GET /company-profile/options), never from here. The registration
  * (type, GSTIN, PAN, state) is shown but is not part of this form: it can't change here.

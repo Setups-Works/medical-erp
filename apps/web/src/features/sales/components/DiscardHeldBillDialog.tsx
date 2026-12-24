@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Dialog, DialogContent } from "@meno/ui";
+import { Button, Callout, Dialog, DialogContent } from "@marunthagam/ui";
 import { useDiscardHeldBill } from "../heldQueries";
 import { billName, heldErrorMessage, isHeldStale } from "../heldUtils";
 

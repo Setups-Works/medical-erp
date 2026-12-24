@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { replacementCancelFor, replacementQty } from "@meno/validation";
+import { replacementCancelFor, replacementQty } from "@marunthagam/validation";
 import { replacementStatus } from "@/features/replacements/utils";
 
 describe("replacement quantity", () => {

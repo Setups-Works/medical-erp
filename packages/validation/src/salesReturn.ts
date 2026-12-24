@@ -36,7 +36,7 @@ export type SalesReturnFilterValues = z.input<typeof salesReturnFilter>;
 
 // ---------------------------------------------------------------- new sales return, a draft against a posted invoice (RET-01, /sales/returns/new)
 
-/** Mirrors SalesReturnRules.QTY_PATTERN / QTY_MESSAGE in meno-api: above 0, below 100000, up to 4 decimals. */
+/** Mirrors SalesReturnRules.QTY_PATTERN / QTY_MESSAGE in marunthagam-api: above 0, below 100000, up to 4 decimals. */
 export const SALES_RETURN_QTY_PATTERN = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,4})?$/;
 export const SALES_RETURN_QTY_MESSAGE = "Enter a quantity above 0 and below 100000, with up to 4 decimals.";
 export const SALES_RETURN_REASON_MESSAGE = "Choose a reason from the list.";

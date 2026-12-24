@@ -1,5 +1,5 @@
 /**
- * User management (/admin/users, PLT-06). Mirrors UserAccessRequest in meno-api UserAdminController: at least one
+ * User management (/admin/users, PLT-06). Mirrors UserAccessRequest in marunthagam-api UserAdminController: at least one
  * role, and 1–50 branches unless one of the chosen roles covers every branch. Which roles do that comes from the API
  * (GET /admin/users/options → roles[].allBranches), never from code.
  */

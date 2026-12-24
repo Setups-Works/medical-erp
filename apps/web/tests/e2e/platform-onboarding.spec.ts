@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * /platform/onboarding (PLT-28) on the MSW mocks: MENO staff see where businesses are, filter to the stuck ones, assign a
+ * /platform/onboarding (PLT-28) on the MSW mocks: Marunthagam staff see where businesses are, filter to the stuck ones, assign a
  * helper and send one reminder. Runs on the counter-pc and phone projects. Fake data only.
  */
 async function signIn(page: Page) {
@@ -57,7 +57,7 @@ test.describe("onboarding pipeline", () => {
     await page.getByRole("button", { name: "Help Lakeside Medicals" }).click();
     const panel = page.getByTestId("onboarding-business");
     await panel.getByTestId("helper-select").click();
-    await page.getByRole("option", { name: "MENO Admin" }).click();
+    await page.getByRole("option", { name: "Marunthagam Admin" }).click();
     await panel.getByTestId("helper-save").click();
     await expect(panel.getByText("Helper saved.")).toBeVisible();
 
@@ -67,11 +67,11 @@ test.describe("onboarding pipeline", () => {
     await page.getByRole("option", { name: "Offer a set-up call" }).click();
     await expect(panel.getByTestId("nudge-preview")).toContainText("Can we help you set up Lakeside Medicals?");
     await panel.getByTestId("nudge-send").click();
-    await expect(panel.getByTestId("nudge-history")).toContainText("Email to o***@shop.test · MENO Admin");
+    await expect(panel.getByTestId("nudge-history")).toContainText("Email to o***@shop.test · Marunthagam Admin");
     await expect(panel.getByTestId("nudge-wait")).toBeVisible();
     await expect(panel.getByTestId("nudge-send")).toHaveCount(0);
 
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("pipeline-row").first()).toContainText("MENO Admin");
+    await expect(page.getByTestId("pipeline-row").first()).toContainText("Marunthagam Admin");
   });
 });

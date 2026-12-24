@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { FeedbackSettings } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, Field, Input } from "@meno/ui";
-import { feedbackSettingsForm } from "@meno/validation";
+import type { FeedbackSettings } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, Field, Input } from "@marunthagam/ui";
+import { feedbackSettingsForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useFeedbackSettings, useSaveFeedbackSettings } from "../feedbackQueries";
 import { TemplatePicker } from "./TemplatePicker";

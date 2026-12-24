@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { OnlineOrderDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Input, Skeleton } from "@meno/ui";
+import type { OnlineOrderDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Input, Skeleton } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { saveFile } from "@/features/gst/components/GstPeriod";
 import { problemMessage } from "@/lib/problem";

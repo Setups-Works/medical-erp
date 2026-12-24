@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { ItemSummary, LabelOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Icon, Input, Select, Skeleton, formatDate, formatMoney } from "@meno/ui";
-import { barcodeLabelForm, parseLabelCount } from "@meno/validation";
+import type { ItemSummary, LabelOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Icon, Input, Select, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
+import { barcodeLabelForm, parseLabelCount } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useGenerateBarcode } from "../addQueries";

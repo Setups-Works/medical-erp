@@ -1,5 +1,5 @@
-import type { HomeKpi } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
+import type { HomeKpi } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
 
 export const PERIODS = [
   { value: "TODAY", label: "Today", versus: "vs yesterday" },

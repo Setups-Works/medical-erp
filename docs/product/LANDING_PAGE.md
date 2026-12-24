@@ -4,7 +4,7 @@
 
 ## 1. Goal
 
-One public page that explains MENO to a pharmacy owner or distributor in under a minute and gets them to **book a demo / join the pilot**. It is not the app: no login logic, no tenant data, no prices until P7 pricing is decided.
+One public page that explains Marunthagam to a pharmacy owner or distributor in under a minute and gets them to **book a demo / join the pilot**. It is not the app: no login logic, no tenant data, no prices until P7 pricing is decided.
 
 | Visitor | What they must understand | Then |
 |---|---|---|
@@ -24,7 +24,7 @@ Rejected alternative: landing at `/` inside `apps/web`. Simpler, but mixes publi
 
 ## 3. Page sections (top to bottom)
 
-1. **Top bar** — MENO wordmark (Instrument Serif, the one allowed place), links: Features · Retail · Wholesale · Offline · Contact, `Sign in` (outline) and `Book a demo` (primary — the one primary on the page).
+1. **Top bar** — Marunthagam wordmark (Instrument Serif, the one allowed place), links: Features · Retail · Wholesale · Offline · Contact, `Sign in` (outline) and `Book a demo` (primary — the one primary on the page).
 2. **Hero** — headline "Pharmacy management, simplified." Sub: one platform for medical shops, distributors and chains in India; billing that keeps working when the internet doesn't. CTAs: Book a demo / See how billing works. Visual: a real-looking (fake data) POS screen in paper-and-ink style, keyboard hints visible.
 3. **Problems we fix** — four short lines from `VISION.md`: single-PC software, weak expiry control, manual H1 register, painful GST returns.
 4. **Two editions** — Retail vs Wholesale cards, shared features underneath (masters, purchase, batch-wise inventory, GST, accounting, reports).
@@ -41,14 +41,14 @@ Rejected alternative: landing at `/` inside `apps/web`. Simpler, but mixes publi
 - No made-up customer counts, testimonials, logos or ratings. Add real ones only with written permission from the pharmacy.
 - No prices until P7 pricing is approved.
 - GST: "prepare, validate, export" — never "auto-file" (AGENTS.md rule 15).
-- Compliance: "helps you keep the H1 register" — MENO does not replace the pharmacist's legal responsibility.
+- Compliance: "helps you keep the H1 register" — Marunthagam does not replace the pharmacist's legal responsibility.
 - Mobile app is Phase 6: say "coming later", or leave it out.
 - Screenshots use invented medicine/party names only — no real customer or patient data.
 
 ## 5. Call to action
 
 Phase 1 (no backend work): `Book a demo` opens a `mailto:` / WhatsApp link to the Setups Works contact.
-Phase 2 (optional): a lead form that posts to `meno-api` `POST /api/v1/public/demo-requests` (rate-limited, captcha, no tenant). That is a backend task of its own with OpenAPI + tests; do not add a Next.js API route (AGENTS.md rule 1).
+Phase 2 (optional): a lead form that posts to `marunthagam-api` `POST /api/v1/public/demo-requests` (rate-limited, captcha, no tenant). That is a backend task of its own with OpenAPI + tests; do not add a Next.js API route (AGENTS.md rule 1).
 
 ## 6. Design
 
@@ -72,7 +72,7 @@ Same "paper and ink" language as the app (`docs/design/DESIGN_LANGUAGE.md`): Gei
 | 4 | Build sections 1–11 from the approved prototype | Frontend |
 | 5 | Product screenshots from the real app with demo data | Frontend |
 | 6 | Nginx + DNS + TLS for the site domain | Jeeva (DevOps) |
-| 7 | (Optional) demo-request endpoint in `meno-api` | Backend |
+| 7 | (Optional) demo-request endpoint in `marunthagam-api` | Backend |
 | 8 | Privacy policy + terms pages | Nitheesh / legal |
 
 ## 9. Open questions

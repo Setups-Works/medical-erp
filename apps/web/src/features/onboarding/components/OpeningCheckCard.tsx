@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, formatMoney } from "@meno/ui";
+import { Callout, formatMoney } from "@marunthagam/ui";
 import { useOpeningCheck } from "@/features/imports/queries";
 
 /** Opening Dr = Cr check (AUT-10): shown once something is recorded; hidden for a person without the permission. */

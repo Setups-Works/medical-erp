@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { unitForm } from "@meno/validation";
+import { unitForm } from "@marunthagam/validation";
 import { MIN_SEARCH, emptyUnitForm, formToNewUnitRequest, formToUnitUpdateRequest, searchTerm, unitDecimalText, unitToForm } from "@/features/catalog/utils";
 
 const parse = (patch: Partial<typeof emptyUnitForm>) => unitForm.safeParse({ ...emptyUnitForm, code: "STRIP", name: "Strip", ...patch });

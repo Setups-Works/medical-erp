@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { LegalPage } from "@/components/LegalPage";
 import { contactEmail } from "@/content/site";
 
-export const metadata: Metadata = { title: "Privacy policy", description: "How Setups Works handles personal data on the MENO website and platform." };
+export const metadata: Metadata = { title: "Privacy policy", description: "How Setups Works handles personal data on the Marunthagam website and platform." };
 
 export default function PrivacyPage() {
   return (
@@ -14,7 +14,7 @@ export default function PrivacyPage() {
         {
           h: "Who we are",
           p: [
-            "MENO is a pharmacy management platform built and operated by Setups Works, India. This policy explains what personal data we handle on this website and in the MENO platform, and why.",
+            "Marunthagam is a pharmacy management platform built and operated by Setups Works, India. This policy explains what personal data we handle on this website and in the Marunthagam platform, and why.",
           ],
         },
         {
@@ -29,9 +29,9 @@ export default function PrivacyPage() {
           p: ["We use this only to reply to you and arrange a demo or pilot. Please don't send patient or prescription details."],
         },
         {
-          h: "Data inside the MENO platform",
+          h: "Data inside the Marunthagam platform",
           p: [
-            "Pharmacies using MENO are responsible for the business, customer and prescription records they keep in it. We process that data on their behalf to run the service: each business's data is isolated from every other's, encrypted in transit and at rest, backed up daily and access to it is logged.",
+            "Pharmacies using Marunthagam are responsible for the business, customer and prescription records they keep in it. We process that data on their behalf to run the service: each business's data is isolated from every other's, encrypted in transit and at rest, backed up daily and access to it is logged.",
           ],
         },
         {

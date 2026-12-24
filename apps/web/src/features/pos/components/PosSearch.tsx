@@ -1,8 +1,8 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import type { PosBundle, PosItem, PosItems } from "@meno/api-client";
-import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@meno/ui";
+import type { PosBundle, PosItem, PosItems } from "@marunthagam/api-client";
+import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePosItems } from "../queries";

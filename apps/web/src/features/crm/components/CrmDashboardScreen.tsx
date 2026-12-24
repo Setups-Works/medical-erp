@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Callout, Card, Field, PageHeader, Select, Skeleton } from "@meno/ui";
+import { Callout, Card, Field, PageHeader, Select, Skeleton } from "@marunthagam/ui";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";

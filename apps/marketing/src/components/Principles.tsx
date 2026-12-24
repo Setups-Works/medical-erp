@@ -2,7 +2,7 @@ import Link from "next/link";
 import { principles } from "@/content/site";
 import { Eyebrow } from "./Eyebrow";
 
-/** Case-study layout from the reference, filled with the rules MENO is built on (no invented results). */
+/** Case-study layout from the reference, filled with the rules Marunthagam is built on (no invented results). */
 export function Principles({ withHeader = true }: { withHeader?: boolean }) {
   return (
     <section className="sec">

@@ -27,7 +27,7 @@ export default function LoginPage() {
   return (
     <main className="grid min-h-dvh place-items-center bg-side px-4">
       <form onSubmit={submit} className="card w-full max-w-[380px] p-7">
-        <p className="font-brand text-[30px] leading-none tracking-[-0.02em]">MENO</p>
+        <p className="font-brand text-[30px] leading-none tracking-[-0.02em]">Marunthagam</p>
         <h1 className="mt-4 font-display text-[22px] font-semibold tracking-[-0.022em]">Sign in to the hub</h1>
         <p className="mt-1 text-[13.5px] text-ink-3">Boards, tasks and the plan for the whole team.</p>
         <div className="mt-6 space-y-4">

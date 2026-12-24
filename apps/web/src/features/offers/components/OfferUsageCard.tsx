@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { OfferUsage } from "@meno/api-client";
-import { Button, Callout, DataList, DatePicker, Field, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { OfferUsage } from "@marunthagam/api-client";
+import { Button, Callout, DataList, DatePicker, Field, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useOfferUsage } from "../queries";
 

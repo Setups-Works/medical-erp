@@ -1,4 +1,4 @@
-import { d } from "@meno/billing-engine";
+import { d } from "@marunthagam/billing-engine";
 
 /** Geometry for the trend widget. The values stay the server's decimal strings; Number() only sizes the bars. */
 

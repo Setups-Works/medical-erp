@@ -6,7 +6,7 @@ import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
-// ---------------------------------------------------------------- Data residency and leaving MENO (PLT-37)
+// ---------------------------------------------------------------- Data residency and leaving Marunthagam (PLT-37)
 
 export const useDataResidency = (enabled = true) => useQuery({ queryKey: keys.dataResidency.status, queryFn: () => api.get("/api/v1/data-residency"), enabled });
 export const useExitCertificate = (id: string | null) => useQuery({ queryKey: keys.dataResidency.certificate(id ?? ""), queryFn: () => api.get("/api/v1/data-residency/exit/{id}/certificate", { params: { id: id ?? "" } }), enabled: id !== null });

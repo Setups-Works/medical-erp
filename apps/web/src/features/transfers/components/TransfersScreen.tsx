@@ -4,9 +4,9 @@ import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import type { StockTransferSummary } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Icon, Input, Pagination, ReportPage, Select, Skeleton, Textarea, formatDate, type TableColumn, type Tint } from "@meno/ui";
-import { transferFormFor, transferReasonForm, type TransferForm, type TransferValues } from "@meno/validation";
+import type { StockTransferSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Icon, Input, Pagination, ReportPage, Select, Skeleton, Textarea, formatDate, type TableColumn, type Tint } from "@marunthagam/ui";
+import { transferFormFor, transferReasonForm, type TransferForm, type TransferValues } from "@marunthagam/validation";
 import { ItemPicker } from "@/features/catalog/components/ItemPicker";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -199,7 +199,7 @@ function TransferDetail({ id }: { id: string }) {
       {error && <Callout tone="critical">{error}</Callout>}
       {t.taxInvoiceNeeded && (
         <Callout tone="warning" title="Between two GST registrations" data-testid="transfer-supply">
-          The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside MENO.
+          The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside Marunthagam.
         </Callout>
       )}
       <h3 className="text-[13.5px] font-semibold text-ink">Delivery challan</h3>

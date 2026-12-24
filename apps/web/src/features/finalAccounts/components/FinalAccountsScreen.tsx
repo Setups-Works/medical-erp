@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { FinalAccounts, FinalAccountsLine, FinalAccountsSide } from "@meno/api-client";
-import { Badge, Callout, Card, DatePicker, Field, ReportPage, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney } from "@meno/ui";
-import { finalAccountsPeriod } from "@meno/validation";
+import type { FinalAccounts, FinalAccountsLine, FinalAccountsSide } from "@marunthagam/api-client";
+import { Badge, Callout, Card, DatePicker, Field, ReportPage, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney } from "@marunthagam/ui";
+import { finalAccountsPeriod } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useFinalAccounts } from "../queries";

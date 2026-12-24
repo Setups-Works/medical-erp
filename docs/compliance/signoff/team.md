@@ -11,7 +11,7 @@
 | [R-43](../RESEARCHED_ANSWERS.md) | Security certification timing | proposed | 2 | ISO 27001 readiness (policies, risk register, controls evidence) by the end of P6; certification audit when the first enterprise customer contract requires it; VAPT by a CERT-In empanelled auditor before the Standard tie… | ☐ | |
 | [R-44](../RESEARCHED_ANSWERS.md) | Hosting for the pilot | proposed | 2 | Pilot on the current Azure student plan (single VM) with offline billing as the safety net; an ADR for paid managed PostgreSQL with PITR and a second-region backup before the first paying customer. | ☐ | |
 | [R-45](../RESEARCHED_ANSWERS.md) | Accessibility target | decided | 1 | WCAG 2.1 AA for web and desktop (ENTERPRISE_READINESS §9). | ☐ | |
-| [R-46](../RESEARCHED_ANSWERS.md) | Drug reference and medicine data | proposed | 4 | openFDA stays reference only (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, MENO ships without a bu… | ☐ | |
+| [R-46](../RESEARCHED_ANSWERS.md) | Drug reference and medicine data | proposed | 4 | openFDA stays reference only (salt-level, US label disclaimer). The Indian product source (CAT-10 / INT-11) is chosen in P2 after Prakalya's 100-bill hit-rate test; until a written licence exists, Marunthagam ships without a bu… | ☐ | |
 | [R-49](../RESEARCHED_ANSWERS.md) | Distributor marketplace | proposed | 2 | Post-pilot (P7), only after MKT-03 ERP-to-ERP ordering works with real distributors; needs commercial agreements, not just software. | ☐ | |
 | [R-57](../RESEARCHED_ANSWERS.md) | Discount-cap composition and approval | — | 1 |  | ☐ | |
 

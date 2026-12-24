@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Field, Input, PageHeader, SearchInput, Select, Skeleton, Textarea } from "@meno/ui";
+import { Button, Callout, Card, Field, Input, PageHeader, SearchInput, Select, Skeleton, Textarea } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useHelpCentre, useOpenTicket } from "../queries";
 import { Tickets } from "./Tickets";
 
-/** /help (ADM-11, ADM-17): help articles and tickets to the MENO team. */
+/** /help (ADM-11, ADM-17): help articles and tickets to the Marunthagam team. */
 export function HelpScreen() {
   const help = useHelpCentre();
   const open = useOpenTicket();
@@ -20,7 +20,7 @@ export function HelpScreen() {
   const ready = subject.trim() && priority && body.trim();
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Help & support" description="Read the answers, or ask the MENO team." />
+      <PageHeader title="Help & support" description="Read the answers, or ask the Marunthagam team." />
       {help.isError && <Callout tone="critical">{problemMessage(help.error, "Couldn't load the help centre.")}</Callout>}
       {help.isPending && <Skeleton className="h-32" />}
       <SearchInput label="Search help" placeholder="Search help" value={search} onChange={setSearch} />
@@ -65,7 +65,7 @@ export function HelpScreen() {
           {open.isError && <Callout tone="critical">{problemMessage(open.error, "Couldn't open the ticket.")}</Callout>}
           <div>
             <Button type="submit" size="sm" loading={open.isPending} disabled={!ready}>
-              Send to MENO
+              Send to Marunthagam
             </Button>
           </div>
         </form>

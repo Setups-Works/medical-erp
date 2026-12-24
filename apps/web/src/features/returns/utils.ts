@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const RETURNS_HREF = "/purchase/returns/";

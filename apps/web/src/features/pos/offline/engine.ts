@@ -1,10 +1,10 @@
 /**
  * Counter search and pricing from the offline copy (DSK-02, POS-15), for when the server can't be reached. The maths is
- * @meno/billing-engine's twin of the server's; what the server would have to decide (prescriptions, schedule
+ * @marunthagam/billing-engine's twin of the server's; what the server would have to decide (prescriptions, schedule
  * registers, offers, credit, a saved customer's terms, services) is refused here, never approximated.
  */
-import type { OfflineCatalogue, OfflineItem, PosBillRequest, PosItem, PosItems, PosQuote, PosSafetyWarning } from "@meno/api-client";
-import { Dec, counterBill, type CounterLineInput, d, fixed, round } from "@meno/billing-engine";
+import type { OfflineCatalogue, OfflineItem, PosBillRequest, PosItem, PosItems, PosQuote, PosSafetyWarning } from "@marunthagam/api-client";
+import { Dec, counterBill, type CounterLineInput, d, fixed, round } from "@marunthagam/billing-engine";
 
 export type Refusal = { code: string; message: string; field?: string };
 export type OfflineQuote = { ok: true; quote: PosQuote } | ({ ok: false } & Refusal);
@@ -32,8 +32,8 @@ const plain = (x: Dec): string => x.toString();
 /** Why the whole copy can't be billed from, or null. */
 export function catalogueProblem(c: OfflineCatalogue, now: Date): string | null {
   const made = Date.parse(c.generatedAt ?? "");
-  if (!Number.isFinite(made) || made - now.getTime() > CLOCK_TOLERANCE_MS) return "This computer's date looks wrong. Set the correct date and time, then connect to MENO.";
-  if (now.getTime() - made > (c.maxAgeHours ?? 0) * 3_600_000) return "The offline copy of stock and prices is too old. Connect to MENO to keep billing.";
+  if (!Number.isFinite(made) || made - now.getTime() > CLOCK_TOLERANCE_MS) return "This computer's date looks wrong. Set the correct date and time, then connect to Marunthagam.";
+  if (now.getTime() - made > (c.maxAgeHours ?? 0) * 3_600_000) return "The offline copy of stock and prices is too old. Connect to Marunthagam to keep billing.";
   return null;
 }
 
@@ -115,7 +115,7 @@ export function blockedOffline(c: OfflineCatalogue, itemIds: readonly string[], 
     const item = items.get(id);
     if (!item) return { code: "OFFLINE_ITEM_UNKNOWN", message: "A medicine on this bill isn't in the offline copy, so its rules can't be checked. Sell it when the connection returns." };
     if (item.blockReason) return { code: `OFFLINE_${item.blockReason}`, message: (BLOCKED[item.blockReason] ?? BLOCKED.PRESCRIPTION!)(item.name ?? "") };
-    if (item.rateValidTo && item.rateValidTo < businessDate(now)) return { code: "OFFLINE_RATE_CHANGED", message: `The GST rate of ${item.name} has changed since the last refresh. Connect to MENO to bill it.` };
+    if (item.rateValidTo && item.rateValidTo < businessDate(now)) return { code: "OFFLINE_RATE_CHANGED", message: `The GST rate of ${item.name} has changed since the last refresh. Connect to Marunthagam to bill it.` };
   }
   return null;
 }

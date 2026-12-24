@@ -1,4 +1,4 @@
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 
 /** Permissions the page reads. The API checks every call again; these only decide what is shown. */

@@ -60,7 +60,7 @@ test("issue by keyboard, open the license, invoice it and credit the invoice", a
   await page.keyboard.press("Escape");
 
   await page.getByTestId("billing-open").click();
-  await page.getByLabel("MENO's legal name").fill("Test Seller");
+  await page.getByLabel("Marunthagam's legal name").fill("Test Seller");
   await page.getByLabel("Address").fill("1 Test Street");
   await page.getByLabel("GSTIN").fill("29ABCDE1234F1ZW");
   await page.getByLabel("Service code (SAC)").fill("997331");

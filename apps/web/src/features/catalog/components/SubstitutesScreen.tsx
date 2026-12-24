@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError } from "@meno/api-client";
-import type { Substitute } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { Substitute } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, Icon, PageHeader, Skeleton } from "@marunthagam/ui";
 import { StockItemSheet } from "@/features/inventory/components/StockItemSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useItemSubstitutes } from "../queries";

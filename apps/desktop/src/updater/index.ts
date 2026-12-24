@@ -20,7 +20,7 @@ export function initUpdater(getWindow: () => BrowserWindow | null): void {
     manual = false;
   });
   autoUpdater.on("update-not-available", () => {
-    if (manual) void dialog.showMessageBox({ type: "info", message: "MENO is up to date.", detail: `Version ${app.getVersion()}` });
+    if (manual) void dialog.showMessageBox({ type: "info", message: "Marunthagam is up to date.", detail: `Version ${app.getVersion()}` });
     manual = false;
   });
   autoUpdater.on("update-downloaded", (info) => {
@@ -30,7 +30,7 @@ export function initUpdater(getWindow: () => BrowserWindow | null): void {
       type: "info" as const,
       buttons: ["Restart now", "Later"],
       defaultId: 0,
-      message: `MENO ${info.version} is ready.`,
+      message: `Marunthagam ${info.version} is ready.`,
       detail: "Restart to finish updating. Unsaved bills are never lost: finish the current bill first.",
     };
     void (win ? dialog.showMessageBox(win, opts) : dialog.showMessageBox(opts)).then((r) => {

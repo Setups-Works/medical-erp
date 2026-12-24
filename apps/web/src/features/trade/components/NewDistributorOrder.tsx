@@ -2,9 +2,9 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { isApiError, type TradeCatalogueItem, type TradeDistributor } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DatePicker, Field, Input, Select, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@meno/ui";
-import { TRADE_ORDER_NOTES_MAX, TRADE_QTY_MESSAGE, distributorOrderForm, isTradeQty } from "@meno/validation";
+import { isApiError, type TradeCatalogueItem, type TradeDistributor } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DatePicker, Field, Input, Select, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@marunthagam/ui";
+import { TRADE_ORDER_NOTES_MAX, TRADE_QTY_MESSAGE, distributorOrderForm, isTradeQty } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useOrderOptions } from "@/features/purchase/queries";

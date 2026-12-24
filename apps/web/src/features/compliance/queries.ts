@@ -1,8 +1,8 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PharmacistRequest, type PrescriptionBillingView, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@meno/api-client";
-import type { PrescriptionCapture } from "@meno/validation";
+import { isApiError, type BannedDrugLiftRequest, type BannedDrugRequest, type DoctorRequest, type NewCeilingPriceRequest, type PharmacistRequest, type PrescriptionBillingView, type PrescriptionCaptureRequest, type PrescriptionDetail, type PrescriptionOptions, type PrescriptionPage, type PrescriptionPolicy, type PrescriptionSummary } from "@marunthagam/api-client";
+import type { PrescriptionCapture } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { fileNameFromDisposition } from "@/features/catalog/utils";

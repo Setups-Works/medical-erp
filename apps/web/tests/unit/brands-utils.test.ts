@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { brandForm } from "@meno/validation";
+import { brandForm } from "@marunthagam/validation";
 import { brandCompanies, brandToForm, emptyBrandForm, formToBrandUpdate, formToNewBrand } from "@/features/catalog/utils";
 
 describe("brand master helpers", () => {

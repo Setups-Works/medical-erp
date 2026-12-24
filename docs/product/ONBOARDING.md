@@ -1,10 +1,10 @@
 # Onboarding and account setup
 
-> From "I want to try MENO" to the first real bill, in one guided flow the owner can pause and resume. Owner: Nitheesh (backend `auth`, `tenancy`) · Meyyarivu (screens) · QA: Ashok · BA: Prakalya. Features: PLT-01, AUT-02 … AUT-15, LIC-03, PLT-16, PLT-26, PLT-28, ACX-11. Pages: [PAGES.md](PAGES.md) §A. Fields reuse [MASTER_FIELDS.md](MASTER_FIELDS.md) and [VALIDATION_AND_BUSINESS_RULES.md](../architecture/VALIDATION_AND_BUSINESS_RULES.md).
+> From "I want to try Marunthagam" to the first real bill, in one guided flow the owner can pause and resume. Owner: Nitheesh (backend `auth`, `tenancy`) · Meyyarivu (screens) · QA: Ashok · BA: Prakalya. Features: PLT-01, AUT-02 … AUT-15, LIC-03, PLT-16, PLT-26, PLT-28, ACX-11. Pages: [PAGES.md](PAGES.md) §A. Fields reuse [MASTER_FIELDS.md](MASTER_FIELDS.md) and [VALIDATION_AND_BUSINESS_RULES.md](../architecture/VALIDATION_AND_BUSINESS_RULES.md).
 
 ## 0. What we learnt from leading Indian products (24-11-2026)
 
-| Product | What they do at set-up | What MENO takes from it |
+| Product | What they do at set-up | What Marunthagam takes from it |
 |---|---|---|
 | Marg Books / Marg ERP 9+ | Company creation asks address, **GSTIN and state (state picked from GSTIN)**, then drug licence no. + expiry and "working style" (batch-wise inventory). A third-party Q&A lists the usual mistakes: wrong financial year, wrong GSTIN, unnecessary features switched on, opening balances not verified. | GSTIN-first step; state locked to GSTIN; licences at set-up; only edition-relevant features on; opening balances must balance before go-live. |
 | Vyapar | Business profile (name, phone, address) printed on bills; GST switched on in settings; **wrong state is the most common GST mistake**; invoice settings for logo, terms, bank details, UPI, signature; "Bill of Supply" for composition dealers. | Invoice look step with live preview; composition → Bill of Supply; state validation. |
@@ -39,7 +39,7 @@ Sources: Marg care article on company creation (care.margcompusoft.com), third-p
 |---|---|---|
 | Owner name | Y | 1–100 chars |
 | Mobile | Y | 10 digits starting 6–9; OTP on the next screen |
-| Email | Y | Valid; verification link; unique across MENO |
+| Email | Y | Valid; verification link; unique across Marunthagam |
 | Password | Y | Policy from SECURITY.md (length, breached-password check) |
 | Business name | Y | Used until GSTIN fetch replaces it with the legal name |
 | State | Y | From the API; pre-checks the GSTIN later |
@@ -75,7 +75,7 @@ Anti-abuse: rate limit per IP and mobile, CAPTCHA-free bot checks (honeypot, tim
 | Address, PIN | Y | PIN auto-fills district and city (PLT-22); **state must equal the GSTIN state** — the field locks after fetch (the most common Vyapar mistake) |
 | Phone, email, website | | Printed on bills |
 | Logo | | PNG/JPG ≤ 1 MB, shown in the invoice preview |
-| E-invoice applicable? | | Turnover band answer; MENO explains and stores; threshold from configuration ⚠ |
+| E-invoice applicable? | | Turnover band answer; Marunthagam explains and stores; threshold from configuration ⚠ |
 
 ### Step 5 — Licences & pharmacist (`/onboarding/licences`, AUT-07)
 
@@ -140,13 +140,13 @@ Readiness checks (each a link back to its step): company & GST complete · licen
 
 Book a set-up call (slot picker), chat, or grant **support access**: the owner chooses scope (view only / assist), duration (default 24 h) and can revoke anytime; every action by support is audited and shown to the owner. Partner code from sign-up links an implementation partner with the same consent rules.
 
-**Built (owner's side, Hub BE #1322 / FE #1323):** a call request (day, time of day, phone, note; MENO staff do not handle requests yet), the time-boxed support access consent (View only / Assist, hours from configuration, stop any time, one at a time), the partner code shown with the same consent, and the "What support did" list (empty: no support tool exists yet). **Not built:** the "Assist" part of a staff console (view-only support sessions are PLT-15), slot picker / staff calendar, confirmation messages, chat, partner list.
+**Built (owner's side, Hub BE #1322 / FE #1323):** a call request (day, time of day, phone, note; Marunthagam staff do not handle requests yet), the time-boxed support access consent (View only / Assist, hours from configuration, stop any time, one at a time), the partner code shown with the same consent, and the "What support did" list (empty: no support tool exists yet). **Not built:** the "Assist" part of a staff console (view-only support sessions are PLT-15), slot picker / staff calendar, confirmation messages, chat, partner list.
 
 ## 3. Platform side (`/platform/onboarding`, PLT-28)
 
 Super-admin pipeline: tenants by step, days stuck, trial days left, last activity, assigned helper; nudges (WhatsApp / email templates) for stuck owners; conversion funnel sign-up → verified → go-live → first 100 bills.
 
-**Built (Hub BE #1352 / FE #1353, 23-12-2026):** all of the above for MENO staff. A business's step is the first thing still to do (verify, each required step, go live, first bills); it is stuck when it is not live and has not moved for 7 days. Reminders go by email, at most one per business in 24 hours, with the owner's address masked for staff. **WhatsApp reminders are built but off** until owners are asked for their opt-in (R-72). Every number is configuration (`meno.platform.onboarding.*`).
+**Built (Hub BE #1352 / FE #1353, 23-12-2026):** all of the above for Marunthagam staff. A business's step is the first thing still to do (verify, each required step, go live, first bills); it is stuck when it is not live and has not moved for 7 days. Reminders go by email, at most one per business in 24 hours, with the owner's address masked for staff. **WhatsApp reminders are built but off** until owners are asked for their opt-in (R-72). Every number is configuration (`meno.platform.onboarding.*`).
 
 ## 4. Acceptance (summary for the FRS)
 

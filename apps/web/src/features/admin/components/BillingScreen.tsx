@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import type { LicenseInvoice } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import type { LicenseInvoice } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { LicenseInvoiceDocument } from "@/features/platform/components/LicenseInvoiceDocument";
 import { PrintOnly } from "@/features/platform/components/PrintOnly";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -16,7 +16,7 @@ const STATUS: Record<string, { label: string; tint?: "green" | "red" }> = {
   CREDIT_NOTE: { label: "Credit note" },
 };
 
-/** /admin/billing (ADM-10): MENO's invoices to this business and the payments received. */
+/** /admin/billing (ADM-10): Marunthagam's invoices to this business and the payments received. */
 export function BillingScreen() {
   const permissions = usePermissions();
   const bills = useTenantBills();
@@ -27,16 +27,16 @@ export function BillingScreen() {
   const failed = payLink.error ?? check.error;
   const online = bills.data?.onlinePayment && permissions.has("subscription.billing.pay");
 
-  if (!permissions.isPending && !permissions.has("subscription.billing.view")) return <Callout tone="critical">You don&rsquo;t have permission to see MENO&rsquo;s invoices.</Callout>;
+  if (!permissions.isPending && !permissions.has("subscription.billing.view")) return <Callout tone="critical">You don&rsquo;t have permission to see Marunthagam&rsquo;s invoices.</Callout>;
   const items = bills.data?.items ?? [];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Billing & invoices" description="MENO's invoices to your business and your payment history." />
+      <PageHeader title="Billing & invoices" description="Marunthagam's invoices to your business and your payment history." />
       {bills.isError && <Callout tone="critical">{problemMessage(bills.error, "Couldn't load your invoices.")}</Callout>}
       {failed && <Callout tone="critical">{problemMessage(failed, "Couldn't reach the payment provider.")}</Callout>}
       {online && bills.data?.testMode && <Callout>Online payment is in test mode: no real money moves.</Callout>}
       {bills.isPending && <Skeleton className="h-32" />}
-      {bills.data && items.length === 0 && <EmptyState title="MENO has not invoiced your business yet." />}
+      {bills.data && items.length === 0 && <EmptyState title="Marunthagam has not invoiced your business yet." />}
       {items.map(({ invoice, due, status, payments, payUrl }) => (
         <Card key={invoice?.id} className="flex flex-col gap-2 p-4" data-testid="bill-row">
           <div className="flex flex-wrap items-center gap-2">
@@ -67,7 +67,7 @@ export function BillingScreen() {
             </div>
           )}
           {(Number(due) < 0 || (status === "CREDITED" && (payments ?? []).length > 0)) && (
-            <p className="text-[12.5px] text-ink">You paid more than was due. MENO will refund the difference.</p>
+            <p className="text-[12.5px] text-ink">You paid more than was due. Marunthagam will refund the difference.</p>
           )}
           {(payments ?? []).map((p) => (
             <p key={p.id} className="text-[12.5px] text-ink-3">{`Paid ${formatMoney(p.amount)} on ${formatDate(p.paidOn ?? "")} · ${p.reference}`}</p>

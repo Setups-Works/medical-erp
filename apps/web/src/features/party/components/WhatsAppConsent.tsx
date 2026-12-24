@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Card, Checkbox } from "@meno/ui";
+import { Badge, Button, Card, Checkbox } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useReminders, useSetWhatsappConsent } from "../taxQueries";

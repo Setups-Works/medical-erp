@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { releaseReservationForm, reserveFormFor } from "@meno/validation";
+import { releaseReservationForm, reserveFormFor } from "@marunthagam/validation";
 
 describe("stock reservation forms (INV-17)", () => {
   const schema = reserveFormFor("2026-12-22", 90);

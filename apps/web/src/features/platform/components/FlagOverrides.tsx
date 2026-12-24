@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { PlatformTenant } from "@meno/api-client";
-import { Badge, Button, Callout, SearchInput, Skeleton, formatDate } from "@meno/ui";
+import type { PlatformTenant } from "@marunthagam/api-client";
+import { Badge, Button, Callout, SearchInput, Skeleton, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useClearOverride, useFlagOverrides, useSetOverride, useTenantSearch } from "../queries";
 

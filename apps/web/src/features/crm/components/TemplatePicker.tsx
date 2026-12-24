@@ -1,6 +1,6 @@
 "use client";
 
-import { Field, Select } from "@meno/ui";
+import { Field, Select } from "@marunthagam/ui";
 import { useWhatsAppLibrary, useWhatsAppTemplates } from "@/features/whatsappUsage/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 

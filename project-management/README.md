@@ -1,8 +1,8 @@
-# MENO Hub — team project management
+# Marunthagam Hub — team project management
 
-The team's own project-management app for building MENO: sign-in, boards (one per phase + the product backlog), drag-and-drop tasks, assignees, comments with @mentions, notifications and **live updates for everyone** (no refresh). It uses the same paper-and-ink design language as MENO (Light/Dark, Geist, hairline cards, lucide icons).
+The team's own project-management app for building Marunthagam: sign-in, boards (one per phase + the product backlog), drag-and-drop tasks, assignees, comments with @mentions, notifications and **live updates for everyone** (no refresh). It uses the same paper-and-ink design language as Marunthagam (Light/Dark, Geist, hairline cards, lucide icons).
 
-It is a **separate app** from the MENO product: own `package.json`, own `.env`, own MongoDB. It does not use Spring Boot, Docker or anything under `apps/`.
+It is a **separate app** from the Marunthagam product: own `package.json`, own `.env`, own MongoDB. It does not use Spring Boot, Docker or anything under `apps/`.
 
 ## Stack
 
@@ -27,7 +27,7 @@ On the first start with an empty database the app creates the 7 team accounts (e
 - **Owners** come from `docs/team/OWNERSHIP_MATRIX.md`; change an owner there and re-run `npm run seed` to reassign tasks that haven't started and weren't reassigned by hand.
 - **Ideas & later**: an empty board for new requests.
 
-When every task is Done, MENO is in production.
+When every task is Done, Marunthagam is in production.
 
 After you edit those docs, run `npm run seed` to import new items. It never duplicates or overwrites existing tasks.
 
@@ -73,5 +73,5 @@ Azure App Service with automatic deploys from `develop`: **[docs/deployment/AZUR
 | Admin dashboard | Team progress table: every developer's total, pending, in-progress, review/QA and finished tasks (live) |
 | Features | Checklist of all features from FEATURES.md, grouped by section, with phase/owner/status filters; ticking moves the task to Done |
 | Pages | Checklist of all 255 screens from PAGES.md (A–P) with their feature status; tick a page when it is completed (who/when recorded) |
-| Product map | MENO's app sidebar (`docs/design/NAVIGATION.md`) and capability list (`docs/product/COVERAGE.md`) with live status per menu item and feature |
+| Product map | Marunthagam's app sidebar (`docs/design/NAVIGATION.md`) and capability list (`docs/product/COVERAGE.md`) with live status per menu item and feature |
 | Task content | Every imported task has a description (what, why, read first, done when) and a role-specific checklist; editing a task stops the importer from overwriting it |

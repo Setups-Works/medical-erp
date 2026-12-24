@@ -1,7 +1,7 @@
 "use client";
 
-import type { AssistantHome } from "@meno/api-client";
-import { Button, Icon, cn } from "@meno/ui";
+import type { AssistantHome } from "@marunthagam/api-client";
+import { Button, Icon, cn } from "@marunthagam/ui";
 
 export type Chat = NonNullable<AssistantHome["conversations"]>[number];
 

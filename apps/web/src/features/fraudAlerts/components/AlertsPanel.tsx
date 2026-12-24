@@ -2,8 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { FraudAlert } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Field, Pagination, Segmented, Select, formatDate, type DataColumn } from "@meno/ui";
+import type { FraudAlert } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Field, Pagination, Segmented, Select, formatDate, type DataColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { FRAUD_PAGE_SIZE, useFraudAlerts, useFraudRules, useRunFraudCheck } from "../queries";

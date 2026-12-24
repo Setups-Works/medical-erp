@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { IntelligenceCustomer, IntelligenceRulesUsed } from "@meno/api-client";
-import { Callout, Sheet, formatMoney } from "@meno/ui";
+import type { IntelligenceCustomer, IntelligenceRulesUsed } from "@marunthagam/api-client";
+import { Callout, Sheet, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useFlaggedCustomer } from "../queries";
 import { customerReason } from "../utils";

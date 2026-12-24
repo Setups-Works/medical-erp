@@ -1,5 +1,5 @@
 /**
- * Set-up help (/onboarding/help, AUT-14): mirrors HelpController in meno-api (HelpCallRequestBody, HelpSupportAccessBody,
+ * Set-up help (/onboarding/help, AUT-14): mirrors HelpController in marunthagam-api (HelpCallRequestBody, HelpSupportAccessBody,
  * ck_help_call_request_*, ck_support_grant_*). The limits (call windows, how far ahead, hours) are CONFIGURATION that
  * the API sends in `limits`, so the schemas are built from them at runtime; nothing about a particular limit is
  * written here. Only the field lengths (note 300 / 200) are fixed, like the database columns.

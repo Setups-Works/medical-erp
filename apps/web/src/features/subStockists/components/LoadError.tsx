@@ -1,4 +1,4 @@
-import { Button, Callout } from "@meno/ui";
+import { Button, Callout } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export function LoadError({ error, what, onRetry }: { error: unknown; what: string; onRetry: () => void }) {

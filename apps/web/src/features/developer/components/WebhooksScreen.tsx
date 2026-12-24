@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Webhook, WebhookSecret } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, PageHeader, Sheet, formatCount, type TableColumn } from "@meno/ui";
+import type { Webhook, WebhookSecret } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, PageHeader, Sheet, formatCount, type TableColumn } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -43,12 +43,12 @@ export function WebhooksScreen() {
         actions={d?.canManage && <Button disabled={!d.ready} onClick={() => setAdding(true)}>New webhook</Button>}
       />
       {!allowed && !permissions.isPending && <Callout tone="warning">You don&rsquo;t have permission to see webhooks. Ask the business owner if you need it.</Callout>}
-      {d?.ready === false && <Callout tone="warning">Webhooks can&rsquo;t be added yet: this server has no key to protect their secrets. Ask MENO support to set it up.</Callout>}
+      {d?.ready === false && <Callout tone="warning">Webhooks can&rsquo;t be added yet: this server has no key to protect their secrets. Ask Marunthagam support to set it up.</Callout>}
       {secret && (
         <SecretNotice
           title="Copy the secret now: it is not shown again"
           rows={[{ label: "Secret", value: secret.secret ?? "", testId: "webhook-secret" }]}
-          note="The program uses it to check that a message really comes from MENO."
+          note="The program uses it to check that a message really comes from Marunthagam."
           onDone={() => setSecret(null)}
         />
       )}

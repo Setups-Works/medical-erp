@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Badge, Button, Callout, Field, formatDate, Icon, Input } from "@meno/ui";
+import { Badge, Button, Callout, Field, formatDate, Icon, Input } from "@marunthagam/ui";
 import { hardwareBridge, type HardwareBridge } from "@/lib/desktopHardware";
 import { CounterHardware } from "./CounterHardware";
 import { SCAN_HELP, judgeScan, type CheckResult } from "../utils";
@@ -68,7 +68,7 @@ export function PrintTest() {
     document.body.appendChild(frame);
     const doc = frame.contentDocument;
     if (!doc || !frame.contentWindow) return frame.remove();
-    const lines = ["MENO test print", "If you can read this, your printer works.", formatDate(new Date().toISOString())];
+    const lines = ["Marunthagam test print", "If you can read this, your printer works.", formatDate(new Date().toISOString())];
     const pre = doc.createElement("pre");
     pre.textContent = lines.join("\n");
     pre.style.cssText = "font:12px monospace;margin:0;white-space:pre-wrap;";

@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { ConfirmDialog } from "@meno/ui";
+import { ConfirmDialog } from "@marunthagam/ui";
 import { useIssueOrder } from "../queries";
 import { orderErrorMessage } from "../utils";
 import type { OrderRef } from "./CancelOrderDialog";

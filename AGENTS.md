@@ -1,6 +1,6 @@
 # AGENTS.md — read this first
 
-You are working on **MENO**, a multi-tenant Pharmacy ERP (retail + wholesale) built by **Setups Works**. Seven people build it, each pairing with AI agents. This file is the contract that keeps everyone's code — human or AI — consistent. Folder-level `AGENTS.md` files add detail: **read the one in every folder you touch before you change anything in it.**
+You are working on **Marunthagam**, a multi-tenant Pharmacy ERP (retail + wholesale) built by **Setups Works**. Seven people build it, each pairing with AI agents. This file is the contract that keeps everyone's code — human or AI — consistent. Folder-level `AGENTS.md` files add detail: **read the one in every folder you touch before you change anything in it.**
 
 > **Source of truth:** GitHub Issues → _what to build and who owns it_ · `docs/` → _how to build it_ · the code → _what exists today_ · `docs/planning/CURRENT_STATE.md` → _what is done_. If they disagree, say so in your PR instead of guessing.
 
@@ -8,7 +8,7 @@ You are working on **MENO**, a multi-tenant Pharmacy ERP (retail + wholesale) bu
 
 > **Project status: FOUNDATION.** Folders and documentation only. No application code exists yet. Do not generate code until the issue you are working on says so and Sprint 0 is approved (`docs/planning/PHASES.md`).
 
-## 1. What MENO is (one paragraph)
+## 1. What Marunthagam is (one paragraph)
 
 One platform with two editions — **Retail** (counter billing for medical shops) and **Wholesale** (distributors selling to retailers on credit) — sharing masters, batch-wise inventory, GST, accounting, reports and administration. Tenants (pharmacy businesses) have companies and branches. Counter billing must keep working **offline** on the desktop app and sync safely later. Money and stock must always be correct: **data integrity beats speed.** Pharmacy words you will meet are in `docs/product/GLOSSARY.md` — read it once.
 
@@ -19,7 +19,7 @@ One platform with two editions — **Retail** (counter billing for medical shops
 | Web | Next.js (App Router) as a **static SPA**, React, TypeScript strict, Tailwind v4, shadcn/ui (new-york), TanStack Query, React Hook Form + Zod | `apps/web` |
 | Desktop | **Electron** shell that bundles the web build + local SQLite + sync engine (offline billing, printers, scanners) | `apps/desktop` |
 | Mobile | **Deferred** (Phase 6: owner app + wholesale field sales, Expo) | `apps/mobile` |
-| Backend | Java 21, Spring Boot 4, **modular monolith** with Spring Modulith, Spring Security, JPA/Hibernate, Flyway | `backend/meno-api` |
+| Backend | Java 21, Spring Boot 4, **modular monolith** with Spring Modulith, Spring Security, JPA/Hibernate, Flyway | `backend/marunthagam-api` |
 | Data | **PostgreSQL 17 (only product database)**, Redis, S3-compatible object storage (MinIO locally, Azure Blob in cloud) | — |
 | Shared TS | `ui` (design system), `api-client` (generated from OpenAPI), `types`, `validation`, `billing-engine` (offline GST/pricing maths) | `packages/*` |
 | Contracts | OpenAPI spec, golden test vectors for GST/pricing shared by Java and TS, sync protocol | `contracts/` |
@@ -30,10 +30,10 @@ Tooling: **pnpm + Turborepo** for the TypeScript workspaces, **Maven** for the b
 ## 3. Where things go
 
 ```
-apps/web          Next.js SPA: back office + retail POS + wholesale screens (talks only to meno-api)
+apps/web          Next.js SPA: back office + retail POS + wholesale screens (talks only to marunthagam-api)
 apps/desktop      Electron: window, offline SQLite, sync engine, printing, barcode, auto-update
 apps/mobile       Deferred — README only
-backend/meno-api  Spring Boot modular monolith (one deployable)
+backend/marunthagam-api  Spring Boot modular monolith (one deployable)
 packages/         Shared TypeScript packages
 contracts/        API + calculation + sync contracts (language-neutral)
 infrastructure/   Docker, Nginx, Azure, monitoring, backup
@@ -46,7 +46,7 @@ Full tree with explanations: `docs/architecture/FOLDER_STRUCTURE.md`.
 
 ## 4. Architecture rules (non-negotiable)
 
-1. **One backend.** Spring Boot `meno-api` is the only place business rules and data live. Next.js has **no API routes, no server actions, no database access** — it is a client of `/api/v1`.
+1. **One backend.** Spring Boot `marunthagam-api` is the only place business rules and data live. Next.js has **no API routes, no server actions, no database access** — it is a client of `/api/v1`.
 2. **Module boundaries.** A backend module may use another module **only through its `api` package** (facade interfaces, DTOs, domain events). Never import another module's `domain`, `repository` or `service` classes. `ArchitectureTest` (Spring Modulith) fails the build if you do.
 3. **Tenant isolation.** Every tenant-owned row has `tenant_id`; branch-owned rows also have `branch_id`. Tenant comes from the authenticated token, **never** from a request body or header the client controls. PostgreSQL Row-Level Security is the safety net. Every new endpoint gets a cross-tenant access test.
 4. **Stock is a ledger.** Stock changes only by inserting `inventory_movement` rows inside the same transaction as the business document (purchase, sale, return, transfer, adjustment). `stock_balance` is a derived cache, reconciled nightly. Never `UPDATE stock SET qty = …`.
@@ -54,7 +54,7 @@ Full tree with explanations: `docs/architecture/FOLDER_STRUCTURE.md`.
 6. **Posted documents are immutable.** A posted invoice, purchase or voucher is never edited or deleted — it is reversed with a credit/debit note or reversal entry. Snapshot prices, taxes and party details onto the document.
 7. **Idempotency.** Every create/post endpoint for money or stock accepts an `Idempotency-Key`; offline-created documents carry a client-generated UUID. Replays return the original result, never a duplicate.
 8. **Same maths everywhere.** GST/pricing/scheme maths lives in Java (`taxation`, `pricing`) and is mirrored in `packages/billing-engine` for offline use. Both must pass every case in `contracts/test-vectors/`. Change the vectors first, then both implementations.
-9. **API first.** Changing an endpoint = update the OpenAPI spec (generated by springdoc, committed to `contracts/openapi/meno-api.yaml`), regenerate `packages/api-client`. The frontend never hand-writes request types.
+9. **API first.** Changing an endpoint = update the OpenAPI spec (generated by springdoc, committed to `contracts/openapi/marunthagam-api.yaml`), regenerate `packages/api-client`. The frontend never hand-writes request types.
 10. **Every write is audited.** Who, when, tenant, branch, before/after for master data and all posted documents (`audit` module).
 11. **Secrets never in git.** Only `*.example` env files are committed.
 12. **Validate everything, in four layers.** UI (Zod) → API (Bean Validation) → domain rules → PostgreSQL constraints. The UI is never the only check. Rules and field patterns: `docs/architecture/VALIDATION_AND_BUSINESS_RULES.md` (**read it before writing any code**).
@@ -66,7 +66,7 @@ Full tree with explanations: `docs/architecture/FOLDER_STRUCTURE.md`.
 ## 5. Code conventions
 
 **Java**
-- Package per module: `com.setupsworks.meno.modules.<module>.{api,web,service,domain,repository,mapper}`. Template: `backend/meno-api/AGENTS.md`.
+- Package per module: `com.setupsworks.marunthagam.modules.<module>.{api,web,service,domain,repository,mapper}`. Template: `backend/marunthagam-api/AGENTS.md`.
 - Controllers are thin (validate → call service → map). Services own transactions (`@Transactional` on the service method). Entities never leave the module — map to DTOs (MapStruct).
 - Request DTOs are Java `record`s with Bean Validation. Errors are RFC 9457 Problem Details via `common/error`.
 - Constructor injection only. No field `@Autowired`. No Lombok `@Data` on entities.
@@ -87,7 +87,7 @@ Full tree with explanations: `docs/architecture/FOLDER_STRUCTURE.md`.
 
 ## 7. Database rules
 
-- New schema = a new Flyway file `backend/meno-api/src/main/resources/db/migration/V<yyyyMMddHHmm>__<what>.sql`. **Never edit an applied migration.**
+- New schema = a new Flyway file `backend/marunthagam-api/src/main/resources/db/migration/V<yyyyMMddHHmm>__<what>.sql`. **Never edit an applied migration.**
 - Every tenant table: `tenant_id uuid not null`, RLS policy, index starting with `tenant_id`, `created_at/created_by/updated_at/updated_by`, `version` (optimistic lock).
 - Primary keys are UUIDv7 (time-ordered; safe to generate offline). Human document numbers (INV/24-25/000123) are separate, per branch + financial year.
 - Update `docs/database/DATA_MODEL.md` in the same PR.
@@ -107,7 +107,7 @@ Full process: `docs/team/WORKFLOW.md`. How to work with AI agents: `docs/team/AI
 
 ### Building a page (page-wise development)
 
-We deliver **one page at a time, end to end: one developer builds its SQL (if needed), backend and frontend together**, on one branch, in one PR. The page list is `docs/product/PAGES.md`, tracked on MENO Hub → **Pages**, where each started page shows its `BE #n` and `FE #n` tasks.
+We deliver **one page at a time, end to end: one developer builds its SQL (if needed), backend and frontend together**, on one branch, in one PR. The page list is `docs/product/PAGES.md`, tracked on Marunthagam Hub → **Pages**, where each started page shows its `BE #n` and `FE #n` tasks.
 
 **When a developer asks you to build, create or make a page** ("build the Team page", "create /onboarding/team", or a pasted Hub → Pages row), follow **`docs/team/BUILD_A_PAGE.md`** step by step without asking for more instructions. Any developer may take any free page, in phase order (`next` shows the NEXT → page).
 
@@ -123,7 +123,7 @@ A missing business / tax / legal rule → do not stop and do not ask: research i
 
 **What to build next (board-wise):** `npm run agent-task -- next` (from `project-management/`) lists the developer's open work, pages and other tasks in the current phase; `phase <Pn>` and `feature <ID>` show progress. A non-page task (a shared master, an adapter, a fix, a decision) follows `.claude/skills/build-task` / `.agent/workflows/build-task.md`; pick-and-start is `build-next`. Shared foundations several pages need are their own task, built first.
 
-### Finish everything: when you start a page, you complete it (Ship MENO)
+### Finish everything: when you start a page, you complete it (Ship Marunthagam)
 
 Starting a page means finishing **all of it**: every feature on the page, database + backend + frontend, in one branch and one PR. Do not stop at a slice unless a later-phase feature genuinely cannot be built yet (then `finish-page --partial` and name it). The bar (the Hub prompts carry it too; `build-page` work must meet it):
 
@@ -136,7 +136,7 @@ Starting a page means finishing **all of it**: every feature on the page, databa
 
 When the PR is open and `finish-page` has run, take the next free page (`npm run agent-task -- next`) and repeat until none is left. You merge your own PR into `develop` once CI is green (self-merge gate, §8 step 7); the merge workflow ticks the Hub, and you never move a card to Done by hand. Maintainers use Hub → Pages + prompts (Accept page, Sync features) only to fix drift, and they own merges into `main`; the Hub shows "Software build complete" only when every page and feature is Implemented. After that, the release gates (QA, security, compliance, offline sync, data, deploy, pilot) are signed off by their owners. Skills (what to say to get what): `docs/team/SKILLS.md`. Step-by-step runbook for one page: `docs/team/PAGE_RUNBOOK.md`. Plan, prompts and gates: `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md`; Hub pages `/ship` and `/ship/pages` (one copyable prompt per page, plus a finish-everything prompt).
 
-### Keep MENO Hub (PMS) updated — automatically
+### Keep Marunthagam Hub (PMS) updated — automatically
 
 When the developer gives you a **Hub task number** (`#512`, "task 512"), you keep its card up to date yourself, without being asked again. Run these from `project-management/` (full rules: `docs/team/AGENT_TASK_WORKFLOW.md`):
 
@@ -173,8 +173,8 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | What we're building, features by phase | `docs/product/VISION.md`, `docs/product/FEATURES.md` |
 | Pharmacy terms (PTR, scheme, Schedule H1…) | `docs/product/GLOSSARY.md` |
 | **How a pharmacy works, end to end (start here if new)** | `docs/product/HOW_A_PHARMACY_WORKS.md` |
-| **Learning guide (HTML, simple English, calculators, searchable glossary / features / screens)** | `docs/guide/meno-learning-guide.html` (generated by `scripts/docs/build_learning_guide.py`) |
-| **Developer guide (HTML: concepts in code, every field with why, request / response JSON, errors, FE + BE work, all pages with API)** | `docs/guide/meno-developer-guide.html` (generated by `scripts/docs/build_developer_guide.py`; also Hub → Learn → Developer guide) |
+| **Learning guide (HTML, simple English, calculators, searchable glossary / features / screens)** | `docs/guide/marunthagam-learning-guide.html` (generated by `scripts/docs/build_learning_guide.py`) |
+| **Developer guide (HTML: concepts in code, every field with why, request / response JSON, errors, FE + BE work, all pages with API)** | `docs/guide/marunthagam-developer-guide.html` (generated by `scripts/docs/build_developer_guide.py`; also Hub → Learn → Developer guide) |
 | System design + diagrams | `docs/architecture/ARCHITECTURE.md` |
 | Backend module catalogue + dependencies | `docs/architecture/MODULES.md` |
 | **Backend implementation guide (pipeline, engine twin, modules, error codes)** | `docs/architecture/BACKEND_IMPLEMENTATION.md` |
@@ -187,7 +187,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | Every page, its route, phase and owners | `docs/product/PAGES.md` |
 | **Finish a phase (pages + features + board all Done)** · **Nitheesh: review and merge PRs** | `docs/team/PHASE_CLOSEOUT.md` (Hub → Build plan, `close-phase` and `review-merge` skills) |
 | **Build a page end to end (SQL + backend + frontend, one PR)** | `docs/team/BUILD_A_PAGE.md` (`npm run agent-task -- start-page "<page>"`) |
-| **Finish the whole software: every page, the "complete" bar, per-page prompts, release gates** | `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md` (Hub → Ship MENO, Pages + prompts) |
+| **Finish the whole software: every page, the "complete" bar, per-page prompts, release gates** | `docs/team/SHIP_MENO.md`, `docs/team/AGENT_PROMPTS.md` (Hub → Ship Marunthagam, Pages + prompts) |
 | Roles and their dashboards | `docs/product/ROLES_AND_DASHBOARDS.md` |
 | Who owns which module / screen | `docs/team/OWNERSHIP_MATRIX.md` |
 | App sidebar | `docs/design/NAVIGATION.md` |

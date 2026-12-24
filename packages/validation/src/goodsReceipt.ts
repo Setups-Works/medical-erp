@@ -1,5 +1,5 @@
 /**
- * Goods received note (PUR-03): mirrors GoodsReceiptRules / GoodsReceiptService in meno-api and the goods_receipt
+ * Goods received note (PUR-03): mirrors GoodsReceiptRules / GoodsReceiptService in marunthagam-api and the goods_receipt
  * constraints (V202612031800). A GRN is a record only: it takes no stock. Quantities and the printed MRP stay strings
  * (AGENTS.md rule 5); the comparisons below are done on whole thousandths (BigInt), never on JS numbers. The limits
  * (lines, notes, batch, challan) come from `GET /goods-receipts/options`; the fallbacks are used until it has answered.

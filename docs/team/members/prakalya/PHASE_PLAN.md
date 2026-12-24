@@ -1,6 +1,6 @@
 # Prakalya — phase plan
 
-Legend: **[BA]** business analysis · **[QA]** testing. You work **part-time: about 40 tasks in total** and build no screens. Your QA tasks ("QA: Medicine master", "QA: Suppliers, customers, doctors", "QA: Returns", "QA: Pharmacy compliance", "QA: CRM", "QA: Engagement") come from MENO Hub: you wrote those stories, so you test them against your own acceptance criteria. This list is the BA work and groundwork. Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORDER.md).
+Legend: **[BA]** business analysis · **[QA]** testing. You work **part-time: about 40 tasks in total** and build no screens. Your QA tasks ("QA: Medicine master", "QA: Suppliers, customers, doctors", "QA: Returns", "QA: Pharmacy compliance", "QA: CRM", "QA: Engagement") come from Marunthagam Hub: you wrote those stories, so you test them against your own acceptance criteria. This list is the BA work and groundwork. Do tasks in the **Step** order shown in Marunthagam Hub and in [TASK_ORDER.md](TASK_ORDER.md).
 
 ## P0 Foundation
 - [x] [BA] Interview 1 retail + 1 wholesale pharmacy (notes in `docs/workflows/`)

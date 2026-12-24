@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { TradeDistributor } from "@meno/api-client";
-import { Badge, Button, DataTable, formatDate } from "@meno/ui";
+import type { TradeDistributor } from "@marunthagam/api-client";
+import { Badge, Button, DataTable, formatDate } from "@marunthagam/ui";
 import { EndLinkDialog, type LinkRef } from "./EndLinkDialog";
 import { JoinDistributorDialog } from "./JoinDistributorDialog";
 

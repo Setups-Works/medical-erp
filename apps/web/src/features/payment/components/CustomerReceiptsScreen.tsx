@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { CustomerReceiptSummaryRow } from "@meno/api-client";
-import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { customerReceiptFilter } from "@meno/validation";
+import type { CustomerReceiptSummaryRow } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { customerReceiptFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomer, useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";

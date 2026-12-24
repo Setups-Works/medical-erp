@@ -67,7 +67,7 @@
     {
       "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
       "line": 98,
-      "text": "MENO does not come with the legal rules. Every step here is what your pharmacy recorded in",
+      "text": "Marunthagam does not come with the legal rules. Every step here is what your pharmacy recorded in",
       "routes": [
         "/compliance/alerts"
       ]
@@ -118,7 +118,7 @@
     {
       "file": "apps/web/src/features/inventory/components/BatchDetailsScreen.tsx",
       "line": 149,
-      "text": "Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can’t be billed in MENO.",
+      "text": "Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can’t be billed in Marunthagam.",
       "routes": [
         "/inventory/batches/detail"
       ]
@@ -206,7 +206,7 @@
     {
       "file": "apps/web/src/features/onboarding/components/HelpCallCard.tsx",
       "line": 25,
-      "text": "Handling call requests is not built into MENO’s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.",
+      "text": "Handling call requests is not built into Marunthagam’s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.",
       "routes": [
         "/onboarding/help"
       ]
@@ -403,7 +403,7 @@
     {
       "file": "apps/web/src/features/transfers/components/TransfersScreen.tsx",
       "line": 202,
-      "text": "The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside MENO.",
+      "text": "The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside Marunthagam.",
       "routes": [
         "/inventory/transfers"
       ]
@@ -424,7 +424,7 @@
     },
     {
       "area": "Billing & invoices `/admin/billing` (ADM-10)",
-      "note": "MENO invoices with print, balance and payment history; platform staff record payments received. Online collection is not built."
+      "note": "Marunthagam invoices with print, balance and payment history; platform staff record payments received. Online collection is not built."
     },
     {
       "area": "Data retention `/admin/retention` (ADM-09, CMP-07)",
@@ -452,7 +452,7 @@
     },
     {
       "area": "Help & support `/help` (ADM-11, ADM-17)",
-      "note": "Help articles, tickets with priority targets per plan, escalation when overdue, rating; MENO staff answer on the platform home. No attachments or email notices."
+      "note": "Help articles, tickets with priority targets per plan, escalation when overdue, rating; Marunthagam staff answer on the platform home. No attachments or email notices."
     },
     {
       "area": "Home delivery `/delivery` (POS-18, DLV-01)",

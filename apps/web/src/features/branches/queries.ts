@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BranchLicencesRequest, BranchSettingsRequest, NewBranchRequest, StorePageRequest } from "@meno/api-client";
+import type { BranchLicencesRequest, BranchSettingsRequest, NewBranchRequest, StorePageRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

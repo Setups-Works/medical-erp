@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, PageHeader, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEmailSettings, useSaveEmailSettings } from "../queries";
 import { EmailSettingsForm } from "./EmailSettingsForm";
@@ -16,7 +16,7 @@ export function EmailNotificationsScreen() {
   const save = useSaveEmailSettings();
   return (
     <div className="flex flex-col gap-6" data-testid="email-notifications">
-      <PageHeader eyebrow="Customers & engagement" title="Email notifications" description="Choose what MENO may email for your business." className="mb-0" />
+      <PageHeader eyebrow="Customers & engagement" title="Email notifications" description="Choose what Marunthagam may email for your business." className="mb-0" />
       {settings.isPending ? (
         <Skeleton className="h-64 w-full" />
       ) : settings.isError ? (
@@ -27,7 +27,7 @@ export function EmailNotificationsScreen() {
         <>
           {!settings.data.serverConfigured && (
             <Callout tone="warning" data-testid="email-server-missing">
-              MENO has no mail server set up yet, so no email is delivered. You can still save your choices; they apply once the mail server is connected.
+              Marunthagam has no mail server set up yet, so no email is delivered. You can still save your choices; they apply once the mail server is connected.
             </Callout>
           )}
           {/* key: a new version (after a save or a reload) restarts the form from what is stored */}

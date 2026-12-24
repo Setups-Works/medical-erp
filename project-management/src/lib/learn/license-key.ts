@@ -1,5 +1,5 @@
 /*
- * Teaching copy of MENO's license-key format (docs/architecture/LICENSING.md §3).
+ * Teaching copy of Marunthagam's license-key format (docs/architecture/LICENSING.md §3).
  * MENO-XXXXX-XXXXX-XXXXX-XXXXX: 19 random Crockford Base32 characters + 1 Luhn mod-32 check character.
  * The real generator lives in the backend (SecureRandom); this one exists so developers can see it work.
  */
@@ -32,7 +32,7 @@ export function format(chars20: string): string {
   return `MENO-${chars20.match(/.{1,5}/g)!.join("-")}`;
 }
 
-/** Upper-case, drop spaces/hyphens and the MENO prefix, read I/L as 1 and O as 0. */
+/** Upper-case, drop spaces/hyphens and the Marunthagam prefix, read I/L as 1 and O as 0. */
 export function normalise(input: string): string {
   return input
     .toUpperCase()

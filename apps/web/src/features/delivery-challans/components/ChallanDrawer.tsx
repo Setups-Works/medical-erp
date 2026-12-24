@@ -2,8 +2,8 @@
 // Printed papers stay in English (PLT-18, ADR-0025).
 "use client";
 
-import type { DeliveryChallanDetail } from "@meno/api-client";
-import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, StatusText } from "@meno/ui";
+import type { DeliveryChallanDetail } from "@marunthagam/api-client";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChallan } from "../queries";
 import { ChallanCasesSection } from "./ChallanCasesSection";

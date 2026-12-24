@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { useShortcut } from "@/hooks/useGoToShortcuts";
 
 /** A list screen's one primary action, also on `C` (KEYBOARD_SHORTCUTS.md "Create new"). */

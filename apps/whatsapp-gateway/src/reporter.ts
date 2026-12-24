@@ -3,7 +3,7 @@ import type { GatewayEvent } from "./types.ts";
 
 const WAITS = [0, 2_000, 10_000];
 
-/** Tells meno-api what happened. Events of one session stay in order. */
+/** Tells marunthagam-api what happened. Events of one session stay in order. */
 export function apiReporter(apiUrl: string, secret: string, onError: (message: string) => void) {
   const chains = new Map<string, Promise<void>>();
 
@@ -25,7 +25,7 @@ export function apiReporter(apiUrl: string, secret: string, onError: (message: s
         // The API may be restarting: try again.
       }
     }
-    onError(`A ${event.type} report could not be delivered to meno-api.`);
+    onError(`A ${event.type} report could not be delivered to marunthagam-api.`);
   }
 
   return (sessionId: string, event: GatewayEvent): void => {

@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { UnitConversion } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Field, Input } from "@meno/ui";
-import { unitConversionFactorEdit, type UnitConversionFactor, type UnitConversionFactorForm } from "@meno/validation";
+import type { UnitConversion } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Field, Input } from "@marunthagam/ui";
+import { unitConversionFactorEdit, type UnitConversionFactor, type UnitConversionFactorForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useDeleteUnitConversion, useUpdateUnitConversion } from "../queries";
 

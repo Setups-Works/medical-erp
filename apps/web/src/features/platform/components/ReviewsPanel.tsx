@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { reviewCreate, type ReviewCreate, type ReviewCreateForm } from "@meno/validation";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { reviewCreate, type ReviewCreate, type ReviewCreateForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateReview, useSecurityReviews } from "../securityQueries";
 import { ReviewCard } from "./ReviewCard";

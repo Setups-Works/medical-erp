@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Skeleton, formatMoney } from "@meno/ui";
+import { Button, Callout, Card, Skeleton, formatMoney } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

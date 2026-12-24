@@ -64,7 +64,7 @@ export default function FeaturesPage() {
 
   return (
     <div className="mx-auto max-w-[1180px]">
-      <PageHeader title="Features" subtitle="Every MENO feature from FEATURES.md. Tick a feature when it is built, tested and accepted: its task moves to Done for everyone." />
+      <PageHeader title="Features" subtitle="Every Marunthagam feature from FEATURES.md. Tick a feature when it is built, tested and accepted: its task moves to Done for everyone." />
       <div className="card mb-4 flex flex-wrap items-center gap-4 p-4">
         <div className="min-w-48 flex-1">
           <Progress value={features.length ? (doneAll / features.length) * 100 : 0} />

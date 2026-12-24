@@ -1,5 +1,5 @@
 /**
- * Approval workflows (PLT-19): mirrors ApprovalService in meno-api (the value above which an approval is needed, the reason for
+ * Approval workflows (PLT-19): mirrors ApprovalService in marunthagam-api (the value above which an approval is needed, the reason for
  * a rejection). The API checks every rule again. The threshold stays a string (AGENTS.md rule 5): 0 or more, below 10,000,000,000,
  * up to 2 decimals.
  */

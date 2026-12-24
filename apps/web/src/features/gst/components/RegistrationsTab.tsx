@@ -1,7 +1,7 @@
 "use client";
 
-import type { GstRegistration } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, type DataColumn } from "@meno/ui";
+import type { GstRegistration } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useGstRegistrations } from "../queries";
 import { registrationName, stateText } from "../utils";

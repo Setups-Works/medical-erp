@@ -1,7 +1,7 @@
 "use client";
 
-import type { LineCheck } from "@meno/api-client";
-import { Badge, Callout, DataTable, Sheet, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { LineCheck } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, Sheet, Skeleton, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useInvoiceCheck } from "../queries";
 import { outcomeBadge, rateDiffers, statusBadge, supplyLabel } from "../validationUtils";

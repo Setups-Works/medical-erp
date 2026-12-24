@@ -1,4 +1,4 @@
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { problemField } from "./utils";

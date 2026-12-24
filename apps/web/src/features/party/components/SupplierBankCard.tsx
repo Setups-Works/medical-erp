@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { SupplierBank } from "@meno/api-client";
-import { Button, Callout, Card, Field, Input, Skeleton } from "@meno/ui";
-import { supplierBankForm, type SupplierBankFormInput, type SupplierBankFormValues } from "@meno/validation";
+import type { SupplierBank } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Input, Skeleton } from "@marunthagam/ui";
+import { supplierBankForm, type SupplierBankFormInput, type SupplierBankFormValues } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { IfscLookup, useIfscLookup } from "@/features/reference/components/IfscLookup";
 import { usePermissions } from "@/hooks/usePermissions";

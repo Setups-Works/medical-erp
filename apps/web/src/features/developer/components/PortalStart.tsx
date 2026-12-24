@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ApiKeyList, WebhookList } from "@meno/api-client";
-import { formatCount } from "@meno/ui";
+import type { ApiKeyList, WebhookList } from "@marunthagam/api-client";
+import { formatCount } from "@marunthagam/ui";
 import { KpiGrid } from "@/features/dashboard/components/KpiGrid";
 import { KpiTile } from "@/features/dashboard/components/KpiTile";
 import { tokenExample } from "../utils";

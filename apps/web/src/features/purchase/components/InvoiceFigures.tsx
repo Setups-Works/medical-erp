@@ -1,6 +1,6 @@
 "use client";
 
-import { StatStrip, formatCount, formatMoney, isoDateInZone } from "@meno/ui";
+import { StatStrip, formatCount, formatMoney, isoDateInZone } from "@marunthagam/ui";
 import { usePurchaseHistory } from "@/features/reports/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useInvoices } from "../queries";

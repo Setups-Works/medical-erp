@@ -1,7 +1,7 @@
 import { format, parseISO } from "date-fns";
-import type { Tint } from "@meno/ui";
-import { isApiError, type Body, type Response } from "@meno/api-client";
-import { BULK_ITEM_FIELDS, type BulkItemFieldKey, type BulkUpdateForm } from "@meno/validation";
+import type { Tint } from "@marunthagam/ui";
+import { isApiError, type Body, type Response } from "@marunthagam/api-client";
+import { BULK_ITEM_FIELDS, type BulkItemFieldKey, type BulkUpdateForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { ANY, NO_SCHEDULE } from "./utils";
 

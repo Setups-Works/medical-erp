@@ -2,7 +2,7 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { Skeleton } from "@meno/ui";
+import { Skeleton } from "@marunthagam/ui";
 import { api } from "@/lib/api";
 import { isOfflineWorkOpen, opensOffline } from "@/lib/offlinePage";
 import { useSession } from "../queries";

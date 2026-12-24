@@ -1,5 +1,5 @@
 /**
- * Stock inward / outward vouchers (IJX-01): mirrors StockVoucherService in meno-api. Quantities, MRP and cost stay strings
+ * Stock inward / outward vouchers (IJX-01): mirrors StockVoucherService in marunthagam-api. Quantities, MRP and cost stay strings
  * (AGENTS.md rule 5). An inward line needs the medicine, a batch number, an expiry that is not past, an MRP and a quantity (cost
  * may be 0 for free goods); an outward line needs a batch of the branch and a quantity. The API checks every rule again.
  */

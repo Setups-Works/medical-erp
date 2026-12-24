@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { SubStockistClaim, SubStockistHolding, SubStockistSupply } from "@meno/api-client";
-import { Badge, DataList, Pagination, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { SubStockistClaim, SubStockistHolding, SubStockistSupply } from "@marunthagam/api-client";
+import { Badge, DataList, Pagination, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { SUB_PAGE_SIZE, useSubClaims, useSubStock, useSubSupplies } from "../queries";
 import { LoadError } from "./LoadError";
 

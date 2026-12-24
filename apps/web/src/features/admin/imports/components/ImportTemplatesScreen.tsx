@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import type { ImportColumnView, ImportTemplateView, ImportValidationResult } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, Field, Icon, Input, PageHeader, Skeleton, Wordmark, cn, formatDate } from "@meno/ui";
-import { checkImportFile } from "@meno/validation";
+import type { ImportColumnView, ImportTemplateView, ImportValidationResult } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, Field, Icon, Input, PageHeader, Skeleton, Wordmark, cn, formatDate } from "@marunthagam/ui";
+import { checkImportFile } from "@marunthagam/validation";
 import { useTheme } from "@/hooks/useTheme";
 import { problemMessage } from "@/lib/problem";
 import { useDownloadFailedRows, useDownloadImportTemplate, useImportTemplates, useValidateImportWorkbook } from "../queries";
@@ -139,7 +139,7 @@ export function ImportTemplatesScreen() {
     <div className="flex min-h-dvh flex-col bg-paper">
       <header className="flex h-12 items-center justify-between border-b border-line px-4 sm:px-6">
         <div className="flex items-center gap-3">
-          <Link href="/dashboard/" className="rounded-tab" aria-label="MENO home">
+          <Link href="/dashboard/" className="rounded-tab" aria-label="Marunthagam home">
             <Wordmark size={24} />
           </Link>
           <span className="text-[12.5px] text-ink-4">/</span>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- stock and sales statement (WHS-17): mirrors StockStatementService in meno-api
+// ---------------------------------------------------------------- stock and sales statement (WHS-17): mirrors StockStatementService in marunthagam-api
 
 export const STATEMENT_MONTH_PATTERN = /^\d{4}-(0[1-9]|1[0-2])$/;
 export const STATEMENT_MONTH_MESSAGE = "Pick this month or an earlier one: a statement can't cover the future.";

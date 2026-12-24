@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Badge, Button, Callout, Field, Input, Select, Skeleton, formatMoney } from "@meno/ui";
-import { accountNameForm, ledgerOpeningForm, type AccountNameForm, type LedgerOpeningForm } from "@meno/validation";
+import { Badge, Button, Callout, Field, Input, Select, Skeleton, formatMoney } from "@marunthagam/ui";
+import { accountNameForm, ledgerOpeningForm, type AccountNameForm, type LedgerOpeningForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

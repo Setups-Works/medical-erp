@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SubStockist, SubStockistSale } from "@meno/api-client";
-import { Badge, Button, DataList, Pagination, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { SubStockist, SubStockistSale } from "@marunthagam/api-client";
+import { Badge, Button, DataList, Pagination, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { SUB_PAGE_SIZE, useCancelSale, useSubSales } from "../queries";
 import { CancelDialog } from "./CancelDialog";
 import { LoadError } from "./LoadError";

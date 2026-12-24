@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Icon, formatInstantInZone } from "@meno/ui";
+import { Button, Icon, formatInstantInZone } from "@marunthagam/ui";
 import { sessionStore } from "@/lib/session";
 import { supportSessionStore, useSupportSession } from "@/stores/supportSession";
 

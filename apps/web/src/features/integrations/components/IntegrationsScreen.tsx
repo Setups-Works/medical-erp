@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import { Badge, Button, Callout, Card, PageHeader, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, Card, PageHeader, formatDate } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
@@ -48,7 +48,7 @@ export function IntegrationsScreen() {
         <Service name="GST e-invoice provider" error={einvoice.error} state={{ label: !provider?.enabled ? "Not set up" : provider.provider === "TEST" ? "Test only" : (provider.provider ?? "Not set up"), on: false }} href="/gst/e-invoices/" />
         {has("payment.gateway.manage") && <PaymentLinksCard />}
         {has("hospital.ip.view") && <Service name="Hospital system (HMIS)" href="/admin/integrations/hospital/" note="Admissions, ward indents and IP bills. The hospital system connects with an API key." />}
-        {has("hospital.rx.view") && <Service name="Clinic software and ABDM" href="/admin/integrations/prescriptions/" note="Prescriptions sent to you. MENO is not an ABDM-certified system: an ABDM integrator sends them on with an API key." />}
+        {has("hospital.rx.view") && <Service name="Clinic software and ABDM" href="/admin/integrations/prescriptions/" note="Prescriptions sent to you. Marunthagam is not an ABDM-certified system: an ABDM integrator sends them on with an API key." />}
         {has("sales.gsp.manage") && <GspCard />}
       </div>
     </div>

@@ -1,6 +1,6 @@
-import { isApiError, type PurchaseTile } from "@meno/api-client";
-import { d, fixed } from "@meno/billing-engine";
-import { formatDate, formatMoney, type Tint } from "@meno/ui";
+import { isApiError, type PurchaseTile } from "@marunthagam/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { formatDate, formatMoney, type Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const ORDERS_HREF = "/purchase/orders/";

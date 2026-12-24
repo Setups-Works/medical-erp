@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
-import type { SaltOptions } from "@meno/api-client";
-import { Button, Callout, Field, Icon, Input, Select, SuggestInput } from "@meno/ui";
-import { MAX_COMPOSITION_LINES, compositionForm, type CompositionForm as CompositionFormValues } from "@meno/validation";
+import type { SaltOptions } from "@marunthagam/api-client";
+import { Button, Callout, Field, Icon, Input, Select, SuggestInput } from "@marunthagam/ui";
+import { MAX_COMPOSITION_LINES, compositionForm, type CompositionForm as CompositionFormValues } from "@marunthagam/validation";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { applyApiError } from "@/lib/problem";
 import { useCreateComposition, useSalts } from "../queries";

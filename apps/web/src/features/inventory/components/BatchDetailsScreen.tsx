@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isApiError, type BatchDetail, type BatchMovement } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, PageHeader, Pagination, Skeleton, Textarea, cn, formatDate, formatMoney } from "@meno/ui";
-import { BATCH_REASON_MAX, batchStatusSchema } from "@meno/validation";
+import { isApiError, type BatchDetail, type BatchMovement } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, PageHeader, Pagination, Skeleton, Textarea, cn, formatDate, formatMoney } from "@marunthagam/ui";
+import { BATCH_REASON_MAX, batchStatusSchema } from "@marunthagam/validation";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -146,7 +146,7 @@ export function BatchDetailsScreen() {
       {permissions.has(BATCH_BLOCK_PERMISSION) && <StatusForm key={`${data.id}-${data.status}`} batch={data} />}
       <Ledger id={id} />
       <p className="text-[12.5px] text-ink-3" data-testid="batch-not-built">
-        Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can&rsquo;t be billed in MENO.
+        Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can&rsquo;t be billed in Marunthagam.
       </p>
     </>,
     "batch-details",

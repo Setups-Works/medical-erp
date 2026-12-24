@@ -1,5 +1,5 @@
 /**
- * Chain indents (PUR-20): mirrors IndentService in meno-api (quantity, notes, need-by date, reasons). The API checks every rule
+ * Chain indents (PUR-20): mirrors IndentService in marunthagam-api (quantity, notes, need-by date, reasons). The API checks every rule
  * again; the limits it sends (`GET /indents/options`) are passed in. Quantities stay strings (AGENTS.md rule 5).
  */
 import { z } from "zod";

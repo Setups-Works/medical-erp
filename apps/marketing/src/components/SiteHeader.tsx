@@ -81,9 +81,9 @@ export function SiteHeader() {
       <header className={scrolled ? "header is-scrolled" : "header"}>
         <div className="wrap header__in">
           <div className="header__left">
-            <Link href="/" className="brand" aria-label="MENO home">
+            <Link href="/" className="brand" aria-label="Marunthagam home">
               <BrandMark />
-              MENO
+              Marunthagam
             </Link>
             <nav className="header__nav" aria-label="Main">
               <Dropdown label="Product" items={productMenu} active={productActive} wide />

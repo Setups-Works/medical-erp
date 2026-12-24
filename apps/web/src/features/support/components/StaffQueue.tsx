@@ -3,7 +3,7 @@
 import { usePlatformStaff } from "@/features/platform/session";
 import { Tickets } from "./Tickets";
 
-/** MENO's side of the help desk (ADM-11), on the platform home for staff who answer tickets. */
+/** Marunthagam's side of the help desk (ADM-11), on the platform home for staff who answer tickets. */
 export function StaffQueue() {
   const staff = usePlatformStaff();
   if (!staff?.permissions?.includes("platform.support.manage")) return null;

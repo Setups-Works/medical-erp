@@ -1,6 +1,6 @@
 "use client";
 
-import { formatDate, formatMoney } from "@meno/ui";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 import { useCustomerVouchers } from "@/features/giftVouchers/queries";
 
 /** The customer holds a voucher (CRM-09). It never fills in the code: the customer shows it, so picking a name can't spend their money. */

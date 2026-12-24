@@ -1,5 +1,5 @@
-import { isApiError } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const CHALLANS_HREF = "/sales/challans/";

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { PodRow } from "@meno/api-client";
-import { Badge, Callout, DataList, DatePicker, Field, FilterBar, Pagination, Segmented, formatDate, type DataColumn } from "@meno/ui";
-import { podFilter } from "@meno/validation";
+import type { PodRow } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, DatePicker, Field, FilterBar, Pagination, Segmented, formatDate, type DataColumn } from "@marunthagam/ui";
+import { podFilter } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { POD_PAGE_SIZE, usePodReport } from "../queries";
 

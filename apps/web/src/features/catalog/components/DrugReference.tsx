@@ -1,7 +1,7 @@
 "use client";
 
-import type { DrugLeaflet } from "@meno/api-client";
-import { Badge, Button, Callout, Skeleton } from "@meno/ui";
+import type { DrugLeaflet } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDrugReference } from "../queries";
 

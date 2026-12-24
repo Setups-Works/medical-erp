@@ -1,6 +1,6 @@
 # Masters
 
-> Master data is the reference data every transaction uses. This page lists **every master in MENO**, where it lives in the menu, and who builds it. Menu: [NAVIGATION.md](../design/NAVIGATION.md) (group **Masters**). Pages and phases: [PAGES.md](PAGES.md). Owners: [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
+> Master data is the reference data every transaction uses. This page lists **every master in Marunthagam**, where it lives in the menu, and who builds it. Menu: [NAVIGATION.md](../design/NAVIGATION.md) (group **Masters**). Pages and phases: [PAGES.md](PAGES.md). Owners: [OWNERSHIP_MATRIX.md](../team/OWNERSHIP_MATRIX.md).
 
 Field-by-field specification of the supplier, customer and product forms (tabs, required fields, options, rules): [MASTER_FIELDS.md](MASTER_FIELDS.md). Transaction documents (fields, checks, posting): [DOCUMENT_FIELDS.md](DOCUMENT_FIELDS.md). First-run set-up: [ONBOARDING.md](ONBOARDING.md).
 

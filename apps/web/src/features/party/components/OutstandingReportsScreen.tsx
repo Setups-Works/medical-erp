@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Segmented } from "@meno/ui";
+import { Segmented } from "@marunthagam/ui";
 import { PartyBalancesScreen } from "./PartyBalancesScreen";
 
 const VIEWS = [

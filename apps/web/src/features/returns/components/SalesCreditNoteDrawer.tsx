@@ -1,7 +1,7 @@
 "use client";
 
-import { d } from "@meno/billing-engine";
-import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@meno/ui";
+import { d } from "@marunthagam/billing-engine";
+import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { useSalesCreditNote } from "../salesCreditNoteQueries";
 import { creditNoteActionLabel, salesCreditNoteErrorMessage, settleText } from "../salesCreditNoteUtils";
 import { customerLabel } from "../salesReturnUtils";

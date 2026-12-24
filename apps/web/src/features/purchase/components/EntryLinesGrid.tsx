@@ -2,9 +2,9 @@
 
 import { useRef } from "react";
 import type { UseFormReturn } from "react-hook-form";
-import type { ItemDetail } from "@meno/api-client";
-import { Button, Icon, Input, cn, formatMoney, moveInGrid } from "@meno/ui";
-import type { PurchaseEntryForm } from "@meno/validation";
+import type { ItemDetail } from "@marunthagam/api-client";
+import { Button, Icon, Input, cn, formatMoney, moveInGrid } from "@marunthagam/ui";
+import type { PurchaseEntryForm } from "@marunthagam/validation";
 import type { LineEstimate } from "../entryTotals";
 
 const CELLS = [

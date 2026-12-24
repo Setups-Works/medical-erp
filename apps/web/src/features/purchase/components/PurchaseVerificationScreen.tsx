@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { PurchaseInvoiceSummary } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, Pagination, ReportPage, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import type { PurchaseInvoiceSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, Pagination, ReportPage, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { usePurchaseInvoice } from "../entryQueries";

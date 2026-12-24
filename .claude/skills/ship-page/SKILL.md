@@ -1,6 +1,6 @@
 ---
 name: ship-page
-description: Take ONE MENO page from nothing to merged and Implemented: database, backend, frontend, tests, PR, finish-page, wait for green, merge, confirm in the Hub. Use when a developer pastes a prompt from Hub → Pages + prompts, or says "ship the <X> page", "complete <route> and merge it", "finish this page fully". build-page stops at the PR; this one goes through the merge.
+description: Take ONE Marunthagam page from nothing to merged and Implemented: database, backend, frontend, tests, PR, finish-page, wait for green, merge, confirm in the Hub. Use when a developer pastes a prompt from Hub → Pages + prompts, or says "ship the <X> page", "complete <route> and merge it", "finish this page fully". build-page stops at the PR; this one goes through the merge.
 ---
 
 # Ship a page

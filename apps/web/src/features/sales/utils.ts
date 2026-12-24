@@ -1,5 +1,5 @@
-import { formatMoney, type Tint } from "@meno/ui";
-import { isApiError, type RetailTile } from "@meno/api-client";
+import { formatMoney, type Tint } from "@marunthagam/ui";
+import { isApiError, type RetailTile } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 
 /** Tile order and titles. Tiles the server doesn't send are not drawn; keys we don't know are shown after these, titled from the key. */
@@ -89,7 +89,7 @@ export const customerLabel = (name: string | null | undefined): string => (name 
 /** "1 line" / "3 lines" for the invoice's line count. */
 export const linesText = (count: number | undefined): string => `${count ?? 0} ${count === 1 ? "line" : "lines"}`;
 
-/** meno-api writes the SALES_* messages for people, so they are shown as sent; the shared codes get their usual wording. */
+/** marunthagam-api writes the SALES_* messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesInvoiceErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error) && error.code.startsWith("SALES_") && error.detail) return error.detail;
   return problemMessage(error, fallback);

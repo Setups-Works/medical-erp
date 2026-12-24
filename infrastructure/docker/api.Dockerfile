@@ -1,5 +1,5 @@
-# meno-api image: multi-stage, layered jar, non-root, healthcheck (infrastructure/AGENTS.md).
-# Build from the repo root:  docker build -f infrastructure/docker/api.Dockerfile -t meno-api backend/meno-api
+# marunthagam-api image: multi-stage, layered jar, non-root, healthcheck (infrastructure/AGENTS.md).
+# Build from the repo root:  docker build -f infrastructure/docker/api.Dockerfile -t marunthagam-api backend/marunthagam-api
 # Used by CI (build + Trivy scan) and by docker compose. The free App Service deploy ships the jar instead (ADR-0018).
 
 # ---- build ----
@@ -12,7 +12,7 @@ RUN ./mvnw -B -q dependency:go-offline
 COPY src/ src/
 # Tests run in CI before this image is built; the image build only packages.
 RUN ./mvnw -B -q -DskipTests package \
- && java -Djarmode=tools -jar target/meno-api-*.jar extract --layers --launcher --destination /extracted
+ && java -Djarmode=tools -jar target/marunthagam-api-*.jar extract --layers --launcher --destination /extracted
 
 # ---- runtime ----
 FROM eclipse-temurin:21.0.13.1_2-jre-noble@sha256:db4cf61361c5cea7f09b6bbfecfc909f5be488e00f8fb03a17c4426df1e05a25

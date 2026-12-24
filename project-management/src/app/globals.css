@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* MENO design language: paper and ink. Light (default) and Dark only. Tokens are the only source of colour. */
+/* Marunthagam design language: paper and ink. Light (default) and Dark only. Tokens are the only source of colour. */
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {

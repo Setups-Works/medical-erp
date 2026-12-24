@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, EmptyState, Skeleton } from "@meno/ui";
+import { Callout, EmptyState, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { formatDateTime } from "@/features/reports/utils";
 import { useChanges } from "../queries";

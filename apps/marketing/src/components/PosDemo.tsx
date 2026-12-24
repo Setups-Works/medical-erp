@@ -189,7 +189,7 @@ export function PosDemo() {
     >
       <div className="pos__bar">
         <span>
-          <b>MENO</b> · Counter 1 · <span style={{ color: "var(--green-live)" }}>● Online</span>
+          <b>Marunthagam</b> · Counter 1 · <span style={{ color: "var(--green-live)" }}>● Online</span>
         </span>
         <span className="pos__keys">
           <span>
@@ -351,7 +351,7 @@ export function PosDemo() {
           {saved !== null ? (
             <div className="printout" aria-live="polite">
               <div className="receipt mono">
-                <div style={{ justifyContent: "center", fontWeight: 700 }}>MENO DEMO PHARMACY · BILL R-{saved}</div>
+                <div style={{ justifyContent: "center", fontWeight: 700 }}>Marunthagam DEMO PHARMACY · BILL R-{saved}</div>
                 {lines.map((l) => (
                   <div key={l.item.id}>
                     <span>

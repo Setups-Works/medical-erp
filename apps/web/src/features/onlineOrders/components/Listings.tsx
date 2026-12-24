@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "@meno/ui";
+import { Button, Input } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { useListItem, useListings, useUnlistItem } from "../queries";

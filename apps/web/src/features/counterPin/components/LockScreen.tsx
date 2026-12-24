@@ -2,8 +2,8 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Dialog, DialogContent, Field, Input, PasswordInput, Skeleton } from "@meno/ui";
-import { isApiError } from "@meno/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Input, PasswordInput, Skeleton } from "@marunthagam/ui";
+import { isApiError } from "@marunthagam/api-client";
 import { useLogout } from "@/features/auth/queries";
 import { useThisDevice } from "@/features/devices/sessionQueries";
 import { problemMessage } from "@/lib/problem";

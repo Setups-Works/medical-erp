@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { formatDate } from "@meno/ui";
+import { formatDate } from "@marunthagam/ui";
 import { deviceBridge } from "@/lib/desktopDevice";
 import { verifyLicenseCertificate } from "@/lib/licenseCertificate";
 import { keys } from "@/lib/query/keys";

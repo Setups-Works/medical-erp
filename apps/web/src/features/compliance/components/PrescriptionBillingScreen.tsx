@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { PrescriptionBillingView, SalesInvoiceSummary } from "@meno/api-client";
-import { prescriptionInvoiceLink } from "@meno/validation";
-import { Badge, Button, Callout, ConfirmDialog, EmptyState, ReportPage, SearchInput, Skeleton, formatDate, formatDateLong, formatMoney } from "@meno/ui";
+import type { PrescriptionBillingView, SalesInvoiceSummary } from "@marunthagam/api-client";
+import { prescriptionInvoiceLink } from "@marunthagam/validation";
+import { Badge, Button, Callout, ConfirmDialog, EmptyState, ReportPage, SearchInput, Skeleton, formatDate, formatDateLong, formatMoney } from "@marunthagam/ui";
 import { useSalesInvoice, useSalesInvoices } from "@/features/sales/queries";
 import { salesInvoiceHref } from "@/features/sales/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

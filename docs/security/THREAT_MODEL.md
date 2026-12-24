@@ -15,9 +15,9 @@
 ## 2. Trust boundaries
 
 ```
-Browser / desktop renderer ──TLS──▶ Nginx/WAF ──▶ meno-api ──▶ PostgreSQL (RLS) / Redis / Blob
-Desktop main process ── SQLite (SQLCipher) ── sync ──TLS──▶ meno-api
-meno-api ──TLS──▶ GSP/IRP · WhatsApp · SMS · payment gateway · medicine data · email
+Browser / desktop renderer ──TLS──▶ Nginx/WAF ──▶ marunthagam-api ──▶ PostgreSQL (RLS) / Redis / Blob
+Desktop main process ── SQLite (SQLCipher) ── sync ──TLS──▶ marunthagam-api
+marunthagam-api ──TLS──▶ GSP/IRP · WhatsApp · SMS · payment gateway · medicine data · email
 Super admin / support ──▶ platform console (separate role, MFA, JIT)
 CI/CD ──▶ container registry ──▶ VM / cluster
 ```

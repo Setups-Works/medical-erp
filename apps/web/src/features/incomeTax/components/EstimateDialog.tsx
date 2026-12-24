@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { IncomeTaxOverview } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Input, Select } from "@meno/ui";
-import { taxEstimateForm, type TaxEstimateValues } from "@meno/validation";
+import type { IncomeTaxOverview } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Input, Select } from "@marunthagam/ui";
+import { taxEstimateForm, type TaxEstimateValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useSaveTaxEstimate } from "../queries";
 import { taxYearLabel } from "../utils";
@@ -43,7 +43,7 @@ function Content({ onClose, t }: Omit<Props, "open">) {
   return (
     <DialogContent
       title={`Tax estimate for ${taxYearLabel(t.taxYear ?? 0)}`}
-      description="Ask your accountant for these figures. MENO works out what is due by each date."
+      description="Ask your accountant for these figures. Marunthagam works out what is due by each date."
       footer={
         <>
           <Button variant="outline" onClick={onClose} disabled={save.isPending}>

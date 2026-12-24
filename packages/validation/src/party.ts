@@ -1,6 +1,6 @@
 /**
  * Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24). Same rules and words as `PartyInput` and
- * `PartyAddService` in meno-api (the backend wins when they differ). Option lists (types, registration types and their
+ * `PartyAddService` in marunthagam-api (the backend wins when they differ). Option lists (types, registration types and their
  * GSTIN rule, contact / address / licence kinds) come from GET /api/v1/party-options, never from this file (rule 13):
  * the schema is built from them with `partyForm(rules)`.
  */
@@ -178,7 +178,7 @@ export const toCustomerContact = (v: CustomerContactValues, billingType: string)
 });
 
 /**
- * Party merge (PTY-31): mirrors PartyMergeRequest in meno-api, with the same messages. The versions are the ones the
+ * Party merge (PTY-31): mirrors PartyMergeRequest in marunthagam-api, with the same messages. The versions are the ones the
  * person saw (optimistic lock). `confirmGstinDiffers` is the owner's tick when both parties carry a different GSTIN;
  * whether it is needed is the API's answer (PARTY_MERGE_GSTIN_MISMATCH). Same kind, active, not merged before and no
  * clashing supplier invoice numbers are the API's answers (PARTY_MERGE_*).

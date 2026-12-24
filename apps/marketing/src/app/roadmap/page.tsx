@@ -5,7 +5,7 @@ import { RoadmapTrack } from "@/components/RoadmapTrack";
 
 export const metadata: Metadata = {
   title: "Roadmap",
-  description: "MENO's delivery phases from foundation to pilot to growth, with honest dates.",
+  description: "Marunthagam's delivery phases from foundation to pilot to growth, with honest dates.",
 };
 
 export default function RoadmapPage() {

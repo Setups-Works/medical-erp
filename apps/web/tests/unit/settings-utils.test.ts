@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { SettingGroup } from "@meno/api-client";
-import { settingFieldName, settingsForm } from "@meno/validation";
+import type { SettingGroup } from "@marunthagam/api-client";
+import { settingFieldName, settingsForm } from "@marunthagam/validation";
 import { ADMIN_TILES, changedSettings, limitChanged, limitToField, settingFieldNames, settingsToForm, visibleTiles } from "@/features/settings/utils";
 
 const groups: SettingGroup[] = [

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ChequeLeaf } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, Field, Input, Sheet, Skeleton, formatDate, formatMoney } from "@meno/ui";
-import { chequeIssueForm } from "@meno/validation";
+import type { ChequeLeaf } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, Field, Input, Sheet, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
+import { chequeIssueForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useChequeBook, useCloseChequeBook, useIssueCheque, useVoidChequeLeaf } from "../queries";

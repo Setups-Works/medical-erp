@@ -1,8 +1,8 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DocumentMasterUpdateRequest, NewDocumentMasterRequest } from "@meno/api-client";
-import type { DocumentMasterKind } from "@meno/validation";
+import type { DocumentMasterUpdateRequest, NewDocumentMasterRequest } from "@marunthagam/api-client";
+import type { DocumentMasterKind } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

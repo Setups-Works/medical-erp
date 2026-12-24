@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { ExportJob } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Pagination, Segmented, formatCount, formatDate, formatFileSize, type DataColumn } from "@meno/ui";
+import type { ExportJob } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Pagination, Segmented, formatCount, formatDate, formatFileSize, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { EXPORT_PAGE_SIZE, useCancelExport, useDownloadExport, useExportJobs, useRunExport } from "../queries";
 import { CLASS_TINT, STATUS_LABEL, STATUS_TINT, filterText } from "../utils";

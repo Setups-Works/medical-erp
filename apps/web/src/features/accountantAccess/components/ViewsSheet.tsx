@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { AccountantView } from "@meno/api-client";
-import { Callout, DataTable, Pagination, formatDate, type TableColumn } from "@meno/ui";
+import type { AccountantView } from "@marunthagam/api-client";
+import { Callout, DataTable, Pagination, formatDate, type TableColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { ACCOUNTANT_PAGE_SIZE, useAccountantViews } from "../queries";

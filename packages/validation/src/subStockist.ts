@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- sub-stockists (WHS-18): mirrors SubStockistRules in meno-api
+// ---------------------------------------------------------------- sub-stockists (WHS-18): mirrors SubStockistRules in marunthagam-api
 
 export const SUB_QTY_PATTERN = /^(0|[1-9][0-9]{0,4})(\.[0-9]{1,3})?$/;
 export const SUB_QTY_MESSAGE = "Enter a quantity below 1,00,000 with up to 3 decimals.";

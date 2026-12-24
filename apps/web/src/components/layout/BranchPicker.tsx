@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Dialog, DialogContent, Icon } from "@meno/ui";
+import { Badge, Button, Dialog, DialogContent, Icon } from "@marunthagam/ui";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { ALL_BRANCHES, setActiveBranch, useStoredBranch } from "@/stores/activeBranch";
 import { setBranchPickerOpen, useBranchPickerOpen } from "@/stores/branchPicker";

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { DamagedLine } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { DamagedLine } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { BREAKAGE_CLAIM_TYPE, claimFromBatchHref } from "@/features/returns/claimUtils";
 import { NEW_RETURN_HREF, SUPPLIER_CLAIMS_HREF } from "@/features/returns/utils";

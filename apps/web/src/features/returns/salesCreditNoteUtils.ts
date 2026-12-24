@@ -1,4 +1,4 @@
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 
 export const SALES_CREDIT_NOTE_PERMISSION = "returns.creditnote.view";
@@ -9,7 +9,7 @@ export const SETTLEMENT_UNDECIDED = "Not decided";
 /** What a note says about how the customer is settled: the API's label, or "Not decided" while it has none. */
 export const settleText = (label: string | null | undefined): string => (label && label.trim() ? label.trim() : SETTLEMENT_UNDECIDED);
 
-/** meno-api writes the RETURNS_CREDIT_NOTE_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
+/** marunthagam-api writes the RETURNS_CREDIT_NOTE_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesCreditNoteErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error) && error.code.startsWith("RETURNS_CREDIT_NOTE_") && error.detail) return error.detail;
   return problemMessage(error, fallback);

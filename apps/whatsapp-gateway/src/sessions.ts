@@ -152,7 +152,7 @@ export class Sessions implements Gateway {
     const socket = makeWASocket({
       auth: { creds: state.creds, keys: makeCacheableSignalKeyStore(state.keys, logger) },
       logger,
-      browser: Browsers.appropriate("MENO"),
+      browser: Browsers.appropriate("Marunthagam"),
       markOnlineOnConnect: false,
       syncFullHistory: false,
       getMessage: async (key) => {

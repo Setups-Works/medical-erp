@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@meno/ui";
+import { Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useYearClosing } from "../queries";
 

@@ -55,7 +55,7 @@ Preconditions for all: tenant with company and branch, user with the master's cr
 | TC-MFM-32 | PIN shape | B | M | `600001`, `60001`, `6000011`, `060001` | Only the first is valid | Not run |
 | TC-MFM-33 | IFSC fills bank and branch | F | H | Enter a known IFSC | Bank and branch filled; not directly editable to a wrong bank | Not run |
 | TC-MFM-34 | IFSC invalid | N | M | `HDFC1001234`, 10 chars | Field error each time; nothing is looked up | Not run |
-| TC-MFM-34a | IFSC missing from MENO's list | F | H | `KKBK0000469` with an empty IFSC list, online lookup on (ADR-0027) | Kotak Mahindra Bank, ANNA NAGAR and the address shown | Not run |
+| TC-MFM-34a | IFSC missing from Marunthagam's list | F | H | `KKBK0000469` with an empty IFSC list, online lookup on (ADR-0027) | Kotak Mahindra Bank, ANNA NAGAR and the address shown | Not run |
 | TC-MFM-34b | IFSC nobody knows, or directory down | N | H | `KKBK0999999`; then with the directory unreachable | Warning; bank and branch become typed, required fields; saving works | Not run |
 | TC-MFM-35 | GSTIN Fetch success | F | H | Fetch a test GSTIN from the verification adapter's test/sandbox | Legal name, trade name, state, address, GST status filled and marked as fetched | Not run |
 | TC-MFM-36 | GSTIN Fetch failure | N | H | Fetch with the provider down, and with an unknown GSTIN | Friendly message; form stays usable; nothing partially overwritten | Not run |

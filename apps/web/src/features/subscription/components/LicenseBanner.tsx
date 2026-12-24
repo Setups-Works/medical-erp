@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Callout } from "@meno/ui";
+import { Callout } from "@marunthagam/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

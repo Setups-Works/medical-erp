@@ -1,6 +1,6 @@
-import type { GiftVoucher, Offer, OfferRequest } from "@meno/api-client";
-import { formatDate, type Tint } from "@meno/ui";
-import type { FlashSaleValues } from "@meno/validation";
+import type { GiftVoucher, Offer, OfferRequest } from "@marunthagam/api-client";
+import { formatDate, type Tint } from "@marunthagam/ui";
+import type { FlashSaleValues } from "@marunthagam/validation";
 
 export const VOUCHER_VIEW = "sales.voucher.view";
 export const VOUCHER_MANAGE = "sales.voucher.manage";

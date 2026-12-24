@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { Callout, DataTable, Select } from "@meno/ui";
+import { Callout, DataTable, Select } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useSalesmanLogins, useSetSalesmanLogin } from "../queries";
 

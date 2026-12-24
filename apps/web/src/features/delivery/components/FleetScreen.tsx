@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { FleetRider, FleetShift, FleetVehicle, FleetZone } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { FleetRider, FleetShift, FleetVehicle, FleetZone } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { daysText, paperState } from "../fleet";

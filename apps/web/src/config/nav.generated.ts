@@ -227,7 +227,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Tenant Health","route":"/admin/health","edition":"B","features":["PLT-40"],"permission":"tenancy.health.view","live":true},
 ];
 
-/** MENO staff sidebar (NAVIGATION.md "Platform sidebar"). */
+/** Marunthagam staff sidebar (NAVIGATION.md "Platform sidebar"). */
 export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Overview","label":"Platform dashboard","route":"/platform","edition":"B","features":["DSH-09","PLT-15"],"permission":"platform.customer.view","live":true},
   {"group":"Customers","label":"Onboarding pipeline","route":"/platform/onboarding","edition":"B","features":["PLT-28"],"permission":"platform.customer.view","live":true},

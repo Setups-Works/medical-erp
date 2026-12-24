@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useKeyText, Button, Callout, Icon, Input, PageHeader } from "@meno/ui";
+import { useKeyText, Button, Callout, Icon, Input, PageHeader } from "@marunthagam/ui";
 import { useResetAllShortcuts, useMyShortcuts } from "../queries";
 import { ShortcutList } from "./ShortcutList";
 

@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type OfflineCatalogue, type PosBillRequest } from "@meno/api-client";
+import { ApiError, type OfflineCatalogue, type PosBillRequest } from "@marunthagam/api-client";
 
 const post = vi.fn();
 const added: { key: string; payload: string }[] = [];

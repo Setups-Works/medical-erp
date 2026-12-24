@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ImportJobView } from "@meno/api-client";
+import type { ImportJobView } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { JOB_PAGE_SIZE, ROW_PAGE_SIZE, pollListWhileWorking, pollWhileWorking, type RowStatus } from "./utils";

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CentralControl, CentralEntity } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, Field, Input, formatCount, formatDate, type DataColumn } from "@meno/ui";
-import { centralPushForm } from "@meno/validation";
+import type { CentralControl, CentralEntity } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, Field, Input, formatCount, formatDate, type DataColumn } from "@marunthagam/ui";
+import { centralPushForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { usePushCentral } from "../queries";
 

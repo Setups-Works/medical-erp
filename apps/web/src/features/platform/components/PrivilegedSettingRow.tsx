@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { PrivilegedSetting } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input } from "@meno/ui";
-import { privilegedSettingEdit, type PrivilegedSettingEdit, type PrivilegedSettingEditForm } from "@meno/validation";
+import type { PrivilegedSetting } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input } from "@marunthagam/ui";
+import { privilegedSettingEdit, type PrivilegedSettingEdit, type PrivilegedSettingEditForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useUpdatePrivilegedSetting } from "../privilegedQueries";
 import { SETTING_HELP } from "../privilegedLabels";

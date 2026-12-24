@@ -1,5 +1,5 @@
-import { isApiError } from "@meno/api-client";
-import { formatDate, type Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { formatDate, type Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const INSPECTION_VIEW_PERMISSION = "returns.inspection.view";
@@ -24,7 +24,7 @@ export const INSPECTION_TABS: { value: string; label: string }[] = [
 
 export const inspectionCustomer = (name: string | null | undefined): string => (name && name.trim() ? name.trim() : WALK_IN);
 
-/** meno-api writes the RETURNS_INSPECTION_ messages for people, so they are shown as sent; a version clash gets the screen's own words. */
+/** marunthagam-api writes the RETURNS_INSPECTION_ messages for people, so they are shown as sent; a version clash gets the screen's own words. */
 export function inspectionErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error)) {
     if (error.code === "COMMON_VERSION_CONFLICT") return INSPECTION_STALE;

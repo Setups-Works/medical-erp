@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { DeletionRequest, RetentionPolicy } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, Field, Input, PageHeader, SearchInput, Select, Skeleton, formatDate } from "@meno/ui";
+import type { DeletionRequest, RetentionPolicy } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, Field, Input, PageHeader, SearchInput, Select, Skeleton, formatDate } from "@marunthagam/ui";
 import { useCustomerChoices } from "../customerChoices";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

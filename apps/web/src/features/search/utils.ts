@@ -1,4 +1,4 @@
-import { translate } from "@meno/ui";
+import { translate } from "@marunthagam/ui";
 import { canOpen, type NavItemSpec } from "@/config/nav";
 
 /** One line in command search. `href` is always an in-app route; `kind` groups the results. */

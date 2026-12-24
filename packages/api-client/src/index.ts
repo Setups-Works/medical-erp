@@ -1,6 +1,6 @@
 export { ApiError, createApiClient, isApiError, isNoAnswerStatus, type ApiClient, type ApiClientConfig, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
-import type { components as Built } from "./generated/meno-api";
+import type { components as Built } from "./generated/marunthagam-api";
 
 /** Schema aliases so features never hand-write request or response types (AGENTS.md rule 9). */
 type S = Built["schemas"];
@@ -536,7 +536,7 @@ export type PrescriptionLegalHoldRequest = S["LegalHoldRequest"];
 
 export type InvitationView = S["InvitationPreview"];
 export type AcceptInvitationRequest = S["AcceptInvitationRequest"];
-// platform (MENO staff realm, ADR-0020) and reference data (PLT-22)
+// platform (Marunthagam staff realm, ADR-0020) and reference data (PLT-22)
 export type PlatformSession = S["PlatformSession"];
 export type PlatformStaff = S["PlatformStaff"];
 export type PlatformMfaChallenge = S["PlatformMfaChallenge"];
@@ -985,7 +985,7 @@ export type VaultStatus = S["VaultStatus"];
 export type KeyRotationRun = S["KeyRotationRun"];
 export type KeyRotationResult = S["KeyRotationResult"];
 
-// Data residency and leaving MENO (PLT-37)
+// Data residency and leaving Marunthagam (PLT-37)
 export type DataResidency = S["DataResidency"];
 export type DataLocation = S["DataLocation"];
 export type RetentionRule = S["RetentionRule"];

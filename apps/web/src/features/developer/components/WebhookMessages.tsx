@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { WebhookList } from "@meno/api-client";
-import { Badge, Button, Callout, Select } from "@meno/ui";
+import type { WebhookList } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Select } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";

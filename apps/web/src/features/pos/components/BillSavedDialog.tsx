@@ -1,8 +1,8 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { PosBill } from "@meno/api-client";
-import { Button, Dialog, DialogContent, Icon, Kbd, formatDate, formatMoney } from "@meno/ui";
+import type { PosBill } from "@marunthagam/api-client";
+import { Button, Dialog, DialogContent, Icon, Kbd, formatDate, formatMoney } from "@marunthagam/ui";
 import { printHref } from "@/features/sales/printUtils";
 import { salesInvoiceHref } from "@/features/sales/utils";
 

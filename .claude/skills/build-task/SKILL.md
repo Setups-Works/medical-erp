@@ -1,6 +1,6 @@
 ---
 name: build-task
-description: Do one MENO Hub task that isn't a page (a shared master or schema, an adapter, a fix, a decision record, a compliance confirmation) end to end, keeping its Hub card updated. Use when the developer says "build / do / work on task 1050", "#1050", or picks a non-page task from build-next. For a page from docs/product/PAGES.md use build-page instead.
+description: Do one Marunthagam Hub task that isn't a page (a shared master or schema, an adapter, a fix, a decision record, a compliance confirmation) end to end, keeping its Hub card updated. Use when the developer says "build / do / work on task 1050", "#1050", or picks a non-page task from build-next. For a page from docs/product/PAGES.md use build-page instead.
 ---
 
 # Build a task

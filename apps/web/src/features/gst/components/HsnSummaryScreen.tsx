@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { isApiError, type HsnSummaryRow } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, Field, FilterBar, Icon, ReportPage, Select, Table, TBody, Td, Th, THead, Tr, formatCount, formatMoney, isoDateInZone } from "@meno/ui";
-import { hsnSummaryRangeForm } from "@meno/validation";
+import { isApiError, type HsnSummaryRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, Field, FilterBar, Icon, ReportPage, Select, Table, TBody, Td, Th, THead, Tr, formatCount, formatMoney, isoDateInZone } from "@marunthagam/ui";
+import { hsnSummaryRangeForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useHsnSummary, useHsnSummaryOptions, type HsnSummaryFilter } from "../queries";
@@ -20,7 +20,7 @@ const rowKey = (r: HsnSummaryRow) => `${r.hsn ?? "none"}|${r.unitCode ?? ""}|${r
 
 /**
  * HSN summary (/gst/hsn-summary, GST-02): the outward supplies of a period grouped the way GSTR-1 table 12 groups them,
- * by HSN, unit and GST rate. A read-only summary for review: MENO prepares GST data, it does not file returns. Only
+ * by HSN, unit and GST rate. A read-only summary for review: Marunthagam prepares GST data, it does not file returns. Only
  * posted sales invoices count; credit notes / returns and purchases are not included yet. Lines whose medicine has no HSN
  * form a highlighted row so they can be fixed on the medicine. Needs taxation.report.view; the API checks every call.
  * The window limit comes from the API's options, not from this file.
@@ -184,7 +184,7 @@ export function HsnSummaryScreen() {
       figures={figures}
       footer={
         <div className="flex flex-col gap-1 text-[12.5px] text-ink-3" data-testid="hsn-notes">
-          <p>This summary is for review. MENO prepares GST data; it does not file returns.</p>
+          <p>This summary is for review. Marunthagam prepares GST data; it does not file returns.</p>
           <p>Not included yet: credit notes and returns, purchases. HSN is shown as saved on the medicine today.</p>
         </div>
       }

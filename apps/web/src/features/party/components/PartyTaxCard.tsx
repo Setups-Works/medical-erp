@@ -3,8 +3,8 @@
 import { useRef, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, Checkbox, Field, Input, Select, Skeleton } from "@meno/ui";
-import { partyTaxForm, type PartyTaxFormValues } from "@meno/validation";
+import { Button, Callout, Card, Checkbox, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { partyTaxForm, type PartyTaxFormValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSetTax, useTax, useUdyamCertificate } from "../taxQueries";

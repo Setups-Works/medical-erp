@@ -10,10 +10,10 @@ import { resolveStaticFile } from "./staticPath";
 
 /**
  * The window loads the apps/web static export through a private `meno://app` origin (not file://), so absolute
- * `/_next/...` assets, deep links and refresh behave exactly as under Nginx. `/api/*` is forwarded to meno-api, which
+ * `/_next/...` assets, deep links and refresh behave exactly as under Nginx. `/api/*` is forwarded to marunthagam-api, which
  * keeps the browser code unchanged ("" = same origin) and the refresh cookie first-party. Nothing remote is loaded.
  */
-// userData (config.json, cookies) lives in a folder named MENO, not after the npm package.
+// userData (config.json, cookies) lives in a folder named Marunthagam, not after the npm package.
 app.setName("MENO");
 
 const SCHEME = "meno";
@@ -87,7 +87,7 @@ function createWindow(): void {
     minWidth: 1024,
     minHeight: 640,
     show: false,
-    title: "MENO",
+    title: "Marunthagam",
     webPreferences: {
       preload: join(__dirname, "..", "preload", "index.js"),
       contextIsolation: true,

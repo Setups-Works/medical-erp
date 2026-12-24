@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
-import { SuggestInput, type SuggestInputProps } from "@meno/ui";
+import { SuggestInput, type SuggestInputProps } from "@marunthagam/ui";
 import { useHsnCodes } from "../addQueries";
 
 /**

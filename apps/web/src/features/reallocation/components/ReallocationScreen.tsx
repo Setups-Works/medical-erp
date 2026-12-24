@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ReallocationSuggestion } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, EmptyState, FilterBar, ReportPage, Select, Skeleton, formatDate, type TableColumn } from "@meno/ui";
+import type { ReallocationSuggestion } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, EmptyState, FilterBar, ReportPage, Select, Skeleton, formatDate, type TableColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateTransfer, useTransferOptions } from "@/features/transfers/queries";

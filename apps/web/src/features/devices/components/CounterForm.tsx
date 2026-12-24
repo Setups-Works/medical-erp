@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Counter, type DeviceOptions, type PrinterProfile } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
-import { counterForm, DEVICE_NAME_MAX, NO_PRINTER_PROFILE, type CounterFormValues } from "@meno/validation";
+import { isApiError, type Counter, type DeviceOptions, type PrinterProfile } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select } from "@marunthagam/ui";
+import { counterForm, DEVICE_NAME_MAX, NO_PRINTER_PROFILE, type CounterFormValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { POS_COLUMN_OPTIONS } from "@/features/pos/columns";
 import { useChangeCounter, useCreateCounter } from "../queries";
@@ -92,7 +92,7 @@ export function CounterForm({ counter, options, profiles, onDone, onReload }: { 
         <Checkbox className="mt-0.5" {...form.register("hasCashDrawer")} />
         <span>
           This counter has a cash drawer
-          <span className="block text-[12.5px] text-ink-3">Opening it from MENO needs the desktop app, which isn't built yet.</span>
+          <span className="block text-[12.5px] text-ink-3">Opening it from Marunthagam needs the desktop app, which isn't built yet.</span>
         </span>
       </label>
       <fieldset className="flex flex-col gap-2 rounded-tile border border-line p-3" data-testid="counter-pos-columns">

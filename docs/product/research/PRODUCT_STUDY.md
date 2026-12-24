@@ -13,7 +13,7 @@
 | Strength | Very deep pharmacy features, keyboard speed, distributor workflows | Simple, modern, mobile-first, easy GST invoices and payment links |
 | Weakness | Old UI, local install and backups, multi-branch needs add-ons/sync, steep learning curve | Not pharmacy-aware: weak batch/expiry, no Schedule H1 register, no schemes or free quantity |
 
-MENO aims for Product A's depth with Product B's ease, in one product, online-first with offline billing.
+Marunthagam aims for Product A's depth with Product B's ease, in one product, online-first with offline billing.
 
 ## Flows we studied
 
@@ -24,8 +24,8 @@ MENO aims for Product A's depth with Product B's ease, in one product, online-fi
 4. Customer and doctor optional; for Schedule H1 items the register asks for patient and doctor.
 5. Payment: cash/UPI/card/credit; print on thermal printer.
 
-**What MENO keeps:** keyboard-only flow, F-keys, scan-first, FEFO batch default, loose sale (POS-01..04, INV-03, CAT-05).
-**What MENO improves:** prescription capture blocks the sale until filled (POS-06, CMP-01); split payments and UPI QR (POS-07, POS-08); WhatsApp bill share (POS-11); salt/manufacturer search side by side (MKT-02, POS-22).
+**What Marunthagam keeps:** keyboard-only flow, F-keys, scan-first, FEFO batch default, loose sale (POS-01..04, INV-03, CAT-05).
+**What Marunthagam improves:** prescription capture blocks the sale until filled (POS-06, CMP-01); split payments and UPI QR (POS-07, POS-08); WhatsApp bill share (POS-11); salt/manufacturer search side by side (MKT-02, POS-22).
 
 ### 2. Purchase entry from a distributor bill (Product A)
 1. Open purchase, pick supplier, type supplier invoice number and date.
@@ -33,7 +33,7 @@ MENO aims for Product A's depth with Product B's ease, in one product, online-fi
 3. Save: stock and supplier ledger update.
 
 **Pain points (to confirm):** typing 40–80 lines per bill by hand; mapping supplier item names to our items again every time; wrong MRP/expiry typed and sold later; no duplicate-bill check.
-**What MENO does:** CSV/Excel import with mapping memory (PUR-04), duplicate supplier invoice detection (PUR-05), rate-change alerts (PUR-09), verification against PO and GRN before posting (PUR-14), and later a photo/PDF of the bill (PUR-10, MKT-09). Posted purchases are reversed, never edited (PUR-08).
+**What Marunthagam does:** CSV/Excel import with mapping memory (PUR-04), duplicate supplier invoice detection (PUR-05), rate-change alerts (PUR-09), verification against PO and GRN before posting (PUR-14), and later a photo/PDF of the bill (PUR-10, MKT-09). Posted purchases are reversed, never edited (PUR-08).
 
 ### 3. Expiry and returns (Product A)
 1. Near-expiry list by month.
@@ -41,7 +41,7 @@ MENO aims for Product A's depth with Product B's ease, in one product, online-fi
 3. Track the credit note from the supplier, often in a separate notebook.
 
 **Pain points (to confirm):** claims lost or forgotten; damaged stock mixed with saleable stock.
-**What MENO does:** 30/60/90-day dashboard with actions (INV-05), claim tracking until the credit note arrives (RET-04), separate dump/damaged bucket (MKT-04), inspection before returned stock re-enters (RET-08).
+**What Marunthagam does:** 30/60/90-day dashboard with actions (INV-05), claim tracking until the credit note arrives (RET-04), separate dump/damaged bucket (MKT-04), inspection before returned stock re-enters (RET-08).
 
 ### 4. Wholesale order to cash (Product A)
 1. Retailer orders by phone/WhatsApp; salesman enters order.
@@ -49,19 +49,19 @@ MENO aims for Product A's depth with Product B's ease, in one product, online-fi
 3. Collect against outstanding; ageing reports.
 
 **Pain points (to confirm):** credit limits not enforced at order time; scheme mistakes per retailer; e-invoice and e-way bill done in a separate portal.
-**What MENO does:** credit check on order (WHS-01, WHS-04), retailer-wise scheme overrides (WHS-08), e-invoice/e-way bill preparation through a GSP (WHS-06/07, only after the rule is confirmed in COMPLIANCE.md), retailer-to-distributor online ordering (MKT-03).
+**What Marunthagam does:** credit check on order (WHS-01, WHS-04), retailer-wise scheme overrides (WHS-08), e-invoice/e-way bill preparation through a GSP (WHS-06/07, only after the rule is confirmed in COMPLIANCE.md), retailer-to-distributor online ordering (MKT-03).
 
 ### 5. GST invoice and payment collection (Product B)
 1. Create invoice on phone or web in seconds, GST computed.
 2. Share PDF and payment link on WhatsApp.
 3. Dashboard of who owes what.
 
-**What MENO takes from it:** speed to first invoice, clean simple screens, share-and-collect (POS-11, ACC-11), owner dashboard on the web and later on mobile (DSH, P7 mobile).
+**What Marunthagam takes from it:** speed to first invoice, clean simple screens, share-and-collect (POS-11, ACC-11), owner dashboard on the web and later on mobile (DSH, P7 mobile).
 **What it lacks for pharmacy (our edge):** batch + expiry, MRP rules (never above MRP, PRC-08), schemes and free quantity (PRC-04/05), Schedule H/H1/X registers (CMP-01/02), drug licence on invoices (CMP-05).
 
 ## Pain points to confirm in Sprint 0 visits
 
-| # | Pain point (hypothesis) | Product | MENO answer | Confirmed? |
+| # | Pain point (hypothesis) | Product | Marunthagam answer | Confirmed? |
 |---|---|---|---|---|
 | 1 | Purchase bills typed line by line | A | PUR-04, MKT-09 | |
 | 2 | Data only on one PC; backups manual; multi-branch is hard | A | Cloud + offline desktop sync (DSK-02, POS-15), MKT-10 | |

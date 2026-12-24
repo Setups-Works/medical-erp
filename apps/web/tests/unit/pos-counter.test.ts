@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { PosConversion, PosItem } from "@meno/api-client";
-import { customerContactForm, serviceItemForm, toCustomerContact } from "@meno/validation";
+import type { PosConversion, PosItem } from "@marunthagam/api-client";
+import { customerContactForm, serviceItemForm, toCustomerContact } from "@marunthagam/validation";
 import { applyConversions, billBody, type CartLine } from "@/features/pos/cart";
 import { notesBody, notesProblem, NO_NOTES } from "@/features/pos/patient";
 import { upiLink } from "@/features/pos/payment";

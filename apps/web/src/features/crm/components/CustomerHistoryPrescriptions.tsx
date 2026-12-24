@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { CustomerHistoryDoctor, CustomerHistoryPrescription } from "@meno/api-client";
-import { Button, Callout, DataTable, Field, Pagination, Select, formatDate, type TableColumn } from "@meno/ui";
+import type { CustomerHistoryDoctor, CustomerHistoryPrescription } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, Field, Pagination, Select, formatDate, type TableColumn } from "@marunthagam/ui";
 import { usePrescriptionOptions } from "@/features/compliance/queries";
 import { purposeLabel } from "@/features/compliance/register";
 import { problemMessage } from "@/lib/problem";

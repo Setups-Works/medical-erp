@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { IntelligenceMedicine } from "@meno/api-client";
-import { Badge, Callout, Card, DataTable, Pagination, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { IntelligenceMedicine } from "@marunthagam/api-client";
+import { Badge, Callout, Card, DataTable, Pagination, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { problemMessage } from "@/lib/problem";
 import { INTELLIGENCE_PAGE_SIZE, useFlaggedMedicines } from "../queries";

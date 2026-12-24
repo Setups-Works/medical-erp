@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { registrationLinkForm, registrationReasonForm } from "@meno/validation";
+import { registrationLinkForm, registrationReasonForm } from "@marunthagam/validation";
 
 describe("registration link form (PTY-33)", () => {
   it("needs who the link is for", () => {

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CeilingEntry } from "@meno/api-client";
-import { Badge, Button, Sheet, formatDate } from "@meno/ui";
+import type { CeilingEntry } from "@marunthagam/api-client";
+import { Badge, Button, Sheet, formatDate } from "@marunthagam/ui";
 import { entryStatus, formatPrice, periodText } from "../utils";
 import { EndCeilingDialog } from "./EndCeilingDialog";
 

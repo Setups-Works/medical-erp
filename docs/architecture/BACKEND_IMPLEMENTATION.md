@@ -1,6 +1,6 @@
-# Backend implementation guide (`backend/meno-api`)
+# Backend implementation guide (`backend/marunthagam-api`)
 
-> How to build the Spring Boot modular monolith so that every rule in the specs ends up in code the same way. Read with [backend/meno-api/AGENTS.md](../../backend/meno-api/AGENTS.md) (layout, template, must-follow rules), [MODULES.md](MODULES.md) (module catalogue and allowed dependencies), [API_GUIDELINES.md](../api/API_GUIDELINES.md) (REST conventions), [DATA_MODEL.md](../database/DATA_MODEL.md), [DOCUMENT_FIELDS.md](../product/DOCUMENT_FIELDS.md), [CALCULATIONS.md](CALCULATIONS.md), [SECURITY.md](../security/SECURITY.md) and [ADR-0016](../decisions/0016-tamper-evident-records-and-device-signing.md).
+> How to build the Spring Boot modular monolith so that every rule in the specs ends up in code the same way. Read with [backend/marunthagam-api/AGENTS.md](../../backend/marunthagam-api/AGENTS.md) (layout, template, must-follow rules), [MODULES.md](MODULES.md) (module catalogue and allowed dependencies), [API_GUIDELINES.md](../api/API_GUIDELINES.md) (REST conventions), [DATA_MODEL.md](../database/DATA_MODEL.md), [DOCUMENT_FIELDS.md](../product/DOCUMENT_FIELDS.md), [CALCULATIONS.md](CALCULATIONS.md), [SECURITY.md](../security/SECURITY.md) and [ADR-0016](../decisions/0016-tamper-evident-records-and-device-signing.md).
 > Owners: Kamesh (business modules, migrations), Nitheesh (platform, security, accounting, sync). Status: **specification** — the backend project does not exist yet (P1 creates it). Everything here is what the code must do; where a value is a business rule it is read from configuration (ADR-0014).
 
 ## 1. Build order
@@ -51,7 +51,7 @@ All of purchase, POS bill, wholesale invoice, returns, transfers, adjustments an
 
 Reversal is the same pipeline with a reversing document; **no UPDATE or DELETE** on posted rows (DB grants enforce it).
 
-## 4. Calculation engine (Java twin of `@meno/billing-engine`)
+## 4. Calculation engine (Java twin of `@marunthagam/billing-engine`)
 
 `packages/billing-engine` (TypeScript, decimal.js) is built and passes **all 72 vectors** in `contracts/test-vectors/`. The Java engine must expose the same functions with `BigDecimal` (`MathContext(40)`, `RoundingMode.HALF_UP`) and pass the same files in `TestVectorsTest` (loads `contracts/test-vectors/**`, dispatches on `input.fn`).
 

@@ -85,7 +85,7 @@ export default function RetailPage() {
       <BillShowcase />
       <CounterSection />
       <Faq items={faqs.filter((f) => /offline|Schedule|data from|mobile/i.test(f.q))} title="Retail questions" showAllLink />
-      <CtaBand title="See MENO at your own counter" secondary={{ label: "Wholesale edition", href: "/wholesale/" }} />
+      <CtaBand title="See Marunthagam at your own counter" secondary={{ label: "Wholesale edition", href: "/wholesale/" }} />
     </>
   );
 }

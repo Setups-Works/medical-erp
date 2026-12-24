@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PlanRequest } from "@meno/api-client";
+import type { PlanRequest } from "@marunthagam/api-client";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 

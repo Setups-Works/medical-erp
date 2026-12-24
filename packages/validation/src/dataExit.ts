@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// Leaving MENO (PLT-37). The same limits as the API's checks and the database.
+// Leaving Marunthagam (PLT-37). The same limits as the API's checks and the database.
 export const dataExitRequestForm = z.object({
   reason: z.string().trim().max(500, "Keep the reason to 500 characters."),
 });

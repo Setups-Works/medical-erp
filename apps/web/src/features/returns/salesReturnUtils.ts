@@ -1,6 +1,6 @@
-import { d, fixed } from "@meno/billing-engine";
-import { isApiError } from "@meno/api-client";
-import { SALES_RETURN_QTY_PATTERN, isUnreturned } from "@meno/validation";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { isApiError } from "@marunthagam/api-client";
+import { SALES_RETURN_QTY_PATTERN, isUnreturned } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const SALES_RETURN_PERMISSION = "returns.sales.view";
@@ -15,7 +15,7 @@ export const customerLabel = (name: string | null | undefined): string => (name 
 /** "1 line" / "3 lines" for the return's line count. */
 export const linesText = (count: number | undefined): string => `${count ?? 0} ${count === 1 ? "line" : "lines"}`;
 
-/** meno-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
+/** marunthagam-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesReturnErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD") && error.detail) return error.detail;
   if (isApiError(error) && error.code === "COMMON_IDEMPOTENCY_MISMATCH") return "This return was already sent with different details. Check it and save again.";

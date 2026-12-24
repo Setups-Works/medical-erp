@@ -82,7 +82,7 @@ const DOC_HINTS: [RegExp, string][] = [
 const AREA_DOCS: Record<Area, string[]> = {
   lead: ["AGENTS.md", "docs/planning/PHASES.md"],
   ba: ["docs/product/FEATURES.md", "docs/product/PAGES.md", "docs/product/GLOSSARY.md"],
-  backend: ["AGENTS.md", "backend/meno-api/AGENTS.md", "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md"],
+  backend: ["AGENTS.md", "backend/marunthagam-api/AGENTS.md", "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md"],
   frontend: ["AGENTS.md", "apps/web/AGENTS.md", "docs/design/DESIGN_LANGUAGE.md", "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md"],
   qa: ["docs/testing/TEST_STRATEGY.md", "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md"],
   devops: ["infrastructure/AGENTS.md", "docs/deployment/AZURE_DEPLOYMENT.md"],
@@ -112,7 +112,7 @@ const STEPS: Record<Area, string[]> = {
     "PR into develop; update related Hub tasks",
   ],
   backend: [
-    "Read AGENTS.md, backend/meno-api/AGENTS.md and the module's AGENTS.md",
+    "Read AGENTS.md, backend/marunthagam-api/AGENTS.md and the module's AGENTS.md",
     "Contract PR first: endpoints, request/response records, OpenAPI export",
     "Flyway migration: tenant_id, RLS policy, indexes, audit columns, version",
     "Domain rules + service (@Transactional); other modules only via their api/",
@@ -126,7 +126,7 @@ const STEPS: Record<Area, string[]> = {
     "Read docs/design/DESIGN_LANGUAGE.md and apps/web/AGENTS.md",
     "Regenerate api-client from the merged contract (MSW mock until the API is on staging)",
     "Query hooks in features/<area>/queries.ts (TanStack Query)",
-    "Build the screen from @meno/ui and the page patterns (tokens only)",
+    "Build the screen from @marunthagam/ui and the page patterns (tokens only)",
     "Loading, empty and error states",
     "Keyboard and accessibility: labels, focus, shortcuts",
     "Check Light and Dark at 1280 px and 375 px",
@@ -170,7 +170,7 @@ export function planTask(o: { title: string; owners: Slug[]; phase?: PhaseInfo; 
     o.phase ? `**Phase:** ${phaseLine(o.phase)}` : "",
     "",
     "### Why",
-    o.phase?.goal ? `${o.phase.goal.replace(/\.+$/, "")}.` : "Part of the MENO delivery plan.",
+    o.phase?.goal ? `${o.phase.goal.replace(/\.+$/, "")}.` : "Part of the Marunthagam delivery plan.",
     o.phase?.exit ? `Phase ${o.phase.key} is finished when: ${o.phase.exit}` : "",
     "",
     "### Read first",
@@ -270,7 +270,7 @@ export function featureTask(f: { id: string; title: string; edition: string; pha
   const firstModule = m?.module.split(" · ")[0];
   const read = [
     `docs/product/FEATURES.md`,
-    ...(firstModule ? [`backend/meno-api/src/main/java/com/setupsworks/meno/modules/${firstModule === "integrations" ? "taxation" : firstModule}/AGENTS.md`] : []),
+    ...(firstModule ? [`backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/${firstModule === "integrations" ? "taxation" : firstModule}/AGENTS.md`] : []),
     "apps/web/AGENTS.md",
     "docs/architecture/VALIDATION_AND_BUSINESS_RULES.md",
     "docs/product/PAGES.md",
@@ -389,11 +389,11 @@ export function complianceTask(area: string, need: string): Content {
   return {
     description: [
       `**What:** Confirm the rule for **${area}** before it is built.`,
-      `**What MENO must support:** ${need}`,
+      `**What Marunthagam must support:** ${need}`,
       "**Owner:** Nitheesh confirms with a pharmacist, CA or lawyer; Prakalya provides the research",
       "",
       "### Why",
-      "MENO helps licensed pharmacies keep legal records. A wrong rule here can cause legal trouble for customers, so engineers build it only after it is confirmed.",
+      "Marunthagam helps licensed pharmacies keep legal records. A wrong rule here can cause legal trouble for customers, so engineers build it only after it is confirmed.",
       "",
       "### Read first",
       "- `docs/compliance/COMPLIANCE.md`",

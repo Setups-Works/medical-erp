@@ -1,4 +1,4 @@
-import type { StockStatementRow } from "@meno/api-client";
+import type { StockStatementRow } from "@marunthagam/api-client";
 
 export const STATEMENT_VIEW = "inventory.statement.view";
 export const STATEMENT_SEND = "inventory.statement.send";

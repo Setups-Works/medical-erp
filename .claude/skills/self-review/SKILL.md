@@ -1,6 +1,6 @@
 ---
 name: self-review
-description: Review your own diff against MENO's architecture and quality rules before opening or merging a PR, and fix what you find. Use before every PR and before self-merge, or when asked "review my changes", "is this ready to merge", "check my diff against AGENTS.md".
+description: Review your own diff against Marunthagam's architecture and quality rules before opening or merging a PR, and fix what you find. Use before every PR and before self-merge, or when asked "review my changes", "is this ready to merge", "check my diff against AGENTS.md".
 ---
 
 # Self-review

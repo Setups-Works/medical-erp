@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@meno/ui";
-import { CLAIM_DEFAULT_CREDIT_NOTE_NO_MAX, CLAIM_DEFAULT_REASON_MAX } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@marunthagam/ui";
+import { CLAIM_DEFAULT_CREDIT_NOTE_NO_MAX, CLAIM_DEFAULT_REASON_MAX } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

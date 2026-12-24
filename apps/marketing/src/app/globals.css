@@ -1,5 +1,5 @@
 /*
- * MENO marketing site. Visual language: editorial-light type, monochrome + one warm accent,
+ * Marunthagam marketing site. Visual language: editorial-light type, monochrome + one warm accent,
  * product UI drawn in HTML as the illustration (see the design spec in apps/marketing/AGENTS.md).
  * Every colour lives here as a token; components only use var(--…).
  */

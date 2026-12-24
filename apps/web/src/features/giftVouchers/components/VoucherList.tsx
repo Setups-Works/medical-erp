@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { GiftVoucher } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { GiftVoucher } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";

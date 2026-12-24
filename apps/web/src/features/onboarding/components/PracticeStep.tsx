@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Icon, formatDate } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Icon, formatDate } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { TourList } from "@/features/practice/components/TourList";

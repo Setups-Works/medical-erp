@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError, type CreditListRow } from "@meno/api-client";
-import { Button, Callout, Field, Input, Sheet, Textarea, formatMoney } from "@meno/ui";
-import { CREDIT_DAYS_MAX, CREDIT_REASON_MAX, creditTermsForm, type CreditTermsForm, type CreditTermsValues } from "@meno/validation";
+import { isApiError, type CreditListRow } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Sheet, Textarea, formatMoney } from "@marunthagam/ui";
+import { CREDIT_DAYS_MAX, CREDIT_REASON_MAX, creditTermsForm, type CreditTermsForm, type CreditTermsValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useSetCreditTerms } from "../queries";
 import { moneyInput } from "../utils";

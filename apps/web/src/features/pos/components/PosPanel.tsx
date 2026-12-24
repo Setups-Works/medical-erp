@@ -1,6 +1,6 @@
 "use client";
 
-import { Kbd, cn } from "@meno/ui";
+import { Kbd, cn } from "@marunthagam/ui";
 
 /** One block of the bill panel: a small heading with its key, then the content. */
 export function PosPanel({ title, hotkey, className, children, ...rest }: { title: string; hotkey?: string; className?: string; children: React.ReactNode; "data-testid"?: string }) {

@@ -4,8 +4,8 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { scheduleRegisterFilter } from "@meno/validation";
-import { Button, Callout, DatePicker, Field, FilterBar, Icon, Pagination, ReportPage, SearchInput, Select, formatDateLong } from "@meno/ui";
+import { scheduleRegisterFilter } from "@marunthagam/validation";
+import { Button, Callout, DatePicker, Field, FilterBar, Icon, Pagination, ReportPage, SearchInput, Select, formatDateLong } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
