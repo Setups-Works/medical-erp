@@ -1,7 +1,7 @@
 "use client";
 
 import { d } from "@meno/billing-engine";
-import { Badge, Button, Callout, Sheet, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { useSalesCreditNote } from "../salesCreditNoteQueries";
 import { creditNoteActionLabel, salesCreditNoteErrorMessage, settleText } from "../salesCreditNoteUtils";
 import { customerLabel } from "../salesReturnUtils";
@@ -42,7 +42,7 @@ export function SalesCreditNoteDrawer({ id, onClose }: { id: string | null; onCl
       ) : (
         <div className="flex flex-col gap-5" data-testid="scn-drawer">
           <div>
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Customer" value={customerLabel(n.customerName)} />

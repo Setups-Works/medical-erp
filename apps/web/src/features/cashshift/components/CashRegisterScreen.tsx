@@ -8,6 +8,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SHIFT_PAGE_SIZE, useCurrentShift, useShift, useShiftOptions, useShiftTransactions, useShifts } from "../queries";
 import { Figures, when } from "./CounterClosingScreen";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const LATEST = "LATEST";
 
@@ -18,6 +19,7 @@ const LATEST = "LATEST";
  */
 export function CashRegisterScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Sales");
   const options = useShiftOptions();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("sales.shift.view");
   const [branch, setBranch] = useState("");
@@ -32,7 +34,7 @@ export function CashRegisterScreen() {
   const shiftId = picked === LATEST ? latestId : picked;
   const shift = useShift(shiftId);
   const tx = useShiftTransactions(shiftId, page);
-  const header = { eyebrow: "Sales", title: "Cash register", description: "Every bill taken at the counter during a shift, and what it brought into the drawer." };
+  const header = { eyebrow, title: "Cash register", };
   if (denied) {
     return (
       <ReportPage {...header}>

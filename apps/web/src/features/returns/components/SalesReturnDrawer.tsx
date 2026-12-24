@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { d, fixed } from "@meno/billing-engine";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { useSalesReturn } from "../salesReturnQueries";
 import { customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
@@ -34,7 +34,7 @@ export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose:
       ) : (
         <div className="flex flex-col gap-5" data-testid="sr-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             <Link href={salesReturnHref(r.id ?? "")} className="ml-auto text-[13px] text-ink underline" data-testid="sr-drawer-full">
               Open full page
             </Link>

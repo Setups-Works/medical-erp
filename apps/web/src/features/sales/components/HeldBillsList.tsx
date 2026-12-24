@@ -1,7 +1,7 @@
 "use client";
 
 import type { HeldBillSummary } from "@meno/api-client";
-import { Badge, Button, DataTable, EmptyState, Skeleton, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { HELD_EMPTY, billName, customerName, exactTime, heldStatus, relativeTime } from "../heldUtils";
 
@@ -25,7 +25,7 @@ export function HeldBillsList({ rows, loading, filtered, showBranch, onOpen }: P
   );
   const badge = (r: HeldBillSummary) => {
     const s = heldStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
   const held = (r: HeldBillSummary) => (
     <span className="flex flex-col">

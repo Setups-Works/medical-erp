@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isApiError } from "@meno/api-client";
 import type { GoodsReceiptDetail, GoodsReceiptSummary } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, StatStrip } from "@meno/ui";
 import { GRN_DEFAULT_REASON_MAX } from "@meno/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { GRN_PAGE_SIZE, useGoodsReceipts, useGrnOptions } from "../grnQueries";
 import { GRN_STOCK_NOTE, NEW_GRN_HREF, grnErrorMessage, grnStatus, invoiceFromGrnHref } from "../grnUtils";
@@ -31,6 +33,7 @@ const FALLBACK_STATUSES = ["DRAFT", "CANCELLED"];
 export function GoodsReceivedScreen() {
   const router = useRouter();
   const permissions = usePermissions();
+  const area = useDocEyebrow("Purchase");
   const canView = permissions.has("purchase.grn.view");
   const canManage = permissions.has("purchase.grn.manage");
   const canInvoice = permissions.has("purchase.invoice.create");
@@ -43,6 +46,10 @@ export function GoodsReceivedScreen() {
   const filter = { status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined };
   const notes = useGoodsReceipts(filter, page, canView || permissions.isPending);
   const options = useGrnOptions(canManage);
+  const nAll = useGoodsReceipts({}, 0, canView);
+  const nDraft = useGoodsReceipts({ status: "DRAFT" }, 0, canView);
+  const nCancelled = useGoodsReceipts({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const [openId, setOpenId] = useState<string | null>(null);
   const [cancelling, setCancelling] = useState<GrnRef | null>(null);
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (notes.isError && isApiError(notes.error) && notes.error.status === 403);
@@ -58,13 +65,12 @@ export function GoodsReceivedScreen() {
   const ref = (n: GoodsReceiptSummary | GoodsReceiptDetail): GrnRef => ({ id: n.id ?? "", docNo: n.docNo ?? "", version: n.version ?? 0 });
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow: area,
     title: "Goods received",
-    description: "What your suppliers delivered, note by note: batch, expiry, MRP and quantities.",
     actions: canManage ? (
-      <Button onClick={() => router.push(NEW_GRN_HREF)} data-testid="grn-new">
+      <NewButton onClick={() => router.push(NEW_GRN_HREF)} data-testid="grn-new">
         New goods received note
-      </Button>
+      </NewButton>
     ) : undefined,
   };
 
@@ -82,14 +88,24 @@ export function GoodsReceivedScreen() {
     <>
       <ListPage
         {...header}
+        figures={<StatStrip data-testid="grn-figures" stats={[
+          { label: "Drafts", value: counts.DRAFT === undefined ? undefined : formatCount(counts.DRAFT), hint: "saved notes" },
+          { label: "Cancelled", value: counts.CANCELLED === undefined ? undefined : formatCount(counts.CANCELLED), hint: "not received" },
+          { label: "All notes", value: counts.ALL === undefined ? undefined : formatCount(counts.ALL), hint: "every branch" },
+        ]} />}
         toolbar={
           <>
             <SearchInput value={search} onChange={setSearch} placeholder="Search note, challan number or supplier" label="Search goods received notes" data-testid="grn-search" />
-            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
           </>
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={GRN_PAGE_SIZE} totalItems={notes.data?.totalItems ?? 0} totalPages={notes.data?.totalPages ?? 0} onPageChange={setPage} busy={notes.isFetching} noun="notes" />}
+        note={
+          <span data-testid="grn-stock-note">
+          {GRN_STOCK_NOTE} A saved note can&rsquo;t be edited yet.
+          </span>
+        }
       >
         <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }} data-testid="grn-dates">
           <Field label="Received from" optional>
@@ -113,9 +129,6 @@ export function GoodsReceivedScreen() {
         ) : (
           <GrnList rows={rows} loading={notes.isPending} filtered={filtered} showBranch={showBranch} canManage={canManage} canInvoice={canInvoice} onInvoice={(r) => router.push(invoiceFromGrnHref(r.id ?? ""))} onOpen={(r) => setOpenId(r.id ?? null)} onCancel={(r) => setCancelling(ref(r))} />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="grn-stock-note">
-          {GRN_STOCK_NOTE} A saved note can&rsquo;t be edited yet.
-        </p>
       </ListPage>
 
       <GrnDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} canInvoice={canInvoice} onCancel={(n) => setCancelling(ref(n))} />

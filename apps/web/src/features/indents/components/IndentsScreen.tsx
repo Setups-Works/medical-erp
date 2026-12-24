@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Callout, Card, DataTable, EmptyState, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, Skeleton, formatDate, type TableColumn } from "@meno/ui";
+import { Badge, Button, Callout, Card, DataTable, EmptyState, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, Skeleton, formatDate, type TableColumn, StatusText } from "@meno/ui";
 import type { IndentSummary } from "@meno/api-client";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -12,6 +12,7 @@ import { ALL, STATUS, branchOptions, statusMeta } from "../utils";
 import { ConsolidationPanel } from "./ConsolidationPanel";
 import { IndentDetailSheet } from "./IndentDetailSheet";
 import { IndentFormSheet } from "./IndentFormSheet";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const STATUS_OPTIONS = [{ value: ALL, label: "Any status" }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))];
 
@@ -23,6 +24,7 @@ const STATUS_OPTIONS = [{ value: ALL, label: "Any status" }, ...Object.entries(S
  */
 export function IndentsScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const options = useIndentOptions();
   const canView = permissions.has("purchase.indent.view");
   const canManage = options.data?.canManage ?? false;
@@ -42,7 +44,7 @@ export function IndentsScreen() {
 
   if (denied) {
     return (
-      <ReportPage eyebrow="Purchase" title="Indents">
+      <ReportPage eyebrow={eyebrow} title="Indents">
         <Callout tone="warning">You don&rsquo;t have permission to see indents. Ask the business owner if you need it.</Callout>
       </ReportPage>
     );
@@ -54,16 +56,15 @@ export function IndentsScreen() {
     { key: "date", header: "Raised", cell: (r) => formatDate(r.docDate ?? "") },
     { key: "need", header: "Needed by", cell: (r) => (r.neededBy ? formatDate(r.neededBy) : "") },
     { key: "lines", header: "Lines", cell: (r) => `${r.handledLines ?? 0} of ${r.lines ?? 0} handled` },
-    { key: "status", header: "Status", cell: (r) => <Badge tint={statusMeta(r.status).tint}>{statusMeta(r.status).label}</Badge> },
+    { key: "status", header: "Status", cell: (r) => <StatusText tint={statusMeta(r.status).tint}>{statusMeta(r.status).label}</StatusText> },
   ];
   const branches = options.data?.branches ?? [];
   const showOutlets = (outlets.data ?? []).length > 0;
 
   return (
     <ReportPage
-      eyebrow="Purchase"
+      eyebrow={eyebrow}
       title="Indents"
-      description="Outlets ask head office for stock. Head office orders it from a supplier or sends it from the warehouse."
       actions={canManage ? <Button onClick={() => setCreating(true)} data-testid="new-indent">New indent</Button> : undefined}
       filters={
         tab === "indents" ? (

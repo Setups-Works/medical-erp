@@ -13,6 +13,7 @@ import { HELD_NOTE, HELD_PAGE_SIZE, STATUS_OPTIONS, heldErrorMessage, type HeldS
 import { DiscardHeldBillDialog, type HeldBillRef } from "./DiscardHeldBillDialog";
 import { HeldBillDrawer } from "./HeldBillDrawer";
 import { HeldBillsList } from "./HeldBillsList";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 /**
  * Suspended bills (/sales/pos/held, POS-09): the bills the counter set aside, newest first. Filter by status (open by
@@ -22,6 +23,7 @@ import { HeldBillsList } from "./HeldBillsList";
  */
 export function SuspendedBillsScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Sales");
   const canView = permissions.has("sales.held.view");
   const canManage = permissions.has("sales.held.manage");
   const [status, setStatus] = useState<HeldStatusChoice>("HELD");
@@ -46,9 +48,9 @@ export function SuspendedBillsScreen() {
   const maxOpen = bills.data?.limits?.maxOpenPerBranch ?? HELD_DEFAULT_MAX_OPEN;
 
   const header = {
-    eyebrow: "Sales",
+    eyebrow,
     title: "Suspended bills",
-    description: "Bills set aside at the counter while a customer fetches something, so the next customer can be served.",
+    
   };
 
   if (denied) {

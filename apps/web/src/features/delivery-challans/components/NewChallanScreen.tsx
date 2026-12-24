@@ -136,7 +136,7 @@ export function NewChallanScreen() {
           <Field label="Sales order" error={errors.orderId?.message} hint="Only confirmed orders can be packed." required>
             <Controller control={form.control} name="orderId" render={({ field }) => <Select value={field.value} onValueChange={(v) => { field.onChange(v); pick(v); }} options={orderOptions} placeholder={confirmed.isPending ? "Loading orders…" : orderOptions.length === 0 ? "No confirmed orders" : "Choose an order"} />} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Parcels" error={errors.parcels?.message} hint="How many cases or bundles." required>
               <Input inputMode="numeric" autoComplete="off" {...form.register("parcels")} data-testid="dc-parcels" />
             </Field>

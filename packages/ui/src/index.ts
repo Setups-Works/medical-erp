@@ -8,7 +8,7 @@ export { Select, type SelectOption } from "./components/select";
 export { ChoiceCards, Segmented } from "./components/choice";
 export { DatePicker } from "./components/date-picker";
 export { OtpInput } from "./components/otp-input";
-export { Card, Badge, Kbd, Callout, Skeleton, Wordmark, Progress, PageHeader, EmptyState, type Tint } from "./components/display";
+export { Card, Badge, Kbd, Callout, Skeleton, Wordmark, Progress, PageHeader, EmptyState, StatStrip, StatusText, type Stat, type Tint } from "./components/display";
 export { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
 export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataColumn } from "./components/list";
 export { Icon, type IconName } from "./icons/icon";

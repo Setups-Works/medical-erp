@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import type { SalesInvoiceSummary } from "@meno/api-client";
-import { Badge, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@meno/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { SALES_INVOICE_EMPTY, SALES_INVOICE_EMPTY_FILTERED, customerLabel, linesText, salesInvoiceHref, salesInvoiceStatus } from "../utils";
 
@@ -15,7 +15,7 @@ export function SalesInvoiceList({ rows, loading, filtered, showBranch }: Props)
 
   const badge = (r: SalesInvoiceSummary) => {
     const s = salesInvoiceStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
   // The number opens the invoice (its own page, /sales/invoices/detail?id=); a row without an id can't be opened, so it stays plain text.
   const docNo = (r: SalesInvoiceSummary) =>

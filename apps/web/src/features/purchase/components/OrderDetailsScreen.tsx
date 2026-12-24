@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { isApiError, type PurchaseOrderDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@meno/ui";
 import { ORDER_DEFAULT_REASON_MAX } from "@meno/validation";
 import { supplierHref } from "@/features/party/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -61,7 +61,7 @@ export function OrderDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="po-title">{o?.docNo ?? "Purchase order"}</span>
-          {o && <Badge tint={status.tint}>{status.label}</Badge>}
+          {o && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={o?.supplier?.name ? `Order to ${o.supplier.name}.` : "What was ordered, and where the order stands."}

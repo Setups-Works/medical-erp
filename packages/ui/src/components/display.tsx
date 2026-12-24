@@ -97,6 +97,38 @@ export function PageHeader({ eyebrow, title, description, actions, className }: 
   );
 }
 
+export type Stat = { label: string; value: React.ReactNode; hint?: React.ReactNode };
+
+/**
+ * The headline strip above a list: one card, hairline dividers, up to four figures across (two on a phone). Values come
+ * formatted; an `undefined` value shows a skeleton while it loads.
+ */
+export function StatStrip({ stats, className, "data-testid": testId }: { stats: readonly Stat[]; className?: string; "data-testid"?: string }) {
+  if (stats.length === 0) return null;
+  return (
+    <dl className={cn("flex flex-wrap gap-px overflow-hidden rounded-card bg-line shadow-[0_0_0_1px_var(--line)]", className)} data-testid={testId}>
+      {stats.map((s) => (
+        <div key={s.label} className="flex min-w-[calc(50%-1px)] flex-1 flex-col bg-raised px-5 py-[18px] md:min-w-0 md:basis-0">
+          <dt className="text-[12.5px] text-ink-3">{s.label}</dt>
+          <dd className="mt-2.5 mb-1.5 truncate font-display text-[24px] leading-[1.2] font-medium tracking-[-0.025em] tabular-nums text-ink">{s.value ?? <Skeleton className="h-[29px] w-20" />}</dd>
+          {s.hint && <dd className="text-[12px] text-ink-4">{s.hint}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const STATUS_TONE: Record<Tint, string> = { green: "text-success", amber: "text-warning", red: "text-critical", slate: "text-ink-4", blue: "text-ink-3", violet: "text-ink-3", pink: "text-ink-3" };
+
+/** A document's status as a dot and a word. The word carries the meaning, the colour only repeats it. */
+export function StatusText({ tint = "blue", className, children }: { tint?: Tint; className?: string; children: React.ReactNode }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap before:size-1.5 before:rounded-full before:bg-current", STATUS_TONE[tint], className)}>
+      {children}
+    </span>
+  );
+}
+
 export function EmptyState({ title, action, className }: { title: React.ReactNode; action?: React.ReactNode; className?: string }) {
   return (
     <div className={cn("flex flex-col items-center gap-3 py-10 text-center text-[13.5px] text-ink-3", className)}>

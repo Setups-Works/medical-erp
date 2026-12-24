@@ -4,7 +4,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import type { QuotationDetail, QuotationSummary } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, DatePicker, Field, Input, Pagination, ReportPage, SearchInput, Segmented, Select, Skeleton, Textarea, formatDate, formatMoney, type DataColumn, type Tint } from "@meno/ui";
+import { Button, Callout, ConfirmDialog, DataList, DatePicker, Field, Input, Pagination, ReportPage, SearchInput, Segmented, Select, Skeleton, Textarea, formatDate, formatMoney, type DataColumn, type Tint, formatCount, StatusText } from "@meno/ui";
 import { cancelQuotationForm, newQuotationFormFor, type QuotationLineForm } from "@meno/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { ItemPicker } from "@/features/catalog/components/ItemPicker";
@@ -16,6 +16,8 @@ import { usePosOptions, usePosSafety } from "@/features/pos/queries";
 import { indiaToday } from "@/features/platform/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { QUOTATION_PAGE_SIZE, useCancelQuotation, useConvertQuotation, useCreateQuotation, useQuotation, useQuotationOptions, useQuotations } from "../queries";
@@ -31,6 +33,7 @@ const STATUS: Record<string, { label: string; tint: Tint }> = { OPEN: { label: "
  */
 export function QuotationsScreen() {
   const permissions = usePermissions();
+  const area = useDocEyebrow("Sales");
   const options = useQuotationOptions();
   const denied = !permissions.isPending && !permissions.isError && !permissions.has("sales.quotation.view");
   const [search, setSearch] = useState("");
@@ -41,11 +44,17 @@ export function QuotationsScreen() {
   const [creating, setCreating] = useState(false);
   const [opened, setOpened] = useState<string | null>(null);
   const list = useQuotations({ status: status === ANY ? undefined : status, branchId: branch === ANY ? undefined : branch, q }, page, !denied);
+  const nAll = useQuotations({}, 0, !denied);
+  const nOpen = useQuotations({ status: "OPEN" }, 0, !denied);
+  const nExpired = useQuotations({ status: "EXPIRED" }, 0, !denied);
+  const nConverted = useQuotations({ status: "CONVERTED" }, 0, !denied);
+  const nCancelled = useQuotations({ status: "CANCELLED" }, 0, !denied);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, OPEN: nOpen.data?.totalItems, EXPIRED: nExpired.data?.totalItems, CONVERTED: nConverted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const reset = <T,>(set: (v: T) => void) => (v: T) => {
     set(v);
     setPage(0);
   };
-  const header = { eyebrow: "Sales", title: "Quotations", description: "Priced offers you can turn into a bill." };
+  const header = { eyebrow: area, title: "Quotations" };
   if (denied) {
     return (
       <ReportPage {...header}>
@@ -71,14 +80,20 @@ export function QuotationsScreen() {
   return (
     <ReportPage
       {...header}
-      actions={options.data?.canManage ? <Button onClick={() => setCreating(true)} data-testid="quote-new">New quotation</Button> : undefined}
+      actions={options.data?.canManage ? <NewButton onClick={() => setCreating(true)} data-testid="quote-new">New quotation</NewButton> : undefined}
+      figures={[
+        { label: "Open", value: formatCount(counts.OPEN ?? 0), hint: "can be billed" },
+        { label: "Expired", value: formatCount(counts.EXPIRED ?? 0), hint: "past their date" },
+        { label: "Billed", value: formatCount(counts.CONVERTED ?? 0), hint: "turned into a bill" },
+        { label: "All quotations", value: formatCount(counts.ALL ?? 0), hint: "your branches" },
+      ]}
       filters={
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center" data-testid="quote-filters">
           <SearchInput value={search} onChange={reset(setSearch)} placeholder="Search number or customer" label="Search quotations" data-testid="quote-search" />
           {(options.data?.branches?.length ?? 0) > 1 && (
             <Select value={branch} onValueChange={reset(setBranch)} options={[{ value: ANY, label: "All branches" }, ...(options.data?.branches ?? []).map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))]} className="sm:w-52" aria-label="Branch" />
           )}
-          <Segmented aria-label="Status" value={status} onValueChange={reset(setStatus)} options={[{ value: ANY, label: "All" }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label }))]} />
+          <Segmented aria-label="Status" value={status} onValueChange={reset(setStatus)} options={[{ value: ANY, label: "All", count: counts.ALL }, ...Object.entries(STATUS).map(([value, s]) => ({ value, label: s.label, count: counts[value] }))]} />
         </div>
       }
       footer={<Pagination page={page} size={QUOTATION_PAGE_SIZE} totalItems={list.data?.totalItems ?? 0} totalPages={list.data?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="quotations" />}
@@ -100,7 +115,7 @@ export function QuotationsScreen() {
 
 function StatusBadge({ status }: { status: string | undefined }) {
   const s = STATUS[status ?? ""];
-  return <Badge tint={s?.tint ?? "slate"}>{s?.label ?? status}</Badge>;
+  return <StatusText tint={s?.tint ?? "slate"}>{s?.label ?? status}</StatusText>;
 }
 
 type Row = QuotationLineForm & { id: string; name: string };
