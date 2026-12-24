@@ -4,7 +4,7 @@ import { forwardRef, useEffect, useImperativeHandle, useRef, useSyncExternalStor
 import { cn } from "../cn";
 import { Icon } from "../icons/icon";
 import { Button } from "./button";
-import { Kbd } from "./display";
+import { Kbd } from "./kbd";
 import { Input } from "./input";
 
 /**
@@ -140,11 +140,11 @@ export function Pagination({
     <nav aria-label="Pages" className="flex flex-wrap items-center justify-between gap-2 text-[12.5px] text-ink-3">
       <span aria-live="polite">{pageRangeText(page, size, totalItems, noun)}</span>
       <div className="flex gap-2">
-        <Button variant="outline" size="sm" disabled={page === 0 || busy} onClick={() => onPageChange(page - 1)}>
+        <Button variant="outline" size="sm" data-nav="prev-page" disabled={page === 0 || busy} onClick={() => onPageChange(page - 1)}>
           <Icon name="arrow-left" />
           {previousLabel}
         </Button>
-        <Button variant="outline" size="sm" disabled={page + 1 >= totalPages || busy} onClick={() => onPageChange(page + 1)}>
+        <Button variant="outline" size="sm" data-nav="next-page" disabled={page + 1 >= totalPages || busy} onClick={() => onPageChange(page + 1)}>
           {nextLabel}
           <Icon name="arrow-right" />
         </Button>
@@ -201,7 +201,7 @@ export function DataList<T>({ items, getKey, columns, stacked, compact, onSelect
   }
   const tracks = columns.map((c) => c.track).join(" ");
   const rowClass = (key: string) =>
-    cn("w-full px-4 py-2.5 text-left", onSelect && "hover:bg-hover", wide ? "grid min-h-10 items-center gap-3" : "flex flex-col gap-1", selectedKey === key && "bg-accent-wash");
+    cn("w-full px-4 py-2.5 text-left", onSelect && "hover:bg-hover focus-visible:outline-2 focus-visible:-outline-offset-2", wide ? "grid min-h-10 items-center gap-3" : "flex flex-col gap-1", selectedKey === key && "bg-accent-wash");
   return (
     <div data-slot="datalist" className="overflow-hidden rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
       {wide && (

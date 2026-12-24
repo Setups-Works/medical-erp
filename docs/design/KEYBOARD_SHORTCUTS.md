@@ -29,6 +29,8 @@ MENO is used all day at counter PCs. Every screen must be usable **without a mou
 | `Ctrl+Alt+L` | Lock screen (PIN to unlock; counter keeps the held bills) | File |
 | `Ctrl+Alt+T` | Light / Dark theme | View |
 | `Esc` | Close dialog, cancel the current edit, or leave the field | — |
+| `Alt+G` | Go To screen, Tally key for command search (not at the POS) | — |
+| `Alt+M` | Focus the menu, then `↑` `↓` and `Enter` | — |
 
 ## Go to (press `G`, then the key, within 1 second)
 
@@ -90,18 +92,21 @@ The Route column is the page from [PAGES.md](../product/PAGES.md). An empty cell
 | `Space` | Select / unselect row (bulk actions) |
 | `Ctrl+E` | Export the current view |
 | `[` / `]` | Previous / next page |
+| `Alt+C` | Create new, Tally key (same as `C`) |
+| `Home` / `End` | First / last row |
 
 ## Forms and documents (masters, vouchers, purchase, sales invoices)
 
 | Keys | Action | Notes |
 |---|---|---|
-| `Enter` / `Tab` | Next field | `Shift+Tab` back |
+| `Enter` / `Tab` | Next field | `Shift+Enter`, `Shift+Tab` or `Backspace` in an empty field goes back; `Enter` on the last field saves |
 | `Ctrl+S` | Save draft | Masters: save |
 | `Ctrl+Enter` | Post / submit | Confirm dialog; idempotent (rule 7) |
 | `Ctrl+P` | Print | Desktop: silent print to the counter's printer profile |
 | `Ctrl+Shift+P` | Print preview | |
 | `Ctrl+D` | Duplicate the current line | |
 | `Esc` | Cancel the edit (asks if there are unsaved changes) | |
+| `Ctrl+A` | Accept and save, Tally key | In a filled field the first press selects its text, the next saves |
 
 ## Transaction grids (purchase entry, sales invoice, transfers, journals; NAV-05)
 
@@ -136,4 +141,8 @@ Disabled in production builds: page reload (`F5`, `Ctrl+R`) and developer tools 
 
 ## Reserved for later
 
-`F6`, `F7`, `F12` stay POS-only (hold, recall, return mode). Don't assign `Alt+letter` in the desktop app: Windows uses it for the menu bar.
+`F6`, `F7`, `F12` stay POS-only (hold, recall, return mode). Don't assign new `Alt+letter` keys that match an underlined menu letter in the desktop app; `Alt+G`, `Alt+C` and `Alt+M` are taken by the page for Tally users.
+
+## Where the keys come from
+
+Most users come from Tally and Varthagam ERP. The Tally keys above follow [TallyPrime's shortcut list](https://help.tallysolutions.com/tally-prime/keyboard-shortcuts/keyboard-shortcuts-tally/); Varthagam publishes no list, so none of its keys are assumed.

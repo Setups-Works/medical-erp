@@ -5,7 +5,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { Controller, useController, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { GoodsReceiptDetail } from "@meno/api-client";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Kbd, PageHeader, Select, Skeleton, Textarea, formatDate, formatMoney, isoDateInZone } from "@meno/ui";
+import { useKeyText, Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Kbd, PageHeader, Select, Skeleton, Textarea, formatDate, formatMoney, isoDateInZone } from "@meno/ui";
 import { purchaseEntryForm, type PurchaseEntryForm } from "@meno/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { usePartyOptions, useSupplier, useSuppliers } from "@/features/party/queries";
@@ -47,6 +47,7 @@ function ReadOnly({ label, value, hint }: { label: string; value: React.ReactNod
 
 /** `note`: the goods received note the bill is for; its supplier, branch, batches and good quantities are filled in. */
 function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
+  const keyText = useKeyText();
   const router = useRouter();
   const options = useOrderOptions();
   const create = useCreatePurchaseInvoice();
@@ -312,7 +313,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
         <span role="status" className={problems ? "text-[13px] text-critical" : "text-[13px] text-ink-3"}>
           {problems ? `${problems} ${problems === 1 ? "thing" : "things"} to fix` : isDirty ? "Unsaved changes" : "No changes yet"}
         </span>
-        <span className="ml-auto hidden text-[12.5px] text-ink-3 lg:block">F2 medicine · F3 supplier · F5 batch · Enter next cell · Ctrl+Delete remove line</span>
+        <span className="ml-auto hidden text-[12.5px] text-ink-3 lg:block">{keyText("F2 medicine · F3 supplier · F5 batch · Enter next cell · Ctrl+Delete remove line")}</span>
         <Button type="submit" className="ml-auto lg:ml-0" loading={isSubmitting} data-testid="purchase-save">
           Save draft <span aria-hidden className="font-mono text-[11px] opacity-70">F10</span>
         </Button>

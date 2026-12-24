@@ -1,3 +1,4 @@
+import { formatKeys, isMac } from "@meno/ui/keys";
 import { SHORTCUTS } from "./shortcuts.generated";
 
 /**
@@ -68,7 +69,7 @@ export const shortcutKeys = (id: string): string => shortcutById(id)?.keys ?? ""
 /** "Save · Ctrl+S" for a button's tooltip (rule 5). */
 export const withShortcut = (label: string, id: string): string => {
   const keys = shortcutKeys(id);
-  return keys ? `${label} · ${keys}` : label;
+  return keys ? `${label} · ${formatKeys(keys, isMac())}` : label;
 };
 
 /** One entry can list alternatives: "Alt+← / Alt+→" is two combos. */
@@ -80,7 +81,7 @@ export const isSequence = (keys: string): boolean => /^[GN] \S$/.test(keys);
 const KEY_NAMES: Record<string, string> = { "←": "ArrowLeft", "→": "ArrowRight", "↑": "ArrowUp", "↓": "ArrowDown", Esc: "Escape", Del: "Delete", Space: " " };
 
 /** Does this key event press this single combo ("Ctrl+Alt+B", "F1", "Alt+←")? Ctrl also accepts Cmd on a Mac. */
-export function matchesCombo(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey">, combo: string): boolean {
+export function matchesCombo(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey" | "altKey" | "shiftKey"> & { code?: string }, combo: string): boolean {
   const parts = combo.split("+");
   // "Ctrl+=" and "Ctrl++" end in the key itself.
   const last = parts.pop() ?? "";
@@ -88,6 +89,8 @@ export function matchesCombo(e: Pick<KeyboardEvent, "key" | "ctrlKey" | "metaKey
   const mods = new Set(parts.map((p) => p.toLowerCase()));
   const ctrl = e.ctrlKey || e.metaKey;
   if (mods.has("ctrl") !== ctrl || mods.has("alt") !== e.altKey || mods.has("shift") !== e.shiftKey) return false;
+  // Option (Alt) on a Mac types another character ("©" for G), so the physical key decides.
+  if (e.altKey && /^[A-Z]$/i.test(key) && e.code?.startsWith("Key")) return e.code === `Key${key.toUpperCase()}`;
   return e.key.length === 1 ? e.key.toLowerCase() === key.toLowerCase() : e.key === key;
 }
 
@@ -114,8 +117,8 @@ const BROWSER_KEYS = ["Ctrl+W", "Ctrl+T", "Ctrl+N", "Ctrl+Tab", "Ctrl+R", "Ctrl+
 /** Why `combo` can't go on shortcut `id`, in words, or null when it can. Every other shortcut counts, with the keys it has now. */
 export function conflictFor(id: string, combo: string): string | null {
   const lower = combo.toLowerCase();
-  if (BROWSER_KEYS.some((k) => k.toLowerCase() === lower)) return `${combo} belongs to your browser.`;
+  if (BROWSER_KEYS.some((k) => k.toLowerCase() === lower)) return `${formatKeys(combo, isMac())} belongs to your browser.`;
   const other = ALL_SHORTCUTS.map((s) => effective(s)).find((s) => s.id !== id && combosOf(s.keys).some((k) => k.toLowerCase() === lower));
-  return other ? `${combo} is already used for “${other.action}”.` : null;
+  return other ? `${formatKeys(combo, isMac())} is already used for “${other.action}”.` : null;
 }
 

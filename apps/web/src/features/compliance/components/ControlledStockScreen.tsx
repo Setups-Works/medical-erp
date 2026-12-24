@@ -37,7 +37,7 @@ export function ControlledStockScreen() {
         </Field>
       </div>
       <div>
-        <Button size="sm" loading={download.isPending} disabled={!data.data?.items?.length} onClick={() => download.mutate()}>
+        <Button size="sm" loading={download.isPending} disabled={!data.data?.items?.length} onClick={() => download.mutate()} data-nav="export">
           Download CSV
         </Button>
       </div>

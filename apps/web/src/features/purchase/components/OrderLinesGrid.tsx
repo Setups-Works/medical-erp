@@ -2,7 +2,7 @@
 
 import { useRef } from "react";
 import { useWatch, type FieldArrayWithId, type UseFormReturn } from "react-hook-form";
-import { Button, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
+import { useKeyText, Button, Icon, Input, formatMoney, moveInGrid } from "@meno/ui";
 import type { PurchaseOrderForm, PurchaseOrderValues } from "@meno/validation";
 import { lineAmount } from "../utils";
 
@@ -20,6 +20,7 @@ const COLS = 2;
  * Two lines per row under 768 px.
  */
 export function OrderLinesGrid({ form, fields, onRemove, onNeedAnother, disabled }: { form: Form; fields: Field[]; onRemove: (index: number) => void; onNeedAnother: () => void; disabled?: boolean }) {
+  const keyText = useKeyText();
   const body = useRef<HTMLDivElement>(null);
   const lines = useWatch({ control: form.control, name: "lines" });
   const errors = form.formState.errors.lines;
@@ -130,7 +131,7 @@ export function OrderLinesGrid({ form, fields, onRemove, onNeedAnother, disabled
           })}
         </div>
       </div>
-      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line</p>
+      <p className="hidden text-right text-[12.5px] text-ink-3 sm:block">{keyText("Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line")}</p>
     </div>
   );
 }

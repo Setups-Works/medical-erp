@@ -3,6 +3,7 @@
 import { useRef } from "react";
 import { cn } from "../cn";
 import { Button } from "../components/button";
+import { useKeyText } from "../components/useKeyText";
 import { Icon } from "../icons/icon";
 import { moveInGrid, type Cell } from "./gridNav";
 
@@ -38,6 +39,7 @@ const FOCUSABLE = "input:not([disabled]), button:not([disabled]), [role=combobox
  * and every calculation (billing-engine), so money never passes through here.
  */
 export function DocumentGrid<T>({ rows, getKey, columns, onAddRow, onRemoveRow, label, addLabel = "Add line", disabled, "data-testid": testId }: DocumentGridProps<T>) {
+  const keys = useKeyText();
   const body = useRef<HTMLTableSectionElement>(null);
   const pendingFocus = useRef<Cell | null>(null);
 
@@ -119,7 +121,7 @@ export function DocumentGrid<T>({ rows, getKey, columns, onAddRow, onRemoveRow, 
         <Button variant="outline" size="sm" onClick={onAddRow} disabled={disabled}>
           {addLabel}
         </Button>
-        <span className="hidden sm:inline">Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line</span>
+        <span className="hidden sm:inline">{keys("Enter next field · Shift+Enter back · ↑ ↓ line · Ctrl+Delete remove line")}</span>
       </div>
     </div>
   );

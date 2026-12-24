@@ -6,7 +6,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import type { ItemAddOptions, MedicineReferenceProduct } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@meno/ui";
+import { useKeyText, Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@meno/ui";
 import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@meno/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -105,6 +105,7 @@ export function AddMedicineScreen() {
 }
 
 function AddForm({ options }: { options: ItemAddOptions }) {
+  const keyText = useKeyText();
   const router = useRouter();
   // Opened from an unknown scan at the counter (CAT-22): the code is filled, and the reference medicine picked there is applied.
   const params = useSearchParams();
@@ -189,7 +190,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !e.defaultPrevented) {
         e.preventDefault();
         formRef.current?.requestSubmit();
       } else if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=listbox]")) {
@@ -489,7 +490,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
             <Button variant="ghost" onClick={leave}>
               Cancel <Kbd className="ml-1 hidden sm:inline-flex">Esc</Kbd>
             </Button>
-            <Button type="submit" loading={isSubmitting} title="Save · Ctrl+S" data-testid="add-save">
+            <Button type="submit" loading={isSubmitting} title={keyText("Save · Ctrl+S")} data-testid="add-save">
               <Icon name="check" />
               {saved ? "Open medicine" : "Add medicine"}
             </Button>

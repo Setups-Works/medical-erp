@@ -4,17 +4,18 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Button, Callout, Field, Input, PageHeader, PasswordInput, Skeleton } from "@meno/ui";
+import { useKeyText, Button, Callout, Field, Input, PageHeader, PasswordInput, Skeleton } from "@meno/ui";
 import { counterPinForm, removeCounterPinForm, type CounterPinForm, type RemoveCounterPinForm } from "@meno/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useMyCounterPin, useRemoveCounterPin, useSetCounterPin } from "../queries";
 
 /** My counter PIN (/me/counter-pin, PLT-10): set, change or remove it, proving the password each time. */
 export function CounterPinScreen() {
+  const keyText = useKeyText();
   const status = useMyCounterPin();
   return (
     <div className="flex max-w-[480px] flex-col gap-4" data-testid="counter-pin">
-      <PageHeader eyebrow="Profile" title="My counter PIN" description="Switch user on a counter computer without signing out. Ctrl+Alt+L locks the screen." className="mb-0" />
+      <PageHeader eyebrow="Profile" title="My counter PIN" description={keyText("Switch user on a counter computer without signing out. Ctrl+Alt+L locks the screen.")} className="mb-0" />
       {status.isPending && <Skeleton className="h-48" />}
       {status.isError && (
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void status.refetch()}>Try again</Button>}>

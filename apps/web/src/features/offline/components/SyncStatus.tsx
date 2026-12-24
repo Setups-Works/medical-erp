@@ -8,7 +8,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { deviceBridge } from "@/lib/desktopDevice";
 import { shortcutKeys } from "@/config/shortcuts";
 import { useReachable } from "@/stores/connection";
-import { Button, Icon, cn, formatInstantInZone } from "@meno/ui";
+import { useKeyText, Button, Icon, cn, formatInstantInZone } from "@meno/ui";
 import { useOfflineState } from "../store";
 import { syncNow } from "../sync";
 
@@ -20,6 +20,7 @@ export function SyncStatus() {
 }
 
 function Status() {
+  const keyText = useKeyText();
   const router = useRouter();
   const reachable = useReachable();
   const { refreshedAt, waiting, heldBack, syncing } = useOfflineState();
@@ -39,11 +40,11 @@ function Status() {
         <span className="hidden text-ink-4 xl:inline" data-testid="sync-copy">{copy ? `copy ${copy}` : "no offline copy"}</span>
         {waiting.length > 0 && <span className="text-ink" data-testid="sync-waiting">{waiting.length} <span className="sr-only md:not-sr-only">waiting</span></span>}
       </span>
-      <Button variant="ghost" size="icon" onClick={sync} loading={syncing} aria-label={`Sync now (${shortcutKeys("desktop.sync-now-dsk")})`} title={`Sync now (${shortcutKeys("desktop.sync-now-dsk")})`} data-testid="sync-now">
+      <Button variant="ghost" size="icon" onClick={sync} loading={syncing} aria-label={`Sync now (${keyText(shortcutKeys("desktop.sync-now-dsk"))})`} title={`Sync now (${keyText(shortcutKeys("desktop.sync-now-dsk"))})`} data-testid="sync-now">
         <Icon name="refresh" />
       </Button>
       {issues > 0 && (
-        <Link href={ISSUES} className="flex items-center gap-1 rounded-tab px-1.5 py-1 text-critical hover:bg-hover" title={`Sync issues (${shortcutKeys("desktop.open-sync-issues")})`} data-testid="sync-issues">
+        <Link href={ISSUES} className="flex items-center gap-1 rounded-tab px-1.5 py-1 text-critical hover:bg-hover" title={`Sync issues (${keyText(shortcutKeys("desktop.open-sync-issues"))})`} data-testid="sync-issues">
           <Icon name="alert" className="size-3.5" />
           {issues} <span className="sr-only md:not-sr-only">sync {issues === 1 ? "issue" : "issues"}</span>
         </Link>

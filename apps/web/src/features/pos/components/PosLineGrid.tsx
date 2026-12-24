@@ -3,7 +3,7 @@
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import type { PosQuote, PosLastRate } from "@meno/api-client";
 import type { PosLineColumn } from "@meno/validation";
-import { Badge, Button, Checkbox, Icon, Input, Select, cn, formatMoney } from "@meno/ui";
+import { formatKeys, isMac, Badge, Button, Checkbox, Icon, Input, Select, cn, formatMoney } from "@meno/ui";
 import { canSellLoose, needsFefoReason, nextBatch, overStock, validPct, validQty, type CartLine } from "../cart";
 import { POS_COLUMN_OPTIONS } from "../columns";
 import { scheduleTint } from "../schedule";
@@ -118,7 +118,7 @@ export const PosLineGrid = forwardRef<PosLineGridHandle, Props>(function PosLine
             const p = priced[i]?.batchId === line.batch.id ? priced[i] : undefined;
             const name = line.item.name ?? "";
             const remove = (className: string) => (
-              <Button variant="ghost" size="sm" className={cn("px-1.5 text-ink-3 hover:text-critical", className)} aria-label={`Remove ${name} (Ctrl+Delete)`} tabIndex={-1} onClick={() => onRemove(line.key)}>
+              <Button variant="ghost" size="sm" className={cn("px-1.5 text-ink-3 hover:text-critical", className)} aria-label={`Remove ${name} (Ctrl+Delete)`} title={formatKeys("Ctrl+Delete", isMac())} tabIndex={-1} onClick={() => onRemove(line.key)}>
                 <Icon name="x" />
               </Button>
             );
