@@ -112,7 +112,7 @@ class MarketplaceIntegrationTest {
                 .andExpect(jsonPath("$.items[0].offers[1].rate").value("80.0000"))
                 .andExpect(jsonPath("$.items[0].offers[1].stockQty").value("40"));
 
-        String meno = "Marunthagam:" + link + ":" + theirItem;
+        String meno = "MENO:" + link + ":" + theirItem;
         String listed = "LIST:" + offer("AX5") + ":" + offlineSupplier;
         String para = "LIST:" + offer("PC6") + ":" + offlineSupplier;
         // 10 + 2 free at 78 is the cheapest; for 20 the paper distributor has too little, so Marunthagam wins with 20 + 2 free.
@@ -215,7 +215,7 @@ class MarketplaceIntegrationTest {
         call(put(OFFERS + "/lists/" + offlineSupplier).contentType(JSON).content(list("{\"name\":\"A\",\"rate\":\"1\"}")), other)
                 .andExpect(status().isNotFound());
         call(delete(OFFERS + "/lists/" + offlineSupplier).header("If-Match", "\"0\""), other).andExpect(status().isNotFound());
-        for (String key : new String[] { "Marunthagam:" + link + ":" + theirItem, "LIST:" + listed + ":" + offlineSupplier, "CONTRACT:" + offlineSupplier }) {
+        for (String key : new String[] { "MENO:" + link + ":" + theirItem, "LIST:" + listed + ":" + offlineSupplier, "CONTRACT:" + offlineSupplier }) {
             call(post(MARKET + "/compare").contentType(JSON).content(ask(theirs, "5", key)), other).andExpect(status().isOk())
                     .andExpect(jsonPath("$.items[0].offers").isEmpty());
             call(post(MARKET + "/orders").contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString())
