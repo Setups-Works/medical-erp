@@ -28,7 +28,7 @@ class TradeInvoicePdfTest {
             "BANK_DETAILS", "DECLARATION", "UPI_QR", "PACK", "MANUFACTURER", "HSN", "SALESMAN", "TRANSPORT", "OUTSTANDING", "SIGNATURE");
 
     private static final String[][] GOODS = {
-            { "SAMPLE IV FLUID 500ML", "1'S", "JOH", "D260805006", "41.08", "10", "25.65", "256.50" },
+            { "SAMPLE IV FLUID 500ML", "1'S", "JOH", "BATCH00001", "41.08", "10", "25.65", "256.50" },
             { "SAMPLE SYRINGE 2ML", "1'S", null, "S2-0001", "11.25", "100", "2.85", "285.00" },
             { "SAMPLE-M TABS", "10'S", "PII", "VGT263731", "230.00", "10", "26.80", "268.00" },
             { "SAMPLE A TAB", "10'S", null, "ALT10702", "65.00", "20", "10.75", "215.00" },
@@ -65,9 +65,9 @@ class TradeInvoicePdfTest {
     void everyBlockIsFilled() throws IOException {
         try (var pdf = Loader.loadPDF(SalesBillPdf.render(data(7, "0.00", "2078.00")))) {
             assertThat(pdf.getNumberOfPages()).isEqualTo(1);
-            assertThat(new PDFTextStripper().getText(pdf)).contains("SAMPLE DISTRIBUTORS", "33ABCDE1234F1Z5", "2014/XXX/21B", "TAX INVOICE", "1 / 1",
+            assertThat(new PDFTextStripper().getText(pdf)).contains("SAMPLE DISTRIBUTORS", "33ABCDE1234F1Z5", "SAMPLE/OUR/21B", "TAX INVOICE", "1 / 1",
                     "Customer code: 10001", "SAMPLE RETAIL MEDICALS", "600001", "9000000001", "SAMPLE/DL/21", "INV/1001", "25/12/2026", "24/01/2027",
-                    "Sample Agent", "9000000002", "Sample Lorry Service, TN01AB1234", "LR77", "D260805006", "07/28", "JOH", "10'S", "256.50", "3004",
+                    "Sample Agent", "9000000002", "Sample Lorry Service, TN01AB1234", "LR77", "BATCH00001", "07/28", "JOH", "10'S", "256.50", "3004",
                     "Total Qty: 195", "Total Items: 7", "GST-5%", "GST-40%", "49.48", "98.96", "0.24", "2078.00", "Total Outstandings: 163867.99",
                     "Due bills: 69", "Rupees Two Thousand Seventy Eight Only", "SAMPLE BANK", "UPI: shop@samplebank", "Authorised Signatory",
                     "Subject to local jurisdiction");
