@@ -55,7 +55,8 @@ class SalesInvoiceServiceTest {
             mock(com.setupsworks.marunthagam.modules.sales.api.TenderAccounts.class),
             mock(com.setupsworks.marunthagam.modules.party.api.CustomerLookup.class), mock(DistributorRateService.class),
             mock(com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck.class), mock(SellerTaxes.class),
-            mock(TradeInvoiceFacts.class), mock(com.setupsworks.marunthagam.modules.sales.repository.TradeInvoiceStore.class));
+            mock(TradeInvoiceFacts.class), mock(com.setupsworks.marunthagam.modules.sales.repository.TradeInvoiceStore.class),
+            mock(com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);

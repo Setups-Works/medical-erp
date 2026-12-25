@@ -25,7 +25,7 @@ test.describe("expired stock", () => {
     const figures = page.getByTestId("report-figures");
     await expect(figures).toContainText("Expired batches");
     await expect(figures).toContainText("₹45.00");
-    await expect(page.getByTestId("expired-not-built")).toContainText("expired stock by supplier");
+    await expect(page.getByTestId("expired-not-built")).toContainText("See it by supplier");
   });
 
   test("search narrows the list and needs two letters", async ({ page }) => {

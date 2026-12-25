@@ -44,7 +44,7 @@ test.describe("delivery challans and dispatch", () => {
     await page.goto("/sales/challans/");
     await expect(page.getByRole("heading", { level: 1, name: "Delivery challans" })).toBeVisible();
     await expect(page.getByText("No delivery challans yet.")).toBeVisible();
-    await expect(page.getByTestId("dc-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("dc-not-built")).toContainText("Dispatch checking");
     await page.getByTestId("dc-new").click();
     await expect(page).toHaveURL(/\/sales\/challans\/new\/$/);
     await expect(page.getByTestId("dc-form")).toBeVisible();

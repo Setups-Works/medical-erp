@@ -11,6 +11,7 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
+import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReceipts;
 
 import org.springframework.http.HttpStatus;
@@ -28,8 +29,10 @@ class StockReceiptService implements StockReceipts {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final ProhibitedStock prohibited;
 
-    StockReceiptService(NamedParameterJdbcTemplate jdbc, Clock clock) {
+    StockReceiptService(NamedParameterJdbcTemplate jdbc, Clock clock, ProhibitedStock prohibited) {
+        this.prohibited = prohibited;
         this.jdbc = jdbc;
         this.clock = clock;
     }
@@ -37,6 +40,13 @@ class StockReceiptService implements StockReceipts {
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public List<UUID> receive(UUID tenantId, UUID branchId, UUID invoiceId, List<ReceiptLine> lines, UUID userId) {
+        List<ProhibitedStock.Entry> listed = prohibited.active(tenantId, lines.stream().map(ReceiptLine::itemId).distinct().toList());
+        for (ReceiptLine l : lines) {
+            ProhibitedStock.covering(listed, l.itemId(), l.batchNo()).ifPresent(e -> {
+                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_ITEM_PROHIBITED",
+                        e.itemName() + " " + e.reason() + ", so it can't be taken into stock. Take it off the invoice.");
+            });
+        }
         Timestamp now = Timestamp.from(clock.instant());
         List<UUID> batches = new ArrayList<>();
         for (ReceiptLine l : lines) {

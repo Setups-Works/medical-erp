@@ -146,10 +146,10 @@ public class WholesaleDashboardService {
         tiles.add(ready("BILLS_TODAY", Long.toString(day.invoices())));
         tiles.add(ready("SALES_THIS_MONTH", money(month.total())));
         tiles.add(orderCounts == null
-                ? unavailable("ORDERS_BY_STATUS", "Needs sales orders (the Sales orders page, WHS-01, isn't built yet).")
+                ? unavailable("ORDERS_BY_STATUS", "Order counts are not available right now.")
                 : ready("ORDERS_BY_STATUS", Long.toString(orderCounts.stream().mapToLong(DashboardCount::count).sum())));
         tiles.add(dispatchCounts == null
-                ? unavailable("DISPATCH", "Needs delivery challans and dispatch (the Challans page DOC-01 and the Dispatch page WHS-05).")
+                ? unavailable("DISPATCH", "Dispatch counts are not available right now.")
                 : ready("DISPATCH", Long.toString(dispatchCounts.stream().mapToLong(DashboardCount::count).sum())));
         if (receivables != null) {
             tiles.add(ready("RECEIVABLES", money(new BigDecimal(receivables.total()))));

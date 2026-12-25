@@ -72,7 +72,7 @@ export function WholesaleDashboardScreen() {
   return (
     <div className="flex flex-col gap-4" data-testid="wholesale-dashboard">
       {header}
-      <Callout tone="info">Sales are from saved wholesale bills, before returns. Receivables are what customers owe after receipts and credit notes. Dispatch shows &ldquo;not available&rdquo; until the Challans and Dispatch pages are built.</Callout>
+      <Callout tone="info">Sales are from saved wholesale bills, before returns. Receivables are what customers owe after receipts and credit notes.</Callout>
       <KpiGrid>
         {(data.tiles ?? []).map((tile) => (
           <KpiTile key={tile.key} id={tile.key ?? ""} title={TITLES[tile.key ?? ""] ?? tile.key ?? ""} value={tile.status === "READY" && tile.value != null ? (MONEY.has(tile.key ?? "") ? formatMoney(tile.value) : tile.value) : null} reason={tile.reason} />

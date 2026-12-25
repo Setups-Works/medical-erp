@@ -26,16 +26,19 @@ class StockIssueService implements StockIssues {
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
     private final AuditRecorder audit;
+    private final SaleBatchGuard guard;
 
-    StockIssueService(NamedParameterJdbcTemplate jdbc, Clock clock, AuditRecorder audit) {
+    StockIssueService(NamedParameterJdbcTemplate jdbc, Clock clock, AuditRecorder audit, SaleBatchGuard guard) {
         this.jdbc = jdbc;
         this.clock = clock;
         this.audit = audit;
+        this.guard = guard;
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void issue(UUID tenantId, UUID branchId, UUID invoiceId, List<IssueLine> lines, UUID userId) {
+        guard.check(tenantId, branchId, lines.stream().map(IssueLine::batchId).distinct().toList(), true);
         Timestamp now = Timestamp.from(clock.instant());
         for (IssueLine line : lines) {
             MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId)

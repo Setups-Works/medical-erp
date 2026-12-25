@@ -22,7 +22,7 @@ test.describe("batch recalls", () => {
     await expect(rows(page)).toContainText("Blocked");
     await expect(rows(page)).toContainText("Seal damaged in transit");
     await expect(page.getByTestId("report-figures")).toContainText("12.5");
-    await expect(page.getByTestId("recall-not-built")).toContainText("who bought a batch");
+    await expect(page.getByTestId("recall-not-built")).toContainText("See who bought it");
 
     await rows(page).getByRole("button").click();
     await expect(page.getByRole("heading", { level: 1 })).toContainText("Batch CSY-12");

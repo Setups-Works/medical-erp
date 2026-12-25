@@ -126,7 +126,7 @@ export function ExpiredStockScreen() {
         <div className="flex flex-col gap-3">
           <Pagination page={page} size={EXPIRY_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={expired.isFetching} noun="batches" />
           <p className="text-[12.5px] text-ink-3" data-testid="expired-not-built">
-            Not built yet: expired stock by supplier. Returning or writing off here does not move stock until the return is posted or the adjustment approved.
+            See it by supplier in the <Link href="/reports/expiry/" className="underline underline-offset-2 hover:text-ink">Expiry report</Link>. Returning or writing off here does not move stock until the return is posted or the adjustment approved.
           </p>
         </div>
       }

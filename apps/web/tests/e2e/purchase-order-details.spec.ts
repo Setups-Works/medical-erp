@@ -33,8 +33,7 @@ test.describe("purchase order details", () => {
     await expect(page.getByTestId("po-subtotal")).toContainText(/\d/);
     await expect(page.getByTestId("po-step-created")).toBeVisible();
     await expect(page.getByTestId("po-step-issued")).toHaveCount(0);
-    await expect(page.getByTestId("po-receiving")).toContainText("Received quantity for each line is not available yet");
-    await expect(page.getByTestId("po-receiving")).not.toContainText(/partly received:|0\.000/);
+    await expect(page.getByTestId("po-receiving")).toContainText("Not issued yet");
     await page.getByTestId("po-supplier-link").click();
     await expect(page).toHaveURL(/\/masters\/suppliers\/detail\/\?id=/);
   });

@@ -11,11 +11,10 @@ export const BILLING_MIN_SEARCH = 2;
 /** Said in plain words on the page, because nothing here can stop a sale (counter billing is a later page). */
 export const BILLING_NOT_BUILT_BANNER = "The billing counter asks for a prescription where one is needed. Bill this prescription at the counter, or link a sale that was already made.";
 
-/** What this page does not do, shown so nobody assumes it does. Each line waits for billing or for a confirmed rule. */
+/** What a person should know before linking. */
 export const BILLING_NOT_BUILT: readonly string[] = [
-  "Stopping a sale until a prescription is captured: the check is built, but it can only stop a sale once counter billing posts one.",
-  "Refusing an old prescription: off until the business turns it on in Settings, because the Drugs Rules do not state a period.",
-  "Removing or changing a link. A link is final; correcting one needs a reversal, which is not built yet.",
+  "An old prescription is not refused you turn that on in Settings, because the Drugs Rules do not state a period.",
+  "A link to a sale is final. Check the bill number before you confirm: it can't be removed or changed.",
 ];
 
 /** Said by the gate's own `problem` text; these are only the codes the screen knows how to word if the API sends none. */

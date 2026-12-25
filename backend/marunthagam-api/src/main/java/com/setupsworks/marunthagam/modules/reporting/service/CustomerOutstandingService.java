@@ -39,7 +39,7 @@ import org.springframework.transaction.annotation.Transactional;
  * balance clear the oldest invoices first; a Dr opening balance has no date, so it is the oldest amount (mine,
  * Prakalya to confirm). Due date = invoice date + the customer's credit days (invoice date when none): the invoice's
  * own due date column is not built. Receipts (CustomerReceiptDocs) are taken off the invoices they name; the rest clears the oldest, so nothing is shown before
- * receipts; payment reminders (second half of ACC-09) need a messaging provider: not built. Read-only; needs
+ * receipts; payment reminders (second half of ACC-09) are sent by PaymentReminderRunner. Read-only; needs
  * {@code party.outstanding.view}. A supplier, a doctor, an unknown id and another tenant's customer all answer the
  * same 404; a customer merged into another answers 200 with {@code mergedIntoId} and no invoices.
  * <p>
@@ -243,7 +243,7 @@ public class CustomerOutstandingService {
             notes.add("The customer's opening balance is Cr (you owe them), so it clears the oldest invoices first.");
         }
         notes.add("Credit notes clear the oldest invoices first, so an invoice's open amount is its amount less the credit notes applied. Credit notes settled by refund are left out.");
-        notes.add("Payment reminders are not available yet: they need a messaging provider.");
+        notes.add("Payment reminders for a customer are set on the customer's page.");
         return notes;
     }
 }

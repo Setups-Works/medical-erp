@@ -29,7 +29,7 @@ test.describe("damage management", () => {
     await expect(figures).toContainText("Damaged batches");
     await expect(figures).toContainText("Left to claim");
     await expect(figures).toContainText("₹8.80");
-    await expect(page.getByTestId("damaged-note")).toContainText("destroyed is not built yet");
+    await expect(page.getByTestId("damaged-note")).toContainText("Record how it was destroyed");
   });
 
   test("search narrows the list and needs two letters", async ({ page }) => {

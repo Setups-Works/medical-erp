@@ -133,3 +133,8 @@ Also follow `backend/marunthagam-api/AGENTS.md` (module template) and root `AGEN
 - `SupplierOfferService` (`/api/v1/supplier-offers`): one list per supplier, replaced as a whole. The browser reads the file; the API validates every line again. Matching: remembered match, then code, then name; a person's match is carried to the next list.
 - `domain/OfferTerms`: the agreed rate (PTY-14) is used only where it is cheaper; an agreed scheme replaces the listed one.
 - Config `meno.purchase.offers.max-lines` (5000) and `valid-days` (7). Permission `purchase.offer.manage`. `PurchasePartyMergeListener` moves lists when suppliers are merged.
+
+## Banned list and received quantity (25-12-2026)
+
+- Creating, editing or issuing a purchase order with a medicine on the banned / recalled list is 422 `INVENTORY_ITEM_PROHIBITED`; posting a purchase of a listed medicine or batch is refused by `StockReceipts`. A goods received note is still allowed: it records what arrived.
+- Order lines carry `receivedQty`, summed from `goods_receipt_order_alloc` of notes that are not cancelled.

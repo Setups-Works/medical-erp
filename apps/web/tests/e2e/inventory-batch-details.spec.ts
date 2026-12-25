@@ -27,7 +27,7 @@ test.describe("batch details", () => {
     // 1 receipt and 30 sales, 25 to a page
     await expect(page.getByTestId("batch-movement")).toHaveCount(25);
     await expect(page.getByText("Showing 1–25 of 31")).toBeVisible();
-    await expect(page.getByTestId("batch-not-built")).toContainText("who bought this batch");
+    await expect(page.getByTestId("batch-not-built")).toContainText("See who bought it");
     await page.getByTestId("batch-back").click();
     await expect(page.getByRole("heading", { level: 1, name: "Batch stock" })).toBeVisible();
   });

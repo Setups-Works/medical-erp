@@ -67,7 +67,7 @@ const MESSAGES: Record<string, string> = {
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
 };
 /** Codes whose server text names the medicine, the limit or the amounts, so it is more useful than the generic line above (all user-written). */
-const SERVER_TEXT = new Set(["SALES_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "SALES_ORDER_TOO_MANY_LINES", "SALES_ORDER_REASON_INVALID", "SALES_ORDER_STATUS_INVALID", "SALES_ORDER_DATE_RANGE_INVALID", "SALES_ORDER_DISCOUNT_ABOVE_CAP", "SALES_CREDIT_LIMIT_EXCEEDED", "SALES_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["INVENTORY_ITEM_PROHIBITED", "SALES_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "SALES_ORDER_TOO_MANY_LINES", "SALES_ORDER_REASON_INVALID", "SALES_ORDER_STATUS_INVALID", "SALES_ORDER_DATE_RANGE_INVALID", "SALES_ORDER_DISCOUNT_ABOVE_CAP", "SALES_CREDIT_LIMIT_EXCEEDED", "SALES_SEARCH_TOO_SHORT"]);
 
 export function salesOrderErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;

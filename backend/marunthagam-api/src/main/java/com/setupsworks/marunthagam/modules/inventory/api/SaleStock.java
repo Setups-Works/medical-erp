@@ -23,7 +23,7 @@ public interface SaleStock {
 
     /**
      * Sellable batches of the items at the branch, first expiry first: active, in stock, and expiring after
-     * {@code lastBlockedDate}.
+     * {@code lastBlockedDate}. What is on the banned and recalled list ({@link ProhibitedStock}) is left out.
      */
     List<Batch> sellable(UUID tenantId, UUID branchId, Collection<UUID> itemIds, LocalDate lastBlockedDate);
 
@@ -33,6 +33,9 @@ public interface SaleStock {
      */
     List<Batch> allSellable(UUID tenantId, UUID branchId, LocalDate lastBlockedDate, int limit);
 
-    /** 409 {@code INVENTORY_STOCK_SHORT} when a batch no longer has the quantity. */
+    /**
+     * 409 {@code INVENTORY_STOCK_SHORT} when a batch no longer has the quantity; 422 {@code INVENTORY_BATCH_BLOCKED} or
+     * {@code INVENTORY_ITEM_PROHIBITED} when it may not be sold.
+     */
     void sell(UUID tenantId, UUID branchId, UUID invoiceId, List<Take> takes, UUID userId);
 }

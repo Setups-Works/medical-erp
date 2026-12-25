@@ -129,6 +129,9 @@ class MergePurchaseOrdersIntegrationTest {
                 .andExpect(jsonPath("$.items[?(@.orderId == '%s')].receivedQty".formatted(second)).value("3.000"))
                 .andExpect(jsonPath("$.items[?(@.orderId == '%s')].pendingQty".formatted(second)).value("5.000"));
         call(get(GRN + "/" + note), owner).andExpect(jsonPath("$.orders.length()").value(2));
+        // The order's own page says the same.
+        call(get("/api/v1/purchase-orders/" + second), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].receivedQty").value("3.000"));
 
         // The rest of the first order arrives: it is complete and can't be received again.
         call(post(GRN).contentType(JSON).content(receipt(alpha, List.of(first), line(cetri, "C1", "5", "0"))), owner)

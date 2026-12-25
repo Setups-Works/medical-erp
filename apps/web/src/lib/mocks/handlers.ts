@@ -9923,7 +9923,7 @@ const supplierOutstandingHandlers = [
           ...(branchId ? ["The opening balance belongs to the supplier, not to a branch, so a branch view leaves it out."] : []),
           ...(openingOpen > 0 ? ["The supplier's opening balance has no date, so it counts as the oldest amount: it is not a bill, and sits in the oldest age bucket until it is cleared."] : []),
           "A payment settles the bills it names first; debit notes and what stays on account are applied to the oldest bills first, so a bill's open amount is its amount less what they cleared.",
-          "Payment reminders are not available yet: they need a messaging provider.",
+          "Payment reminders for a supplier are set on the supplier's page.",
         ],
         page: page.page,
         size: page.size,
@@ -10006,7 +10006,7 @@ const customerOutstandingHandlers = [
           ...(branchId ? ["The opening balance belongs to the customer, not to a branch, so a branch view leaves it out."] : []),
           ...(openingOpen > 0 ? ["The customer's opening balance has no date, so it counts as the oldest amount: it is not an invoice, and sits in the oldest age bucket until it is cleared."] : []),
           "Credit notes clear the oldest invoices first, so an invoice's open amount is its amount less the credit notes applied. Credit notes settled by refund are left out.",
-          "Payment reminders are not available yet: they need a messaging provider.",
+          "Payment reminders for a customer are set on the customer's page.",
         ],
         page: page.page,
         size: page.size,
@@ -11660,7 +11660,7 @@ const orderSummary = (o: MockOrder) => ({ id: o.id, branchId: o.branchId, branch
 const orderDetail = (o: MockOrder) => ({
   ...orderSummary(o),
   supplier: { id: o.supplierId, code: o.supplierCode, name: o.supplierName },
-  lines: o.lines,
+  lines: o.lines.map((l) => ({ receivedQty: "0.000", ...l })),
   notes: o.notes,
   issuedAt: o.issuedAt,
   cancelledAt: o.cancelledAt,
@@ -16487,7 +16487,7 @@ const bannedHandlers = [
     kinds: [{ code: "BANNED", label: "Banned" }, { code: "RECALLED", label: "Recalled" }],
     statuses: [{ code: "ACTIVE", label: "Active" }, { code: "LIFTED", label: "Lifted" }],
     limits: { minSearchLength: 2, defaultPageSize: 25, maxPageSize: 100, titleMax: 200, batchNoMax: 40, referenceNoMax: 100, sourceNoteMax: 300, reasonMax: 300, liftNoteMin: 3, liftNoteMax: 200 },
-    mode: "ADVISORY",
+    mode: "ENFORCED",
   }))),
   http.get(`${API}/compliance/banned-drugs/check`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("compliance.banned.view")) return denied();
@@ -16495,7 +16495,7 @@ const bannedHandlers = [
     const itemId = query.get("itemId") ?? "";
     const batchNo = query.get("batchNo")?.trim() || undefined;
     const matches = mockBanned.filter((e) => e.tenantId === user.tenantId && e.status === "ACTIVE" && e.itemId === itemId && (!e.batchNo || e.batchNo.toLowerCase() === batchNo?.toLowerCase()));
-    return HttpResponse.json({ itemId, batchNo, blocked: matches.length > 0, mode: "ADVISORY", matches: matches.map(bannedView) });
+    return HttpResponse.json({ itemId, batchNo, blocked: matches.length > 0, mode: "ENFORCED", matches: matches.map(bannedView) });
   })),
   http.get(`${API}/compliance/banned-drugs`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).includes("compliance.banned.view")) return denied();

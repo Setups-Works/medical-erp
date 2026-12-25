@@ -254,7 +254,7 @@ export function SupplierOutstandingScreen() {
         {notes.slice(1).map((n) => (
           <li key={n}>{n}</li>
         ))}
-        {notes.length === 0 && <li>Payment reminders are not available yet: they need a messaging provider.</li>}
+        {notes.length === 0 && <li>Payment reminders are set on the supplier&rsquo;s page.</li>}
       </ul>
     </ReportPage>
   );

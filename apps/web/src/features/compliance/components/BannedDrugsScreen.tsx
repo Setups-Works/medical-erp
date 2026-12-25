@@ -120,7 +120,7 @@ export function BannedDrugsScreen() {
       >
         <div className="flex flex-col gap-2" data-testid="banned-notices">
           <Callout tone="info">This list is kept by your pharmacy from official CDSCO and gazette notices. Marunthagam does not supply or update it.</Callout>
-          <Callout tone="warning">Not enforced yet: billing and purchase do not check this list until they are built.</Callout>
+          <Callout tone="warning">While an entry is active, its medicine (or batch) can&rsquo;t be billed, dispatched, ordered or taken into stock. Link every entry to a medicine: an entry without one can&rsquo;t be checked.</Callout>
         </div>
         {options.isError && <Callout tone="critical">{problemMessage(options.error, "Couldn't load the choices for the form.")}</Callout>}
         {entries.isError ? (

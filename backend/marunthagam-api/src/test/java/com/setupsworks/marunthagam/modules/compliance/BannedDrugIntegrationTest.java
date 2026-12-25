@@ -80,7 +80,7 @@ class BannedDrugIntegrationTest {
         call(get(URL), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0))
                 .andExpect(jsonPath("$.summary.activeBanned").value(0))
                 .andExpect(jsonPath("$.summary.activeRecalled").value(0)).andExpect(jsonPath("$.summary.lifted").value(0));
-        call(get(URL + "/options"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("ADVISORY"))
+        call(get(URL + "/options"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.mode").value("ENFORCED"))
                 .andExpect(jsonPath("$.kinds[0].code").value("BANNED"))
                 .andExpect(jsonPath("$.kinds[1].label").value("Recalled"))
                 .andExpect(jsonPath("$.statuses.length()").value(2))
@@ -126,7 +126,7 @@ class BannedDrugIntegrationTest {
 
         // The check: whole-medicine entries match any batch; a batch entry only its batch (case ignored).
         call(get(URL + "/check?itemId=" + syrup), owner).andExpect(status().isOk())
-                .andExpect(jsonPath("$.blocked").value(true)).andExpect(jsonPath("$.mode").value("ADVISORY"))
+                .andExpect(jsonPath("$.blocked").value(true)).andExpect(jsonPath("$.mode").value("ENFORCED"))
                 .andExpect(jsonPath("$.matches.length()").value(1)).andExpect(jsonPath("$.matches[0].id").value(ban.toString()));
         call(get(URL + "/check?itemId=" + syrup + "&batchNo=rb-7"), owner).andExpect(jsonPath("$.matches.length()").value(2));
         call(get(URL + "/check?itemId=" + syrup + "&batchNo=OTHER"), owner).andExpect(jsonPath("$.matches.length()").value(1));

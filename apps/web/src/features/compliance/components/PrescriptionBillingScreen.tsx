@@ -119,7 +119,7 @@ function LinkedSale({ rx }: { rx: PrescriptionBillingView }) {
         This prescription is linked to{" "}
         {permissions.has(BILLING_INVOICE_VIEW) && link.invoiceId ? <Link className="font-mono font-medium underline underline-offset-2" href={salesInvoiceHref(link.invoiceId)}>{link.docNo}</Link> : <span className="font-mono font-medium">{link.docNo}</span>}.
       </p>
-      <p className="text-[12.5px] text-ink-3">A link is final. Removing or changing one needs a reversal, which is not built yet.</p>
+      <p className="text-[12.5px] text-ink-3">A link is final: it can&rsquo;t be removed or changed.</p>
     </section>
   );
 }
@@ -222,8 +222,8 @@ function GateCheck({ rx, id, invoiceId }: { rx: PrescriptionBillingView; id: str
 
 function NotBuilt() {
   return (
-    <section aria-label="Not built yet" data-testid="pb-not-built" className="flex flex-col gap-2 rounded-panel border border-dashed border-line-2 p-4">
-      <h2 className="flex items-center gap-2 text-[13px] font-medium text-ink-2">Not built yet</h2>
+    <section aria-label="Good to know" data-testid="pb-not-built" className="flex flex-col gap-2 rounded-panel border border-dashed border-line-2 p-4">
+      <h2 className="flex items-center gap-2 text-[13px] font-medium text-ink-2">Good to know</h2>
       <ul className="list-disc pl-5 text-[12.5px] text-ink-3">{BILLING_NOT_BUILT.map((t) => <li key={t}>{t}</li>)}</ul>
     </section>
   );

@@ -140,7 +140,7 @@ export function DamageManagementScreen() {
         <div className="flex flex-col gap-3">
           <Pagination page={page} size={DAMAGED_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={damaged.isFetching} noun="batches" />
           <p className="text-[12.5px] text-ink-3" data-testid="damaged-note">
-            Only approved write-offs with the damage reason count, and a claim covers a batch once it names the same medicine, batch number and expiry date. Recording how damaged stock was destroyed is not built yet.
+            Only approved write-offs with the damage reason count, and a claim covers a batch once it names the same medicine, batch number and expiry date. Record how it was destroyed under <Link href="/compliance/destruction/" className="underline underline-offset-2 hover:text-ink">Stock destruction</Link>.
           </p>
         </div>
       }

@@ -50,6 +50,18 @@ export function orderStatus(status: string | undefined): { label: string; tint: 
   }
 }
 
+/** How much of an order has arrived, from what its goods received notes brought in for each line. */
+export function orderReceiving(order: { status?: string; lines?: { qty?: string; receivedQty?: string }[] }): { label: string; tint: Tint; note: string } {
+  const lines = order.lines ?? [];
+  const some = lines.some((l) => d(l.receivedQty ?? "0").greaterThan(0));
+  if (order.status === "DRAFT") return { label: "Not issued yet", tint: "slate", note: "Issue the order first; goods can be received against an issued order." };
+  if (order.status === "CANCELLED") return { label: "Cancelled", tint: "red", note: some ? "Goods received before it was cancelled are shown on each line." : "Nothing was received against this order." };
+  if (lines.length > 0 && lines.every((l) => d(l.receivedQty ?? "0").greaterThanOrEqualTo(d(l.qty ?? "0")))) return { label: "Fully received", tint: "green", note: "Everything on this order has arrived." };
+  return some
+    ? { label: "Partly received", tint: "amber", note: "Some goods have arrived. The Received column shows how much of each medicine." }
+    : { label: "Nothing received yet", tint: "blue", note: "No goods received note names this order yet." };
+}
+
 /** Purchase invoice status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
 export function invoiceStatus(status: string | undefined): { label: string; tint: Tint } {
   switch (status) {
@@ -97,7 +109,7 @@ const MESSAGES: Record<string, string> = {
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
 };
 /** Codes whose server text names the medicine or the limit, so it is more useful than the generic line above (all user-written). */
-const SERVER_TEXT = new Set(["PURCHASE_ORDER_APPROVAL_REQUIRED", "TRADE_ORDER_NOT_EDITABLE", "PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["INVENTORY_ITEM_PROHIBITED", "PURCHASE_ORDER_APPROVAL_REQUIRED", "TRADE_ORDER_NOT_EDITABLE", "PURCHASE_ORDER_ITEM_INACTIVE", "CATALOG_ITEM_DISCONTINUED", "PURCHASE_ORDER_TOO_MANY_LINES", "PURCHASE_ORDER_REASON_INVALID", "PURCHASE_ORDER_STATUS_INVALID", "PURCHASE_ORDER_DATE_RANGE_INVALID", "PURCHASE_INVOICE_STATUS_INVALID", "PURCHASE_INVOICE_DATE_RANGE_INVALID", "PURCHASE_SEARCH_TOO_SHORT"]);
 
 export function orderErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;

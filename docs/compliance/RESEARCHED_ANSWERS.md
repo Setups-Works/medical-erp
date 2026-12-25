@@ -259,6 +259,7 @@ The generator matches each open rule to an answer by the **Applies to** keywords
 
 ### R-28 Banned FDCs and recalls — confidence A
 - Banned FDCs are prohibited under **section 26A** of the Drugs and Cosmetics Act by gazette notification; CDSCO keeps the list on its FDC page — latest entries seen: **16 FDCs banned 11-06-2026**, 156 FDCs (02-08-2024), 2 restricted (12-08-2024), 14 FDCs (02-06-2023), and a consolidated list of section 26A prohibitions (status 22-11-2021). No machine-readable feed: Marunthagam imports each notification as reference data (`banned_drug`, with gazette reference and date) and blocks matching items (CAT-12).
+- **As built (25-12-2026):** the pharmacy records each notice against its own medicine; an active entry blocks sale and purchase of that medicine, or of the one batch for a recall. A stayed or revoked notice is lifted. Not built: the central import, matching by composition, and an override permission.
 - Sources: CDSCO FDC page and consolidated banned-drugs list; e-Gazette notifications; Goa FDA copy of the 2026 list.
 
 ### R-29 Depreciation — confidence C

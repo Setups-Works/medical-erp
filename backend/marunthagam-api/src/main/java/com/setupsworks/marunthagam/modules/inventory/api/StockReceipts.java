@@ -18,7 +18,8 @@ public interface StockReceipts {
 
     /**
      * Adds each line to its batch (same branch, medicine, batch number, expiry and MRP), creating the batch when new,
-     * with one {@code PURCHASE} movement per line. Returns the batch id of each line, in order.
+     * with one {@code PURCHASE} movement per line. Returns the batch id of each line, in order. 422
+     * {@code INVENTORY_ITEM_PROHIBITED} when a line is on the banned and recalled list.
      */
     List<UUID> receive(UUID tenantId, UUID branchId, UUID invoiceId, List<ReceiptLine> lines, UUID userId);
 

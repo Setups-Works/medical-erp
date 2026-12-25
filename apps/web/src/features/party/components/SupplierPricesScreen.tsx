@@ -179,7 +179,7 @@ export function SupplierPricesScreen() {
         />
       )}
       <p className="text-[12.5px] text-ink-3">
-        <Badge tint="slate">Note</Badge> Rates are before GST. Purchase entry will show them when it is built.
+        <Badge tint="slate">Note</Badge> Rates are before GST.
       </p>
       <Pagination page={page} size={PRICE_PAGE_SIZE} totalItems={prices.data?.totalItems ?? 0} totalPages={prices.data?.totalPages ?? 0} onPageChange={setPage} busy={prices.isFetching} noun="medicines" />
 

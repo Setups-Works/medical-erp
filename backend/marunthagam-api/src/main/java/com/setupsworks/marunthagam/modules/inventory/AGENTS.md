@@ -180,3 +180,9 @@ Also follow `backend/marunthagam-api/AGENTS.md` (module template) and root `AGEN
 - `inventory_movement.reason` (INV-18, `V202612281000`): why the counter passed over an earlier-expiry batch. Set on insert only; the ledger stays insert-only.
 
 `IdleStock` (`inventory::api`) gives other modules the dead and slow stock of the dead stock report, and what is on the shelf. It checks no permission: the caller does.
+
+## Stock that must not be sold or bought (CAT-12, CMP-06, 25-12-2026)
+
+- `api.ProhibitedStock` is the banned / recalled list as this module sees it; `compliance` implements it, so inventory never imports compliance.
+- `service.SaleBatchGuard` is the last check before stock leaves by a sale. Every path that sells (`SaleStockService.sell`, `StockIssueService`) must call it: 422 `INVENTORY_BATCH_BLOCKED` (not ACTIVE), `INVENTORY_BATCH_EXPIRED` (invoices; the counter checks expiry itself), `INVENTORY_ITEM_PROHIBITED`.
+- `StockReceipts.receive` refuses prohibited stock. Returns to a supplier, write-offs and transfers are not guarded: that is how such stock leaves.

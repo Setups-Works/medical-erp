@@ -26,6 +26,7 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
+import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
@@ -109,14 +110,16 @@ public class SalesOrderService {
     private final SalesOrderProperties properties;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final ProhibitedStock prohibited;
 
     SalesOrderService(StockReservations reservations, SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
             CustomerPriceList customerPriceLists, PriceListRates priceRates, DistributorRateService distributorRates,
             LookupLists lookups, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, SalesOrderProperties properties, Clock clock,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, ProhibitedStock prohibited) {
         this.events = events;
+        this.prohibited = prohibited;
         this.reservations = reservations;
         this.store = store;
         this.customers = customers;
@@ -508,6 +511,8 @@ public class SalesOrderService {
     }
 
     private void checkItems(List<NewLine> lines) {
+        List<ProhibitedStock.Entry> listed = prohibited.active(TenantContext.requireTenantId(),
+                lines.stream().map(NewLine::itemId).distinct().toList());
         for (int i = 0; i < lines.size(); i++) {
             String field = "lines[" + i + "].itemId";
             ItemRef item = catalog.findItem(lines.get(i).itemId()).orElseThrow(() -> new MarunthagamException(
@@ -521,6 +526,10 @@ public class SalesOrderService {
                 throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_ITEM_DISCONTINUED",
                         item.name() + " is discontinued, so it can't be ordered.").setProperty("field", field);
             }
+            ProhibitedStock.covering(listed, item.id(), null).ifPresent(e -> {
+                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_ITEM_PROHIBITED",
+                        item.name() + " " + e.reason() + ", so it can't be ordered.").setProperty("field", field);
+            });
         }
     }
 
