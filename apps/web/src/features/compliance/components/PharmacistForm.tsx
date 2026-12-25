@@ -17,7 +17,7 @@ const ALL_BRANCHES = "all";
  * every branch); the valid-until date is only a record and never blocks anything. Whether the registration is free is the
  * API's answer, shown under its field. Deactivating and reactivating are a button here, with a confirmation.
  */
-export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: Pharmacist; options: PharmacistOptions; onDone: () => void }) {
+export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: Pharmacist; options: PharmacistOptions; /** `saved` is the pharmacist just added or edited; missing on cancel or a status change. */ onDone: (saved?: Pharmacist) => void }) {
   const save = useSavePharmacist();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PharmacistFormInput, unknown, PharmacistValues>({ resolver: zodResolver(pharmacistForm), defaultValues: pharmacistToForm(pharmacist) });
@@ -46,8 +46,7 @@ export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: P
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await save.mutateAsync({ id: pharmacist?.id, version: pharmacist?.version, body: formToPharmacistRequest(v) });
-      onDone();
+      onDone(await save.mutateAsync({ id: pharmacist?.id, version: pharmacist?.version, body: formToPharmacistRequest(v) }));
     } catch (e) {
       if (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT") {
         setFormError(PHARMACIST_VERSION_CONFLICT_TEXT);
@@ -114,7 +113,7 @@ export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: P
           <span />
         )}
         <span className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={onDone}>
+          <Button variant="ghost" size="sm" onClick={() => onDone()}>
             Cancel
           </Button>
           <Button type="submit" size="sm" loading={isSubmitting} data-testid="pharmacist-save">

@@ -7,9 +7,13 @@ import { Controller, useFieldArray, useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
-import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Input, Select, Skeleton, Table, TBody, Td, Th, THead, Textarea, Tr } from "@marunthagam/ui";
+import { Button, Callout, Card, ConfirmDialog, Field, Input, PageHeader, Select, Skeleton, Textarea } from "@marunthagam/ui";
 import { CHALLAN_DEFAULT_NOTES_MAX, challanFormFor, type ChallanForm, type ChallanValues } from "@marunthagam/validation";
+import { DocumentForm, countProblems } from "@/components/DocumentForm";
+import { DocumentLines } from "@/components/DocumentLines";
+import { LinesTable } from "@/components/LinesTable";
 import { useSalesOrders } from "@/features/sales-orders/queries";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useChallanOptions, useChallanPending, useCreateChallan } from "../queries";
@@ -50,7 +54,7 @@ export function NewChallanScreen() {
   const [leaving, setLeaving] = useState(false);
   const { errors, isSubmitting, isDirty } = form.formState;
   const notes = form.watch("notes");
-  const left = pending.data?.lines ?? [];
+  const lineOf = (orderLineId: string) => pending.data?.lines?.find((l) => l.orderLineId === orderLineId);
 
   // Fill the lines with what is left each time another order is picked (or the pending answer arrives).
   useEffect(() => {
@@ -90,29 +94,33 @@ export function NewChallanScreen() {
   });
 
   const leave = () => (isDirty ? setLeaving(true) : router.push(CHALLANS_HREF));
+  useGridShortcuts({ save: () => void onSubmit() }, canManage && !leaving && !isSubmitting);
   const orderOptions = (confirmed.data?.items ?? []).map((o) => ({ value: o.id ?? "", label: `${o.docNo} · ${o.customerName}` }));
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
 
   if (!permissions.isPending && !canManage) {
     return (
-      <FormPage eyebrow={header} title="New delivery challan" description="Pack a confirmed order." onSubmit={(e) => e.preventDefault()} onCancel={() => router.push(CHALLANS_HREF)} submitLabel="Save" saving={false} data-testid="dc-form">
+      <div className="flex flex-col gap-4" data-testid="dc-form">
+        <PageHeader eyebrow={header} title="New delivery challan" className="mb-0" />
         <Callout tone="warning" data-testid="dc-no-permission">
           You don&rsquo;t have permission to make delivery challans. Ask the business owner if you need it.
         </Callout>
-      </FormPage>
+      </div>
     );
   }
 
   return (
     <>
-      <FormPage
+      <DocumentForm
         eyebrow={header}
         title="New delivery challan"
-        description="Pack the goods of a confirmed order into parcels. You can pack part of an order now and the rest on another challan."
         onSubmit={(e) => void onSubmit(e)}
         onCancel={leave}
         submitLabel="Create challan"
         saving={isSubmitting}
+        dirty={isDirty}
+        problems={countProblems(errors)}
+        keys="Enter next cell · ↑ ↓ line"
         error={formError}
         data-testid="dc-form"
       >
@@ -131,76 +139,83 @@ export function NewChallanScreen() {
             <span data-testid="dc-series-error">{seriesError}</span>
           </Callout>
         )}
-        <Card className="flex flex-col gap-4" data-testid="dc-details">
-          <h2 className="text-[13.5px] font-medium text-ink">Challan details</h2>
-          <Field label="Sales order" error={errors.orderId?.message} hint="Only confirmed orders can be packed." required>
+        <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="dc-details">
+          <Field label="Sales order" className="sm:col-span-2" error={errors.orderId?.message} hint="Only confirmed orders can be packed." required>
             <Controller control={form.control} name="orderId" render={({ field }) => <Select value={field.value} onValueChange={(v) => { field.onChange(v); pick(v); }} options={orderOptions} placeholder={confirmed.isPending ? "Loading orders…" : orderOptions.length === 0 ? "No confirmed orders" : "Choose an order"} />} />
           </Field>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Parcels" error={errors.parcels?.message} hint="How many cases or bundles." required>
               <Input inputMode="numeric" autoComplete="off" {...form.register("parcels")} data-testid="dc-parcels" />
             </Field>
+          <div className="flex min-w-0 flex-col gap-1.5">
+            <span className="text-[12.5px] font-medium text-ink-2">Challan number</span>
+            <span className="flex min-h-9 items-center rounded-ctl bg-side px-3 text-[13.5px] text-ink">Assigned on save</span>
           </div>
-          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
+          <Field label="Notes" className="sm:col-span-full" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
             <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="dc-notes" />
           </Field>
         </Card>
 
-        {orderId && (
-          <Card className="flex flex-col gap-4" data-testid="dc-medicines">
-            <h2 className="text-[13.5px] font-medium text-ink">What to pack</h2>
-            {pending.isPending ? (
-              <Skeleton className="h-32" />
-            ) : pending.isError ? (
-              <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void pending.refetch()}>Try again</Button>}>
+        <DocumentLines
+          data-testid="dc-medicines"
+          heading="What to pack"
+          note={orderId ? "Set a line to 0 to leave it for a later challan." : undefined}
+          empty={!orderId ? { title: "No order chosen", text: "Choose a confirmed sales order to see what is left to pack." } : undefined}
+          error={linesError && <span data-testid="dc-lines-error">{linesError}</span>}
+        >
+          {pending.isPending ? (
+            <Skeleton className="m-4 h-32" />
+          ) : pending.isError ? (
+            <div className="border-t border-line p-4">
+              <Callout tone="critical" action={<Button type="button" variant="outline" size="sm" onClick={() => void pending.refetch()}>Try again</Button>}>
                 {challanErrorMessage(pending.error, "Couldn't load the order's lines.")}
               </Callout>
-            ) : (
-              <>
-                {pending.data && pending.data.orderStatus !== "CONFIRMED" && <Callout tone="warning">This order is {pending.data.orderStatus?.toLowerCase()}. Only a confirmed order can be packed.</Callout>}
-                <Table aria-label="Lines to pack" data-testid="dc-lines">
-                  <THead>
-                    <tr>
-                      <Th>Medicine</Th>
-                      <Th numeric>Ordered</Th>
-                      <Th numeric>Already packed</Th>
-                      <Th numeric>Left</Th>
-                      <Th numeric>Pack now</Th>
-                      <Th numeric>Free now</Th>
-                    </tr>
-                  </THead>
-                  <TBody>
-                    {fields.map((f, i) => {
-                      const l = left.find((x) => x.orderLineId === f.orderLineId);
-                      return (
-                        <Tr key={f.id} data-testid="dc-line">
-                          <Td>{f.itemName}</Td>
-                          <Td numeric>{l?.ordered}</Td>
-                          <Td numeric>{l?.packed}</Td>
-                          <Td numeric>{l?.left}</Td>
-                          <Td numeric>
-                            <Input aria-label={`Quantity to pack for ${f.itemName}`} inputMode="decimal" className="w-24 text-right" aria-invalid={Boolean(errors.lines?.[i]?.qty)} {...form.register(`lines.${i}.qty`)} data-testid={`dc-qty-${i}`} />
-                            {errors.lines?.[i]?.qty?.message && <p role="alert" className="mt-1 text-[12px] text-critical">{errors.lines[i]?.qty?.message}</p>}
-                          </Td>
-                          <Td numeric>
-                            <Input aria-label={`Free quantity to pack for ${f.itemName}`} inputMode="decimal" className="w-24 text-right" aria-invalid={Boolean(errors.lines?.[i]?.freeQty)} {...form.register(`lines.${i}.freeQty`)} />
-                            {errors.lines?.[i]?.freeQty?.message && <p role="alert" className="mt-1 text-[12px] text-critical">{errors.lines[i]?.freeQty?.message}</p>}
-                          </Td>
-                        </Tr>
-                      );
-                    })}
-                  </TBody>
-                </Table>
-                {linesError && (
-                  <p role="alert" className="text-[12.5px] text-critical" data-testid="dc-lines-error">
-                    {linesError}
-                  </p>
-                )}
-              </>
-            )}
-          </Card>
-        )}
-      </FormPage>
+            </div>
+          ) : (
+            <>
+              {pending.data && pending.data.orderStatus !== "CONFIRMED" && (
+                <div className="border-t border-line p-4">
+                  <Callout tone="warning">This order is {pending.data.orderStatus?.toLowerCase()}. Only a confirmed order can be packed.</Callout>
+                </div>
+              )}
+              <LinesTable
+                label="Lines to pack"
+                data-testid="dc-lines"
+                rowTestId="dc-line"
+                rows={fields}
+                getKey={(f) => f.id}
+                columns={[
+                  { key: "item", header: "Item", cell: (f) => f.itemName },
+                  { key: "ordered", header: "Ordered", numeric: true, cell: (f) => lineOf(f.orderLineId)?.ordered },
+                  { key: "packed", header: "Already packed", numeric: true, cell: (f) => lineOf(f.orderLineId)?.packed },
+                  { key: "left", header: "Left", numeric: true, cell: (f) => lineOf(f.orderLineId)?.left },
+                  {
+                    key: "qty",
+                    header: "Pack now",
+                    numeric: true,
+                    cell: (f, i) => (
+                      <>
+                        <Input aria-label={`Quantity to pack for ${f.itemName}`} inputMode="decimal" autoComplete="off" className="w-24" aria-invalid={Boolean(errors.lines?.[i]?.qty)} {...form.register(`lines.${i}.qty`)} data-testid={`dc-qty-${i}`} />
+                        {errors.lines?.[i]?.qty?.message && <p role="alert" className="mt-1 font-sans text-[12px] text-critical">{errors.lines[i]?.qty?.message}</p>}
+                      </>
+                    ),
+                  },
+                  {
+                    key: "free",
+                    header: "Free now",
+                    numeric: true,
+                    cell: (f, i) => (
+                      <>
+                        <Input aria-label={`Free quantity to pack for ${f.itemName}`} inputMode="decimal" autoComplete="off" className="w-24" aria-invalid={Boolean(errors.lines?.[i]?.freeQty)} {...form.register(`lines.${i}.freeQty`)} />
+                        {errors.lines?.[i]?.freeQty?.message && <p role="alert" className="mt-1 font-sans text-[12px] text-critical">{errors.lines[i]?.freeQty?.message}</p>}
+                      </>
+                    ),
+                  },
+                ]}
+              />
+            </>
+          )}
+        </DocumentLines>
+      </DocumentForm>
       <ConfirmDialog open={leaving} onOpenChange={setLeaving} title="Discard this challan?" description="What you entered will be lost." confirmLabel="Discard" onConfirm={() => router.push(CHALLANS_HREF)} />
     </>
   );

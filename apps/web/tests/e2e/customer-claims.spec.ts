@@ -46,6 +46,8 @@ async function recordClaim(page: Page, v: Partial<LineValues> = {}) {
   await pickCustomer(page);
   await page.getByRole("combobox", { name: /Claim for/ }).click();
   await page.getByRole("option", { name: "Short supply" }).click();
+  // The closed list hands the focus back to its box; typing in the search before that would lose it.
+  await expect(page.getByRole("combobox", { name: /Claim for/ })).toBeFocused();
   await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
   await fillLine(page, 0, { batch: "B101", qty: "10", rate: "12.5", ...v });
   await save(page);
