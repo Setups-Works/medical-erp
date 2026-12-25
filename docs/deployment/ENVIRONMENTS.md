@@ -32,6 +32,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | `MENO_JWT_PRIVATE_KEY_PATH`, `MENO_JWT_PUBLIC_KEY_PATH` | api | private yes | ES256 PEM files (VM / Docker secrets) |
 | `MENO_JWT_PRIVATE_KEY`, `MENO_JWT_PUBLIC_KEY` | api | private yes | PEM text instead of files (App Service app settings / Key Vault reference, ADR-0018); used only when the paths are unset |
 | `MENO_JWT_KID`, `MENO_JWT_ISSUER` | api | no | rotated per runbook |
+| `MENO_PAYMENT_VAULT_KEYRING`, `MENO_SECURITY_VAULT_KEYRING`, `MENO_COMPLIANCE_VAULT_KEYRING`, `MENO_AUDIT_KEYRING` (each with its `_KEY_ID`), `MENO_LICENSE_KEY_PEPPER` | api | yes | Encryption keys: bank accounts, PAN + webhook secrets, prescriptions, audit signatures, license keys. Empty = that data is refused with a 503. Create the missing ones with `infrastructure/azure/setup-encryption-keys.sh`; never replace one in use |
 | `MENO_API_DOCS_ENABLED` | api | no | Swagger UI + `/v3/api-docs`; `false` in production |
 | `MENO_MIN_PASSWORD_LENGTH` | api | no | Password minimum (10, SECURITY.md) |
 | `MENO_MAIL_AUTH`, `MENO_MAIL_STARTTLS`, `MENO_MAIL_SSL` | api | no | SMTP login / STARTTLS (false for local Mailpit) / implicit TLS (true for port 465, e.g. Hostinger `smtp.hostinger.com`, with STARTTLS false). Host, port, user, password, from: `MENO_MAIL_*` above; no host = emails only logged |
