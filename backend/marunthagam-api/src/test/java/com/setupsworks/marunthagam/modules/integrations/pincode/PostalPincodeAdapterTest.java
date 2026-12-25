@@ -33,12 +33,14 @@ class PostalPincodeAdapterTest {
     private final AtomicReference<String> body = new AtomicReference<>(FOUND);
     private final AtomicReference<Long> delayMillis = new AtomicReference<>(0L);
     private final AtomicReference<String> lastPath = new AtomicReference<>();
+    private final AtomicReference<String> lastAgent = new AtomicReference<>();
 
     @BeforeEach
     void start() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/pincode/", exchange -> {
             lastPath.set(exchange.getRequestURI().getPath());
+            lastAgent.set(exchange.getRequestHeaders().getFirst("User-Agent"));
             try {
                 Thread.sleep(delayMillis.get());
             } catch (InterruptedException e) {
@@ -68,6 +70,13 @@ class PostalPincodeAdapterTest {
         assertThat(adapter(Duration.ofSeconds(2)).postOffices("110001"))
                 .containsExactly(new PostOffice("Baroda House", "Central Delhi", "Delhi"));
         assertThat(lastPath.get()).isEqualTo("/pincode/110001");
+    }
+
+    /** api.postalpincode.in closes the connection on "Java-http-client/…", so every PIN looked unknown. */
+    @Test
+    void namesItselfInsteadOfTheDefaultJavaAgent() {
+        adapter(Duration.ofSeconds(2)).postOffices("110001");
+        assertThat(lastAgent.get()).isEqualTo("Marunthagam-pincode/1");
     }
 
     @Test
