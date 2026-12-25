@@ -81,4 +81,12 @@ test.describe("settings home", () => {
     await expect(page.getByTestId("business-settings-form")).toBeHidden();
     await expect(page.getByTestId("discount-limits")).toBeHidden();
   });
+
+  test("the page fits a 375 px phone without scrolling sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signUpThroughForm(page);
+    await page.goto("/admin/");
+    await expect(page.getByTestId("business-settings-form")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });

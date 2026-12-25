@@ -13208,7 +13208,7 @@ const labelTaken = (t: MockTenant, label: string, except = "") => tenantRoles(t)
 
 // ---- Settings home (PLT-13): business settings and the discount limit per role. Labels and help are the same data the
 // real API serves from setting_definition; values live on the tenant (shared with onboarding's configuration step).
-const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"], ["IMPORTS", "Data import"]] as const;
+const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"], ["IMPORTS", "Data import"], ["COMPLIANCE", "Prescriptions"]] as const;
 const SETTING_DEFS = [
   { key: "stock.negative_policy", group: "STOCK", label: "Negative stock", help: "What happens when a sale needs more than the stock on hand." },
   { key: "stock.fefo_default", group: "STOCK", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another." },
@@ -13216,6 +13216,7 @@ const SETTING_DEFS = [
   { key: "stock.expiry_block_days", group: "STOCK", label: "Stop selling this many days before expiry", help: "Billing refuses a batch this many days before it expires. 0 blocks only stock that has already expired.", type: "INTEGER", defaultValue: "0", min: 0, max: 365 },
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
+  { key: "compliance.safety_warnings", group: "COMPLIANCE", label: "Safety warnings while billing", help: "Checks the customer's recorded allergies, the same salt twice on a bill, and known interactions when the drug reference is on.", type: "LIST", listCode: "safety_ack_mode", defaultValue: "PHARMACIST" },
   { key: "imports.sources_enabled", group: "IMPORTS", label: "Import files from other pharmacy software", help: "Lets the Import centre read column names used by Marg, Tally, Busy, Vyapar and GoFrugal exports. The names are not confirmed against real exports yet: check the dry run before approving.", type: "BOOLEAN", defaultValue: "false" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
   ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "pricing.discount_caps_enabled", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
