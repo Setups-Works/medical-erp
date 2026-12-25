@@ -78,11 +78,11 @@ class PrintDesignIntegrationTest {
         SignedUp other = CrossTenantSupport.signUp(mvc, "printdesign2", "pd-terms");
         String bearer = owner.bearer();
 
-        call(get(URL + "/options"), bearer).andExpect(status().isOk()).andExpect(jsonPath("$.docTypes[0].code").value("SALES_INVOICE")).andExpect(jsonPath("$.docTypes[0].fields.length()").value(14))
+        call(get(URL + "/options"), bearer).andExpect(status().isOk()).andExpect(jsonPath("$.docTypes[0].code").value("SALES_INVOICE")).andExpect(jsonPath("$.docTypes[0].fields.length()").value(21))
                 .andExpect(jsonPath("$.maxCopies").value(5)).andExpect(jsonPath("$.canManage").value(true));
         // Nothing saved: the defaults.
         call(get(URL + DOC), bearer).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false)).andExpect(jsonPath("$.copies").value(1)).andExpect(jsonPath("$.copyLabels[0]").value("Original"))
-                .andExpect(jsonPath("$.fields.length()").value(14)).andExpect(jsonPath("$.hasLogo").value(false)).andExpect(jsonPath("$.version").doesNotExist());
+                .andExpect(jsonPath("$.fields.length()").value(21)).andExpect(jsonPath("$.hasLogo").value(false)).andExpect(jsonPath("$.version").doesNotExist());
         call(get(URL + "/NOPE"), bearer).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("PRINT_DOCUMENT_TYPE_NOT_FOUND"));
 
         // Rules.
@@ -115,7 +115,7 @@ class PrintDesignIntegrationTest {
         call(get(URL + DOC + "/logo"), bearer).andExpect(status().isNotFound());
 
         // Another business sees defaults and no logo; its changes stay its own.
-        call(get(URL + DOC), other.bearer()).andExpect(jsonPath("$.saved").value(false)).andExpect(jsonPath("$.fields.length()").value(14));
+        call(get(URL + DOC), other.bearer()).andExpect(jsonPath("$.saved").value(false)).andExpect(jsonPath("$.fields.length()").value(21));
         call(get(URL + DOC + "/logo"), other.bearer()).andExpect(status().isNotFound());
         call(delete(URL + DOC), other.bearer()).andExpect(status().isOk()).andExpect(jsonPath("$.saved").value(false));
         call(get(URL + DOC), bearer).andExpect(jsonPath("$.saved").value(true));

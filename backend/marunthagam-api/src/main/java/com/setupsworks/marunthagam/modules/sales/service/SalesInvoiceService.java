@@ -31,6 +31,7 @@ import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceRules.StatusFilter;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
+import com.setupsworks.marunthagam.modules.sales.repository.TradeInvoiceStore;
 import com.setupsworks.marunthagam.modules.sales.api.SalePosted;
 import com.setupsworks.marunthagam.modules.sales.repository.SellerTaxStore.SellerTax;
 import com.setupsworks.marunthagam.security.PermissionChecker;
@@ -115,13 +116,18 @@ public class SalesInvoiceService {
     private final PrescriptionCheck prescriptions;
 
     private final SellerTaxes sellerTax;
+    private final TradeInvoiceFacts tradeFacts;
+    private final TradeInvoiceStore tradeStore;
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
             NumberSeriesFacade numbers, SettingsFacade settings, com.setupsworks.marunthagam.modules.tenancy.api.LookupLists lookups,
             AuditRecorder audit, Clock clock,
             ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders,
-            CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions, SellerTaxes sellerTax) {
+            CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions, SellerTaxes sellerTax,
+            TradeInvoiceFacts tradeFacts, TradeInvoiceStore tradeStore) {
+        this.tradeFacts = tradeFacts;
+        this.tradeStore = tradeStore;
         this.sellerTax = sellerTax;
         this.prescriptions = prescriptions;
         this.customers = customers;
@@ -536,6 +542,10 @@ public class SalesInvoiceService {
             issueLines.add(new StockIssues.IssueLine(line.id(), line.batchId(), line.qty()));
         }
         stockIssues.issue(tenantId, header.branchId(), id, issueLines, userId);
+        // DOC-07: the buyer, salesman, due date and dues the paper shows are kept as they are at this moment.
+        if (TradeInvoiceFacts.WHOLESALE.equals(header.saleType()) && header.partyId() != null) {
+            tradeStore.keep(tenantId, id, tradeFacts.now(tenantId, header.partyId(), header.docDate()));
+        }
         events.publishEvent(new SalePosted(tenantId, id));
         audit.record(AuditEvent.of(AuditAction.POST, AuditEntity.SALES_INVOICE, id,
                 "Posted sales invoice " + header.docNo()));

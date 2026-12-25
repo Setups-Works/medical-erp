@@ -23,13 +23,14 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 
 /**
  * Draws a posted bill as a plain A4 PDF with what the printed bill shows (the same fields of the business's print
- * design). Every amount is the stored one; nothing is added up here. Standard fonts only, so text is limited to Latin
+ * design); a wholesale invoice is drawn by {@link TradeInvoicePdf}. Every amount is the stored one; nothing is added up here. Standard fonts only, so text is limited to Latin
  * characters; anything else is printed as "?" rather than failing the bill. Printed papers stay in English (ADR-0025).
  */
 final class SalesBillPdf {
 
     record Data(InvoiceDetail invoice, Letterhead letterhead, List<String> fields, String headerLines, String terms,
-            String bankDetails, String declaration, List<TaxRow> taxSummary, String irn, boolean practice) {
+            String bankDetails, String declaration, List<TaxRow> taxSummary, String irn, boolean practice,
+            TradeInvoiceFacts.Trade trade, String upiId) {
 
         /** The same field switches as the printed bill. */
         boolean shows(String code) {
@@ -53,6 +54,9 @@ final class SalesBillPdf {
     }
 
     static byte[] render(Data d) {
+        if (d.trade() != null) {
+            return TradeInvoicePdf.render(d);
+        }
         try (PDDocument doc = new PDDocument(); Sheet sheet = new Sheet(doc)) {
             draw(sheet, d);
             sheet.close();
@@ -388,43 +392,7 @@ final class SalesBillPdf {
         }
 
         List<String> wrap(PDFont font, float pt, String s, float max) throws IOException {
-            List<String> out = new ArrayList<>();
-            StringBuilder line = new StringBuilder();
-            for (String word : safe(s).split(" ")) {
-                if (!line.isEmpty() && width(font, pt, line + " " + word) > max) {
-                    out.add(line.toString());
-                    line.setLength(0);
-                }
-                if (!line.isEmpty()) {
-                    line.append(' ');
-                }
-                line.append(word);
-                while (width(font, pt, line.toString()) > max && line.length() > 1) {
-                    int cut = line.length() - 1;
-                    while (cut > 1 && width(font, pt, line.substring(0, cut)) > max) {
-                        cut--;
-                    }
-                    out.add(line.substring(0, cut));
-                    line.delete(0, cut);
-                }
-            }
-            out.add(line.toString());
-            return out;
-        }
-
-        private static float width(PDFont font, float pt, String s) throws IOException {
-            return font.getStringWidth(s) / 1000 * pt;
-        }
-
-        private static String safe(String s) {
-            if (s == null) {
-                return "";
-            }
-            StringBuilder b = new StringBuilder(s.length());
-            for (char c : s.toCharArray()) {
-                b.append(c >= 32 && c <= 126 ? c : Character.isWhitespace(c) || c == '\u00a0' ? ' ' : '?');
-            }
-            return b.toString();
+            return SalesBillPdf.wrap(font, pt, s, max);
         }
 
         @Override
@@ -434,5 +402,45 @@ final class SalesBillPdf {
                 stream = null;
             }
         }
+    }
+
+    static List<String> wrap(PDFont font, float pt, String s, float max) throws IOException {
+        List<String> out = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String word : safe(s).split(" ")) {
+            if (!line.isEmpty() && width(font, pt, line + " " + word) > max) {
+                out.add(line.toString());
+                line.setLength(0);
+            }
+            if (!line.isEmpty()) {
+                line.append(' ');
+            }
+            line.append(word);
+            while (width(font, pt, line.toString()) > max && line.length() > 1) {
+                int cut = line.length() - 1;
+                while (cut > 1 && width(font, pt, line.substring(0, cut)) > max) {
+                    cut--;
+                }
+                out.add(line.substring(0, cut));
+                line.delete(0, cut);
+            }
+        }
+        out.add(line.toString());
+        return out;
+    }
+
+    private static float width(PDFont font, float pt, String s) throws IOException {
+        return font.getStringWidth(s) / 1000 * pt;
+    }
+
+    static String safe(String s) {
+        if (s == null) {
+            return "";
+        }
+        StringBuilder b = new StringBuilder(s.length());
+        for (char c : s.toCharArray()) {
+            b.append(c >= 32 && c <= 126 ? c : Character.isWhitespace(c) || c == '\u00a0' ? ' ' : '?');
+        }
+        return b.toString();
     }
 }

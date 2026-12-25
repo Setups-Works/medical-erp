@@ -33,6 +33,12 @@ export function sampleBill(terms: string | undefined, fields: string[], copies: 
       { gstRate: "5", taxable: "795.00", cgst: "19.88", sgst: "19.88", igst: "0.00" }, // hardcode-ok: made-up preview bill, never saved or taxed
       { gstRate: "12", taxable: "250.00", cgst: "15.00", sgst: "15.00", igst: "0.00" }, // hardcode-ok: made-up preview bill, never saved or taxed
     ],
+    trade: {
+      buyerCode: "C001", buyerAddress: "2 Sample Road, Sample City", buyerPincode: "600001", buyerPhone: "9000000001", buyerLicences: "DL-SAMPLE-1", placeOfSupply: "Sample State",
+      salesAgent: "Sample Agent", salesAgentPhone: "9000000002", dueDate: "2026-02-14", transporter: "Sample Lorry Service", vehicleNo: "TN01AB1234", cases: 2, totalQty: "16", totalItems: 2,
+      lines: [{ lineNo: 1, pack: "10's", maker: "SAM", amount: "800.00" }, { lineNo: 2, pack: "1's", maker: "SAM", amount: "250.00" }], // hardcode-ok: made-up preview bill, never saved or taxed
+      gstRates: ["5", "12"], freight: "0.00", charges: [], tcs: "0.00", creditNotes: "0.00", payable: "1111.50", outstanding: "5000.00", dueBills: 3, // hardcode-ok: made-up preview bill, never saved or taxed
+    },
     templates: [],
     suggestedTemplate: "A4",
     printCount: 0,

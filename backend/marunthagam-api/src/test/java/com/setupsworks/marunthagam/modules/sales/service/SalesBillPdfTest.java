@@ -37,7 +37,7 @@ class SalesBillPdfTest {
                 "0.00", "0.00", null, null, null, null, null, null, List.of(), totals, null, null, null, null, 0, List.of(), null);
         return new SalesBillPdf.Data(invoice,
                 new Letterhead("Care Medicals", "Care Medicals", gstin, "1 Main Road", null, null, null, null, statement),
-                List.of("MRP"), null, null, null, null, List.of(), null, false);
+                List.of("MRP"), null, null, null, null, List.of(), null, false, null, null);
     }
 
     @Test
@@ -54,7 +54,7 @@ class SalesBillPdfTest {
         var data = new SalesBillPdf.Data(invoice,
                 new Letterhead("Care Medicals Pvt Ltd", "Care Medicals", "33ABCDE1234F1Z5", "1 Main Road", null, null, null, null, null),
                 List.of("MRP", "BATCH_EXPIRY", "TAX_SUMMARY", "TERMS"), null, "Goods once sold are not returned.", null, null,
-                List.of(new TaxRow("12.00", "2410.8000", "144.6000", "144.6000", "0.0000")), null, false);
+                List.of(new TaxRow("12.00", "2410.8000", "144.6000", "144.6000", "0.0000")), null, false, null, null);
 
         try (var pdf = Loader.loadPDF(SalesBillPdf.render(data))) {
             String text = new PDFTextStripper().getText(pdf);

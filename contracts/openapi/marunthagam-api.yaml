@@ -87747,6 +87747,98 @@ components:
           type: string
         taxable:
           type: string
+    SalesPrintTrade:
+      type: object
+      properties:
+        buyerAddress:
+          type: string
+        buyerCode:
+          type: string
+        buyerLicences:
+          type: string
+        buyerPhone:
+          type: string
+        buyerPincode:
+          type: string
+        cases:
+          type: integer
+          format: int32
+        charges:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPrintTradeCharge"
+        creditNotes:
+          type: string
+        dueBills:
+          type: integer
+          format: int32
+        dueDate:
+          type: string
+          format: date
+        freight:
+          type: string
+        gstRates:
+          type: array
+          items:
+            type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesPrintTradeLine"
+        lrDate:
+          type: string
+          format: date
+        lrNo:
+          type: string
+        orderDate:
+          type: string
+          format: date
+        orderNo:
+          type: string
+        outstanding:
+          type: string
+        payable:
+          type: string
+        placeOfSupply:
+          type: string
+        salesAgent:
+          type: string
+        salesAgentPhone:
+          type: string
+        tcs:
+          type: string
+        totalItems:
+          type: integer
+          format: int32
+        totalQty:
+          type: string
+        transporter:
+          type: string
+        vehicleNo:
+          type: string
+    SalesPrintTradeCharge:
+      type: object
+      properties:
+        amount:
+          type: string
+        kind:
+          type: string
+        label:
+          type: string
+    SalesPrintTradeLine:
+      type: object
+      properties:
+        amount:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        maker:
+          type: string
+        makerName:
+          type: string
+        pack:
+          type: string
     SalesPrintView:
       type: object
       properties:
@@ -87780,6 +87872,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PrintTemplateOption"
+        trade:
+          $ref: "#/components/schemas/SalesPrintTrade"
         upiUri:
           type: string
         verifyToken:

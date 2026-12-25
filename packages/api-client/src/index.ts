@@ -244,6 +244,7 @@ export type SalesInvoiceTotals = S["SalesInvoiceTotals"];
 export type SalesInvoiceAction = S["SalesInvoiceAction"];
 export type SalesInvoiceDetail = S["SalesInvoiceDetail"];
 export type SalesPrintView = S["SalesPrintView"];
+export type SalesPrintTrade = S["SalesPrintTrade"];
 export type SalesPrintResult = S["SalesPrintResult"];
 export type SalesPrintTaxRow = S["SalesPrintTaxRow"];
 export type SalesPrintWording = S["SalesPrintWording"];

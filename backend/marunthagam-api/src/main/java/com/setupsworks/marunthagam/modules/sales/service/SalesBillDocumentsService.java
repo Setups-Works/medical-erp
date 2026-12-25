@@ -31,9 +31,12 @@ class SalesBillDocumentsService implements BillDocuments {
     private final PrintDesignService designs;
     private final SettingsFacade settings;
     private final PracticeCompanies practice;
+    private final TradeInvoiceFacts trade;
 
     SalesBillDocumentsService(SalesInvoiceService invoices, SalesInvoiceStore invoiceStore, SalesPrintStore printStore,
-            PrintDesignService designs, SettingsFacade settings, PracticeCompanies practice) {
+            PrintDesignService designs, SettingsFacade settings, PracticeCompanies practice,
+            TradeInvoiceFacts trade) {
+        this.trade = trade;
         this.invoices = invoices;
         this.invoiceStore = invoiceStore;
         this.printStore = printStore;
@@ -59,9 +62,9 @@ class SalesBillDocumentsService implements BillDocuments {
                     : design.terms();
             var data = new SalesBillPdf.Data(invoice, letterhead, design.fields(), settings.text("invoice.header_lines"),
                     terms, settings.text("invoice.bank_details"), settings.text("invoice.declaration"),
-                    SalesInvoicePrintService.taxSummary(invoice),
+                    SalesInvoicePrintService.taxSummary(invoice, trade.taxedCharges(tenantId, invoice)),
                     printStore.einvoice(tenantId, invoiceId).map(e -> e.irn()).orElse(null),
-                    practice.isPractice(tenantId));
+                    practice.isPractice(tenantId), trade.of(tenantId, invoice), settings.text("invoice.upi_id"));
             return Optional.of(new WhatsAppSender.Document(fileName(invoice.docNo()), SalesBillPdf.render(data)));
         } catch (RuntimeException e) {
             // The message still matters without its attachment.
