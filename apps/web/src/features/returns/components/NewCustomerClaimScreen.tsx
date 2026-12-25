@@ -2,19 +2,24 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Controller, useController, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
 import type { CustomerClaimOptions } from "@marunthagam/api-client";
 import { d, fixed } from "@marunthagam/billing-engine";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
+import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { CUSTOMER_CLAIM_BREAKAGE_TYPE, CUSTOMER_CLAIM_EXPIRY_TYPE, CLAIM_DEFAULT_BATCH_NO_MAX, CLAIM_DEFAULT_LINE_NOTES_MAX, CLAIM_DEFAULT_MAX_LINES, CLAIM_DEFAULT_NOTES_MAX, CUSTOMER_CLAIM_DEFAULT_INVOICE_REF_MAX, customerClaimFormFor, type CustomerClaimForm, type CustomerClaimPolicy, type CustomerClaimValues } from "@marunthagam/validation";
+import { DocumentForm, countProblems } from "@/components/DocumentForm";
+import { DocumentLines } from "@/components/DocumentLines";
+import { DocumentTotals } from "@/components/DocumentTotals";
+import { PickedParty } from "@/components/PickedParty";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
-import { GrnPicker } from "@/features/purchase/components/GrnPicker";
+import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -136,7 +141,13 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
   const medicineHits = useItemPick(medicineQ);
   const [addError, setAddError] = useState<string | null>(null);
   const medicineInput = useRef<HTMLInputElement | null>(null);
-  const focusBatch = (index: number) => requestAnimationFrame(() => document.querySelector<HTMLInputElement>(`[data-testid="ccl-lines"] [data-cell="${index}:0"]`)?.focus());
+  const customerInput = useRef<HTMLInputElement | null>(null);
+  // The customer comes first, as the supplier does on a purchase bill.
+  useEffect(() => customerInput.current?.focus(), []);
+  // The search box stands in for customerId, so a missing customer gets the focus when the form is checked.
+  const { ref: customerRef } = useController({ control: form.control, name: "customerId" }).field;
+  useEffect(() => customerRef({ focus: () => customerInput.current?.focus(), select: () => customerInput.current?.select(), setCustomValidity: () => undefined, reportValidity: () => undefined }), [customerRef]);
+  const focusBatch = (index: number) => requestAnimationFrame(() => document.querySelectorAll<HTMLInputElement>('[data-testid="ccl-batch"]')[index]?.focus());
 
   const addMedicine = (id: string) => {
     const item = medicineHits.data?.items?.find((i) => i.id === id);
@@ -180,19 +191,28 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
 
   const dirty = Boolean(customer) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(CUSTOMER_CLAIMS_HREF));
+  const changeCustomer = () => {
+    setCustomer(null);
+    form.setValue("customerId", "");
+    setCustomerText("");
+    setTimeout(() => customerInput.current?.focus(), 0);
+  };
+  useGridShortcuts({ item: () => medicineInput.current?.focus(), party: () => (customer ? changeCustomer() : customerInput.current?.focus()), save: () => void onSubmit(), newLine: () => medicineInput.current?.focus() }, !leaving && !isSubmitting);
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
   const total = fixed((lines ?? []).reduce((sum, l) => sum.plus(lineAmount(l.qty, l.rate) || "0"), d(0)), 4);
 
   return (
     <>
-      <FormPage
+      <DocumentForm
         eyebrow={header}
         title="New customer claim"
-        description="Record a claim a customer or retailer made for short supply, damaged goods or a rate difference."
         onSubmit={(e) => void onSubmit(e)}
         onCancel={leave}
         submitLabel="Save claim"
         saving={isSubmitting}
+        dirty={dirty}
+        problems={countProblems(errors)}
+        keys="F2 medicine · F3 customer · Enter next cell · Ctrl+Delete remove line"
         error={formError}
         data-testid="ccl-form"
       >
@@ -212,25 +232,12 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
           </Callout>
         )}
 
-        <Card className="flex flex-col gap-4" data-testid="ccl-details">
-          <h2 className="text-[13.5px] font-medium text-ink">Claim details</h2>
+        <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="ccl-details">
+          <div className="sm:col-span-2">
           {customer ? (
-            <div className="flex flex-col gap-1.5" data-testid="ccl-customer">
-              <span className="text-[12.5px] font-medium text-ink-2">Customer</span>
-              <div className="flex items-start justify-between gap-3 rounded-tile px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)]">
-                <div className="min-w-0">
-                  <p className="break-words text-[13.5px] font-medium text-ink" data-testid="ccl-customer-name">
-                    {customer.name}
-                  </p>
-                  {customer.code && <p className="mt-0.5 font-mono text-[12px] text-ink-3">{customer.code}</p>}
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => { setCustomer(null); form.setValue("customerId", ""); setCustomerText(""); }} data-testid="ccl-customer-change">
-                  Change
-                </Button>
-              </div>
-            </div>
+            <PickedParty label="Customer" name={customer.name} code={customer.code} onChange={changeCustomer} testId="ccl-customer" />
           ) : (
-            <GrnPicker
+            <SearchPicker
               label="Customer"
               hint="Search by name, code, GSTIN or phone."
               placeholder="Search a customer or retailer"
@@ -249,11 +256,12 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
                 form.setValue("customerId", c.id, { shouldValidate: true });
               }}
               required
+              floating
+              inputRef={customerInput}
               fieldError={errors.customerId?.message}
             />
           )}
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          </div>
             <Field label="Claim for" error={errors.claimType?.message} required>
               <Controller control={form.control} name="claimType" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={types.map((t) => ({ value: t.code ?? "", label: t.label ?? "" }))} placeholder="Choose" />} />
             </Field>
@@ -270,7 +278,7 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
             <Field label="Their bill no." error={errors.invoiceRef?.message} hint="The bill the claim is about." optional>
               <Input autoComplete="off" maxLength={refMax + 10} {...form.register("invoiceRef")} data-testid="ccl-invoice-ref" />
             </Field>
-          </div>
+          <div className="flex flex-col gap-2 empty:hidden sm:col-span-full">
           {policy && ((isExpiry && !policy.expiryEnabled) || (isBreakage && !policy.breakageEnabled)) && (
             <Callout tone="warning" data-testid="ccl-policy-off">
               {isExpiry ? "Expiry returns" : "Breakage returns"} from retailers are not switched on. Ask the owner to turn them on in Settings, under Returns and claims.
@@ -281,15 +289,13 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
               We take back stock that expires within {policy.expiryDaysBefore} days, or expired up to {policy.expiryDaysAfter} days ago.
             </p>
           )}
-          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
-            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="ccl-notes" />
-          </Field>
+          </div>
         </Card>
 
-        <Card className="flex flex-col gap-4" data-testid="ccl-medicines">
-          <h2 className="text-[13.5px] font-medium text-ink">Medicines claimed</h2>
-          <div className="flex flex-col gap-2">
-            <GrnPicker
+        <DocumentLines
+          data-testid="ccl-medicines"
+          search={
+            <SearchPicker
               label="Add a medicine"
               hint="Search by name, salt or code, then press Enter or pick one. Add it again for another batch."
               placeholder="Search a medicine"
@@ -309,32 +315,29 @@ function NewCustomerClaimForm({ options }: { options: CustomerClaimOptions }) {
               onPick={addMedicine}
               disabled={isSubmitting}
               inputRef={medicineInput}
+              floating
             />
-            {addError && (
-              <p role="alert" className="text-[12.5px] text-critical" data-testid="ccl-add-error">
-                {addError}
-              </p>
-            )}
-          </div>
+          }
+          count={`${fields.length} of ${maxLines} lines`}
+          note="Rate is the credit per unit; for a rate difference, the difference."
+          empty={fields.length === 0 ? { title: "No items yet", text: "Search above to add the first medicine.", testId: "ccl-lines-empty" } : undefined}
+          error={addError ? <span data-testid="ccl-add-error">{addError}</span> : linesError ? <span data-testid="ccl-lines-error">{linesError}</span> : undefined}
+        >
           <CustomerClaimLinesGrid form={form} fields={fields} onRemove={remove} onNeedAnother={() => medicineInput.current?.focus()} disabled={isSubmitting} batchMax={batchMax} lineNotesMax={lineNotesMax} showExpiry={isExpiry} />
-          {linesError && (
-            <p role="alert" className="text-[12.5px] text-critical" data-testid="ccl-lines-error">
-              {linesError}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line pt-3">
-            <span className="text-[12.5px] text-ink-3">
-              {fields.length} of {maxLines} lines
-            </span>
-            <span className="text-[14px] font-medium text-ink">
-              Total claimed <span className="ml-2 font-mono tabular-nums" data-testid="ccl-total">{formatMoney(total)}</span>
-            </span>
-          </div>
-        </Card>
+        </DocumentLines>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <Card>
+          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
+            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="ccl-notes" />
+          </Field>
+          </Card>
+          <DocumentTotals label="Total claimed" value={formatMoney(total)} valueTestId="ccl-total" />
+        </div>
         <p className="text-[12.5px] text-ink-3" data-testid="ccl-form-not-built">
           {CUSTOMER_CLAIM_NOT_BUILT} A saved claim can&rsquo;t be edited yet; cancel it and record it again.
         </p>
-      </FormPage>
+      </DocumentForm>
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}

@@ -175,6 +175,30 @@ test.describe("sales orders", () => {
     await expect(page.getByRole("button", { name: "Pick list" })).toBeVisible();
   });
 
+  test("the lines are typed without the mouse: Enter through the cells, back to the search, F3 and Ctrl+Delete", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/orders/new/");
+    await pickCustomer(page);
+    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
+    await expect(qty(page)).toBeFocused();
+    await page.keyboard.type("10");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("so-free")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("42.50");
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("so-discount")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect(page.getByTestId("so-medicine-picker-search")).toBeFocused();
+    // 10 × 42.50 less the customer's usual 5 %.
+    await expect(page.getByTestId("so-subtotal")).toHaveText("₹403.75");
+    await qty(page).focus();
+    await page.keyboard.press("Control+Delete");
+    await expect(page.getByTestId("so-line")).toHaveCount(0);
+    await page.keyboard.press("F3");
+    await expect(page.getByTestId("so-customer-picker-search")).toBeFocused();
+  });
+
   test("an empty order, a bad quantity and a missing source say what is wrong", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/orders/new/");
