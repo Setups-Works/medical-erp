@@ -20,6 +20,7 @@ import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Letterhead;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.PrintRow;
+import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.PrintTemplateOption;
 import com.setupsworks.marunthagam.security.PermissionChecker;
@@ -76,10 +77,12 @@ public class SalesInvoicePrintService {
     @Schema(name = "SalesPrintEInvoice")
     public record PrintEInvoice(String irn, String ackNo, Instant ackAt, String signedQr) {}
 
+    /** {@code trade}: what the wholesale paper adds (DOC-07); null on a retail bill. */
     @Schema(name = "SalesPrintView")
     public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, PrintWording wording, String upiUri,
             PrintEInvoice einvoice, PrintDesignService.View design, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
-            int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history, boolean practice) {}
+            int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history, boolean practice,
+            TradeInvoiceFacts.Trade trade) {}
 
     @Schema(name = "SalesPrintResult")
     public record PrintResult(PrintCopy copy, String verifyToken, int printCount, boolean replayed) {}
@@ -97,10 +100,12 @@ public class SalesInvoicePrintService {
     private final SettingsFacade settings;
     private final PrintDesignService designs;
     private final PracticeCompanies practice;
+    private final TradeInvoiceFacts trade;
 
     SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceStore invoiceStore, SalesPrintStore store,
             PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs,
-            PracticeCompanies practice) {
+            PracticeCompanies practice, TradeInvoiceFacts trade) {
+        this.trade = trade;
         this.practice = practice;
         this.designs = designs;
         this.invoices = invoices;
@@ -130,8 +135,8 @@ public class SalesInvoicePrintService {
         PrintEInvoice einv = store.einvoice(tenantId, id)
                 .map(e -> new PrintEInvoice(e.irn(), e.ackNo(), e.ackAt(), e.signedQr())).orElse(null);
         return new PrintView(inv, letterhead(l), wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv),
-                einv, designs.effective("SALES_INVOICE"), templates(tenantId), inv.printTemplate(), token, last, last + 1, taxSummary(inv), history,
-                practice.isPractice(tenantId));
+                einv, designs.effective("SALES_INVOICE"), templates(tenantId), inv.printTemplate(), token, last, last + 1,
+                taxSummary(inv, trade.taxedCharges(tenantId, inv)), history, practice.isPractice(tenantId), trade.of(tenantId, inv));
     }
 
     /** Dosage labels (INV-21): an audit entry only, so no health information about a patient is kept. */
@@ -228,8 +233,11 @@ public class SalesInvoicePrintService {
         return java.net.URLEncoder.encode(v == null ? "" : v, java.nio.charset.StandardCharsets.UTF_8).replace("+", "%20");
     }
 
-    /** Lines grouped by GST rate, lowest rate first. Amounts are added as BigDecimal, never as doubles. */
-    static List<TaxRow> taxSummary(InvoiceDetail inv) {
+    /**
+     * Lines and taxed charges (freight and the like) grouped by GST rate, lowest rate first, so the table adds up to the
+     * invoice's tax. Amounts are added as BigDecimal, never as doubles.
+     */
+    static List<TaxRow> taxSummary(InvoiceDetail inv, List<WholesaleInvoiceStore.Charge> taxedCharges) {
         java.util.Map<java.math.BigDecimal, java.math.BigDecimal[]> byRate = new java.util.TreeMap<>();
         for (var l : inv.lines()) {
             addTax(byRate, l.gstRate(), l.taxable(), l.cgst(), l.sgst(), l.igst());
@@ -238,6 +246,14 @@ public class SalesInvoicePrintService {
             for (var service : inv.counter().services()) {
                 addTax(byRate, service.gstRate(), service.taxable(), service.cgst(), service.sgst(), service.igst());
             }
+        }
+        boolean interState = new java.math.BigDecimal(inv.totals().igst()).signum() != 0;
+        for (var c : taxedCharges) {
+            // The same halves as when the invoice was made.
+            java.math.BigDecimal half = interState ? java.math.BigDecimal.ZERO
+                    : c.gstAmount().divide(new java.math.BigDecimal("2"), SCALE, java.math.RoundingMode.HALF_UP);
+            addTax(byRate, c.gstRate().toPlainString(), c.amount().toPlainString(), half.toPlainString(),
+                    interState ? "0" : c.gstAmount().subtract(half).toPlainString(), interState ? c.gstAmount().toPlainString() : "0");
         }
         return byRate.entrySet().stream().map(e -> new TaxRow(
                 e.getKey().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),

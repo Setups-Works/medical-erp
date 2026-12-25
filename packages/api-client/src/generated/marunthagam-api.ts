@@ -40982,6 +40982,54 @@ export interface components {
             sgst?: string;
             taxable?: string;
         };
+        SalesPrintTrade: {
+            buyerAddress?: string;
+            buyerCode?: string;
+            buyerLicences?: string;
+            buyerPhone?: string;
+            buyerPincode?: string;
+            /** Format: int32 */
+            cases?: number;
+            charges?: components["schemas"]["SalesPrintTradeCharge"][];
+            creditNotes?: string;
+            /** Format: int32 */
+            dueBills?: number;
+            /** Format: date */
+            dueDate?: string;
+            freight?: string;
+            gstRates?: string[];
+            lines?: components["schemas"]["SalesPrintTradeLine"][];
+            /** Format: date */
+            lrDate?: string;
+            lrNo?: string;
+            /** Format: date */
+            orderDate?: string;
+            orderNo?: string;
+            outstanding?: string;
+            payable?: string;
+            placeOfSupply?: string;
+            salesAgent?: string;
+            salesAgentPhone?: string;
+            tcs?: string;
+            /** Format: int32 */
+            totalItems?: number;
+            totalQty?: string;
+            transporter?: string;
+            vehicleNo?: string;
+        };
+        SalesPrintTradeCharge: {
+            amount?: string;
+            kind?: string;
+            label?: string;
+        };
+        SalesPrintTradeLine: {
+            amount?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            maker?: string;
+            makerName?: string;
+            pack?: string;
+        };
         SalesPrintView: {
             design?: components["schemas"]["PrintDesign"];
             einvoice?: components["schemas"]["SalesPrintEInvoice"];
@@ -40996,6 +41044,7 @@ export interface components {
             suggestedTemplate?: string;
             taxSummary?: components["schemas"]["SalesPrintTaxRow"][];
             templates?: components["schemas"]["PrintTemplateOption"][];
+            trade?: components["schemas"]["SalesPrintTrade"];
             upiUri?: string;
             verifyToken?: string;
             wording?: components["schemas"]["SalesPrintWording"];

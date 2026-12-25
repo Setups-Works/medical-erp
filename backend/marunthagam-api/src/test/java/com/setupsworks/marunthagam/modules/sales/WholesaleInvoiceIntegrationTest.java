@@ -264,6 +264,55 @@ class WholesaleInvoiceIntegrationTest {
                 .andExpect(jsonPath("$.totals.taxable").value("700.0000")).andExpect(jsonPath("$.totals.totalTax").value("84.0000"));
     }
 
+    /** DOC-07: the paper is filled from the masters at posting and keeps saying the same when they change later. */
+    @Test
+    void thePrintedInvoiceKeepsTheBuyerTheSalesmanTheDueDateAndTheDues() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-paper", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        UUID salesman = Uuids.v7();
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("update party set code = '10001', phone = '9000000001', credit_days = 30 where id = ?", s.customer());
+            jdbc.update("insert into party_address (id, tenant_id, party_id, address_type, line1, pincode, state_code, city, created_at, updated_at) values (?, ?, ?, 'BILLING', '1 Sample Road', '600002', '33', 'Chennai', now(), now())",
+                    Uuids.v7(), o.tenantId(), s.customer());
+            for (String form : new String[] { "20", "21" }) {
+                jdbc.update("insert into party_licence (id, tenant_id, party_id, kind, form, number, valid_to, created_at, updated_at) values (?, ?, ?, 'DRUG', ?, ?, current_date + 90, now(), now())",
+                        Uuids.v7(), o.tenantId(), s.customer(), form, "SAMPLE/DL/" + form);
+            }
+            jdbc.update("insert into salesman (id, tenant_id, code, name, mobile, created_at, updated_at) values (?, ?, 'S1', 'Sample Agent', '+919000000002', now(), now())", salesman, o.tenantId());
+            jdbc.update("insert into customer_sales_setup (tenant_id, party_id, salesman_id, created_at, updated_at) values (?, ?, ?, now(), now())", o.tenantId(), s.customer(), salesman);
+            return null;
+        });
+        String id = postedInvoice(o, s, ",\"charges\":[{\"kind\":\"FREIGHT\",\"amount\":\"100\"},{\"kind\":\"PACKING\",\"amount\":\"50\"}]");
+        java.time.LocalDate made = TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select doc_date from sales_invoice where id = ?::uuid", java.time.LocalDate.class, id));
+
+        // The masters change after posting; the paper does not.
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("update party set code = 'NEW', phone = '9000000009', credit_days = 5 where id = ?", s.customer());
+            jdbc.update("update party_address set line1 = 'Moved away' where party_id = ?", s.customer());
+            jdbc.update("update salesman set name = 'Someone Else' where id = ?", salesman);
+            return null;
+        });
+        String paper = get(o.bearer(), INV + "/" + id + "/print").andExpect(status().isOk())
+                .andExpect(jsonPath("$.trade.buyerCode").value("10001")).andExpect(jsonPath("$.trade.buyerPhone").value("9000000001"))
+                .andExpect(jsonPath("$.trade.buyerAddress").value("1 Sample Road, Chennai")).andExpect(jsonPath("$.trade.buyerPincode").value("600002"))
+                .andExpect(jsonPath("$.trade.buyerLicences").value("SAMPLE/DL/20, SAMPLE/DL/21"))
+                .andExpect(jsonPath("$.trade.salesAgent").value("Sample Agent")).andExpect(jsonPath("$.trade.salesAgentPhone").value("9000000002"))
+                .andExpect(jsonPath("$.trade.dueDate").value(made.plusDays(30).toString()))
+                .andExpect(jsonPath("$.trade.outstanding").value("840.00")).andExpect(jsonPath("$.trade.dueBills").value(1))
+                .andExpect(jsonPath("$.trade.totalItems").value(2)).andExpect(jsonPath("$.trade.totalQty").value("6"))
+                .andExpect(jsonPath("$.trade.freight").value("100.00")).andExpect(jsonPath("$.trade.charges[0].kind").value("PACKING"))
+                .andExpect(jsonPath("$.trade.creditNotes").value("0.00")).andExpect(jsonPath("$.trade.payable").value("840.00"))
+                .andReturn().getResponse().getContentAsString();
+        // The line amounts add up to the sub total, and the GST table (freight and packing included) to the invoice's tax of 90.
+        assertThat(((List<String>) JsonPath.<List<String>>read(paper, "$.trade.lines[*].amount")).stream().map(java.math.BigDecimal::new).reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add))
+                .isEqualByComparingTo(new java.math.BigDecimal(JsonPath.<String>read(paper, "$.invoice.totals.gross")));
+        assertThat(new java.math.BigDecimal(JsonPath.<String>read(paper, "$.taxSummary[0].cgst")).add(new java.math.BigDecimal(JsonPath.<String>read(paper, "$.taxSummary[0].sgst")))).isEqualByComparingTo("90");
+
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-paperx", "items-terms");
+        get(other.bearer(), INV + "/" + id + "/print").andExpect(status().isNotFound());
+    }
+
     @Test
     void additionalChargesTheCombinedBillAndDispatchDetails() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "wh-main", "items-terms");

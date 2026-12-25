@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { PAPER_PAGE, amountInWords, billTitle, isThermal, printHref, verifyPath } from "@/features/sales/printUtils";
+import { PAPER_PAGE, amountInWords, billTitle, expiryMonth, isThermal, printHref, tradePages, verifyPath } from "@/features/sales/printUtils";
 
 describe("amountInWords (Indian grouping, exact decimals)", () => {
   it.each([
@@ -33,6 +33,21 @@ describe("print helpers", () => {
     expect(isThermal("THERMAL_2") && isThermal("THERMAL_3")).toBe(true);
     expect(isThermal("A4") || isThermal("A5")).toBe(false);
     expect(Object.keys(PAPER_PAGE).sort()).toEqual(["A4", "A5", "THERMAL_2", "THERMAL_3"]);
+  });
+});
+
+describe("wholesale A4 form", () => {
+  it("prints the expiry as month and year", () => {
+    expect(expiryMonth("2028-07-31")).toBe("07/28");
+    expect(expiryMonth(null)).toBe("");
+  });
+  it("shares the goods out over pages, counts long names as more rows and loses no line", () => {
+    const lines = Array.from({ length: 45 }, (_, i) => ({ itemName: i === 0 ? "A".repeat(50) : "Short" }));
+    const pages = tradePages(lines, 20);
+    expect(pages.map((p) => p.lines.length)).toEqual([18, 20, 7]);
+    expect(pages.map((p) => p.free)).toEqual([0, 0, 13]);
+    expect(pages.flatMap((p) => p.lines)).toEqual(lines);
+    expect(tradePages([])).toHaveLength(1);
   });
 });
 

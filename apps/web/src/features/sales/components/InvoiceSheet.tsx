@@ -8,6 +8,7 @@ import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { PAPER_PAGE, amountInWords, billTitle, isThermal, verifyPath } from "../printUtils";
 import { InvoiceQr } from "./InvoiceQr";
+import { TradeInvoiceSheet } from "./TradeInvoiceSheet";
 
 const SIGNED = (rows: SalesPrintTaxRow[] | undefined, key: "cgst" | "sgst" | "igst") => (rows ?? []).some((r) => Number(r[key] ?? 0) !== 0);
 
@@ -16,7 +17,7 @@ const SIGNED = (rows: SalesPrintTaxRow[] | undefined, key: "cgst" | "sgst" | "ig
  * A5). It is paper, so it is black on white whatever the screen theme. Every figure is the API's decimal text; the GST
  * summary and the totals come from the API, nothing is added up here. A reprint carries "Duplicate copy" with its
  * number, who printed it and when; the QR opens the public verification page. The Printing rules in globals.css print
- * only this element.
+ * only this element. A wholesale invoice on A4 is the ruled trade form instead ({@link TradeInvoiceSheet}, DOC-07).
  */
 export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }: { view: SalesPrintView; template: string; copy: SalesPrintCopy | null; token: string | null; logoUrl?: string | null; copyLabel?: string | null }) {
   // The business's print design (DOC-05): which fields show. No design means everything shows.
@@ -40,6 +41,9 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
   const bank = show("BANK_DETAILS") && inv?.saleType !== "RETAIL" ? view.wording?.bankDetails : null;
   const declaration = show("DECLARATION") ? view.wording?.declaration : null;
   if (!inv) return null;
+  const trade = view.trade;
+  if (trade && template === "A4") return <TradeInvoiceSheet view={view} trade={trade} copy={copy} token={token} logoUrl={logoUrl} copyLabel={copyLabel} />;
+  const showHsn = inv.billOfSupply || (trade != null && show("HSN"));
 
   return (
     <article
@@ -93,15 +97,19 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
             <dd className="font-mono">{inv.customer.gstin}</dd>
           </div>
         )}
+        {trade?.buyerAddress && <Fact label="Address" value={[trade.buyerAddress, trade.buyerPincode].filter(Boolean).join(", ")} />}
+        {trade?.buyerPhone && <Fact label="Mobile" value={trade.buyerPhone} />}
+        {trade?.dueDate && <Fact label="Due date" value={formatDate(trade.dueDate)} />}
+        {trade?.salesAgent && show("SALESMAN") && <Fact label="Sales agent" value={[trade.salesAgent, trade.salesAgentPhone].filter(Boolean).join(", ")} />}
         {counter?.mobile && <Fact label="Mobile" value={counter.mobile} />}
         {patient && <Fact label="Patient" value={patient} />}
         {counter?.address && <Fact label="Address" value={counter.address} />}
         {counter?.doctorName && <Fact label="Doctor" value={counter.doctorName} />}
         {showIgst && counter?.placeOfSupply && <Fact label="Place of supply" value={counter.placeOfSupply} />}
-        {show("DRUG_LICENCE") && inv.buyerDl && (
+        {show("DRUG_LICENCE") && (trade?.buyerLicences || inv.buyerDl) && (
           <div className="flex gap-1">
             <dt>Buyer DL</dt>
-            <dd className="font-mono">{inv.buyerDl}</dd>
+            <dd className="font-mono">{trade?.buyerLicences || inv.buyerDl}</dd>
           </div>
         )}
         {inv.paymentMode && (
@@ -131,7 +139,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
               {thermal ? (
                 <td className="py-0.5 pr-1">
                   {l.itemName}
-                  {inv.billOfSupply && l.hsnCode && <span className="block text-[11px]">HSN {l.hsnCode}</span>}
+                  {showHsn && l.hsnCode && <span className="block text-[11px]">HSN {l.hsnCode}</span>}
                   {show("BATCH_EXPIRY") && (
                     <span className="block text-[11px]">
                       {l.batchNo ? `B ${l.batchNo}` : ""}
@@ -144,7 +152,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
                   <td className="py-0.5 pr-1 font-mono">{l.lineNo}</td>
                   <td className="py-0.5 pr-1">
                     {l.itemName}
-                    {inv.billOfSupply && l.hsnCode && <span className="block text-[11px]">HSN {l.hsnCode}</span>}
+                    {showHsn && l.hsnCode && <span className="block text-[11px]">HSN {l.hsnCode}</span>}
                     {show("BATCH_EXPIRY") && (
                       <span className="block text-[11px]">
                         {l.batchNo ? `Batch ${l.batchNo}` : ""}
@@ -211,6 +219,8 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
         {services.length > 0 && <Total label="Services" value={counter?.servicesTotal} />}
         {!inv.billOfSupply && <Total label="Taxable value" value={t?.taxable} />}
         {!inv.billOfSupply && <Total label="GST" value={t?.tax} />}
+        {trade && Number(trade.freight ?? 0) !== 0 && <Total label="Freight" value={trade.freight} />}
+        {(trade?.charges ?? []).map((c) => <Total key={c.kind} label={c.label ?? ""} value={c.amount} />)}
         {Number(t?.roundOff ?? 0) !== 0 && <Total label="Round off" value={t?.roundOff} />}
         <div className="flex justify-between border-t pt-0.5 text-[13.5px] font-semibold" style={{ borderColor: "black" }}>
           <dt>Total</dt>
@@ -218,6 +228,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
         </div>
       </dl>
       <p className="mt-1" data-testid="sheet-words">{amountInWords(t?.net)}</p>
+      {trade?.outstanding != null && show("OUTSTANDING") && <p data-testid="sheet-outstanding">Total outstanding {formatMoney(trade.outstanding)} · Due bills {trade.dueBills}</p>}
 
       {view.einvoice?.irn && (
         <div className={`mt-2 flex items-start justify-between gap-3 ${rule} pt-1`} style={{ borderColor: "black" }} data-testid="sheet-einvoice">

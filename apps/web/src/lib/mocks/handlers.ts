@@ -6467,7 +6467,7 @@ const accountantAccessHandlers = [
 ];
 
 // ---- Print designer (DOC-05): in memory; one document type.
-const PD_FIELDS = [["LOGO", "Logo"], ["HEADER_LINES", "Extra header lines"], ["DRUG_LICENCE", "Drug licence numbers"], ["BATCH_EXPIRY", "Batch and expiry on each line"], ["MRP", "MRP column"], ["DISCOUNT", "Discount column"], ["GST_RATE", "GST % column"], ["TAX_SUMMARY", "GST summary by rate"], ["TERMS", "Terms and conditions"], ["BANK_DETAILS", "Bank details (wholesale bills)"], ["DECLARATION", "Declaration"], ["PHARMACIST", "Pharmacist name and registration"], ["UPI_QR", "UPI payment QR"], ["VERIFY_QR", "Verification QR"]];
+const PD_FIELDS = [["LOGO", "Logo"], ["HEADER_LINES", "Extra header lines"], ["DRUG_LICENCE", "Drug licence numbers"], ["BATCH_EXPIRY", "Batch and expiry on each line"], ["MRP", "MRP column"], ["DISCOUNT", "Discount column"], ["GST_RATE", "GST % column"], ["TAX_SUMMARY", "GST summary by rate"], ["TERMS", "Terms and conditions"], ["BANK_DETAILS", "Bank details (wholesale bills)"], ["DECLARATION", "Declaration"], ["PHARMACIST", "Pharmacist name and registration"], ["UPI_QR", "UPI payment QR"], ["VERIFY_QR", "Verification QR"], ["PACK", "Pack column (wholesale A4)"], ["MANUFACTURER", "Manufacturer column (wholesale A4)"], ["HSN", "HSN column (wholesale A4)"], ["SALESMAN", "Sales agent and phone (wholesale)"], ["TRANSPORT", "Transport, cases and L.R. number (wholesale)"], ["OUTSTANDING", "Total outstanding and due bills (wholesale)"], ["SIGNATURE", "Authorised signatory box (wholesale A4)"]];
 type MockPrintDesign = { docType: string; fields: string[]; terms?: string; copies: number; copyLabels: string[]; hasLogo: boolean; saved: boolean; version?: number };
 let printDesign: MockPrintDesign = { docType: "SALES_INVOICE", fields: PD_FIELDS.map(([c]) => c as string), copies: 1, copyLabels: ["Original"], hasLogo: false, saved: false };
 const printDesignHandlers = [
@@ -10773,9 +10773,17 @@ const salesInvoiceHandlers = [
       if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
       const done = mockPrints.get(id) ?? [];
       const detail = salesInvoiceDetail(row);
+      // Every fourth invoice is a wholesale one, so the ruled trade form (DOC-07) can be seen.
+      const trade = row.id.endsWith("04") ? {
+        buyerCode: "10001", buyerAddress: "No 1, Sample Road, Sample Town", buyerPincode: "600001", buyerPhone: "9000000001", buyerLicences: "SAMPLE/DL/20, SAMPLE/DL/21", placeOfSupply: "Sample State",
+        salesAgent: "Sample Agent", salesAgentPhone: "9000000002", dueDate: row.docDate, orderNo: null, transporter: "Sample Lorry Service", vehicleNo: "TN01AB1234", lrNo: "LR77", cases: 3,
+        totalQty: "195", totalItems: detail.lines.length, lines: detail.lines.map((l) => ({ lineNo: l.lineNo, pack: "10's", maker: "SAM", makerName: "Sample Labs", amount: l.taxable })),
+        gstRates: ["0.00", "5.00", "12.00", "18.00"], freight: "0.00", charges: [], tcs: "0.00", creditNotes: "0.00", payable: detail.totals.net, outstanding: "163867.99", dueBills: 69,
+      } : null;
       const byRate = { gstRate: "12.00", taxable: detail.totals.taxable, cgst: detail.totals.cgst, sgst: detail.totals.sgst, igst: "0.0000" };
       return HttpResponse.json({
-        invoice: { ...detail, printTemplate: "A4", billOfSupply: false, compositionScheme: false, sellerDl: "TN-1234/20", buyerDl: null, pharmacistName: "Sample Pharmacist", pharmacistRegNo: "12345" },
+        trade,
+        invoice: { ...detail, saleType: trade ? "WHOLESALE" : detail.saleType, printTemplate: "A4", billOfSupply: false, compositionScheme: false, sellerDl: "TN-1234/20", buyerDl: null, pharmacistName: "Sample Pharmacist", pharmacistRegNo: "12345" },
         letterhead: { companyName: "Sample Medicals", tradeName: "Sample Medicals", gstin: "33ABCDE1234F1Z5", companyAddress: "1 Example Street, Chennai, 600001", branchAddress: "1 Example Street, Chennai, 600001", branchPhone: "+919876543210" },
         wording: { headerLines: "Open 8 am to 10 pm", terms: "Goods once sold are not taken back without the bill.", bankDetails: "Sample Bank, A/c 000111222", declaration: "We declare the particulars are true and correct." },
         upiUri: `upi://pay?pa=shop%40samplebank&pn=Sample%20Medicals&am=${Number(detail.totals.net).toFixed(2)}&cu=INR&tr=${encodeURIComponent(row.docNo)}&tn=${encodeURIComponent(row.docNo)}`,

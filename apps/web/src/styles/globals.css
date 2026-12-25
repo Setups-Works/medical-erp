@@ -48,6 +48,11 @@
   size: A4;
   margin: 12mm;
 }
+/* The ruled wholesale invoice (DOC-07) uses the whole width of the paper, so its columns print at their real size. */
+@page trade {
+  size: A4;
+  margin: 8mm 6mm;
+}
 @page a5 {
   size: A5;
   margin: 8mm;
@@ -89,17 +94,26 @@
     padding: 0;
     max-width: none;
   }
-  body[data-print-invoice] .invoice-sheet[data-paper="thermal2"] {
+  /* The page size hangs on <body>: browsers ignore `page` inside an absolutely positioned box, and the bill would then
+     print on the register's landscape page above. */
+  body[data-print-invoice="thermal2"] {
     page: thermal2;
   }
-  body[data-print-invoice] .invoice-sheet[data-paper="thermal3"] {
+  body[data-print-invoice="thermal3"] {
     page: thermal3;
   }
-  body[data-print-invoice] .invoice-sheet[data-paper="a4"] {
+  body[data-print-invoice="a4"] {
     page: a4;
   }
-  body[data-print-invoice] .invoice-sheet[data-paper="a5"] {
+  body[data-print-invoice="a5"] {
     page: a5;
+  }
+  body[data-print-invoice="trade"] {
+    page: trade;
+  }
+  body[data-print-invoice] .invoice-sheet[data-layout="trade"] {
+    width: 100%;
+    margin-top: 0;
   }
   body[data-print-invoice] .invoice-sheet tr {
     break-inside: avoid;
