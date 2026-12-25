@@ -221,6 +221,11 @@ meno:
     # SEC-02: an offline bill older than this many days is quarantined for review instead of posting.
     offline-bill-max-age-days: ${MENO_SYNC_OFFLINE_BILL_MAX_AGE_DAYS:7}
   security:
+    vault:
+      # Keys that encrypt the PAN of a customer or supplier and webhook secrets (PLT-36). Same format as the payment
+      # vault, separate keys. Empty = webhooks cannot be saved and PANs are kept without field encryption.
+      wrapping-keyring: ${MENO_SECURITY_VAULT_KEYRING:}
+      key-id: ${MENO_SECURITY_VAULT_KEY_ID:}
     jwt:
       issuer: ${MENO_JWT_ISSUER:meno}
       key-id: ${MENO_JWT_KID:meno-local-1}
