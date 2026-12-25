@@ -95,6 +95,11 @@ Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **
 | `MENO_API_DOCS_ENABLED` | `false` (turned off 24-12-2026: building `/v3/api-docs` ran the API out of Metaspace; use `contracts/openapi/marunthagam-api.yaml`) | `false` | no |
 | `MENO_BOOTSTRAP_TENANT` / `_EMAIL` / `_PASSWORD` | first start only, then delete | first start only, then delete | password yes |
 | `MENO_PLATFORM_BOOTSTRAP_EMAIL` / `_NAME` / `_PASSWORD` | first Marunthagam staff admin (ADR-0020): created on a start while `platform_user` is empty; password ≥ 12 characters or the API won't start; delete the password once signed in | same | password yes |
+| `MENO_PAYMENT_VAULT_KEYRING` / `_KEY_ID` | bank account numbers; made by `setup-encryption-keys.sh` (below) | **different** keys | **yes** |
+| `MENO_SECURITY_VAULT_KEYRING` / `_KEY_ID` | PAN, webhook secrets | same | **yes** |
+| `MENO_COMPLIANCE_VAULT_KEYRING` / `_KEY_ID` | prescriptions, patient records | same | **yes** |
+| `MENO_AUDIT_KEYRING` / `_KEY_ID` | signed audit anchors, audit streaming | same | **yes** |
+| `MENO_LICENSE_KEY_PEPPER` | license key hashes | same | **yes** |
 | `MENO_PINCODE_PROVIDER` | `postalpincode` (default; online lookup for PINs missing from the list, ADR-0021) | `postalpincode` | no |
 | `MENO_IFSC_PROVIDER` | `razorpay` (default; online lookup for IFSCs missing from the list, ADR-0027) | `razorpay` | no |
 
@@ -106,6 +111,15 @@ openssl pkey -in jwt_private.pem -pubout -out jwt_public.pem
 ```
 
 Paste the whole PEM (with the `-----BEGIN …-----` lines) into the app setting. If the portal flattens the newlines, that is fine: the API accepts spaces or `\n` in place of line breaks. Better: store secrets in Key Vault and set the app setting to `@Microsoft.KeyVault(SecretUri=…)`.
+
+**Encryption keys.** Without them the API refuses to store the data (503, "Secure … storage isn't set up"). For each app, see what is missing, then create it:
+
+```bash
+infrastructure/azure/setup-encryption-keys.sh check meno-api-staging
+infrastructure/azure/setup-encryption-keys.sh apply meno-api-staging
+```
+
+It only adds missing keys, never replaces one, and restarts the app. Back the new values up (password manager or Key Vault) straight away: a lost key means the data encrypted with it is lost. On a laptop, `setup-encryption-keys.sh print` writes the lines for `.env`.
 
 All other `MENO_*` names and defaults: `infrastructure/env/.env.staging.example`, `.env.production.example`.
 

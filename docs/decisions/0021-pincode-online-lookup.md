@@ -14,7 +14,7 @@ Address forms (company, branches; later customers, suppliers, doctors) fill stat
 
 ## Decision
 Option 3.
-- Port `integrations::api.PincodeDirectory`, adapter `integrations.pincode.PostalPincodeAdapter` (`GET /pincode/{pin}`, 5 s timeout, keyless). `MENO_PINCODE_PROVIDER` = `postalpincode` (default) | `none` (list only; tests use it).
+- Port `integrations::api.PincodeDirectory`, adapter `integrations.pincode.PostalPincodeAdapter` (`GET /pincode/{pin}`, 5 s timeout, keyless; sends `User-Agent: Marunthagam-pincode/1`, because the service drops connections that carry Java's default agent). `MENO_PINCODE_PROVIDER` = `postalpincode` (default) | `none` (list only; tests use it).
 - `platform` `ReferenceLookup.pincode`: `ref_pincode` first; on a miss, the directory. Its post offices go through the same rules as a file row (`PincodeFile.fromOffices`: state name → GST state code via the `state` table, most common district, office names as localities). Answers, including "unknown", are kept in memory for 24 h (at most 5,000 PINs); an outage is not cached.
 - Only the PIN leaves Marunthagam. Answers are **not** written to `ref_pincode`: the list stays exactly what was loaded from the licensed file (GODL-India).
 - The directory being down or not knowing a PIN is the same as today's "unknown": the form says so and the person types city and district. A lookup never blocks saving.

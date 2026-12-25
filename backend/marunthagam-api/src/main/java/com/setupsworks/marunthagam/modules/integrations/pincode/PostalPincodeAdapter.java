@@ -7,6 +7,7 @@ import com.setupsworks.marunthagam.modules.integrations.api.PincodeDirectory;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.web.client.ResourceAccessException;
@@ -22,13 +23,17 @@ class PostalPincodeAdapter implements PincodeDirectory {
 
     private static final Logger log = LoggerFactory.getLogger(PostalPincodeAdapter.class);
 
+    // The directory drops every connection that carries the JDK client's default "Java-http-client/…" agent.
+    private static final String USER_AGENT = "Marunthagam-pincode/1";
+
     private final RestClient http;
 
     PostalPincodeAdapter(PincodeProviderProperties properties) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().connectTimeout(properties.timeout()).build());
         factory.setReadTimeout(properties.timeout());
-        this.http = RestClient.builder().baseUrl(properties.baseUrl()).requestFactory(factory).build();
+        this.http = RestClient.builder().baseUrl(properties.baseUrl()).requestFactory(factory)
+                .defaultHeader(HttpHeaders.USER_AGENT, USER_AGENT).build();
     }
 
     @Override
