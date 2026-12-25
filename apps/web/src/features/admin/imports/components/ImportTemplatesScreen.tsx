@@ -239,7 +239,7 @@ export function ImportTemplatesScreen() {
               })}
             </section>
 
-            <div className="grid gap-5 lg:grid-cols-12">
+            <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
               <Card className="space-y-4 lg:col-span-5">
                 <div>
                   <h2 className="text-[15px] font-semibold text-ink">Upload &amp; dry-run validate</h2>

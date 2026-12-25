@@ -57,4 +57,12 @@ test.describe("import templates", () => {
     await page.getByTestId("validate-workbook-btn").click();
     await expect(page.getByText("Workbook is ready")).toBeVisible();
   });
+
+  test("the page fits a 375 px phone without scrolling sideways", async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 800 });
+    await signUpThroughForm(page);
+    await page.goto("/admin/imports/templates/");
+    await expect(page.getByTestId("validate-workbook-btn")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });

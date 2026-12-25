@@ -30,6 +30,7 @@ export const LISTS = {
   registration_type: list([["REGULAR", "Regular"], ["COMPOSITION", "Composition"], ["UNREGISTERED", "Not registered"]]),
   negative_stock_policy: list([["BLOCK", "Block the sale"], ["WARN", "Warn and allow"]]),
   setting_group: list([["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"]]),
+  safety_ack_mode: list([["OFF", "No safety warnings"], ["BILLER", "Show warnings; whoever makes the bill confirms them"], ["PHARMACIST", "Show warnings; only a pharmacist or the owner confirms them"]]),
   paper_size: list([["THERMAL_2IN", "Thermal 2 inch"], ["THERMAL_3IN", "Thermal 3 inch"], ["A5", "A5"], ["A4", "A4"], ["DOT_MATRIX", "Dot-matrix"]]),
   import_gst_registration_type: list([["REGULAR", "Regular"], ["COMPOSITION", "Composition"], ["UNREGISTERED", "Unregistered"], ["SEZ", "SEZ"], ["OVERSEAS", "Overseas"]]),
   drug_schedule: list([["OTC", "OTC (No Rx)"], ["H", "Schedule H"], ["H1", "Schedule H1"], ["X", "Schedule X"], ["G", "Schedule G"], ["NDPS", "NDPS"]]),

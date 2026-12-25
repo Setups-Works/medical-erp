@@ -111,7 +111,7 @@ export function BusinessSettingsForm({ page, canManage, onReload }: { page: Sett
         </Callout>
       )}
       {formError && <Callout tone="critical">{formError}</Callout>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {(page.groups ?? []).map((g) => (
           <Card key={g.code} className="flex flex-col gap-4" data-testid={`settings-group-${g.code}`} role="group" aria-labelledby={`settings-group-${g.code}-title`}>
             <h3 id={`settings-group-${g.code}-title`} className="text-[14px] font-medium text-ink">
