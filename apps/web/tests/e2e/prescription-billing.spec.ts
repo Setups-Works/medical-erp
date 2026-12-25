@@ -89,7 +89,7 @@ test.describe("prescription-linked billing", () => {
     await expect(page.locator("body")).not.toContainText("Synthetic Patient");
     await expect(page.locator("body")).not.toContainText("Synthetic Lane");
     await expect(page.locator("body")).not.toContainText("B-TEST-1");
-    await expect(page.getByTestId("pb-not-built")).toContainText("Stopping a sale until a prescription is captured");
+    await expect(page.getByTestId("pb-not-built")).toContainText("A link to a sale is final");
 
     // One letter is not enough to search; two are.
     const search = page.getByRole("searchbox", { name: "Find the sale" });

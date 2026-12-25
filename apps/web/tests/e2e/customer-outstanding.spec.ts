@@ -44,7 +44,7 @@ test.describe("customer outstanding", () => {
     await expect(first).toContainText("Over 90 days");
     await expect(table.getByRole("row").nth(3)).toContainText("1 to 30 days");
     await expect(table.getByRole("row").nth(4)).toContainText("Not due");
-    await expect(page.getByTestId("outstanding-notes")).toContainText("Payment reminders are not available yet");
+    await expect(page.getByTestId("outstanding-notes")).toContainText("Payment reminders for a customer are set");
   });
 
   test("links go to the customer and to its ledger", async ({ page }) => {

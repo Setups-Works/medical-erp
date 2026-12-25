@@ -31,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * ledger ({@link SupplierLedgerMaths#settle}); this view lists the OPEN BILLS, not the statement. A payment is taken
  * off the bills it was allocated to FIRST (Payments page); then debit notes and the part of a payment that was not
  * allocated (on account) clear the oldest bills (mine, Prakalya to confirm). Reversed payments do not count. Vouchers
- * and journals do not exist yet. Payment reminders (second half of ACC-09) need a messaging provider: not built.
+ * and journals do not exist yet. Payment reminders (second half of ACC-09) are sent by PaymentReminderRunner.
  * Read-only;
  * needs {@code party.outstanding.view}. A customer, a doctor, an unknown id and another tenant's supplier all answer
  * the same 404.
@@ -220,7 +220,7 @@ public class SupplierOutstandingService {
             notes.add("The supplier's opening balance is Dr (they owe you), so it clears the oldest bills first.");
         }
         notes.add("A payment is taken off the bills it was allocated to first; then debit notes and payments on account clear the oldest bills, so a bill's open amount is its amount less both.");
-        notes.add("Payment reminders are not available yet: they need a messaging provider.");
+        notes.add("Payment reminders for a supplier are set on the supplier's page.");
         return notes;
     }
 }

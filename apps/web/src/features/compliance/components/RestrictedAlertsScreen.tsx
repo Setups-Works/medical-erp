@@ -99,7 +99,7 @@ export function RestrictedAlertsScreen() {
           <Link href="/masters/schedules/" className="underline underline-offset-2 hover:text-ink" data-testid="alert-classification-link">
             Drug classification
           </Link>
-          . &ldquo;Not confirmed yet&rdquo; means nobody has recorded that choice. The NPPA ceiling price is the one your pharmacy recorded under Ceiling prices. Not built: blocking a sale, rules per customer, and acknowledging an alert.
+          . &ldquo;Not confirmed yet&rdquo; means nobody has recorded that choice. The NPPA ceiling price is the one your pharmacy recorded under Ceiling prices. A banned or recalled medicine can&rsquo;t be sold.
         </Callout>
       </div>
       {options.isError && <Callout tone="critical">{problemMessage(options.error, "Couldn't load the schedules for the filter.")}</Callout>}

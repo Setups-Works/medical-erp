@@ -419,7 +419,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           }}
           local={local ? (q) => searchOffline(local.catalogue, local.taken, q, new Date()) : undefined}
           onPick={addItem}
-          onNoStock={(item) => (local ? toast.info(`${item.name} has no stock left on this computer.`) : setWanted({ item }))}
+          onNoStock={(item) => (item.blockedReason ? toast.error(item.blockedReason) : local ? toast.info(`${item.name} has no stock left on this computer.`) : setWanted({ item }))}
           onUnknownBarcode={(code) => (local ? toast.info(`No medicine in the offline copy has the barcode ${code}.`) : setUnknownCode(code))}
           onInfo={(item) => (local ? needsConnection("Medicine information") : setInfo(item))}
         />

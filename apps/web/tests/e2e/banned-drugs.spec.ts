@@ -12,10 +12,10 @@ test.describe("banned and recalled drugs", () => {
     await page.goto("/compliance/banned-drugs/");
     await expect(page.getByRole("heading", { name: "Banned & recalled drugs" })).toBeVisible();
 
-    // Honest about what this is: nothing shipped, nothing enforced.
+    // Honest about what this is: nothing shipped, and what an active entry stops.
     const notices = page.getByTestId("banned-notices");
     await expect(notices).toContainText("This list is kept by your pharmacy from official CDSCO and gazette notices. Marunthagam does not supply or update it.");
-    await expect(notices).toContainText("Not enforced yet: billing and purchase do not check this list until they are built.");
+    await expect(notices).toContainText("can’t be billed, dispatched, ordered or taken into stock");
     await expect(page.getByTestId("banned-list")).toContainText("No banned or recalled drugs recorded.");
     await expect(page.getByTestId("banned-tab-active")).toHaveText("Active (0)");
 

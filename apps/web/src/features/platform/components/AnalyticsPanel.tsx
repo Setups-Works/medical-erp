@@ -74,7 +74,7 @@ export function AnalyticsPanel({ enabled }: { enabled: boolean }) {
             </dl>
           ))
         )}
-        <p className="text-[12px] text-ink-4">From plan list prices; billing and payments are not built yet, so this is not money received.</p>
+        <p className="text-[12px] text-ink-4">Worked out from plan list prices, so this is not money received.</p>
       </Card>
       <Card className="flex flex-col gap-2" data-testid="analytics-usage">
         <h2 className="text-[15px] font-medium text-ink">Usage</h2>

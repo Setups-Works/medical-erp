@@ -24,6 +24,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
+import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.marunthagam.modules.purchase.api.PurchaseOrderCancelling;
@@ -92,12 +93,14 @@ public class PurchaseOrderService {
     private final PurchaseOrderProperties properties;
     private final Clock clock;
     private final ApplicationEventPublisher events;
+    private final ProhibitedStock prohibited;
 
     PurchaseOrderService(PurchaseOrderStore store, SupplierLookup suppliers, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, PurchaseOrderProperties properties, Clock clock, ApprovalGate approvals,
-            ApplicationEventPublisher events) {
+            ApplicationEventPublisher events, ProhibitedStock prohibited) {
         this.events = events;
+        this.prohibited = prohibited;
         this.approvals = approvals;
         this.store = store;
         this.suppliers = suppliers;
@@ -127,7 +130,7 @@ public class PurchaseOrderService {
     }
 
     public record OrderLine(int lineNo, UUID itemId, String itemCode, String itemName, String qty, String rate,
-            String amount) {
+            String amount, String receivedQty) {
     }
 
     public record OrderDetail(UUID id, UUID branchId, String branchName, UUID fyId, String docNo, LocalDate docDate,
@@ -307,6 +310,12 @@ public class PurchaseOrderService {
                     "Add at least one medicine before issuing the order.");
         }
         activeSupplier(tenantId, order.supplierId());
+        // The list may have grown since the draft was made.
+        List<UUID> ordered = store.lines(tenantId, id).stream().map(PurchaseOrderStore.Line::itemId).distinct().toList();
+        prohibited.active(tenantId, ordered).stream().filter(e -> e.batchNo() == null).findFirst().ifPresent(e -> {
+            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_ITEM_PROHIBITED",
+                    e.itemName() + " " + e.reason() + ", so it can't be ordered. Take it off the order.");
+        });
         UUID userId = TenantContext.userId().orElse(null);
         // A big order needs a second person's approval first (PLT-19); the request is kept even though this call is refused.
         ApprovalGate.Result gate = approvals.check("PURCHASE", id, order.docNo(), order.branchId(), order.subtotal(),
@@ -389,6 +398,8 @@ public class PurchaseOrderService {
     }
 
     private void checkItems(List<NewLine> lines) {
+        List<ProhibitedStock.Entry> listed = prohibited.active(TenantContext.requireTenantId(),
+                lines.stream().map(NewLine::itemId).distinct().toList());
         for (int i = 0; i < lines.size(); i++) {
             String field = "lines[" + i + "].itemId";
             ItemRef item = catalog.findItem(lines.get(i).itemId()).orElseThrow(() -> new MarunthagamException(
@@ -402,6 +413,10 @@ public class PurchaseOrderService {
                 throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_ITEM_DISCONTINUED",
                         item.name() + " is discontinued, so it can't be ordered.").setProperty("field", field);
             }
+            ProhibitedStock.covering(listed, item.id(), null).ifPresent(e -> {
+                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_ITEM_PROHIBITED",
+                        item.name() + " " + e.reason() + ", so it can't be ordered.").setProperty("field", field);
+            });
         }
     }
 
@@ -466,7 +481,7 @@ public class PurchaseOrderService {
     private OrderDetail detail(UUID tenantId, Header h) {
         List<OrderLine> lines = store.lines(tenantId, h.id()).stream()
                 .map(l -> new OrderLine(l.lineNo(), l.itemId(), l.itemCode(), l.itemName(), qty(l.qty()),
-                        money(l.rate()), money(l.amount())))
+                        money(l.rate()), money(l.amount()), qty(l.receivedQty())))
                 .toList();
         return new OrderDetail(h.id(), h.branchId(), h.branchName(), h.fyId(), h.docNo(), h.docDate(),
                 new OrderSupplier(h.supplierId(), h.supplierCode(), h.supplierName()), h.expectedDate(), h.notes(),

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -125,7 +126,7 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
         footer={<Pagination page={page} size={CHALLAN_PAGE_SIZE} totalItems={challans.data?.totalItems ?? 0} totalPages={challans.data?.totalPages ?? 0} onPageChange={setPage} busy={challans.isFetching} noun="challans" />}
         note={
           <span data-testid="dc-not-built">
-          Not built yet: scanning items before dispatch, and raising the invoice from a challan.
+          Scan the packed items before they leave under <Link href="/wholesale/dispatch/check/" className="underline underline-offset-2 hover:text-ink">Dispatch checking</Link>. The tax invoice is raised from the sales order.
           </span>
         }
       >

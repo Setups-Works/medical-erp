@@ -3846,7 +3846,7 @@ export interface paths {
         };
         /**
          * Is this medicine (and batch) on the list?
-         * @description The ACTIVE entries covering the medicine: linked to it and either naming no batch or naming this batch (case ignored; without batchNo only whole-medicine entries match). blocked = any match. mode is always ADVISORY: nothing refuses a sale or purchase on this yet; billing will call it. Needs compliance.banned.view.
+         * @description The ACTIVE entries covering the medicine: linked to it and either naming no batch or naming this batch (case ignored; without batchNo only whole-medicine entries match). blocked = any match, and mode is ENFORCED: such a medicine or batch can't be sold, ordered or taken into stock (INVENTORY_ITEM_PROHIBITED). Needs compliance.banned.view.
          */
         get: operations["checkMedicine"];
         put?: never;
@@ -3866,7 +3866,7 @@ export interface paths {
         };
         /**
          * Choices and limits for the banned drug screen
-         * @description The kinds and statuses, the text limits, and mode: ADVISORY while billing and purchase do not check the list.
+         * @description The kinds and statuses, the text limits, and mode: ENFORCED, sales and purchases refuse what an active entry linked to a medicine covers.
          */
         get: operations["getBannedDrugOptions"];
         put?: never;
@@ -35627,6 +35627,7 @@ export interface components {
             lineNo?: number;
             qty?: string;
             rate?: string;
+            receivedQty?: string;
         };
         OrderOptions: {
             branches?: components["schemas"]["BranchOption"][];
@@ -37471,6 +37472,7 @@ export interface components {
         PosItem: {
             barcodeMatch?: boolean;
             batches?: components["schemas"]["PosBatch"][];
+            blockedReason?: string;
             code?: string;
             composition?: string;
             discontinued?: boolean;

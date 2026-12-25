@@ -29,6 +29,7 @@ import com.setupsworks.marunthagam.modules.catalog.api.BillingItems;
 import com.setupsworks.marunthagam.modules.catalog.api.BillingItems.Item;
 import com.setupsworks.marunthagam.modules.catalog.api.TaxRateDirectory;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
+import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
@@ -119,6 +120,7 @@ public class PosBillService {
     private final BluetoothPrinterProperties printer;
 
     private final SellerTaxes sellerTax;
+    private final ProhibitedStock prohibited;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
@@ -128,7 +130,8 @@ public class PosBillService {
             ApplicationEventPublisher events, com.setupsworks.marunthagam.modules.inventory.api.StockReservations reservations,
             DispensingFacts facts, ServiceItemStore serviceItems,
             com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers,
-            BluetoothPrinterProperties printer, SellerTaxes sellerTax) {
+            BluetoothPrinterProperties printer, SellerTaxes sellerTax, ProhibitedStock prohibited) {
+        this.prohibited = prohibited;
         this.sellerTax = sellerTax;
         this.printer = printer;
         this.offers = offers;
@@ -174,10 +177,20 @@ public class PosBillService {
             String suggestedDiscountPct) {
     }
 
-    /** {@code marginPct}: of the first-expiry batch, only for a person who may see margins and only among substitutes. */
+    /**
+     * {@code marginPct}: of the first-expiry batch, only for a person who may see margins and only among substitutes.
+     * {@code blockedReason}: set when the whole medicine is on the banned and recalled list, so the counter says why
+     * nothing can be sold instead of "no stock".
+     */
     public record PosItem(UUID id, String code, String name, String genericName, String composition,
             String manufacturerName, String packLabel, String unitsPerPack, String hsnCode, String schedule,
-            String gstRate, boolean discontinued, boolean barcodeMatch, List<PosBatch> batches, String marginPct) {
+            String gstRate, boolean discontinued, boolean barcodeMatch, List<PosBatch> batches, String marginPct,
+            String blockedReason) {
+
+        PosItem blocked(String reason) {
+            return new PosItem(id, code, name, genericName, composition, manufacturerName, packLabel, unitsPerPack, hsnCode, schedule,
+                    gstRate, discontinued, barcodeMatch, batches, marginPct, reason);
+        }
     }
 
     /** One component of a bundle: how many packs go in one kit and the medicine with its sellable batches (CAT-26). */
@@ -327,17 +340,18 @@ public class PosBillService {
                 .stream().collect(Collectors.toMap(Item::id, i -> i));
         List<UUID> stockOf = java.util.stream.Stream.concat(found.stream().map(Item::id), parts.keySet().stream()).distinct().toList();
         Map<UUID, List<Batch>> batches = stock.sellable(tenantId, branch, stockOf, lastBlockedDate()).stream().collect(Collectors.groupingBy(Batch::itemId));
+        List<ProhibitedStock.Entry> listed = listed(tenantId, stockOf, batches);
         LocalDate today = today();
         SellerTax seller = sellerTax.ofBranch(tenantId, branch);
         List<PosBundle> bundles = kits.stream().map(k -> {
             List<PosBundlePart> ps = k.parts().stream().filter(p -> parts.containsKey(p.itemId()))
-                    .map(p -> new PosBundlePart(plain(p.qty()), posItem(parts.get(p.itemId()), batches, today, seller))).toList();
+                    .map(p -> new PosBundlePart(plain(p.qty()), explained(posItem(parts.get(p.itemId()), batches, today, seller), listed))).toList();
             // Sellable when every component has a batch holding at least one kit's worth.
             boolean sellable = ps.size() == k.parts().size() && k.parts().stream().allMatch(p -> batches.getOrDefault(p.itemId(), List.of()).stream()
                     .anyMatch(b -> b.onHandQty().compareTo(p.qty()) >= 0));
             return new PosBundle(k.id(), k.code(), k.name(), k.barcodeMatch(), sellable, ps);
         }).toList();
-        return new PosItems(found.stream().map(i -> posItem(i, batches, today, seller)).toList(), bundles, similar && !found.isEmpty());
+        return new PosItems(found.stream().map(i -> explained(posItem(i, batches, today, seller), listed)).toList(), bundles, similar && !found.isEmpty());
     }
 
     // ------------------------------------------------------------------ counter lookups
@@ -509,7 +523,22 @@ public class PosBillService {
                 .stream().collect(Collectors.groupingBy(Batch::itemId));
         LocalDate today = today();
         SellerTax seller = sellerTax.ofBranch(tenantId, branchId);
-        return found.stream().map(i -> posItem(i, batches, today, seller)).toList();
+        List<ProhibitedStock.Entry> listed = listed(tenantId, found.stream().map(Item::id).toList(), batches);
+        return found.stream().map(i -> explained(posItem(i, batches, today, seller), listed)).toList();
+    }
+
+    /** The banned and recalled entries of the medicines that have nothing to sell; one query for all of them. */
+    private List<ProhibitedStock.Entry> listed(UUID tenantId, java.util.Collection<UUID> itemIds, Map<UUID, List<Batch>> batches) {
+        return prohibited.active(tenantId, itemIds.stream().filter(id -> !batches.containsKey(id)).toList());
+    }
+
+    private static PosItem explained(PosItem item, List<ProhibitedStock.Entry> listed) {
+        return ProhibitedStock.covering(listed, item.id(), null)
+                .map(e -> item.blocked(refusal(item.name(), e))).orElse(item);
+    }
+
+    private static String refusal(String name, ProhibitedStock.Entry entry) {
+        return name + " " + entry.reason() + ", so it can't be sold.";
     }
 
     private PosItem posItem(Item i, Map<UUID, List<Batch>> batches, LocalDate today, SellerTax seller) {
@@ -532,7 +561,7 @@ public class PosBillService {
                 i.hsnCode() == null ? null : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(seller.rate(r.rate()))).orElse(null),
                 i.discontinued(), i.barcodeMatch(),
                 batches.getOrDefault(i.id(), List.of()).stream().map(b -> new PosBatch(b.id(), b.batchNo(), b.expiryDate(), amount(b.mrp()), amount(packRate(b)),
-                        plain(b.onHandQty()), suggestedDiscount(i, b, today))).toList(), plain(margin));
+                        plain(b.onHandQty()), suggestedDiscount(i, b, today))).toList(), plain(margin), null);
     }
 
     /**
@@ -817,7 +846,9 @@ public class PosBillService {
             Batch batch = batches.stream().filter(b -> b.id().equals(l.batchId())).findFirst()
                     .orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY,
                             "SALES_POS_BATCH_NOT_SELLABLE",
-                            "This batch of " + item.name() + " can't be sold here (no stock, expired or blocked).")
+                            ProhibitedStock.covering(prohibited.active(tenantId, List.of(item.id())), item.id(), null)
+                                    .map(e -> refusal(item.name(), e))
+                                    .orElse("This batch of " + item.name() + " can't be sold here (no stock, expired, blocked or recalled)."))
                             .setProperty("field", at + "batchId"));
             BigDecimal loose = null;
             BigDecimal qty = null;

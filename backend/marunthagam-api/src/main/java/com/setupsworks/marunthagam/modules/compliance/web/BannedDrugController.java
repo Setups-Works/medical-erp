@@ -79,8 +79,8 @@ class BannedDrugController {
     }
 
     @Operation(summary = "Choices and limits for the banned drug screen",
-            description = "The kinds and statuses, the text limits, and mode: ADVISORY while billing and purchase do "
-                    + "not check the list.")
+            description = "The kinds and statuses, the text limits, and mode: ENFORCED, sales and purchases "
+                    + "refuse what an active entry linked to a medicine covers.")
     @ApiResponse(responseCode = "200", description = "The choices")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
@@ -91,8 +91,8 @@ class BannedDrugController {
     @Operation(summary = "Is this medicine (and batch) on the list?",
             description = "The ACTIVE entries covering the medicine: linked to it and either naming no batch or naming "
                     + "this batch (case ignored; without batchNo only whole-medicine entries match). blocked = any "
-                    + "match. mode is always ADVISORY: nothing refuses a sale or purchase on this yet; billing will "
-                    + "call it. Needs compliance.banned.view.")
+                    + "match, and mode is ENFORCED: such a medicine or batch can't be sold, ordered or taken into "
+                    + "stock (INVENTORY_ITEM_PROHIBITED). Needs compliance.banned.view.")
     @ApiResponse(responseCode = "200", description = "The matching entries")
     @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED (itemId missing or not a UUID)")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")

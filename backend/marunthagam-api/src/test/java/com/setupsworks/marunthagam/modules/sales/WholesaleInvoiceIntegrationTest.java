@@ -462,6 +462,37 @@ class WholesaleInvoiceIntegrationTest {
         assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select count(*) from sales_invoice where id = ?::uuid and status = 'POSTED'", Long.class, firstId))).isEqualTo(1);
     }
 
+    /** CAT-12, INV-20: a blocked, recalled or listed batch never leaves on an invoice, not even from a draft made before. */
+    @Test
+    void anInvoiceNeverSellsABlockedRecalledOrListedBatchNorAnotherMedicinesBatch() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-recall", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        String ready = draft(o, invoiceBody(s, ""));
+
+        // The batch of one medicine on the line of another would take the wrong stock.
+        call(post(INV).contentType(JSON).content(invoiceBody(s, "").replace(s.amoxBatch().toString(), s.cetriBatch().toString())), o)
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_BATCH_INVALID"));
+
+        batchStatus(o, s.amoxBatch(), "RECALLED");
+        call(post(INV).contentType(JSON).content(invoiceBody(s, "")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_BATCH_BLOCKED"));
+        call(post(INV + "/" + ready + "/post").header("If-Match", "\"0\""), o).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("INVENTORY_BATCH_BLOCKED"));
+        batchStatus(o, s.amoxBatch(), "ACTIVE");
+
+        call(post("/api/v1/compliance/banned-drugs").contentType(JSON).content("{\"kind\":\"RECALLED\",\"title\":\"Test recall\",\"itemId\":\"" + s.amox()
+                + "\",\"batchNo\":\"amx-1\",\"referenceNo\":\"TEST 1\",\"notifiedOn\":\"2026-01-05\"}"), o).andExpect(status().isCreated());
+        call(post(INV).contentType(JSON).content(invoiceBody(s, "")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVENTORY_ITEM_PROHIBITED"));
+        call(post(INV + "/" + ready + "/post").header("If-Match", "\"0\""), o).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("INVENTORY_ITEM_PROHIBITED"));
+
+        // Every refusal rolled back: still a draft, and all 6 packs on the shelf.
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select status from sales_invoice where id = ?::uuid", String.class, ready))).isEqualTo("DRAFT");
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select qty from stock_balance where batch_id = ?", java.math.BigDecimal.class, s.amoxBatch()))).isEqualByComparingTo("6");
+    }
+
+    private void batchStatus(SignedUp o, UUID batch, String status) {
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update batch set status = ?, block_reason = case when ? = 'ACTIVE' then null else 'Test block' end where id = ?", status, status, batch));
+    }
+
     private ResultActions get(String bearer, String url) throws Exception {
         return mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(url).header("Authorization", bearer));
     }

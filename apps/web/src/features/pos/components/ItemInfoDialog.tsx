@@ -17,8 +17,9 @@ export function ItemInfoDialog({ item, onClose, onClosed }: { item: PosItem; onC
             {item.schedule && <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge>}
             {item.hsnCode && <span className="font-mono">HSN {item.hsnCode}</span>}
             <span>{item.gstRate ? `GST ${item.gstRate}%` : "No GST rate"}</span>
-            <span>{batches.length > 0 ? `${totalStock(item)} in stock` : "No stock"}</span>
+            <span>{batches.length > 0 ? `${totalStock(item)} in stock` : item.blockedReason ? "Not for sale" : "No stock"}</span>
           </p>
+          {item.blockedReason && <p role="alert" className="text-[13px] text-critical">{item.blockedReason}</p>}
           {batches.length > 0 && (
             <ul aria-label="Batches" className="divide-y divide-line rounded-tile text-[13px] shadow-[inset_0_0_0_1px_var(--line)]">
               {batches.map((b) => (

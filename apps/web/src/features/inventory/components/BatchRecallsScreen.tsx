@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import type { RecallLine } from "@marunthagam/api-client";
@@ -20,7 +21,7 @@ const STATUS_OPTIONS = [
 /**
  * Batch recalls (/inventory/recalls, INV-20): every blocked and recalled batch, branch by branch, with the reason and
  * what is still on hand, recalled first. Filters: search (medicine, code or batch no), status and branch. A row opens
- * the batch, where it is blocked, recalled or released. Who bought a batch (RPT-14) is not built: there are no sales.
+ * the batch, where it is blocked, recalled or released. The note links to who bought a batch (RPT-14).
  * Needs inventory.stock.view (the API checks every call). Keyboard: "/" focuses search, Esc clears it.
  */
 export function BatchRecallsScreen() {
@@ -86,7 +87,7 @@ export function BatchRecallsScreen() {
         <div className="flex flex-col gap-3">
           <Pagination page={page} size={RECALL_PAGE_SIZE} totalItems={recalls.data?.totalItems ?? 0} totalPages={recalls.data?.totalPages ?? 0} onPageChange={setPage} busy={recalls.isFetching} noun="batches" />
           <p className="text-[12.5px] text-ink-3" data-testid="recall-not-built">
-            Not built yet: who bought a batch, and returning it to the supplier. To block, recall or release a batch, open it.
+            To block, recall or release a batch, open it. See who bought it under <Link href="/reports/sales/batches/" className="underline underline-offset-2 hover:text-ink">Batch-wise sales</Link>, or send it back with a <Link href="/purchase/returns/new/" className="underline underline-offset-2 hover:text-ink">purchase return</Link>.
           </p>
         </div>
       }

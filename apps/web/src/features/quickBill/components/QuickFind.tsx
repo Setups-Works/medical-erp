@@ -23,7 +23,7 @@ export const QuickFind = forwardRef<HTMLInputElement, { branchId: string | undef
   const items = text.trim().length >= 2 ? (found.data?.items ?? []) : [];
 
   const take = (item: PosItem, batch = item.batches?.[0]) => {
-    if (!batch) return setStatus(`${item.name} has no stock left.`);
+    if (!batch) return setStatus(item.blockedReason ?? `${item.name} has no stock left.`);
     onPick(item, batch);
     setText("");
     setStatus(`${item.name} added.`);
@@ -86,7 +86,7 @@ export const QuickFind = forwardRef<HTMLInputElement, { branchId: string | undef
                 <span className="min-w-0">
                   <span className="block truncate font-medium text-ink">{item.name}</span>
                   <span className="block truncate text-[12px] text-ink-3">
-                    {item.batches?.[0] ? `${totalStock(item)} in stock · exp ${formatDate(item.batches[0].expiryDate ?? "")}` : "No stock"}
+                    {item.batches?.[0] ? `${totalStock(item)} in stock · exp ${formatDate(item.batches[0].expiryDate ?? "")}` : item.blockedReason ? "Not for sale" : "No stock"}
                   </span>
                 </span>
                 <span className="shrink-0 font-mono text-[13px] tabular-nums text-ink">{item.batches?.[0] ? formatMoney(item.batches[0].rate) : ""}</span>

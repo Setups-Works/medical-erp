@@ -403,6 +403,31 @@ class PosBillIntegrationTest {
                 .andExpect(jsonPath("$.items.length()").value(1));
     }
 
+    /** CAT-12: the counter leaves a recalled batch out, sells the next one, and says why a banned medicine can't be sold. */
+    @Test
+    void theCounterNeverSellsWhatIsOnTheBannedAndRecalledList() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "posbanned", "pos-terms");
+        Shop shop = shop(owner);
+        listed(owner, "RECALLED", shop.item(), ",\"batchNo\":\"early\"");
+        get(owner.bearer(), ITEMS + "?q=paracet").andExpect(status().isOk()).andExpect(jsonPath("$.items[0].batches.length()").value(1))
+                .andExpect(jsonPath("$.items[0].batches[0].batchNo").value("LATE")).andExpect(jsonPath("$.items[0].blockedReason").isEmpty());
+        refused(owner, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}]}", "SALES_POS_BATCH_NOT_SELLABLE");
+        send(owner.bearer(), BILLS, "{\"lines\":[" + line(shop.late(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}]}", UUID.randomUUID())
+                .andExpect(status().isCreated());
+
+        listed(owner, "BANNED", shop.item(), "");
+        get(owner.bearer(), ITEMS + "?q=paracet").andExpect(jsonPath("$.items[0].batches.length()").value(0))
+                .andExpect(jsonPath("$.items[0].blockedReason").value(org.hamcrest.Matchers.containsString("is banned (notice TEST BANNED)")));
+        refused(owner, "{\"lines\":[" + line(shop.late(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"112\"}]}", "SALES_POS_BATCH_NOT_SELLABLE");
+        assertThat(onHand(owner, shop.early())).isEqualByComparingTo("10");
+        assertThat(onHand(owner, shop.late())).isEqualByComparingTo("9");
+    }
+
+    private void listed(SignedUp who, String kind, UUID item, String extra) throws Exception {
+        send(who.bearer(), "/api/v1/compliance/banned-drugs", "{\"kind\":\"" + kind + "\",\"title\":\"Test notice\",\"itemId\":\"" + item
+                + "\",\"referenceNo\":\"TEST " + kind + "\",\"notifiedOn\":\"2026-01-05\"" + extra + "}", null).andExpect(status().isCreated());
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private void refused(SignedUp who, String body, String code) throws Exception {

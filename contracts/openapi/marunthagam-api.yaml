@@ -8712,9 +8712,9 @@ paths:
     get:
       description: "The ACTIVE entries covering the medicine: linked to it and either\
         \ naming no batch or naming this batch (case ignored; without batchNo only\
-        \ whole-medicine entries match). blocked = any match. mode is always ADVISORY:\
-        \ nothing refuses a sale or purchase on this yet; billing will call it. Needs\
-        \ compliance.banned.view."
+        \ whole-medicine entries match). blocked = any match, and mode is ENFORCED:\
+        \ such a medicine or batch can't be sold, ordered or taken into stock (INVENTORY_ITEM_PROHIBITED).\
+        \ Needs compliance.banned.view."
       operationId: checkMedicine
       parameters:
       - in: query
@@ -8754,8 +8754,8 @@ paths:
       - Banned drugs
   /api/v1/compliance/banned-drugs/options:
     get:
-      description: "The kinds and statuses, the text limits, and mode: ADVISORY while\
-        \ billing and purchase do not check the list."
+      description: "The kinds and statuses, the text limits, and mode: ENFORCED, sales\
+        \ and purchases refuse what an active entry linked to a medicine covers."
       operationId: getBannedDrugOptions
       responses:
         "200":
@@ -77359,6 +77359,8 @@ components:
           type: string
         rate:
           type: string
+        receivedQty:
+          type: string
     OrderOptions:
       type: object
       properties:
@@ -80992,6 +80994,8 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosBatch"
+        blockedReason:
+          type: string
         code:
           type: string
         composition:

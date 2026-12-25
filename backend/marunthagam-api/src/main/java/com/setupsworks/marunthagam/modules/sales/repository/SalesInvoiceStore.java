@@ -45,7 +45,8 @@ public class SalesInvoiceStore {
     /** {@code gstRate} is null when no rate is set for the HSN: 0 % is a real rate, so it can't stand for "not set". */
     public record ItemFacts(UUID id, String name, BigDecimal gstRate, BigDecimal unitsPerPack) {}
 
-    public record BatchFacts(UUID id, String batchNo, LocalDate expiry, BigDecimal mrp, BigDecimal ptr, BigDecimal stock) {}
+    public record BatchFacts(UUID id, String batchNo, LocalDate expiry, BigDecimal mrp, BigDecimal ptr, BigDecimal stock,
+            UUID itemId, String status) {}
 
     public record PharmacistFacts(UUID id, String name, String regNo, String councilState) {}
 
@@ -226,7 +227,7 @@ public class SalesInvoiceStore {
 
     public Optional<BatchFacts> batch(UUID tenantId, UUID branchId, UUID batchId) {
         return jdbc.query("""
-                select b.id, b.batch_no, b.expiry_date, b.mrp, b.ptr,
+                select b.id, b.item_id, b.status, b.batch_no, b.expiry_date, b.mrp, b.ptr,
                        coalesce(sb.qty, 0) as stock
                   from batch b
                   left join stock_balance sb on sb.batch_id = b.id and sb.tenant_id = b.tenant_id
@@ -235,7 +236,8 @@ public class SalesInvoiceStore {
                 tenant(tenantId).addValue("branchId", branchId).addValue("id", batchId),
                 (rs, n) -> new BatchFacts(rs.getObject("id", UUID.class), rs.getString("batch_no"),
                         rs.getDate("expiry_date").toLocalDate(), rs.getBigDecimal("mrp"),
-                        rs.getBigDecimal("ptr"), rs.getBigDecimal("stock"))).stream().findFirst();
+                        rs.getBigDecimal("ptr"), rs.getBigDecimal("stock"),
+                        rs.getObject("item_id", UUID.class), rs.getString("status"))).stream().findFirst();
     }
 
     public Optional<PharmacistFacts> pharmacist(UUID tenantId, UUID branchId, UUID pharmacistId) {

@@ -73,12 +73,13 @@ class PurchaseOrderServiceTest {
     private final Clock clock = Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
 
     private final com.setupsworks.marunthagam.modules.approval.api.ApprovalGate approvals = mock(com.setupsworks.marunthagam.modules.approval.api.ApprovalGate.class);
+    private final com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock prohibited = mock(com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.class);
     private PurchaseOrderService service;
 
     @BeforeEach
     void setUp() {
         service = new PurchaseOrderService(store, suppliers, catalog, branches, access, years, numbers, permissions,
-                audit, new PurchaseOrderProperties(2), clock, approvals, event -> { });
+                audit, new PurchaseOrderProperties(2), clock, approvals, event -> { }, prohibited);
         when(approvals.check(any(), any(), any(), any(), any(), any(), any())).thenReturn(
                 new com.setupsworks.marunthagam.modules.approval.api.ApprovalGate.Result(com.setupsworks.marunthagam.modules.approval.api.ApprovalGate.Outcome.NOT_REQUIRED, null));
         when(suppliers.find(eq(tenant), eq(supplier))).thenReturn(
@@ -114,6 +115,20 @@ class PurchaseOrderServiceTest {
         when(store.insert(any(), any())).thenReturn(id);
         when(store.find(eq(tenant), eq(id), anyBoolean())).thenReturn(Optional.of(saved));
         when(store.lines(eq(tenant), eq(id))).thenReturn(List.of());
+    }
+
+    /** CAT-12: refused when it is written, and again when a draft from before the notice is issued. */
+    @Test
+    void aBannedMedicineCantBeOrderedNorIssuedFromAnOlderDraft() {
+        when(prohibited.active(eq(tenant), any())).thenReturn(List.of(
+                new com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.Entry(itemA, "Amoxicillin", null, "BANNED", "TEST 1")));
+        assertThatThrownBy(() -> asUser(() -> service.create(order(line(itemA, "10", "12.5")), null))).isInstanceOfSatisfying(
+                MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("INVENTORY_ITEM_PROHIBITED"));
+        Header draft = header("DRAFT", 0, 1);
+        when(store.find(tenant, draft.id(), true)).thenReturn(Optional.of(draft));
+        assertThatThrownBy(() -> asUser(() -> service.issue(draft.id(), "\"0\""))).isInstanceOfSatisfying(
+                MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("INVENTORY_ITEM_PROHIBITED"));
+        verify(store, org.mockito.Mockito.never()).markIssued(any(), any(), any(), any());
     }
 
     @Test

@@ -388,7 +388,7 @@ export function PartyForm({ mode, options, publicMode }: { mode: Mode; options: 
         <div>
           <Button variant="outline" size="sm" onClick={() => licences.append(emptyLicence())} data-testid="add-licence">+ Add a licence</Button>
         </div>
-        <p className="text-[12px] text-ink-4">{PARTY_RULES_NOTE} Scans and expiry reminders are not built yet.</p>
+        <p className="text-[12px] text-ink-4">{PARTY_RULES_NOTE} You are reminded before a licence expires.</p>
       </Card>
 
       {askConsent && <Card className="flex flex-col gap-2 p-4">

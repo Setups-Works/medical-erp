@@ -31,8 +31,9 @@ public class PurchaseOrderStore {
             Instant createdAt, long version, int lineCount) {
     }
 
+    /** {@code receivedQty}: what goods received notes brought in against the line; cancelled notes don't count. */
     public record Line(int lineNo, UUID itemId, String itemCode, String itemName, BigDecimal qty, BigDecimal rate,
-            BigDecimal amount) {
+            BigDecimal amount, BigDecimal receivedQty) {
     }
 
     /** A line as it is saved: the amount is already worked out by the rules. */
@@ -77,14 +78,18 @@ public class PurchaseOrderStore {
 
     public List<Line> lines(UUID tenantId, UUID orderId) {
         return jdbc.query("""
-                select l.line_no, l.item_id, i.code as item_code, i.name as item_name, l.qty, l.rate, l.amount
+                select l.line_no, l.item_id, i.code as item_code, i.name as item_name, l.qty, l.rate, l.amount,
+                       (select coalesce(sum(a.qty), 0)
+                          from goods_receipt_order_alloc a
+                          join goods_receipt g on g.id = a.receipt_id and g.tenant_id = a.tenant_id
+                         where a.tenant_id = l.tenant_id and a.order_line_id = l.id and g.status <> 'CANCELLED') as received_qty
                   from purchase_order_line l
                   join item i on i.id = l.item_id and i.tenant_id = l.tenant_id
                  where l.tenant_id = :tenantId and l.order_id = :orderId order by l.line_no""",
                 tenant(tenantId).addValue("orderId", orderId),
                 (rs, n) -> new Line(rs.getInt("line_no"), rs.getObject("item_id", UUID.class),
                         rs.getString("item_code"), rs.getString("item_name"), rs.getBigDecimal("qty"),
-                        rs.getBigDecimal("rate"), rs.getBigDecimal("amount")));
+                        rs.getBigDecimal("rate"), rs.getBigDecimal("amount"), rs.getBigDecimal("received_qty")));
     }
 
     public long count(UUID tenantId, Filter f) {

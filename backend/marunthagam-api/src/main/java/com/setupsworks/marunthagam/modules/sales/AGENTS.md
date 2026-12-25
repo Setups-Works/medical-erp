@@ -291,3 +291,8 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - **Who may collect GST** (GST-07, R-14, R-53): `SellerTaxes.ofBranch` reads `registration_type_rule.can_charge_tax` of the branch's company. When it is false (COMPOSITION, UNREGISTERED) the counter, quotations, the offline price list and sales invoices all bill at 0% (the MRP is then all price), store rate 0 on the lines so a return taxes nothing, and set `bill_of_supply`; `composition_scheme` also prints `bill_statement`. The practice company keeps GST, which is what it teaches. A sale already posted never changes.
 - GST-07 composition: `SellerTaxes` (registration type) decides, never the request. Rate and cess 0, `bill_of_supply` (no tax allowed by `ck_sales_invoice_bill_of_supply_no_tax`), 422 `SALES_COMPOSITION_INTER_STATE` for another state, 422 `EINVOICE_BILL_OF_SUPPLY`, HSN printed on the bill.
 - Not built: cess on these lines; input tax credit is still booked on a composition or unregistered company's own purchases.
+
+## What a sale refuses (25-12-2026)
+
+- Sales invoice lines: the batch must belong to the medicine (`SALES_BATCH_INVALID`), be ACTIVE (`SALES_BATCH_BLOCKED`), be outside `stock.expiry_block_days` (`SALES_BATCH_EXPIRED`) and not be on the banned / recalled list (`INVENTORY_ITEM_PROHIBITED`). Posting checks again under a lock, so an old draft can't slip through.
+- Counter search returns `blockedReason` for a medicine that can't be sold. Sales orders refuse a listed medicine.

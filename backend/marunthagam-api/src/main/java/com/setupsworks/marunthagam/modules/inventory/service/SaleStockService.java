@@ -13,6 +13,7 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
+import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 
 import org.springframework.http.HttpStatus;
@@ -31,9 +32,13 @@ class SaleStockService implements SaleStock {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
+    private final ProhibitedStock prohibited;
+    private final SaleBatchGuard guard;
 
-    SaleStockService(NamedParameterJdbcTemplate jdbc, Clock clock) {
+    SaleStockService(NamedParameterJdbcTemplate jdbc, Clock clock, ProhibitedStock prohibited, SaleBatchGuard guard) {
         this.jdbc = jdbc;
+        this.prohibited = prohibited;
+        this.guard = guard;
         this.clock = clock;
     }
 
@@ -43,7 +48,7 @@ class SaleStockService implements SaleStock {
         if (itemIds.isEmpty()) {
             return List.of();
         }
-        return jdbc.query("""
+        return allowed(tenantId, jdbc.query("""
                 select b.id, b.item_id, b.batch_no, b.expiry_date, b.mrp, b.selling_rate, s.qty,
                        coalesce(b.landed_cost, b.purchase_rate) as unit_cost
                   from batch b join stock_balance s on s.batch_id = b.id and s.tenant_id = b.tenant_id
@@ -55,13 +60,13 @@ class SaleStockService implements SaleStock {
                 (rs, n) -> new Batch(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
                         rs.getString("batch_no"), rs.getObject("expiry_date", LocalDate.class),
                         rs.getBigDecimal("mrp"), rs.getBigDecimal("selling_rate"), rs.getBigDecimal("qty"),
-                        rs.getBigDecimal("unit_cost")));
+                        rs.getBigDecimal("unit_cost"))));
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Batch> allSellable(UUID tenantId, UUID branchId, LocalDate lastBlockedDate, int limit) {
-        return jdbc.query("""
+        return allowed(tenantId, jdbc.query("""
                 select b.id, b.item_id, b.batch_no, b.expiry_date, b.mrp, b.selling_rate, s.qty,
                        coalesce(b.landed_cost, b.purchase_rate) as unit_cost
                   from batch b join stock_balance s on s.batch_id = b.id and s.tenant_id = b.tenant_id
@@ -74,13 +79,20 @@ class SaleStockService implements SaleStock {
                 (rs, n) -> new Batch(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
                         rs.getString("batch_no"), rs.getObject("expiry_date", LocalDate.class),
                         rs.getBigDecimal("mrp"), rs.getBigDecimal("selling_rate"), rs.getBigDecimal("qty"),
-                        rs.getBigDecimal("unit_cost")));
+                        rs.getBigDecimal("unit_cost"))));
+    }
+
+    private List<Batch> allowed(UUID tenantId, List<Batch> batches) {
+        List<ProhibitedStock.Entry> listed = prohibited.active(tenantId, batches.stream().map(Batch::itemId).distinct().toList());
+        return listed.isEmpty() ? batches : batches.stream()
+                .filter(b -> ProhibitedStock.covering(listed, b.itemId(), b.batchNo()).isEmpty()).toList();
     }
 
     @Override
     @Transactional(propagation = Propagation.MANDATORY)
     public void sell(UUID tenantId, UUID branchId, UUID invoiceId, List<Take> takes, UUID userId) {
         Timestamp now = Timestamp.from(clock.instant());
+        guard.check(tenantId, branchId, takes.stream().map(Take::batchId).distinct().toList(), false);
         // Batch order, so two counters selling the same batches can't deadlock.
         List<Take> ordered = new ArrayList<>(takes);
         ordered.sort(Comparator.comparing(Take::batchId));

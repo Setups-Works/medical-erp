@@ -32,16 +32,17 @@ import org.springframework.transaction.annotation.Transactional;
  * The banned / recalled drug list (/compliance/banned-drugs, CAT-12, CMP-06). Read needs
  * {@code compliance.banned.view}, recording and lifting need {@code compliance.banned.manage}. The list starts empty:
  * the pharmacy records entries from official notices. An entry is never edited or deleted; lifting it (with a date and
- * a note) is the only change. The {@link #check} read is what billing and purchase will call; it only advises today
- * (mode ADVISORY). Every rule is the builder's choice, Prakalya to confirm (R-28).
+ * a note) is the only change. While an entry linked to a medicine is active, that medicine (or batch) can't be sold,
+ * ordered or taken into stock: {@link ProhibitedStockService} answers sales, purchase and inventory (mode ENFORCED).
+ * An entry with no linked medicine can't be matched, so it blocks nothing (R-28).
  */
 @Service
 public class BannedDrugService {
 
     static final String VIEW = "compliance.banned.view";
     static final String MANAGE = "compliance.banned.manage";
-    /** The check never blocks anything yet: billing and purchase do not call it. */
-    public static final String MODE_ADVISORY = "ADVISORY";
+    /** Sales, wholesale and purchase refuse what an active entry covers (CAT-12). */
+    public static final String MODE_ENFORCED = "ENFORCED";
 
     private final BannedDrugStore store;
     private final CatalogFacade catalog;
@@ -80,7 +81,7 @@ public class BannedDrugService {
             int referenceNoMax, int sourceNoteMax, int reasonMax, int liftNoteMin, int liftNoteMax) {
     }
 
-    /** What the screen needs that is data, not code. {@code mode}: ADVISORY until billing and purchase check the list. */
+    /** What the screen needs that is data, not code. {@code mode}: ENFORCED, billing and purchase refuse what the list covers. */
     public record BannedDrugOptions(List<BannedDrugChoice> kinds, List<BannedDrugChoice> statuses, BannedDrugLimits limits, String mode) {
     }
 
@@ -159,7 +160,7 @@ public class BannedDrugService {
                         BannedDrugRules.TITLE_MAX, BannedDrugRules.BATCH_MAX, BannedDrugRules.REFERENCE_MAX,
                         BannedDrugRules.SOURCE_MAX, BannedDrugRules.REASON_MAX, BannedDrugRules.LIFT_NOTE_MIN,
                         BannedDrugRules.LIFT_NOTE_MAX),
-                MODE_ADVISORY);
+                MODE_ENFORCED);
     }
 
     @Transactional(readOnly = true)
@@ -169,8 +170,7 @@ public class BannedDrugService {
     }
 
     /**
-     * What billing and purchase will ask before selling or buying: the active entries covering this medicine (and
-     * batch). Advisory only: nothing refuses a sale or purchase on it yet.
+     * For the screens: the active entries covering this medicine (and batch), which billing and purchase refuse.
      */
     @Transactional(readOnly = true)
     public BannedDrugCheck check(UUID itemId, String batchNo) {
@@ -178,7 +178,7 @@ public class BannedDrugService {
         String batch = BannedDrugRules.tidy(batchNo);
         List<BannedDrug> matches = store.activeFor(TenantContext.requireTenantId(), itemId, batch).stream()
                 .map(BannedDrugService::view).toList();
-        return new BannedDrugCheck(itemId, batch, !matches.isEmpty(), MODE_ADVISORY, matches);
+        return new BannedDrugCheck(itemId, batch, !matches.isEmpty(), MODE_ENFORCED, matches);
     }
 
     @Transactional

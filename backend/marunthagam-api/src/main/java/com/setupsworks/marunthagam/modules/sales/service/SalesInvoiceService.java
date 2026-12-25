@@ -23,6 +23,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockIssues;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
@@ -118,6 +119,7 @@ public class SalesInvoiceService {
     private final SellerTaxes sellerTax;
     private final TradeInvoiceFacts tradeFacts;
     private final TradeInvoiceStore tradeStore;
+    private final ProhibitedStock prohibited;
 
     SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
             PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
@@ -125,7 +127,8 @@ public class SalesInvoiceService {
             AuditRecorder audit, Clock clock,
             ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders,
             CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions, SellerTaxes sellerTax,
-            TradeInvoiceFacts tradeFacts, TradeInvoiceStore tradeStore) {
+            TradeInvoiceFacts tradeFacts, TradeInvoiceStore tradeStore, ProhibitedStock prohibited) {
+        this.prohibited = prohibited;
         this.tradeFacts = tradeFacts;
         this.tradeStore = tradeStore;
         this.sellerTax = sellerTax;
@@ -339,6 +342,10 @@ public class SalesInvoiceService {
             throw PosBillService.compositionInterState();
         }
 
+        // The counter's rule (PosBillService): expired stock and the business's safety days before expiry never sell.
+        LocalDate lastBlocked = today.minusDays(1).plusDays(settings.number("stock.expiry_block_days"));
+        List<ProhibitedStock.Entry> listed = prohibited.active(tenantId,
+                in.lines().stream().map(CreateLine::itemId).distinct().toList());
         for (int i = 0; i < in.lines().size(); i++) {
             final int index = i;
             CreateLine inLine = in.lines().get(i);
@@ -346,11 +353,25 @@ public class SalesInvoiceService {
                     () -> bad("SALES_ITEM_INVALID", "Choose an active medicine.", "lines[" + index + "].itemId"));
             var batch = store.batch(tenantId, branch.id(), inLine.batchId()).orElseThrow(
                     () -> bad("SALES_BATCH_INVALID", "Choose a batch from this branch.", "lines[" + index + "].batchId"));
+            if (!inLine.itemId().equals(batch.itemId())) {
+                throw bad("SALES_BATCH_INVALID", "Batch " + batch.batchNo() + " is not a batch of " + item.name() + ".", "lines[" + i + "].batchId");
+            }
+            if (!"ACTIVE".equals(batch.status())) {
+                throw bad("SALES_BATCH_BLOCKED", "Batch " + batch.batchNo() + " is " + ("RECALLED".equals(batch.status()) ? "recalled" : "blocked")
+                        + ", so it can't be sold.", "lines[" + i + "].batchId");
+            }
+            ProhibitedStock.covering(listed, inLine.itemId(), batch.batchNo()).ifPresent(e -> {
+                throw bad("INVENTORY_ITEM_PROHIBITED", item.name() + " " + e.reason() + ", so it can't be sold.", "lines[" + index + "].batchId");
+            });
             if (batch.mrp() == null) {
                 throw bad("SALES_MRP_MISSING", "Set the MRP on this batch before billing.", "lines[" + i + "].batchId");
             }
             if (batch.expiry().isBefore(today)) {
                 throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.batchNo() + " has expired.", "lines[" + i + "].batchId");
+            }
+            if (!batch.expiry().isAfter(lastBlocked)) {
+                throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.batchNo() + " expires on " + batch.expiry()
+                        + ", too soon to sell under your expiry setting.", "lines[" + i + "].batchId");
             }
             BigDecimal qty = decimal(inLine.qty(), QTY, "Enter quantity with up to 3 decimals.", "lines[" + i + "].qty");
             if (qty.signum() <= 0) throw bad("SALES_QTY_INVALID", "Quantity must be greater than zero.", "lines[" + i + "].qty");

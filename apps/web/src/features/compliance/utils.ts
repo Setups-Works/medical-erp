@@ -68,7 +68,7 @@ export const clinicText = (d: Doctor) => [d.clinic, d.city].filter(Boolean).join
 
 /** The words the page uses for what it is, kept in one place so the banners and the empty states agree. */
 export const CEILING_SOURCE_NOTE = "Ceiling prices are entered by your pharmacy from NPPA notifications. Marunthagam does not supply or update them.";
-export const CEILING_ADVISORY_NOTE = "Advisory only: purchase and billing do not check these prices until they are built.";
+export const CEILING_ADVISORY_NOTE = "For checking only: purchase and billing don't stop a price above the ceiling. Use the MRP check to find them.";
 export const CEILING_EMPTY = "No ceiling prices recorded.";
 export const MRP_EMPTY = "Nothing to check yet.";
 
