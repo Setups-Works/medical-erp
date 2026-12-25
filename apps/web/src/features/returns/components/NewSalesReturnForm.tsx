@@ -7,8 +7,13 @@ import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-h
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError, type ReturnableInvoiceDetail, type SalesReturnDetail, type SalesReturnOptions } from "@marunthagam/api-client";
-import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Input, Select, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
+import { Button, Callout, Card, ConfirmDialog, Field, Input, Select, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
 import { isUnreturned, salesReturnFormFor, type SalesReturnForm, type SalesReturnValues } from "@marunthagam/validation";
+import { DocumentForm, countProblems } from "@/components/DocumentForm";
+import { DocumentLines } from "@/components/DocumentLines";
+import { DocumentTotals } from "@/components/DocumentTotals";
+import { LinesTable } from "@/components/LinesTable";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useCreateSalesReturn } from "../salesReturnQueries";
 import { SALES_RETURNS_HREF, customerLabel, estimatedLineRefund, estimatedRefundTotal, plainNumber, restockChoiceLabel, salesReturnErrorMessage } from "../salesReturnUtils";
@@ -96,6 +101,8 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
     }
   });
 
+  useGridShortcuts({ save: () => void onSubmit() }, !saved && !leaving && !isSubmitting);
+
   if (saved) {
     return (
       <div className="flex flex-col gap-5" data-testid="srn-saved">
@@ -114,6 +121,7 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
     );
   }
 
+  const nothingLeft = (i: number) => !/[1-9]/.test(invoiceLines[i]?.returnableQty ?? "0");
   const estimates = invoiceLines.map((l, i) => estimatedLineRefund(lines?.[i]?.qty ?? "", l.rate, l.gstRate));
   const total = estimatedRefundTotal(estimates);
   const returning = (lines ?? []).filter((l) => !isUnreturned(l.qty ?? "")).length;
@@ -122,14 +130,16 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
 
   return (
     <>
-      <FormPage
+      <DocumentForm
         eyebrow={header}
         title="Create sales return"
-        description="Say how much of each line comes back. This saves a draft: stock and the credit note do not change yet."
         onSubmit={(e) => void onSubmit(e)}
         onCancel={() => leave("list")}
         submitLabel="Save as draft"
         saving={isSubmitting}
+        dirty={isDirty}
+        problems={countProblems(errors)}
+        keys="Enter next cell · ↑ ↓ line"
         error={formError}
         data-testid="srn-form"
       >
@@ -142,105 +152,103 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
           </Callout>
         )}
 
-        <Card className="flex flex-col gap-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-tile px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)]" data-testid="srn-invoice">
-            <div className="min-w-0">
-              <p className="break-words text-[13.5px] font-medium text-ink">
-                Invoice <span className="font-mono">{invoice.docNo}</span>
-              </p>
-              <p className="text-[12.5px] text-ink-3">
-                {[customerLabel(invoice.customerName), invoice.docDate ? formatDate(invoice.docDate) : null, invoice.branchName, invoice.grandTotal ? formatMoney(invoice.grandTotal) : null].filter(Boolean).join(" · ")}
-              </p>
+        <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4">
+          <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2 xl:col-span-3" data-testid="srn-invoice">
+            <span className="text-[12.5px] font-medium text-ink-2">Invoice</span>
+            <div className="flex min-h-9 items-center justify-between gap-2 rounded-ctl pr-1 pl-3 shadow-[inset_0_0_0_1px_var(--line-2)]">
+              <span className="min-w-0 truncate font-mono text-[14px] font-medium text-ink">{invoice.docNo}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => leave("invoice")}>Change invoice</Button>
             </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => leave("invoice")}>
-              Change invoice
-            </Button>
+            <span className="text-[12.5px] text-ink-3">
+              {[customerLabel(invoice.customerName), invoice.docDate ? formatDate(invoice.docDate) : null, invoice.branchName, invoice.grandTotal ? formatMoney(invoice.grandTotal) : null].filter(Boolean).join(" · ")}
+            </span>
           </div>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Reason" error={errors.reasonCode?.message} required>
               <Controller control={form.control} name="reasonCode" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={reasons.map((r) => ({ value: r.code ?? "", label: r.label ?? "" }))} placeholder="Choose" />} />
             </Field>
-          </div>
-          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
-            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="srn-notes" />
-          </Field>
         </Card>
 
-        <Card className="flex flex-col gap-4">
-          <div>
-            <h2 className="text-[13.5px] font-medium text-ink">Step 2. What is coming back</h2>
-            <p className="mt-0.5 text-[12.5px] text-ink-3">Leave the quantity blank or 0 for a line that is not returned.</p>
-          </div>
-          {fields.length === 0 ? (
-            <p className="text-[13px] text-ink-3" data-testid="srn-no-lines">
-              This invoice has no lines to return.
-            </p>
-          ) : (
-            <ul className="flex flex-col divide-y divide-line border-t border-line" data-testid="srn-lines">
-              {fields.map((f, i) => {
-                const l = invoiceLines[i];
-                const left = l?.returnableQty ?? "0";
-                const none = !/[1-9]/.test(left);
-                return (
-                  <li key={f.id} className="grid items-start gap-3 py-3 lg:grid-cols-[minmax(0,1fr)_8rem_11rem_8rem]" data-testid="srn-line">
-                    <div className="min-w-0">
-                      <p className="break-words text-[13.5px] font-medium text-ink">{f.itemName}</p>
-                      <p className="mt-0.5 text-[12px] text-ink-3">
+        <DocumentLines
+          heading="What is coming back"
+          count={`${returning} of ${fields.length} lines returning (up to ${maxLines})`}
+          note="Leave the quantity blank or 0 for a line that is not returned."
+          empty={fields.length === 0 ? { title: "This invoice has no lines to return." } : undefined}
+          error={linesError && <span data-testid="srn-lines-error">{linesError}</span>}
+        >
+          <LinesTable
+            label="Invoice lines"
+            data-testid="srn-lines"
+            rowTestId="srn-line"
+            rows={fields}
+            getKey={(f) => f.id}
+            columns={[
+              {
+                key: "item",
+                header: "Item",
+                cell: (f, i) => {
+                  const l = invoiceLines[i];
+                  return (
+                    <>
+                      <span className="block">{f.itemName}</span>
+                      <span className="block text-[12px] font-normal text-ink-3">
                         Batch <span className="font-mono">{f.batchNo || "—"}</span>
                         {l?.expiryDate ? ` · expires ${formatDate(l.expiryDate)}` : ""} · Rate {formatMoney(l?.rate ?? "0")}
                         {l?.gstRate && /[1-9]/.test(l.gstRate) ? ` + ${plainNumber(l.gstRate)}% GST` : ""}
-                      </p>
-                      <p className="mt-0.5 text-[12px] text-ink-3" data-testid="srn-line-figures">
-                        Sold {plainNumber(l?.soldQty)} · Already returned {plainNumber(l?.returnedQty)} · <span className="font-medium text-ink-2">Can return {plainNumber(left)}</span>
-                      </p>
-                    </div>
-                    <Field label="Quantity" error={errors.lines?.[i]?.qty?.message} hint={none ? "Nothing left to return" : undefined}>
-                      <Input inputMode="decimal" autoComplete="off" disabled={none} className="text-right" {...form.register(`lines.${i}.qty`)} data-testid="srn-qty" />
-                    </Field>
-                    <Field label="Stock" error={errors.lines?.[i]?.restockState?.message}>
-                      <Controller
-                        control={form.control}
-                        name={`lines.${i}.restockState`}
-                        render={({ field }) => (
-                          <Select value={field.value} onValueChange={field.onChange} options={restockStates.map((s) => ({ value: s, label: restockChoiceLabel(s) }))} disabled={none} aria-label={`Stock for ${f.itemName}`} />
-                        )}
-                      />
-                    </Field>
-                    <div className="flex flex-col gap-1.5 lg:text-right">
-                      <span className="text-[12.5px] font-medium text-ink-2">Estimate</span>
-                      <span className="font-mono text-[13.5px] tabular-nums text-ink" data-testid="srn-amount">
-                        {estimates[i] ? formatMoney(estimates[i]) : "—"}
                       </span>
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {linesError && (
-            <p role="alert" className="text-[12.5px] text-critical" data-testid="srn-lines-error">
-              {linesError}
-            </p>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1 border-t border-line pt-3">
-            <span className="text-[12.5px] text-ink-3">
-              {returning} of {fields.length} lines returning (up to {maxLines})
-            </span>
-            <span className="text-[14px] font-medium text-ink">
-              Estimated refund{" "}
-              <span className="ml-2 font-mono tabular-nums" data-testid="srn-total">
-                {formatMoney(total)}
-              </span>
-            </span>
-          </div>
-          <p className="text-[12.5px] text-ink-3" data-testid="srn-estimate-note">
-            Estimated refund: quantity x rate plus GST. Final amounts are set when the return is posted.
-          </p>
-        </Card>
+                      <span className="block text-[12px] font-normal text-ink-3" data-testid="srn-line-figures">
+                        Sold {plainNumber(l?.soldQty)} · Already returned {plainNumber(l?.returnedQty)} · <span className="font-medium text-ink-2">Can return {plainNumber(l?.returnableQty ?? "0")}</span>
+                      </span>
+                    </>
+                  );
+                },
+              },
+              {
+                key: "qty",
+                header: "Quantity",
+                numeric: true,
+                cell: (f, i) => {
+                  const message = errors.lines?.[i]?.qty?.message;
+                  return (
+                    <>
+                      <Input inputMode="decimal" autoComplete="off" disabled={nothingLeft(i)} aria-label={`Quantity of ${f.itemName}`} aria-invalid={message ? true : undefined} className="w-24 text-right" {...form.register(`lines.${i}.qty`)} data-testid="srn-qty" />
+                      {message ? <p role="alert" className="mt-1 font-sans text-[12px] text-critical">{message}</p> : nothingLeft(i) && <p className="mt-1 font-sans text-[12px] text-ink-3">Nothing left to return</p>}
+                    </>
+                  );
+                },
+              },
+              {
+                key: "stock",
+                header: "Stock",
+                cell: (f, i) => (
+                  <>
+                    <Controller
+                      control={form.control}
+                      name={`lines.${i}.restockState`}
+                      render={({ field }) => (
+                        <Select value={field.value} onValueChange={field.onChange} options={restockStates.map((s) => ({ value: s, label: restockChoiceLabel(s) }))} disabled={nothingLeft(i)} aria-label={`Stock for ${f.itemName}`} className="min-w-40" />
+                      )}
+                    />
+                    {errors.lines?.[i]?.restockState?.message && <p role="alert" className="mt-1 text-[12px] text-critical">{errors.lines[i]?.restockState?.message}</p>}
+                  </>
+                ),
+              },
+              { key: "amount", header: "Estimate", numeric: true, cell: (_, i) => <span className="font-medium" data-testid="srn-amount">{estimates[i] ? formatMoney(estimates[i]) : "—"}</span> },
+            ]}
+          />
+        </DocumentLines>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <Card>
+          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
+            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="srn-notes" />
+          </Field>
+          </Card>
+          <DocumentTotals label="Estimated refund" value={formatMoney(total)} valueTestId="srn-total" note="Estimated refund: quantity x rate plus GST. Final amounts are set when the return is posted." noteTestId="srn-estimate-note" />
+        </div>
         <p className="text-[12.5px] text-ink-3" data-testid="srn-draft-note">
           This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can&rsquo;t be edited; cancel it and write it again. A return without the original bill and exchange are not available.
         </p>
-      </FormPage>
+      </DocumentForm>
       <ConfirmDialog
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}

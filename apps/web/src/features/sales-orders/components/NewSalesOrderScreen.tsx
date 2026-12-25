@@ -2,19 +2,25 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
-import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Controller, useController, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
 import type { SalesOrderOptions } from "@marunthagam/api-client";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Input, Select, Skeleton, Table, TBody, Td, Th, THead, Textarea, Tr, formatMoney } from "@marunthagam/ui";
+import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { salesOrderFormFor, type SalesOrderForm, type SalesOrderValues } from "@marunthagam/validation";
+import { DocumentForm, countProblems } from "@/components/DocumentForm";
+import { DocumentLines } from "@/components/DocumentLines";
+import { DocumentTotals } from "@/components/DocumentTotals";
+import { LinesTable } from "@/components/LinesTable";
+import { PickedParty } from "@/components/PickedParty";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -116,6 +122,20 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
   const [addError, setAddError] = useState<string | null>(null);
   const onOrder = new Set((lines ?? []).map((l) => l.itemId));
 
+  const customerInput = useRef<HTMLInputElement | null>(null);
+  const medicineInput = useRef<HTMLInputElement | null>(null);
+  // The customer comes first, as the supplier does on a purchase bill.
+  useEffect(() => customerInput.current?.focus(), []);
+  // The search box stands in for customerId, so a missing customer gets the focus when the form is checked.
+  const { ref: customerRef } = useController({ control: form.control, name: "customerId" }).field;
+  useEffect(() => customerRef({ focus: () => customerInput.current?.focus(), select: () => customerInput.current?.select(), setCustomValidity: () => undefined, reportValidity: () => undefined }), [customerRef]);
+  const changeCustomer = () => {
+    setCustomer(null);
+    form.setValue("customerId", "");
+    setCustomerText("");
+    setTimeout(() => customerInput.current?.focus(), 0);
+  };
+
   const addMedicine = async (id: string) => {
     const item = medicineHits.data?.items?.find((i) => i.id === id);
     if (!item) return;
@@ -127,7 +147,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
     const listed = terms.data?.priceListName && customer ? await fetchCustomerRate(customer.id, id).catch(() => undefined) : undefined;
     // PRC-11: the manufacturer's company discount for this customer's rate level replaces the customer's default discount.
     const discount = listed?.companyDiscountPct ?? (terms.data?.discountPct ? trimDecimal(terms.data.discountPct) : "");
-    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? "", discountPct: discount }, { shouldFocus: false });
+    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? "", discountPct: discount }, { focusName: `lines.${fields.length}.qty` });
     setAddError(null);
     setMedicineText("");
   };
@@ -163,6 +183,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
 
   const dirty = Boolean(customer) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(SALES_ORDERS_HREF));
+  useGridShortcuts({ item: () => medicineInput.current?.focus(), party: () => (customer ? changeCustomer() : customerInput.current?.focus()), save: () => void onSubmit(), newLine: () => medicineInput.current?.focus() }, !leaving && !isSubmitting);
   const today = new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
@@ -171,14 +192,16 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
 
   return (
     <>
-      <FormPage
+      <DocumentForm
         eyebrow={header}
         title="New sales order"
-        description="Take an order from a customer or retailer. It is saved as a draft; you confirm it from the list, and the credit limit is checked then."
         onSubmit={(e) => void onSubmit(e)}
         onCancel={leave}
         submitLabel="Create order"
         saving={isSubmitting}
+        dirty={dirty}
+        problems={countProblems(errors)}
+        keys="F2 medicine · F3 customer · Enter next cell · Ctrl+Delete remove line"
         error={formError}
         data-testid="so-form"
       >
@@ -198,23 +221,11 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
           </Callout>
         )}
 
-        <Card className="flex flex-col gap-4" data-testid="so-details">
-          <h2 className="text-[13.5px] font-medium text-ink">Order details</h2>
+        <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="so-details">
+          <div className="sm:col-span-2 xl:row-span-2">
           {customer ? (
-            <div className="flex flex-col gap-1.5" data-testid="so-customer">
-              <span className="text-[12.5px] font-medium text-ink-2">Customer</span>
-              <div className="flex items-start justify-between gap-3 rounded-tile px-4 py-3 shadow-[inset_0_0_0_1px_var(--line)]">
-                <div className="min-w-0">
-                  <p className="break-words text-[13.5px] font-medium text-ink" data-testid="so-customer-name">
-                    {customer.name}
-                  </p>
-                  {customer.code && <p className="mt-0.5 font-mono text-[12px] text-ink-3">{customer.code}</p>}
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => { setCustomer(null); form.setValue("customerId", ""); setCustomerText(""); }} data-testid="so-customer-change">
-                  Change
-                </Button>
-              </div>
-              <CreditStandingNote customerId={customer?.id ?? ""} />
+            <PickedParty label="Customer" name={customer.name} code={customer.code} onChange={changeCustomer} testId="so-customer">
+              <CreditStandingNote customerId={customer.id} />
               {t && (
                 <p className="text-[12.5px] text-ink-3" data-testid="so-terms">
                   {t.creditLimit ? `Credit limit ${formatMoney(t.creditLimit)}, owes ${formatMoney(t.outstanding)}, other confirmed orders ${formatMoney(t.openOrders)}, available ${formatMoney(t.available)}.` : "No credit limit is set, so the credit check does not apply."}
@@ -222,7 +233,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
                   {t.priceListName ? ` Rates from the price list ${t.priceListName}.` : ""}
                 </p>
               )}
-            </div>
+            </PickedParty>
           ) : (
             <SearchPicker
               label="Customer"
@@ -243,11 +254,12 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
                 form.setValue("customerId", c.id, { shouldValidate: true });
               }}
               required
+              floating
+              inputRef={customerInput}
               fieldError={errors.customerId?.message}
             />
           )}
-
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+          </div>
             <Field label="Came in by" error={errors.source?.message} required>
               <Controller control={form.control} name="source" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={sources.map((s) => ({ value: s.code ?? "", label: s.label ?? s.code ?? "" }))} placeholder="Choose" />} />
             </Field>
@@ -256,18 +268,14 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
                 <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
               </Field>
             )}
-            <Field label="Expected by" error={errors.expectedDate?.message} hint="Optional. Not before today." optional>
+            <Field label="Expected by" error={errors.expectedDate?.message} hint="Not before today." optional>
               <Controller control={form.control} name="expectedDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} min={todayIso} placeholder="Pick a date" />} />
             </Field>
-          </div>
-          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
-            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="so-notes" />
-          </Field>
         </Card>
 
-        <Card className="flex flex-col gap-4" data-testid="so-medicines">
-          <h2 className="text-[13.5px] font-medium text-ink">Medicines</h2>
-          <div className="flex flex-col gap-2">
+        <DocumentLines
+          data-testid="so-medicines"
+          search={
             <SearchPicker
               label="Add a medicine"
               hint="Search by name, salt or code, then press Enter or pick one."
@@ -288,87 +296,58 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
               emptyText="No active medicine matches. Try another name or code."
               onPick={addMedicine}
               disabled={isSubmitting}
+              floating
+              inputRef={medicineInput}
             />
-            {addError && (
-              <p role="alert" className="text-[12.5px] text-critical" data-testid="so-add-error">
-                {addError}
-              </p>
-            )}
-          </div>
-          {fields.length > 0 && (
-            <Table aria-label="Order lines" data-testid="so-lines">
-              <THead>
-                <tr>
-                  <Th>Medicine</Th>
-                  <Th numeric>Qty</Th>
-                  <Th numeric>Free</Th>
-                  <Th numeric>Rate</Th>
-                  <Th numeric>Disc %</Th>
-                  <Th numeric>Amount</Th>
-                  <Th>
-                    <span className="sr-only">Remove</span>
-                  </Th>
-                </tr>
-              </THead>
-              <TBody>
-                {fields.map((f, i) => {
-                  const row = lines?.[i];
-                  const rowErrors = errors.lines?.[i];
-                  const firstError = rowErrors?.itemId?.message ?? rowErrors?.qty?.message ?? rowErrors?.freeQty?.message ?? rowErrors?.rate?.message ?? rowErrors?.discountPct?.message;
+          }
+          count={`${fields.length} of ${maxLines} medicines`}
+          note="Rates are before GST. Free quantity is not charged."
+          empty={fields.length === 0 ? { title: "No items yet", text: "Search above to add the first medicine." } : undefined}
+          error={addError ? <span data-testid="so-add-error">{addError}</span> : linesError ? <span data-testid="so-lines-error">{linesError}</span> : undefined}
+        >
+          <LinesTable
+            label="Order lines"
+            data-testid="so-lines"
+            rowTestId="so-line"
+            rows={fields}
+            getKey={(f) => f.id}
+            onRemove={(i) => { remove(i); medicineInput.current?.focus(); }}
+            removeLabel={(f) => `Remove ${f.itemName}`}
+            removeTestId="so-remove"
+            onDone={() => medicineInput.current?.focus()}
+            columns={[
+              {
+                key: "item",
+                header: "Item",
+                cell: (f, i) => {
+                  const e = errors.lines?.[i];
+                  const message = e?.itemId?.message ?? e?.qty?.message ?? e?.freeQty?.message ?? e?.rate?.message ?? e?.discountPct?.message;
                   return (
-                    <Tr key={f.id} data-testid="so-line">
-                      <Td>
-                        <span className="block">{f.itemName}</span>
-                        {firstError && (
-                          <span role="alert" className="block text-[12px] text-critical" data-testid="so-line-error">
-                            {firstError}
-                          </span>
-                        )}
-                      </Td>
-                      <Td numeric>
-                        <Input inputMode="decimal" aria-label={`Quantity of ${f.itemName}`} className="w-24 text-right" {...form.register(`lines.${i}.qty`)} data-testid="so-qty" />
-                      </Td>
-                      <Td numeric>
-                        <Input inputMode="decimal" aria-label={`Free quantity of ${f.itemName}`} className="w-20 text-right" {...form.register(`lines.${i}.freeQty`)} data-testid="so-free" />
-                      </Td>
-                      <Td numeric>
-                        <Input inputMode="decimal" aria-label={`Rate of ${f.itemName}`} className="w-28 text-right" {...form.register(`lines.${i}.rate`)} data-testid="so-rate" />
-                      </Td>
-                      <Td numeric>
-                        <Input inputMode="decimal" aria-label={`Discount percent of ${f.itemName}`} className="w-20 text-right" {...form.register(`lines.${i}.discountPct`)} data-testid="so-discount" />
-                      </Td>
-                      <Td numeric>
-                        <span className="font-mono tabular-nums" data-testid="so-amount">
-                          {formatMoney(salesLineAmount(row?.qty ?? "", row?.rate ?? "", row?.discountPct ?? "") || "0")}
-                        </span>
-                      </Td>
-                      <Td>
-                        <Button type="button" variant="ghost" size="sm" onClick={() => remove(i)} aria-label={`Remove ${f.itemName}`} data-testid="so-remove">
-                          Remove
-                        </Button>
-                      </Td>
-                    </Tr>
+                    <>
+                      <span className="block">{f.itemName}</span>
+                      {message && <span role="alert" className="block text-[12px] font-normal text-critical" data-testid="so-line-error">{message}</span>}
+                    </>
                   );
-                })}
-              </TBody>
-            </Table>
-          )}
-          {linesError && (
-            <p role="alert" className="text-[12.5px] text-critical" data-testid="so-lines-error">
-              {linesError}
-            </p>
-          )}
-          <div className="flex items-center justify-between gap-3 border-t border-line pt-3">
-            <span className="text-[12.5px] text-ink-3">
-              {fields.length} of {maxLines} medicines · rates are before GST · free quantity is not charged
-            </span>
-            <span className="text-[14px] font-medium text-ink">
-              Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="so-subtotal">{formatMoney(subtotal)}</span>
-            </span>
-          </div>
-        </Card>
-        <p className="text-[12.5px] text-ink-3">Pack and dispatch the confirmed order from Delivery challans. Editing a draft is not built yet.</p>
-      </FormPage>
+                },
+              },
+              { key: "qty", header: "Qty", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Quantity of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.qty ? true : undefined} className="w-24" {...form.register(`lines.${i}.qty`)} data-testid="so-qty" /> },
+              { key: "free", header: "Free", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Free quantity of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.freeQty ? true : undefined} className="w-20" {...form.register(`lines.${i}.freeQty`)} data-testid="so-free" /> },
+              { key: "rate", header: "Rate", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Rate of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.rate ? true : undefined} className="w-28" {...form.register(`lines.${i}.rate`)} data-testid="so-rate" /> },
+              { key: "disc", header: "Disc %", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Discount percent of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.discountPct ? true : undefined} className="w-20" {...form.register(`lines.${i}.discountPct`)} data-testid="so-discount" /> },
+              { key: "amount", header: "Amount", numeric: true, cell: (_, i) => <span className="font-medium" data-testid="so-amount">{formatMoney(salesLineAmount(lines?.[i]?.qty ?? "", lines?.[i]?.rate ?? "", lines?.[i]?.discountPct ?? "") || "0")}</span> },
+            ]}
+          />
+        </DocumentLines>
+
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
+          <Card>
+          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
+            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="so-notes" />
+          </Field>
+          </Card>
+          <DocumentTotals rows={[{ label: "Medicines", value: String(fields.length) }]} label="Subtotal" value={formatMoney(subtotal)} valueTestId="so-subtotal" note="Before GST. The order is saved as a draft; the credit limit is checked when you confirm it from the list." />
+        </div>
+      </DocumentForm>
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}

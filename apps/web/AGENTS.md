@@ -208,6 +208,7 @@ All four are layout shells: they draw, they hold no server data and make no perm
 | Pattern | For | Key parts |
 |---|---|---|
 | `ListPage` | Any master list | `PageHeader`, one toolbar row (`SearchInput` + `Segmented` / `FilterBar`), hint line, body (`DataList`, `DataTable`, `EmptyState`, error `Callout`), `Pagination` footer |
+| `DocumentForm` (`src/components`) | A sales document being typed: invoice, order, quotation, challan, return, customer claim | The Create purchase invoice layout: full width, Cancel on top, footer with what is left to fix, keys and the one action (F10, Ctrl/Cmd+Enter; Esc cancels). Inside: a header `Card` grid, `DocumentLines` (search, count, empty state) with `LinesTable` (Enter next cell, ↑ ↓, Ctrl+Delete; cards on a phone), then notes beside `DocumentTotals`. `PickedParty` is the chosen customer (F3). Wire F2 / F3 / F10 with `useGridShortcuts` |
 | `FormPage` | Create/edit masters | `<form>` with header, error `Callout`, your `Card` sections, sticky Save / Cancel bar; Ctrl/Cmd+Enter saves, Esc cancels; RHF + Zod from `@marunthagam/validation`. Small edits use `Dialog` instead |
 | `ReportPage` | Registers & reports | Header + export actions, `FilterBar`, `figures` (summary tiles), `DataTable` (sortable headers, `aria-sort`), `Pagination` |
 | `DocumentGrid` | Purchase/sales/return entry | Keyboard line grid: Enter next field (adds a line on the last one), Shift+Enter back, ↑ ↓ line, Ctrl+Delete removes a line; you render the inputs (RHF field array) and do all maths in `@marunthagam/billing-engine`. Movement rules are `moveInGrid` (unit-tested) |
@@ -351,7 +352,7 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 `/reports/stock-aging` renders `AgingScreen` with `report`: the same `GET /api/v1/stock/aging` call, same permission (`inventory.aging.view`), figures, list and CSV; only the heading differs. No new endpoint.
 
 ## Quotations (POS-19)
-`/sales/quotations` is `features/quotations/components/QuotationsScreen.tsx`: list (status, branch, search), New quotation drawer (branch, optional customer via `PosCustomerPicker`, medicines with quantity and discount, valid-until, notes; Zod `packages/validation/src/quotation.ts`), and a detail sheet with the priced lines, Convert to bill (the counter's `PaymentDialog`) and Cancel (reason). Mock switch `meno.mock.quotations` = `empty` | `error`.
+`/sales/quotations` is `features/quotations/components/QuotationsScreen.tsx`: list (status, branch, search), a full page for a new one at `/sales/quotations/new` (`NewQuotationScreen`, back to the list with `?id=` to open what was made; branch, optional customer via `PosCustomerPicker`, medicines with quantity and discount, valid-until, notes; Zod `packages/validation/src/quotation.ts`), and a detail sheet with the priced lines, Convert to bill (the counter's `PaymentDialog`) and Cancel (reason). Mock switch `meno.mock.quotations` = `empty` | `error`.
 
 ## Retailer orders (WHS-01 inbox)
 `/wholesale/retailer-orders` renders `SalesOrdersScreen` with `inbox`: the same list, drawer, confirm (credit check) and cancel as `/sales/orders`, filtered to incoming sources (`incoming=true`), opening on the drafts, with a "how it came in" filter from `GET /sales-orders/sources`.
