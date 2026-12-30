@@ -60755,6 +60755,10 @@ components:
         id:
           type: string
           format: uuid
+        image:
+          type: string
+        kind:
+          type: string
         paidAt:
           type: string
           format: date-time
