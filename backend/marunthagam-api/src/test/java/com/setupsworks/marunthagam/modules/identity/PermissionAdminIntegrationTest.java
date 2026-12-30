@@ -91,7 +91,7 @@ class PermissionAdminIntegrationTest {
                         "compliance.destruction.view", "compliance.doctor.manage", "compliance.doctor.view",
                         "compliance.patient.manage", "compliance.patient.read", "compliance.prescription.attach",
                         "compliance.prescription.link", "compliance.prescription.manage", "compliance.prescription.read",
-                        "compliance.prescription.view", "compliance.register.manage", "compliance.register.view", "crm.complaint.manage", "crm.complaint.view", "crm.dose.manage", "crm.dose.view",
+                        "compliance.prescription.unlink", "compliance.prescription.view", "compliance.register.manage", "compliance.register.view", "crm.complaint.manage", "crm.complaint.view", "crm.dose.manage", "crm.dose.view",
                         "crm.followup.manage", "crm.refill.manage", "crm.reminder.view", "crm.stockrequest.manage",
                         "crm.stockrequest.view", "crm.ticket.manage", "crm.ticket.view", "customfield.field.view", "hospital.ip.manage", "hospital.ip.view",
                         "hospital.rx.manage", "hospital.rx.view", "identity.user.view", "inventory.adjustment.create",
