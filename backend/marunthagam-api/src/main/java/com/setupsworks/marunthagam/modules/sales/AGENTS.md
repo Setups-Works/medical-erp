@@ -280,7 +280,7 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 
 ## Offline billing (DSK-02, POS-15)
 
-- `OfflineCatalogueService` / `GET /api/v1/pos/offline-catalogue`: the branch copy the desktop counter bills from. Permission `sales.bill.create`; no customer, patient or cost data. `blockReason` (PRESCRIPTION, REGISTER, NO_TAX_RATE) tells the counter what it must not sell offline: keep it in step with `DispensingGate`.
+- `OfflineCatalogueService` / `GET /api/v1/pos/offline-catalogue`: the branch copy the desktop counter bills from. `POST …/changes` (ADR-0033) sends only the parts whose hash differs from what the computer holds; keep lists in the copy in a fixed order, or parts look changed when they are not. Permission `sales.bill.create`; no customer, patient or cost data. `blockReason` (PRESCRIPTION, REGISTER, NO_TAX_RATE) tells the counter what it must not sell offline: keep it in step with `DispensingGate`.
 - An offline payload may carry `offline: {priced, total}`. `priced` bills are posted without offers; a different total raises `SALES_POS_OFFLINE_TOTAL_MISMATCH` and the bill is quarantined. A retry of a quarantined bill posts it at today's prices.
 - The counter's maths is `@marunthagam/billing-engine` `counterBill`, the twin of `PosMaths`; both run `contracts/test-vectors/pricing/counter.json`. Change the vectors first.
 

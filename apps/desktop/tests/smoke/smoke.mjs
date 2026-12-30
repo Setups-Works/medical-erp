@@ -5,7 +5,7 @@
  * Run: pnpm --filter web build && pnpm --filter desktop smoke
  */
 import assert from "node:assert/strict";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -125,6 +125,34 @@ try {
     assert.equal((await send("someone-else")).status, 404);
     assert.equal((await send(q.state)).status, 200);
     assert.deepEqual(await answer, { ok: true, answer: given });
+  });
+  await step("the offline copy and waiting bills are kept in the encrypted database", async () => {
+    const id = "0192f3a4-0000-7000-8000-000000000001";
+    const meds = (part, name) => JSON.stringify(Array.from({ length: 40 }, (_, i) => ({ id: `${part}-${i}`, name, batches: [1, 2].map((b) => ({ id: `${part}-${i}-${b}`, batchNo: `B${b}`, expiryDate: "2028-01-31", mrp: "112.00", rate: "112.00", onHandQty: "10" })) })));
+    const all = Array.from({ length: 250 }, (_, no) => ({ no, hash: `h${no}`, items: meds(no, "Synthetic medicine") }));
+    const result = await page.evaluate(
+      async ([id, all, one]) => {
+        const head = JSON.stringify({ tenantId: id, branchId: id });
+        const hashes = Object.fromEntries(all.map((p) => [p.no, p.hash]));
+        const timed = async (run) => {
+          const at = performance.now();
+          const value = await run();
+          return [value, Math.round(performance.now() - at)];
+        };
+        const whole = await timed(() => window.meno.catalogue.save(JSON.stringify({ catalogue: { tenantId: id, branchId: id, items: all.flatMap((p) => JSON.parse(p.items)) } })));
+        const parts = await timed(() => window.meno.catalogue.apply({ head, parts: all, hashes, reset: true }));
+        const changed = await timed(() => window.meno.catalogue.apply({ head, parts: [{ no: 0, hash: "new", items: one }], hashes: { ...hashes, 0: "new" }, reset: false }));
+        const loaded = await timed(() => window.meno.catalogue.load());
+        const linked = (await window.meno.device.publicKey(), await window.meno.device.set({ id, name: "Counter" }));
+        const bill = await timed(() => window.meno.offline.add({ key: id, payload: "{}" }));
+        return { whole, parts, changed, count: JSON.parse(loaded[0]).catalogue.items.length, first: JSON.parse(loaded[0]).catalogue.items[0].name, load: loaded[1], linked, bill, waiting: (await window.meno.offline.pending()).length };
+      },
+      [id, all, meds(0, "Changed medicine")],
+    );
+    assert.deepEqual([result.whole[0], result.parts[0], result.changed[0], result.linked, result.bill[0]], [true, true, true, true, true]);
+    assert.deepEqual([result.count, result.first, result.waiting], [10_000, "Changed medicine", 1]);
+    for (const f of readdirSync(join(data, "vault"))) assert.ok(!readFileSync(join(data, "vault", f)).includes("medicine"), `${f} is encrypted`);
+    console.log(`    20,000 batches: whole ${result.whole[1]} ms, one part ${result.changed[1]} ms, read ${result.load} ms; a bill ${result.bill[1]} ms`);
   });
   await step("alerts go on after the window closes, with its memory given back", async () => {
     const megabytes = () => app.evaluate(({ app }) => Math.round(app.getAppMetrics().reduce((n, m) => n + m.memory.workingSetSize, 0) / 1024));

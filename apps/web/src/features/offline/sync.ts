@@ -1,18 +1,20 @@
 /**
  * The desktop sync engine's one pass (DSK-02, POS-15): send waiting bills oldest first, then take a fresh copy of the
- * counter's branch. Safe to call at any time: passes don't overlap, sending is idempotent by the bill's key, and the
- * copy is replaced whole.
+ * counter's branch, of which only the parts that changed travel (ADR-0033). Safe to call at any time: passes don't
+ * overlap, sending is idempotent by the bill's key, and the copy changes whole or not at all.
  */
-import type { OfflineCatalogue } from "@marunthagam/api-client";
+import { isApiError, type OfflineCatalogue } from "@marunthagam/api-client";
 import { toast } from "sonner";
 import { sendWaitingBills } from "@/features/pos/offlineQueue";
 import { api } from "@/lib/api";
-import { deviceBridge } from "@/lib/desktopDevice";
+import { deviceBridge, type CopyChange } from "@/lib/desktopDevice";
 import { sessionStore } from "@/lib/session";
 import { isPractising } from "@/stores/practice";
+import { mergeCopy, readCopy, type HeldPart } from "./copy";
 import { offlineStore } from "./store";
 
-type Stored = { catalogue: OfflineCatalogue };
+/** The parts behind the copy in the store; empty: take it whole. */
+let held: HeldPart[] = [];
 
 /** Reads what the computer kept; a copy made for another person or business is thrown away. */
 export async function loadOffline(): Promise<void> {
@@ -20,13 +22,10 @@ export async function loadOffline(): Promise<void> {
   if (!bridge?.catalogue || !bridge.offline) return;
   const [raw, pending] = await Promise.all([bridge.catalogue.load(), bridge.offline.pending()]);
   const user = sessionStore.get()?.user;
-  let catalogue: OfflineCatalogue | null = null;
-  try {
-    catalogue = raw ? (JSON.parse(raw) as Stored).catalogue : null;
-  } catch {
-    catalogue = null;
-  }
+  const copy = readCopy(raw);
+  let catalogue = copy?.catalogue ?? null;
   if (catalogue && user && (catalogue.userId !== user.id || catalogue.tenantId !== user.tenantId)) catalogue = null;
+  held = catalogue ? copy!.parts : [];
   offlineStore.set({ catalogue, refreshedAt: catalogue?.generatedAt ?? null, waiting: pending.map((b) => b.payload), loaded: true });
 }
 
@@ -44,10 +43,40 @@ async function refreshCatalogue(): Promise<void> {
   const bridge = deviceBridge();
   const device = await bridge?.device.get();
   if (!bridge?.catalogue || !device) return;
+  const { apply } = bridge.catalogue;
+  if (apply && (await refreshParts(apply, device.id))) return;
+  // An older desktop app or an older server: the whole copy each time.
   const catalogue = await api.get("/api/v1/pos/offline-catalogue", { query: { deviceId: device.id } });
   // Kept only if the computer could store it encrypted: the status must never claim a copy that isn't there.
-  if (await bridge.catalogue.save(JSON.stringify({ catalogue }))) {
-    offlineStore.set({ catalogue, refreshedAt: catalogue.generatedAt ?? null });
+  if (await bridge.catalogue.save(JSON.stringify({ catalogue }))) show(catalogue, []);
+}
+
+function show(catalogue: OfflineCatalogue, parts: HeldPart[]): void {
+  held = parts;
+  offlineStore.set({ catalogue, refreshedAt: catalogue.generatedAt ?? null });
+}
+
+/** False when the server doesn't know this way yet. */
+async function refreshParts(apply: (change: CopyChange) => Promise<boolean>, deviceId: string): Promise<boolean> {
+  const user = sessionStore.get()?.user;
+  const last = offlineStore.get().catalogue;
+  let from = last && last.userId === user?.id && last.tenantId === user?.tenantId ? held : [];
+  for (;;) {
+    let changes;
+    try {
+      changes = await api.post("/api/v1/pos/offline-catalogue/changes", { body: { deviceId, parts: from.map(({ no, hash }) => ({ no, hash })) } });
+    } catch (e) {
+      if (isApiError(e) && (e.status === 404 || e.status === 405)) return false;
+      throw e;
+    }
+    const next = mergeCopy(from, changes);
+    if (await apply(next.change)) {
+      show(next.catalogue, next.parts);
+      return true;
+    }
+    // What is on the disk isn't what this window thought (another window refreshed it): once more, whole.
+    if (from.length === 0) return true;
+    from = [];
   }
 }
 

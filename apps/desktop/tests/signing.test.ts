@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { Outbox } from "../src/devices/outbox";
 import { billMessage, type SignedBill } from "../src/devices/signing";
+import { LocalDb } from "../src/offline/db/localDb";
 import { Vault, type Keystore } from "../src/devices/vault";
 
 const keystore: Keystore = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from(Buffer.from(s).toString("base64")), decryptString: (b) => Buffer.from(b.toString(), "base64").toString() };
@@ -21,7 +22,7 @@ describe("offline bill signature", () => {
   it("signs, keeps once, and removes; an unlinked computer saves nothing", () => {
     const root = mkdtempSync(join(tmpdir(), "meno-outbox-"));
     const vault = new Vault(join(root, "vault"), keystore);
-    const outbox = new Outbox(vault, () => new Date("2026-12-22T10:00:00.500Z"));
+    const outbox = new Outbox(vault, new LocalDb(join(root, "vault"), vault), () => new Date("2026-12-22T10:00:00.500Z"));
     const bill = { key: "0192f3a4-0000-7000-8000-000000000009", payload: '{"lines":[]}' };
     const publicKey = outbox.publicKey() as string;
     expect(outbox.add(bill)).toBe(false);

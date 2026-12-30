@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { goodPassphrase, openBackup, sealBackup } from "./backup";
 import { ServerClock } from "./clock";
 import { idleLockTracker } from "./idle";
+import { LocalDb } from "../offline/db/localDb";
 import { registerOfflineStore } from "./offlineStore";
 import { Outbox } from "./outbox";
 import { parseDeviceRecord, Vault } from "./vault";
@@ -14,7 +15,8 @@ const POLL_MS = 15_000;
 export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, idleLockMinutes: number, onIdle: () => void): { clock: ServerClock; id: () => string | null; forgetSession: () => void } {
   const vault = new Vault(join(app.getPath("userData"), "vault"), safeStorage);
   const clock = new ServerClock(vault);
-  const outbox = new Outbox(vault);
+  const db = new LocalDb(join(app.getPath("userData"), "vault"), vault);
+  const outbox = new Outbox(vault, db);
   ipcMain.handle("meno:device-get", () => vault.read());
   ipcMain.handle("meno:license-save", (_e, value: unknown) =>
     typeof value === "string" && value.length <= 8192 && /^[\w-]+\.[\w-]+\.[\w-]+$/.test(value) ? vault.writeSecret("license", value) : false,
@@ -22,10 +24,19 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   ipcMain.handle("meno:license-get", () => vault.readSecret("license"));
   ipcMain.handle("meno:device-public-key", () => outbox.publicKey());
   ipcMain.handle("meno:offline-add", (_e, value: unknown) => outbox.add(value));
-  ipcMain.handle("meno:offline-pending", () => outbox.pending());
+  ipcMain.handle("meno:offline-pending", () => {
+    const bills = outbox.pending();
+    if (db.setAside) {
+      const detail = `Bills that were waiting to be sent may be in this file. Keep it and ask for help before you sell offline again:\n${db.setAside}`;
+      db.setAside = null;
+      void dialog.showMessageBox({ type: "warning", message: "Some offline data on this computer couldn’t be read.", detail });
+    }
+    return bills;
+  });
   ipcMain.handle("meno:offline-remove", (_e, key: unknown) => outbox.remove(key));
   ipcMain.handle("meno:server-time", () => clock.read());
-  registerOfflineStore(ipcMain, vault);
+  registerOfflineStore(ipcMain, vault, db);
+  app.on("will-quit", () => db.close());
   // DSK-06: the waiting bills to a passphrase-protected file, and back into the queue.
   ipcMain.handle("meno:backup-export", async (_e, passphrase: unknown) => {
     const bills = outbox.pending();
@@ -49,6 +60,7 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   });
   // Remote wipe (the server says this computer is retired): local data, caches and the sign-in cookie go.
   ipcMain.handle("meno:device-wipe", async () => {
+    db.close();
     vault.wipe();
     await session.defaultSession.clearStorageData();
     await session.defaultSession.clearCache();

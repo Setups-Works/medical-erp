@@ -33012,6 +33012,34 @@ paths:
       summary: "The counter's read-only copy of a branch, for billing offline"
       tags:
       - Offline bills
+  /api/v1/pos/offline-catalogue/changes:
+    post:
+      description: The computer sends the hash of each part it holds and gets the
+        copy's settings and only the parts that differ; a part with no medicines is
+        to be removed. It changes nothing.
+      operationId: offlineCatalogueChanges
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OfflineCatalogueChangesRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineCatalogueChanges"
+          description: The settings and the changed parts
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OfflineCatalogueChanges"
+          description: SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND
+      summary: What changed in the counter's offline copy
+      tags:
+      - Offline bills
   /api/v1/pos/options:
     get:
       operationId: posOptions
@@ -79505,6 +79533,45 @@ components:
         userId:
           type: string
           format: uuid
+    OfflineCatalogueChanges:
+      type: object
+      properties:
+        catalogue:
+          $ref: "#/components/schemas/OfflineCatalogue"
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflinePart"
+    OfflineCatalogueChangesRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        deviceId:
+          type: string
+          format: uuid
+        parts:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineHeldPart"
+          maxItems: 4096
+          minItems: 0
+      required:
+      - parts
+    OfflineHeldPart:
+      type: object
+      properties:
+        hash:
+          type: string
+          pattern: "[A-Za-z0-9_-]{0,64}"
+        "no":
+          type: integer
+          format: int32
+          maximum: 4095
+          minimum: 0
+      required:
+      - hash
     OfflineItem:
       type: object
       properties:
@@ -79563,6 +79630,18 @@ components:
           type: string
         label:
           type: string
+    OfflinePart:
+      type: object
+      properties:
+        hash:
+          type: string
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineItem"
+        "no":
+          type: integer
+          format: int32
     OfflineSaltPair:
       type: object
       properties:

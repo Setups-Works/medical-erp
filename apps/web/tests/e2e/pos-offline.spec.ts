@@ -20,7 +20,19 @@ async function desktopShell(page: Page) {
           pending: async () => read<Bill[]>("bills", []).map((b) => ({ ...b, deviceId: "0192f3a4-0000-7000-8000-000000000001", issuedAt: new Date().toISOString(), signature: "c3ludGhldGlj" })),
           remove: async (key: string) => (write("bills", read<Bill[]>("bills", []).filter((b) => b.key !== key)), true),
         },
-        catalogue: slot("catalogue"),
+        // One part, as the mock server sends it: a refresh brings it only when it changed.
+        catalogue: {
+          ...slot("catalogue"),
+          apply: async (c: { head: string; parts: { no: number; hash: string; items: string }[]; hashes: Record<string, string> }) => {
+            const old = JSON.parse(read<string | null>("catalogue", null) ?? "null") as { parts: { no: number; hash: string; count: number }[]; catalogue: { items: unknown[] } } | null;
+            const sent = c.parts[0];
+            const items = sent ? (JSON.parse(sent.items) as unknown[]) : (old?.catalogue.items ?? []);
+            const parts = sent ? [{ no: sent.no, hash: sent.hash, count: items.length }] : (old?.parts ?? []);
+            if (parts[0]?.hash !== c.hashes[0]) return false;
+            write("catalogue", JSON.stringify({ parts, catalogue: { ...JSON.parse(c.head), items } }));
+            return true;
+          },
+        },
         session: slot("session"),
         onIdleLock: () => () => {},
       },

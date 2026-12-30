@@ -168,6 +168,27 @@ class OfflineBillIntegrationTest {
         get(other.bearer(), CATALOGUE + "?deviceId=" + device).andExpect(status().isNotFound());
         get(staff(owner, "ACCOUNTANT"), CATALOGUE + "?branchId=" + shop.branch()).andExpect(status().isForbidden());
 
+        // The same copy in parts: whole the first time, nothing when the computer has it all, and only what changed after.
+        String none = "{\"deviceId\":\"" + device + "\",\"parts\":[]}";
+        String first = send(owner.bearer(), CATALOGUE + "/changes", none, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.catalogue.branchId").value(shop.branch().toString()))
+                .andExpect(jsonPath("$.catalogue.items.length()").value(0))
+                .andExpect(jsonPath("$.parts.length()").value(1))
+                .andExpect(jsonPath("$.parts[0].items[0].name").value("Feverfix 500"))
+                .andReturn().getResponse().getContentAsString();
+        int no = com.jayway.jsonpath.JsonPath.read(first, "$.parts[0].no");
+        String hash = com.jayway.jsonpath.JsonPath.read(first, "$.parts[0].hash");
+        String held = "{\"deviceId\":\"" + device + "\",\"parts\":[{\"no\":" + no + ",\"hash\":\"" + hash + "\"},{\"no\":" + ((no + 1) % 256) + ",\"hash\":\"old\"}]}";
+        send(owner.bearer(), CATALOGUE + "/changes", held, null).andExpect(jsonPath("$.parts.length()").value(1))
+                .andExpect(jsonPath("$.parts[0].no").value((no + 1) % 256)).andExpect(jsonPath("$.parts[0].items.length()").value(0));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update item set rx_required = true where id = ?", shop.item()));
+        send(owner.bearer(), CATALOGUE + "/changes", held, null).andExpect(jsonPath("$.parts[0].no").value(no))
+                .andExpect(jsonPath("$.parts[0].items[0].blockReason").value("PRESCRIPTION"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update item set rx_required = false where id = ?", shop.item()));
+        send(other.bearer(), CATALOGUE + "/changes", none, null).andExpect(status().isNotFound());
+        send(staff(owner, "ACCOUNTANT"), CATALOGUE + "/changes", "{\"branchId\":\"" + shop.branch() + "\",\"parts\":[]}", null).andExpect(status().isForbidden());
+        send(owner.bearer(), CATALOGUE + "/changes", "{\"parts\":[{\"no\":9999,\"hash\":\"x\"}]}", null).andExpect(status().isBadRequest());
+
         // A medicine that needs a prescription is named, so the counter refuses it offline.
         TenantContext.callAs(owner.tenantId(), owner.userId(),
                 () -> jdbc.update("update item set rx_required = true where id = ?", shop.item()));
@@ -184,12 +205,12 @@ class OfflineBillIntegrationTest {
 
         // The counter took less than the server now comes to (a price or rate changed): kept, nothing moves.
         String stale = "{" + lines + ",\"offline\":{\"priced\":true,\"total\":\"100.00\"}}";
-        UUID held = UUID.randomUUID();
-        send(owner.bearer(), OFFLINE, envelope(keys, device, held, stale, stale), null)
+        UUID heldBill = UUID.randomUUID();
+        send(owner.bearer(), OFFLINE, envelope(keys, device, heldBill, stale, stale), null)
                 .andExpect(jsonPath("$.status").value("QUARANTINED"))
                 .andExpect(jsonPath("$.reasonCode").value("SALES_POS_OFFLINE_TOTAL_MISMATCH"));
         assertThat(onHand(owner, shop.early())).isEqualByComparingTo("9");
-        send(owner.bearer(), OFFLINE + "/" + held + "/retry", "{}", null).andExpect(jsonPath("$.status").value("POSTED"));
+        send(owner.bearer(), OFFLINE + "/" + heldBill + "/retry", "{}", null).andExpect(jsonPath("$.status").value("POSTED"));
         assertThat(onHand(owner, shop.early())).isEqualByComparingTo("8");
     }
 

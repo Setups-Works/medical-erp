@@ -60,6 +60,8 @@ contextBridge.exposeInMainWorld("meno", {
   /** The read-only copy of the counter's branch for billing offline (DSK-02), kept encrypted on this computer. */
   catalogue: {
     save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-save", json),
+    /** Only the parts that changed. False when they don't fit what is kept: take the whole copy again. */
+    apply: (change: { head: string; parts: { no: number; hash: string; items: string }[]; hashes: Record<string, string>; reset: boolean }): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-apply", change),
     load: (): Promise<string | null> => ipcRenderer.invoke("meno:catalogue-load"),
     clear: (): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-clear"),
   },

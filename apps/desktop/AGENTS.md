@@ -11,7 +11,7 @@ src/
   main/            App lifecycle, windows, menus, deep links, single-instance lock, IPC handlers registration
   preload/         contextBridge exposing a NARROW typed API as window.meno (no Node in renderer)
   offline/
-    db/            better-sqlite3 + SQLCipher connection, schema, migrations/ (numbered SQL)
+    db/            localDb.ts: the encrypted SQLite store (node:sqlite, ADR-0033)
     repositories/  Local reads/writes (items, batches, customers, outbox docs)
     sync/          Push/pull engine, backoff, cursors, conflict intake, status events
   devices/
@@ -32,7 +32,7 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 - Icon: `resources/icons/icon.svg` → `pnpm --filter desktop icons` regenerates `icon.png` / `icon.icns`.
 - Installers: `pnpm --filter desktop dist` (after `pnpm --filter web build`) → `apps/desktop/release/` (.dmg/.zip, Windows .exe). CI: `.github/workflows/desktop-release.yml`; release = `git tag desktop-vX.Y.Z && git push origin desktop-vX.Y.Z` or `gh workflow run "Desktop release" -f version=X.Y.Z`; add `-f publish=false` for a test build.
 - Auth pages (`AuthShell`) show a brand panel + vertically centred form from 1024 px up, one column below.
-- Not yet: SQLite + sync, code signing / notarisation (certificates are outside the repo), `packages/types/src/desktop.ts`.
+- Not yet: code signing / notarisation (certificates are outside the repo), `packages/types/src/desktop.ts`.
 
 Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
 
@@ -76,8 +76,8 @@ The web pages arrive with the static build, so a new page needs nothing here. Th
 - Idle lock: `config.json` `idleLockMinutes` (default 15, 0 = off) or a locked screen sends `meno:idle-lock`; the web app signs out.
 - Packaging fuses: asar only, asar integrity validation, no `runAsNode` / inspect arguments. Code signing needs the certificate secrets (outside the repo).
 - SEC-02: `signing.ts` (Ed25519, key kept through the vault) and `outbox.ts` (signed bills, encrypted, removed only when the server answers): `window.meno.offline.{add,pending,remove}`.
-- DSK-02 (ADR-0029): `offlineStore.ts` keeps the branch copy and who is signed in, encrypted by the vault: `window.meno.catalogue.{save,load,clear}` and `window.meno.session.{save,load,clear}`. Input is size- and shape-checked. Search, pricing and the sync loop live in `apps/web` (`features/pos/offline`, `features/offline`).
-- No SQLite or SQLCipher: local files are encrypted with the OS keystore.
+- DSK-02 (ADR-0033): `offlineStore.ts` keeps the branch copy (SQLite) and who is signed in (vault): `window.meno.catalogue.{save,apply,load,clear}` and `window.meno.session.{save,load,clear}`. Input is size- and shape-checked. Search, pricing and the sync loop live in `apps/web` (`features/pos/offline`, `features/offline`).
+- `src/offline/db/localDb.ts`: `offline.db` holds the copy in parts and one row per waiting bill. Values are AES-256-GCM encrypted with a key the vault keeps. Each change is one transaction. A damaged file is put aside, never deleted; a busy one is left alone. `node:sqlite` is experimental: run its tests and `smoke` at each Electron upgrade.
 
 ## Rules
 
