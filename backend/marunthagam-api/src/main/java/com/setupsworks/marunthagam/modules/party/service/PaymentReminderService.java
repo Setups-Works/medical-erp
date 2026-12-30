@@ -14,6 +14,7 @@ import com.setupsworks.marunthagam.modules.identity.api.PermissionHolders;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier;
 import com.setupsworks.marunthagam.modules.notification.api.SmsSender;
+import com.setupsworks.marunthagam.modules.notification.api.TenantSms;
 import com.setupsworks.marunthagam.modules.notification.api.BillDocuments;
 import com.setupsworks.marunthagam.modules.notification.api.WhatsAppSender;
 import com.setupsworks.marunthagam.modules.party.api.PaymentReminders;
@@ -58,6 +59,7 @@ public class PaymentReminderService implements PaymentReminders {
     private final PermissionHolders holders;
     private final InAppNotifier notifier;
     private final SmsSender sms;
+    private final TenantSms tenantSms;
     private final EmailSender email;
     private final WhatsAppSender whatsapp;
     private BillDocuments billDocuments;
@@ -66,7 +68,7 @@ public class PaymentReminderService implements PaymentReminders {
     private final Clock clock;
 
     PaymentReminderService(PartyReminderStore store, SettingsFacade settings, PermissionChecker permissions,
-            PermissionHolders holders, InAppNotifier notifier, SmsSender sms, EmailSender email, WhatsAppSender whatsapp,
+            PermissionHolders holders, InAppNotifier notifier, SmsSender sms, TenantSms tenantSms, EmailSender email, WhatsAppSender whatsapp,
             PaymentReminderProperties properties, AuditRecorder audit, Clock clock) {
         this.store = store;
         this.settings = settings;
@@ -74,6 +76,7 @@ public class PaymentReminderService implements PaymentReminders {
         this.holders = holders;
         this.notifier = notifier;
         this.sms = sms;
+        this.tenantSms = tenantSms;
         this.email = email;
         this.whatsapp = whatsapp;
         this.properties = properties;
@@ -278,8 +281,14 @@ public class PaymentReminderService implements PaymentReminders {
             if (!supplier) {
                 String text = "Reminder: bill " + b.docNo() + " of Rs " + b.openAmount() + " is due " + when
                         + (late ? ". Please pay now." : ". Please pay on time.");
-                if (rule.viaSms() && party.phone() != null && sms.enabled()) {
-                    afterCommit(() -> sms.send(new SmsSender.OutgoingSms("+91" + party.phone(), cut(text, 300))));
+                if (rule.viaSms() && party.phone() != null) {
+                    // The pharmacy's own registered template first: bill number, amount and due date, in that order.
+                    if (tenantSms.ready(SmsSender.PAYMENT_REMINDER)) {
+                        List<String> values = List.of(b.docNo(), String.valueOf(b.openAmount()), DATE.format(b.dueDate()));
+                        afterCommit(() -> tenantSms.send(SmsSender.PAYMENT_REMINDER, "+91" + party.phone(), values));
+                    } else if (sms.ready(SmsSender.PAYMENT_REMINDER)) {
+                        afterCommit(() -> sms.send(SmsSender.OutgoingSms.platform(SmsSender.PAYMENT_REMINDER, "+91" + party.phone(), cut(text, 300), cut(text, 300))));
+                    }
                 }
                 if (rule.viaEmail() && party.email() != null && email.enabled()) {
                     afterCommit(() -> email.send(new EmailSender.OutgoingEmail(party.email(), "Payment reminder: bill " + b.docNo(), text)));
@@ -330,7 +339,7 @@ public class PaymentReminderService implements PaymentReminders {
         return new ReminderView(partyId, party.type(), settings.flag(SETTING), configured,
                 rule == null ? List.of() : rule.daysBefore(), !configured || rule.viaInApp(), rule != null && rule.viaSms(),
                 rule != null && rule.viaEmail(), rule != null && rule.viaWhatsapp(), rule != null && rule.whatsappOptIn(),
-                rule == null ? null : rule.overdueEveryDays(), settings.number(MAX_SENDS), customer && sms.enabled(),
+                rule == null ? null : rule.overdueEveryDays(), settings.number(MAX_SENDS), customer && (sms.ready(SmsSender.PAYMENT_REMINDER) || tenantSms.ready(SmsSender.PAYMENT_REMINDER)),
                 customer && email.enabled(), customer && whatsapp.enabled(), party.email() != null, party.phone() != null,
                 rule == null ? 0 : rule.version());
     }

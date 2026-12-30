@@ -6170,7 +6170,7 @@ const stockRequestHandlers = [
 // ---- SMS integration (NTF-04): settings, templates and a log in memory; no provider is connected, so a test says so until a template is live and the "transport" flag is on.
 type MockSmsTemplate = { id: string; purpose: string; purposeLabel: string; name: string; dltTemplateId: string; category: string; categoryLabel: string; body: string; variables: number; active: boolean; version: number };
 const smsState = { setting: { enabled: false, senderId: undefined as string | undefined, entityId: undefined as string | undefined, version: 0, lastStatus: undefined as string | undefined, lastError: undefined as string | undefined, lastSentAt: undefined as string | undefined }, templates: [] as MockSmsTemplate[], recent: [] as { id: string; purpose: string; sentTo: string; status: string; error?: string; createdAt: string }[] };
-const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder" }, { code: "TEST", label: "Test message" }, { code: "INVOICE", label: "Bill sent to a customer (name, bill number, total)" }];
+const SMS_PURPOSES = [{ code: "STOCK_AVAILABLE", label: "A medicine a customer asked for is in stock" }, { code: "PAYMENT_REMINDER", label: "Payment reminder (bill number, amount, due date)" }, { code: "TEST", label: "Test message" }, { code: "INVOICE", label: "Bill sent to a customer (name, bill number, total)" }];
 const SMS_CATEGORIES = [{ code: "TRANSACTIONAL", label: "Transactional" }, { code: "SERVICE_IMPLICIT", label: "Service (implicit consent)" }, { code: "SERVICE_EXPLICIT", label: "Service (explicit consent)" }, { code: "PROMOTIONAL", label: "Promotional" }];
 const smsView = () => ({ transportAvailable: true, setting: smsState.setting, templates: smsState.templates, recent: smsState.recent, purposes: SMS_PURPOSES, categories: SMS_CATEGORIES, variableMax: 30, bodyMax: 600 });
 const smsTemplateFrom = (b: { purpose: string; name: string; dltTemplateId: string; category: string; body: string; active?: boolean }, id: string, version: number): MockSmsTemplate => ({ id, purpose: b.purpose, purposeLabel: SMS_PURPOSES.find((p) => p.code === b.purpose)?.label ?? b.purpose, name: b.name, dltTemplateId: b.dltTemplateId, category: b.category, categoryLabel: SMS_CATEGORIES.find((c) => c.code === b.category)?.label ?? b.category, body: b.body, variables: b.body.split("{#var#}").length - 1, active: b.active !== false, version });
@@ -16959,7 +16959,7 @@ const officialMatches = (user: { tenantId: string }) => {
   const noticeId = "0192f3a4-3000-7000-8000-000000000001";
   return mockItems()
     .filter((i) => i.composition?.startsWith("Dextromethorphan") && !bannedDismissed.has(`${user.tenantId}|${i.id}`) && !mockBanned.some((e) => e.tenantId === user.tenantId && e.itemId === i.id))
-    .map((i) => ({ noticeId, title: "Test notice", noticeComposition: "Dextromethorphan", referenceNo: "TEST S.O. 1(E)", notifiedOn: "2024-08-02", itemId: i.id, itemName: i.name, itemComposition: i.composition }));
+    .map((i) => ({ noticeId, title: "Dextromethorphan syrup", noticeComposition: "Dextromethorphan", referenceNo: "TEST S.O. 1(E)", notifiedOn: "2024-08-02", itemId: i.id, itemName: i.name, itemComposition: i.composition }));
 };
 const bannedHandlers = [
   http.get(`${API}/compliance/banned-drugs/matches`, withAuth(({ user }) => {
