@@ -120,7 +120,7 @@ public enum AuditEntity {
     GRN_CHECK("GRN check-in"),
     BANK_ACCOUNT("Bank account"),
     CHEQUE("Cheque"),
-    RATE_NOTE("Rate-difference note"),
+    RATE_NOTE("Rate-difference note"), SALES_CREDIT_NOTE("Sales credit note"),
     PERIOD_LOCK("Period lock"),
     JOURNAL("Journal voucher"),
     COMMISSION_VOUCHER("Commission voucher"),

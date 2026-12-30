@@ -24,9 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Credit notes given to customers (RET-02, /sales/credit-notes "Customer adjustments"): the list and one note, read
- * side only. Raising a note (needs a posted sales return, the R-08 GST sign-off and the customer ledger), settling it
- * (refund, adjust against outstanding, carry forward), printing and GST are not built; in practice the list is empty
- * outside tests. Reading needs {@code returns.creditnote.view}. Tenant from the token only.
+ * side only. A note is raised and settled by posting a sales return ({@link ReturnPostingService}) or as a
+ * rate-difference note; {@link CreditNotePrintService} prints it. Reading needs {@code returns.creditnote.view}. Tenant from the token only.
  *
  * <p>Rules this task set itself (Prakalya to confirm; also in the module AGENTS.md):
  * <ul>
@@ -46,13 +45,13 @@ public class SalesCreditNoteService {
     /** Money is shown at the stored scale: numeric(18,4). */
     static final int MONEY_SCALE = 4;
 
-    /** The things a person will be able to do on this page. None is built yet, and the API says so. */
+    /** What a person may look for on this page. Raising and settling are done on the sales return; printing is done here. */
     public enum ActionKey {
         NEW_CREDIT_NOTE("A credit note is raised by posting a sales return."),
         REFUND("The settlement is chosen when the sales return is posted."),
         ADJUST_OUTSTANDING("The settlement is chosen when the sales return is posted."),
         CARRY_FORWARD("The settlement is chosen when the sales return is posted."),
-        PRINT("Printing needs posted credit notes and the print templates, which are not built yet.");
+        PRINT("Open a posted credit note and choose Print.");
 
         private final String reason;
 
@@ -86,7 +85,7 @@ public class SalesCreditNoteService {
     public record Action(ActionKey key, boolean available, String reason) {
     }
 
-    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and the (not built) actions. */
+    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and what can be done where. */
     @Schema(name = "SalesCreditNotePage")
     public record NotePage(List<NoteSummary> items, int page, int size, long totalItems, int totalPages,
             Totals summary, List<Action> actions) {
@@ -177,9 +176,17 @@ public class SalesCreditNoteService {
     @Transactional(readOnly = true)
     public NoteDetail get(UUID id) {
         permissions.require(VIEW);
-        Header h = store.find(TenantContext.requireTenantId(), id).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "RETURNS_CREDIT_NOTE_NOT_FOUND", "This credit note isn't there."));
-        return detail(h);
+        return load(id);
+    }
+
+    /** One note of the caller's tenant; the caller checks its own permission. */
+    NoteDetail load(UUID id) {
+        return detail(store.find(TenantContext.requireTenantId(), id).orElseThrow(SalesCreditNoteService::notFound));
+    }
+
+    static MarunthagamException notFound() {
+        return new MarunthagamException(HttpStatus.NOT_FOUND, "RETURNS_CREDIT_NOTE_NOT_FOUND",
+                "This credit note isn't there.");
     }
 
     @Transactional(readOnly = true)
@@ -191,8 +198,10 @@ public class SalesCreditNoteService {
 
     // ------------------------------------------------------------------ mapping
 
-    private static List<Action> actions() {
-        return Arrays.stream(ActionKey.values()).map(k -> new Action(k, false, k.reason)).toList();
+    private List<Action> actions() {
+        boolean canPrint = permissions.has(CreditNotePrintService.PRINT);
+        return Arrays.stream(ActionKey.values())
+                .map(k -> new Action(k, k == ActionKey.PRINT && canPrint, k.reason)).toList();
     }
 
     private static NoteSummary summary(Header h) {

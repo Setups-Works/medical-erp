@@ -4,6 +4,7 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.returns.service.CreditNotePrintService;
 import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService;
 import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.Filters;
 import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.NoteDetail;
@@ -24,12 +25,14 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Credit notes given to customers (RET-02, /sales/credit-notes), read only. Thin: validates the request, calls the
+ * Credit notes given to customers (RET-02, /sales/credit-notes): read and print. Thin: validates the request, calls the
  * service. The permission is checked in the service; the tenant comes from the token only.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
@@ -37,13 +40,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(path = "/api/v1/sales-credit-notes", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Sales credit notes", description = "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED. "
         + "Settlement: refund, adjust against outstanding or use on future bills. Money is decimal text with 4 "
-        + "decimals. Reading only: raising, settling and printing a credit note are not built yet.")
+        + "decimals. A note is raised and settled by posting a sales return.")
 class SalesCreditNoteController {
 
     private final SalesCreditNoteService service;
+    private final CreditNotePrintService prints;
 
-    SalesCreditNoteController(SalesCreditNoteService service) {
+    SalesCreditNoteController(SalesCreditNoteService service, CreditNotePrintService prints) {
         this.service = service;
+        this.prints = prints;
     }
 
     @Operation(summary = "Sales credit notes (page envelope)",
@@ -52,8 +57,8 @@ class SalesCreditNoteController {
                     + "(DRAFT, POSTED, CANCELLED, any case), partyId (a customer), branchId, settleMode (a code from "
                     + "/options), from / to (note date, yyyy-MM-dd, inclusive; from not after to). net is the note "
                     + "total after round-off. summary covers the whole filtered set: noteCount, netTotal (POSTED "
-                    + "notes only) and draftCount. actions lists what can be done on the page; none is built yet so "
-                    + "each says available false with a reason. Needs returns.creditnote.view.")
+                    + "notes only) and draftCount. actions says where each thing is done; PRINT is "
+                    + "available when the caller may print. Needs returns.creditnote.view.")
     @ApiResponse(responseCode = "200", description = "One page of credit notes")
     @ApiResponse(responseCode = "400", description = "RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT, "
             + "RETURNS_CREDIT_NOTE_STATUS_INVALID, RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID, "
@@ -92,5 +97,34 @@ class SalesCreditNoteController {
     ResponseEntity<NoteDetail> get(@PathVariable UUID id) {
         NoteDetail n = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(n.version())).body(n);
+    }
+
+    @Operation(summary = "Everything the credit note paper shows",
+            description = "The posted note, supplier, recipient's address, lines (one per GST rate on a rate-difference "
+                    + "note), how many copies were printed and the history (newest first, 20). Needs "
+                    + "returns.creditnote.print.")
+    @ApiResponse(responseCode = "200", description = "The print view")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note)")
+    @ApiResponse(responseCode = "422", description = "RETURNS_CREDIT_NOTE_NOT_POSTED")
+    @GetMapping("/{id}/print")
+    CreditNotePrintService.View printView(@PathVariable UUID id) {
+        return prints.view(id);
+    }
+
+    @Operation(summary = "Record a print of a credit note and get its copy number",
+            description = "Copy 1 is the original, copy 2 onwards is a duplicate copy. Idempotency-Key makes a retry "
+                    + "return the same copy (200, replayed true). 201 on a new print. Needs returns.creditnote.print.")
+    @ApiResponse(responseCode = "201", description = "A new copy")
+    @ApiResponse(responseCode = "200", description = "The copy this request already made")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_CREDIT_NOTE_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMMON_IDEMPOTENCY_KEY_REUSED")
+    @ApiResponse(responseCode = "422", description = "RETURNS_CREDIT_NOTE_NOT_POSTED")
+    @PostMapping("/{id}/prints")
+    ResponseEntity<CreditNotePrintService.Result> print(@PathVariable UUID id,
+            @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
+        CreditNotePrintService.Result r = prints.print(id, idempotencyKey);
+        return ResponseEntity.status(r.replayed() ? 200 : 201).body(r);
     }
 }
