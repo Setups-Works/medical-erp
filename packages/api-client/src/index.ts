@@ -836,6 +836,8 @@ export type BannedDrugPage = S["BannedDrugPage"];
 export type BannedDrugOptions = S["BannedDrugOptions"];
 export type BannedDrugCheck = S["BannedDrugCheck"];
 export type BannedDrugRequest = S["BannedDrugRequest"];
+export type BannedDrugMatch = S["BannedDrugMatch"];
+export type BannedDrugMatches = S["BannedDrugMatches"];
 export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
 // restricted medicine alerts (CMP-09)
 export type RestrictedAlertRow = S["RestrictedAlertRow"];

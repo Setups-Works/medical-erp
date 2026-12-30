@@ -219,6 +219,7 @@ export const keys = {
     registerEntries: (filter: Record<string, string | undefined>, page: number, size: number) => ["compliance", "register", "entries", filter, page, size] as const,
     // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
     bannedOptions: ["compliance", "banned-drugs", "options"] as const,
+    bannedMatches: ["compliance", "banned-drugs", "matches"] as const,
     banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
     // restricted medicine alerts (/api/v1/compliance/restricted-alerts, CMP-09)
     alertOptions: ["compliance", "restricted-alerts", "options"] as const,

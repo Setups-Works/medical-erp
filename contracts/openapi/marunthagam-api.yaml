@@ -8977,6 +8977,54 @@ paths:
       summary: Is this medicine (and batch) on the list?
       tags:
       - Banned drugs
+  /api/v1/compliance/banned-drugs/matches:
+    get:
+      description: "The business's medicines whose composition has the same salts\
+        \ as a notice staff loaded (strengths, brackets and order ignored). A match\
+        \ blocks nothing: record an entry for the medicine or dismiss it. total counts\
+        \ every open match, items holds the first ones, newest notice first. listLoaded\
+        \ false: staff have not loaded the list. Needs compliance.banned.view."
+      operationId: listOfficialMatches
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugMatches"
+          description: The state of the list and the open matches
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugMatches"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines that match the official banned list
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/matches/dismiss:
+    post:
+      description: "The pair is not shown again, also after the list is reloaded.\
+        \ Needs compliance.banned.manage."
+      operationId: dismissOfficialMatch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BannedDrugMatchDismissRequest"
+        required: true
+      responses:
+        "204":
+          description: Dismissed
+        "400":
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: COMPLIANCE_BANNED_MATCH_NOT_FOUND (also another business's
+            medicine)
+      summary: "Dismiss a match: not the same medicine"
+      tags:
+      - Banned drugs
   /api/v1/compliance/banned-drugs/options:
     get:
       description: "The kinds and statuses, the text limits, and mode: ENFORCED, sales\
@@ -56937,6 +56985,64 @@ components:
         titleMax:
           type: integer
           format: int32
+    BannedDrugMatch:
+      type: object
+      properties:
+        itemComposition:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        noticeComposition:
+          type: string
+        noticeId:
+          type: string
+          format: uuid
+        notifiedOn:
+          type: string
+          format: date
+        referenceNo:
+          type: string
+        title:
+          type: string
+    BannedDrugMatchDismissRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+        noticeId:
+          type: string
+          format: uuid
+      required:
+      - itemId
+      - note
+      - noticeId
+    BannedDrugMatches:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrugMatch"
+        listDate:
+          type: string
+          format: date
+        listLoaded:
+          type: boolean
+        notices:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
     BannedDrugOptions:
       type: object
       properties:

@@ -13,6 +13,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.platform.api.ReferenceLookup;
+import com.setupsworks.marunthagam.modules.platform.domain.BannedDrugFile;
 import com.setupsworks.marunthagam.modules.platform.domain.IfscFile;
 import com.setupsworks.marunthagam.modules.platform.domain.PincodeFile;
 
@@ -50,6 +51,25 @@ public class ReferenceRows {
 
     public int countIfsc() {
         return jdbc.queryForObject("select count(*) from ref_ifsc", Integer.class);
+    }
+
+    public int countBannedDrugs() {
+        return jdbc.queryForObject("select count(*) from ref_banned_drug", Integer.class);
+    }
+
+    /** A row whose composition names no salt was already skipped by the file reader. */
+    public void replaceBannedDrugs(List<BannedDrugFile.Row> rows) {
+        jdbc.update("delete from ref_banned_drug");
+        jdbc.batchUpdate("""
+                insert into ref_banned_drug (id, title, composition, salt_key, reference_no, notified_on)
+                values (?, ?, ?, drug_salt_key(?), ?, ?)""", rows, BATCH, (PreparedStatement ps, BannedDrugFile.Row r) -> {
+            ps.setObject(1, r.id());
+            ps.setString(2, r.title());
+            ps.setString(3, r.composition());
+            ps.setString(4, r.composition());
+            ps.setString(5, r.referenceNo());
+            ps.setObject(6, r.notifiedOn());
+        });
     }
 
     public void replacePincodes(List<PincodeFile.Row> rows) {

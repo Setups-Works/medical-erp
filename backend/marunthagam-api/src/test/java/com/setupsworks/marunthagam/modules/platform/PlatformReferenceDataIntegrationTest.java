@@ -121,6 +121,16 @@ class PlatformReferenceDataIntegrationTest {
                 .andExpect(jsonPath("$.items[?(@.code == 'HSN')].status").value("LATER"))
                 .andExpect(jsonPath("$.items[?(@.code == 'CEILING_PRICE')].loadable").value(false));
 
+        // The banned list: a bad date and a row with no salt are skipped, the salts are compared without strengths.
+        upload(staff, "BANNED_DRUG", """
+                Composition,Notification No,Notification Date
+                Examplol 500 mg + Testsalt 30mg,TEST S.O. 1(E),02-08-2024
+                Examplol,TEST S.O. 2(E),31-02-2024
+                +,TEST S.O. 3(E),2024-08-02
+                """, "2026-11-01", false)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.rowsLoaded").value(1))
+                .andExpect(jsonPath("$.rowsSkipped").value(2));
+
         // Missing columns: refused, recorded, nothing changes.
         upload(staff, "PINCODE", "OfficeName,Pincode\nA,600001\n", "2026-11-01", false)
                 .andExpect(status().isBadRequest())

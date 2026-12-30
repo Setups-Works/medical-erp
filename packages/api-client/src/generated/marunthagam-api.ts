@@ -3939,6 +3939,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/compliance/banned-drugs/matches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines that match the official banned list
+         * @description The business's medicines whose composition has the same salts as a notice staff loaded (strengths, brackets and order ignored). A match blocks nothing: record an entry for the medicine or dismiss it. total counts every open match, items holds the first ones, newest notice first. listLoaded false: staff have not loaded the list. Needs compliance.banned.view.
+         */
+        get: operations["listOfficialMatches"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/compliance/banned-drugs/matches/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss a match: not the same medicine
+         * @description The pair is not shown again, also after the list is reloaded. Needs compliance.banned.manage.
+         */
+        post: operations["dismissOfficialMatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/compliance/banned-drugs/options": {
         parameters: {
             query?: never;
@@ -25285,6 +25325,36 @@ export interface components {
             sourceNoteMax?: number;
             /** Format: int32 */
             titleMax?: number;
+        };
+        BannedDrugMatch: {
+            itemComposition?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            noticeComposition?: string;
+            /** Format: uuid */
+            noticeId?: string;
+            /** Format: date */
+            notifiedOn?: string;
+            referenceNo?: string;
+            title?: string;
+        };
+        BannedDrugMatchDismissRequest: {
+            /** Format: uuid */
+            itemId: string;
+            note: string;
+            /** Format: uuid */
+            noticeId: string;
+        };
+        BannedDrugMatches: {
+            items?: components["schemas"]["BannedDrugMatch"][];
+            /** Format: date */
+            listDate?: string;
+            listLoaded?: boolean;
+            /** Format: int32 */
+            notices?: number;
+            /** Format: int64 */
+            total?: number;
         };
         BannedDrugOptions: {
             kinds?: components["schemas"]["BannedDrugChoice"][];
@@ -55600,6 +55670,78 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["BannedDrugCheck"];
                 };
+            };
+        };
+    };
+    listOfficialMatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state of the list and the open matches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugMatches"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BannedDrugMatches"];
+                };
+            };
+        };
+    };
+    dismissOfficialMatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BannedDrugMatchDismissRequest"];
+            };
+        };
+        responses: {
+            /** @description Dismissed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Field errors (COMMON_VALIDATION_FAILED) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMPLIANCE_BANNED_MATCH_NOT_FOUND (also another business's medicine) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
