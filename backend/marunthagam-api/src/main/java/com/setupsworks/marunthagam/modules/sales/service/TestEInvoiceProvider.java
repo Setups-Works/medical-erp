@@ -36,6 +36,11 @@ class TestEInvoiceProvider implements EInvoiceProvider {
         return new Receipt(irn, ack, clock.instant(), qr);
     }
 
+    @Override
+    public java.time.Instant cancel(String irn, String reasonCode, String remark) {
+        return clock.instant();
+    }
+
     private static String sha256(String text) {
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));

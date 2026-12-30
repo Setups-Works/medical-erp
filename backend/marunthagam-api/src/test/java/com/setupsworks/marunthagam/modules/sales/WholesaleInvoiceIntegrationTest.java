@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.jayway.jsonpath.JsonPath;
@@ -182,6 +183,42 @@ class WholesaleInvoiceIntegrationTest {
             assertThat(gsp.keys).containsOnly("test-gsp-key");
             assertThat(gsp.bodies.getLast()).contains("33ABCDE1234F1Z7");
             get(o.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.lastError").doesNotExist()).andExpect(jsonPath("$.lastOkAt").isNotEmpty());
+
+            // More headers: sealed, never shown, kept when their value is left out, and sent on every call.
+            String more = "{\"einvoiceUrl\":\"%s\",\"cancelUrl\":\"%s\",\"authHeader\":\"X-Api-Key\",\"key\":\"test-gsp-key\",\"extraHeaders\":[%s]}";
+            String urls = more.formatted(gsp.url("/einvoice"), gsp.url("/cancel"), "%s");
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"gstin\"}")), o).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("GSP_HEADER_INVALID"));
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"Host\",\"value\":\"x\"}")), o).andExpect(status().isUnprocessableEntity());
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"x-api-key\",\"value\":\"x\"}")), o).andExpect(status().isUnprocessableEntity());
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"bad name\",\"value\":\"x\"}")), o).andExpect(status().isBadRequest());
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"gstin\",\"value\":\"33ABCDE1234F1Z7\"},{\"name\":\"x-product\",\"value\":\"EInvoice\"}")), o)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.extraHeaders[1]").value("x-product")).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("33ABCDE1234F1Z7"))));
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.replace("\"key\":\"test-gsp-key\",", "").formatted("{\"name\":\"gstin\"},{\"name\":\"x-product\",\"value\":\"Changed\"}")), o).andExpect(status().isOk());
+
+            String cancel = WH + "/" + id + "/einvoice/cancel";
+            String body = "{\"reason\":\"DATA_ENTRY\",\"remark\":\"Wrong address\"}";
+            call(post(cancel).contentType(JSON).content(body), other).andExpect(status().isNotFound());
+            call(post(cancel).contentType(JSON).content(body.replace("DATA_ENTRY", "NOPE")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EINVOICE_CANCEL_REASON_INVALID"));
+            call(post(cancel).contentType(JSON).content(body.replace("Wrong address", " ")), o).andExpect(status().isBadRequest());
+            // The acknowledgement above is long past, so the window is shut; a fresh one opens it.
+            TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update sales_invoice set einvoice_ack_at = now() - interval '25 hours' where id = ?::uuid", id));
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_CANCEL_TOO_LATE"));
+            TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update sales_invoice set einvoice_ack_at = now() where id = ?::uuid", id));
+            get(o.bearer(), WH + "/" + id).andExpect(jsonPath("$.einvoice.canCancel").value(true)).andExpect(jsonPath("$.einvoice.cancelReasons.length()").value(4));
+            // ClearTax's shape of a refusal, answered as 200.
+            gsp.answer(200, "{\"Success\":\"N\",\"ErrorDetails\":[{\"error_code\":\"9999\",\"error_message\":\"Active e-way bill\"}]}");
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isBadGateway());
+            get(o.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.lastError").value("The provider refused it: Active e-way bill"));
+            // The portal's own shape: the answer as text inside Data.
+            gsp.answer(200, "{\"Status\":1,\"Data\":\"{\\\"Irn\\\":\\\"%s\\\",\\\"CancelDate\\\":\\\"2026-12-23 11:15:00\\\"}\"}".formatted("a".repeat(64)));
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isOk()).andExpect(jsonPath("$.cancelledAt").value("2026-12-23T05:45:00Z"))
+                    .andExpect(jsonPath("$.canCancel").value(false)).andExpect(jsonPath("$.canGenerate").value(false)).andExpect(jsonPath("$.irn").value("a".repeat(64)));
+            assertThat(gsp.bodies.getLast()).contains("\"CnlRsn\":\"2\"");
+            assertThat(gsp.headers.getLast().get("Gstin")).containsExactly("33ABCDE1234F1Z7");
+            assertThat(gsp.headers.getLast().get("X-product")).containsExactly("Changed");
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_CANCELLED"));
+            call(post(WH + "/" + id + "/einvoice"), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_CANCELLED"));
+            get(o.bearer(), "/api/v1/gst/e-invoices?status=CANCELLED").andExpect(jsonPath("$.items[0].status").value("CANCELLED")).andExpect(jsonPath("$.summary.cancelled").value(1)).andExpect(jsonPath("$.summary.made").value(0));
         }
     }
 

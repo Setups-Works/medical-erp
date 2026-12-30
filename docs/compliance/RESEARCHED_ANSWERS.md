@@ -552,6 +552,14 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 - Confidence: B. Nothing waits on sign-off.
 - Built as: `StockTransferService.detail`.
 - Built 30-12-2026: the tax invoice between two GSTINs. Value is the batch's purchase rate (CGST Rules r.28 second proviso: the invoice value is deemed the open market value where the recipient is eligible for full input tax credit, R-15); a recipient without full credit is refused. Copies: original, duplicate for transporter, triplicate for supplier (r.48(1)). The recipient's credit is counted only after the goods are received (s.16(2)(b)). Decided by the builder: cancel only in transit and in the same month. ⚠ CA to confirm the valuation choice.
+- Checked again 30-12-2026: [CBIC valuation rules](https://cbic-gst.gov.in/valuation-rules.html) (updated 21-09-2026) still say so; [TaxGuru on r.28](https://taxguru.in/goods-and-service-tax/gst-rule-28-supply-distinct-related-persons.html) reads it the same way. The other permitted basis, 90% of the recipient's selling price, is not offered. A CA's confirmation for the business is still advised.
+
+## Closing stock value (INV-15)
+
+- Answer: accounting standards allow FIFO and weighted average, never LIFO, and stock is carried at the **lower of cost and net realisable value** (AS 2, Ind AS 2, ICDS II).
+- Source: [ICAI notes on AS 2](https://live.icai.org/bos/vcc/pdf/AS_2.pdf), [ClearTax on Ind AS 2](https://cleartax.in/s/indian-accounting-standards-ind-as-inventories-2), [Tally's FIFO example](https://tallysolutions.com/inventory/fifo-method-in-inventory-valuation-with-a-practical-example/), read 30-12-2026.
+- Confidence: B for the methods; the 12 worked examples in `contracts/test-vectors/inventory/valuation.json` are ours and no CA has checked them.
+- Built as: `stock.valuation_method` (batch cost, weighted average, FIFO). It values at **cost**; a write-down to net realisable value (short-dated or damaged stock) is a journal entry the accountant makes. ⚠ not automatic.
 
 ## Stock inward / outward vouchers (IJX-01)
 
@@ -953,6 +961,10 @@ Services at the counter (POS-26) follow R-34: Marunthagam seeds no service and n
 - e-Invoice (IRN) response: `Irn` (64 characters), `AckNo`, `AckDt` (`yyyy-MM-dd HH:mm:ss`), `SignedQRCode`. Sources (provider documentation of the government-compatible API; NIC's own sandbox page was not read): https://docs.cleartax.in/cleartax-docs/e-invoicing-api/e-invoicing-api-reference/govt-compatible-apis/generate-irn · https://docs.logitax.in/Docs/Generate_IRN
 - e-Way bill response: `ewayBillNo`, `ewayBillDate`, `validUpto` (`dd/MM/yyyy hh:mm:ss a`); the invoice-portal form is `EwbNo`, `EwbDt`, `EwbValidTill`. Sources: https://docs.mastersindia.co/eway/generate-e-way-bill · https://docs.atlas.vayana.com/reference/generateewaybill
 - Built as: the `GSP` e-invoice provider and the e-way address of the business's own connection (`/admin/integrations`). Nothing is sent until the business enters its account and chooses the provider. A provider that wraps the answer differently from `data` / `result`, or signs in by a token exchange instead of a fixed header key, needs its own adapter. Not tried against a real GSP.
+- **Cancelling an IRN (30-12-2026, B):** within 24 hours, `Irn` + `CnlRsn` (1 duplicate, 2 data entry mistake, 3 order cancelled, 4 others) + `CnlRem` (up to 100); not while an e-way bill is live; the same invoice number can't be registered again. Sources: https://einv-apisandbox.nic.in (Cancel IRN) · https://docs.cleartax.in/e-invoicing-v2/faqs · https://tallysolutions.com/gst/how-to-cancel-e-invoice-in-gst/. Built as `meno.gsp.cancel-window`.
+- **E-way bill numbers become 14 digits (A):** https://einv-apisandbox.nic.in/release-notes.html, note of 23-11-2026 (sandbox; no production date given). Both 12 and 14 digits are accepted.
+- **Headers (A for ClearTax):** its government-compatible API wants the token, `x-cleartax-product` and `gstin`, and answers a refusal as `Success "N"` with `ErrorDetails`: https://docs.cleartax.in/cleartax-docs/e-invoicing-api/e-invoicing-api-reference/govt-compatible-apis/generate-irn. So the connection carries extra headers.
+- The same release notes make e-invoices for reverse-charge supplies voluntary from 15-12-2026 and mandatory from 01-01-2027, made by the recipient. **Not built ⚠.** A pharmacy above the limit that buys under reverse charge uses the portal for those.
 - ABDM (R-32): Marunthagam accepts FHIR R4 bundles from the business's ABDM integrator; it does not call ABDM and is not certified.
 
 ### R-78 GST rates of pharmacy HSN codes — confidence B (searched 24-12-2026)
