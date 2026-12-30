@@ -7,8 +7,7 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** Brands passed `BrandIntegrationTest` on 30-12-2026. Everything else is compiled only: the full automated tests run
-once every module has moved.
+**Status:** all 82 catalog endpoints have moved, and the catalog's unit and integration tests pass (30-12-2026).
 
 ## Changes that apply to every moved endpoint
 
