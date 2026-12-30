@@ -10631,6 +10631,20 @@ const booksHandlers = [
     mockChart.groups.push(row);
     return HttpResponse.json(row, { status: 201 });
   })),
+  http.put(`${API}/accounting/ledger-groups/:id/parent`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const { parentId } = (await request.json()) as { parentId: string };
+    const row = mockChart.groups.find((g) => g.id === params.id);
+    if (!row || !mockChart.groups.some((g) => g.id === parentId)) return problem(404, "ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist.");
+    row.parentId = parentId;
+    return HttpResponse.json(row);
+  })),
+  http.delete(`${API}/accounting/ledger-groups/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    if (mockChart.groups.some((g) => g.parentId === params.id) || mockChart.ledgers.some((l) => l.groupId === params.id)) return problem(409, "ACCOUNTING_GROUP_NOT_EMPTY", "This group still has ledgers or sub-groups, so it can't be deleted.");
+    mockChart.groups.splice(mockChart.groups.findIndex((g) => g.id === params.id), 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
   http.put(`${API}/accounting/ledgers/:id/opening`, withAuth(async ({ user, params, request }) => {
     if (!permissionsOf(user).includes("accounting.opening.manage")) return denied();
     const b = (await request.json()) as { amount: string; side?: string };

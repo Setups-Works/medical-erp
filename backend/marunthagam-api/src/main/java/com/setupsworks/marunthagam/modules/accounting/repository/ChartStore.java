@@ -196,6 +196,31 @@ public class ChartStore {
                         .addValue("now", Timestamp.from(now)));
     }
 
+    /** Holds the business's groups still, so two moves at once cannot put a group under itself. */
+    public void lockGroups(UUID tenantId) {
+        jdbc.queryForList("select id from ledger_group where tenant_id = :tenantId order by id for update",
+                new MapSqlParameterSource("tenantId", tenantId), UUID.class);
+    }
+
+    public void moveGroup(UUID tenantId, UUID id, UUID parentId, UUID by, Instant now) {
+        jdbc.update("""
+                update ledger_group set parent_id = :parent, updated_at = :now, updated_by = :by, version = version + 1
+                 where tenant_id = :tenantId and id = :id and system_code is null""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id).addValue("parent", parentId)
+                        .addValue("by", by, Types.OTHER).addValue("now", Timestamp.from(now)));
+    }
+
+    public boolean groupHasLedgers(UUID tenantId, UUID id) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from ledger_account where tenant_id = :tenantId and group_id = :id)",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id), Boolean.class));
+    }
+
+    public void deleteGroup(UUID tenantId, UUID id) {
+        jdbc.update("delete from ledger_group where tenant_id = :tenantId and id = :id and system_code is null",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id));
+    }
+
     public void setOpening(UUID tenantId, UUID id, BigDecimal amount, String side, UUID by, Instant now) {
         jdbc.update("""
                 update ledger_account set opening_balance = :amount, opening_side = :side, updated_at = :now,
