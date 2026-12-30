@@ -119,7 +119,7 @@ export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
           <ClaimsList rows={rows} loading={claims.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="clm-not-built">
-          {CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and raise it again.
+          {CLAIM_NOT_BUILT} An open claim can be changed until it is sent.
         </p>
       </ListPage>
 

@@ -14775,6 +14775,84 @@ const claimSave = (tenant: MockTenant, store: ClaimStore, next: MockClaim) => {
 };
 const claimReason = async (request: Request) => String(((await request.json()) as { reason?: string }).reason ?? "").trim();
 
+/** Raises a claim, or changes the open claim given as `editing` (its number, date and branch stay). */
+async function supplierClaimWrite({ user, tenant, request }: { user: MockUser; tenant: MockTenant; request: Request }, editing?: MockClaim) {
+  if (claimFlag("error")) return problem(500, "HTTP_500", "Server error.");
+  if (!permissionsOf(user).includes("returns.claim.manage")) return denied();
+  const store = claimStore(tenant);
+  const b = (await request.json()) as { supplierId?: string; branchId?: string; claimType?: string; notes?: string; lines?: ClaimLineBody[] };
+  const key = request.headers.get("Idempotency-Key");
+  const earlier = key && !editing ? store.claims.find((c) => c.id === store.keys[key]) : undefined;
+  if (earlier) {
+    if (earlier.supplierId !== b.supplierId || earlier.lines.length !== (b.lines ?? []).length) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request was already used for a different supplier claim.");
+    return claimReply(earlier, 200);
+  }
+  const type = CLAIM_TYPES.find(([c]) => c === (b.claimType ?? "").toUpperCase());
+  if (!type) return problem(400, "RETURNS_CLAIM_TYPE_INVALID", "Choose what the claim is for: Expiry or Breakage.", { field: "claimType" });
+  const lines = b.lines ?? [];
+  const docDate = editing?.docDate ?? today();
+  if (lines.length === 0) return problem(400, "RETURNS_CLAIM_LINES_REQUIRED", "Add at least one batch to the claim.", { field: "lines" });
+  if (lines.length > CLAIM_MAX_LINES) return problem(400, "RETURNS_CLAIM_TOO_MANY_LINES", `A claim can have at most ${CLAIM_MAX_LINES} lines. Split it into two claims.`, { field: "lines" });
+  const seen = new Set<string>();
+  for (const [i, l] of lines.entries()) {
+    const at = `lines[${i}]`;
+    const batch = (l.batchNo ?? "").trim();
+    if (!l.itemId) return problem(400, "RETURNS_CLAIM_ITEM_REQUIRED", "Choose the medicine.", { field: `${at}.itemId` });
+    if (!batch || batch.length > CLAIM_BATCH_MAX) return problem(400, "RETURNS_CLAIM_BATCH_INVALID", `Enter the batch number, up to ${CLAIM_BATCH_MAX} characters.`, { field: `${at}.batchNo` });
+    if (!l.expiryDate) return problem(400, "RETURNS_CLAIM_EXPIRY_REQUIRED", "Enter the expiry date.", { field: `${at}.expiryDate` });
+    if (!CLAIM_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "RETURNS_CLAIM_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `${at}.qty` });
+    if (!CLAIM_RATE.test(l.rate ?? "") || !/[1-9]/.test(l.rate ?? "")) return problem(400, "RETURNS_CLAIM_RATE_INVALID", "Enter a rate above 0 and below 1000000, with up to 4 decimals.", { field: `${at}.rate` });
+    if ((l.notes ?? "").trim().length > CLAIM_LINE_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_LINE_NOTES_MAX} characters.`, { field: `${at}.notes` });
+    const dupKey = `${l.itemId}|${batch.toLowerCase()}|${l.expiryDate}`;
+    if (seen.has(dupKey)) return problem(422, "RETURNS_CLAIM_DUPLICATE_BATCH", "This medicine with the same batch and expiry is already on the claim. Add its quantity to that line instead.", { field: `${at}.batchNo` });
+    seen.add(dupKey);
+  }
+  if ((b.notes ?? "").trim().length > CLAIM_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_NOTES_MAX} characters.`, { field: "notes" });
+  const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
+  if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+  if (!supplier.active) return problem(422, "RETURNS_CLAIM_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't raise a claim on them.`);
+  const branches = claimBranches(tenant);
+  const branch = editing ? { id: editing.branchId, name: editing.branchName } : b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+  if (b.branchId && !branch) return problem(400, "RETURNS_CLAIM_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+  if (!branch) return problem(400, "RETURNS_CLAIM_BRANCH_REQUIRED", "Choose the branch the claim is raised from.", { field: "branchId" });
+  const built: MockClaimLine[] = [];
+  let total = 0n;
+  for (const [i, l] of lines.entries()) {
+    const item = mockItems().find((x) => x.id === l.itemId);
+    const field = `lines[${i}].itemId`;
+    if (!item) return problem(404, "RETURNS_CLAIM_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+    if (!item.active) return problem(422, "RETURNS_CLAIM_ITEM_INACTIVE", `${item.name} is not active, so it can't be claimed.`, { field });
+    const amount = claimAmount(claimMilli(l.qty), claimTenThousandths(l.rate));
+    total += amount;
+    built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim(), expiryDate: l.expiryDate ?? "", expired: (l.expiryDate ?? "") < docDate, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
+  }
+  if (editing) {
+    return claimSave(tenant, store, { ...editing, supplierId: supplier.id, supplierName: supplier.name, supplierCode: supplier.code, claimType: type[0], claimTypeLabel: type[1], notes: (b.notes ?? "").trim() || undefined, claimedTotal: claimMoney(total), lines: built, version: editing.version + 1 });
+  }
+  if (claimFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Supplier claim series for this branch and financial year.");
+  const counter = store.counter + 1;
+  const claim: MockClaim = {
+    id: newId(),
+    branchId: branch.id,
+    branchName: branch.name,
+    docNo: `CLM/${grnYear(docDate)}/${String(counter).padStart(5, "0")}`,
+    docDate,
+    supplierId: supplier.id,
+    supplierName: supplier.name,
+    supplierCode: supplier.code,
+    claimType: type[0],
+    claimTypeLabel: type[1],
+    notes: (b.notes ?? "").trim() || undefined,
+    status: "OPEN",
+    claimedTotal: claimMoney(total),
+    lines: built,
+    version: 0,
+    createdAt: new Date().toISOString(),
+  };
+  saveClaimStore(tenant, { claims: [...store.claims, claim], counter, keys: key ? { ...store.keys, [key]: claim.id } : store.keys });
+  return claimReply(claim, 201);
+}
+
 const supplierClaimHandlers = [
   http.get(
     `${API}/supplier-claims/options`,
@@ -14815,80 +14893,14 @@ const supplierClaimHandlers = [
       return c ? claimReply(c) : problem(404, "RETURNS_CLAIM_NOT_FOUND", "This supplier claim doesn't exist.");
     }),
   ),
-  http.post(
-    `${API}/supplier-claims`,
-    withAuth(async ({ user, tenant, request }) => {
-      if (claimFlag("error")) return problem(500, "HTTP_500", "Server error.");
-      if (!permissionsOf(user).includes("returns.claim.manage")) return denied();
-      const store = claimStore(tenant);
-      const b = (await request.json()) as { supplierId?: string; branchId?: string; claimType?: string; notes?: string; lines?: ClaimLineBody[] };
-      const key = request.headers.get("Idempotency-Key");
-      const earlier = key ? store.claims.find((c) => c.id === store.keys[key]) : undefined;
-      if (earlier) {
-        if (earlier.supplierId !== b.supplierId || earlier.lines.length !== (b.lines ?? []).length) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request was already used for a different supplier claim.");
-        return claimReply(earlier, 200);
-      }
-      const type = CLAIM_TYPES.find(([c]) => c === (b.claimType ?? "").toUpperCase());
-      if (!type) return problem(400, "RETURNS_CLAIM_TYPE_INVALID", "Choose what the claim is for: Expiry or Breakage.", { field: "claimType" });
-      const lines = b.lines ?? [];
-      const docDate = today();
-      if (lines.length === 0) return problem(400, "RETURNS_CLAIM_LINES_REQUIRED", "Add at least one batch to the claim.", { field: "lines" });
-      if (lines.length > CLAIM_MAX_LINES) return problem(400, "RETURNS_CLAIM_TOO_MANY_LINES", `A claim can have at most ${CLAIM_MAX_LINES} lines. Split it into two claims.`, { field: "lines" });
-      const seen = new Set<string>();
-      for (const [i, l] of lines.entries()) {
-        const at = `lines[${i}]`;
-        const batch = (l.batchNo ?? "").trim();
-        if (!l.itemId) return problem(400, "RETURNS_CLAIM_ITEM_REQUIRED", "Choose the medicine.", { field: `${at}.itemId` });
-        if (!batch || batch.length > CLAIM_BATCH_MAX) return problem(400, "RETURNS_CLAIM_BATCH_INVALID", `Enter the batch number, up to ${CLAIM_BATCH_MAX} characters.`, { field: `${at}.batchNo` });
-        if (!l.expiryDate) return problem(400, "RETURNS_CLAIM_EXPIRY_REQUIRED", "Enter the expiry date.", { field: `${at}.expiryDate` });
-        if (!CLAIM_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "RETURNS_CLAIM_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `${at}.qty` });
-        if (!CLAIM_RATE.test(l.rate ?? "") || !/[1-9]/.test(l.rate ?? "")) return problem(400, "RETURNS_CLAIM_RATE_INVALID", "Enter a rate above 0 and below 1000000, with up to 4 decimals.", { field: `${at}.rate` });
-        if ((l.notes ?? "").trim().length > CLAIM_LINE_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_LINE_NOTES_MAX} characters.`, { field: `${at}.notes` });
-        const dupKey = `${l.itemId}|${batch.toLowerCase()}|${l.expiryDate}`;
-        if (seen.has(dupKey)) return problem(422, "RETURNS_CLAIM_DUPLICATE_BATCH", "This medicine with the same batch and expiry is already on the claim. Add its quantity to that line instead.", { field: `${at}.batchNo` });
-        seen.add(dupKey);
-      }
-      if ((b.notes ?? "").trim().length > CLAIM_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_NOTES_MAX} characters.`, { field: "notes" });
-      const supplier = MOCK_SUPPLIERS.find((m) => m.id === b.supplierId);
-      if (!supplier) return problem(404, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
-      if (!supplier.active) return problem(422, "RETURNS_CLAIM_SUPPLIER_INACTIVE", `${supplier.name} is not active, so you can't raise a claim on them.`);
-      const branches = claimBranches(tenant);
-      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
-      if (b.branchId && !branch) return problem(400, "RETURNS_CLAIM_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
-      if (!branch) return problem(400, "RETURNS_CLAIM_BRANCH_REQUIRED", "Choose the branch the claim is raised from.", { field: "branchId" });
-      const built: MockClaimLine[] = [];
-      let total = 0n;
-      for (const [i, l] of lines.entries()) {
-        const item = mockItems().find((x) => x.id === l.itemId);
-        const field = `lines[${i}].itemId`;
-        if (!item) return problem(404, "RETURNS_CLAIM_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
-        if (!item.active) return problem(422, "RETURNS_CLAIM_ITEM_INACTIVE", `${item.name} is not active, so it can't be claimed.`, { field });
-        const amount = claimAmount(claimMilli(l.qty), claimTenThousandths(l.rate));
-        total += amount;
-        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim(), expiryDate: l.expiryDate ?? "", expired: (l.expiryDate ?? "") < docDate, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
-      }
-      if (claimFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Supplier claim series for this branch and financial year.");
-      const counter = store.counter + 1;
-      const claim: MockClaim = {
-        id: newId(),
-        branchId: branch.id,
-        branchName: branch.name,
-        docNo: `CLM/${grnYear(docDate)}/${String(counter).padStart(5, "0")}`,
-        docDate,
-        supplierId: supplier.id,
-        supplierName: supplier.name,
-        supplierCode: supplier.code,
-        claimType: type[0],
-        claimTypeLabel: type[1],
-        notes: (b.notes ?? "").trim() || undefined,
-        status: "OPEN",
-        claimedTotal: claimMoney(total),
-        lines: built,
-        version: 0,
-        createdAt: new Date().toISOString(),
-      };
-      saveClaimStore(tenant, { claims: [...store.claims, claim], counter, keys: key ? { ...store.keys, [key]: claim.id } : store.keys });
-      return claimReply(claim, 201);
+  http.post(`${API}/supplier-claims`, withAuth((ctx) => supplierClaimWrite(ctx))),
+  http.put(
+    `${API}/supplier-claims/:id`,
+    withAuth(async (ctx) => {
+      const r = await claimChange(ctx);
+      if (r.error) return r.error;
+      if (r.claim.status !== "OPEN") return problem(409, "RETURNS_CLAIM_NOT_EDITABLE", "Only a claim that has not been sent to the supplier can be changed.");
+      return supplierClaimWrite(ctx, r.claim);
     }),
   ),
   http.post(
@@ -15004,6 +15016,102 @@ const customerClaimSave = (tenant: MockTenant, store: CustomerClaimStore, next: 
   return customerClaimReply(next);
 };
 
+/** Raises a claim, or changes the open claim given as `editing` (its number, date and branch stay). */
+async function customerClaimWrite({ user, tenant, request }: { user: MockUser; tenant: MockTenant; request: Request }, editing?: MockCustomerClaim) {
+  if (customerClaimFlag("error")) return problem(500, "HTTP_500", "Server error.");
+  if (!permissionsOf(user).includes("returns.customerclaim.manage")) return denied();
+  const store = customerClaimStore(tenant);
+  const b = (await request.json()) as { customerId?: string; branchId?: string; claimType?: string; invoiceRef?: string; invoiceDate?: string; notes?: string; lines?: CustomerClaimLineBody[] };
+  const key = request.headers.get("Idempotency-Key");
+  const earlier = key && !editing ? store.claims.find((c) => c.id === store.keys[key]) : undefined;
+  if (earlier) {
+    if (earlier.customerId !== b.customerId || earlier.lines.length !== (b.lines ?? []).length) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request was already used for a different customer claim.");
+    return customerClaimReply(earlier, 200);
+  }
+  const type = CUSTOMER_CLAIM_TYPES.find(([c]) => c === (b.claimType ?? "").toUpperCase());
+  if (!type) return problem(400, "RETURNS_CLAIM_TYPE_INVALID", "Choose what the claim is for: Short supply, Damaged goods, Rate difference.", { field: "claimType" });
+  const lines = b.lines ?? [];
+  const docDate = editing?.docDate ?? today();
+  if (lines.length === 0) return problem(400, "RETURNS_CLAIM_LINES_REQUIRED", "Add at least one medicine to the claim.", { field: "lines" });
+  if (lines.length > CLAIM_MAX_LINES) return problem(400, "RETURNS_CLAIM_TOO_MANY_LINES", `A claim can have at most ${CLAIM_MAX_LINES} lines. Split it into two claims.`, { field: "lines" });
+  if ((b.invoiceRef ?? "").trim().length > CUSTOMER_CLAIM_REF_MAX) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID", `The bill number can be up to ${CUSTOMER_CLAIM_REF_MAX} characters.`, { field: "invoiceRef" });
+  const policy = customerClaimPolicy();
+  if (type[0] === "EXPIRY_RETURN") {
+    if (!policy.expiryEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
+    for (const [i, l] of lines.entries()) {
+      const field = `lines[${i}].expiryDate`;
+      if (!l.expiryDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_EXPIRY_REQUIRED", "Enter the expiry date of the batch.", { field });
+      if (l.expiryDate > shiftDay(docDate, policy.expiryDaysBefore)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_EARLY", `We take back stock that expires within ${policy.expiryDaysBefore} days. This batch expires later than that.`, { field });
+      if (l.expiryDate < shiftDay(docDate, -policy.expiryDaysAfter)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `We take back stock that expired up to ${policy.expiryDaysAfter} days ago. This batch expired earlier than that.`, { field });
+    }
+  }
+  if (type[0] === "BREAKAGE_RETURN") {
+    if (!policy.breakageEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
+    if (!b.invoiceDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED", "Enter the date of the retailer's bill.", { field: "invoiceDate" });
+    if (b.invoiceDate > docDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID", "The bill date can't be after today.", { field: "invoiceDate" });
+    if (shiftDay(b.invoiceDate, policy.breakageDays) < docDate) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `Breakage must be reported within ${policy.breakageDays} days of the bill.`, { field: "invoiceDate" });
+  }
+  const seen = new Set<string>();
+  for (const [i, l] of lines.entries()) {
+    const at = `lines[${i}]`;
+    const batch = (l.batchNo ?? "").trim();
+    if (!l.itemId) return problem(400, "RETURNS_CLAIM_ITEM_REQUIRED", "Choose the medicine.", { field: `${at}.itemId` });
+    if (batch.length > CLAIM_BATCH_MAX) return problem(400, "RETURNS_CLAIM_BATCH_INVALID", `The batch number can be up to ${CLAIM_BATCH_MAX} characters.`, { field: `${at}.batchNo` });
+    if (!CLAIM_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "RETURNS_CLAIM_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `${at}.qty` });
+    if (!CLAIM_RATE.test(l.rate ?? "") || !/[1-9]/.test(l.rate ?? "")) return problem(400, "RETURNS_CLAIM_RATE_INVALID", "Enter a rate above 0 and below 1000000, with up to 4 decimals.", { field: `${at}.rate` });
+    if ((l.notes ?? "").trim().length > CLAIM_LINE_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_LINE_NOTES_MAX} characters.`, { field: `${at}.notes` });
+    const dupKey = `${l.itemId}|${batch.toLowerCase()}`;
+    if (seen.has(dupKey)) return problem(422, "RETURNS_CLAIM_DUPLICATE_BATCH", "This medicine with the same batch is already on the claim. Add its quantity to that line instead.", { field: `${at}.itemId` });
+    seen.add(dupKey);
+  }
+  if ((b.notes ?? "").trim().length > CLAIM_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_NOTES_MAX} characters.`, { field: "notes" });
+  const customer = MOCK_CUSTOMERS.find((m) => m.id === b.customerId);
+  if (!customer) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+  if (!customer.active) return problem(422, "RETURNS_CUSTOMER_CLAIM_CUSTOMER_INACTIVE", `${customer.name} is not active, so you can't record a claim for them.`);
+  const branches = customerClaimBranches(tenant);
+  const branch = editing ? { id: editing.branchId, name: editing.branchName } : b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
+  if (b.branchId && !branch) return problem(400, "RETURNS_CLAIM_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
+  if (!branch) return problem(400, "RETURNS_CLAIM_BRANCH_REQUIRED", "Choose the branch the claim is recorded at.", { field: "branchId" });
+  const built: MockCustomerClaimLine[] = [];
+  let total = 0n;
+  for (const [i, l] of lines.entries()) {
+    const item = mockItems().find((x) => x.id === l.itemId);
+    const field = `lines[${i}].itemId`;
+    if (!item) return problem(404, "RETURNS_CLAIM_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+    if (!item.active) return problem(422, "RETURNS_CLAIM_ITEM_INACTIVE", `${item.name} is not active, so it can't be claimed.`, { field });
+    const amount = claimAmount(claimMilli(l.qty), claimTenThousandths(l.rate));
+    total += amount;
+    built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim() || undefined, expiryDate: l.expiryDate || undefined, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
+  }
+  if (editing) {
+    return customerClaimSave(tenant, store, { ...editing, customerId: customer.id, customerName: customer.name, customerCode: customer.code, claimType: type[0], claimTypeLabel: type[1], invoiceRef: (b.invoiceRef ?? "").trim() || undefined, invoiceDate: b.invoiceDate || undefined, notes: (b.notes ?? "").trim() || undefined, claimedTotal: claimMoney(total), lines: built, version: editing.version + 1 });
+  }
+  if (customerClaimFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Customer claim series for this branch and financial year.");
+  const counter = store.counter + 1;
+  const claim: MockCustomerClaim = {
+    id: newId(),
+    branchId: branch.id,
+    branchName: branch.name,
+    docNo: `CCL/${grnYear(docDate)}/${String(counter).padStart(5, "0")}`,
+    docDate,
+    customerId: customer.id,
+    customerName: customer.name,
+    customerCode: customer.code,
+    claimType: type[0],
+    claimTypeLabel: type[1],
+    invoiceRef: (b.invoiceRef ?? "").trim() || undefined,
+    invoiceDate: b.invoiceDate || undefined,
+    notes: (b.notes ?? "").trim() || undefined,
+    status: "OPEN",
+    claimedTotal: claimMoney(total),
+    lines: built,
+    version: 0,
+    createdAt: new Date().toISOString(),
+  };
+  saveCustomerClaimStore(tenant, { claims: [...store.claims, claim], counter, keys: key ? { ...store.keys, [key]: claim.id } : store.keys });
+  return customerClaimReply(claim, 201);
+}
+
 const customerClaimHandlers = [
   http.get(
     `${API}/customer-claims/options`,
@@ -15044,98 +15152,13 @@ const customerClaimHandlers = [
       return c ? customerClaimReply(c) : problem(404, "RETURNS_CUSTOMER_CLAIM_NOT_FOUND", "This customer claim doesn't exist.");
     }),
   ),
-  http.post(
-    `${API}/customer-claims`,
-    withAuth(async ({ user, tenant, request }) => {
-      if (customerClaimFlag("error")) return problem(500, "HTTP_500", "Server error.");
-      if (!permissionsOf(user).includes("returns.customerclaim.manage")) return denied();
-      const store = customerClaimStore(tenant);
-      const b = (await request.json()) as { customerId?: string; branchId?: string; claimType?: string; invoiceRef?: string; invoiceDate?: string; notes?: string; lines?: CustomerClaimLineBody[] };
-      const key = request.headers.get("Idempotency-Key");
-      const earlier = key ? store.claims.find((c) => c.id === store.keys[key]) : undefined;
-      if (earlier) {
-        if (earlier.customerId !== b.customerId || earlier.lines.length !== (b.lines ?? []).length) return problem(422, "COMMON_IDEMPOTENCY_MISMATCH", "This request was already used for a different customer claim.");
-        return customerClaimReply(earlier, 200);
-      }
-      const type = CUSTOMER_CLAIM_TYPES.find(([c]) => c === (b.claimType ?? "").toUpperCase());
-      if (!type) return problem(400, "RETURNS_CLAIM_TYPE_INVALID", "Choose what the claim is for: Short supply, Damaged goods, Rate difference.", { field: "claimType" });
-      const lines = b.lines ?? [];
-      const docDate = today();
-      if (lines.length === 0) return problem(400, "RETURNS_CLAIM_LINES_REQUIRED", "Add at least one medicine to the claim.", { field: "lines" });
-      if (lines.length > CLAIM_MAX_LINES) return problem(400, "RETURNS_CLAIM_TOO_MANY_LINES", `A claim can have at most ${CLAIM_MAX_LINES} lines. Split it into two claims.`, { field: "lines" });
-      if ((b.invoiceRef ?? "").trim().length > CUSTOMER_CLAIM_REF_MAX) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID", `The bill number can be up to ${CUSTOMER_CLAIM_REF_MAX} characters.`, { field: "invoiceRef" });
-      const policy = customerClaimPolicy();
-      if (type[0] === "EXPIRY_RETURN") {
-        if (!policy.expiryEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Expiry returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
-        for (const [i, l] of lines.entries()) {
-          const field = `lines[${i}].expiryDate`;
-          if (!l.expiryDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_EXPIRY_REQUIRED", "Enter the expiry date of the batch.", { field });
-          if (l.expiryDate > shiftDay(docDate, policy.expiryDaysBefore)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_EARLY", `We take back stock that expires within ${policy.expiryDaysBefore} days. This batch expires later than that.`, { field });
-          if (l.expiryDate < shiftDay(docDate, -policy.expiryDaysAfter)) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `We take back stock that expired up to ${policy.expiryDaysAfter} days ago. This batch expired earlier than that.`, { field });
-        }
-      }
-      if (type[0] === "BREAKAGE_RETURN") {
-        if (!policy.breakageEnabled) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_OFF", "Breakage returns from retailers are not switched on. Ask the owner to turn them on in Settings.", { field: "claimType" });
-        if (!b.invoiceDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_REQUIRED", "Enter the date of the retailer's bill.", { field: "invoiceDate" });
-        if (b.invoiceDate > docDate) return problem(400, "RETURNS_CUSTOMER_CLAIM_INVOICE_DATE_INVALID", "The bill date can't be after today.", { field: "invoiceDate" });
-        if (shiftDay(b.invoiceDate, policy.breakageDays) < docDate) return problem(422, "RETURNS_CUSTOMER_CLAIM_POLICY_TOO_LATE", `Breakage must be reported within ${policy.breakageDays} days of the bill.`, { field: "invoiceDate" });
-      }
-      const seen = new Set<string>();
-      for (const [i, l] of lines.entries()) {
-        const at = `lines[${i}]`;
-        const batch = (l.batchNo ?? "").trim();
-        if (!l.itemId) return problem(400, "RETURNS_CLAIM_ITEM_REQUIRED", "Choose the medicine.", { field: `${at}.itemId` });
-        if (batch.length > CLAIM_BATCH_MAX) return problem(400, "RETURNS_CLAIM_BATCH_INVALID", `The batch number can be up to ${CLAIM_BATCH_MAX} characters.`, { field: `${at}.batchNo` });
-        if (!CLAIM_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "RETURNS_CLAIM_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `${at}.qty` });
-        if (!CLAIM_RATE.test(l.rate ?? "") || !/[1-9]/.test(l.rate ?? "")) return problem(400, "RETURNS_CLAIM_RATE_INVALID", "Enter a rate above 0 and below 1000000, with up to 4 decimals.", { field: `${at}.rate` });
-        if ((l.notes ?? "").trim().length > CLAIM_LINE_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_LINE_NOTES_MAX} characters.`, { field: `${at}.notes` });
-        const dupKey = `${l.itemId}|${batch.toLowerCase()}`;
-        if (seen.has(dupKey)) return problem(422, "RETURNS_CLAIM_DUPLICATE_BATCH", "This medicine with the same batch is already on the claim. Add its quantity to that line instead.", { field: `${at}.itemId` });
-        seen.add(dupKey);
-      }
-      if ((b.notes ?? "").trim().length > CLAIM_NOTES_MAX) return problem(400, "RETURNS_CLAIM_NOTES_INVALID", `Notes can be up to ${CLAIM_NOTES_MAX} characters.`, { field: "notes" });
-      const customer = MOCK_CUSTOMERS.find((m) => m.id === b.customerId);
-      if (!customer) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      if (!customer.active) return problem(422, "RETURNS_CUSTOMER_CLAIM_CUSTOMER_INACTIVE", `${customer.name} is not active, so you can't record a claim for them.`);
-      const branches = customerClaimBranches(tenant);
-      const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
-      if (b.branchId && !branch) return problem(400, "RETURNS_CLAIM_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
-      if (!branch) return problem(400, "RETURNS_CLAIM_BRANCH_REQUIRED", "Choose the branch the claim is recorded at.", { field: "branchId" });
-      const built: MockCustomerClaimLine[] = [];
-      let total = 0n;
-      for (const [i, l] of lines.entries()) {
-        const item = mockItems().find((x) => x.id === l.itemId);
-        const field = `lines[${i}].itemId`;
-        if (!item) return problem(404, "RETURNS_CLAIM_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
-        if (!item.active) return problem(422, "RETURNS_CLAIM_ITEM_INACTIVE", `${item.name} is not active, so it can't be claimed.`, { field });
-        const amount = claimAmount(claimMilli(l.qty), claimTenThousandths(l.rate));
-        total += amount;
-        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, batchNo: (l.batchNo ?? "").trim() || undefined, expiryDate: l.expiryDate || undefined, qty: claimQty(claimMilli(l.qty)), rate: claimMoney(claimTenThousandths(l.rate)), amount: claimMoney(amount), notes: (l.notes ?? "").trim() || undefined });
-      }
-      if (customerClaimFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Customer claim series for this branch and financial year.");
-      const counter = store.counter + 1;
-      const claim: MockCustomerClaim = {
-        id: newId(),
-        branchId: branch.id,
-        branchName: branch.name,
-        docNo: `CCL/${grnYear(docDate)}/${String(counter).padStart(5, "0")}`,
-        docDate,
-        customerId: customer.id,
-        customerName: customer.name,
-        customerCode: customer.code,
-        claimType: type[0],
-        claimTypeLabel: type[1],
-        invoiceRef: (b.invoiceRef ?? "").trim() || undefined,
-        invoiceDate: b.invoiceDate || undefined,
-        notes: (b.notes ?? "").trim() || undefined,
-        status: "OPEN",
-        claimedTotal: claimMoney(total),
-        lines: built,
-        version: 0,
-        createdAt: new Date().toISOString(),
-      };
-      saveCustomerClaimStore(tenant, { claims: [...store.claims, claim], counter, keys: key ? { ...store.keys, [key]: claim.id } : store.keys });
-      return customerClaimReply(claim, 201);
+  http.post(`${API}/customer-claims`, withAuth((ctx) => customerClaimWrite(ctx))),
+  http.put(
+    `${API}/customer-claims/:id`,
+    withAuth(async (ctx) => {
+      const r = await customerClaimChange(ctx);
+      if (r.error) return r.error;
+      return customerClaimWrite(ctx, r.claim);
     }),
   ),
   http.post(

@@ -260,6 +260,40 @@ public class CustomerClaimService {
         return new Created(claim, false);
     }
 
+    /**
+     * Changes an OPEN claim: the customer, the type, the notes and the lines, which are replaced. The number, the claim date
+     * and the branch stay, and the person must work at that branch. The same checks as raising it.
+     */
+    @Transactional
+    public CustomerClaimDetail update(UUID id, NewClaim cmd, String ifMatch) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Header claim = find(tenantId, id, true);
+        checkVersion(claim, ifMatch);
+        if (!status(claim.status()).canAnswer()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_CUSTOMER_CLAIM_NOT_OPEN",
+                    "This claim is already closed, so it can't be changed.");
+        }
+        branch(tenantId, claim.branchId());
+        CustomerClaimDetail before = detail(tenantId, claim);
+        String type = claimType(cmd.claimType());
+        List<CustomerClaimStore.NewLine> lines = checkLines(cmd.lines());
+        checkPolicy(type, cmd.invoiceDate(), lines, claim.docDate());
+        String invoiceRef = CustomerClaimRules.invoiceRef(cmd.invoiceRef());
+        String notes = notes(cmd.notes());
+        if (!claim.customerId().equals(cmd.customerId())) {
+            activeCustomer(tenantId, cmd.customerId());
+        }
+        checkItems(cmd.lines());
+        BigDecimal total = lines.stream().map(CustomerClaimStore.NewLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        store.update(tenantId, id, cmd.customerId(), type, invoiceRef, cmd.invoiceDate(), notes, total, lines,
+                TenantContext.userId().orElse(null), clock.instant());
+        CustomerClaimDetail after = detail(tenantId, find(tenantId, id, false));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.CUSTOMER_CLAIM, id,
+                "Changed customer claim " + claim.docNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
+    }
+
     /** OPEN to RESOLVED: the credit note that settled the claim. {@code ifMatch} is the version the screen read. */
     @Transactional
     public CustomerClaimDetail resolve(UUID id, String creditNoteNo, LocalDate creditNoteDate, String creditAmount,

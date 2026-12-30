@@ -35,6 +35,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -128,16 +129,38 @@ class SupplierClaimController {
     ResponseEntity<SupplierClaimDetail> create(@Valid @RequestBody SupplierClaimCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(new SupplierClaimService.NewClaim(r.supplierId(), r.branchId(),
-                r.claimType(), r.notes(),
-                r.lines().stream().map(l -> new SupplierClaimService.NewLine(l.itemId(), l.batchNo(), l.expiryDate(),
-                        l.qty(), l.rate(), l.notes())).toList()),
+        Created created = service.create(content(r),
                 idempotencyKey);
         SupplierClaimDetail claim = created.claim();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/supplier-claims/" + claim.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(claim.version())).body(claim);
+    }
+
+    @Operation(summary = "Change an open claim",
+            description = "Only while OPEN. The supplier, the type, the notes and the lines are replaced by the request; "
+                    + "the number, the claim date and the branch stay (branchId is not read). Same checks as raising "
+                    + "it. If-Match = the version. Needs returns.claim.manage.")
+    @ApiResponse(responseCode = "200", description = "Changed; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "Field errors and RETURNS_CLAIM_* as when raising a claim")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "The claim, the supplier or a medicine does not exist")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_EDITABLE")
+    @ApiResponse(responseCode = "422", description = "Business rules as when raising a claim")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<SupplierClaimDetail> update(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody SupplierClaimCreateRequest r) {
+        return ok(service.update(id, content(r), ifMatch));
+    }
+
+    private static SupplierClaimService.NewClaim content(SupplierClaimCreateRequest r) {
+        return new SupplierClaimService.NewClaim(r.supplierId(), r.branchId(),
+                r.claimType(), r.notes(),
+                r.lines().stream().map(l -> new SupplierClaimService.NewLine(l.itemId(), l.batchNo(), l.expiryDate(),
+                        l.qty(), l.rate(), l.notes())).toList());
     }
 
     @Operation(summary = "Mark a claim as sent to the supplier",

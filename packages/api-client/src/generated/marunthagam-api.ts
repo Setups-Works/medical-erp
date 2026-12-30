@@ -3830,12 +3830,12 @@ export interface paths {
          * The company profile
          * @description Editable values, the main firm's locked registration (type, GSTIN, PAN, state) and a version for If-Match.
          */
-        get: operations["get_6"];
+        get: operations["get_8"];
         /**
          * Change the company profile (whole set of values)
          * @description If-Match: its version. The registration of the main firm can't change here. Saving without changes keeps the version.
          */
-        put: operations["update_5"];
+        put: operations["update_7"];
         post?: never;
         delete?: never;
         options?: never;
@@ -5463,8 +5463,12 @@ export interface paths {
          * One customer claim with its lines
          * @description ETag = the version; send it back in If-Match to change the claim. Needs returns.customerclaim.view.
          */
-        get: operations["get_23"];
-        put?: never;
+        get: operations["get_7"];
+        /**
+         * Change an open claim
+         * @description Only while OPEN. The customer, the type, the notes and the lines are replaced by the request; the number, the claim date and the branch stay (branchId is not read). Same checks as raising it. If-Match = the version. Needs returns.customerclaim.manage.
+         */
+        put: operations["update_6"];
         post?: never;
         delete?: never;
         options?: never;
@@ -6167,7 +6171,7 @@ export interface paths {
          * Home dashboard: the widgets this person may see, where they land and plain-language highlights
          * @description Widgets and landing rules are configuration (dashboard_widget, dashboard_landing). A widget without permission is left out; one without data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and stock figures cover only the branches the person may use.
          */
-        get: operations["get_22"];
+        get: operations["get_23"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6615,7 +6619,7 @@ export interface paths {
          * One delivery challan with its lines
          * @description ETag = the version; send it back in If-Match to dispatch, deliver or cancel. Needs sales.challan.view.
          */
-        get: operations["get_21"];
+        get: operations["get_22"];
         put?: never;
         post?: never;
         delete?: never;
@@ -6820,7 +6824,7 @@ export interface paths {
          * One check with its rows (expected vs scanned) and scans
          * @description ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
          */
-        get: operations["get_20"];
+        get: operations["get_21"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7380,12 +7384,12 @@ export interface paths {
          * One bill
          * @description ETag = the version. Needs sales.eway.view.
          */
-        get: operations["get_5"];
+        get: operations["get_6"];
         /**
          * Change the transport details (Part B) of a prepared bill
          * @description If-Match = the version. Needs sales.eway.manage.
          */
-        put: operations["update_4"];
+        put: operations["update_5"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8177,12 +8181,12 @@ export interface paths {
             cookie?: never;
         };
         /** One free-quantity scheme */
-        get: operations["get_4"];
+        get: operations["get_5"];
         /**
          * Change, switch off or switch on a free-quantity scheme
          * @description If-Match = its version. The medicine can't change (add another scheme instead). Saving the same values keeps the version. RULES (the builder's, Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals; free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two active schemes of one medicine may overlap in use and dates. Quantities are decimal text.
          */
-        put: operations["update_3"];
+        put: operations["update_4"];
         post?: never;
         delete?: never;
         options?: never;
@@ -8397,7 +8401,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_19"];
+        get: operations["get_20"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8481,7 +8485,7 @@ export interface paths {
          * One check with its rows (expected vs scanned) and scans
          * @description ETag = the version; send it in If-Match to complete. Needs purchase.grn-check.view.
          */
-        get: operations["get_18"];
+        get: operations["get_19"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8717,7 +8721,7 @@ export interface paths {
          * HSN summary of posted sales invoices
          * @description Lines of POSTED sales invoices dated from..to (a draft or cancelled invoice is left out), grouped by HSN, unit and GST rate as GSTR-1 table 12 does. Quantity is paid plus free quantity. HSN is the medicine's current HSN as stored; lines without one form a row with missing = true. Credit notes and returns are not netted; purchases are not included. Money and quantities are decimal strings at 4 dp. This is a summary for review, not a return.
          */
-        get: operations["get_17"];
+        get: operations["get_18"];
         put?: never;
         post?: never;
         delete?: never;
@@ -13018,7 +13022,7 @@ export interface paths {
          * A business's plan, limits and usage
          * @description subscription is null while the business has no plan.
          */
-        get: operations["get_3"];
+        get: operations["get_4"];
         /**
          * Put a business on a plan, or move it to another
          * @description If-Match: the subscription's version once it has one. The plan's limits are copied.
@@ -15212,7 +15216,7 @@ export interface paths {
             cookie?: never;
         };
         /** Read restricted prescription details; every read needs a purpose */
-        get: operations["get_16"];
+        get: operations["get_17"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16107,7 +16111,7 @@ export interface paths {
          * One supplier debit note
          * @description ETag = the version. Needs returns.debitnote.view.
          */
-        get: operations["get_15"];
+        get: operations["get_16"];
         put?: never;
         post?: never;
         delete?: never;
@@ -16441,12 +16445,12 @@ export interface paths {
          * One purchase order with its lines
          * @description ETag = the version; send it back in If-Match to issue or cancel. Needs purchase.order.view.
          */
-        get: operations["get_2"];
+        get: operations["get_3"];
         /**
          * Change a draft order
          * @description DRAFT only. Replaces the supplier, expected date, notes and lines; the number, order date and branch stay. If-Match = the version. Needs purchase.order.manage and the order's branch. When the supplier or a line changes, an approval asked or given for the order is withdrawn.
          */
-        put: operations["update_2"];
+        put: operations["update_3"];
         post?: never;
         delete?: never;
         options?: never;
@@ -16589,7 +16593,7 @@ export interface paths {
          * One purchase return with its lines
          * @description ETag = the version. Needs returns.purchase.view.
          */
-        get: operations["get_14"];
+        get: operations["get_15"];
         put?: never;
         post?: never;
         delete?: never;
@@ -17092,7 +17096,7 @@ export interface paths {
          * One replacement
          * @description With its lines and the supplies recorded. ETag = the version. Needs returns.replacement.view.
          */
-        get: operations["get_13"];
+        get: operations["get_14"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18701,7 +18705,7 @@ export interface paths {
          * One sales credit note
          * @description ETag = the version. salesReturn and invoice are null when the note names none. Needs returns.creditnote.view.
          */
-        get: operations["get_12"];
+        get: operations["get_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -18882,12 +18886,12 @@ export interface paths {
          * One sales order with its lines
          * @description ETag = the version; send it back in If-Match to confirm or cancel. Needs sales.order.view.
          */
-        get: operations["get_1"];
+        get: operations["get_2"];
         /**
          * Change a draft order
          * @description Replaces the customer, source, expected date, notes and lines of a DRAFT order; amounts are worked out again under the rules of a new order. The number, branch and order date stay. If-Match = the version. Needs sales.order.manage.
          */
-        put: operations["update_1"];
+        put: operations["update_2"];
         post?: never;
         delete?: never;
         options?: never;
@@ -19070,7 +19074,7 @@ export interface paths {
          * One sales return with its lines
          * @description ETag = the version. invoice is null when the return names no invoice. Needs returns.sales.view.
          */
-        get: operations["get_11"];
+        get: operations["get_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -19741,7 +19745,7 @@ export interface paths {
          * One sales invoice with its lines
          * @description A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS, CANCEL, each with a reason when it can't be done). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an unknown id and another tenant's id are all 404. Needs sales.invoice.view.
          */
-        get: operations["get_10"];
+        get: operations["get_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21436,7 +21440,7 @@ export interface paths {
          * One batch
          * @description With the same batch (medicine, batch number, expiry date) in other branches or at other MRPs. ETag = the version. Needs inventory.stock.view.
          */
-        get: operations["get_9"];
+        get: operations["get_10"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22125,7 +22129,7 @@ export interface paths {
          * The plan page: current plan, usage, trial rule and the plans on offer
          * @description Needs subscription.plan.view. ETag = the subscription version (absent while the business has no plan).
          */
-        get: operations["get_8"];
+        get: operations["get_9"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22260,8 +22264,12 @@ export interface paths {
          * One supplier claim with its batches
          * @description ETag = the version; send it back in If-Match to change the claim. Each line says whether its expiry date was already past on the claim date (expired). Needs returns.claim.view.
          */
-        get: operations["get_7"];
-        put?: never;
+        get: operations["get_1"];
+        /**
+         * Change an open claim
+         * @description Only while OPEN. The supplier, the type, the notes and the lines are replaced by the request; the number, the claim date and the branch stay (branchId is not read). Same checks as raising it. If-Match = the version. Needs returns.claim.manage.
+         */
+        put: operations["update_1"];
         post?: never;
         delete?: never;
         options?: never;
@@ -55371,7 +55379,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -55409,7 +55417,7 @@ export interface operations {
             };
         };
     };
-    update_5: {
+    update_7: {
         parameters: {
             query?: never;
             header?: {
@@ -58854,7 +58862,7 @@ export interface operations {
             };
         };
     };
-    get_23: {
+    get_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -58885,6 +58893,88 @@ export interface operations {
             };
             /** @description RETURNS_CUSTOMER_CLAIM_NOT_FOUND (also another tenant's claim) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+        };
+    };
+    update_6: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerClaimCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+            /** @description Field errors and RETURNS_CLAIM_* as when raising a claim */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+            /** @description The claim, the customer or a medicine does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_CUSTOMER_CLAIM_NOT_OPEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+            /** @description Business rules as when raising a claim */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerClaimDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -60810,7 +60900,7 @@ export interface operations {
             };
         };
     };
-    get_22: {
+    get_23: {
         parameters: {
             query?: never;
             header?: never;
@@ -61585,7 +61675,7 @@ export interface operations {
             };
         };
     };
-    get_21: {
+    get_22: {
         parameters: {
             query?: never;
             header?: never;
@@ -62230,7 +62320,7 @@ export interface operations {
             };
         };
     };
-    get_20: {
+    get_21: {
         parameters: {
             query?: never;
             header?: never;
@@ -63624,7 +63714,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -63655,7 +63745,7 @@ export interface operations {
             };
         };
     };
-    update_4: {
+    update_5: {
         parameters: {
             query?: never;
             header?: {
@@ -65053,7 +65143,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -65093,7 +65183,7 @@ export interface operations {
             };
         };
     };
-    update_3: {
+    update_4: {
         parameters: {
             query?: never;
             header?: {
@@ -65640,7 +65730,7 @@ export interface operations {
             };
         };
     };
-    get_19: {
+    get_20: {
         parameters: {
             query?: never;
             header?: never;
@@ -65882,7 +65972,7 @@ export interface operations {
             };
         };
     };
-    get_18: {
+    get_19: {
         parameters: {
             query?: never;
             header?: never;
@@ -66362,7 +66452,7 @@ export interface operations {
             };
         };
     };
-    get_17: {
+    get_18: {
         parameters: {
             query: {
                 from: string;
@@ -76188,7 +76278,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -81366,7 +81456,7 @@ export interface operations {
             };
         };
     };
-    get_16: {
+    get_17: {
         parameters: {
             query: {
                 purpose: string;
@@ -83121,7 +83211,7 @@ export interface operations {
             };
         };
     };
-    get_15: {
+    get_16: {
         parameters: {
             query?: never;
             header?: never;
@@ -83969,7 +84059,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -84009,7 +84099,7 @@ export interface operations {
             };
         };
     };
-    update_2: {
+    update_3: {
         parameters: {
             query?: never;
             header?: {
@@ -84497,7 +84587,7 @@ export interface operations {
             };
         };
     };
-    get_14: {
+    get_15: {
         parameters: {
             query?: never;
             header?: never;
@@ -85620,7 +85710,7 @@ export interface operations {
             };
         };
     };
-    get_13: {
+    get_14: {
         parameters: {
             query?: never;
             header?: never;
@@ -88364,7 +88454,7 @@ export interface operations {
             };
         };
     };
-    get_12: {
+    get_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -88818,7 +88908,7 @@ export interface operations {
             };
         };
     };
-    get_1: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -88858,7 +88948,7 @@ export interface operations {
             };
         };
     };
-    update_1: {
+    update_2: {
         parameters: {
             query?: never;
             header?: {
@@ -89424,7 +89514,7 @@ export interface operations {
             };
         };
     };
-    get_11: {
+    get_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -90894,7 +90984,7 @@ export interface operations {
             };
         };
     };
-    get_10: {
+    get_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -94541,7 +94631,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    get_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -96412,7 +96502,7 @@ export interface operations {
             };
         };
     };
-    get_8: {
+    get_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -96741,7 +96831,7 @@ export interface operations {
             };
         };
     };
-    get_7: {
+    get_1: {
         parameters: {
             query?: never;
             header?: never;
@@ -96772,6 +96862,88 @@ export interface operations {
             };
             /** @description RETURNS_CLAIM_NOT_FOUND (also another tenant's claim) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+        };
+    };
+    update_1: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SupplierClaimCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description Field errors and RETURNS_CLAIM_* as when raising a claim */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description The claim, the supplier or a medicine does not exist */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_EDITABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description Business rules as when raising a claim */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SupplierClaimDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
