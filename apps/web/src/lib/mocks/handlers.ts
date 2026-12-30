@@ -1347,7 +1347,24 @@ const mockCounterPayment = (id: string) => {
   const p = mockCounterPayments.get(id)!;
   return { id, amount: p.amount, ...(mockGateway.keyId?.startsWith("rzp_live_") ? { kind: "UPI_QR", url: `https://rzp.io/i/${id.slice(0, 8)}`, image: upiPoster(`upi://pay?pa=synthetic@rzp&pn=Synthetic&tr=${id}&am=${p.amount}&cu=INR`) } : { kind: "LINK", url: `https://rzp.io/i/${id.slice(0, 8)}` }), status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
 };
-let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
+// ---- online payments (POS-08): one on no bill, one on a bill with a posted return, one the customer never paid.
+type OnlineMock = { id: string; amount: string; status: string; paymentId?: string; invoiceNo?: string; note?: { id: string; docNo: string; total: string }; refunds: { id: string; amount: string; status: string; reason: string; creditNoteNo?: string; createdAt: string }[] };
+let onlineRows: OnlineMock[] | null = null;
+const onlinePayments = (): OnlineMock[] => (onlineRows ??= [
+  { id: "0b7e5a52-0000-4000-8000-0000000000a1", amount: "150.00", status: "PAID", paymentId: "pay_synthetic00a1", refunds: [] },
+  { id: "0b7e5a52-0000-4000-8000-0000000000a2", amount: "224.00", status: "PAID", paymentId: "pay_synthetic00a2", invoiceNo: "INV/26-27/000071", note: { id: "0b7e5a52-0000-4000-8000-0000000000c1", docNo: "CN/26-27/000004", total: "112.00" }, refunds: [] },
+  { id: "0b7e5a52-0000-4000-8000-0000000000a3", amount: "90.00", status: "EXPIRED", refunds: [] },
+]);
+const onlineView = (x: OnlineMock) => {
+  const back = (withNote: boolean) => x.refunds.filter((r) => r.status !== "FAILED" && Boolean(r.creditNoteNo) === withNote).reduce((sum, r) => sum + posPaise(r.amount), 0n);
+  const noteLeft = x.note ? posPaise(x.note.total) - back(true) : 0n;
+  return {
+    id: x.id, branchName: "Main", amount: x.amount, status: x.status, paymentId: x.paymentId, askedAt: "2026-12-30T09:55:00Z", paidAt: x.paymentId ? "2026-12-30T10:00:00Z" : undefined,
+    invoiceNo: x.invoiceNo, invoiceId: x.invoiceNo ? "0b7e5a52-0000-4000-8000-0000000000b1" : undefined, billed: x.invoiceNo ? x.amount : undefined, refunded: posText(back(true) + back(false)),
+    refundable: x.status === "PAID" && !x.invoiceNo ? posText(posPaise(x.amount) - back(false)) : "0.00", refunds: x.refunds, notes: x.note && noteLeft > 0n ? [{ ...x.note, date: "2026-12-30", left: posText(noteLeft) }] : [],
+  };
+};
+let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined, webhookPath: undefined as string | undefined };
 const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
 const mockPlanning: { routes: Record<string, unknown>[]; trips: Record<string, unknown>[] } = { routes: [], trips: [] };
 let mockBranding: Record<string, string> = {};
@@ -18109,9 +18126,42 @@ export const builtHandlers = [
   http.get(`${API}/payment-gateway`, () => HttpResponse.json(mockGateway)),
   http.put(`${API}/payment-gateway`, async ({ request }) => {
     const body = (await request.json()) as { keyId: string; enabled: boolean };
-    mockGateway = { connected: true, enabled: body.enabled, keyId: body.keyId };
+    mockGateway = { ...mockGateway, connected: true, enabled: body.enabled, keyId: body.keyId };
     return HttpResponse.json(mockGateway);
   }),
+  http.post(`${API}/payment-gateway/webhook`, () => {
+    mockGateway.webhookPath = "/api/v1/public/payment-gateway/0b7e5a52-0000-4000-8000-000000000001/webhook";
+    return HttpResponse.json({ path: mockGateway.webhookPath, secret: `synthetic-secret-${newId().slice(0, 8)}` });
+  }),
+  http.get(`${API}/online-payments`, withAuth(({ user, request }) => {
+    if (!permissionsOf(user).includes("payment.online.view")) return denied();
+    const p = new URL(request.url).searchParams;
+    const show = p.get("show") ?? "ALL";
+    return HttpResponse.json(pageOf(onlinePayments().map(onlineView).filter((x) => show === "ALL" || (show === "PAID" ? x.status === "PAID" : show === "UNBILLED" ? x.status === "PAID" && !x.invoiceNo && x.refundable !== "0.00" : x.refunded !== "0.00")), p));
+  })),
+  http.get(`${API}/online-payments/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.online.view")) return denied();
+    const found = onlinePayments().find((x) => x.id === params.id);
+    return found ? HttpResponse.json(onlineView(found)) : problem(404, "PAYMENT_REQUEST_NOT_FOUND", "That payment was not found.");
+  })),
+  http.post(`${API}/online-payments/:id/check`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("payment.online.view")) return denied();
+    const found = onlinePayments().find((x) => x.id === params.id);
+    if (!found) return problem(404, "PAYMENT_REQUEST_NOT_FOUND", "That payment was not found.");
+    for (const r of found.refunds) r.status = "PROCESSED";
+    return HttpResponse.json(onlineView(found));
+  })),
+  http.post(`${API}/online-payments/:id/refunds`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("payment.online.refund")) return denied();
+    const found = onlinePayments().find((x) => x.id === params.id);
+    if (!found) return problem(404, "PAYMENT_REQUEST_NOT_FOUND", "That payment was not found.");
+    const body = (await request.json()) as { amount: string; creditNoteId?: string; reason: string };
+    const now = onlineView(found);
+    const left = body.creditNoteId ? now.notes.find((n) => n.id === body.creditNoteId)?.left ?? "0.00" : now.refundable;
+    if (posPaise(body.amount) > posPaise(left)) return problem(422, "PAYMENT_REFUND_TOO_MUCH", `Only ₹${left} can go back.`, { field: "amount" });
+    found.refunds.push({ id: newId(), amount: posText(posPaise(body.amount)), status: "PENDING", reason: body.reason, creditNoteNo: body.creditNoteId ? found.note?.docNo : undefined, createdAt: new Date().toISOString() });
+    return HttpResponse.json(onlineView(found), { status: 201 });
+  })),
   http.post(`${API}/payment-gateway/test`, () => HttpResponse.json({ ...mockGateway, lastOkAt: "2026-12-23T10:00:00Z" })),
   http.get(`${API}/compliance/controlled-stock/export`, () => new HttpResponse("Date", { headers: { "Content-Type": "text/csv" } })),
   http.get(`${API}/compliance/controlled-stock`, () => HttpResponse.json({ schedules: ["H1", "X"], truncated: false, items: [{ date: "2026-12-05", branch: "Main", item: "Alpraz 0.5", schedule: "H1", batchNo: "B1", type: "PURCHASE", docNo: "PI-1", inward: "10", balance: "10" }] })),
