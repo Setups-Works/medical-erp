@@ -127,7 +127,7 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
       <Dialog open={shown} onOpenChange={(o) => { if (!o) close(); }}>
         <DialogContent
           title={`Pay ${formatMoney(seen?.amount ?? total)} by UPI`}
-          description="The customer scans this with the phone's camera and pays with any UPI app."
+          description={asked?.kind === "UPI_QR" ? "The customer scans this with GPay, PhonePe, Paytm or any UPI app." : "The customer scans this with the phone's camera and pays with any UPI app."}
           // The counter's F-keys belong to the bill behind; Escape still closes this.
           onKeyDown={(e) => { if (/^F\d+$/.test(e.key) || e.altKey) { e.preventDefault(); e.nativeEvent.stopPropagation(); } }}
           // Focus stays on the dialog itself: a stray Enter (or scan) must not press "Paid another way".
@@ -141,11 +141,16 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
           }
         >
           <div className="flex flex-col items-center gap-3 text-center" data-testid="pos-razorpay-dialog">
-            {waiting && <span data-testid="pos-razorpay-qr"><InvoiceQr value={seen.url!} size={220} label={`Razorpay QR code for ${formatMoney(seen.amount)}`} /></span>}
+            {waiting && <span data-testid="pos-razorpay-qr">{asked?.image
+              // Razorpay's own picture of the QR: a data URI from our API, so next/image has nothing to do.
+              // eslint-disable-next-line @next/next/no-img-element
+              ? <img src={asked.image} alt={`UPI QR code for ${formatMoney(seen.amount)}`} className="max-h-[55dvh] w-auto max-w-full rounded-ctl" />
+              : <InvoiceQr value={seen.url!} size={220} label={`${asked?.kind === "UPI_QR" ? "UPI" : "Razorpay"} QR code for ${formatMoney(seen.amount)}`} />}</span>}
             <p className="text-[13px] text-ink-2" role="status">
               {waiting ? "Waiting for the payment. The bill saves by itself when it arrives." : ask.isPending ? "Making the QR…" : status === "EXPIRED" || status === "CANCELLED" ? "This QR has ended without a payment." : ""}
             </p>
-            {gateway.data.testMode && <p className="text-[12px] text-ink-3">Test mode: no real money moves. On the payment page, pay with the UPI ID <span className="font-mono text-ink-2">success@razorpay</span>.</p>}
+            {gateway.data.testMode && <p className="text-[12px] text-ink-3">Test mode: no real money moves, and UPI apps can&rsquo;t scan test QRs. Scan with the camera and pay with the UPI ID <span className="font-mono text-ink-2">success@razorpay</span>. Live keys show a QR for UPI apps.</p>}
+            {waiting && !gateway.data.testMode && asked?.kind === "LINK" && <p className="text-[12px] text-ink-3">To let customers scan inside their UPI app, ask Razorpay support to switch on QR Codes for your account.</p>}
             {ask.isError && <p role="alert" className="text-[13px] text-critical" data-testid="pos-razorpay-error">{problemMessage(ask.error, "Couldn't make the QR.")}</p>}
           </div>
         </DialogContent>

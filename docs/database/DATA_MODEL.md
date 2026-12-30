@@ -579,7 +579,7 @@ Also: `salesman` gains `unique (id, tenant_id)`; permissions `sales.target.view`
 
 `payment_gateway_connection` (V202612300600): one payment provider per business, secret sealed, last test result.
 
-`payment_gateway_request` (V202612312700, POS-08): a counter payment asked for through that provider: branch, amount, link, status STARTING / WAITING / PAID / CANCELLED / EXPIRED / FAILED, the provider payment id when paid; unique idempotency key per business; RLS. Evidence only: the bill's own payment row carries the payment id as its reference.
+`payment_gateway_request` (V202612312700, POS-08): a counter payment asked for through that provider: branch, amount, kind (LINK / UPI_QR, V202612313100), link, status STARTING / WAITING / PAID / CANCELLED / EXPIRED / FAILED, the provider payment id when paid; unique idempotency key per business; RLS. Evidence only: the bill's own payment row carries the payment id as its reference.
 
 ## Sub-stockists (WHS-18, `V202612300400`, owned by `sales`)
 

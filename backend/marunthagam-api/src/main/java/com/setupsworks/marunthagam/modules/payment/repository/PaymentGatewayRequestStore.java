@@ -17,7 +17,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class PaymentGatewayRequestStore {
 
-    public record Request(UUID id, UUID branchId, BigDecimal amount, String linkId, String url, String status,
+    public record Request(UUID id, UUID branchId, BigDecimal amount, String kind, String linkId, String url, String status,
             String paymentId, Instant paidAt) {
     }
 
@@ -52,15 +52,15 @@ public class PaymentGatewayRequestStore {
     }
 
     /** Moves an unfinished request on; one that is already finished never changes. False when nothing changed. */
-    public boolean move(UUID tenantId, UUID id, String status, String linkId, String url, String paymentId, Instant paidAt,
+    public boolean move(UUID tenantId, UUID id, String status, String kind, String linkId, String url, String paymentId, Instant paidAt,
             UUID by, Instant now) {
         return jdbc.update("""
-                update payment_gateway_request set status = :status, provider_link_id = coalesce(:link, provider_link_id),
+                update payment_gateway_request set status = :status, kind = coalesce(:kind, kind), provider_link_id = coalesce(:link, provider_link_id),
                     url = coalesce(:url, url), provider_payment_id = :payment, paid_at = :paidAt, updated_at = :now,
                     updated_by = :by, version = version + 1
                  where tenant_id = :t and id = :id and status in ('STARTING', 'WAITING') and status <> :status""",
                 new MapSqlParameterSource("t", tenantId).addValue("id", id).addValue("status", status)
-                        .addValue("link", linkId, Types.VARCHAR).addValue("url", url, Types.VARCHAR)
+                        .addValue("kind", kind, Types.VARCHAR).addValue("link", linkId, Types.VARCHAR).addValue("url", url, Types.VARCHAR)
                         .addValue("payment", paymentId, Types.VARCHAR)
                         .addValue("paidAt", paidAt == null ? null : Timestamp.from(paidAt), Types.TIMESTAMP)
                         .addValue("now", Timestamp.from(now)).addValue("by", by)) == 1;
@@ -69,7 +69,7 @@ public class PaymentGatewayRequestStore {
     private static Request row(ResultSet rs, int n) throws SQLException {
         Timestamp paid = rs.getTimestamp("paid_at");
         return new Request(rs.getObject("id", UUID.class), rs.getObject("branch_id", UUID.class),
-                rs.getBigDecimal("amount"), rs.getString("provider_link_id"), rs.getString("url"),
+                rs.getBigDecimal("amount"), rs.getString("kind"), rs.getString("provider_link_id"), rs.getString("url"),
                 rs.getString("status"), rs.getString("provider_payment_id"), paid == null ? null : paid.toInstant());
     }
 }

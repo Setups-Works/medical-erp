@@ -170,7 +170,7 @@ test.describe("POS billing", () => {
     await expect(page.getByTestId("pos-doctor")).toHaveText("Dr Synthetic");
   });
 
-  const razorpayOn = (page: Page) => page.evaluate(() => fetch("/api/v1/payment-gateway", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId: "rzp_test_synthetic1", keySecret: "synthetic", enabled: true }) }));
+  const razorpayOn = (page: Page, mode: "test" | "live" = "test") => page.evaluate((m) => fetch("/api/v1/payment-gateway", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId: `rzp_${m}_synthetic1`, keySecret: "synthetic", enabled: true }) }), mode);
 
   test("Razorpay: Save on a UPI bill opens the QR, and the bill saves itself with the payment id once paid", async ({ page }) => {
     await razorpayOn(page);
@@ -180,9 +180,20 @@ test.describe("POS billing", () => {
     const posted = page.waitForRequest((r) => r.url().endsWith("/api/v1/pos/bills") && r.method() === "POST");
     await page.getByTestId("pos-pay").click();
     await expect(page.getByRole("img", { name: "Razorpay QR code for ₹84.00" })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByText("Test mode: no real money moves.")).toBeVisible();
+    await expect(page.getByText("Test mode: no real money moves")).toBeVisible();
     expect((await posted).postDataJSON().payments).toEqual([{ tender: "UPI", amount: "84.00", reference: "pay_synthetic0001" }]);
     await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
+  });
+
+  test("Razorpay live keys: the QR is one that UPI apps scan themselves", async ({ page }) => {
+    await razorpayOn(page, "live");
+    await add(page, "cough");
+    await page.getByTestId("pos-mode-UPI").click();
+    await expect(page.getByTestId("pos-razorpay-ask")).toBeEnabled();
+    await page.getByTestId("pos-pay").click();
+    await expect(page.getByRole("img", { name: "UPI QR code for ₹84.00" }).last()).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("dialog")).toContainText("scans this with GPay, PhonePe");
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/", { timeout: 15_000 });
   });
 
   test("Razorpay: closing the QR saves nothing; paid another way saves the bill", async ({ page }) => {

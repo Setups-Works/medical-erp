@@ -27208,6 +27208,8 @@ export interface components {
             amount?: string;
             /** Format: uuid */
             id?: string;
+            image?: string;
+            kind?: string;
             /** Format: date-time */
             paidAt?: string;
             paymentId?: string;
