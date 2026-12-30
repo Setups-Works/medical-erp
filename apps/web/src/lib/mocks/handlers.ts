@@ -3265,7 +3265,7 @@ const companyProfileHandlers = [
 
 const LICENCE_KINDS: [string, string, boolean][] = [["DRUG_RETAIL", "Retail drug licence", true], ["DRUG_WHOLESALE", "Wholesale drug licence", true], ["FSSAI", "FSSAI licence", false], ["NARCOTIC", "Narcotic licence", false]];
 type MockBranchLicence = { kind: string; number: string; validTo?: string };
-type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; updatedAt: string; version: number };
+type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; off?: boolean; updatedAt: string; version: number };
 const mockBranches: MockBranch[] = [
   { id: SERIES_BRANCHES[0]!.id, companyId: mockFirms[0]!.id, headOffice: true, name: "Head office", code: "HO", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", licences: [{ kind: "DRUG_RETAIL", number: "TN-R-0001", validTo: "2030-03-31" }], updatedAt: new Date().toISOString(), version: 0 },
   { id: SERIES_BRANCHES[1]!.id, companyId: mockFirms[0]!.id, headOffice: false, name: "Anna Nagar", code: "AN", addressLine1: "22 Sample Road", pin: "600040", city: "Chennai", phone: "+919800000001", licences: [], updatedAt: new Date().toISOString(), version: 0 },
@@ -3275,7 +3275,7 @@ const branchView = (b: MockBranch) => {
   return {
     id: b.id, companyId: b.companyId, firmName: firmName(firm), firmGstin: firm.gstin, headOffice: b.headOffice, name: b.name, code: b.code, addressLine1: b.addressLine1, addressLine2: b.addressLine2, pin: b.pin, city: b.city, district: b.district,
     stateCode: firm.stateCode, stateName: stateName(firm.stateCode), phone: b.phone, email: b.email,
-    licences: b.licences.map((l) => ({ ...l, kindLabel: LICENCE_KINDS.find(([c]) => c === l.kind)?.[1] })), updatedAt: b.updatedAt, version: b.version,
+    licences: b.licences.map((l) => ({ ...l, kindLabel: LICENCE_KINDS.find(([c]) => c === l.kind)?.[1] })), active: !b.off, updatedAt: b.updatedAt, version: b.version,
   };
 };
 function checkBranch(b: Json): Response | Pick<MockBranch, "name" | "code" | "addressLine1" | "addressLine2" | "pin" | "city" | "district" | "phone" | "email"> {
@@ -3301,6 +3301,17 @@ const branchHandlers = [
     params.slug === "sample-medicals"
       ? HttpResponse.json({ businessName: "Sample Medicals", branchName: "Main branch", about: "Family pharmacy.", address: "1 Sample Road, Chennai, Tamil Nadu 600001", phone: "+919876543210", whatsapp: "+919876543210", hours: [1, 2, 3, 4, 5, 6].map((day) => ({ day, opens: "09:00", closes: "21:00" })), openNow: true, today: 3 })
       : problem(404, "TENANCY_STORE_NOT_FOUND", "We couldn’t find this shop’s page.")),
+  http.put(`${API}/branches/:id/status`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+    const row = mockBranches.find((x) => x.id === params.id);
+    if (!row) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+    if (ifMatchOf(request) !== row.version) return conflict();
+    const { active } = await body(request);
+    // The seeded branch still has stock, so the refusal can be tried.
+    if (!active && row.code === "AN") return problem(409, "TENANCY_BRANCH_IN_USE", "Finish or cancel these in the branch first. batches in stock: 3, held bills: 1.");
+    Object.assign(row, { off: !active, version: row.version + 1 });
+    return HttpResponse.json(branchView(row), { headers: { ETag: `"${row.version}"` } });
+  })),
   http.get(
     `${API}/branches/options`,
     withAuth(({ user }) =>

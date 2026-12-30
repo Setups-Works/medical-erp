@@ -2857,6 +2857,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/branches/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a branch off or on
+         * @description If-Match: its version. Off: only when it holds no stock and has nothing open; it then takes no new documents and its history stays.
+         */
+        put: operations["setBranchStatus"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/branches/{id}/store-page": {
         parameters: {
             query?: never;
@@ -25618,6 +25638,7 @@ export interface components {
             pin: string;
         };
         BranchSettingsView: {
+            active?: boolean;
             addressLine1?: string;
             addressLine2?: string;
             city?: string;
@@ -25642,7 +25663,11 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        BranchStatusRequest: {
+            active: boolean;
+        };
         BranchSummary: {
+            active?: boolean;
             code?: string;
             headOffice?: boolean;
             /** Format: uuid */
@@ -52752,6 +52777,70 @@ export interface operations {
                 };
             };
             /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    setBranchStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, or the plan has no room for one more branch */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_NOT_FOUND (also another business's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_IN_USE, TENANCY_BRANCH_IS_HEAD_OFFICE, COMMON_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -125,7 +125,7 @@ public class GiftVoucherService implements ReturnCredits {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         Set<UUID> mine = mine(tenantId);
-        return new Options(branches.branches(tenantId).stream().filter(b -> mine.contains(b.id())).map(b -> new Choice(b.id().toString(), b.name())).toList(),
+        return new Options(branches.open(tenantId).stream().filter(b -> mine.contains(b.id())).map(b -> new Choice(b.id().toString(), b.name())).toList(),
                 tenders().entrySet().stream().map(e -> new Choice(e.getKey(), e.getValue())).toList(), String.valueOf(settings.number("voucher.max_value")),
                 today().plusMonths(settings.number("voucher.valid_months")));
     }

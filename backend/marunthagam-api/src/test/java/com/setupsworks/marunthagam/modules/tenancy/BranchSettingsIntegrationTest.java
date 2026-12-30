@@ -75,6 +75,46 @@ class BranchSettingsIntegrationTest {
     }
 
     @Test
+    void aBranchIsSwitchedOffOnlyWhenEmptyAndThenTakesNoDocument() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "branchoff", "branches-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "branchoffx", "branches-terms");
+        Firms firms = seedFirms(owner);
+        UUID shop = UUID.fromString(JsonPath.read(postJson(owner, create(firms.main(), "Closing shop", "CLS", null, null))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.active").value(true)).andReturn().getResponse().getContentAsString(), "$.id"));
+        String off = "{\"active\":false}";
+        call(put(URL + "/" + firms.head() + "/status").header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TENANCY_BRANCH_IS_HEAD_OFFICE"));
+        call(put(URL + "/" + shop + "/status").header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off), other)
+                .andExpect(status().isNotFound());
+
+        // An open cash shift keeps it open.
+        com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into cash_shift (id, tenant_id, branch_id, opened_by, opening_float, opened_at, created_at, updated_at)
+                values (?, ?, ?, ?, 0, now(), now(), now())""", Uuids.v7(), owner.tenantId(), shop, owner.userId()));
+        call(put(URL + "/" + shop + "/status").header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TENANCY_BRANCH_IN_USE"))
+                .andExpect(jsonPath("$.open[0]").value("open cash shifts: 1"));
+        com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("delete from cash_shift where branch_id = ?", shop));
+
+        call(put(URL + "/" + shop + "/status").header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(false));
+        call(get(URL), owner).andExpect(jsonPath("$.totalItems").value(2));
+        call(get("/api/v1/stock-transfers/options"), owner).andExpect(jsonPath("$.toBranches[?(@.id == '%s')]".formatted(shop)).isEmpty());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> transactions.execute(t -> series.next(shop, "SALES_INVOICE", Uuids.v7(), null))))
+                .hasMessageContaining("switched off");
+        call(put(URL + "/" + shop + "/status").header("If-Match", "\"1\"").contentType(MediaType.APPLICATION_JSON).content("{\"active\":true}"), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.active").value(true));
+    }
+
+    @Autowired
+    com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade series;
+
+    @Autowired
+    org.springframework.transaction.support.TransactionTemplate transactions;
+
+    @Test
     void branchRules() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "branchowner", "branches-terms");
         Firms firms = seedFirms(owner);

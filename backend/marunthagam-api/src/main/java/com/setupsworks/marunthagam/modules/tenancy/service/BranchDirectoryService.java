@@ -26,7 +26,7 @@ class BranchDirectoryService implements BranchDirectory {
         // Repository already orders by creation; a stable sort keeps that order behind the head office.
         return branches.findByTenantIdOrderByCreatedAtAsc(tenantId).stream()
                 .sorted(Comparator.comparing((Branch b) -> !b.isHeadOffice()))
-                .map(b -> new BranchSummary(b.getId(), b.details().name(), b.getCode(), b.isHeadOffice()))
+                .map(b -> new BranchSummary(b.getId(), b.details().name(), b.getCode(), b.isHeadOffice(), b.isActive()))
                 .toList();
     }
 }

@@ -1130,7 +1130,7 @@ public class PosBillService {
 
     List<BranchSummary> usableBranches(UUID tenantId) {
         UUID userId = TenantContext.userId().orElse(null);
-        List<BranchSummary> all = branches.branches(tenantId);
+        List<BranchSummary> all = branches.open(tenantId);
         Set<UUID> usable = branchAccess.usable(tenantId, userId, all.stream().map(BranchSummary::id).toList());
         return all.stream().filter(b -> usable.contains(b.id())).toList();
     }

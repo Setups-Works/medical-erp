@@ -119,7 +119,7 @@ public class CashShiftService {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         Set<UUID> mine = mine(tenantId);
-        return new Options(branches.branches(tenantId).stream().filter(b -> mine.contains(b.id())).map(b -> new BranchOption(b.id(), b.name())).toList(), denominations(), NOTE_MAX, permissions.has(MANAGE));
+        return new Options(branches.open(tenantId).stream().filter(b -> mine.contains(b.id())).map(b -> new BranchOption(b.id(), b.name())).toList(), denominations(), NOTE_MAX, permissions.has(MANAGE));
     }
 
     @Transactional(readOnly = true)
