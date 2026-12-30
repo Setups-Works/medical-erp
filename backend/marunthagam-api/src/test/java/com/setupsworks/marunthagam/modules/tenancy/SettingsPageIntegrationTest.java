@@ -82,7 +82,7 @@ class SettingsPageIntegrationTest {
                 .andExpect(jsonPath("$.groups[1].label").value("Pricing and rounding"))
                 .andExpect(jsonPath("$.groups[0].settings[*].key").value(contains("stock.negative_policy",
                         "stock.fefo_default", "stock.near_expiry_days", "stock.expiry_block_days", "stock.low_stock_alerts",
-                        "stock.reserved_blocks_sale", "stock.mrp_increase_allowed", "reorder.velocity_days", "reorder.lead_time_days", "reorder.cover_days", "party.transport_defaults")))
+                        "stock.reserved_blocks_sale", "stock.mrp_increase_allowed", "stock.valuation_method", "reorder.velocity_days", "reorder.lead_time_days", "reorder.cover_days", "party.transport_defaults")))
                 .andExpect(jsonPath("$.groups[1].settings[*].key").value(contains("pricing.round_grand_total",
                         "pricing.mrp_inclusive", "pricing.loose_sale", "pricing.max_discount_percent",
                         "pricing.discount_caps_enabled", "pricing.discount_order",

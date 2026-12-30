@@ -451,7 +451,13 @@ export const REORDER_API_FIELDS = {
 
 export const VALUATION_HREF = "/inventory/valuation/";
 export const VALUATION_VIEW = "inventory.valuation.view";
-export const VALUATION_METHOD_NOTE = "Valued at each batch’s landed cost, rule to be confirmed. FIFO and weighted average are not built.";
+/** How the page's figures were worked out; the method is a setting (Settings, Stock). */
+export const valuationMethodNote = (method: string | undefined) =>
+  method === "WEIGHTED_AVERAGE"
+    ? "Valued at the weighted average cost of each medicine in each branch."
+    : method === "FIFO"
+      ? "Valued first in, first out: what is left is the newest stock that came in."
+      : "Valued at each batch’s landed cost.";
 
 export const GROUP_OPTIONS = [
   { value: "BRANCH", label: "Branch" },

@@ -13,7 +13,7 @@ import { STOCK_PAGE_SIZE, useStock, type StockView } from "../queries";
 import { STOCK_PERMISSION, STOCK_VIEW_OPTIONS, batchValueText, formatQty, isSearchTooShort, parseStockView, rowExpiryBadge } from "../utils";
 import { StockItemSheet } from "./StockItemSheet";
 
-const VALUATION_NOTE = "Valued at each batch’s landed cost (rule to be confirmed).";
+const VALUATION_NOTE = "Valued at each batch’s landed cost.";
 
 /**
  * Stock overview (/inventory/stock, RPT-04 current stock + INV-10 valuation): every medicine with stock on hand, how many

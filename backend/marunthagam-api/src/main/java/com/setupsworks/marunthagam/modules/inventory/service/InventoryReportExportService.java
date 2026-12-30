@@ -27,6 +27,7 @@ import com.setupsworks.marunthagam.modules.inventory.repository.ExpiryStore.Rang
 import com.setupsworks.marunthagam.modules.inventory.repository.ReorderStore;
 import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
 import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore;
+import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -53,10 +54,12 @@ public class InventoryReportExportService {
     private final ReportExporter exporter;
     private final PermissionChecker permissions;
     private final Clock clock;
+    private final SettingsFacade settings;
 
     InventoryReportExportService(StockStore stock, ExpiryStore expiry, ReorderStore reorder, ValuationStore valuation,
             ExpiryDashboardService expiryService, InventoryProperties properties, ReportExporter exporter,
-            PermissionChecker permissions, Clock clock) {
+            PermissionChecker permissions, Clock clock,
+            SettingsFacade settings) {
         this.stock = stock;
         this.expiry = expiry;
         this.reorder = reorder;
@@ -66,6 +69,7 @@ public class InventoryReportExportService {
         this.exporter = exporter;
         this.permissions = permissions;
         this.clock = clock;
+        this.settings = settings;
     }
 
     public long stock(String q, UUID branchId, StockView view, Sink sink) {
@@ -194,7 +198,7 @@ public class InventoryReportExportService {
         java.time.Instant cutoff = ValuationRules.cutoff(date);
         Map<String, Object> shown = filters(search, branchId, "groupBy", by);
         shown.put("asOn", date);
-        shown.put("method", ValuationRules.METHOD);
+        shown.put("method", settings.option(ValuationRules.METHOD_SETTING));
         return exporter.export(new Export(ValuationService.VIEW, "stock-valuation", "the stock valuation report",
                 List.of(by == ValuationGroup.BRANCH ? "Branch" : "Medicine", "Quantity", "Value", "Batches",
                         "Batches without a cost"),

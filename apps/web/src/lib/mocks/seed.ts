@@ -28,6 +28,7 @@ export const LISTS = {
   language: list([["EN", "English"], ["TA", "தமிழ் (Tamil)"], ["HI", "हिन्दी (Hindi)"]]),
   support_language: list([["EN", "English"]]),
   registration_type: list([["REGULAR", "Regular"], ["COMPOSITION", "Composition"], ["UNREGISTERED", "Not registered"]]),
+  stock_valuation_method: list([["BATCH_COST", "Each batch at its own cost"], ["WEIGHTED_AVERAGE", "Weighted average"], ["FIFO", "First in, first out (FIFO)"]]),
   negative_stock_policy: list([["BLOCK", "Block the sale"], ["WARN", "Warn and allow"]]),
   setting_group: list([["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"]]),
   safety_ack_mode: list([["OFF", "No safety warnings"], ["BILLER", "Show warnings; whoever makes the bill confirms them"], ["PHARMACIST", "Show warnings; only a pharmacist or the owner confirms them"]]),
