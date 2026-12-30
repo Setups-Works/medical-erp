@@ -47,7 +47,7 @@ class MobileVerificationService implements MobileVerification {
         if (user.isMobileVerified()) {
             throw alreadyVerified();
         }
-        if (!smsSender.enabled()) {
+        if (!smsSender.ready(SmsSender.VERIFICATION)) {
             throw new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "NOTIFICATION_CHANNEL_DISABLED",
                     "SMS verification isn't switched on yet. You can continue; we'll ask later.");
         }
@@ -64,8 +64,9 @@ class MobileVerificationService implements MobileVerification {
                 .forEach(v -> v.consume(now));
         String code = "%06d".formatted(RANDOM.nextInt(1_000_000));
         verifications.save(Verification.sms(user.getTenantId(), userId, code, now.plus(properties.smsTtl()), now));
-        OutgoingSms sms = new OutgoingSms(user.getMobile(), "%s is your Marunthagam verification code. It works for %d minutes. Do not share it."
-                .formatted(code, properties.smsTtl().toMinutes()));
+        String text = "%s is your Marunthagam verification code. It works for %d minutes. Do not share it."
+                .formatted(code, properties.smsTtl().toMinutes());
+        OutgoingSms sms = OutgoingSms.platform(SmsSender.VERIFICATION, user.getMobile(), text, text);
         afterCommit(() -> smsSender.send(sms));
     }
 

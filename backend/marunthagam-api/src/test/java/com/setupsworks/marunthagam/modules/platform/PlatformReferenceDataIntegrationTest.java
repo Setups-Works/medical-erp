@@ -121,13 +121,19 @@ class PlatformReferenceDataIntegrationTest {
                 .andExpect(jsonPath("$.items[?(@.code == 'HSN')].status").value("LATER"))
                 .andExpect(jsonPath("$.items[?(@.code == 'CEILING_PRICE')].loadable").value(false));
 
+        // The list ships loaded; a file that would shrink it is refused unless staff insist.
+        mvc.perform(get("/api/v1/platform/reference-data").header("Authorization", bearer(staff)))
+                .andExpect(jsonPath("$.items[?(@.code == 'BANNED_DRUG')].status").value("CURRENT"));
+        upload(staff, "BANNED_DRUG", "Composition,Notification No,Notification Date\nExamplol,TEST S.O. 1(E),02-08-2024\n", "2026-11-01", false)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("REFERENCE_LOAD_SHRINKS"));
+
         // The banned list: a bad date and a row with no salt are skipped, the salts are compared without strengths.
         upload(staff, "BANNED_DRUG", """
                 Composition,Notification No,Notification Date
                 Examplol 500 mg + Testsalt 30mg,TEST S.O. 1(E),02-08-2024
                 Examplol,TEST S.O. 2(E),31-02-2024
                 +,TEST S.O. 3(E),2024-08-02
-                """, "2026-11-01", false)
+                """, "2026-11-01", true)
                 .andExpect(status().isCreated()).andExpect(jsonPath("$.rowsLoaded").value(1))
                 .andExpect(jsonPath("$.rowsSkipped").value(2));
 
