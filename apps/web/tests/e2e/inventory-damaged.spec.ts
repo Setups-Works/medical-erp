@@ -32,6 +32,22 @@ test.describe("damage management", () => {
     await expect(page.getByTestId("damaged-note")).toContainText("Record how it was destroyed");
   });
 
+  test("puts damaged goods back on the shelf, never more than there are", async ({ page }) => {
+    await signUpThroughForm(page);
+    await openDamaged(page);
+    await rows(page).first().getByTestId("damaged-move-open").click();
+    const dialog = page.getByTestId("damaged-move");
+    await page.getByTestId("damaged-move-qty").fill("6");
+    await page.getByTestId("damaged-move-save").click();
+    await expect(dialog).toContainText("There isn't that much in damaged stock.");
+    await expect(dialog).toContainText("Give a reason of at least 3 characters.");
+    await page.getByTestId("damaged-move-qty").fill("2");
+    await page.getByTestId("damaged-move-note").fill("Only the outer box was wet");
+    await page.getByTestId("damaged-move-save").click();
+    await expect(dialog).toHaveCount(0);
+    await expect(rows(page).first()).toContainText("3");
+  });
+
   test("search narrows the list and needs two letters", async ({ page }) => {
     await signUpThroughForm(page);
     await openDamaged(page);
@@ -105,7 +121,7 @@ test.describe("damage management", () => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.stock", "empty"));
     await openDamaged(page);
-    await expect(page.getByText("No damaged stock. Stock written off with the damage reason appears here once it is approved.")).toBeVisible();
+    await expect(page.getByText("No damaged stock. Approved damage write-offs and customer returns you can't sell appear here.")).toBeVisible();
   });
 
   test("a failed load shows a friendly error and Try again recovers", async ({ page }) => {

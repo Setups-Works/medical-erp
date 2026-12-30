@@ -87,6 +87,8 @@ class StockDestructionIntegrationTest {
         assertThat(count(a, "select count(*) from stock_destruction")).isEqualTo(1);
         // Recording moves no stock: the adjustment already did.
         assertThat(count(a, "select count(*) from inventory_movement")).isZero();
+        // They left damaged stock with it.
+        assertThat(count(a, "select sum(qty)::int from damaged_stock_balance")).isEqualTo(1);
         // What is left: batch 1 has 1.000, batch 2 none, so only that line is offered.
         read(a, "/candidates").andExpect(jsonPath("$[0].lines.length()").value(1)).andExpect(jsonPath("$[0].lines[0].remaining").value("1.000")).andExpect(jsonPath("$[0].lines[0].destroyed").value("3.000"));
         send(a, body(w.damage(), TODAY.toString(), "AGENCY", w.l1(), "1.5", w.l2(), "0.5", 3), null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("DESTRUCTION_QTY_EXCEEDS"));
@@ -195,6 +197,10 @@ class StockDestructionIntegrationTest {
         int n = 1;
         for (Object[] l : new Object[][] { { l1, b1, n1, q1 }, { l2, b2, n2, q2 } }) {
             jdbc.update("insert into stock_adjustment_line (id, tenant_id, branch_id, adjustment_id, line_no, batch_id, item_id, item_name, batch_no, qty_change, created_at, updated_at) values (?, ?, ?, ?, ?, ?, ?, 'Sample medicine', ?, ?::numeric, now(), now())", l[0], who.tenantId(), branch, id, n++, l[1], item, l[2], l[3]);
+        }
+        if (status.equals("APPROVED") && reason.equals("DAMAGE")) { // what approving through the API writes
+            jdbc.update("insert into damaged_stock_movement (id, tenant_id, branch_id, batch_id, qty_change, kind, source_id, source_line_id, occurred_at) select gen_random_uuid(), tenant_id, branch_id, batch_id, -qty_change, 'WRITTEN_OFF', adjustment_id, id, now() from stock_adjustment_line where adjustment_id = ?", id);
+            jdbc.update("insert into damaged_stock_balance (batch_id, tenant_id, branch_id, qty, updated_at) select batch_id, tenant_id, branch_id, -qty_change, now() from stock_adjustment_line where adjustment_id = ?", id);
         }
     }
 }

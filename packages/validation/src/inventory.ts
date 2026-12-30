@@ -217,3 +217,16 @@ export const mrpRevisionForm = (today: string) =>
         ctx.addIssue({ code: "custom", path: ["ptr"], message: "The PTR can't be more than the MRP." });
       }
     });
+
+// ---------------------------------------------------------------- damaged stock moves (MKT-04)
+
+/** Mirrors DamagedMoveRequest; `most` is what the batch has in damaged stock (the API checks it again). */
+export const damagedMoveForm = (most: string) =>
+  z.object({
+    qty: z
+      .string()
+      .trim()
+      .refine((v) => /^[0-9]{1,9}(\.[0-9]{1,3})?$/.test(v) && units(v) > 0n, "Enter a quantity above zero, up to 3 decimals.")
+      .refine((v) => !/^[0-9]{1,9}(\.[0-9]{1,3})?$/.test(v) || !/^[0-9]+(\.[0-9]{1,4})?$/.test(most) || units(v) <= units(most), "There isn't that much in damaged stock."),
+    note: z.string().transform(tidy).pipe(z.string().min(3, "Give a reason of at least 3 characters.").max(200, "Keep the reason within 200 characters.")),
+  });

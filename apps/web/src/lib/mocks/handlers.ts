@@ -4375,8 +4375,11 @@ const DAMAGED_SEED = [
   { batchId: stockId(201), damaged: 4, claimed: 4, daysAgo: 9 },
   { batchId: stockId(301), damaged: 2, claimed: 1, daysAgo: 20 },
 ];
+/** What was moved out of damaged stock in this session, per batch. */
+const DAMAGED_MOVED_KEY = "meno.mock-damaged-moved.v1";
+const damagedMoved = (): Record<string, number> => JSON.parse(sessionStorage.getItem(DAMAGED_MOVED_KEY) ?? "{}") as Record<string, number>;
 const damagedRows = () =>
-  DAMAGED_SEED.flatMap((d) => {
+  DAMAGED_SEED.map((d) => ({ ...d, damaged: d.damaged - (damagedMoved()[d.batchId] ?? 0) })).filter((d) => d.damaged > 0).flatMap((d) => {
     const hit = stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find(({ b }) => b.id === d.batchId);
     if (!hit) return [];
     const { i, b } = hit;
@@ -4412,7 +4415,20 @@ const damagedHandlers = [
       const rows = (empty ? [] : damagedRows()).filter((r) => (!q || `${r.itemName} ${r.itemCode} ${r.batchNo}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId) && (view !== "UNCLAIMED" || Number(r.unclaimedQty) > 0));
       const costed = rows.filter((r) => r.value !== undefined);
       const totals = { damagedQty: rows.reduce((n, r) => n + Number(r.damagedQty), 0).toFixed(4), unclaimedQty: rows.reduce((n, r) => n + Number(r.unclaimedQty), 0).toFixed(4), value: money(costed.reduce((n, r) => n + Number(r.value), 0)) };
-      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals, movable: true });
+    }),
+  ),
+  http.post(
+    `${API}/stock/damaged/:batchId/moves`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.adjustment.approve")) return denied();
+      const id = String(params.batchId);
+      const body = (await request.json()) as { action: string; qty: string; note: string };
+      const row = damagedRows().find((r) => r.batchId === id);
+      if (!row || Number(body.qty) > Number(row.damagedQty)) return problem(409, "INVENTORY_DAMAGED_NOT_ENOUGH", "There isn't that much of this batch in damaged stock.");
+      if (body.action === "PUT_BACK" && (findBatch(id)?.b.expiryInDays ?? 0) < 0) return problem(422, "INVENTORY_DAMAGED_PUT_BACK_REFUSED", "Only an active batch that has not expired can go back on the shelf.", { field: "action" });
+      sessionStorage.setItem(DAMAGED_MOVED_KEY, JSON.stringify({ ...damagedMoved(), [id]: (damagedMoved()[id] ?? 0) + Number(body.qty) }));
+      return HttpResponse.json({ damagedQty: (Number(row.damagedQty) - Number(body.qty)).toFixed(4) });
     }),
   ),
 ];
@@ -11737,7 +11753,7 @@ const purchaseReturnHandlers = [
     `${API}/purchase-returns`,
     withAuth(async ({ user, tenant, request }) => {
       if (!permissionsOf(user).includes("returns.purchase.manage")) return denied();
-      const b = (await request.json()) as { supplierId?: string; reason?: string; notes?: string; lines?: { batchId?: string; qty?: string; rate?: string }[] };
+      const b = (await request.json()) as { supplierId?: string; reason?: string; notes?: string; fromDamaged?: boolean; lines?: { batchId?: string; qty?: string; rate?: string }[] };
       const mine = savedReturns()[tenant.id] ?? { returns: [], keys: {} };
       const key = request.headers.get("Idempotency-Key");
       const earlier = key ? mine.returns.find((r) => r.id === mine.keys[key]) : undefined;
@@ -11753,7 +11769,9 @@ const purchaseReturnHandlers = [
       for (const [n, l] of b.lines.entries()) {
         const found = batches.find((y) => y.x.id === l.batchId);
         if (!found) return returnProblem(404, "RETURNS_BATCH_NOT_FOUND", "This batch doesn't exist.", `lines[${n}].batchId`);
-        if (d(l.qty || "0").gt(found.x.qty.toFixed(4))) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${found.x.qty} in stock.`, `lines[${n}].qty`);
+        const inDamaged = damagedRows().find((r) => r.batchId === l.batchId)?.damagedQty ?? "0";
+        if (b.fromDamaged && d(l.qty || "0").gt(inDamaged)) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${d(inDamaged).toString()} in damaged stock.`, `lines[${n}].qty`);
+        if (!b.fromDamaged && d(l.qty || "0").gt(found.x.qty.toFixed(4))) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${found.x.qty} in stock.`, `lines[${n}].qty`);
         const amount = d(l.qty || "0").times(l.rate || "0");
         total = total.plus(amount);
         lines.push({ lineNo: n + 1, itemId: found.i.id, itemCode: found.i.code, itemName: found.i.name, batchId: found.x.id, batchNo: found.x.batchNo, expiryDate: stockDay(found.x.expiryInDays), qty: fixed(d(l.qty || "0"), 3), rate: fixed(d(l.rate || "0"), 4), taxable: fixed(amount, 4), gstRate: "0.0000", cgst: "0.0000", sgst: "0.0000", igst: "0.0000", lineTotal: fixed(amount, 4) });
