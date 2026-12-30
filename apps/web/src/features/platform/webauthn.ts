@@ -2,7 +2,24 @@
  * Browser side of the hardware-key ceremonies (SEC-06). The server sends base64url strings; the browser needs
  * buffers. Nothing here decides anything: the server checks every answer.
  */
+type Asked = { ok: boolean; reason?: string; answer?: Record<string, string> };
+type PasskeyBridge = { ask(request: { kind: "get" | "create"; options: unknown }): Promise<Asked>; cancel(): void };
+
+/** The desktop app asks through the computer's browser: its own pages have no web address a passkey could belong to. */
+export const passkeyBridge = (): PasskeyBridge | null => (typeof window === "undefined" ? null : ((window as unknown as { meno?: { passkey?: PasskeyBridge } }).meno?.passkey ?? null));
+
+/** The desktop app doesn't know the web app's address yet (Devices, or asked at sign-in). */
+export class NoWebAddressError extends Error {}
+
+async function throughBrowser(bridge: PasskeyBridge, kind: "get" | "create", options: unknown): Promise<Record<string, string>> {
+  const r = await bridge.ask({ kind, options });
+  if (r.ok && r.answer) return r.answer;
+  if (r.reason === "no-web-address") throw new NoWebAddressError("Set the web address of Marunthagam on this computer first.");
+  throw new Error("No key answered.");
+}
+
 export function webauthnSupported(): boolean {
+  if (passkeyBridge()) return true;
   return typeof window !== "undefined" && typeof window.PublicKeyCredential !== "undefined" && !!navigator.credentials;
 }
 
@@ -25,6 +42,8 @@ type Json = Record<string, unknown>;
 
 /** Asks the key to make a new credential from the server's options. */
 export async function createCredential(publicKey: Json): Promise<{ clientDataJSON: string; attestationObject: string }> {
+  const desktop = passkeyBridge();
+  if (desktop) return (await throughBrowser(desktop, "create", publicKey)) as { clientDataJSON: string; attestationObject: string };
   const pk = publicKey as unknown as {
     challenge: string;
     user: { id: string; name: string; displayName: string };
@@ -45,6 +64,8 @@ export async function createCredential(publicKey: Json): Promise<{ clientDataJSO
 
 /** Asks one of the person's keys to sign the server's challenge. */
 export async function signChallenge(c: { challenge: string; rpId: string; credentialIds: string[]; timeoutSeconds: number }) {
+  const desktop = passkeyBridge();
+  if (desktop) return (await throughBrowser(desktop, "get", c)) as { credentialId: string; clientDataJSON: string; authenticatorData: string; signature: string };
   const cred = (await navigator.credentials.get({
     publicKey: {
       challenge: toBuffer(c.challenge),

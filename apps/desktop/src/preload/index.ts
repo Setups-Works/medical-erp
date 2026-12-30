@@ -17,6 +17,16 @@ contextBridge.exposeInMainWorld("meno", {
     /** Keeps the web app's address on this computer; "" removes it. Null when it isn't an http(s) address. */
     setWebAddress: (url: string): Promise<{ web: string | null; api: string | null } | null> => ipcRenderer.invoke("meno:web-address-set", url),
   },
+  /** Asks for a passkey in the computer's browser (SEC-13), since the app's own pages have no web address. */
+  passkey: {
+    ask: (request: { kind: "get" | "create"; options: unknown }): Promise<{ ok: boolean; reason?: string; answer?: Record<string, string> }> => ipcRenderer.invoke("meno:passkey-ask", request),
+    cancel: (): void => ipcRenderer.send("meno:passkey-cancel"),
+  },
+  /** Alerts while every window is closed (NTF-01); kept on this computer, off unless switched on. */
+  closedAlerts: {
+    get: (): Promise<boolean> => ipcRenderer.invoke("meno:closed-alerts-get"),
+    set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("meno:closed-alerts-set", on),
+  },
   /** Silent printing (no system dialog) on the default printer or a named one the system lists; the bill's own CSS sets the paper. */
   print: {
     silent: (request?: { deviceName?: string; copies?: number }): Promise<{ ok: boolean; reason?: string }> =>

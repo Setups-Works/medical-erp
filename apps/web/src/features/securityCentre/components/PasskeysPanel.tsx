@@ -6,7 +6,7 @@ import type { PasskeyView } from "@marunthagam/api-client";
 import { Button, Callout, Card, ConfirmDialog, DataTable, Field, Input, formatDate, type TableColumn } from "@marunthagam/ui";
 import { PASSKEY_LABEL_MAX, passkeyForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
-import { webauthnSupported } from "@/features/platform/webauthn";
+import { NoWebAddressError, passkeyBridge, webauthnSupported } from "@/features/platform/webauthn";
 import { problemMessage } from "@/lib/problem";
 import { usePasskeys, useRegisterPasskey, useRemovePasskey } from "../queries";
 
@@ -26,7 +26,7 @@ export function PasskeysPanel() {
     const check = passkeyForm.safeParse({ label });
     if (!check.success) return setError(check.error.issues[0]?.message ?? "Name the passkey.");
     setError(null);
-    register.mutate(label.trim(), { onSuccess: () => { toast.success("Passkey added."); setLabel(""); }, onError: (e) => setError(problemMessage(e, "The passkey could not be added. Try again.")) });
+    register.mutate(label.trim(), { onSuccess: () => { toast.success("Passkey added."); setLabel(""); }, onError: (e) => setError(e instanceof NoWebAddressError ? "Set the web address of Marunthagam under Devices first: your browser asks for the passkey there." : problemMessage(e, "The passkey could not be added. Try again.")) });
   };
   const columns: TableColumn<PasskeyView>[] = [
     { key: "label", header: "Passkey", cell: (k) => k.label },
@@ -39,6 +39,7 @@ export function PasskeysPanel() {
       <h2 className="text-[13px] font-medium text-ink">Your passkeys</h2>
       {d && !d.configured && <Callout tone="warning" data-testid="passkey-not-configured">Passkeys are not set up on this server yet.</Callout>}
       {d?.configured && !webauthnSupported() && <Callout tone="warning">This browser can&rsquo;t make passkeys.</Callout>}
+      {register.isPending && passkeyBridge() && <Callout tone="info" action={<Button size="sm" variant="outline" onClick={() => passkeyBridge()?.cancel()}>Cancel</Button>}>Your browser has opened. Make the passkey there, then come back here.</Callout>}
       {error && <Callout tone="critical" data-testid="passkey-error">{error}</Callout>}
       {d?.configured && (
         <div className="flex flex-wrap items-end gap-2">

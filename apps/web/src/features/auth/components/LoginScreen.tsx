@@ -12,6 +12,8 @@ import { isApiError } from "@marunthagam/api-client";
 import { env } from "@/config/env";
 import { useFetchChecklist, useLogin, useStepUpLogin } from "../queries";
 import { appBridge } from "@/lib/publicAddress";
+import { NoWebAddressError, passkeyBridge } from "@/features/platform/webauthn";
+import { WebAddress } from "@/features/devices/components/WebAddress";
 import { landingPath, safeNext, ssoKeyFrom } from "../utils";
 import { AuthHeading, AuthShell } from "./AuthShell";
 import { DesktopSso, rememberedSsoKey } from "./DesktopSso";
@@ -33,6 +35,8 @@ export function LoginScreen() {
   const stepUp = useStepUpLogin();
   const fetchChecklist = useFetchChecklist();
   const [formError, setFormError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [needsAddress, setNeedsAddress] = useState(false);
   const form = useForm<LoginForm, unknown, LoginRequest>({
     resolver: zodResolver(loginRequest),
     defaultValues: { identifier: "", password: "" },
@@ -46,16 +50,24 @@ export function LoginScreen() {
     } catch (e) {
       // A risky sign-in (new device or network) must answer a passkey before any token is issued (SEC-13).
       if (isApiError(e) && e.code === "AUTH_STEP_UP_REQUIRED") {
-        if (desktop) {
+        if (desktop && !passkeyBridge()) {
           setFormError("This sign-in needs your passkey, and the desktop app can't ask for one. Sign in once in the browser on this computer, or ask the business owner.");
           return;
         }
         try {
           const p = e.problem as { challengeId: string; challenge: string; rpId: string; credentialIds: string[]; timeoutSeconds: number };
+          setConfirming(desktop);
           await stepUp.mutateAsync(p);
         } catch (e2) {
+          if (e2 instanceof NoWebAddressError) {
+            setNeedsAddress(true);
+            setFormError("This sign-in needs your passkey, which your browser asks for. Enter the web address you use for Marunthagam, save it, then sign in again.");
+            return;
+          }
           setFormError(isApiError(e2) ? (e2.detail ?? "The passkey check failed. Try again.") : "The passkey check was cancelled or failed. Try again.");
           return;
+        } finally {
+          setConfirming(false);
         }
       } else {
         setFormError(applyApiError(e, form.setError));
@@ -122,10 +134,16 @@ export function LoginScreen() {
             Forgot password?
           </Link>
         </div>
+        {confirming && (
+          <Callout tone="info" data-testid="passkey-waiting" action={<Button type="button" size="sm" variant="outline" onClick={() => passkeyBridge()?.cancel()}>Cancel</Button>}>
+            Your browser has opened. Use your passkey there, then come back here.
+          </Callout>
+        )}
         <Button type="submit" size="lg" loading={isSubmitting} data-testid="login-submit">
           Sign in
         </Button>
       </form>
+      {needsAddress && <div className="mt-6"><WebAddress /></div>}
       <p className="mt-6 text-center text-[13.5px] text-ink-3">
         New to Marunthagam?{" "}
         <Link href="/signup/" className="font-medium text-ink underline-offset-4 hover:underline">

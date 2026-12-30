@@ -5,6 +5,7 @@ import { Callout, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AlertRulesCard } from "./AlertRulesCard";
 import { MyAlertsCard, RoleAlertsCard } from "./AlertChoicesCards";
+import { ClosedAlertsCard } from "./ClosedAlertsCard";
 import { ChannelStatus, MyChannelsCard, RoleChannelsCard } from "./AlertChannelsCards";
 
 const RULES_VIEW = "notification.rule.view";
@@ -28,6 +29,7 @@ export function NotificationSettingsScreen() {
       {header}
       <ChannelStatus />
       <MyAlertsCard />
+      <ClosedAlertsCard />
       <MyChannelsCard />
       {showRules && <AlertRulesCard canManage={permissions.has(RULES_MANAGE)} />}
       {showRules && <RoleAlertsCard canManage={permissions.has(RULES_MANAGE)} />}

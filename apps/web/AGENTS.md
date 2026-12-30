@@ -42,6 +42,7 @@ tests/e2e/                                      Playwright (Ashok; devs add happ
 | Route | Screen | API |
 |---|---|---|
 | `/login` `/signup` `/verify` `/forgot-password` `/reset-password?token=` | `features/auth` | real marunthagam-api (`/auth/login` with email or mobile, `/auth/logout-all`, `/auth/signup`, `/auth/signup/options`, `/auth/verification`, `/auth/verify-email[/resend]`, `/auth/password/forgot`, `/auth/password/reset`) |
+| `/passkey` (SEC-13) | `features/auth` `DesktopPasskeyScreen` + `desktopPasskey.ts`: opened by the desktop app in the computer's browser. The question is read from after `#`; the answer goes to `http://127.0.0.1:<port>/passkey` only, whatever the link says. `features/platform/webauthn.ts` uses the desktop app's bridge when there is one | no API call of its own |
 | `/invite?token=` | `features/auth` `InviteScreen` | real marunthagam-api (`GET /api/v1/invitations/{token}`, `POST …/accept`, public; signs in like login) |
 | `/onboarding` + `business` `pharmacy` `licences` `branches` `books` `configuration` `go-live` | `features/onboarding` | real marunthagam-api (`/api/v1/onboarding/*`, `/gstin-verifications/{gstin}`) |
 | `/onboarding/team` | `features/onboarding` `TeamStep` | real marunthagam-api (`/api/v1/team/options`, `/team/invitations`, `…/{id}/resend`, `…/{id}/revoke`); Zod `teamInvite` in `@marunthagam/validation` |
