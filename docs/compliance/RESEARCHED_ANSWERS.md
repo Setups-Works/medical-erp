@@ -539,10 +539,11 @@ Licensing grace length and restricted mode, invoice-limit type, certificate life
 
 ## Stock transfer delivery challan (INV-08)
 
-- Answer: goods moved between branches of one GSTIN are not a supply (CGST Act s. 7 needs a supply to another person) but travel with a delivery challan (CGST Rules r. 55: consecutive serial number up to 16 characters, date, consignor and consignee name, address and GSTIN, HSN, description, quantity, taxable value, place of delivery). Branches with different GSTINs are distinct persons (s. 25(4), Schedule I item 2): the transfer is a supply and needs a tax invoice. Decided: every transfer prints as a challan numbered from the sending branch's STF series; the value is quantity x purchase rate; no tax is shown on a challan; a transfer between two different GSTINs shows a warning that a tax invoice is needed, which is not built (so the ⚠ on INV-08 stays for that part). E-way bill generation is not built.
+- Answer: goods moved between branches of one GSTIN are not a supply (CGST Act s. 7 needs a supply to another person) but travel with a delivery challan (CGST Rules r. 55: consecutive serial number up to 16 characters, date, consignor and consignee name, address and GSTIN, HSN, description, quantity, taxable value, place of delivery). Branches with different GSTINs are distinct persons (s. 25(4), Schedule I item 2): the transfer is a supply and needs a tax invoice. Decided: every transfer prints as a challan numbered from the sending branch's STF series; the value is quantity x purchase rate; no tax is shown on a challan; a transfer between two different GSTINs shows a warning that a tax invoice is needed (so the ⚠ on INV-08 stays for that part). E-way bill generation is not built.
 - Source: CGST Act 2017 ss. 7, 25(4), Schedule I; CGST Rules 2017 r. 55, read at summary level, 2026-12-22.
 - Confidence: B. Nothing waits on sign-off.
 - Built as: `StockTransferService.detail`.
+- Built 30-12-2026: the tax invoice between two GSTINs. Value is the batch's purchase rate (CGST Rules r.28 second proviso: the invoice value is deemed the open market value where the recipient is eligible for full input tax credit, R-15); a recipient without full credit is refused. Copies: original, duplicate for transporter, triplicate for supplier (r.48(1)). The recipient's credit is counted only after the goods are received (s.16(2)(b)). Decided by the builder: cancel only in transit and in the same month. ⚠ CA to confirm the valuation choice.
 
 ## Stock inward / outward vouchers (IJX-01)
 

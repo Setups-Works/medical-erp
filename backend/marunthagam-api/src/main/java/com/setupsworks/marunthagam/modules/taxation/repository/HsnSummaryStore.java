@@ -79,6 +79,18 @@ public class HsnSummaryStore {
                    and (cast(:companyId as uuid) is null or s.company_id = :companyId)
                    and (cast(:branchId as uuid) is null or s.branch_id = :branchId)
                  group by i.hsn_code, i.id, i.name, u.code, u.name, x.gst_rate
+                union all
+                -- Goods sent to another GSTIN of the business on a tax invoice.
+                select l.hsn, l.item_id, max(l.item_name), u.code, u.name, l.gst_rate, count(*), sum(l.qty), 0, sum(l.taxable),
+                       sum(l.cgst), sum(l.sgst), sum(l.igst), sum(l.taxable + l.cgst + l.sgst + l.igst)
+                  from transfer_invoice_line l
+                  join transfer_invoice s on s.id = l.invoice_id and s.tenant_id = l.tenant_id
+                  join item i on i.id = l.item_id and i.tenant_id = l.tenant_id
+                  left join unit u on u.id = i.pack_unit_id and u.tenant_id = i.tenant_id
+                 where s.tenant_id = :tenantId and s.status = 'POSTED' and s.doc_date between :from and :to
+                   and (cast(:companyId as uuid) is null or s.from_company_id = :companyId)
+                   and (cast(:branchId as uuid) is null or s.from_branch_id = :branchId)
+                 group by l.hsn, l.item_id, u.code, u.name, l.gst_rate
                 """, params(tenantId, from, to, companyId, branchId),
                 (rs, n) -> new ItemLines(rs.getString("hsn"), rs.getObject("item_id", UUID.class),
                         rs.getString("item_name"), rs.getString("unit_code"), rs.getString("unit_label"),
@@ -89,7 +101,11 @@ public class HsnSummaryStore {
 
     /** Posted invoices in the range that have at least one line. */
     public long invoiceCount(UUID tenantId, LocalDate from, LocalDate to, UUID companyId, UUID branchId) {
-        Long n = jdbc.queryForObject("select count(*) " + FROM,
+        Long n = jdbc.queryForObject("select (select count(*) " + FROM + """
+                ) + (select count(*) from transfer_invoice t
+                 where t.tenant_id = :tenantId and t.status = 'POSTED' and t.doc_date between :from and :to
+                   and (cast(:companyId as uuid) is null or t.from_company_id = :companyId)
+                   and (cast(:branchId as uuid) is null or t.from_branch_id = :branchId))""",
                 params(tenantId, from, to, companyId, branchId), Long.class);
         return n == null ? 0 : n;
     }

@@ -175,3 +175,10 @@ Also follow `backend/marunthagam-api/AGENTS.md` (module template) and root `AGEN
 - `/api/v1/gst/returns/*` (ACX-09, RPT-08, GST-03/04/05/10): summary, GSTR-1, GSTR-3B, ITC register, 2B reconciliation from posted documents. Prepare and export only. B2CL limit `meno.gst.b2cl-threshold`, matching tolerance `meno.gst.2b-tolerance`.
 - GST-12 `/api/v1/gst/rcm` (self-invoices; `taxation.api.RcmPosted` makes accounting book Dr input, Cr output), GST-13 `/gst/gstr9`, GST-14 `/gst/ims` (records actions on imported 2B invoices; nothing is sent to GSTN).
 - GST-09 presets: `GET /api/v1/tax-rates/presets` reads `tax_rate_preset` (reference data, changed by migration). They fill the add form; a tenant's rates are only what it saves.
+
+## Tax invoice of a transfer between two GSTINs (INV-08, V202612313300)
+- `GET|POST /api/v1/stock-transfers/{id}/tax-invoice` and `POST …/cancel` (`TransferInvoiceService`). inventory.transfer.view to read; .manage at the sending branch to make or cancel. Tables `transfer_invoice`, `transfer_invoice_line`; document type `TTI`, its own series; one live invoice per transfer, and asking again returns it.
+- Value = quantity x the batch's purchase rate (Rule 28: accepted where the receiver takes full credit). So a composition or unregistered receiver is refused (raise a sales invoice), and so is a sender that can't charge GST. Rate = the HSN's rate today; IGST across state codes, else CGST and SGST halves (`TransferTax`). A missing HSN, a missing rate or cess is refused with the medicine's name.
+- Cancel only while the goods are in transit and in the invoice's own month; afterwards they go back on a new transfer.
+- Returns: GSTR-1 B2B, HSN summary and document series of the sender; input tax credit of the receiver only once the transfer is RECEIVED (s.16(2)(b)), in the month of the later of the two dates.
+- `TransferInvoicePosted` makes the books entries (accounting). Not built: cess on a transfer, e-invoice and e-way bill for it.

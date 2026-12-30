@@ -20850,6 +20850,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-transfers/{id}/tax-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tax invoice of a transfer (the live one, else the last cancelled)
+         * @description Needs inventory.transfer.view.
+         */
+        get: operations["getTransferInvoice"];
+        put?: never;
+        /**
+         * Make and post the tax invoice of a transfer between two GSTINs
+         * @description Needs inventory.transfer.manage at the sending branch. Dated today, numbered from that branch's TTI series, valued at the batches' purchase rate, at each HSN's GST rate of the day: IGST across states, else CGST and SGST. Posts the books of both branches. Asking again returns the first invoice.
+         */
+        post: operations["postTransferInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-transfers/{id}/tax-invoice/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the tax invoice of a transfer that is still in transit
+         * @description Only in the month it was made. The books of both branches are reversed; the number stays used.
+         */
+        post: operations["cancelTransferInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-vouchers": {
         parameters: {
             query?: never;
@@ -43612,6 +43656,7 @@ export interface components {
             status?: string;
             supply?: string;
             taxInvoiceNeeded?: boolean;
+            taxInvoiceNo?: string;
             to?: components["schemas"]["StockTransferSite"];
             /** Format: uuid */
             toBranchId?: string;
@@ -45756,6 +45801,53 @@ export interface components {
             roles?: string[];
             /** Format: uuid */
             userId?: string;
+        };
+        TransferInvoice: {
+            canCancel?: boolean;
+            cancelReason?: string;
+            cgstTotal?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            from?: components["schemas"]["TransferInvoiceParty"];
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            igstTotal?: string;
+            interState?: boolean;
+            lines?: components["schemas"]["TransferInvoiceLine"][];
+            placeOfSupply?: string;
+            sgstTotal?: string;
+            status?: string;
+            taxableTotal?: string;
+            to?: components["schemas"]["TransferInvoiceParty"];
+            /** Format: uuid */
+            transferId?: string;
+            transferNo?: string;
+        };
+        TransferInvoiceCancelRequest: {
+            reason: string;
+        };
+        TransferInvoiceLine: {
+            batchNo?: string;
+            cgst?: string;
+            /** Format: date */
+            expiry?: string;
+            gstRate?: string;
+            hsn?: string;
+            igst?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+            rate?: string;
+            sgst?: string;
+            taxable?: string;
+        };
+        TransferInvoiceParty: {
+            address?: string;
+            gstin?: string;
+            name?: string;
         };
         TrialBalance: {
             /** Format: date */
@@ -92206,7 +92298,7 @@ export interface operations {
                     "application/json": components["schemas"]["StockTransferDetail"];
                 };
             };
-            /** @description INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT */
+            /** @description INVENTORY_TRANSFER_NOT_IN_TRANSIT, INVENTORY_TRANSFER_INVOICED, COMMON_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -92246,6 +92338,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferDetail"];
+                };
+            };
+        };
+    };
+    getTransferInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description INVENTORY_TRANSFER_NOT_FOUND, TAXATION_TRANSFER_INVOICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+        };
+    };
+    postTransferInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, TAXATION_TRANSFER_NOT_YOUR_BRANCH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description TAXATION_TRANSFER_CANCELLED, TENANCY_NUMBER_SERIES_MISSING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description TAXATION_TRANSFER_SAME_GSTIN, _SENDER_NOT_REGULAR, _RECEIVER_NO_CREDIT, _RATE_MISSING, _NO_VALUE, _NO_FINANCIAL_YEAR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+        };
+    };
+    cancelTransferInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferInvoiceCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description The cancelled invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description TAXATION_TRANSFER_RECEIVED, TAXATION_TRANSFER_PERIOD_PASSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
                 };
             };
         };

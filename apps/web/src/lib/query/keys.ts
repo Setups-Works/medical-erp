@@ -552,6 +552,7 @@ export const keys = {
     options: ["transfers", "options"] as const,
     list: (status: string, from: string, to: string, page: number) => ["transfers", "list", status, from, to, page] as const,
     detail: (id: string) => ["transfers", "detail", id] as const,
+    invoice: (id: string) => ["transfers", "invoice", id] as const,
   },
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,

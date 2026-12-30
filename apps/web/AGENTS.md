@@ -323,6 +323,7 @@ The medicine import has a "Create missing manufacturers" switch (`UploadCard`, o
 
 ## Stock transfers (INV-08)
 `/inventory/transfers` is `features/transfers/components/TransfersScreen.tsx`: list with status and branch filters, New transfer (branches and medicines with quantities; the API takes the stock earliest expiry first), and a drawer that is the delivery challan (consignor, consignee, HSN, batch, quantity, value) with Print challan, Receive (at the receiving branch) and Cancel (from the sender, with a reason, while in transit). A transfer between two GSTINs shows a warning that a tax invoice is needed. Zod: `packages/validation/src/stockTransfer.ts`. Mock switch `meno.mock.transfers` = `empty`.
+Between two GSTINs the drawer has **Make tax invoice** (sending branch) or a link to it; `/inventory/transfers/invoice?id=` (`TransferInvoiceScreen`) prints it in three copies and cancels it while the API says `canCancel`. In the mocks the Mumbai shop has the other GSTIN.
 
 ## Stock vouchers (IJX-01)
 `/inventory/stock-vouchers` is `features/vouchers/components/StockVouchersScreen.tsx`: list (kind, status, search), New voucher (inward lines name the batch received; outward lines pick a batch the branch holds with `BatchPicker`), one voucher with Reverse (reason). One Idempotency-Key per voucher. Zod: `packages/validation/src/stockVoucher.ts`. Mock switch `meno.mock.vouchers` = `empty`.

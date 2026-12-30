@@ -46036,7 +46036,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StockTransferDetail"
-          description: "INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT"
+          description: "INVENTORY_TRANSFER_NOT_IN_TRANSIT, INVENTORY_TRANSFER_INVOICED,\
+            \ COMMON_VERSION_CONFLICT"
       summary: Cancel a transfer still in transit
       tags:
       - Stock transfers
@@ -46073,6 +46074,109 @@ paths:
       summary: Receive a transfer in transit
       tags:
       - Stock transfers
+  /api/v1/stock-transfers/{id}/tax-invoice:
+    get:
+      description: Needs inventory.transfer.view.
+      operationId: getTransferInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: The invoice
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "INVENTORY_TRANSFER_NOT_FOUND, TAXATION_TRANSFER_INVOICE_NOT_FOUND"
+      summary: "The tax invoice of a transfer (the live one, else the last cancelled)"
+      tags:
+      - Transfer tax invoices
+    post:
+      description: "Needs inventory.transfer.manage at the sending branch. Dated today,\
+        \ numbered from that branch's TTI series, valued at the batches' purchase\
+        \ rate, at each HSN's GST rate of the day: IGST across states, else CGST and\
+        \ SGST. Posts the books of both branches. Asking again returns the first invoice."
+      operationId: postTransferInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: The invoice
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "COMMON_PERMISSION_DENIED, TAXATION_TRANSFER_NOT_YOUR_BRANCH"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "TAXATION_TRANSFER_CANCELLED, TENANCY_NUMBER_SERIES_MISSING"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "TAXATION_TRANSFER_SAME_GSTIN, _SENDER_NOT_REGULAR, _RECEIVER_NO_CREDIT,\
+            \ _RATE_MISSING, _NO_VALUE, _NO_FINANCIAL_YEAR"
+      summary: Make and post the tax invoice of a transfer between two GSTINs
+      tags:
+      - Transfer tax invoices
+  /api/v1/stock-transfers/{id}/tax-invoice/cancel:
+    post:
+      description: Only in the month it was made. The books of both branches are reversed;
+        the number stays used.
+      operationId: cancelTransferInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferInvoiceCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: The cancelled invoice
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "TAXATION_TRANSFER_RECEIVED, TAXATION_TRANSFER_PERIOD_PASSED"
+      summary: Cancel the tax invoice of a transfer that is still in transit
+      tags:
+      - Transfer tax invoices
   /api/v1/stock-vouchers:
     get:
       description: "Needs inventory.voucher.view. direction IN or OUT, status POSTED\
@@ -92888,6 +92992,8 @@ components:
           type: string
         taxInvoiceNeeded:
           type: boolean
+        taxInvoiceNo:
+          type: string
         to:
           $ref: "#/components/schemas/StockTransferSite"
         toBranchId:
@@ -96978,6 +97084,97 @@ components:
         userId:
           type: string
           format: uuid
+    TransferInvoice:
+      type: object
+      properties:
+        canCancel:
+          type: boolean
+        cancelReason:
+          type: string
+        cgstTotal:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        from:
+          $ref: "#/components/schemas/TransferInvoiceParty"
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        interState:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransferInvoiceLine"
+        placeOfSupply:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        taxableTotal:
+          type: string
+        to:
+          $ref: "#/components/schemas/TransferInvoiceParty"
+        transferId:
+          type: string
+          format: uuid
+        transferNo:
+          type: string
+    TransferInvoiceCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    TransferInvoiceLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        expiry:
+          type: string
+          format: date
+        gstRate:
+          type: string
+        hsn:
+          type: string
+        igst:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    TransferInvoiceParty:
+      type: object
+      properties:
+        address:
+          type: string
+        gstin:
+          type: string
+        name:
+          type: string
     TrialBalance:
       type: object
       properties:
