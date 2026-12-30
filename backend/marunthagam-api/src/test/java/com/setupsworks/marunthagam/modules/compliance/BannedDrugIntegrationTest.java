@@ -12,6 +12,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
+import java.util.List;
 import java.util.UUID;
 
 import com.jayway.jsonpath.JsonPath;
@@ -20,6 +21,8 @@ import com.setupsworks.marunthagam.modules.identity.domain.AppUser;
 import com.setupsworks.marunthagam.modules.identity.repository.AppUserRepository;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.security.TenantContext;
+import com.setupsworks.marunthagam.modules.platform.domain.BannedDrugFile;
+import com.setupsworks.marunthagam.modules.platform.domain.CsvReader;
 import com.setupsworks.marunthagam.support.CrossTenantSupport;
 import com.setupsworks.marunthagam.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.marunthagam.support.TestcontainersConfiguration;
@@ -339,6 +342,44 @@ class BannedDrugIntegrationTest {
                 .andExpect(jsonPath("$.items[0].itemId").value(foreign.toString()));
         String cashier = staffBearer(owner, "CASHIER");
         mvc.perform(get(URL + "/matches").header("Authorization", cashier)).andExpect(status().isForbidden());
+    }
+
+    /** The seeded list is the file in contracts, row for row, and is compared by drug, not by salt form or spelling. */
+    @Test
+    void theOfficialListShipsLoadedAndMatchesTheWayMedicinesAreTyped() throws Exception {
+        BannedDrugFile.Result file;
+        try (var csv = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("../../contracts/reference-data/section-26a-notices.csv"))) {
+            file = BannedDrugFile.parse(new CsvReader(csv), LocalDate.of(2026, 12, 30));
+        }
+        assertThat(file.report().rowsSkipped()).isZero();
+        // Another test may have added its own TEST notice.
+        List<String> seeded = admin.jdbc().query("select id, title, composition, reference_no, notified_on from ref_banned_drug where reference_no not like 'TEST%'",
+                (rs, n) -> rs.getString(1) + "|" + rs.getString(2) + "|" + rs.getString(3) + "|" + rs.getString(4) + "|" + rs.getString(5));
+        assertThat(seeded).hasSizeGreaterThan(600).containsExactlyInAnyOrderElementsOf(file.rows().stream()
+                .map(r -> r.id() + "|" + r.title() + "|" + r.composition() + "|" + r.referenceNo() + "|" + r.notifiedOn()).toList());
+
+        for (String[] same : new String[][] {
+                { "Cetirizine HCl + Paracetamol + Phenylephrine HCl", "Paracetamol IP 325mg + Phenylephrine Hydrochloride 5 mg + Cetirizine 5mg" },
+                { "Diclofenac Potassium + Acetaminophen", "diclofenac sodium and paracetamol" },
+                { "Amoxycillin Trihydrate + Potassium Clavulanate", "Amoxicillin (500mg) + Clavulanic Acid (125mg)" },
+                { "Vitamin B6 + Guaiphenesin", "Pyridoxine Hydrochloride + Guaifenesin" } }) {
+            assertThat(key(same[0])).as(same[0]).isEqualTo(key(same[1]));
+        }
+        assertThat(key("Zinc Sulphate")).isNotEqualTo(key("Zinc Gluconate"));
+        assertThat(key("Sodium Citrate")).isNotEqualTo(key("Sodium Chloride"));
+        assertThat(key("Cilnidipine + Metoprolol Succinate")).isNotEqualTo(key("Cilnidipine + Metoprolol Succinate + Metoprolol Tartrate"));
+
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "banseed", "items-terms");
+        UUID banned = composed(owner, "Test Cold Tablet", "Paracetamol 325mg + Phenylephrine 5mg + Cetirizine 5mg");
+        composed(owner, "Test Plain", "Paracetamol 650mg");
+        call(get(URL + "/matches"), owner).andExpect(jsonPath("$.listLoaded").value(true)).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].itemId").value(banned.toString()))
+                .andExpect(jsonPath("$.items[0].referenceNo").value("S.O. 3385(E)"));
+        call(get(URL + "/check?itemId=" + banned), owner).andExpect(jsonPath("$.blocked").value(false));
+    }
+
+    private String key(String composition) {
+        return admin.jdbc().queryForObject("select drug_salt_key(?)", String.class, composition);
     }
 
     private ResultActions dismiss(SignedUp who, UUID notice, UUID item, String note) throws Exception {
