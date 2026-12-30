@@ -10729,6 +10729,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mrp-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MRP changes of a medicine, latest first (up to 100)
+         * @description Needs inventory.stock.view.
+         */
+        get: operations["listMrpRevisions"];
+        put?: never;
+        /**
+         * Change the MRP of one batch, or of every batch of a medicine, from a date
+         * @description Needs inventory.mrp.revise. Applies in every branch, at once when the date is today, else by itself on that day. A PTR or PTS left out stays, held to the new MRP.
+         */
+        post: operations["createMrpRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mrp-revisions/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every MRP the batches of a medicine have had, latest first (up to 100)
+         * @description Needs inventory.stock.view.
+         */
+        get: operations["getItemPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mrp-revisions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an MRP change that is still waiting for its date
+         * @description Needs inventory.mrp.revise.
+         */
+        post: operations["cancelMrpRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notification-channels": {
         parameters: {
             query?: never;
@@ -33925,6 +33989,19 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ItemPriceEntry: {
+            /** Format: date-time */
+            at?: string;
+            batchNo?: string;
+            branchName?: string;
+            mrp?: string;
+            /** @description Absent: the MRP it came in at */
+            oldMrp?: string;
+            reason?: string;
+        };
+        ItemPriceHistory: {
+            items?: components["schemas"]["ItemPriceEntry"][];
+        };
         ItemProfile: {
             barcodeEnabled?: boolean;
             barcodes?: components["schemas"]["BarcodeView"][];
@@ -35022,6 +35099,63 @@ export interface components {
             movementCount?: number;
             netQty?: string;
             outQty?: string;
+        };
+        MrpRevision: {
+            /** Format: date-time */
+            appliedAt?: string;
+            batchNo?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdByName?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            lines?: components["schemas"]["MrpRevisionLine"][];
+            newMrp?: string;
+            newPtr?: string;
+            newPts?: string;
+            reason?: string;
+            /** @description SCHEDULED, APPLIED or CANCELLED */
+            status?: string;
+        };
+        MrpRevisionLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            branchName?: string;
+            /** @description False: the branch already had this batch at the new MRP, so it was left alone */
+            changed?: boolean;
+            newMrp?: string;
+            newPtr?: string;
+            oldMrp?: string;
+            oldPtr?: string;
+            /** @description On hand when the price changed: packs to relabel */
+            qtyOnHand?: string;
+        };
+        MrpRevisionRequest: {
+            /**
+             * Format: uuid
+             * @description Leave out for every batch of the medicine above the new MRP
+             */
+            batchId?: string;
+            /**
+             * Format: date
+             * @description Today when left out
+             */
+            effectiveFrom?: string;
+            /** Format: uuid */
+            itemId: string;
+            mrp: string;
+            ptr?: string;
+            pts?: string;
+            reason: string;
+        };
+        MrpRevisions: {
+            items?: components["schemas"]["MrpRevision"][];
         };
         MsmePayableBill: {
             category?: string;
@@ -50420,7 +50554,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -50469,7 +50603,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -70575,6 +70709,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ReferenceSearch"];
+                };
+            };
+        };
+    };
+    listMrpRevisions: {
+        parameters: {
+            query: {
+                itemId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes with the batches each one reached */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevisions"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevisions"];
+                };
+            };
+        };
+    };
+    createMrpRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MrpRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Applied or scheduled */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_DATE_INVALID, _REASON_INVALID, _RATE_ABOVE, _PTR_NEEDED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_NOTHING_TO_CHANGE, _BATCH_EXISTS, _ALREADY_SCHEDULED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_INCREASE_OFF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+        };
+    };
+    getItemPriceHistory: {
+        parameters: {
+            query: {
+                itemId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The price each batch came in at, and each change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPriceHistory"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPriceHistory"];
+                };
+            };
+        };
+    };
+    cancelMrpRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_REVISION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_NOT_SCHEDULED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
                 };
             };
         };

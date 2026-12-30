@@ -3944,7 +3944,7 @@ const stockMode = () => {
 };
 /** Block / recall / release done in this session (INV-20). */
 const BATCH_STORE_KEY = "meno.mock-batch-status.v1";
-type BatchOverride = { status: string; blockReason?: string; version: number; categoryId?: string };
+type BatchOverride = { mrp?: number; status: string; blockReason?: string; version: number; categoryId?: string };
 const batchOverrides = (): Record<string, BatchOverride> => {
   try {
     return JSON.parse(sessionStorage.getItem(BATCH_STORE_KEY) ?? "{}") as Record<string, BatchOverride>;
@@ -4092,6 +4092,65 @@ const batchDetail = (i: MockStockItem, b: MockBatch) => {
   };
   return HttpResponse.json(body, { headers: { ETag: `"${version}"` } });
 };
+/** MRP changes made in this session (INV-19). A later date stays planned: the mocks have no clock to apply it. */
+type MockMrpRevision = { id: string; itemId: string; batchNo?: string; newMrp: string; newPtr?: string; effectiveFrom: string; reason: string; status: string; appliedAt?: string; createdAt: string; createdByName: string; lines: { batchId: string; branchName: string; batchNo: string; oldMrp: string; newMrp: string; qtyOnHand: string; changed: boolean }[] };
+const mockMrpRevisions: MockMrpRevision[] = [];
+const mrpRevisionHandlers = [
+  http.get(
+    `${API}/mrp-revisions`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      return HttpResponse.json({ items: mockMrpRevisions.filter((r) => r.itemId === new URL(request.url).searchParams.get("itemId")) });
+    }),
+  ),
+  http.get(
+    `${API}/mrp-revisions/price-history`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      const itemId = new URL(request.url).searchParams.get("itemId");
+      const changes = mockMrpRevisions.filter((r) => r.itemId === itemId).flatMap((r) => r.lines.map((l) => ({ at: r.createdAt, batchNo: l.batchNo, branchName: l.branchName, oldMrp: l.oldMrp, mrp: l.newMrp, reason: r.reason })));
+      const first = (MOCK_STOCK_ITEMS.find((i) => i.id === itemId)?.batches ?? []).map((b) => ({ at: `${stockDay(-60)}T05:00:00Z`, batchNo: b.batchNo, branchName: branchOf(b).name, mrp: money(b.mrp) }));
+      return HttpResponse.json({ items: [...changes, ...first] });
+    }),
+  ),
+  http.post(
+    `${API}/mrp-revisions`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.mrp.revise")) return denied();
+      const body = (await request.json()) as { itemId: string; batchId?: string; mrp: string; ptr?: string; effectiveFrom?: string; reason: string };
+      const item = stockItems().find((i) => i.id === body.itemId);
+      if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const mrp = Number(body.mrp);
+      const reached = item.batches.filter((b) => (body.batchId ? b.id === body.batchId && b.mrp !== mrp : b.mrp > mrp));
+      if (reached.length === 0) return problem(409, "INVENTORY_MRP_NOTHING_TO_CHANGE", body.batchId ? "This batch already has this MRP." : "No batch of this medicine has a higher MRP than this.", { field: "mrp" });
+      if (reached.some((b) => b.mrp < mrp)) return problem(422, "INVENTORY_MRP_INCREASE_OFF", "The new MRP is higher than the one on the pack. Packs can't be sold above their printed price, so this is switched off in Settings.", { field: "mrp" });
+      const from = body.effectiveFrom ?? stockDay(0);
+      const now = from <= stockDay(0);
+      const made: MockMrpRevision = {
+        id: crypto.randomUUID(), itemId: item.id, batchNo: body.batchId ? reached[0]?.batchNo : undefined, newMrp: money(mrp), newPtr: body.ptr, effectiveFrom: from, reason: body.reason,
+        status: now ? "APPLIED" : "SCHEDULED", appliedAt: now ? new Date().toISOString() : undefined, createdAt: new Date().toISOString(), createdByName: user.fullName,
+        lines: now ? reached.map((b) => ({ batchId: b.id, branchName: branchOf(b).name, batchNo: b.batchNo, oldMrp: money(b.mrp), newMrp: money(mrp), qtyOnHand: b.qty.toFixed(4), changed: true })) : [],
+      };
+      if (now) {
+        const overrides = batchOverrides();
+        for (const b of reached) overrides[b.id] = { ...(overrides[b.id] ?? { status: b.status ?? "ACTIVE", version: 0 }), mrp, version: (overrides[b.id]?.version ?? 0) + 1 };
+        sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify(overrides));
+      }
+      mockMrpRevisions.unshift(made);
+      return HttpResponse.json(made, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/mrp-revisions/:id/cancel`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("inventory.mrp.revise")) return denied();
+      const r = mockMrpRevisions.find((x) => x.id === params.id);
+      if (!r) return problem(404, "INVENTORY_MRP_REVISION_NOT_FOUND", "This price change doesn't exist.");
+      r.status = "CANCELLED";
+      return HttpResponse.json(r);
+    }),
+  ),
+];
 const batchDetailHandlers = [
   http.get(
     `${API}/stock/batches/recalls`,
@@ -4150,7 +4209,7 @@ const batchDetailHandlers = [
       const from = found.b.status ?? "ACTIVE";
       const allowed: Record<string, string[]> = { ACTIVE: ["BLOCKED", "RECALLED"], BLOCKED: ["RECALLED", "ACTIVE"], RECALLED: ["ACTIVE"] };
       if (!allowed[from]?.includes(status)) return problem(409, "INVENTORY_BATCH_STATUS_NOT_ALLOWED", "This batch can't be changed that way.");
-      sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
+      sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { mrp: batchOverrides()[id]?.mrp, status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
       const next = findBatch(id);
       return next ? batchDetail(next.i, next.b) : batchMissing();
     }),
@@ -4171,7 +4230,7 @@ const batchDetailHandlers = [
       if (categoryId && !category) return problem(404, "INVENTORY_BATCH_CATEGORY_NOT_FOUND", "This batch category doesn't exist.");
       if (category && !category.active && category.id !== existing?.categoryId) return problem(409, "INVENTORY_BATCH_CATEGORY_INACTIVE", "This batch category is inactive. Make it active first, or choose another.");
       if ((existing?.categoryId ?? undefined) !== (categoryId ?? undefined)) {
-        const next: BatchOverride = { status: existing?.status ?? found.b.status ?? "ACTIVE", blockReason: existing?.blockReason, version: version + 1, categoryId: categoryId ?? undefined };
+        const next: BatchOverride = { mrp: existing?.mrp, status: existing?.status ?? found.b.status ?? "ACTIVE", blockReason: existing?.blockReason, version: version + 1, categoryId: categoryId ?? undefined };
         sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: next }));
       }
       const next = findBatch(id);
@@ -18491,6 +18550,7 @@ export const builtHandlers = [
   ...alertHandlers,
   ...schemeHandlers,
   ...tradeHandlers,
+  ...mrpRevisionHandlers,
   ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

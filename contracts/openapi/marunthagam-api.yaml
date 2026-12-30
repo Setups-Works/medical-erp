@@ -4220,6 +4220,7 @@ paths:
           - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
+          - MRP_REVISION
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
           - PRESCRIPTION
@@ -4565,6 +4566,7 @@ paths:
           - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
+          - MRP_REVISION
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
           - PRESCRIPTION
@@ -23858,6 +23860,135 @@ paths:
       summary: "Search the medicine reference by brand, salt or pack"
       tags:
       - Medicine reference
+  /api/v1/mrp-revisions:
+    get:
+      description: Needs inventory.stock.view.
+      operationId: listMrpRevisions
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevisions"
+          description: The changes with the batches each one reached
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevisions"
+          description: INVENTORY_ITEM_NOT_FOUND
+      summary: "MRP changes of a medicine, latest first (up to 100)"
+      tags:
+      - MRP revisions
+    post:
+      description: "Needs inventory.mrp.revise. Applies in every branch, at once when\
+        \ the date is today, else by itself on that day. A PTR or PTS left out stays,\
+        \ held to the new MRP."
+      operationId: createMrpRevision
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MrpRevisionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: Applied or scheduled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: "INVENTORY_MRP_DATE_INVALID, _REASON_INVALID, _RATE_ABOVE,\
+            \ _PTR_NEEDED"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: "INVENTORY_MRP_NOTHING_TO_CHANGE, _BATCH_EXISTS, _ALREADY_SCHEDULED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: INVENTORY_MRP_INCREASE_OFF
+      summary: "Change the MRP of one batch, or of every batch of a medicine, from\
+        \ a date"
+      tags:
+      - MRP revisions
+  /api/v1/mrp-revisions/price-history:
+    get:
+      description: Needs inventory.stock.view.
+      operationId: getItemPriceHistory
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPriceHistory"
+          description: "The price each batch came in at, and each change"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPriceHistory"
+          description: INVENTORY_ITEM_NOT_FOUND
+      summary: "Every MRP the batches of a medicine have had, latest first (up to\
+        \ 100)"
+      tags:
+      - MRP revisions
+  /api/v1/mrp-revisions/{id}/cancel:
+    post:
+      description: Needs inventory.mrp.revise.
+      operationId: cancelMrpRevision
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: Cancelled
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: INVENTORY_MRP_REVISION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: INVENTORY_MRP_NOT_SCHEDULED
+      summary: Cancel an MRP change that is still waiting for its date
+      tags:
+      - MRP revisions
   /api/v1/notification-channels:
     get:
       operationId: getChannels
@@ -73921,6 +74052,30 @@ components:
         totalPages:
           type: integer
           format: int32
+    ItemPriceEntry:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        batchNo:
+          type: string
+        branchName:
+          type: string
+        mrp:
+          type: string
+        oldMrp:
+          type: string
+          description: "Absent: the MRP it came in at"
+        reason:
+          type: string
+    ItemPriceHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemPriceEntry"
     ItemProfile:
       type: object
       properties:
@@ -76114,6 +76269,109 @@ components:
           type: string
         outQty:
           type: string
+    MrpRevision:
+      type: object
+      properties:
+        appliedAt:
+          type: string
+          format: date-time
+        batchNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdByName:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/MrpRevisionLine"
+        newMrp:
+          type: string
+        newPtr:
+          type: string
+        newPts:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          description: "SCHEDULED, APPLIED or CANCELLED"
+    MrpRevisionLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchName:
+          type: string
+        changed:
+          type: boolean
+          description: "False: the branch already had this batch at the new MRP, so\
+            \ it was left alone"
+        newMrp:
+          type: string
+        newPtr:
+          type: string
+        oldMrp:
+          type: string
+        oldPtr:
+          type: string
+        qtyOnHand:
+          type: string
+          description: "On hand when the price changed: packs to relabel"
+    MrpRevisionRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+          description: Leave out for every batch of the medicine above the new MRP
+        effectiveFrom:
+          type: string
+          format: date
+          description: Today when left out
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+          pattern: "(?!0+(\\.0+)?$)[0-9]{1,9}(\\.[0-9]{1,2})?"
+        ptr:
+          type: string
+          pattern: "[0-9]{1,9}(\\.[0-9]{1,2})?"
+        pts:
+          type: string
+          pattern: "[0-9]{1,9}(\\.[0-9]{1,2})?"
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - itemId
+      - mrp
+      - reason
+    MrpRevisions:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MrpRevision"
     MsmePayableBill:
       type: object
       properties:

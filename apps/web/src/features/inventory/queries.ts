@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@marunthagam/api-client";
+import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type MrpRevisionRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -505,4 +505,24 @@ export function useAging(filter: AgingFilter, page: number) {
     queryFn: () => api.get("/api/v1/stock/aging", { query: { ...filter, page, size: AGING_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   });
+}
+
+// ---------------------------------------------------------------- MRP revision (INV-19)
+
+/** The MRP changes of a medicine, latest first. Needs inventory.stock.view. */
+export const useMrpRevisions = (itemId: string) =>
+  useQuery({ queryKey: ["inventory", "mrp-revisions", itemId], queryFn: () => api.get("/api/v1/mrp-revisions", { query: { itemId } }), enabled: itemId !== "" });
+
+/** Every MRP the batches of a medicine have had, latest first. Needs inventory.stock.view. */
+export const useItemPriceHistory = (itemId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["inventory", "price-history", itemId], queryFn: () => api.get("/api/v1/mrp-revisions/price-history", { query: { itemId } }), enabled: enabled && itemId !== "" });
+
+/** Changes an MRP now or from a day, or cancels one that is still waiting. Never optimistic; stock screens reload. */
+export function useMrpRevisionActions() {
+  const qc = useQueryClient();
+  const onSettled = () => qc.invalidateQueries({ queryKey: ["inventory"] });
+  return {
+    create: useMutation({ mutationFn: (body: MrpRevisionRequest) => api.post("/api/v1/mrp-revisions", { body }), onSettled }),
+    cancel: useMutation({ mutationFn: (id: string) => api.post("/api/v1/mrp-revisions/{id}/cancel", { params: { id } }), onSettled }),
+  };
 }

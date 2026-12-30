@@ -54,6 +54,29 @@ test.describe("batch details", () => {
     await expect(page.getByText(/^This batch is/)).toBeHidden();
   });
 
+  test("changes the MRP and lists the packs to relabel", async ({ page }) => {
+    await signUpThroughForm(page);
+    await openBatch(page, id(201));
+    const card = page.getByTestId("mrp-card");
+    await page.getByTestId("mrp-save").click();
+    await expect(card).toContainText("Enter a price with up to 2 decimals");
+    await page.getByTestId("mrp-reason").fill("Company price list");
+    await page.getByTestId("mrp-new").fill("9");
+    await page.getByTestId("mrp-save").click();
+    await expect(card).toContainText("higher than the one on the pack");
+    await page.getByTestId("mrp-new").fill("7.25");
+    await page.getByTestId("mrp-ptr").fill("8");
+    await page.getByTestId("mrp-save").click();
+    await expect(card).toContainText("The PTR can't be more than the MRP.");
+    await page.getByTestId("mrp-ptr").fill("");
+    await page.getByTestId("mrp-save").click();
+    await expect(page.getByTestId("batch-facts")).toContainText("₹7.25");
+    await expect(page.getByTestId("mrp-relabel")).toContainText("60");
+
+    await page.getByTestId("batch-back").click();
+    await expect(page.getByTestId("batch-list")).toContainText("7.25");
+  });
+
   test("shows the same batch in another branch", async ({ page }) => {
     await signUpThroughForm(page);
     await page.evaluate(() => sessionStorage.setItem("meno.mock.batch", "twin"));

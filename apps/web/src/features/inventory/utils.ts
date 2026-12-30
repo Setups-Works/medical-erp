@@ -551,6 +551,7 @@ export function movementSourceText(m: { sourceType?: string; sourceNo?: string }
 // ---------------------------------------------------------------- one batch (INV-20)
 
 export const BATCH_BLOCK_PERMISSION = "inventory.batch.block";
+export const MRP_REVISE_PERMISSION = "inventory.mrp.revise";
 export const BATCH_LIST_HREF = "/inventory/batches/";
 export const batchHref = (id: string) => `/inventory/batches/detail/?id=${encodeURIComponent(id)}`;
 
