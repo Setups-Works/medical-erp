@@ -4143,6 +4143,62 @@ paths:
       summary: Ask a question
       tags:
       - Assistant
+  /api/v1/assistant/item-proposals:
+    get:
+      description: Needs assistant.items.propose.
+      operationId: getItemProposalHome
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProposalHome"
+          description: OK
+      summary: "Whether bills may be read with AI, and questions left today"
+      tags:
+      - Assistant
+    post:
+      description: "Needs assistant.items.propose. Saves no medicine. Counts as one\
+        \ question of the day. 403 ASSISTANT_ITEMS_OFF, 422 ASSISTANT_ITEMS_INVALID,\
+        \ 429 ASSISTANT_QUOTA_EXCEEDED, 503 ASSISTANT_PROVIDER_UNAVAILABLE."
+      operationId: proposeItems
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemProposalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProposals"
+          description: OK
+      summary: Read bill lines and propose the medicines on them
+      tags:
+      - Assistant
+  /api/v1/assistant/item-proposals/setting:
+    put:
+      description: Needs assistant.items.propose and assistant.settings.manage. 409
+        ASSISTANT_DISABLED while the assistant itself is off.
+      operationId: setItemProposals
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ItemProposalSwitch"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemProposalHome"
+          description: OK
+      summary: Switch reading bills with AI on or off
+      tags:
+      - Assistant
   /api/v1/assistant/messages/{id}/rating:
     put:
       description: Needs assistant.chat.use.
@@ -75626,6 +75682,109 @@ components:
         therapeuticClass:
           $ref: "#/components/schemas/Named"
         warrantyMonths:
+          type: integer
+          format: int32
+    ItemProposal:
+      type: object
+      description: What the model reads on one line. guessed lists the values that
+        are not printed on it.
+      properties:
+        brand:
+          type: string
+        composition:
+          type: string
+        dosageForm:
+          type: string
+        guessed:
+          type: array
+          items:
+            type: string
+        hsnCode:
+          type: string
+        manufacturer:
+          type: string
+        name:
+          type: string
+        packLabel:
+          type: string
+        packQuantity:
+          type: string
+        row:
+          type: integer
+          format: int32
+    ItemProposalHome:
+      type: object
+      description: "Whether bill lines may be read: assistantOn and enabled are the\
+        \ owner's switches, providerReady is the server's key."
+      properties:
+        assistantOn:
+          type: boolean
+        enabled:
+          type: boolean
+        explanation:
+          type: string
+        linesPerQuestion:
+          type: integer
+          format: int32
+        mayEnable:
+          type: boolean
+        providerReady:
+          type: boolean
+        questionsLeft:
+          type: integer
+          format: int32
+    ItemProposalLineRequest:
+      type: object
+      properties:
+        cells:
+          type: array
+          items:
+            type: string
+            maxLength: 1000
+            minLength: 0
+          maxItems: 100
+          minItems: 0
+        row:
+          type: integer
+          format: int32
+          minimum: 1
+      required:
+      - cells
+    ItemProposalRequest:
+      type: object
+      properties:
+        headings:
+          type: array
+          items:
+            type: string
+            maxLength: 1000
+            minLength: 0
+          maxItems: 100
+          minItems: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemProposalLineRequest"
+          maxItems: 100
+          minItems: 0
+      required:
+      - headings
+      - lines
+    ItemProposalSwitch:
+      type: object
+      properties:
+        enabled:
+          type: boolean
+      required:
+      - enabled
+    ItemProposals:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemProposal"
+        questionsLeft:
           type: integer
           format: int32
     ItemRackPlace:

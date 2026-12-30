@@ -84,7 +84,7 @@ Masters that every other module depends on.
 | Medicine import | `/admin/imports?type=items` | Excel/CSV import with row errors | PLT-16, ADM-06 | P3 | Nitheesh | Nitheesh | OW IM | Ashok |
 | Medicine export | `/masters/items/export` | Excel/CSV export | CAT-18 | P3 | Kamesh | Ashok | OW IM | Prakalya |
 | Item merge | `/masters/items/merge` | Merge duplicate medicines, history kept | CAT-11 | P3 | Kamesh | Ashok | OW IM | Prakalya |
-| AI item onboarding | `/masters/items/ai-onboard` | Create items and a draft purchase from a bill photo or PDF; missing masters created on review | MKT-09, CAT-29 | P7 | Kamesh | Meyyarivu | OW IM | Ashok |
+| AI item onboarding | `/masters/items/ai-onboard` | Create items and a draft purchase from a bill photo, PDF or CSV; the AI proposes, a person adds each medicine; a missing manufacturer is added with it | MKT-09, CAT-29 | P7 | Kamesh | Meyyarivu | OW IM | Ashok |
 | Batch categories | `/masters/batch-categories` | Cold chain, high value and other batch groups | IJX-03 | P5 | Kamesh | Meyyarivu | OW IM | Ashok |
 | Discontinued items | `/masters/items/discontinued` | Discontinued medicines, reasons, replacements | CAT-28 | P3 | Kamesh | Ashok | OW IM PH | Prakalya |
 | Master bulk update | `/masters/bulk-update` | Change fields on many items or parties with preview and approval | PLT-25 | P3 | Nitheesh | Nitheesh | OW IM | Ashok |

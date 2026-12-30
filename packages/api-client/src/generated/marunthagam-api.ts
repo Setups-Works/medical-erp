@@ -1896,6 +1896,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/item-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether bills may be read with AI, and questions left today
+         * @description Needs assistant.items.propose.
+         */
+        get: operations["getItemProposalHome"];
+        put?: never;
+        /**
+         * Read bill lines and propose the medicines on them
+         * @description Needs assistant.items.propose. Saves no medicine. Counts as one question of the day. 403 ASSISTANT_ITEMS_OFF, 422 ASSISTANT_ITEMS_INVALID, 429 ASSISTANT_QUOTA_EXCEEDED, 503 ASSISTANT_PROVIDER_UNAVAILABLE.
+         */
+        post: operations["proposeItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/item-proposals/setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch reading bills with AI on or off
+         * @description Needs assistant.items.propose and assistant.settings.manage. 409 ASSISTANT_DISABLED while the assistant itself is off.
+         */
+        put: operations["setItemProposals"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistant/messages/{id}/rating": {
         parameters: {
             query?: never;
@@ -34579,6 +34623,49 @@ export interface components {
             /** Format: int32 */
             warrantyMonths?: number;
         };
+        /** @description What the model reads on one line. guessed lists the values that are not printed on it. */
+        ItemProposal: {
+            brand?: string;
+            composition?: string;
+            dosageForm?: string;
+            guessed?: string[];
+            hsnCode?: string;
+            manufacturer?: string;
+            name?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            /** Format: int32 */
+            row?: number;
+        };
+        /** @description Whether bill lines may be read: assistantOn and enabled are the owner's switches, providerReady is the server's key. */
+        ItemProposalHome: {
+            assistantOn?: boolean;
+            enabled?: boolean;
+            explanation?: string;
+            /** Format: int32 */
+            linesPerQuestion?: number;
+            mayEnable?: boolean;
+            providerReady?: boolean;
+            /** Format: int32 */
+            questionsLeft?: number;
+        };
+        ItemProposalLineRequest: {
+            cells: string[];
+            /** Format: int32 */
+            row?: number;
+        };
+        ItemProposalRequest: {
+            headings: string[];
+            lines: components["schemas"]["ItemProposalLineRequest"][];
+        };
+        ItemProposalSwitch: {
+            enabled: boolean;
+        };
+        ItemProposals: {
+            items?: components["schemas"]["ItemProposal"][];
+            /** Format: int32 */
+            questionsLeft?: number;
+        };
         ItemRackPlace: {
             /** Format: uuid */
             branchId?: string;
@@ -51428,6 +51515,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantAnswer"];
+                };
+            };
+        };
+    };
+    getItemProposalHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProposalHome"];
+                };
+            };
+        };
+    };
+    proposeItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProposals"];
+                };
+            };
+        };
+    };
+    setItemProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemProposalSwitch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProposalHome"];
                 };
             };
         };
