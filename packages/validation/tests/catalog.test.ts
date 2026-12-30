@@ -49,7 +49,7 @@ describe("bulkUpdateForm", () => {
     const r = bulkUpdateForm.parse({ filter: { dosageForm: "Tablet" }, changes: { hsnCode: " 300490 ", brand: "", dosageForm: " Syrup " } });
     expect(r.changes).toEqual({ hsnCode: "300490", brand: "", dosageForm: "Syrup" });
     expect(bulkUpdateForm.safeParse({ filter: {}, changes: { brand: "Acme" } }).success).toBe(true);
-    expect(BULK_ITEM_FIELDS).toEqual(["hsnCode", "brand", "dosageForm"]);
+    expect(BULK_ITEM_FIELDS).toEqual(["hsnCode", "brand", "dosageForm", "category", "maxDiscountPct"]);
   });
 
   it("refuses regulatory fields and anything else outside the allow-list", () => {
