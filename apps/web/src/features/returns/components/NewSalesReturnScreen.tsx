@@ -7,8 +7,9 @@ import type { ReturnableInvoiceDetail, SalesReturnDetail } from "@marunthagam/ap
 import { Button, Callout, Card, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useReturnableInvoice, useSalesReturn, useSalesReturnOptions } from "../salesReturnQueries";
-import { SALES_RETURNS_HREF, SALES_RETURN_MANAGE_PERMISSION, canEditReturn, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
+import { NEW_SALES_RETURN_HREF, NO_BILL_RETURN_HREF, SALES_RETURNS_HREF, SALES_RETURN_MANAGE_PERMISSION, canEditReturn, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 import { NewSalesReturnForm } from "./NewSalesReturnForm";
+import { NoBillReturnForm } from "./NoBillReturnForm";
 import { SalesReturnInvoicePicker } from "./SalesReturnInvoicePicker";
 
 const header = (
@@ -25,7 +26,8 @@ const header = (
  * Create sales return (/sales/returns/new, RET-01, POS-12): pick a posted invoice, say how much of each line comes back,
  * why, and whether it goes back on the shelf. It saves a draft: stock and the credit note wait until it is
  * posted from its details. Needs returns.sales.manage; the API checks everything again. `?exchange=1` is the same form for
- * an exchange (POS-12), `?edit=<id>` on a saved draft. Not here: a return without the original bill (RET-09, the rule is not confirmed).
+ * an exchange (POS-12), `?edit=<id>` on a saved draft,
+ * `?nobill=1` a return without the bill (RET-09), only while the shop allows it.
  */
 export function NewSalesReturnScreen() {
   const permissions = usePermissions();
@@ -87,6 +89,15 @@ export function NewSalesReturnScreen() {
     return <Skeleton className="h-64" />;
   }
 
+  if (params.has("nobill")) {
+    if (options.data.noBillAllowed) return <NoBillReturnForm options={options.data} />;
+    return (
+      <Callout tone="warning" action={<Link href={NEW_SALES_RETURN_HREF} className="text-[13px] font-medium underline">Find the bill</Link>}>
+        <span data-testid="srn-nobill-off">Your shop doesn&rsquo;t take medicines back without the bill. The owner can turn it on in Settings, under Returns and claims.</span>
+      </Callout>
+    );
+  }
+
   if (invoiceId && detail.data) return <NewSalesReturnForm key={invoiceId} options={options.data} detail={detail.data} exchange={exchange} onChangeInvoice={() => setInvoiceId(null)} />;
 
   return (
@@ -116,8 +127,17 @@ export function NewSalesReturnScreen() {
           <SalesReturnInvoicePicker onPick={setInvoiceId} />
         )}
       </Card>
-      <p className="text-[12.5px] text-ink-3" data-testid="srn-not-available">
-        Not available yet: a return without the original bill (the rule is not confirmed).
+      <p className="text-[12.5px] text-ink-3" data-testid="srn-nobill-note">
+        {options.data.noBillAllowed ? (
+          <>
+            No bill?{" "}
+            <Link href={NO_BILL_RETURN_HREF} className="text-ink underline" data-testid="srn-nobill">
+              Return without the bill
+            </Link>
+          </>
+        ) : (
+          "Your shop doesn’t take medicines back without the bill. The owner can turn it on in Settings, under Returns and claims."
+        )}
       </p>
     </div>
   );

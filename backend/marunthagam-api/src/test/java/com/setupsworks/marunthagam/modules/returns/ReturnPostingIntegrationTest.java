@@ -68,6 +68,9 @@ class ReturnPostingIntegrationTest {
     @Autowired
     PasswordEncoder passwordEncoder;
 
+    @Autowired
+    com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries gst;
+
     @MockitoBean
     EmailSender emailSender;
 
@@ -274,6 +277,126 @@ class ReturnPostingIntegrationTest {
         call(postSales(late, "REFUND", "0"), shop.owner()).andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.code").value("RETURNS_CREDIT_NOTE_TOO_LATE"));
         assertThat(one(shop, "select qty::text from stock_balance where batch_id = ?", shop.batch())).isEqualTo("10.0000");
+    }
+
+    // ---------------------------------------------------------------- without the bill (RET-09)
+
+    @Test
+    void aReturnWithoutTheBillIsOffUntilTheShopTurnsItOnAndThenCarriesNoGst() throws Exception {
+        Shop shop = shop("rp-nobill");
+        otc(shop, "expiry_date = current_date + 400, mrp = 11");
+        invoice(shop, null, LocalDate.now(), "INV/1");
+        otc(shop, "expiry_date = current_date + 400, mrp = 11");
+        call(goods(shop, "amox"), shop.owner()).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_OFF"));
+        call(noBill(shop, "1", true), shop.owner()).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_OFF"));
+        call(get(SR + "/options"), shop.owner()).andExpect(jsonPath("$.noBillAllowed").value(false)).andExpect(jsonPath("$.noBillDays").value(7))
+                .andExpect(jsonPath("$.branches[0].id").value(shop.books().branch().toString()));
+
+        allowNoBill(shop);
+        // The last sale line of the batch was 5 for 56: 11.20 each, but the MRP is 11.
+        call(goods(shop, "amx-01"), shop.owner()).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].available").value("8.0000")).andExpect(jsonPath("$.items[0].refundEach").value("11.0000"))
+                .andExpect(jsonPath("$.items[0].problem").doesNotExist());
+        call(noBill(shop, "1", false), shop.owner()).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_NOT_SEALED"));
+        call(noBill(shop, "9", true), shop.owner()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("RETURNS_QTY_EXCEEDS_SOLD"));
+
+        String key = UUID.randomUUID().toString();
+        String id = created(call(noBill(shop, "2", true).header("Idempotency-Key", key), shop.owner()).andExpect(jsonPath("$.noBill").value(true))
+                .andExpect(jsonPath("$.net").value("22.0000")).andExpect(jsonPath("$.cgstTotal").value("0.0000")));
+        call(noBill(shop, "2", true).header("Idempotency-Key", key), shop.owner()).andExpect(status().isOk()).andExpect(jsonPath("$.id").value(id));
+        call(goods(shop, "amox"), shop.owner()).andExpect(jsonPath("$.items[0].available").value("6.0000"));
+
+        // Whoever takes it in is not the one who pays it out.
+        String clerk = staff(shop.owner(), "PHARMACIST", shop.books().branch());
+        mvc.perform(postSales(id, "REFUND", "0").header("Authorization", clerk)).andExpect(status().isForbidden());
+        call(postSales(id, "CARRY_FORWARD", "0"), shop.owner()).andExpect(jsonPath("$.code").value("RETURNS_SETTLE_NEEDS_CUSTOMER"));
+        call(postSales(id, "REFUND", "0"), shop.owner()).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"));
+        UUID returnId = UUID.fromString(id);
+        assertThat(one(shop, "select qty::text from stock_balance where batch_id = ?", shop.batch())).isEqualTo("12.0000");
+        assertThat(one(shop, "select grand_total::text || ' ' || (cgst_total + sgst_total + igst_total)::text || ' ' || (sales_invoice_id is null)::text "
+                + "from sales_credit_note where sales_return_id = ?", returnId)).isEqualTo("22.0000 0.0000 true");
+        assertThat(one(shop, "select count(*)::text from voucher where source_id = "
+                + "(select id from sales_credit_note where sales_return_id = ?)", returnId)).isEqualTo("1");
+        // It is no GST credit note, so no GST return reports it.
+        assertThat(TenantContext.callAs(shop.owner().tenantId(), shop.owner().userId(), () -> gst.outward(shop.owner().tenantId(), shop.books().company(),
+                LocalDate.now().minusDays(1), LocalDate.now())).stream().filter(com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries.Outward::note)).isEmpty();
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> TenantContext.callAs(shop.owner().tenantId(), shop.owner().userId(),
+                () -> jdbc.update("update sales_return set cgst_total = 1 where id = ?", returnId)))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+    }
+
+    @Test
+    void withoutTheBillOnlyWhatWasSoldLatelyAndNeedsNoPrescriptionComesBack() throws Exception {
+        Shop shop = shop("rp-nobill-no");
+        allowNoBill(shop);
+        call(noBill(shop, "1", true), shop.owner()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_NOT_SOLD_HERE"));
+        invoice(shop, null, LocalDate.now().minusDays(8), "INV/OLD");
+        otc(shop, "expiry_date = current_date + 400");
+        call(noBill(shop, "1", true), shop.owner()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_NOT_SOLD_HERE"));
+        invoice(shop, null, LocalDate.now(), "INV/NEW");
+        otc(shop, "expiry_date = current_date - 1");
+        refused(shop, "it has expired.");
+        otc(shop, "expiry_date = current_date + 400, schedule_code = 'H'");
+        refused(shop, "only medicines sold without a prescription can come back. Ask for the bill.");
+        otc(shop, "schedule_code = null");
+        UUID cold = Uuids.v7();
+        SignedUp who = shop.owner();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            jdbc.update("insert into storage_condition (id, tenant_id, name, cold_chain, created_at, updated_at) values (?, ?, 'Fridge', true, now(), now())", cold, who.tenantId());
+            return jdbc.update("update item set storage_condition_id = ? where id = ?", cold, shop.item());
+        });
+        refused(shop, "it needs cold storage, so it can't come back.");
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("update item set storage_condition_id = null, schedule = null where id = ?", shop.item()));
+        refused(shop, "only medicines sold without a prescription can come back. Ask for the bill.");
+        assertThat(one(shop, "select count(*)::text from sales_return where tenant_id = ?", who.tenantId())).isEqualTo("0");
+    }
+
+    @Test
+    void withoutTheBillAnotherTenantSeesAndTakesNothing() throws Exception {
+        Shop a = shop("rp-nobill-a");
+        Shop b = shop("rp-nobill-b");
+        allowNoBill(a);
+        allowNoBill(b);
+        invoice(a, null, LocalDate.now(), "INV/A");
+        otc(a, "expiry_date = current_date + 400");
+        call(goods(a, "amox"), b.owner()).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RETURNS_SALES_BRANCH_NOT_FOUND"));
+        call(goods(b, "amox"), b.owner()).andExpect(jsonPath("$.items.length()").value(0));
+        call(noBill(a, "1", true), b.owner()).andExpect(status().isNotFound());
+        call(noBill(new Shop(b.owner(), b.books(), a.item(), a.batch()), "1", true), b.owner()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_NOT_SOLD_HERE"));
+        String accountant = staff(a.owner(), "ACCOUNTANT", a.books().branch());
+        mvc.perform(goods(a, "amox").header("Authorization", accountant)).andExpect(status().isForbidden());
+        mvc.perform(noBill(a, "1", true).header("Authorization", accountant)).andExpect(status().isForbidden());
+        mvc.perform(goods(a, "amox")).andExpect(status().isUnauthorized());
+    }
+
+    private void refused(Shop shop, String why) throws Exception {
+        call(goods(shop, "amox"), shop.owner()).andExpect(jsonPath("$.items[0].problem").value(why));
+        call(noBill(shop, "1", true), shop.owner()).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("RETURNS_NO_BILL_NOT_ALLOWED"));
+    }
+
+    private void allowNoBill(Shop shop) {
+        SignedUp who = shop.owner();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update(
+                "insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'returns.no_bill_allowed', 'true', now())", who.tenantId()));
+    }
+
+    /** The medicine needs no prescription, and the bills made so far say this about its batch. */
+    private void otc(Shop shop, String soldLines) {
+        SignedUp who = shop.owner();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            jdbc.update("update item set schedule = 'OTC', rx_required = false where id = ?", shop.item());
+            return jdbc.update("update sales_line set " + soldLines + " where batch_id = ?", shop.batch());
+        });
+    }
+
+    private static MockHttpServletRequestBuilder goods(Shop shop, String q) {
+        return get(SR + "/no-bill/goods").param("branchId", shop.books().branch().toString()).param("q", q);
+    }
+
+    private static MockHttpServletRequestBuilder noBill(Shop shop, String qty, boolean sealed) {
+        return post(SR + "/no-bill").contentType(JSON).content("""
+                {"branchId":"%s","customerName":"Asha","reasonCode":"WRONG_ITEM","sealed":%s,
+                 "lines":[{"batchId":"%s","qty":"%s","restockState":"SALEABLE"}]}""".formatted(shop.books().branch(), sealed, shop.batch(), qty));
     }
 
     // ---------------------------------------------------------------- helpers

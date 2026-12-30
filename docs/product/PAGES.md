@@ -252,7 +252,7 @@ Wholesale must support: PTR / PTS / MRP pricing, customer-specific price, compan
 | Page | Route | What it does | Feature IDs | Phase | Backend | Frontend | Roles | QA |
 |---|---|---|---|---|---|---|---|---|
 | Sales return list | `/sales/returns` | Retail and wholesale returns | RET-01 | P4 | Kamesh | Ashok | OW BM PH BO WM | Prakalya |
-| Create sales return | `/sales/returns/new` | Return entry against invoice, also to change a draft | RET-01, POS-12, RET-09 | P4 | Kamesh | Ashok | OW BM PH BO WM | Prakalya |
+| Create sales return | `/sales/returns/new` | Return entry against invoice, also to change a draft (`?edit=`) or without the bill when the shop allows it (`?nobill=1`) | RET-01, POS-12, RET-09 | P4 | Kamesh | Ashok | OW BM PH BO WM | Prakalya |
 | Purchase return list | `/purchase/returns` | Supplier returns | RET-03 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
 | Create purchase return | `/purchase/returns/new` | Purchase return entry | RET-03 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
 | Expiry return | `/purchase/returns/new?type=expiry` | Expired batch return | RET-04 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |

@@ -87,6 +87,7 @@ export * from "./pharmacist";
 export * from "./salesInvoice";
 export * from "./returnInspection";
 export * from "./salesReturn";
+export * from "./noBillReturn";
 export * from "./salesCreditNote";
 export * from "./heldBill";
 export * from "./ceilingPrice";

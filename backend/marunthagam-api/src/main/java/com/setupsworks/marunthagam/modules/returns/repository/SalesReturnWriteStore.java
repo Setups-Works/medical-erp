@@ -87,6 +87,12 @@ public class SalesReturnWriteStore {
         return id;
     }
 
+    /** A return the customer brought without the bill (RET-09): the database then refuses any GST on it. */
+    public void markNoBill(UUID tenantId, UUID id) {
+        jdbc.update("update sales_return set no_bill = true where tenant_id = :tenantId and id = :id",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("id", id));
+    }
+
     /** A line as it is on the draft now, locked, with what pharmacists and replacements already did with it. */
     public record KeptLine(UUID id, UUID salesLineId, BigDecimal qty, String restockState, boolean inspected,
             boolean onReplacement, BigDecimal replaced) {
