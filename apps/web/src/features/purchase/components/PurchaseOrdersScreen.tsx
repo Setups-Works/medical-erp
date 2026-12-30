@@ -30,7 +30,7 @@ const FALLBACK_STATUSES = ["DRAFT", "ISSUED", "CANCELLED"];
  * Purchase orders (/purchase/orders, PUR-01): orders of every branch newest first, filtered by status, text (order number
  * or supplier name, 2+ letters) and order date, with server paging. A row opens a read-only drawer. People with
  * purchase.order.manage can create an order, change or issue a draft (confirm) and cancel a draft or issued order (reason). Needs
- * purchase.order.view; the API checks every call. "/" focuses search. Not built yet: sending by email,
+ * purchase.order.view; the API checks every call. "/" focuses search. Not built yet:
  * receiving goods.
  */
 export function PurchaseOrdersScreen() {
@@ -122,8 +122,8 @@ export function PurchaseOrdersScreen() {
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={ORDER_PAGE_SIZE} totalItems={orders.data?.totalItems ?? 0} totalPages={orders.data?.totalPages ?? 0} onPageChange={setPage} busy={orders.isFetching} noun="orders" />}
         note={
-          <span data-testid="po-not-built">
-          Open an issued order to send it on WhatsApp. Sending by email is not built yet. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
+          <span data-testid="po-send-note">
+          Open an issued order to send it by email or on WhatsApp. See <Link href="/masters/suppliers/" className="underline">Suppliers</Link> for each supplier&rsquo;s agreed rates.
           </span>
         }
       >
@@ -174,7 +174,7 @@ export function PurchaseOrdersScreen() {
         description={
           <>
             {issueError && <span className="mb-2 block text-critical" data-testid="po-issue-error">{issueError}</span>}
-            The order is marked Issued, ready to send to the supplier. An issued order can&rsquo;t be changed, so check it first. Open it afterwards to send it on WhatsApp.</>
+            The order is marked Issued, ready to send to the supplier. An issued order can&rsquo;t be changed, so check it first. Open it afterwards to send it by email or on WhatsApp.</>
         }
         confirmLabel="Issue order"
         pending={issue.isPending}

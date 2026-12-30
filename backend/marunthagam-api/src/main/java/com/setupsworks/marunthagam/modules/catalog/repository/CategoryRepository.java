@@ -37,6 +37,15 @@ public interface CategoryRepository extends JpaRepository<Category, UUID> {
              order by c.active desc, case when p.id is null then 0 else 1 end, c.id""")
     List<Category> findByName(@Param("tenantId") UUID tenantId, @Param("kind") String kind, @Param("name") String name);
 
+    /** The active group written like this (ignoring case): its name, or "Parent > Name" for one under another. */
+    @Query("""
+            select c from Category c left join fetch c.parent p
+             where c.tenantId = :tenantId and c.kind = :kind and c.active = true
+               and lower(case when p.id is null then c.name else concat(p.name, ' > ', c.name) end) = lower(:path)
+             order by c.id""")
+    List<Category> findActiveByPath(@Param("tenantId") UUID tenantId, @Param("kind") String kind,
+            @Param("path") String path);
+
     /** {@code exceptId}: the group being changed, or a random id when adding. */
     @Query("""
             select count(c) > 0 from Category c

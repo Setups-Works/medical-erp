@@ -1,5 +1,6 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -24,6 +25,7 @@ import com.setupsworks.marunthagam.modules.catalog.domain.BulkItemField;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkItemFilter;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkStatus;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkUpdateJob;
+import com.setupsworks.marunthagam.modules.catalog.domain.Category;
 import com.setupsworks.marunthagam.modules.catalog.domain.Item;
 import com.setupsworks.marunthagam.modules.catalog.dto.request.BulkFilterRequest;
 import com.setupsworks.marunthagam.modules.catalog.dto.request.BulkStatusFilter;
@@ -36,6 +38,7 @@ import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkUpdatePageRe
 import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkUpdateResponse;
 import com.setupsworks.marunthagam.modules.catalog.mapper.BulkUpdateMapper;
 import com.setupsworks.marunthagam.modules.catalog.repository.BulkUpdateJobRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.CategoryRepository;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemFilter;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemSpecifications;
@@ -47,7 +50,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 /**
- * Master bulk update (/masters/bulk-update, PLT-25): change one to three plain fields of every medicine a filter
+ * Master bulk update (/masters/bulk-update, PLT-25): change plain fields of every medicine a filter
  * matches, with a preview, a second person's approval above a count, and a full audit trail.
  *
  * <p>Builder's rules, Prakalya to confirm (also listed in the catalog module's AGENTS.md):
@@ -69,11 +72,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class BulkUpdateService {
 
     /** A validated selection: the medicines matched and the ones that would change. */
-    private record Plan(ItemFilter filter, Map<BulkItemField, String> changes, long matched, long changing) {
+    private record Plan(ItemFilter filter, Map<BulkItemField, String> changes, Category category, long matched,
+            long changing) {
     }
 
     private final BulkUpdateJobRepository jobs;
     private final ItemRepository items;
+    private final CategoryRepository categories;
     private final ItemListService lists;
     private final BulkUpdateProperties props;
     private final BulkUpdateMapper mapper;
@@ -82,11 +87,12 @@ public class BulkUpdateService {
     private final Validator validator;
     private final Clock clock;
 
-    BulkUpdateService(BulkUpdateJobRepository jobs, ItemRepository items, ItemListService lists,
-            BulkUpdateProperties props, BulkUpdateMapper mapper, AuditRecorder audit, AuditPeople people,
+    BulkUpdateService(BulkUpdateJobRepository jobs, ItemRepository items, CategoryRepository categories,
+            ItemListService lists, BulkUpdateProperties props, BulkUpdateMapper mapper, AuditRecorder audit, AuditPeople people,
             Validator validator, Clock clock) {
         this.jobs = jobs;
         this.items = items;
+        this.categories = categories;
         this.lists = lists;
         this.props = props;
         this.mapper = mapper;
@@ -104,7 +110,8 @@ public class BulkUpdateService {
         Plan plan = plan(request.entity(), request.filter(), request.changes());
         Map<String, String> after = BulkItemChanges.byKey(plan.changes());
         List<BulkPreviewResponse.SampleRow> sample = items
-                .findRange(ItemSpecifications.changing(plan.filter(), plan.changes()), 0, props.sampleSize()).stream()
+                .findRange(ItemSpecifications.changing(plan.filter(), plan.changes(), plan.category()), 0,
+                        props.sampleSize()).stream()
                 .map(i -> new BulkPreviewResponse.SampleRow(i.getId(), i.getName(), i.getCode(),
                         values(i, plan.changes()), after))
                 .toList();
@@ -129,7 +136,7 @@ public class BulkUpdateService {
                 now));
         String number = props.jobNumber(job.getJobNumber());
         if (!waiting) {
-            apply(job, plan.filter(), plan.changes(), "The selection changed, preview again.", userId, now);
+            apply(job, plan.filter(), plan.changes(), plan.category(), "The selection changed, preview again.", userId, now);
         }
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BULK_UPDATE_JOB, job.getId(), waiting
                 ? "Started bulk update " + number + " for " + plan.changing() + " medicines, waiting for approval"
@@ -152,11 +159,12 @@ public class BulkUpdateService {
         BulkItemFilter f = job.getFilter();
         ItemFilter filter = lists.filter(f.q(), f.manufacturerId(), f.dosageForm(), f.schedule(),
                 f.status() == null ? ItemStatusFilter.ACTIVE : ItemStatusFilter.valueOf(f.status()));
+        Category category = checkAgainstData(job.getTenantId(), filter, changes);
         if (items.count(ItemSpecifications.byName(filter)) > props.maxRows()) {
             throw tooMany();
         }
-        apply(job, filter, changes, "The selection changed since this was requested. Reject it and start a new one.",
-                userId, now);
+        apply(job, filter, changes, category,
+                "The selection changed since this was requested. Reject it and start a new one.", userId, now);
         job.approve(userId, now);
         jobs.saveAndFlush(job);
         audit.record(AuditEvent.of(AuditAction.APPROVE, AuditEntity.BULK_UPDATE_JOB, id,
@@ -220,12 +228,37 @@ public class BulkUpdateService {
         if (matched > props.maxRows()) {
             throw tooMany();
         }
-        long changing = items.count(ItemSpecifications.changing(filter, changes));
+        Category category = checkAgainstData(TenantContext.requireTenantId(), filter, changes);
+        long changing = items.count(ItemSpecifications.changing(filter, changes, category));
         if (changing == 0) {
             throw refused("BULK_NOTHING_TO_CHANGE", matched == 0 ? "No medicines match this filter."
                     : "The matching medicines already have these values.");
         }
-        return new Plan(filter, changes, matched, changing);
+        return new Plan(filter, changes, category, matched, changing);
+    }
+
+    /**
+     * What only the data can say: the category is one of yours, and no usual discount is above the new maximum.
+     * Returns the category to set (null for none) and spells its name in {@code changes} the way it is stored.
+     */
+    private Category checkAgainstData(UUID tenantId, ItemFilter f, Map<BulkItemField, String> changes) {
+        String path = changes.get(BulkItemField.CATEGORY);
+        Category category = null;
+        if (path != null) {
+            category = categories.findActiveByPath(tenantId, CategoryService.KIND_CATEGORY, path).stream().findFirst()
+                    .orElseThrow(() -> new MarunthagamException(ErrorKind.INVALID, "CATALOG_CATEGORY_NOT_FOUND",
+                            "Choose one of your active categories.").setProperty("field", "changes.category"));
+            changes.put(BulkItemField.CATEGORY, category.path());
+        }
+        String cap = changes.get(BulkItemField.MAX_DISCOUNT);
+        long above = cap == null ? 0 : items.count(ItemSpecifications.usualDiscountAbove(f, new BigDecimal(cap)));
+        if (above > 0) {
+            throw refused("CATALOG_DISCOUNT_ORDER_INVALID", above + (above == 1 ? " medicine has" : " medicines have")
+                    + " a usual sale discount above " + cap
+                    + "%. Lower it on the medicine first, or choose a higher maximum.")
+                    .setProperty("field", "changes.maxDiscountPct");
+        }
+        return category;
     }
 
     private static BulkItemFilter stored(ItemFilter f) {
@@ -238,9 +271,9 @@ public class BulkUpdateService {
      * Locks the medicines that would change, checks there are as many as the person confirmed, then writes them in
      * batches with their audit entries. Everything is in the caller's transaction.
      */
-    private void apply(BulkUpdateJob job, ItemFilter filter, Map<BulkItemField, String> changes, String ifChanged,
-            UUID userId, Instant now) {
-        List<Item> found = items.findAllForUpdate(ItemSpecifications.changing(filter, changes));
+    private void apply(BulkUpdateJob job, ItemFilter filter, Map<BulkItemField, String> changes, Category category,
+            String ifChanged, UUID userId, Instant now) {
+        List<Item> found = items.findAllForUpdate(ItemSpecifications.changing(filter, changes, category));
         if (found.size() != job.getAffectedCount()) {
             throw selectionChanged(ifChanged);
         }
@@ -249,7 +282,7 @@ public class BulkUpdateService {
             List<AuditEvent> events = new ArrayList<>();
             for (Item item : found.subList(from, Math.min(from + props.batchSize(), found.size()))) {
                 events.add(itemEvent(number, changes, item));
-                item.change(changes, userId, now);
+                item.change(changes, category, userId, now);
             }
             items.flush();
             audit.recordAll(events);

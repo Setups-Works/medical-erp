@@ -9,6 +9,7 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkItemField;
+import com.setupsworks.marunthagam.modules.catalog.domain.Category;
 import com.setupsworks.marunthagam.modules.catalog.domain.Item;
 import com.setupsworks.marunthagam.modules.catalog.domain.StorageCondition;
 
@@ -53,18 +54,34 @@ public final class ItemSpecifications {
         };
     }
 
-    /** The medicines of the filter on which at least one of these fields differs from its new value, by name. */
-    public static Specification<Item> changing(ItemFilter f, Map<BulkItemField, String> changes) {
+    /**
+     * The medicines of the filter on which at least one of these fields differs from its new value, by name.
+     * {@code category} is the group behind the category's name in {@code changes}, null for none.
+     */
+    public static Specification<Item> changing(ItemFilter f, Map<BulkItemField, String> changes, Category category) {
         return (item, query, cb) -> {
             // No join on purpose: these rows get locked, and PostgreSQL can't lock the empty side of an outer join.
             orderRows(item, query, cb, new ArrayList<>());
             List<Predicate> differs = new ArrayList<>();
             changes.forEach((field, value) -> {
-                Path<String> now = item.get(attribute(field));
-                differs.add(value == null ? cb.isNotNull(now) : cb.or(cb.isNull(now), cb.notEqual(now, value)));
+                Path<?> now = item.get(attribute(field));
+                if (value == null) {
+                    differs.add(cb.isNotNull(now));
+                    return;
+                }
+                differs.add(cb.or(cb.isNull(now), switch (field) {
+                    case CATEGORY -> cb.notEqual(now.get("id"), category.getId());
+                    case MAX_DISCOUNT -> cb.notEqual(now, new BigDecimal(value));
+                    case HSN_CODE, BRAND, DOSAGE_FORM -> cb.notEqual(now, value);
+                }));
             });
             return cb.and(matches(item, cb, f), cb.or(differs.toArray(Predicate[]::new)));
         };
+    }
+
+    /** The medicines of the filter whose usual sale discount is above this maximum (the table refuses that pair). */
+    public static Specification<Item> usualDiscountAbove(ItemFilter f, BigDecimal cap) {
+        return (item, query, cb) -> cb.and(matches(item, cb, f), cb.greaterThan(item.get("saleDiscountPct"), cap));
     }
 
     /** The Discontinued items page: newest date first, then by name. */
@@ -209,6 +226,8 @@ public final class ItemSpecifications {
             case HSN_CODE -> "hsnCode";
             case BRAND -> "brand";
             case DOSAGE_FORM -> "dosageForm";
+            case CATEGORY -> "category";
+            case MAX_DISCOUNT -> "maxDiscountPct";
         };
     }
 }

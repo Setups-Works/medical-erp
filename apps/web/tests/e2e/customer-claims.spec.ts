@@ -149,6 +149,25 @@ test.describe("customer claims", () => {
     await expect(page.getByTestId("ccl-drawer-reject")).toHaveCount(0);
   });
 
+  test("an open claim can be changed under the same number", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/wholesale/claims/");
+    await recordClaim(page);
+    await page.getByRole("button", { name: /Open CCL\// }).click();
+    await page.getByTestId("ccl-drawer-edit").click();
+    await expect(page.getByRole("heading", { level: 1, name: /Edit claim CCL\/.*\/00001/ })).toBeVisible();
+    await expect(page.getByTestId("ccl-customer-name")).toBeVisible();
+    await lineAt(page, 0).getByTestId("ccl-qty").fill("3");
+    await lineAt(page, 0).getByTestId("ccl-rate").fill("7");
+    await page.getByTestId("ccl-notes").fill("Counted again");
+    await expect(page.getByTestId("ccl-total")).toHaveText("₹21.00");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText(/Claim CCL\/.*\/00001 changed\./)).toBeVisible();
+    await expect(list(page)).toContainText("₹21.00");
+    await page.getByRole("button", { name: /Open CCL\// }).click();
+    await expect(page.getByTestId("ccl-drawer")).toContainText("Counted again");
+  });
+
   test("a stale answer is explained and the claim reloaded", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/wholesale/claims/");

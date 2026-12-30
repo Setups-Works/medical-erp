@@ -19,6 +19,7 @@ import com.setupsworks.marunthagam.modules.compliance.domain.BannedDrugRules;
 import com.setupsworks.marunthagam.modules.compliance.domain.BannedDrugRules.Kind;
 import com.setupsworks.marunthagam.modules.compliance.domain.BannedDrugRules.Status;
 import com.setupsworks.marunthagam.modules.compliance.repository.BannedDrugStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.OfficialBannedStore;
 import com.setupsworks.marunthagam.modules.compliance.repository.BannedDrugStore.Row;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -34,7 +35,8 @@ import org.springframework.transaction.annotation.Transactional;
  * the pharmacy records entries from official notices. An entry is never edited or deleted; lifting it (with a date and
  * a note) is the only change. While an entry linked to a medicine is active, that medicine (or batch) can't be sold,
  * ordered or taken into stock: {@link ProhibitedStockService} answers sales, purchase and inventory (mode ENFORCED).
- * An entry with no linked medicine can't be matched, so it blocks nothing (R-28).
+ * An entry with no linked medicine blocks nothing. The official list staff load is only compared by salts
+ * ({@link #matches}): the pharmacist then records the entry or dismisses the match (R-28).
  */
 @Service
 public class BannedDrugService {
@@ -45,15 +47,17 @@ public class BannedDrugService {
     public static final String MODE_ENFORCED = "ENFORCED";
 
     private final BannedDrugStore store;
+    private final OfficialBannedStore official;
     private final CatalogFacade catalog;
     private final BannedDrugProperties props;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    BannedDrugService(BannedDrugStore store, CatalogFacade catalog, BannedDrugProperties props,
+    BannedDrugService(BannedDrugStore store, OfficialBannedStore official, CatalogFacade catalog, BannedDrugProperties props,
             PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.store = store;
+        this.official = official;
         this.catalog = catalog;
         this.props = props;
         this.permissions = permissions;
@@ -181,6 +185,43 @@ public class BannedDrugService {
         return new BannedDrugCheck(itemId, batch, !matches.isEmpty(), MODE_ENFORCED, matches);
     }
 
+    /** {@code items}: the newest notices first, at most a page; dealing with one brings up the next. */
+    public record BannedDrugMatches(boolean listLoaded, LocalDate listDate, int notices, long total,
+            List<OfficialBannedStore.BannedDrugMatch> items) {
+    }
+
+    /** This business's medicines with the salts of a notice on the official list, still waiting for a decision. */
+    @Transactional(readOnly = true)
+    public BannedDrugMatches matches() {
+        permissions.require(VIEW);
+        UUID tenantId = TenantContext.requireTenantId();
+        OfficialBannedStore.ListState list = official.state();
+        return new BannedDrugMatches(list.loaded(), list.sourceDate(), list.notices(),
+                list.loaded() ? official.countOpen(tenantId) : 0,
+                list.loaded() ? official.open(tenantId, props.defaultPageSize()) : List.of());
+    }
+
+    @Transactional
+    public void dismiss(UUID noticeId, UUID itemId, String note) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        String text = BannedDrugRules.tidy(note);
+        if (text == null || text.length() < BannedDrugRules.LIFT_NOTE_MIN) {
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+                    "Write why it is not the same medicine.").setProperty("field", "note");
+        }
+        if (!official.dismiss(tenantId, noticeId, itemId, text, TenantContext.userId().orElse(null), clock.instant())) {
+            throw new MarunthagamException(HttpStatus.NOT_FOUND, "COMPLIANCE_BANNED_MATCH_NOT_FOUND",
+                    "This match is no longer on the list.");
+        }
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("noticeId", noticeId.toString());
+        after.put("itemId", itemId.toString());
+        after.put("note", text);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BANNED_DRUG, itemId,
+                "Turned down an official banned list match").after(after));
+    }
+
     @Transactional
     public Created create(NewBannedDrug c, UUID idempotencyKey) {
         permissions.require(MANAGE);
@@ -202,7 +243,7 @@ public class BannedDrugService {
             throw new MarunthagamException(HttpStatus.NOT_FOUND, "COMPLIANCE_BANNED_ITEM_NOT_FOUND",
                     "This medicine doesn't exist.").setProperty("field", "itemId");
         }
-        if (store.activeDuplicate(tenantId, kind.name(), title, batchNo, reference)) {
+        if (store.activeDuplicate(tenantId, kind.name(), title, c.itemId(), batchNo, reference)) {
             throw duplicate();
         }
         UUID id;

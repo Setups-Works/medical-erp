@@ -56,7 +56,7 @@ class QuotationController {
     }
 
     @Schema(name = "QuotationPaymentRequest")
-    record PaymentRequest(@Size(max = 20) String tender, @Size(max = 20) String amount, @Size(max = 100) String reference) {
+    record PaymentRequest(@Size(max = 20) String tender, @Size(max = 20) String amount, @Size(max = 100) String reference, UUID terminalId) {
     }
 
     @Schema(name = "QuotationConvertRequest")
@@ -131,7 +131,7 @@ class QuotationController {
     @PostMapping("/{id}/convert")
     Converted convert(@PathVariable UUID id, @RequestBody ConvertRequest body, @RequestHeader(name = "If-Match", required = false) String ifMatch,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
-        List<PosBillService.NewPayment> payments = body.payments() == null ? List.of() : body.payments().stream().map(p -> new PosBillService.NewPayment(p.tender(), p.amount(), p.reference())).toList();
+        List<PosBillService.NewPayment> payments = body.payments() == null ? List.of() : body.payments().stream().map(p -> new PosBillService.NewPayment(p.tender(), p.amount(), p.reference(), p.terminalId())).toList();
         return service.convert(id, payments, body.safetyConfirmed(), key, ifMatch);
     }
 }

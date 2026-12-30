@@ -3,19 +3,20 @@ import { formatInstantInZone as formatInstant } from "@marunthagam/ui";
 
 /**
  * Set-up help words (AUT-14). The API sends codes, times and limits; the sentences are the UI's job.
- * Plain truth first: the owner's consent is recorded, but no support tool uses it yet.
+ * Plain truth first: Marunthagam support can only look, even with Assist, and a partner can't use the access yet.
  */
-export const NOT_USABLE_YET = "Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.";
+export const READ_ONLY_TODAY = "For now Marunthagam support can only look at your account, even with Assist. Your partner can't use this access yet.";
 
 export const NOT_BUILT_ITEMS = [
-  "The Marunthagam support tools that would use your access (so nothing can be viewed or changed with it today)",
-  "Staff handling of call requests, a calendar to pick an exact slot, and confirmation messages by email or WhatsApp",
+  "Changes made for you by support: with Assist they can only look, like View only",
+  "A way for your partner to use the access you give them",
+  "Confirmation of a set-up call by WhatsApp (it comes by email)",
   "A list of partners: only the partner code you gave at sign-up is held",
 ];
 
 export const SCOPE_CHOICES = [
   { value: "VIEW", label: "View only", description: "They can look at your screens and records to help. They cannot change anything." },
-  { value: "ASSIST", label: "Assist", description: "They can look, and also make changes for you, such as filling in set-up details. Every action is listed below." },
+  { value: "ASSIST", label: "Assist", description: "They can look, and later also make changes for you. Changing things is not built yet. Every action is listed below." },
 ] as const;
 
 export const scopeLabel = (scope: string | undefined) => (scope === "ASSIST" ? "Assist" : "View only");

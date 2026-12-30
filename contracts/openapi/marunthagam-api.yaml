@@ -106,6 +106,9 @@ tags:
   name: GST registrations
 - description: "Outward supplies by HSN, for review. Prepares data; files nothing."
   name: HSN summary
+- description: "Marunthagam staff only (ADR-0020): the calls owners asked for in Set-up\
+    \ help."
+  name: Set-up calls
 - description: Headline purchase numbers for the purchase dashboard.
   name: Purchase dashboard
 - description: "Public: security overview, VAPT status, DPA template and sub-processors."
@@ -313,6 +316,8 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: The card machines of each branch. No card data is ever kept.
+  name: Card machines
 - description: The supplier's bill scan and other papers on a purchase invoice.
   name: Purchase attachments
 - description: In-app alerts switched off per role or by a person for themselves.
@@ -4313,6 +4318,7 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - CARD_TERMINAL
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
@@ -4659,6 +4665,7 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - CARD_TERMINAL
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
@@ -7072,6 +7079,95 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/card-terminals:
+    get:
+      description: "Needs sales.master.view. The ones in use first, then by name."
+      operationId: listCardTerminals
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminalList"
+          description: "The machines, and the branches a machine can be added to"
+      summary: The card machines of your branches
+      tags:
+      - Card machines
+    post:
+      description: Needs sales.master.manage.
+      operationId: createCardTerminal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTerminalRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: "COMMON_VALIDATION_FAILED, SALES_CARD_TERMINAL_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: SALES_CARD_TERMINAL_TAKEN
+      summary: Add a card machine
+      tags:
+      - Card machines
+  /api/v1/card-terminals/{id}:
+    put:
+      description: "If-Match: its version. The branch cannot change; branchId is ignored."
+      operationId: updateCardTerminal
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTerminalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: Changed; ETag = the new version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: SALES_CARD_TERMINAL_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: "SALES_CARD_TERMINAL_TAKEN, COMMON_VERSION_CONFLICT"
+      summary: Change a card machine or switch it off
+      tags:
+      - Card machines
   /api/v1/central-control:
     get:
       description: Needs central.control.view.
@@ -8526,7 +8622,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_6
+      operationId: get_9
       responses:
         "200":
           content:
@@ -8552,7 +8648,7 @@ paths:
     put:
       description: "If-Match: its version. The registration of the main firm can't\
         \ change here. Saving without changes keeps the version."
-      operationId: update_5
+      operationId: update_8
       parameters:
       - in: header
         name: If-Match
@@ -8879,6 +8975,54 @@ paths:
                 $ref: "#/components/schemas/BannedDrugCheck"
           description: COMMON_PERMISSION_DENIED
       summary: Is this medicine (and batch) on the list?
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/matches:
+    get:
+      description: "The business's medicines whose composition has the same salts\
+        \ as a notice staff loaded (strengths, brackets and order ignored). A match\
+        \ blocks nothing: record an entry for the medicine or dismiss it. total counts\
+        \ every open match, items holds the first ones, newest notice first. listLoaded\
+        \ false: staff have not loaded the list. Needs compliance.banned.view."
+      operationId: listOfficialMatches
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugMatches"
+          description: The state of the list and the open matches
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BannedDrugMatches"
+          description: COMMON_PERMISSION_DENIED
+      summary: Medicines that match the official banned list
+      tags:
+      - Banned drugs
+  /api/v1/compliance/banned-drugs/matches/dismiss:
+    post:
+      description: "The pair is not shown again, also after the list is reloaded.\
+        \ Needs compliance.banned.manage."
+      operationId: dismissOfficialMatch
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BannedDrugMatchDismissRequest"
+        required: true
+      responses:
+        "204":
+          description: Dismissed
+        "400":
+          description: Field errors (COMMON_VALIDATION_FAILED)
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: COMPLIANCE_BANNED_MATCH_NOT_FOUND (also another business's
+            medicine)
+      summary: "Dismiss a match: not the same medicine"
       tags:
       - Banned drugs
   /api/v1/compliance/banned-drugs/options:
@@ -11801,7 +11945,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_23
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -11829,6 +11973,76 @@ paths:
                 $ref: "#/components/schemas/CustomerClaimDetail"
           description: RETURNS_CUSTOMER_CLAIM_NOT_FOUND (also another tenant's claim)
       summary: One customer claim with its lines
+      tags:
+      - Customer claims
+    put:
+      description: "Only while OPEN. The customer, the type, the notes and the lines\
+        \ are replaced by the request; the number, the claim date and the branch stay\
+        \ (branchId is not read). Same checks as raising it. If-Match = the version.\
+        \ Needs returns.customerclaim.manage."
+      operationId: update_7
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerClaimCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Field errors and RETURNS_CLAIM_* as when raising a claim
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "The claim, the customer or a medicine does not exist"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CUSTOMER_CLAIM_NOT_OPEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Business rules as when raising a claim
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an open claim
       tags:
       - Customer claims
   /api/v1/customer-claims/{id}/cancel:
@@ -13760,7 +13974,7 @@ paths:
         \ dashboard_landing). A widget without permission is left out; one without\
         \ data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and\
         \ stock figures cover only the branches the person may use."
-      operationId: get_22
+      operationId: get_23
       responses:
         "200":
           content:
@@ -14557,7 +14771,7 @@ paths:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
         \ or cancel. Needs sales.challan.view."
-      operationId: get_21
+      operationId: get_22
       parameters:
       - in: path
         name: id
@@ -15122,7 +15336,7 @@ paths:
   /api/v1/dispatch-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
-      operationId: get_20
+      operationId: get_21
       parameters:
       - in: path
         name: id
@@ -16447,7 +16661,7 @@ paths:
   /api/v1/eway-bills/{id}:
     get:
       description: ETag = the version. Needs sales.eway.view.
-      operationId: get_5
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -16473,7 +16687,7 @@ paths:
       - E-way bills
     put:
       description: If-Match = the version. Needs sales.eway.manage.
-      operationId: update_4
+      operationId: update_6
       parameters:
       - in: path
         name: id
@@ -17895,7 +18109,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get_4
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -17932,7 +18146,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: update_3
+      operationId: update_5
       parameters:
       - in: path
         name: id
@@ -18495,7 +18709,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_19
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -18523,6 +18737,77 @@ paths:
                 $ref: "#/components/schemas/GoodsReceiptDetail"
           description: PURCHASE_GRN_NOT_FOUND (also another tenant's note)
       summary: One goods received note with its lines
+      tags:
+      - Goods received notes
+    put:
+      description: "Only while DRAFT and before its check-in is completed. Supplier,\
+        \ challan, notes and lines are replaced; the number, the receipt date, the\
+        \ branch and the linked purchase orders stay (branchId and purchaseOrderIds\
+        \ are not read). Same checks as recording it. No stock moves. If-Match = the\
+        \ version. Needs purchase.grn.manage."
+      operationId: update_4
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GoodsReceiptCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Field errors and PURCHASE_GRN_* as when recording a note
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "The note, the supplier or a medicine does not exist"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: "COMMON_VERSION_CONFLICT, PURCHASE_GRN_NOT_EDITABLE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: Business rules as when recording a note
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GoodsReceiptDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a draft goods received note
       tags:
       - Goods received notes
   /api/v1/goods-receipts/{id}/cancel:
@@ -18700,7 +18985,7 @@ paths:
   /api/v1/grn-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs purchase.grn-check.view.
-      operationId: get_18
+      operationId: get_20
       parameters:
       - in: path
         name: id
@@ -19168,7 +19453,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_17
+      operationId: get_19
       parameters:
       - in: query
         name: from
@@ -22306,11 +22591,11 @@ paths:
   /api/v1/items/export:
     get:
       description: "The same filters as the list (q, manufacturerId, dosageForm, schedule,\
-        \ status; no paging). UTF-8 with a byte-order mark so Excel opens it; the\
-        \ header row is the import's column labels; sorted by name. A cell starting\
-        \ with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. Needs\
-        \ catalog.item.export. Written while read, so a large file is not held in\
-        \ memory."
+        \ status; no paging). format CSV (default) or XLSX. The CSV is UTF-8 with\
+        \ a byte-order mark so Excel opens it; the header row is the import's column\
+        \ labels; sorted by name. A CSV cell starting with = + - @ gets a leading\
+        \ apostrophe; every Excel cell is text. Needs catalog.item.export. Written\
+        \ while read, so a large file is not held in memory."
       operationId: exportItems
       parameters:
       - in: query
@@ -22350,14 +22635,27 @@ paths:
           - ACTIVE
           - INACTIVE
           - ALL
+      - in: query
+        name: format
+        required: false
+        schema:
+          type: string
+          default: CSV
+          enum:
+          - CSV
+          - XLSX
       responses:
         "200":
           content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
             text/csv:
               schema:
                 type: string
                 format: binary
-          description: "The file, filename medicines-yyyyMMdd.csv"
+          description: "The file, filename medicines-yyyyMMdd.csv or .xlsx"
         "400":
           description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
             \ errors"
@@ -22365,8 +22663,8 @@ paths:
           description: COMMON_PERMISSION_DENIED
         "422":
           description: CATALOG_EXPORT_TOO_LARGE (narrow the filters)
-      summary: Download the medicines as a CSV file (same columns as the medicine
-        import)
+      summary: Download the medicines as a CSV or Excel file (same columns as the
+        medicine import)
       tags:
       - Medicines
   /api/v1/items/form-options:
@@ -28199,7 +28497,7 @@ paths:
   /api/v1/platform/customers/{tenantId}/subscription:
     get:
       description: subscription is null while the business has no plan.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: tenantId
@@ -28966,6 +29264,156 @@ paths:
       summary: Send the owner a set-up reminder
       tags:
       - Onboarding pipeline
+  /api/v1/platform/onboarding/calls:
+    get:
+      description: "platform.customer.view; the full phone number and notes need platform.onboarding.manage.\
+        \ Open ones come next call first; done=true lists the finished ones, latest\
+        \ first."
+      operationId: listHelpCalls
+      parameters:
+      - in: query
+        name: done
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallPage"
+          description: One page
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Set-up calls owners asked for
+      tags:
+      - Set-up calls
+  /api/v1/platform/onboarding/calls/{id}/close:
+    post:
+      description: "platform.onboarding.manage. If-Match: its version. The note is\
+        \ for staff; the owner can then ask for another call."
+      operationId: closeHelpCall
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformHelpCallCloseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: The finished call
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: "PLATFORM_HELP_CALL_OUTCOME_INVALID, field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: PLATFORM_HELP_CALL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: "PLATFORM_HELP_CALL_CLOSED, COMMON_VERSION_CONFLICT"
+      summary: Finish a call
+      tags:
+      - Set-up calls
+  /api/v1/platform/onboarding/calls/{id}/schedule:
+    put:
+      description: "platform.onboarding.manage. If-Match: its version. Emails the\
+        \ owner."
+      operationId: scheduleHelpCall
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformHelpCallScheduleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: "The call, and whether the owner was emailed"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: "PLATFORM_HELP_CALL_TIME_INVALID, PLATFORM_ONBOARDING_HELPER_INVALID,\
+            \ field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: PLATFORM_HELP_CALL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: "PLATFORM_HELP_CALL_CLOSED, COMMON_VERSION_CONFLICT"
+      summary: "Give a call a helper and a time, or move it"
+      tags:
+      - Set-up calls
   /api/v1/platform/onboarding/overview:
     get:
       description: "platform.customer.view. days: one of funnel.windows."
@@ -32622,7 +33070,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_16
+      operationId: get_18
       parameters:
       - in: path
         name: id
@@ -34310,7 +34758,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_15
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -35241,7 +35689,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -35276,7 +35724,7 @@ paths:
         \ the number, order date and branch stay. If-Match = the version. Needs purchase.order.manage\
         \ and the order's branch. When the supplier or a line changes, an approval\
         \ asked or given for the order is withdrawn."
-      operationId: update_2
+      operationId: update_3
       parameters:
       - in: path
         name: id
@@ -35408,11 +35856,98 @@ paths:
       summary: Cancel an order
       tags:
       - Purchase orders
+  /api/v1/purchase-orders/{id}/email:
+    post:
+      description: "To the email of the supplier's primary contact, never to an address\
+        \ in the request. Every attempt is recorded. Sending again is allowed. Needs\
+        \ purchase.order.manage."
+      operationId: emailOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: Sent; the updated list of attempts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_NOT_ISSUED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: "PURCHASE_ORDER_NO_EMAIL, PURCHASE_ORDER_EMAIL_OFF"
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_EMAIL_FAILED (recorded as FAILED)
+      summary: Email an issued order to the supplier
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}/emails:
+    get:
+      description: "The supplier's email (null when there is none), whether this server\
+        \ can send email, and the last 20 attempts, newest first: SENT = the mail\
+        \ server took it, FAILED = it did not. Needs purchase.order.view."
+      operationId: listOrderEmails
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: The supplier's email and the attempts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_NOT_FOUND
+      summary: Emails sent for an order
+      tags:
+      - Purchase orders
   /api/v1/purchase-orders/{id}/issue:
     post:
       description: DRAFT to ISSUED (the order is ready to send to the supplier). If-Match
-        = the version. Needs purchase.order.manage. Sending it by email / WhatsApp
-        is not built.
+        = the version. Needs purchase.order.manage.
       operationId: issue
       parameters:
       - in: path
@@ -35657,7 +36192,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_14
+      operationId: get_16
       parameters:
       - in: path
         name: id
@@ -36870,7 +37405,7 @@ paths:
     get:
       description: With its lines and the supplies recorded. ETag = the version. Needs
         returns.replacement.view.
-      operationId: get_13
+      operationId: get_15
       parameters:
       - in: path
         name: id
@@ -40789,7 +41324,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_12
+      operationId: get_14
       parameters:
       - in: path
         name: id
@@ -41275,7 +41810,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to confirm or cancel.
         Needs sales.order.view.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -41310,7 +41845,7 @@ paths:
         \ of a DRAFT order; amounts are worked out again under the rules of a new\
         \ order. The number, branch and order date stay. If-Match = the version. Needs\
         \ sales.order.manage."
-      operationId: update_1
+      operationId: update_2
       parameters:
       - in: path
         name: id
@@ -41880,7 +42415,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_11
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -43377,7 +43912,7 @@ paths:
         \ CANCEL, each with a reason when it can't be done). Money and quantities\
         \ are decimal text with 4 decimals. ETag = version. A draft, an unknown id\
         \ and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_10
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -47192,7 +47727,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_9
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -49476,7 +50011,7 @@ paths:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
         while the business has no plan).
-      operationId: get_8
+      operationId: get_10
       responses:
         "200":
           content:
@@ -49807,7 +50342,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_7
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -49835,6 +50370,76 @@ paths:
                 $ref: "#/components/schemas/SupplierClaimDetail"
           description: RETURNS_CLAIM_NOT_FOUND (also another tenant's claim)
       summary: One supplier claim with its batches
+      tags:
+      - Supplier claims
+    put:
+      description: "Only while OPEN. The supplier, the type, the notes and the lines\
+        \ are replaced by the request; the number, the claim date and the branch stay\
+        \ (branchId is not read). Same checks as raising it. If-Match = the version.\
+        \ Needs returns.claim.manage."
+      operationId: update_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierClaimCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Field errors and RETURNS_CLAIM_* as when raising a claim
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "The claim, the supplier or a medicine does not exist"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_EDITABLE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Business rules as when raising a claim
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an open claim
       tags:
       - Supplier claims
   /api/v1/supplier-claims/{id}/cancel:
@@ -56692,6 +57297,64 @@ components:
         titleMax:
           type: integer
           format: int32
+    BannedDrugMatch:
+      type: object
+      properties:
+        itemComposition:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        noticeComposition:
+          type: string
+        noticeId:
+          type: string
+          format: uuid
+        notifiedOn:
+          type: string
+          format: date
+        referenceNo:
+          type: string
+        title:
+          type: string
+    BannedDrugMatchDismissRequest:
+      type: object
+      properties:
+        itemId:
+          type: string
+          format: uuid
+        note:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+        noticeId:
+          type: string
+          format: uuid
+      required:
+      - itemId
+      - note
+      - noticeId
+    BannedDrugMatches:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/BannedDrugMatch"
+        listDate:
+          type: string
+          format: date
+        listLoaded:
+          type: boolean
+        notices:
+          type: integer
+          format: int32
+        total:
+          type: integer
+          format: int64
     BannedDrugOptions:
       type: object
       properties:
@@ -58398,6 +59061,70 @@ components:
       - branchId
       - patientName
       - schedule
+    CardTerminal:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        provider:
+          type: string
+        terminalCode:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CardTerminalBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CardTerminalList:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTerminalBranch"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTerminal"
+    CardTerminalRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 40
+          minLength: 0
+        provider:
+          type: string
+          maxLength: 60
+          minLength: 0
+        terminalCode:
+          type: string
+          pattern: "\\s*|\\s*[A-Za-z0-9]{4,12}\\s*"
+      required:
+      - active
+      - branchId
+      - name
     CashEntry:
       type: object
       properties:
@@ -58526,6 +59253,13 @@ components:
           format: uuid
         name:
           type: string
+    CashShiftCardMachine:
+      type: object
+      properties:
+        amount:
+          type: string
+        name:
+          type: string
     CashShiftCloseRequest:
       type: object
       properties:
@@ -58621,6 +59355,10 @@ components:
           format: uuid
         branchName:
           type: string
+        cardMachines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftCardMachine"
         cashRefunds:
           type: string
         cashSales:
@@ -71154,6 +71892,9 @@ components:
     HelpCallRequestView:
       type: object
       properties:
+        helperName:
+          type: string
+          description: Who will call; set once Marunthagam has arranged a time
         id:
           type: string
           format: uuid
@@ -71167,6 +71908,9 @@ components:
           type: string
           format: date
         requestedAt:
+          type: string
+          format: date-time
+        scheduledAt:
           type: string
           format: date-time
         status:
@@ -78785,6 +79529,29 @@ components:
         version:
           type: integer
           format: int64
+    OrderEmail:
+      type: object
+      properties:
+        sentAt:
+          type: string
+          format: date-time
+        sentByName:
+          type: string
+        sentTo:
+          type: string
+        status:
+          type: string
+    OrderEmails:
+      type: object
+      properties:
+        emailReady:
+          type: boolean
+        sent:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderEmail"
+        supplierEmail:
+          type: string
     OrderInvoiceLineRequest:
       type: object
       properties:
@@ -81530,6 +82297,105 @@ components:
         trialsEnding:
           type: integer
           format: int64
+    PlatformHelpCall:
+      type: object
+      properties:
+        businessCode:
+          type: string
+        businessId:
+          type: string
+          format: uuid
+        businessName:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        helperId:
+          type: string
+          format: uuid
+        helperName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        note:
+          type: string
+        outcome:
+          type: string
+        phone:
+          type: string
+        preferredDate:
+          type: string
+          format: date
+        requestedAt:
+          type: string
+          format: date-time
+        scheduledAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        window:
+          type: string
+    PlatformHelpCallCloseRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - outcome
+    PlatformHelpCallPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformHelpCall"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PlatformHelpCallScheduleRequest:
+      type: object
+      description: date and time are India time.
+      properties:
+        date:
+          type: string
+          format: date
+        helperId:
+          type: string
+          format: uuid
+        time:
+          type: string
+          pattern: "([01][0-9]|2[0-3]):[0-5][0-9]"
+      required:
+      - date
+      - helperId
+      - time
+    PlatformHelpCallScheduled:
+      type: object
+      properties:
+        call:
+          $ref: "#/components/schemas/PlatformHelpCall"
+        emailedTo:
+          type: string
+        notEmailed:
+          type: string
     PlatformKeyList:
       type: object
       properties:
@@ -82424,6 +83290,17 @@ components:
           $ref: "#/components/schemas/PosItem"
         qty:
           type: string
+    PosCardTerminal:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PosConversion:
       type: object
       properties:
@@ -82715,6 +83592,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
+        cardTerminals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosCardTerminal"
         confirmSafety:
           type: boolean
         convert:
@@ -82765,6 +83646,9 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+        terminalId:
+          type: string
+          format: uuid
       required:
       - amount
       - tender
@@ -85119,6 +86003,9 @@ components:
           type: string
           maxLength: 20
           minLength: 0
+        terminalId:
+          type: string
+          format: uuid
     QuotationSummary:
       type: object
       properties:

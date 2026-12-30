@@ -94,7 +94,7 @@ class ItemExportServiceTest {
         when(items.count(ArgumentMatchers.<Specification<Item>>any())).thenReturn(11L);
         ItemExportService.Sink sink = mock(ItemExportService.Sink.class);
 
-        assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export(REQUEST, sink)))
+        assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export(REQUEST, ItemExportService.Format.CSV, sink)))
                 .isInstanceOfSatisfying(MarunthagamException.class, e -> {
                     assertThat(e.status()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY);
                     assertThat(e.code()).isEqualTo("CATALOG_EXPORT_TOO_LARGE");
@@ -111,7 +111,7 @@ class ItemExportServiceTest {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         String[] name = new String[1];
 
-        long written = TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 2).export(REQUEST, (file, type) -> {
+        long written = TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 2).export(REQUEST, ItemExportService.Format.CSV, (file, type) -> {
             name[0] = file;
             return out;
         }));

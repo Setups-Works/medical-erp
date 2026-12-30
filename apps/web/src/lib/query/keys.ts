@@ -219,6 +219,7 @@ export const keys = {
     registerEntries: (filter: Record<string, string | undefined>, page: number, size: number) => ["compliance", "register", "entries", filter, page, size] as const,
     // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
     bannedOptions: ["compliance", "banned-drugs", "options"] as const,
+    bannedMatches: ["compliance", "banned-drugs", "matches"] as const,
     banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
     // restricted medicine alerts (/api/v1/compliance/restricted-alerts, CMP-09)
     alertOptions: ["compliance", "restricted-alerts", "options"] as const,
@@ -418,6 +419,7 @@ export const keys = {
   partyTerms: (id: string) => ["party-terms", id] as const,
   partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,
+  cardTerminals: ["card-terminals"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {
     all: ["reports"] as const,
@@ -714,6 +716,7 @@ export const keys = {
     ordersAll: ["purchase", "orders"] as const,
     orders: (filter: Record<string, string | undefined>, page: number) => ["purchase", "orders", "list", filter, page] as const,
     order: (id: string) => ["purchase", "orders", "one", id] as const,
+    orderEmails: (id: string) => ["purchase", "orders", "one", id, "emails"] as const,
     orderOptions: ["purchase", "orders", "options"] as const,
     priceLookup: (supplierId: string) => ["purchase", "orders", "price-lookup", supplierId] as const,
     // purchase returns, the history (returns /api/v1/purchase-returns, RET-03)
@@ -833,6 +836,7 @@ export const keys = {
     onboardingAll: ["platform", "onboarding"] as const,
     onboardingOverview: (days: number | undefined) => ["platform", "onboarding", "overview", days] as const,
     onboardingBusinesses: (filter: Record<string, string | boolean | undefined>, page: number) => ["platform", "onboarding", "businesses", filter, page] as const,
+    onboardingCalls: (done: boolean, page: number) => ["platform", "onboarding", "calls", done, page] as const,
     onboardingNudges: (id: string) => ["platform", "onboarding", "nudges", id] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,

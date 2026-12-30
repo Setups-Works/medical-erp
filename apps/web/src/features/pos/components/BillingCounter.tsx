@@ -25,7 +25,7 @@ import { keepBillForLater, keepOfflineBill } from "../offlineQueue";
 import { offlineQuote, offlineWarnings, searchOffline } from "../offline/engine";
 import type { OfflineCounter } from "../offline/useOfflineCounter";
 import { ProvisionalSlipDialog, type ProvisionalSlip } from "./ProvisionalSlipDialog";
-import { VOUCHER, paise, rupees, tenderPayments, type Payment, type Tender } from "../payment";
+import { VOUCHER, machinesAt, paise, rupees, tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
 import { usePractising } from "@/stores/practice";
@@ -77,6 +77,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const router = useRouter();
   const permissions = usePermissions();
   const tenders = (local ? local.catalogue.tenders : options.tenders) ?? [];
+  const machines = local ? [] : machinesAt(options, branchId);
   const blankTender: Tender = { code: tenders[0]?.code ?? "", received: "", reference: "" };
 
   const [lines, setLines] = useState<CartLine[]>([]);
@@ -628,6 +629,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           <PosPayment
             ref={payment}
             tenders={tenders}
+            machines={machines}
             upiId={local ? local.catalogue.upiId : options.upiId}
             upiName={options.upiName}
             tender={tender}
@@ -680,6 +682,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           onClosed={focusSearch}
           total={total ?? priced?.totals?.grandTotal ?? "0"}
           tenders={tenders}
+          machines={machines}
           hasCustomer={Boolean(customer.id)}
           branchId={branchId}
           pending={post.isPending}

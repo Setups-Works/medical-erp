@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { Fragment, useState } from "react";
 import { toast } from "sonner";
 import type { CashShiftReport, CashShiftSummary } from "@marunthagam/api-client";
 import { Badge, Button, Callout, ConfirmDialog, DataList, Field, Input, Pagination, ReportPage, Segmented, Select, Skeleton, Textarea, formatInstantInZone, formatMoney, type DataColumn } from "@marunthagam/ui";
@@ -133,12 +133,14 @@ function OpenForm({ branchId }: { branchId: string }) {
 }
 
 export function Figures({ r }: { r: CashShiftReport }) {
+  // Only worth a line each once the branch names its machines, so each can be checked against its own slip.
+  const machines = (r.cardMachines ?? []).some((m) => m.name) ? r.cardMachines! : [];
   return (
     <dl className="grid grid-cols-[1fr_auto] gap-x-6 gap-y-1 text-[13px] tabular-nums" data-testid="shift-figures">
       <dt className="text-ink-3">Opening float</dt><dd className="text-right">{formatMoney(r.openingFloat)}</dd>
       <dt className="text-ink-3">Bills</dt><dd className="text-right">{r.bills}</dd>
       <dt className="text-ink-3">Sales</dt><dd className="text-right">{formatMoney(r.salesTotal)}</dd>
-      {(r.tenders ?? []).map((t) => (<><dt key={`${t.tender}-l`} className="pl-3 text-ink-3">{t.label}</dt><dd key={`${t.tender}-v`} className="text-right">{formatMoney(t.amount)}</dd></>))}
+      {(r.tenders ?? []).map((t) => (<><dt key={`${t.tender}-l`} className="pl-3 text-ink-3">{t.label}</dt><dd key={`${t.tender}-v`} className="text-right">{formatMoney(t.amount)}</dd>{t.tender === "CARD" && machines.map((m) => (<Fragment key={m.name ?? "none"}><dt className="pl-6 text-ink-3">{m.name ?? "Machine not recorded"}</dt><dd className="text-right text-ink-3" data-testid="shift-machine">{formatMoney(m.amount)}</dd></Fragment>))}</>))}
       {r.voucherCash && Number(r.voucherCash) !== 0 && (<><dt className="text-ink-3">Cash for gift vouchers</dt><dd className="text-right" data-testid="shift-vouchers">{formatMoney(r.voucherCash)}</dd></>)}
       {r.cashRefunds && Number(r.cashRefunds) > 0 && (<><dt className="text-ink-3">Cash refunds paid out</dt><dd className="text-right" data-testid="shift-refunds">&minus;{formatMoney(r.cashRefunds)}</dd></>)}
       <dt className="font-medium text-ink">Expected cash</dt><dd className="text-right font-medium text-ink" data-testid="shift-expected">{formatMoney(r.expectedCash)}</dd>

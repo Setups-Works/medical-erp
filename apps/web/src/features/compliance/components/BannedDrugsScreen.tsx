@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problem";
 import { BANNED_MIN_SEARCH, BANNED_PAGE_SIZE, bannedSearchTerm, isLifted, tabCounts, targetText, type BannedTab } from "../bannedDrugs";
 import { useBannedDrugOptions, useBannedDrugs } from "../queries";
 import { BannedDrugDetails } from "./BannedDrugDetails";
+import { BannedMatchesPanel } from "./BannedMatchesPanel";
 import { BannedDrugForm } from "./BannedDrugForm";
 
 const VIEW = "compliance.banned.view";
@@ -18,8 +19,8 @@ const ALL_KINDS = "ALL";
 /**
  * Banned & recalled drugs (/compliance/banned-drugs, CAT-12, CMP-06): the list the pharmacy keeps from official CDSCO and
  * gazette notices, with Active / Lifted / All tabs, a kind filter and search over the name, notice number, batch and
- * medicine. Add an entry; open one to see it and lift it. Marunthagam supplies no entries, and nothing blocks a sale or a purchase
- * yet (the check endpoint exists for billing to call later): both are said on the page. Needs compliance.banned.view;
+ * medicine. Add an entry; open one to see it and lift it. The official list staff load is only compared
+ * with the medicines (BannedMatchesPanel); an active entry blocks sale and purchase. Needs compliance.banned.view;
  * recording and lifting need compliance.banned.manage. Keyboard: "/" focuses search, rows are buttons, Esc closes.
  */
 export function BannedDrugsScreen() {
@@ -119,9 +120,10 @@ export function BannedDrugsScreen() {
         footer={<Pagination page={page} size={BANNED_PAGE_SIZE} totalItems={entries.data?.totalItems ?? 0} totalPages={entries.data?.totalPages ?? 0} onPageChange={setPage} busy={entries.isFetching} noun="entries" />}
       >
         <div className="flex flex-col gap-2" data-testid="banned-notices">
-          <Callout tone="info">This list is kept by your pharmacy from official CDSCO and gazette notices. Marunthagam does not supply or update it.</Callout>
+          <Callout tone="info">Your pharmacy decides what is on this list, from official CDSCO and gazette notices. Marunthagam never blocks a medicine for you.</Callout>
           <Callout tone="warning">While an entry is active, its medicine (or batch) can&rsquo;t be billed, dispatched, ordered or taken into stock. Link every entry to a medicine: an entry without one can&rsquo;t be checked.</Callout>
         </div>
+        <BannedMatchesPanel canManage={canManage} />
         {options.isError && <Callout tone="critical">{problemMessage(options.error, "Couldn't load the choices for the form.")}</Callout>}
         {entries.isError ? (
           <Callout

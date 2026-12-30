@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -145,6 +146,12 @@ class GrnCheckIntegrationTest {
                 .andExpect(jsonPath("$.code").value("PURCHASE_GRN_CHECK_CLOSED"));
         call(post(CHECKS + "/" + check + "/complete").header("If-Match", "\"" + version(owner, check) + "\""), owner)
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PURCHASE_GRN_CHECK_CLOSED"));
+        // and the note it was checked against is fixed.
+        String receipt = JsonPath.read(call(get(CHECKS + "/" + check), owner).andReturn().getResponse().getContentAsString(), "$.receiptId");
+        call(put("/api/v1/goods-receipts/" + receipt).header("If-Match", "\"0\"").contentType(JSON).content(("""
+                {"supplierId":"%s","lines":[{"itemId":"%s","batchNo":"B1","expiryDate":"2099-01-01","mrp":"10","receivedQty":"1"}]}""")
+                .formatted(w.supplier(), w.amox())), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PURCHASE_GRN_NOT_EDITABLE"));
         call(get(CHECKS + "?status=COMPLETED"), owner).andExpect(jsonPath("$.items.length()").value(1));
 
         assertThat(jdbcCount(owner, "select count(*) from audit_log where entity_type = 'GRN_CHECK'")).isGreaterThanOrEqualTo(8);

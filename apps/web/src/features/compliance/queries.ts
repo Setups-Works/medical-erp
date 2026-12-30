@@ -98,6 +98,22 @@ export function useRecordBannedDrug() {
   });
 }
 
+/** Medicines with the same salts as a notice on the official list. A 404 is an older server without the list. */
+export const useBannedMatches = (enabled: boolean) =>
+  useQuery({
+    queryKey: keys.compliance.bannedMatches,
+    queryFn: () => api.get("/api/v1/compliance/banned-drugs/matches"),
+    enabled,
+  });
+
+export function useDismissBannedMatch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { noticeId: string; itemId: string; note: string }) => api.post("/api/v1/compliance/banned-drugs/matches/dismiss", { body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.compliance.bannedMatches }),
+  });
+}
+
 export function useLiftBannedDrug() {
   const client = useQueryClient();
   const reload = () => client.invalidateQueries({ queryKey: keys.compliance.all });

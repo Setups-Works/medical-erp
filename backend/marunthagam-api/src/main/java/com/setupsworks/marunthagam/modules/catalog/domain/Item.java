@@ -249,23 +249,31 @@ public class Item extends TenantScopedEntity {
         touched(by, now);
     }
 
-    /** The bulk update: only the given fields, null clearing one. Call it only when something differs. */
-    public void change(Map<BulkItemField, String> values, UUID by, Instant now) {
+    /**
+     * The bulk update: only the given fields, null clearing one. Call it only when something differs.
+     * {@code group} is the category named in {@code values}, null for none.
+     */
+    public void change(Map<BulkItemField, String> values, Category group, UUID by, Instant now) {
         values.forEach((field, value) -> {
             switch (field) {
                 case HSN_CODE -> this.hsnCode = value;
                 case BRAND -> this.brand = value;
                 case DOSAGE_FORM -> this.dosageForm = value;
+                case CATEGORY -> this.category = group;
+                case MAX_DISCOUNT -> this.maxDiscountPct = value == null ? null : new BigDecimal(value).setScale(2);
             }
         });
         touched(by, now);
     }
 
+    /** The value as a person reads it: the category by name, the discount without trailing zeros. */
     public String valueOf(BulkItemField field) {
         return switch (field) {
             case HSN_CODE -> hsnCode;
             case BRAND -> brand;
             case DOSAGE_FORM -> dosageForm;
+            case CATEGORY -> category == null ? null : category.path();
+            case MAX_DISCOUNT -> maxDiscountPct == null ? null : maxDiscountPct.stripTrailingZeros().toPlainString();
         };
     }
 

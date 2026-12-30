@@ -19,6 +19,8 @@ import org.springframework.validation.annotation.Validated;
  * @param nudgeGapHours   the shortest time between two messages to the same business
  * @param windows         the sign-up periods (days) the funnel offers; the first is the default
  * @param whatsappEnabled off by default: WhatsApp needs the owner's opt-in, which sign-up does not ask for (R-72)
+ * @param callZone        the time zone set-up calls are arranged in
+ * @param callMaxDays     how far ahead a set-up call may be arranged
  * @param linkBase        the web app's address, for the links in messages
  */
 @Validated
@@ -29,5 +31,7 @@ public record OnboardingPipelineProperties(
         @DefaultValue("24") @Min(1) @Max(720) int nudgeGapHours,
         @DefaultValue({ "90", "30", "365" }) @NotEmpty List<@Min(1) @Max(3650) Integer> windows,
         @DefaultValue("false") boolean whatsappEnabled,
+        @DefaultValue("Asia/Kolkata") @NotBlank String callZone,
+        @DefaultValue("60") @Min(1) @Max(365) int callMaxDays,
         @DefaultValue("http://localhost:3000") @NotBlank String linkBase) {
 }

@@ -1,4 +1,4 @@
-import { isApiError, type PurchaseTile } from "@marunthagam/api-client";
+import { isApiError, type PurchaseOrderDetail, type PurchaseTile } from "@marunthagam/api-client";
 import { d, fixed } from "@marunthagam/billing-engine";
 import { formatDate, formatMoney, type Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
@@ -200,3 +200,7 @@ export function tileView(tile: PurchaseTile): TileView {
   if (value) return { kind: "value", value: tile.key === "PAYABLES_DUE" ? formatMoney(value) : (tile.value as string) };
   return { kind: "unavailable", reason: tile.reason?.trim() || undefined };
 }
+
+/** The order as a WhatsApp message. */
+export const orderText = (o: PurchaseOrderDetail): string =>
+  [`Purchase order ${o.docNo} dated ${formatDate(o.docDate)}`, ...(o.lines ?? []).map((l) => `${l.itemName} x ${l.qty}`), o.expectedDate ? `Needed by ${formatDate(o.expectedDate)}` : ""].filter(Boolean).join("\n");

@@ -48,7 +48,7 @@ test.describe("purchase orders", () => {
     await page.goto("/purchase/orders/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase orders" })).toBeVisible();
     await expect(page.getByText("No purchase orders yet.")).toBeVisible();
-    await expect(page.getByTestId("po-not-built")).toContainText("not built yet");
+    await expect(page.getByTestId("po-send-note")).toContainText("by email or on WhatsApp");
     await page.getByTestId("po-new").click();
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
     await expect(page.getByTestId("po-pos")).toBeVisible();
@@ -111,6 +111,9 @@ test.describe("purchase orders", () => {
     // A second order, cancelled with a reason.
     await createDraft(page);
     await expect(page.getByRole("button", { name: /Open HO\/.*\/000002/ })).toBeVisible();
+    // The "created" messages cover the row on this small screen, and they stay while the pointer is on them.
+    await page.mouse.move(0, 0);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     await page.getByRole("button", { name: /^Cancel HO\/.*\/000002/ }).click();
     await page.getByTestId("po-cancel-confirm").click();
     await expect(page.getByText("Say why you are cancelling this order.")).toBeVisible();

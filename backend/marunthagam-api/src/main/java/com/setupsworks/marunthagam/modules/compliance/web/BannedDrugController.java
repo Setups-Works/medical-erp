@@ -11,6 +11,7 @@ import com.setupsworks.marunthagam.modules.compliance.service.BannedDrugService.
 import com.setupsworks.marunthagam.modules.compliance.service.BannedDrugService.Created;
 import com.setupsworks.marunthagam.modules.compliance.service.BannedDrugService.BannedDrug;
 import com.setupsworks.marunthagam.modules.compliance.service.BannedDrugService.BannedDrugPage;
+import com.setupsworks.marunthagam.modules.compliance.service.BannedDrugService.BannedDrugMatches;
 import com.setupsworks.marunthagam.modules.compliance.service.BannedDrugService.BannedDrugOptions;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -41,7 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Banned and recalled drugs (/compliance/banned-drugs, CAT-12, CMP-06). Permission is checked in the service; tenant
- * from the token. The list is kept by the pharmacy from official notices: Marunthagam ships no entries.
+ * from the token. The pharmacy decides every entry; the official list staff load only suggests them.
  */
 @RestController
 @RequestMapping(path = "/api/v1/compliance/banned-drugs", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -100,6 +101,37 @@ class BannedDrugController {
     BannedDrugCheck checkMedicine(@RequestParam UUID itemId,
             @RequestParam(required = false) @Size(max = BannedDrugRules.BATCH_MAX) String batchNo) {
         return service.check(itemId, batchNo);
+    }
+
+    @Operation(summary = "Medicines that match the official banned list",
+            description = "The business's medicines whose composition has the same salts as a notice staff loaded "
+                    + "(strengths, brackets and order ignored). A match blocks nothing: record an entry for the medicine "
+                    + "or dismiss it. total counts every open match, items holds the first ones, newest notice first. "
+                    + "listLoaded false: staff have not loaded the list. Needs compliance.banned.view.")
+    @ApiResponse(responseCode = "200", description = "The state of the list and the open matches")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @GetMapping("/matches")
+    BannedDrugMatches listOfficialMatches() {
+        return service.matches();
+    }
+
+    @Operation(summary = "Dismiss a match: not the same medicine",
+            description = "The pair is not shown again, also after the list is reloaded. Needs compliance.banned.manage.")
+    @ApiResponse(responseCode = "204", description = "Dismissed")
+    @ApiResponse(responseCode = "400", description = "Field errors (COMMON_VALIDATION_FAILED)")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "COMPLIANCE_BANNED_MATCH_NOT_FOUND (also another business's medicine)")
+    @PostMapping(path = "/matches/dismiss", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<Void> dismissOfficialMatch(@Valid @RequestBody BannedDrugMatchDismissRequest r) {
+        service.dismiss(r.noticeId(), r.itemId(), r.note());
+        return ResponseEntity.noContent().build();
+    }
+
+    record BannedDrugMatchDismissRequest(@NotNull UUID noticeId, @NotNull UUID itemId,
+            @NotBlank(message = "Write why it is not the same medicine.")
+            @Size(min = BannedDrugRules.LIFT_NOTE_MIN, max = BannedDrugRules.LIFT_NOTE_MAX,
+                    message = "Write a note of 3 to 200 characters.")
+            @Pattern(regexp = BannedDrugRules.TEXT_PATTERN, message = BannedDrugRules.TEXT_MESSAGE) String note) {
     }
 
     @Operation(summary = "One entry", description = "ETag = version. Another business's id is 404.")

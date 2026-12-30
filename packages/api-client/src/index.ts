@@ -287,6 +287,7 @@ export type SupplierPrice = S["SupplierPrice"];
 // purchase orders (PUR-01)
 export type PurchaseOrderSummary = S["OrderSummary"];
 export type PurchaseOrderPage = S["OrderPage"];
+export type PurchaseOrderEmails = S["OrderEmails"];
 export type PurchaseOrderDetail = S["OrderDetail"];
 export type PurchaseReturnSummary = S["ReturnSummary"];
 export type PurchaseReturnPage = S["ReturnPage"];
@@ -409,6 +410,8 @@ export type OnboardingPipelineOverview = S["OnboardingPipelineOverview"];
 export type OnboardingBusiness = S["OnboardingBusiness"];
 export type OnboardingHelper = S["OnboardingHelper"];
 export type OnboardingNudges = S["OnboardingNudges"];
+export type PlatformHelpCall = S["PlatformHelpCall"];
+export type PlatformHelpCallScheduleRequest = S["PlatformHelpCallScheduleRequest"];
 export type OnboardingNudgeRequest = S["OnboardingNudgeRequest"];
 export type PlatformSubscriptionView = S["BusinessSubscription"];
 export type PlatformSubscription = S["Subscription"];
@@ -834,6 +837,8 @@ export type BannedDrugPage = S["BannedDrugPage"];
 export type BannedDrugOptions = S["BannedDrugOptions"];
 export type BannedDrugCheck = S["BannedDrugCheck"];
 export type BannedDrugRequest = S["BannedDrugRequest"];
+export type BannedDrugMatch = S["BannedDrugMatch"];
+export type BannedDrugMatches = S["BannedDrugMatches"];
 export type BannedDrugLiftRequest = S["BannedDrugLiftRequest"];
 // restricted medicine alerts (CMP-09)
 export type RestrictedAlertRow = S["RestrictedAlertRow"];
@@ -895,6 +900,8 @@ export type SecurityRule = S["SecurityRule"];
 export type SecuritySetting = S["SecuritySetting"];
 export type SecuritySeverity = S["SecuritySeverity"];
 // counter billing (/sales/pos, sales /api/v1/pos)
+export type CardTerminal = S["CardTerminal"];
+export type CardTerminalRequest = S["CardTerminalRequest"];
 export type PosOptions = S["PosOptions"];
 export type CounterPayment = S["CounterPayment"];
 export type PosItems = S["PosItems"];

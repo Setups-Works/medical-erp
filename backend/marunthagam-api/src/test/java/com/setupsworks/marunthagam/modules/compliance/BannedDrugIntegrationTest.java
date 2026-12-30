@@ -63,6 +63,9 @@ class BannedDrugIntegrationTest {
     JdbcTemplate jdbc;
 
     @Autowired
+    TestcontainersConfiguration.AdminSql admin;
+
+    @Autowired
     AppUserRepository users;
 
     @Autowired
@@ -298,6 +301,57 @@ class BannedDrugIntegrationTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    @Test
+    void officialListIsMatchedBySaltsAndEachMatchIsDecided() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "banlist", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "banlisttwo", "items-terms");
+        UUID same = composed(owner, "Test Combi A", "Testsalt B12 (30mg) + Examplol (500mg/5ml)");
+        UUID reordered = composed(owner, "Test Combi B", "EXAMPLOL IP 125 mg and testsalt b12 1.5 mcg");
+        composed(owner, "Test Single", "Examplol (500mg)");
+        UUID foreign = composed(other, "Other Combi", "Examplol + Testsalt B12");
+        UUID notice = UUID.randomUUID();
+        admin.jdbc().update("insert into ref_banned_drug (id, title, composition, salt_key, reference_no, notified_on) values ('" + notice
+                + "', 'Test FDC', 'Examplol + Testsalt B12', drug_salt_key('Examplol + Testsalt B12'), 'TEST S.O. 1(E)', '2024-08-02')");
+        admin.jdbc().update("update reference_dataset set loaded_at = now(), source_date = '2024-08-02', row_count = 1 where code = 'BANNED_DRUG'");
+
+        call(get("/api/v1/compliance/banned-drugs/matches"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.listLoaded").value(true)).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].itemId").value(same.toString()))
+                .andExpect(jsonPath("$.items[1].itemId").value(reordered.toString()));
+        // A match blocks nothing until someone decides.
+        call(get(URL + "/check?itemId=" + same), owner).andExpect(jsonPath("$.blocked").value(false));
+
+        // One notice, two medicines: both can be recorded, each once.
+        postJson(owner, entry("BANNED", "Test FDC", same, null, "TEST S.O. 1(E)", TODAY.minusDays(9))).andExpect(status().isCreated());
+        postJson(owner, entry("BANNED", "Test FDC", same, null, "TEST S.O. 1(E)", TODAY.minusDays(9))).andExpect(status().isConflict());
+        call(get(URL + "/check?itemId=" + same), owner).andExpect(jsonPath("$.blocked").value(true));
+        call(get(URL + "/matches"), owner).andExpect(jsonPath("$.total").value(1));
+
+        dismiss(owner, notice, reordered, "x").andExpect(status().isBadRequest());
+        // Another business's medicine is not a match of this one, and theirs is untouched.
+        dismiss(owner, notice, foreign, "Not the same").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_BANNED_MATCH_NOT_FOUND"));
+        dismiss(owner, notice, reordered, "Strength is allowed").andExpect(status().isNoContent());
+        dismiss(owner, notice, reordered, "Strength is allowed").andExpect(status().isNotFound());
+        call(get(URL + "/matches"), owner).andExpect(jsonPath("$.total").value(0));
+        call(get(URL + "/matches"), other).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].itemId").value(foreign.toString()));
+        String cashier = staffBearer(owner, "CASHIER");
+        mvc.perform(get(URL + "/matches").header("Authorization", cashier)).andExpect(status().isForbidden());
+    }
+
+    private ResultActions dismiss(SignedUp who, UUID notice, UUID item, String note) throws Exception {
+        return call(post("/api/v1/compliance/banned-drugs/matches/dismiss").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"noticeId\":\"%s\",\"itemId\":\"%s\",\"note\":\"%s\"}".formatted(notice, item, note)), who);
+    }
+
+    private UUID composed(SignedUp who, String name, String composition) {
+        UUID id = item(who, name);
+        TenantContext.callAs(who.tenantId(), who.userId(),
+                () -> jdbc.update("update item set composition = ? where id = ?", composition, id));
+        return id;
+    }
 
     private static String entry(String kind, String title, UUID itemId, String batchNo, String ref, LocalDate notified) {
         return "{\"kind\":\"%s\",\"title\":\"%s\",%s%s\"referenceNo\":\"%s\",\"notifiedOn\":\"%s\"}".formatted(kind, title,

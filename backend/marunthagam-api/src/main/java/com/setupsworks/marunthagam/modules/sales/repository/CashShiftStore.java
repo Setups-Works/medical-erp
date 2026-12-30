@@ -120,6 +120,13 @@ public class CashShiftStore {
         return new MapSqlParameterSource("t", tenantId).addValue("b", branchId).addValue("from", Timestamp.from(from)).addValue("to", to == null ? null : Timestamp.from(to), Types.TIMESTAMP);
     }
 
+    /** What each card machine took in the window; card payments with no machine chosen come under a null name. */
+    public List<Map.Entry<String, BigDecimal>> cardMachines(UUID tenantId, UUID branchId, Instant from, Instant to) {
+        return jdbc.query("select ct.name, sum(sp.amount) from sales_payment sp join sales_invoice si on si.id = sp.invoice_id and si.tenant_id = sp.tenant_id "
+                + "left join card_terminal ct on ct.id = sp.terminal_id and ct.tenant_id = sp.tenant_id where sp.tender = 'CARD' and " + WINDOW + " group by ct.id, ct.name order by lower(ct.name) nulls last",
+                window(tenantId, branchId, from, to), (rs, n) -> new java.util.AbstractMap.SimpleEntry<>(rs.getString(1), rs.getBigDecimal(2)));
+    }
+
     public long transactionCount(UUID tenantId, UUID branchId, Instant from, Instant to) {
         Long n = jdbc.queryForObject("select count(*) from sales_invoice si where " + WINDOW, window(tenantId, branchId, from, to), Long.class);
         return n == null ? 0 : n;

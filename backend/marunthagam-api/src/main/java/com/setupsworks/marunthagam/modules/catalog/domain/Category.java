@@ -22,6 +22,9 @@ import jakarta.persistence.Table;
 @Table(name = "item_category")
 public class Category extends TenantScopedEntity {
 
+    /** Between a group and the one under it. */
+    public static final String PATH = " > ";
+
     @Column(nullable = false, updatable = false)
     private String kind;
 
@@ -73,6 +76,11 @@ public class Category extends TenantScopedEntity {
 
     public Category getParent() {
         return parent;
+    }
+
+    /** Unique, unlike the name alone: "Parent > Name" for a group under another. */
+    public String path() {
+        return parent == null ? name : parent.getName() + PATH + name;
     }
 
     public String getName() {
