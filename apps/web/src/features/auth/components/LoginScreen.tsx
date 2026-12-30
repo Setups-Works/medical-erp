@@ -3,7 +3,7 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button, Callout, Field, Input, PasswordInput } from "@marunthagam/ui";
 import { loginRequest, type LoginForm, type LoginRequest } from "@marunthagam/validation";
@@ -11,8 +11,10 @@ import { applyApiError } from "@/lib/problem";
 import { isApiError } from "@marunthagam/api-client";
 import { env } from "@/config/env";
 import { useFetchChecklist, useLogin, useStepUpLogin } from "../queries";
-import { landingPath, safeNext } from "../utils";
+import { appBridge } from "@/lib/publicAddress";
+import { landingPath, safeNext, ssoKeyFrom } from "../utils";
 import { AuthHeading, AuthShell } from "./AuthShell";
+import { DesktopSso, rememberedSsoKey } from "./DesktopSso";
 import { LocalMockHint } from "./LocalMockHint";
 
 const SSO_ERRORS: Record<string, string> = {
@@ -44,6 +46,10 @@ export function LoginScreen() {
     } catch (e) {
       // A risky sign-in (new device or network) must answer a passkey before any token is issued (SEC-13).
       if (isApiError(e) && e.code === "AUTH_STEP_UP_REQUIRED") {
+        if (desktop) {
+          setFormError("This sign-in needs your passkey, and the desktop app can't ask for one. Sign in once in the browser on this computer, or ask the business owner.");
+          return;
+        }
         try {
           const p = e.problem as { challengeId: string; challenge: string; rpId: string; credentialIds: string[]; timeoutSeconds: number };
           await stepUp.mutateAsync(p);
@@ -73,7 +79,14 @@ export function LoginScreen() {
   });
 
   // Single sign-on (PLT-33): the business's own link carries its key; a refused answer comes back with a code.
-  const ssoKey = (params.get("sso") ?? "").match(/^[A-Za-z0-9_-]{1,32}$/)?.[0];
+  const [desktop, setDesktop] = useState(false);
+  const [remembered, setRemembered] = useState("");
+  useEffect(() => {
+    if (!appBridge()?.isDesktop) return;
+    setDesktop(true);
+    setRemembered(rememberedSsoKey());
+  }, []);
+  const ssoKey = ssoKeyFrom(params.get("sso") ?? "") ?? ssoKeyFrom(remembered);
   const ssoError = params.get("ssoError");
 
   return (
@@ -88,6 +101,7 @@ export function LoginScreen() {
             Sign in with single sign-on
           </a>
         )}
+        {desktop && <DesktopSso again={Boolean(ssoKey)} />}
         <Field label="Email or mobile" error={errors.identifier?.message} required>
           <Input
             type="text"

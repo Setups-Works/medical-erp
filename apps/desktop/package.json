@@ -10,6 +10,7 @@
     "start": "pnpm build && electron .",
     "dev": "node scripts/dev.mjs",
     "test": "vitest run",
+    "smoke": "pnpm build && node tests/smoke/smoke.mjs",
     "typecheck": "tsc --noEmit",
     "pack": "pnpm build:web && pnpm build && electron-builder --dir",
     "dist": "pnpm build:web && pnpm build && electron-builder --publish never",
@@ -68,7 +69,10 @@
         "dmg",
         "zip"
       ],
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Marunthagam uses the camera to read barcodes."
+      }
     },
     "dmg": {
       "title": "Marunthagam ${version}"

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, net, protocol, session, shell } from "electron";
+import { app, BrowserWindow, net, protocol, session, shell, systemPreferences } from "electron";
 import { join } from "node:path";
 import { loadApiOrigin, loadIdleLockMinutes } from "./config";
 import { registerDeviceHandlers } from "../devices/register";
@@ -6,7 +6,10 @@ import { initUpdater } from "../updater";
 import { registerHardwareHandlers } from "../devices/hardware/register";
 import { registerPrintHandlers } from "../devices/printer/silentPrint";
 import { installMenu } from "./menu";
+import { allowsPermission, CSP, openingOf } from "./security";
+import { openSignIn, signInKey } from "./signIn";
 import { resolveStaticFile } from "./staticPath";
+import { registerWebAddress } from "./webAddress";
 
 /**
  * The window loads the apps/web static export through a private `meno://app` origin (not file://), so absolute
@@ -27,18 +30,6 @@ protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: 
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
-
-const CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'", // Next inlines its hydration bootstrap
-  "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob:",
-  "font-src 'self' data:",
-  "connect-src 'self'",
-  "object-src 'none'",
-  "base-uri 'self'",
-  "frame-ancestors 'none'",
-].join("; ");
 
 function registerAppProtocol(apiOrigin: string, serverTime: (header: string | null) => void): void {
   protocol.handle(SCHEME, async (request) => {
@@ -80,7 +71,7 @@ function registerAppProtocol(apiOrigin: string, serverTime: (header: string | nu
 
 const isAppUrl = (u: string) => u.startsWith(`${ORIGIN}/`) || (devUrl !== undefined && u.startsWith(devUrl));
 
-function createWindow(): void {
+function createWindow(start?: string): void {
   const win = new BrowserWindow({
     width: 1440,
     height: 900,
@@ -102,26 +93,41 @@ function createWindow(): void {
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = BrowserWindow.getAllWindows().find((w) => w !== win) ?? null;
   });
-  // Never let the window leave the app: external links open in the system browser (http/https only).
+  // Never let the window leave the app: its own pages open in another window, web links in the system browser.
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (/^https?:\/\//.test(url) && !isAppUrl(url)) void shell.openExternal(url);
+    const opening = openingOf(url, isAppUrl);
+    if (opening.kind === "window") createWindow(opening.url);
+    else if (opening.kind === "browser") void shell.openExternal(opening.url);
     return { action: "deny" };
   });
   win.webContents.on("will-navigate", (e, url) => {
+    const key = isAppUrl(url) ? signInKey(url) : null;
+    if (key) {
+      e.preventDefault();
+      openSignIn(loadApiOrigin(), key, win, (path) => void win.loadURL(`${devUrl ?? ORIGIN}${path}`));
+      return;
+    }
     if (!isAppUrl(url)) {
       e.preventDefault();
       if (/^https?:\/\//.test(url)) void shell.openExternal(url);
     }
   });
-  void win.loadURL(devUrl ?? `${ORIGIN}/`);
+  void win.loadURL(start ?? devUrl ?? `${ORIGIN}/`);
 }
 
 app.whenReady().then(() => {
-  session.defaultSession.setPermissionRequestHandler((_wc, _perm, cb) => cb(false));
-  installMenu({ window: () => mainWindow, newWindow: createWindow, isDev: !app.isPackaged });
+  session.defaultSession.setPermissionRequestHandler((wc, permission, cb, details) => {
+    const types = "mediaTypes" in details ? details.mediaTypes : undefined;
+    const allowed = allowsPermission(permission, isAppUrl(details.requestingUrl) && isAppUrl(wc.getURL()), types);
+    // macOS asks the person once for the camera itself.
+    if (allowed && permission === "media" && process.platform === "darwin") void systemPreferences.askForMediaAccess("camera").then(cb, () => cb(false));
+    else cb(allowed);
+  });
+  installMenu({ window: () => mainWindow, newWindow: () => createWindow(), isDev: !app.isPackaged });
   registerPrintHandlers(() => mainWindow);
   registerHardwareHandlers((sender) => BrowserWindow.fromWebContents(sender) !== null, () => mainWindow);
   const clock = registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
+  registerWebAddress((sender) => BrowserWindow.fromWebContents(sender) !== null && isAppUrl(sender.getURL()), loadApiOrigin());
   registerAppProtocol(loadApiOrigin(), (header) => clock.note(header));
   createWindow();
   initUpdater(() => mainWindow);

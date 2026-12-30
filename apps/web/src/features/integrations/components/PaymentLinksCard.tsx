@@ -6,10 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Badge, Button, Callout, Card, Checkbox, Field, Input, formatDate } from "@marunthagam/ui";
 import { paymentGatewayForm, type PaymentGatewayValues } from "@marunthagam/validation";
-import { env } from "@/config/env";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { publicApiOrigin } from "@/lib/publicAddress";
 
 /** ADM-01: the payment link provider: keys, test, status and last error. */
 export function PaymentLinksCard() {
@@ -20,7 +20,7 @@ export function PaymentLinksCard() {
   const save = useMutation({ mutationFn: (v: PaymentGatewayValues) => api.put("/api/v1/payment-gateway", { body: v }), onSuccess: (d) => { qc.setQueryData(keys.paymentGateway, d); void qc.invalidateQueries({ queryKey: keys.pos.gateway }); } });
   const test = useMutation({ mutationFn: () => api.post("/api/v1/payment-gateway/test"), onSuccess: (d) => qc.setQueryData(keys.paymentGateway, d) });
   const hook = useMutation({ mutationFn: () => api.post("/api/v1/payment-gateway/webhook"), onSuccess: (made) => qc.setQueryData(keys.paymentGateway, (old: object | undefined) => ({ ...old, webhookPath: made.path, webhookLastAt: undefined })) });
-  const address = (path: string) => `${env.apiBaseUrl || window.location.origin}${path}`;
+  const address = (path: string) => `${publicApiOrigin()}${path}`;
   const submit = form.handleSubmit(async (v) => {
     setError(null);
     try {

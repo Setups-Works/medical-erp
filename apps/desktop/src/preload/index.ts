@@ -9,7 +9,14 @@ const PRINT_SILENT = "meno:print-silent";
 const PRINT_LIST = "meno:print-list";
 
 contextBridge.exposeInMainWorld("meno", {
-  app: { isDesktop: true, platform: process.platform },
+  app: {
+    isDesktop: true,
+    platform: process.platform,
+    /** The public addresses of the web app and of marunthagam-api: meno://app must never be printed or sent. `web` is null until it is set. */
+    addresses: (): { web: string | null; api: string | null } => ipcRenderer.sendSync("meno:addresses"),
+    /** Keeps the web app's address on this computer; "" removes it. Null when it isn't an http(s) address. */
+    setWebAddress: (url: string): Promise<{ web: string | null; api: string | null } | null> => ipcRenderer.invoke("meno:web-address-set", url),
+  },
   /** Silent printing (no system dialog) on the default printer or a named one the system lists; the bill's own CSS sets the paper. */
   print: {
     silent: (request?: { deviceName?: string; copies?: number }): Promise<{ ok: boolean; reason?: string }> =>

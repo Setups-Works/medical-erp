@@ -1,0 +1,115 @@
+/**
+ * Starts the real desktop app on the built web app and a stand-in API, and checks what only a real window can show:
+ * the pages load, text recognition may run, links to the app's own pages open, the clipboard works, the addresses that go
+ * on a bill are the public ones, and single sign-on comes back signed in. No real server, printer or account is used.
+ * Run: pnpm --filter web build && pnpm --filter desktop smoke
+ */
+import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:http";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// Playwright belongs to apps/web; Electron to this package.
+const { _electron } = createRequire(join(here, "..", "web", "package.json"))("@playwright/test");
+const executablePath = createRequire(join(here, "package.json"))("electron");
+
+const seen = [];
+const server = createServer((req, res) => {
+  const url = new URL(req.url, "http://localhost");
+  seen.push({ path: url.pathname, cookie: req.headers.cookie ?? "" });
+  const go = (to, cookie) => res.writeHead(303, { location: to, ...(cookie ? { "set-cookie": cookie } : {}) }).end();
+  if (url.pathname === "/api/v1/auth/sso/shop_1/start") return go(`${origin}/provider`, "meno_sso=state; Path=/api/v1/auth/sso; HttpOnly");
+  if (url.pathname === "/provider") return res.writeHead(200, { "content-type": "text/html" }).end(`<a id="ok" href="/api/v1/auth/sso/oidc/callback?code=1&state=1">Continue</a>`);
+  if (url.pathname === "/api/v1/auth/sso/oidc/callback") return go("https://web.example.test/dashboard/", "meno_refresh=signed-in; Path=/api/v1/auth; HttpOnly");
+  res.writeHead(url.pathname.startsWith("/api/") ? 401 : 404, { "content-type": "application/problem+json" }).end(JSON.stringify({ status: 401, title: "Not signed in", code: "AUTH_UNAUTHENTICATED" }));
+});
+await new Promise((r) => server.listen(0, "127.0.0.1", r));
+const origin = `http://127.0.0.1:${server.address().port}`;
+
+const data = mkdtempSync(join(tmpdir(), "meno-desktop-smoke-"));
+writeFileSync(join(data, "config.json"), JSON.stringify({ apiUrl: origin }));
+const { MENO_API_URL: _a, MENO_WEB_URL: _w, MENO_DESKTOP_DEV_URL: _d, ...env } = process.env;
+const app = await _electron.launch({ executablePath, args: [here, `--user-data-dir=${data}`, "--use-fake-device-for-media-stream"], env });
+const step = async (name, run) => {
+  await run();
+  console.log(`ok  ${name}`);
+};
+try {
+  const page = await app.firstWindow();
+  await step("the web app opens at its own address", async () => {
+    await page.waitForURL("meno://app/login/**", { timeout: 60_000 });
+    await page.getByTestId("login-form").waitFor();
+  });
+  await step("text recognition may load its engine", async () => {
+    const status = await page.evaluate(
+      () =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker("/ocr/worker.min.js");
+          worker.onerror = (e) => reject(new Error(`worker: ${e.message}`));
+          worker.onmessage = ({ data: m }) => m.status !== "progress" && resolve(`${m.status} ${m.status === "reject" ? m.data : ""}`.trim());
+          worker.postMessage({ workerId: "w", jobId: "j", action: "load", payload: { options: { lstmOnly: true, corePath: "/ocr", logging: false } } });
+        }),
+    );
+    assert.equal(status, "resolve");
+  });
+  await step("a link to one of the app's pages opens a second window", async () => {
+    const opened = app.waitForEvent("window");
+    await page.evaluate(() => {
+      const a = Object.assign(document.createElement("a"), { href: "/forgot-password/", target: "_blank", rel: "noreferrer" });
+      document.body.append(a);
+      a.click();
+    });
+    const second = await opened;
+    await second.waitForURL("meno://app/forgot-password/");
+    await second.close();
+  });
+  await step("copying and notices are allowed, the position and the microphone refused", async () => {
+    await page.bringToFront();
+    // Pretend devices, so this computer's own microphone is never asked for. Asks only: nothing is put on the clipboard of the computer running this.
+    const asked = await page.evaluate(async () => {
+      const limit = (p) => Promise.race([p, new Promise((r) => setTimeout(() => r("no answer"), 5_000))]);
+      return {
+        position: await limit(new Promise((r) => navigator.geolocation.getCurrentPosition(() => r("allowed"), (e) => r(e.code === 1 ? "refused" : `code ${e.code}`)))),
+        microphone: await limit(navigator.mediaDevices.getUserMedia({ audio: true }).then(() => "allowed", (e) => e.name)),
+        notices: await limit(Notification.requestPermission()),
+        copying: await limit(navigator.permissions.query({ name: "clipboard-write" }).then((r) => r.state)),
+      };
+    });
+    assert.deepEqual(asked, { position: "refused", microphone: "NotAllowedError", notices: "granted", copying: "granted" });
+  });
+  await step("the web address is checked, kept and handed to the page", async () => {
+    const result = await page.evaluate(async () => {
+      const app = window.meno.app;
+      return { before: app.addresses(), bad: await app.setWebAddress("meno://app"), good: await app.setWebAddress("https://web.example.test/x"), after: app.addresses() };
+    });
+    const kept = { web: "https://web.example.test", api: origin };
+    assert.deepEqual(result, { before: { web: null, api: origin }, bad: null, good: kept, after: kept });
+  });
+  await step("single sign-on opens its own window and comes back signed in", async () => {
+    await page.getByTestId("desktop-sso").click();
+    await page.getByTestId("desktop-sso-link").fill("https://web.example.test/login/?sso=shop_1");
+    await page.getByTestId("desktop-sso-go").click();
+    const opened = app.waitForEvent("window");
+    // Not Playwright's click: it waits for the page to move, and the app stops that move on purpose.
+    await page.getByTestId("sso-start").evaluate((a) => a.click());
+    const provider = await opened;
+    await provider.locator("#ok").waitFor();
+    assert.equal(await provider.evaluate(() => typeof window.meno), "undefined");
+    seen.length = 0;
+    const closed = provider.waitForEvent("close");
+    await provider.locator("#ok").click().catch(() => undefined);
+    await closed;
+    // The app asks for its session again, now with the cookie the round trip set.
+    for (let i = 0; i < 100 && !seen.some((r) => r.cookie.includes("meno_refresh=signed-in")); i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(seen.some((r) => r.path.startsWith("/api/v1/auth/") && r.cookie.includes("meno_refresh=signed-in")), "the sign-in cookie reaches the API");
+  });
+  console.log("desktop smoke passed");
+} finally {
+  await app.close();
+  server.close();
+  rmSync(data, { recursive: true, force: true });
+}
