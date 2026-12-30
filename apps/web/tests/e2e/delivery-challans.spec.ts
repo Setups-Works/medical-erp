@@ -16,6 +16,8 @@ async function confirmedOrder(page: Page) {
   await page.getByTestId("so-customer-picker-results").getByRole("button", { name: /Example Medicals/ }).click();
   await page.getByRole("combobox", { name: /Came in by/ }).click();
   await page.getByRole("option", { name: "Phone" }).click();
+  // The closing list hands the focus back to its box; typing before that would lose the focus halfway.
+  await expect(page.getByRole("combobox", { name: /Came in by/ })).toBeFocused();
   await page.getByTestId("so-medicine-picker-search").fill("amox");
   await page.getByTestId("so-medicine-picker-results").getByRole("button", { name: /Amoxycillin 500 Capsule/ }).click();
   await page.getByTestId("so-qty").first().fill("10");
@@ -91,6 +93,59 @@ test.describe("delivery challans and dispatch", () => {
     await page.getByTestId("dc-open").first().click();
     await expect(page.getByTestId("dc-drawer")).toContainText("Received by");
     await expect(page.getByTestId("dc-print")).toBeVisible();
+  });
+
+  test("one invoice bills two sent challans of an order exactly, and only once", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.pharmacists", "sample"));
+    await confirmedOrder(page);
+    await pack(page, "6");
+    await pack(page, "4");
+    await page.goto("/wholesale/dispatch/");
+    for (const left of [1, 0]) {
+      await page.getByTestId("dc-dispatch").first().click();
+      await page.getByTestId("dc-action-submit").click();
+      await expect(page.getByTestId("dc-dispatch")).toHaveCount(left);
+    }
+    await page.goto("/sales/challans/");
+    await page.getByTestId("dc-open").first().click();
+    await page.getByTestId("dc-drawer-invoice").click();
+    const line = page.getByTestId("dci-line");
+    await expect(line).toContainText("4 sent");
+    await page.getByTestId("dci-other").click();
+    await expect(line).toContainText("10 sent");
+    await page.getByTestId("dci-submit").click();
+    await expect(page.getByTestId("dci-error")).toContainText("Choose the pharmacist");
+    await page.getByTestId("dci-pharmacist").click();
+    await page.getByRole("option").first().click();
+    // Moving part to another batch must still add up to what was sent.
+    await page.getByTestId("dci-qty").first().fill("7");
+    await page.getByTestId("dci-submit").click();
+    await expect(page.getByTestId("dci-error")).toContainText("must add up to exactly that");
+    await page.getByTestId("dci-qty").nth(1).fill("3");
+    await page.getByTestId("dci-submit").click();
+    await expect(page.getByText(/made from 2 challans\./)).toBeVisible();
+    await expect(page.getByText(/INV\/26-27\//).first()).toBeVisible();
+    await page.getByTestId("dc-open").first().click();
+    await expect(page.getByTestId("dc-drawer")).toContainText("INV/26-27/");
+    await expect(page.getByTestId("dc-drawer-invoice")).toHaveCount(0);
+  });
+
+  test("goods that aren't in stock can't be invoiced yet", async ({ page }) => {
+    await signUpThroughForm(page);
+    await confirmedOrder(page);
+    await pack(page, "6");
+    await page.goto("/wholesale/dispatch/");
+    await page.getByTestId("dc-dispatch").first().click();
+    await page.getByTestId("dc-action-submit").click();
+    await expect(page.getByText(/dispatched\./)).toBeVisible();
+    await setFlag(page, "short");
+    await page.goto("/sales/challans/");
+    await page.getByTestId("dc-open").first().click();
+    await page.getByTestId("dc-drawer-invoice").click();
+    await expect(page.getByTestId("dci-blocked")).toBeVisible();
+    await expect(page.getByTestId("dci-line")).toContainText("2 not in stock");
+    await expect(page.getByTestId("dci-submit")).toBeDisabled();
   });
 
   test("sets the cases of a packed challan, prints a slip per case and reads the POD register", async ({ page }) => {

@@ -34,6 +34,8 @@ export function challanStatus(status: string | undefined): { label: string; tint
 export const canDispatch = (s: string | undefined) => s === "PACKED";
 export const canCancelChallan = (s: string | undefined) => s === "PACKED";
 export const canUpdateLr = (s: string | undefined) => s === "DISPATCHED";
+/** Sent goods that no invoice billed yet. */
+export const canInvoiceChallan = (c: { status?: string; invoiceNo?: string }) => (c.status === "DISPATCHED" || c.status === "DELIVERED") && !c.invoiceNo;
 export const canDeliver = (s: string | undefined) => s === "DISPATCHED";
 
 /** Friendly messages for the codes this feature knows; never raw server text for any other code. */
@@ -61,10 +63,13 @@ const MESSAGES: Record<string, string> = {
   SALES_CHALLAN_RECEIVED_BY_INVALID: "Enter who received the parcels (up to 100 characters).",
   SALES_CHALLAN_NOT_PACKED: "Only a packed challan can be dispatched. The list has been reloaded.",
   SALES_CHALLAN_NOT_DISPATCHED: "This challan isn't dispatched (or is already delivered). The list has been reloaded.",
+  SALES_CHALLAN_ORDER_MIXED: "Choose challans of one order. Each order gets its own invoice.",
+  SALES_ORDER_NOT_CONFIRMED: "This order is no longer confirmed, so its challans can't be invoiced.",
+  SALES_ORDER_QTY_EXCEEDS_PENDING: "Some of these goods were already invoiced from the order. Reload to see what is left.",
   SALES_CHALLAN_NOT_CANCELLABLE: "Only a packed challan can be cancelled. The list has been reloaded.",
 };
 /** Codes whose server text names the medicine or the limit, so it is more useful than a generic line (all user-written). */
-const SERVER_TEXT = new Set(["SALES_CHALLAN_QTY_EXCEEDS_ORDER", "SALES_CHALLAN_TOO_MANY_LINES", "SALES_CHALLAN_REASON_INVALID", "SALES_CHALLAN_STATUS_INVALID", "SALES_CHALLAN_DATE_RANGE_INVALID", "SALES_SEARCH_TOO_SHORT"]);
+const SERVER_TEXT = new Set(["SALES_CHALLAN_ALREADY_INVOICED", "SALES_CHALLAN_NOT_SENT", "SALES_CHALLAN_INVOICE_QTY_MISMATCH", "SALES_ORDER_BATCH_INVALID", "INVENTORY_INSUFFICIENT_STOCK", "SALES_CHALLAN_QTY_EXCEEDS_ORDER", "SALES_CHALLAN_TOO_MANY_LINES", "SALES_CHALLAN_REASON_INVALID", "SALES_CHALLAN_STATUS_INVALID", "SALES_CHALLAN_DATE_RANGE_INVALID", "SALES_SEARCH_TOO_SHORT"]);
 
 export function challanErrorMessage(error: unknown, fallback: string): string {
   if (!isApiError(error)) return fallback;

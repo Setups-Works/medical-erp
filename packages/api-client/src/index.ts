@@ -326,6 +326,7 @@ export type DeliveryChallanOptions = S["DeliveryChallanOptions"];
 export type DeliveryChallanPending = S["DeliveryChallanPending"];
 export type DeliveryChallanPendingLine = S["DeliveryChallanPendingLine"];
 export type DeliveryChallanRequest = S["DeliveryChallanCreateRequest"];
+export type DeliveryChallanInvoiceRequest = S["DeliveryChallanInvoiceRequest"];
 export type DeliveryChallanDispatchRequest = S["DeliveryChallanDispatchRequest"];
 export type SubscriptionCatalogue = S["SubscriptionCatalogue"];
 export type SubscriptionCurrent = S["SubscriptionCurrent"];

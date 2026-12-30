@@ -59,7 +59,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <li>PACKED when created; DISPATCHED (transporter, vehicle and L.R. all optional: own delivery needs none) then
  * DELIVERED (who received it is required). The L.R. number can be added or corrected while DISPATCHED. A PACKED
  * challan can be CANCELLED with a reason, which gives its quantities back to the order; a dispatched one can't.</li>
- * <li>The challan is not a tax document and moves no stock: the invoice raised from it does (a later step).</li>
+ * <li>The challan is not a tax document and moves no stock: the invoice raised from it does (ChallanInvoiceService).</li>
  * <li>The date is today; the number is the "DC" series of the order's branch and financial year, taken in the same
  * transaction. The person must work at the order's branch. Idempotency-Key as for orders.</li>
  * <li>Listing shows the challans of every branch of the tenant.</li>
@@ -110,7 +110,7 @@ public class DeliveryChallanService {
     public record ChallanSummary(UUID id, UUID branchId, String branchName, String docNo, LocalDate docDate,
             UUID orderId, String orderNo, UUID customerId, String customerName, String status, int parcels,
             int lineCount, String transporterName, String vehicleNo, String lrNo, Instant dispatchedAt,
-            Instant deliveredAt, long version) {
+            Instant deliveredAt, long version, UUID invoiceId, String invoiceNo) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -132,7 +132,8 @@ public class DeliveryChallanService {
             UUID orderId, String orderNo, ChallanCustomer customer, String status, int parcels, String notes,
             UUID transporterId, String transporterName, String vehicleNo, String lrNo, LocalDate lrDate,
             Instant packedAt, Instant dispatchedAt, Instant deliveredAt, String receivedBy, Instant cancelledAt,
-            String cancelReason, long version, List<ChallanLine> lines, List<String> checkers) {
+            String cancelReason, long version, List<ChallanLine> lines, List<String> checkers, UUID invoiceId,
+            String invoiceNo) {
     }
 
     /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
@@ -485,13 +486,14 @@ public class DeliveryChallanService {
                 h.orderNo(), new ChallanCustomer(h.customerId(), h.customerCode(), h.customerName()), h.status(),
                 h.parcels(), h.notes(), h.transporterId(), h.transporterName(), h.vehicleNo(), h.lrNo(), h.lrDate(),
                 h.packedAt(), h.dispatchedAt(), h.deliveredAt(), h.receivedBy(), h.cancelledAt(), h.cancelReason(),
-                h.version(), lines, checks.checkerNames(tenantId, h.id()));
+                h.version(), lines, checks.checkerNames(tenantId, h.id()), h.invoiceId(), h.invoiceNo());
     }
 
     private static ChallanSummary summary(Header h) {
         return new ChallanSummary(h.id(), h.branchId(), h.branchName(), h.docNo(), h.docDate(), h.orderId(),
                 h.orderNo(), h.customerId(), h.customerName(), h.status(), h.parcels(), h.lineCount(),
-                h.transporterName(), h.vehicleNo(), h.lrNo(), h.dispatchedAt(), h.deliveredAt(), h.version());
+                h.transporterName(), h.vehicleNo(), h.lrNo(), h.dispatchedAt(), h.deliveredAt(), h.version(), h.invoiceId(),
+                h.invoiceNo());
     }
 
     private static String qty(BigDecimal v) {

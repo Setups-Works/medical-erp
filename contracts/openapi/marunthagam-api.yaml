@@ -14178,6 +14178,72 @@ paths:
       summary: Pack a confirmed order into a delivery challan
       tags:
       - Delivery challans
+  /api/v1/delivery-challans/invoice:
+    post:
+      description: "The lines must add up to exactly the paid and free quantity the\
+        \ challans carried, per order line; only the batches are chosen here. Posts\
+        \ the invoice (stock leaves, GST, ledger) at the order's agreed rates and\
+        \ ties the challans to it, so they are never billed again. The same Idempotency-Key\
+        \ returns the first invoice. Needs sales.order.fulfil, sales.invoice.create\
+        \ and sales.invoice.post."
+      operationId: invoiceDeliveryChallans
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DeliveryChallanInvoiceRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: The invoice
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: "SALES_CHALLAN_CHOOSE, SALES_ORDER_INVOICE_LINES_REQUIRED,\
+            \ SALES_ORDER_QTY_INVALID, plus the invoice's own field errors"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: SALES_CHALLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT, SALES_ORDER_NOT_CONFIRMED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderInvoiced"
+          description: "SALES_CHALLAN_ORDER_MIXED, SALES_CHALLAN_INVOICE_QTY_MISMATCH,\
+            \ SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID, and the\
+            \ invoice's own refusals"
+      summary: Raise and post one wholesale invoice for one or more challans of an
+        order
+      tags:
+      - Delivery challans
   /api/v1/delivery-challans/options:
     get:
       description: "The branches the person works at, the limits (lines, parcels,\
@@ -14589,6 +14655,66 @@ paths:
                 $ref: "#/components/schemas/DeliveryChallanDetail"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: Dispatch a packed challan
+      tags:
+      - Delivery challans
+  /api/v1/delivery-challans/{id}/invoice-plan:
+    get:
+      description: "The challans of the same order that can still be billed (dispatched\
+        \ or delivered, on no live invoice), and for the chosen ones (challanIds;\
+        \ just this one when left out) each medicine with exactly the quantity sent,\
+        \ split over batches earliest expiry first. shortfall is what no batch in\
+        \ stock covers; overOrder is what the order has no longer pending (it was\
+        \ invoiced another way). ready says it can be invoiced. Needs sales.order.fulfil."
+      operationId: deliveryChallanInvoicePlan
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: challanIds
+        required: false
+        schema:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanInvoicePlan"
+          description: The plan
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanInvoicePlan"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanInvoicePlan"
+          description: SALES_CHALLAN_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanInvoicePlan"
+          description: "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ChallanInvoicePlan"
+          description: SALES_CHALLAN_ORDER_MIXED
+      summary: What an invoice for these challans would hold
       tags:
       - Delivery challans
   /api/v1/delivery-challans/{id}/lr:
@@ -58467,6 +58593,88 @@ components:
           format: int32
         qty:
           type: string
+    ChallanInvoiceBatch:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        freeQty:
+          type: string
+        onHand:
+          type: string
+        qty:
+          type: string
+    ChallanInvoiceChoice:
+      type: object
+      properties:
+        chosen:
+          type: boolean
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        lineCount:
+          type: integer
+          format: int32
+        status:
+          type: string
+    ChallanInvoicePlan:
+      type: object
+      properties:
+        branchName:
+          type: string
+        challans:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanInvoiceChoice"
+        customerName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanInvoicePlanLine"
+        orderId:
+          type: string
+          format: uuid
+        orderNo:
+          type: string
+        ready:
+          type: boolean
+    ChallanInvoicePlanLine:
+      type: object
+      properties:
+        batches:
+          type: array
+          items:
+            $ref: "#/components/schemas/ChallanInvoiceBatch"
+        freeQty:
+          type: string
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        orderLineId:
+          type: string
+          format: uuid
+        overOrder:
+          type: string
+        qty:
+          type: string
+        shortfall:
+          type: string
     ChallanParcels:
       type: object
       properties:
@@ -63694,6 +63902,11 @@ components:
         id:
           type: string
           format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
         lines:
           type: array
           items:
@@ -63750,6 +63963,52 @@ components:
           description: "Vehicle number, e.g. TN 09 AB 1234"
           maxLength: 20
           minLength: 0
+    DeliveryChallanInvoiceLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        freeQty:
+          type: string
+          maxLength: 12
+          minLength: 0
+        orderLineId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - batchId
+      - orderLineId
+    DeliveryChallanInvoiceRequest:
+      type: object
+      properties:
+        challanIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 50
+          minItems: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/DeliveryChallanInvoiceLineRequest"
+          maxItems: 500
+          minItems: 0
+        paymentMode:
+          type: string
+          maxLength: 50
+          minLength: 0
+        pharmacistId:
+          type: string
+          format: uuid
+      required:
+      - challanIds
+      - lines
     DeliveryChallanLine:
       type: object
       properties:
@@ -63916,6 +64175,11 @@ components:
         id:
           type: string
           format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
         lineCount:
           type: integer
           format: int32

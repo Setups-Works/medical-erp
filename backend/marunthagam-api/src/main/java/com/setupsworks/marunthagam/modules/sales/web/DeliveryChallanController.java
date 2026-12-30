@@ -32,7 +32,9 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import com.setupsworks.marunthagam.modules.sales.service.ChallanInvoiceService;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService;
+import com.setupsworks.marunthagam.modules.sales.service.OrderFulfilmentService;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanDetail;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanOptions;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanPage;
@@ -52,9 +54,11 @@ import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.
 class DeliveryChallanController {
 
     private final DeliveryChallanService service;
+    private final ChallanInvoiceService invoicing;
 
-    DeliveryChallanController(DeliveryChallanService service) {
+    DeliveryChallanController(DeliveryChallanService service, ChallanInvoiceService invoicing) {
         this.service = service;
+        this.invoicing = invoicing;
     }
 
     @Operation(summary = "Delivery challans (page envelope)",
@@ -215,6 +219,46 @@ class DeliveryChallanController {
             @Valid @RequestBody CancelRequest r) {
         ChallanDetail c = service.cancel(id, r.reason(), ifMatch);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
+    }
+
+    @Operation(operationId = "deliveryChallanInvoicePlan", summary = "What an invoice for these challans would hold",
+            description = "The challans of the same order that can still be billed (dispatched or delivered, on no live invoice), and for the chosen ones "
+                    + "(challanIds; just this one when left out) each medicine with exactly the quantity sent, split over batches earliest expiry first. shortfall is what "
+                    + "no batch in stock covers; overOrder is what the order has no longer pending (it was invoiced another way). ready says it can be invoiced. "
+                    + "Needs sales.order.fulfil.")
+    @ApiResponse(responseCode = "200", description = "The plan")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT")
+    @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_ORDER_MIXED")
+    @GetMapping("/{id}/invoice-plan")
+    ChallanInvoiceService.Plan invoicePlan(@PathVariable UUID id, @RequestParam(required = false) @Size(max = 50) List<UUID> challanIds) {
+        return invoicing.plan(id, challanIds);
+    }
+
+    @Operation(operationId = "invoiceDeliveryChallans", summary = "Raise and post one wholesale invoice for one or more challans of an order",
+            description = "The lines must add up to exactly the paid and free quantity the challans carried, per order line; only the batches are chosen here. Posts the "
+                    + "invoice (stock leaves, GST, ledger) at the order's agreed rates and ties the challans to it, so they are never billed again. The same Idempotency-Key "
+                    + "returns the first invoice. Needs sales.order.fulfil, sales.invoice.create and sales.invoice.post.")
+    @ApiResponse(responseCode = "200", description = "The invoice")
+    @ApiResponse(responseCode = "400", description = "SALES_CHALLAN_CHOOSE, SALES_ORDER_INVOICE_LINES_REQUIRED, SALES_ORDER_QTY_INVALID, plus the invoice's own field errors")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT, SALES_ORDER_NOT_CONFIRMED")
+    @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_ORDER_MIXED, SALES_CHALLAN_INVOICE_QTY_MISMATCH, SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID, and the invoice's own refusals")
+    @PostMapping(path = "/invoice", consumes = MediaType.APPLICATION_JSON_VALUE)
+    OrderFulfilmentService.Invoiced invoice(@Valid @RequestBody InvoiceRequest r, @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
+        return invoicing.invoice(r.challanIds(), r.pharmacistId(), r.paymentMode(),
+                r.lines().stream().map(l -> new OrderFulfilmentService.InvoiceLine(l.orderLineId(), l.batchId(), l.qty(), l.freeQty())).toList(), key);
+    }
+
+    @Schema(name = "DeliveryChallanInvoiceRequest")
+    record InvoiceRequest(@NotEmpty @Size(max = 50) List<@NotNull UUID> challanIds, UUID pharmacistId, @Size(max = 50) String paymentMode,
+            @NotEmpty @Size(max = 500) @Valid List<InvoiceLineRequest> lines) {
+    }
+
+    @Schema(name = "DeliveryChallanInvoiceLineRequest")
+    record InvoiceLineRequest(@NotNull UUID orderLineId, @NotNull UUID batchId, @Size(max = 12) String qty, @Size(max = 12) String freeQty) {
     }
 
     @Schema(name = "DeliveryChallanCreateRequest")

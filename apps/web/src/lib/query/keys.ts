@@ -780,6 +780,7 @@ export const keys = {
     pending: (orderId: string) => ["delivery-challans", "pending", orderId] as const,
     tracking: (filter: Record<string, string | boolean | undefined>, page: number) => ["delivery-challans", "tracking", filter, page] as const,
     parcels: (id: string) => ["delivery-challans", "parcels", id] as const,
+    invoicePlan: (id: string, challanIds: string[]) => ["delivery-challans", "invoice-plan", id, challanIds] as const,
     pod: (filter: Record<string, string | undefined>, page: number) => ["delivery-challans", "pod", filter, page] as const,
   },
 

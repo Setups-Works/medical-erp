@@ -6382,6 +6382,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/delivery-challans/invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Raise and post one wholesale invoice for one or more challans of an order
+         * @description The lines must add up to exactly the paid and free quantity the challans carried, per order line; only the batches are chosen here. Posts the invoice (stock leaves, GST, ledger) at the order's agreed rates and ties the challans to it, so they are never billed again. The same Idempotency-Key returns the first invoice. Needs sales.order.fulfil, sales.invoice.create and sales.invoice.post.
+         */
+        post: operations["invoiceDeliveryChallans"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/delivery-challans/options": {
         parameters: {
             query?: never;
@@ -6536,6 +6556,26 @@ export interface paths {
          * @description PACKED to DISPATCHED. Transporter, vehicle number, L.R. number and L.R. date are all optional (own delivery needs none); an L.R. date needs an L.R. number and is not before the challan date. If-Match = the version. Needs sales.challan.manage.
          */
         post: operations["dispatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/delivery-challans/{id}/invoice-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an invoice for these challans would hold
+         * @description The challans of the same order that can still be billed (dispatched or delivered, on no live invoice), and for the chosen ones (challanIds; just this one when left out) each medicine with exactly the quantity sent, split over batches earliest expiry first. shortfall is what no batch in stock covers; overOrder is what the order has no longer pending (it was invoiced another way). ready says it can be invoiced. Needs sales.order.fulfil.
+         */
+        get: operations["deliveryChallanInvoicePlan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -26170,6 +26210,50 @@ export interface components {
             lineNo?: number;
             qty?: string;
         };
+        ChallanInvoiceBatch: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            freeQty?: string;
+            onHand?: string;
+            qty?: string;
+        };
+        ChallanInvoiceChoice: {
+            chosen?: boolean;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: int32 */
+            lineCount?: number;
+            status?: string;
+        };
+        ChallanInvoicePlan: {
+            branchName?: string;
+            challans?: components["schemas"]["ChallanInvoiceChoice"][];
+            customerName?: string;
+            lines?: components["schemas"]["ChallanInvoicePlanLine"][];
+            /** Format: uuid */
+            orderId?: string;
+            orderNo?: string;
+            ready?: boolean;
+        };
+        ChallanInvoicePlanLine: {
+            batches?: components["schemas"]["ChallanInvoiceBatch"][];
+            freeQty?: string;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: uuid */
+            orderLineId?: string;
+            overOrder?: string;
+            qty?: string;
+            shortfall?: string;
+        };
         ChallanParcels: {
             cases?: components["schemas"]["ChallanCase"][];
             /** Format: uuid */
@@ -28856,6 +28940,9 @@ export interface components {
             fyId?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNo?: string;
             lines?: components["schemas"]["DeliveryChallanLine"][];
             /** Format: date */
             lrDate?: string;
@@ -28891,6 +28978,21 @@ export interface components {
             transporterId?: string;
             /** @description Vehicle number, e.g. TN 09 AB 1234 */
             vehicleNo?: string;
+        };
+        DeliveryChallanInvoiceLineRequest: {
+            /** Format: uuid */
+            batchId: string;
+            freeQty?: string;
+            /** Format: uuid */
+            orderLineId: string;
+            qty?: string;
+        };
+        DeliveryChallanInvoiceRequest: {
+            challanIds: string[];
+            lines: components["schemas"]["DeliveryChallanInvoiceLineRequest"][];
+            paymentMode?: string;
+            /** Format: uuid */
+            pharmacistId?: string;
         };
         DeliveryChallanLine: {
             freeQty?: string;
@@ -28985,6 +29087,9 @@ export interface components {
             docNo?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNo?: string;
             /** Format: int32 */
             lineCount?: number;
             lrNo?: string;
@@ -60124,6 +60229,77 @@ export interface operations {
             };
         };
     };
+    invoiceDeliveryChallans: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DeliveryChallanInvoiceRequest"];
+            };
+        };
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_CHALLAN_CHOOSE, SALES_ORDER_INVOICE_LINES_REQUIRED, SALES_ORDER_QTY_INVALID, plus the invoice's own field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_CHALLAN_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT, SALES_ORDER_NOT_CONFIRMED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+            /** @description SALES_CHALLAN_ORDER_MIXED, SALES_CHALLAN_INVOICE_QTY_MISMATCH, SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID, and the invoice's own refusals */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderInvoiced"];
+                };
+            };
+        };
+    };
     options_17: {
         parameters: {
             query?: never;
@@ -60528,6 +60704,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DeliveryChallanDetail"];
+                };
+            };
+        };
+    };
+    deliveryChallanInvoicePlan: {
+        parameters: {
+            query?: {
+                challanIds?: string[];
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plan */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanInvoicePlan"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanInvoicePlan"];
+                };
+            };
+            /** @description SALES_CHALLAN_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanInvoicePlan"];
+                };
+            };
+            /** @description SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanInvoicePlan"];
+                };
+            };
+            /** @description SALES_CHALLAN_ORDER_MIXED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChallanInvoicePlan"];
                 };
             };
         };
