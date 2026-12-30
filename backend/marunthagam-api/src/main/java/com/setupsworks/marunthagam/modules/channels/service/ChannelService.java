@@ -117,7 +117,7 @@ public class ChannelService {
         permissions.require(OnlineOrderService.VIEW);
         Map<String, Channel> saved = store.channels().stream().collect(Collectors.toMap(Channel::code, c -> c));
         return new Channels(lookups.options(LIST).stream().map(o -> view(o.code(), o.label(), saved.get(o.code()))).toList(),
-                branches.branches(TenantContext.requireTenantId()).stream().map(b -> new BranchChoice(b.id(), b.name())).toList(),
+                branches.open(TenantContext.requireTenantId()).stream().map(b -> new BranchChoice(b.id(), b.name())).toList(),
                 permissions.has(MANAGE));
     }
 

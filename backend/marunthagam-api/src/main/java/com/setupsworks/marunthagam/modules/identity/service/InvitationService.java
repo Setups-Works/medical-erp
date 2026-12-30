@@ -124,7 +124,7 @@ public class InvitationService {
         UUID tenantId = TenantContext.requireTenantId();
         List<RoleOption> roleOptions = roles.findVisible(tenantId).stream().filter(RoleDefinition::isInvitable)
                 .map(r -> new RoleOption(r.getCode(), r.getLabel())).toList();
-        List<BranchOption> branches = branchDirectory.branches(tenantId).stream().map(InvitationService::option)
+        List<BranchOption> branches = branchDirectory.open(tenantId).stream().map(InvitationService::option)
                 .toList();
         return new TeamOptions(roleOptions, branches, smsSender.enabled(), properties.ttl().toDays());
     }

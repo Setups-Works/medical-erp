@@ -139,7 +139,7 @@ public class JournalService {
     public Options options() {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
-        return new Options(List.of("JOURNAL", "CONTRA", "RECEIPT", "PAYMENT"), branches.branches(tenantId).stream().map(b -> new BranchView(b.id(), b.name())).toList(),
+        return new Options(List.of("JOURNAL", "CONTRA", "RECEIPT", "PAYMENT"), branches.open(tenantId).stream().map(b -> new BranchView(b.id(), b.name())).toList(),
                 store.ledgers(tenantId, moneyIds(tenantId)).stream().filter(l -> !l.party()).map(l -> new LedgerView(l.id(), l.code(), l.name(), l.kind(), l.money())).toList(),
                 store.templates(tenantId).stream().filter(JournalStore.Template::active).map(JournalService::view).toList(), LINES_MAX, 200, 60);
     }

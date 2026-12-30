@@ -41,6 +41,14 @@ export function useUpdateBranch() {
   });
 }
 
+export function useSetBranchStatus() {
+  const done = useBranchInvalidation();
+  return useMutation({
+    mutationFn: ({ id, active, version }: { id: string; active: boolean; version: number }) => api.put("/api/v1/branches/{id}/status", { params: { id }, body: { active }, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
 export function useSaveBranchLicences() {
   const done = useBranchInvalidation();
   return useMutation({

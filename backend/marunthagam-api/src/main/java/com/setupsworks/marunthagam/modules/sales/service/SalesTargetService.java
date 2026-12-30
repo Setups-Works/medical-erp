@@ -156,7 +156,7 @@ public class SalesTargetService {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         return new Options(salesmen.activeSalesmen(tenantId).stream().map(s -> new Choice(s.id(), s.name())).toList(),
-                branches.branches(tenantId).stream().map(b -> new Choice(b.id(), b.name())).toList(), store.areas(tenantId));
+                branches.open(tenantId).stream().map(b -> new Choice(b.id(), b.name())).toList(), store.areas(tenantId));
     }
 
     /** Salesmen with a target touching the dates, best average first. Each target counts over its own whole period. */

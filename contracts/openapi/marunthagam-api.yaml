@@ -6446,6 +6446,64 @@ paths:
       summary: Set the branch's own licences (whole set)
       tags:
       - Branches
+  /api/v1/branches/{id}/status:
+    put:
+      description: "If-Match: its version. Off: only when it holds no stock and has\
+        \ nothing open; it then takes no new documents and its history stays."
+      operationId: setBranchStatus
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/BranchStatusRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: Saved; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: "COMMON_PERMISSION_DENIED, or the plan has no room for one\
+            \ more branch"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: TENANCY_BRANCH_NOT_FOUND (also another business's branch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: "TENANCY_BRANCH_IN_USE, TENANCY_BRANCH_IS_HEAD_OFFICE, COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BranchSettingsView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Switch a branch off or on
+      tags:
+      - Branches
   /api/v1/branches/{id}/store-page:
     get:
       operationId: getStorePageSettings
@@ -57579,6 +57637,8 @@ components:
     BranchSettingsView:
       type: object
       properties:
+        active:
+          type: boolean
         addressLine1:
           type: string
         addressLine2:
@@ -57623,9 +57683,18 @@ components:
         version:
           type: integer
           format: int64
+    BranchStatusRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+      required:
+      - active
     BranchSummary:
       type: object
       properties:
+        active:
+          type: boolean
         code:
           type: string
         headOffice:
