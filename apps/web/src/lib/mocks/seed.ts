@@ -318,6 +318,9 @@ for (const role of ["OWNER", "ACCOUNTANT"]) ROLE_PERMISSIONS[role] = [...(ROLE_P
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "sales.wholesale.view"];
 // license activation (LIC-03, V202612171600): the owner only.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "subscription.license.activate", "subscription.license.view", "subscription.plan.view", "subscription.plan.manage", "reporting.dashboard.view", "reporting.margin.view"];
+// online payments (POS-08, V202612320000): the accountant only looks.
+for (const role of ["OWNER", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "payment.online.view", "payment.online.refund"];
+ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "payment.online.view"];
 // business bank accounts (ADM-02, V202612092200): owner adds, accountant looks.
 ROLE_PERMISSIONS.OWNER = [...(ROLE_PERMISSIONS.OWNER ?? []), "payment.bank.manage", "payment.bank.view", "payment.cheque.manage", "payment.cheque.view", "accounting.posting.manage", "accounting.posting.view", "returns.ratenote.manage", "returns.ratenote.view", "tenancy.periodlock.view", "tenancy.periodlock.manage", "tenancy.periodlock.unlock", "accounting.journal.view", "accounting.journal.manage", "accounting.yearclose.view", "accounting.yearclose.manage", "accounting.yearclose.reopen", "accounting.bankclear.manage"];
 ROLE_PERMISSIONS.ACCOUNTANT = [...(ROLE_PERMISSIONS.ACCOUNTANT ?? []), "payment.bank.view", "payment.cheque.manage", "payment.cheque.view", "accounting.posting.manage", "accounting.posting.view", "returns.ratenote.manage", "returns.ratenote.view", "tenancy.periodlock.view", "tenancy.periodlock.manage", "accounting.journal.view", "accounting.journal.manage", "accounting.yearclose.view", "accounting.yearclose.manage", "accounting.bankclear.manage"];

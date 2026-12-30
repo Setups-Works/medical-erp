@@ -526,6 +526,11 @@ export const keys = {
     one: (side: string, id: string) => ["rate-notes", "one", side, id] as const,
     invoices: (side: string, q: string) => ["rate-notes", "invoices", side, q] as const,
   },
+  onlinePayments: {
+    all: ["online-payments"] as const,
+    list: (filter: unknown, page: number) => ["online-payments", "list", filter, page] as const,
+    one: (id: string) => ["online-payments", "one", id] as const,
+  },
   cheques: {
     all: ["cheques"] as const,
     options: ["cheques", "options"] as const,

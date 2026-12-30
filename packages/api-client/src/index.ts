@@ -904,6 +904,7 @@ export type CardTerminal = S["CardTerminal"];
 export type CardTerminalRequest = S["CardTerminalRequest"];
 export type PosOptions = S["PosOptions"];
 export type CounterPayment = S["CounterPayment"];
+export type OnlinePayment = S["OnlinePayment"];
 export type PosItems = S["PosItems"];
 export type PosItem = S["PosItem"];
 export type PosLastBill = S["PosLastBill"];

@@ -285,6 +285,7 @@ Double-entry ledger: sales, purchases, payments, returns and taxes post controll
 | Receipts | `/finance/receipts` | Money received with allocation | ACC-01, ACC-11, ACC-12, ACC-13 | P7 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Income-tax overview | `/dashboard/income-tax` | Turnover, profit, advance-tax reminders for the owner | ACX-10 | P7 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Cash-flow forecast | `/finance/cash-forecast` | Expected receipts and payments by week | ACX-18 | P6 | Nitheesh | Nitheesh | OW AC | Ashok |
+| Online payments | `/finance/online-payments` | Payments taken through Razorpay: the bill each one is on, money on no bill, ask again, refunds | POS-08 | P5 | Nitheesh | Nitheesh | OW BM AC | Ashok |
 | Cheque management | `/finance/cheques` | Cheque books, leaf printing, issued-cheque register | ACC-16 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Cheque bounce | `/finance/receipts/[id]/bounce` | Reverse a bounced cheque, re-open invoices, charges | ACC-14 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Rate-difference notes | `/finance/notes` | Financial credit / debit notes without stock | ACC-15 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |

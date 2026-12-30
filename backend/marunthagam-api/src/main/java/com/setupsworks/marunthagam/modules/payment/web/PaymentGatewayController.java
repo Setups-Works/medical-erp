@@ -10,6 +10,9 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.setupsworks.marunthagam.modules.payment.service.PaymentGatewayService;
 
+import com.setupsworks.marunthagam.modules.payment.service.GatewayWebhookService;
+
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 
@@ -20,7 +23,10 @@ class PaymentGatewayController {
 
     private final PaymentGatewayService service;
 
-    PaymentGatewayController(PaymentGatewayService service) {
+    private final GatewayWebhookService webhooks;
+
+    PaymentGatewayController(PaymentGatewayService service, GatewayWebhookService webhooks) {
+        this.webhooks = webhooks;
         this.service = service;
     }
 
@@ -32,6 +38,13 @@ class PaymentGatewayController {
     @PutMapping
     PaymentGatewayService.Status connectPaymentGateway(@Valid @RequestBody PaymentGatewayService.Connect body) {
         return service.connect(body);
+    }
+
+    @Operation(summary = "Make (or replace) the address and secret Razorpay uses to tell us about payments",
+            description = "The secret is in this answer only. Calling again replaces it. 409 PAYMENT_GATEWAY_NOT_CONNECTED.")
+    @PostMapping("/webhook")
+    GatewayWebhookService.Made makePaymentGatewayWebhook() {
+        return webhooks.make();
     }
 
     @PostMapping("/test")

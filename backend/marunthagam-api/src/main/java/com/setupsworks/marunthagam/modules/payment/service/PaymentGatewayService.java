@@ -36,7 +36,9 @@ public class PaymentGatewayService {
     public static final String MANAGE = "payment.gateway.manage";
 
     @Schema(name = "PaymentGateway")
-    public record Status(boolean connected, boolean enabled, String keyId, Instant lastOkAt, String lastError) {
+    public record Status(boolean connected, boolean enabled, String keyId, Instant lastOkAt, String lastError,
+            @Schema(description = "Path Razorpay calls about payments; null until switched on") String webhookPath,
+            @Schema(description = "When Razorpay last called with a good signature") Instant webhookLastAt) {
     }
 
     @Schema(name = "PaymentGatewayRequest")
@@ -74,11 +76,16 @@ public class PaymentGatewayService {
 
     /** No permission check: the caller has made its own. */
     Status read(UUID tenantId) {
-        return tx.execute(s -> jdbc.query("select * from payment_gateway_connection where tenant_id = ?", (rs, i) -> {
+        return tx.execute(s -> jdbc.query("""
+                select c.*, w.id as webhook_id, w.last_event_at from payment_gateway_connection c
+                left join payment_gateway_webhook w on w.tenant_id = c.tenant_id where c.tenant_id = ?""", (rs, i) -> {
             Timestamp ok = rs.getTimestamp("last_ok_at");
+            Timestamp called = rs.getTimestamp("last_event_at");
+            UUID hook = rs.getObject("webhook_id", UUID.class);
             return new Status(true, rs.getBoolean("enabled"), rs.getString("key_id"),
-                    ok == null ? null : ok.toInstant(), rs.getString("last_error"));
-        }, tenantId).stream().findFirst().orElse(new Status(false, false, null, null, null)));
+                    ok == null ? null : ok.toInstant(), rs.getString("last_error"),
+                    hook == null ? null : GatewayWebhookService.path(hook), called == null ? null : called.toInstant());
+        }, tenantId).stream().findFirst().orElse(new Status(false, false, null, null, null, null, null)));
     }
 
     public Status connect(Connect in) {
