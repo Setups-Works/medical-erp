@@ -14226,7 +14226,27 @@ type MockBulkJob = {
 };
 const BULK_THRESHOLD = 50; // the backend's default (meno.catalog.bulk-update.approval-threshold)
 const BULK_MAX_ROWS = 5000;
-const BULK_FIELDS = { hsnCode: "hsnCode", brand: "brand", dosageForm: "dosageForm" } as const;
+const BULK_FIELDS = { hsnCode: "hsnCode", brand: "brand", dosageForm: "dosageForm", category: "category", maxDiscountPct: "maxDiscountPct" } as const;
+const bulkGroupPath = (g: MockGroup) => (g.parentName ? `${g.parentName} > ${g.name}` : g.name);
+const bulkGroup = (path: string) => mockGroups.find((g) => g.kind === "CATEGORY" && g.active && bulkGroupPath(g).toLowerCase() === path.toLowerCase());
+/** What a field holds now, as text. Category and maximum discount sit in the medicine's extras. */
+const bulkValue = (i: MockItem, k: string): string => {
+  const x = itemExtras.get(i.id);
+  if (k === "category") {
+    const g = mockGroups.find((m) => m.id === x?.categoryId);
+    return g ? bulkGroupPath(g) : "";
+  }
+  if (k === "maxDiscountPct") return x?.defaults?.maxDiscountPct ? String(Number(x.defaults.maxDiscountPct)) : "";
+  return String((i as Record<string, unknown>)[k] ?? "");
+};
+const bulkSet = (i: MockItem, k: string, v: string) => {
+  if (k !== "category" && k !== "maxDiscountPct") {
+    (i as Record<string, unknown>)[k] = v || undefined;
+    return;
+  }
+  const x = itemExtras.get(i.id) ?? { taxInclusive: false, barcodeEnabled: true, batchEnabled: true };
+  itemExtras.set(i.id, k === "category" ? { ...x, categoryId: v ? bulkGroup(v)?.id : undefined } : { ...x, defaults: { ...x.defaults, maxDiscountPct: v || undefined } });
+};
 const BULK_OTHER_ID = "00000000-0000-7000-8000-0000000000ee";
 const bulkJobs: MockBulkJob[] = [];
 /** True when the switch is on; several can be set together, comma separated ("approval,other-creator"). */
@@ -14253,6 +14273,9 @@ function bulkChangeErrors(changes: Record<string, unknown>): { field: string; me
   if (typeof hsn === "string" && hsn.trim() && !/^[0-9]{4}([0-9]{2}){0,2}$/.test(hsn.trim())) out.push({ field: "changes.hsnCode", message: "HSN codes have 4, 6 or 8 digits." });
   if (typeof changes.brand === "string" && changes.brand.trim().length > 120) out.push({ field: "changes.brand", message: "Use up to 120 characters." });
   if (typeof changes.dosageForm === "string" && changes.dosageForm.trim().length > 60) out.push({ field: "changes.dosageForm", message: "Use up to 60 characters." });
+  if (typeof changes.category === "string" && changes.category.trim() && !bulkGroup(changes.category.trim())) out.push({ field: "changes.category", message: "Choose one of your active categories." });
+  const cap = typeof changes.maxDiscountPct === "string" ? changes.maxDiscountPct.trim() : "";
+  if (cap && (!/^\d{1,3}(\.\d{1,2})?$/.test(cap) || Number(cap) > 100)) out.push({ field: "changes.maxDiscountPct", message: "Enter 0 to 100, with up to 2 decimals." });
   return out;
 }
 
@@ -14269,7 +14292,7 @@ function bulkSelect(filter: Record<string, string | undefined>, changes: Record<
       (status === "ALL" || i.active === (status === "ACTIVE")),
   );
   const keys = Object.keys(changes);
-  const valueOf = (i: MockItem, k: string): string => String((i as Record<string, unknown>)[BULK_FIELDS[k as keyof typeof BULK_FIELDS]] ?? "");
+  const valueOf = bulkValue;
   const differs = (i: MockItem) => keys.some((k) => valueOf(i, k) !== changes[k]!.trim());
   const changing = matched.filter(differs);
   return { matched, changing, valueOf };
@@ -14281,7 +14304,7 @@ async function bulkParse(request: Request): Promise<{ entity: string; filter: Re
   if (b.entity !== "ITEM") return problem(422, "BULK_ENTITY_NOT_SUPPORTED", "Only medicines can be changed in bulk for now.");
   const changes = (b.changes && typeof b.changes === "object" ? b.changes : {}) as Record<string, unknown>;
   const names = Object.keys(changes);
-  if (names.some((n) => !(n in BULK_FIELDS))) return problem(422, "BULK_FIELD_NOT_ALLOWED", "Only HSN code, brand and dosage form can be changed in bulk.");
+  if (names.some((n) => !(n in BULK_FIELDS))) return problem(422, "BULK_FIELD_NOT_ALLOWED", "Only HSN code, brand, dosage form, category and maximum discount can be changed in bulk.");
   if (names.length === 0) return problem(422, "BULK_NOTHING_TO_CHANGE", "Choose at least one field to change.");
   const errs = bulkChangeErrors(changes);
   if (errs.length) return problem(400, "COMMON_VALIDATION_FAILED", "Some details need a fix.", { errors: errs.map((e) => ({ ...e, code: "INVALID" })) });
@@ -14299,7 +14322,7 @@ function bulkApply(job: MockBulkJob, user: MockUser): number {
     for (const [k, v] of Object.entries(job.changes)) {
       before[k] = valueOf(item, k) || null;
       after[k] = v.trim() || null;
-      (item as Record<string, unknown>)[BULK_FIELDS[k as keyof typeof BULK_FIELDS]] = v.trim() || undefined;
+      bulkSet(item, k, v.trim());
     }
     item.version += 1;
     item.updatedAt = new Date().toISOString();

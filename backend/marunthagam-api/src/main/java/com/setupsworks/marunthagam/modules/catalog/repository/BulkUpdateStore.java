@@ -65,7 +65,7 @@ public class BulkUpdateStore {
         MapSqlParameterSource p = new MapSqlParameterSource();
         StringBuilder cols = new StringBuilder();
         for (BulkItemField field : changes.keySet()) {
-            cols.append(", i.").append(field.column());
+            cols.append(", ").append(field.shown()).append(" as ").append(field.column());
         }
         String sql = "select i.id, i.name, i.code" + cols + " from item i where " + ItemQueries.where(f, p) + " and "
                 + differs(changes, p) + " order by lower(i.name), i.id" + (limit == null ? "" : " limit :limit")
@@ -82,16 +82,35 @@ public class BulkUpdateStore {
         });
     }
 
+    /** The active category written like this (any case), as {@link BulkItemField#CATEGORY} shows it. */
+    public Optional<String> category(UUID tenantId, String path) {
+        return jdbc.queryForList("""
+                select coalesce(p.name || :sep, '') || c.name from item_category c
+                  left join item_category p on p.id = c.parent_id and p.tenant_id = c.tenant_id
+                 where c.tenant_id = :tenantId and c.kind = 'CATEGORY' and c.is_active
+                   and lower(coalesce(p.name || :sep, '') || c.name) = lower(:path)""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("path", path)
+                        .addValue("sep", BulkItemField.PATH), String.class).stream().findFirst();
+    }
+
+    /** Matched medicines whose usual sale discount is above this cap (the table refuses that pair). */
+    public long usualDiscountAbove(ItemQueries.Filter f, String cap) {
+        MapSqlParameterSource p = new MapSqlParameterSource("cap", cap);
+        Long n = jdbc.queryForObject("select count(*) from item i where " + ItemQueries.where(f, p)
+                + " and i.sale_discount_pct > cast(:cap as numeric)", p, Long.class);
+        return n == null ? 0 : n;
+    }
+
     /** Writes the new values on these medicines (already locked) and bumps their version. */
     public void applyBatch(UUID tenantId, List<UUID> ids, Map<BulkItemField, String> changes, UUID userId, Instant now) {
         MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("ids", ids)
                 .addValue("now", Timestamp.from(now)).addValue("userId", userId);
         List<String> sets = new ArrayList<>();
         changes.forEach((field, value) -> {
-            sets.add(field.column() + " = cast(:v_" + field.key() + " as varchar)");
+            sets.add(field.column() + " = " + field.value(":v_" + field.key()));
             p.addValue("v_" + field.key(), value);
         });
-        int updated = jdbc.update("update item set " + String.join(", ", sets)
+        int updated = jdbc.update("update item i set " + String.join(", ", sets)
                 + ", updated_at = :now, updated_by = :userId, version = version + 1"
                 + " where tenant_id = :tenantId and id in (:ids)", p);
         if (updated != ids.size()) {
@@ -104,7 +123,7 @@ public class BulkUpdateStore {
     private static String differs(Map<BulkItemField, String> changes, MapSqlParameterSource p) {
         List<String> parts = new ArrayList<>();
         changes.forEach((field, value) -> {
-            parts.add("i." + field.column() + " is distinct from cast(:v_" + field.key() + " as varchar)");
+            parts.add("i." + field.column() + " is distinct from " + field.value(":v_" + field.key()));
             p.addValue("v_" + field.key(), value);
         });
         return "(" + String.join(" or ", parts) + ")";
