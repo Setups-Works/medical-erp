@@ -36,7 +36,7 @@ function Refund({ voucher, tenders, onDone }: Props) {
     }
   });
   return (
-    <Panel title={`Give ${formatMoney(voucher.value)} back`} error={error} busy={isSubmitting} action="Give money back" onCancel={onDone} onSubmit={submit}>
+    <Panel title={`Give ${formatMoney(voucher.balance)} back`} error={error} busy={isSubmitting} action="Give money back" onCancel={onDone} onSubmit={submit}>
       <Field label="Paid back by" error={errors.tender?.message} required>
         <Controller control={form.control} name="tender" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={tenders.map((t) => ({ value: t.code ?? "", label: t.label ?? "" }))} />} />
       </Field>

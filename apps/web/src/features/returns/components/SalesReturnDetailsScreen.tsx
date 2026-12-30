@@ -11,7 +11,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePostSalesReturn, useSalesReturn, useSalesReturnOptions } from "../salesReturnQueries";
-import { SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, customerLabel, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
+import { EXCHANGE, SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, customerLabel, exchangeBillHref, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
 /**
@@ -22,7 +22,8 @@ import { returnStatus } from "../utils";
  * checks every call. Esc goes back to the list.
  */
 export function SalesReturnDetailsScreen() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
   const router = useRouter();
   const permissions = usePermissions();
   const canView = permissions.has(SALES_RETURN_PERMISSION);
@@ -125,7 +126,8 @@ export function SalesReturnDetailsScreen() {
       <Summary ret={r} />
       <Lines ret={r} />
       <Totals ret={r} />
-      {r.status === "DRAFT" && <PostReturn ret={r} />}
+      {r.status === "DRAFT" && <PostReturn ret={r} exchange={params.has("exchange")} />}
+      {r.exchange && <ExchangeCard ret={r} />}
       <Link href={SALES_RETURNS_HREF} className="text-[13px] text-ink underline" data-testid="sr-back-bottom">
         Back to sales returns
       </Link>
@@ -301,18 +303,50 @@ function Row({ label, value, testid }: { label: string; value?: string; testid: 
   );
 }
 
+/** POS-12: what the exchanged goods are worth, and the bill that uses it. */
+function ExchangeCard({ ret: r }: { ret: SalesReturnDetail }) {
+  const router = useRouter();
+  const permissions = usePermissions();
+  const credit = r.exchange;
+  const left = d(credit?.balance ?? "0").gt(0);
+  return (
+    <Card className="flex flex-col items-start gap-3" data-testid="sr-exchange">
+      <h2 className="text-[13.5px] font-medium text-ink">Exchange</h2>
+      <p className="text-[13px] text-ink-2">
+        {left ? (
+          <>
+            <b className="font-medium tabular-nums text-ink" data-testid="sr-exchange-left">{formatMoney(credit?.balance)}</b> of {formatMoney(credit?.value)} is left for the customer&rsquo;s next bill, until {formatDate(credit?.expiresOn ?? "")}.
+            If they take nothing more, give it back on{" "}
+            <Link href="/crm/vouchers/" className="underline hover:text-ink">Gift vouchers</Link>.
+          </>
+        ) : (
+          "All of it has been used or paid back."
+        )}
+      </p>
+      {left && credit?.code && (
+        <p className="text-[13px] text-ink-3">
+          Code <span className="font-mono text-ink select-all" data-testid="sr-exchange-code">{credit.code}</span>. It is as good as cash: give it only to the customer.
+        </p>
+      )}
+      {left && permissions.has("sales.bill.create") && (
+        <Button onClick={() => router.push(exchangeBillHref(r.id ?? ""))} data-testid="sr-exchange-bill">Start the new bill</Button>
+      )}
+    </Card>
+  );
+}
+
 /** Post a draft: how the customer is settled, then stock back and the credit note. A posted return can't be changed. */
-function PostReturn({ ret: r }: { ret: SalesReturnDetail }) {
+function PostReturn({ ret: r, exchange }: { ret: SalesReturnDetail; exchange: boolean }) {
   const canManage = usePermissions().has("returns.sales.manage");
   const options = useSalesReturnOptions(canManage);
   const post = usePostSalesReturn();
   const key = useIdempotencyKey();
-  const [settle, setSettle] = useState("");
+  const [settle, setSettle] = useState(exchange ? EXCHANGE : "");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = (r.lines ?? []).some((l) => l.restockState === "PENDING");
-  // A walk-in has no account, so only a refund is offered.
-  const modes = (options.data?.settleModes ?? []).filter((m) => r.partyId || m.code === "REFUND");
+  // A walk-in has no account, so only a refund or an exchange is offered.
+  const modes = (options.data?.settleModes ?? []).filter((m) => r.partyId || m.code === "REFUND" || m.code === EXCHANGE);
 
   if (!canManage) return null;
   return (
@@ -341,7 +375,7 @@ function PostReturn({ ret: r }: { ret: SalesReturnDetail }) {
         open={confirming}
         onOpenChange={setConfirming}
         title={`Post ${r.returnNo}?`}
-        description="Saleable lines go back into stock and a credit note is raised. A posted return can't be edited or deleted."
+        description={`Saleable lines go back into stock and a credit note is raised.${settle === EXCHANGE ? " Its value is kept for the customer's next bill." : ""} A posted return can't be edited or deleted.`}
         confirmLabel="Post return"
         pending={post.isPending}
         onConfirm={async () => {

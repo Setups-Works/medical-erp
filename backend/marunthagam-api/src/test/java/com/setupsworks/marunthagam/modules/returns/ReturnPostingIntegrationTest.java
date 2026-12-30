@@ -240,6 +240,27 @@ class ReturnPostingIntegrationTest {
                 UUID.fromString(id))).isEqualTo("CARRY_FORWARD");
     }
 
+    /** The credit is in paise, the note is rounded to it, and the customer's account stays as it was. */
+    @Test
+    void anExchangeKeepsTheValueForTheNextBillOnce() throws Exception {
+        Shop shop = shop("rp-ex");
+        UUID customer = party(shop.owner(), "CUSTOMER", "Asha Customer");
+        Sold sold = invoice(shop, customer, LocalDate.now(), "INV/1");
+        String id = salesDraft(shop, sold, line(sold.line2(), "1", "NOT_SALEABLE"));
+        String key = UUID.randomUUID().toString();
+        for (int i = 0; i < 2; i++) {
+            call(postSales(id, "EXCHANGE", "0").header("Idempotency-Key", key), shop.owner()).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.exchange.value").value("7.8800"))
+                    .andExpect(jsonPath("$.exchange.code").isNotEmpty());
+        }
+        assertThat(one(shop, "select grand_total::text || ' ' || round_off::text from sales_credit_note where sales_return_id = ?",
+                UUID.fromString(id))).isEqualTo("7.8800 0.0050");
+        assertThat(one(shop, "select count(*)::text || ' ' || sum(balance)::text from gift_voucher where party_id = ?", customer))
+                .isEqualTo("1 7.8800");
+        assertThat(one(shop, "select count(*)::text from ledger_account where code like 'CUS-%' and tenant_id = ?", shop.owner().tenantId()))
+                .isEqualTo("0");
+    }
+
     @Test
     void anUninspectedOrTooLateSalesReturnIsRefused() throws Exception {
         Shop shop = shop("rp-late");

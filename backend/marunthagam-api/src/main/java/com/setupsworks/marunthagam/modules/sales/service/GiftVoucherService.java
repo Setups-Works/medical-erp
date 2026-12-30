@@ -23,6 +23,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.sales.api.GiftVoucherPosted;
+import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
 import com.setupsworks.marunthagam.modules.sales.domain.GiftVoucherRules;
 import com.setupsworks.marunthagam.modules.sales.domain.GiftVoucherRules.State;
 import com.setupsworks.marunthagam.modules.sales.repository.GiftVoucherStore;
@@ -46,7 +47,7 @@ import org.springframework.transaction.annotation.Transactional;
  * audit trail and the bill show its last four letters. Vouchers are never given away here: a free discount is an offer with a coupon code.
  */
 @Service
-public class GiftVoucherService {
+public class GiftVoucherService implements ReturnCredits {
 
     public static final String VIEW = "sales.voucher.view";
     public static final String MANAGE = "sales.voucher.manage";
@@ -64,13 +65,13 @@ public class GiftVoucherService {
     public record Options(List<Choice> branches, List<Choice> tenders, String maxValue, LocalDate expiresOn) {
     }
 
-    @Schema(name = "GiftVoucherEntry", description = "kind SALE, REDEEM (paid a bill), REFUND or EXPIRE (moved to income).")
+    @Schema(name = "GiftVoucherEntry", description = "kind SALE, RETURN (the value of an exchanged return), REDEEM (paid a bill), REFUND or EXPIRE (moved to income).")
     public record EntryView(UUID id, String kind, String amount, String balanceAfter, LocalDate on, String tender, String reference, UUID invoiceId, String docNo, String note) {
     }
 
     @Schema(name = "GiftVoucher", description = "state ACTIVE, USED, EXPIRED, CANCELLED (refunded) or CLOSED (expired balance moved to income). code only for sales.voucher.manage on the single voucher.")
     public record View(UUID id, String last4, String code, UUID branchId, String branchName, String value, String balance, LocalDate soldOn, LocalDate expiresOn, UUID partyId, String partyName,
-            String recipient, String state, long version, List<EntryView> entries) {
+            String recipient, String state, long version, boolean fromReturn, List<EntryView> entries) {
     }
 
     @Schema(name = "GiftVoucherPage", description = "outstanding: what customers can still spend; expiredBalance: what is left on expired vouchers that aren't closed.")
@@ -214,7 +215,7 @@ public class GiftVoucherService {
         UUID company = company(tenantId, branchId);
         Row made;
         do {
-            made = new Row(id, company, branchId, null, GiftVoucherRules.newCode(random), value, value, today, expires, party, null, recipient, "ACTIVE", 0);
+            made = new Row(id, company, branchId, null, GiftVoucherRules.newCode(random), value, value, today, expires, party, null, recipient, "ACTIVE", 0, null);
         } while (!store.insert(tenantId, made, by, clock.instant()));
         UUID entry = store.move(tenantId, branchId, id, new Entry(null, "SALE", value, value, today, tender, reference, null, null, null), "ACTIVE", by, clock.instant());
         String label = "Gift voucher " + GiftVoucherRules.masked(made.code());
@@ -224,13 +225,16 @@ public class GiftVoucherService {
         return whole(tenantId, find(tenantId, id, false));
     }
 
-    /** Only while nothing was spent: once used, a voucher is never paid out in money. */
+    /**
+     * A sold voucher only while nothing was spent: once used, it is never paid out in money. What is left of an exchanged return is the customer's own
+     * refund, so it can be paid out at any time.
+     */
     @Transactional
     public View refund(UUID id, String tenderText, String referenceText, String reasonText, String ifMatch) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         Row v = locked(tenantId, id, ifMatch);
-        if (!"ACTIVE".equals(v.status()) || v.balance().compareTo(v.faceValue()) != 0) {
+        if (!"ACTIVE".equals(v.status()) || v.balance().signum() == 0 || v.creditNoteId() == null && v.balance().compareTo(v.faceValue()) != 0) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_VOUCHER_NOT_REFUNDABLE", "Only a voucher nobody has used can be refunded.");
         }
         String tender = tender(tenderText);
@@ -272,6 +276,34 @@ public class GiftVoucherService {
                 TenantContext.userId().orElse(null), clock.instant());
         events.publishEvent(new GiftVoucherPosted(tenantId, v.branchId(), entry, "EXPIRE", v.balance(), null, today, "Gift voucher " + GiftVoucherRules.masked(v.code()) + " expired"));
         return changed(tenantId, v, "Closed expired gift voucher " + GiftVoucherRules.masked(v.code()) + " with " + money(v.balance()) + " left");
+    }
+
+    /** The credit note's own voucher in the books carries the money side, so nothing is posted here. */
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Credit hold(UUID tenantId, NewCredit in) {
+        UUID by = TenantContext.userId().orElse(null);
+        UUID id = Uuids.v7();
+        UUID company = company(tenantId, in.branchId());
+        LocalDate expires = in.on().plusMonths(settings.number("voucher.valid_months"));
+        Row made;
+        do {
+            made = new Row(id, company, in.branchId(), null, GiftVoucherRules.newCode(random), in.value(), in.value(), in.on(), expires, in.partyId(), null, null, "ACTIVE", 0, in.creditNoteId());
+        } while (!store.insert(tenantId, made, by, clock.instant()));
+        store.move(tenantId, in.branchId(), id, new Entry(null, "RETURN", in.value(), in.value(), in.on(), null, null, null, null, "Credit note " + in.creditNoteNo()), "ACTIVE", by, clock.instant());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.GIFT_VOUCHER, id, "Kept " + money(in.value()) + " of credit note " + in.creditNoteNo() + " for the next bill")
+                .after(snapshot(made, null)));
+        return credit(made);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public java.util.Optional<Credit> ofCreditNote(UUID tenantId, UUID creditNoteId) {
+        return store.byCreditNote(tenantId, creditNoteId).map(GiftVoucherService::credit);
+    }
+
+    private static Credit credit(Row v) {
+        return new Credit(v.id(), GiftVoucherRules.shown(v.code()), v.code().substring(8), v.faceValue(), v.balance(), v.expiresOn());
     }
 
     /** One payment of a bill, inside the bill's transaction. The bill's audit entry names the payment. */
@@ -346,7 +378,7 @@ public class GiftVoucherService {
 
     private View view(Row v, boolean withCode, List<EntryView> entries) {
         return new View(v.id(), v.code().substring(8), withCode ? GiftVoucherRules.shown(v.code()) : null, v.branchId(), v.branchName(), money(v.faceValue()), money(v.balance()), v.soldOn(), v.expiresOn(),
-                v.partyId(), v.partyName(), v.recipient(), GiftVoucherRules.state(v.status(), v.balance(), v.expiresOn(), today()).name(), v.version(), entries);
+                v.partyId(), v.partyName(), v.recipient(), GiftVoucherRules.state(v.status(), v.balance(), v.expiresOn(), today()).name(), v.version(), v.creditNoteId() != null, entries);
     }
 
     private Map<String, String> tenders() {

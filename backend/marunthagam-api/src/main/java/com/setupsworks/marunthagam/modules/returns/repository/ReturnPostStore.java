@@ -151,6 +151,14 @@ public class ReturnPostStore {
         return (UUID) p.getValue("id");
     }
 
+    /** The credit note of an exchanged return, whose value waits for the customer's next bill. */
+    public Optional<UUID> exchangeNote(UUID tenantId, UUID returnId) {
+        return jdbc.queryForList("""
+                select id from sales_credit_note
+                 where tenant_id = :tenantId and sales_return_id = :id and settle_mode = 'EXCHANGE' and status = 'POSTED'""",
+                p(tenantId, returnId), UUID.class).stream().findFirst();
+    }
+
     public Optional<UUID> creditNoteKey(UUID tenantId, UUID returnId) {
         return jdbc.queryForList("""
                 select idempotency_key from sales_credit_note

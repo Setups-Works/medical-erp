@@ -127,7 +127,7 @@ public class RateNoteService {
     @Transactional(readOnly = true)
     public Options options() {
         permissions.require(VIEW);
-        return new Options(store.settleOptions().stream().map(s -> new SettleView(s.code(), s.label())).toList(), 200, LINES_MAX);
+        return new Options(store.settleOptions().stream().filter(RateNoteService::noGoods).map(s -> new SettleView(s.code(), s.label())).toList(), 200, LINES_MAX);
     }
 
     @Transactional(readOnly = true)
@@ -203,7 +203,7 @@ public class RateNoteService {
         String settle = null;
         if ("SALE".equals(side)) {
             String code = in.settleMode() == null ? "" : in.settleMode().trim();
-            settle = store.settleOptions().stream().map(RateNoteStore.Settle::code).filter(code::equals).findFirst()
+            settle = store.settleOptions().stream().filter(RateNoteService::noGoods).map(RateNoteStore.Settle::code).filter(code::equals).findFirst()
                     .orElseThrow(() -> bad(HttpStatus.BAD_REQUEST, "RATE_NOTE_SETTLE_INVALID", "Choose how the customer is settled.", "settleMode"));
         }
         if (in.lines() == null || in.lines().isEmpty() || in.lines().size() > LINES_MAX) {
@@ -365,5 +365,10 @@ public class RateNoteService {
 
     private static MarunthagamException bad(HttpStatus status, String code, String message, String field) {
         return new MarunthagamException(status, code, message).setProperty("field", field);
+    }
+
+    /** No goods come back with a rate difference, so there is nothing to exchange. */
+    private static boolean noGoods(RateNoteStore.Settle s) {
+        return !"EXCHANGE".equals(s.code());
     }
 }

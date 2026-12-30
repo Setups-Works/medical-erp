@@ -12,7 +12,7 @@ import { useShortcut } from "@/hooks/useGoToShortcuts";
 import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_RETURN_PAGE_SIZE, useSalesReturnOptions, useSalesReturns } from "../salesReturnQueries";
-import { NEW_SALES_RETURN_HREF, NOT_BUILT_YET, SALES_RETURN_PERMISSION, actionLabel, isDateRangeError, salesReturnErrorMessage } from "../salesReturnUtils";
+import { EXCHANGE_HREF, NEW_SALES_RETURN_HREF, SALES_RETURN_PERMISSION, actionLabel, isDateRangeError, salesReturnErrorMessage } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 import { SalesReturnDrawer } from "./SalesReturnDrawer";
 import { SalesReturnsList } from "./SalesReturnsList";
@@ -26,8 +26,7 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  * letters) and return date, with server paging and the Returns / Net refunded / Drafts figures of the whole filtered set.
  * Zod `salesReturnFilter` checks from <= to. A row opens a read-only drawer with its lines. Needs returns.sales.view; the
  * API checks every call. "/" focuses search. "New sales return" is a link to /sales/returns/new when the API says it is
- * available (returns.sales.manage); it saves a draft, posted from its details
- * GST) and exchange. Exchange is disabled with the API's reason.
+ * available (returns.sales.manage); it saves a draft, posted from its details. Exchange opens the same form (POS-12).
  */
 export function SalesReturnsScreen() {
   const permissions = usePermissions();
@@ -59,6 +58,7 @@ export function SalesReturnsScreen() {
   useEffect(() => setPage(0), [q, status, reason, from, to]);
 
   const data = returns.data;
+  const blocked = (data?.actions ?? []).filter((a) => !a.available);
   const canCreate = (data?.actions ?? []).some((a) => a.key === "NEW_RETURN" && a.available);
   useShortcut("list.create-new-same", () => router.push(NEW_SALES_RETURN_HREF), canCreate);
   const header = {
@@ -73,7 +73,7 @@ export function SalesReturnsScreen() {
               <kbd aria-hidden className="ml-2 hidden rounded-xs font-mono text-[11px] font-normal opacity-70 sm:inline">C</kbd>
             </Link>
           ) : (
-          <Button key={a.key} variant={a.key === "NEW_RETURN" ? "default" : "outline"} disabled={!a.available} title={a.available ? undefined : `${NOT_BUILT_YET}${a.reason ? `: ${a.reason}` : ""}`} data-testid={`sr-action-btn-${(a.key ?? "").toLowerCase()}`}>
+          <Button key={a.key} variant={a.key === "NEW_RETURN" ? "default" : "outline"} disabled={!a.available} title={a.available ? undefined : a.reason} onClick={() => router.push(EXCHANGE_HREF)} data-testid={`sr-action-btn-${(a.key ?? "").toLowerCase()}`}>
             {actionLabel(a.key)}
           </Button>
           ),
@@ -159,20 +159,19 @@ export function SalesReturnsScreen() {
         footer={<Pagination page={page} size={SALES_RETURN_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={returns.isFetching} noun="returns" />}
       >
         {body}
-        <section className="flex flex-col gap-2" aria-label="Not built yet" data-testid="sr-actions">
-          <h2 className="text-[13px] font-medium text-ink">{NOT_BUILT_YET}</h2>
-          <ul className="flex flex-col gap-1">
-            {(data?.actions ?? []).filter((a) => !a.available).map((a) => (
+        {data && blocked.length > 0 && (
+          <ul className="flex flex-col gap-1" data-testid="sr-actions">
+            {blocked.map((a) => (
               <li key={a.key} className="text-[12.5px] text-ink-3" data-testid={`sr-action-${(a.key ?? "").toLowerCase()}`}>
                 <span className="font-medium text-ink-2">{actionLabel(a.key)}</span>
                 {a.reason ? `: ${a.reason}` : ""}
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="sr-not-built">
-            A new return saves a draft. Open it to post it: saleable stock goes back and a credit note is raised. Exchange is not built yet.
-          </p>
-        </section>
+        )}
+        <p className="text-center text-[12px] text-ink-4" data-testid="sr-how">
+          A new return saves a draft. Open it to post it: saleable stock goes back and a credit note is raised. In an exchange, its value pays for the customer&rsquo;s next bill.
+        </p>
       </ReportPage>
       <SalesReturnDrawer id={openId} onClose={() => setOpenId(null)} />
     </>

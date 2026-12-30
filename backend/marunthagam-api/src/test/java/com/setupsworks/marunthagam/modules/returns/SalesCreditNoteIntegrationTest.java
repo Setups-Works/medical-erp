@@ -271,7 +271,7 @@ class SalesCreditNoteIntegrationTest {
         // Options: the three statuses and the three settlements in order, with labels.
         call(get(BASE + "/options"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.statuses.length()").value(3))
-                .andExpect(jsonPath("$.settleModes.length()").value(3))
+                .andExpect(jsonPath("$.settleModes.length()").value(4))
                 .andExpect(jsonPath("$.settleModes[0].code").value("REFUND"))
                 .andExpect(jsonPath("$.settleModes[1].label").value("Adjust against outstanding"))
                 .andExpect(jsonPath("$.settleModes[2].code").value("CARRY_FORWARD"));

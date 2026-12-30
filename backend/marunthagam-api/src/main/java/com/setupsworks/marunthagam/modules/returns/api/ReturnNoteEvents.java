@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /**
  * What the books need when a sales credit note or a purchase debit note is posted or cancelled (ACC-04). The figures are the document's own snapshot, so the
- * voucher never reads another module's tables. {@code settleMode} is the credit note's settlement (REFUND is paid out in cash; the others stay with the customer's ledger).
+ * voucher never reads another module's tables. {@code settleMode} is the credit note's settlement (REFUND is paid out in cash, EXCHANGE is owed as a credit for the next bill; the others stay with the customer's ledger).
  */
 public final class ReturnNoteEvents {
 

@@ -117,7 +117,7 @@ class SalesReturnDraftIntegrationTest {
                 .andExpect(jsonPath("$.reasons[0].code").value("CUSTOMER_CHANGED_MIND"));
         call(get(BASE), owner).andExpect(jsonPath("$.actions[0].key").value("NEW_RETURN"))
                 .andExpect(jsonPath("$.actions[0].available").value(true))
-                .andExpect(jsonPath("$.actions[1].available").value(false));
+                .andExpect(jsonPath("$.actions[1].available").value(true));
 
         // Search: 2+ letters on the number or the customer name, only POSTED, at most the configured limit.
         call(get(PICK + "?q=a"), owner).andExpect(status().isBadRequest())

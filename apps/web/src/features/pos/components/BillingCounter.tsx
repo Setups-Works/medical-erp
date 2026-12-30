@@ -25,7 +25,7 @@ import { keepBillForLater, keepOfflineBill } from "../offlineQueue";
 import { offlineQuote, offlineWarnings, searchOffline } from "../offline/engine";
 import type { OfflineCounter } from "../offline/useOfflineCounter";
 import { ProvisionalSlipDialog, type ProvisionalSlip } from "./ProvisionalSlipDialog";
-import { tenderPayments, type Payment, type Tender } from "../payment";
+import { VOUCHER, paise, rupees, tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
 import { usePractising } from "@/stores/practice";
@@ -47,6 +47,7 @@ import { PosSearch } from "./PosSearch";
 import { PosTotals } from "./PosTotals";
 import { RecallDialog } from "./RecallDialog";
 import { RepeatWalkInsDialog } from "./RepeatWalkInsDialog";
+import { ExchangeCredit, type ExchangeUse } from "./ExchangeCredit";
 import { VoucherReminder } from "./VoucherReminder";
 import { SafetyDialog } from "./SafetyDialog";
 import { ServicesDialog } from "./ServicesDialog";
@@ -101,6 +102,9 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   // CMP-13: the keys of the safety warnings read and confirmed on this bill.
   const [confirmed, setConfirmed] = useState<string[]>([]);
   // The payments of the split dialog, waiting for a safety confirmation.
+  /** POS-12: the credit put on this bill when it doesn't pay all of it; the rest is taken in the split dialog. */
+  const [exchange, setExchange] = useState<ExchangeUse | null>(null);
+  const exchangeReturn = params.get("exchange");
   const [waiting, setWaiting] = useState<Payment[] | null>(null);
   const [info, setInfo] = useState<PosItem | null>(null);
   const [unknownCode, setUnknownCode] = useState("");
@@ -206,6 +210,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     setDoctor(null);
     setConfirmed([]);
     setWaiting(null);
+    setExchange(null);
   };
 
   const save = async (payments: Payment[], read = confirmed) => {
@@ -277,6 +282,12 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     } catch (error) {
       toast.error(problemMessage(error, `The bill is saved but ${points} points weren't taken off. Do it on the loyalty transactions page.`));
     }
+  };
+  const applyExchange = (credit: ExchangeUse) => {
+    if (total === undefined) return;
+    if (paise(credit.balance) >= paise(total)) return setTender({ code: VOUCHER, received: "", reference: credit.code });
+    setExchange(credit);
+    setLayer("split");
   };
   const saveNow = () => {
     if (lines.length === 0 && services.length === 0) toast.info("Add a medicine or a service first.");
@@ -529,6 +540,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onRepeats={() => setLayer("repeat-walk-ins")}
             nameNeeded={nameNeeded}
           />
+          {!local && exchangeReturn && <ExchangeCredit returnId={exchangeReturn} total={total} onUse={applyExchange} />}
           {!local && customer.id && <VoucherReminder partyId={customer.id} branchId={branchId} />}
           {!local && customer.id && lines.length === 0 && (
             <div className="border-b border-line px-4 py-2.5 2xl:px-5">
@@ -601,7 +613,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             total={total}
             hasCustomer={Boolean(customer.id)}
             branchId={branchId}
-            onSplit={() => setLayer("split")}
+            onSplit={() => { setExchange(null); setLayer("split"); }}
             splitDisabled={total === undefined}
             onSave={saveNow}
             billNo={billNo}
@@ -649,6 +661,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           hasCustomer={Boolean(customer.id)}
           branchId={branchId}
           pending={post.isPending}
+          start={exchange ? { voucher: exchange.code, amount: rupees(paise(exchange.balance)) } : undefined}
           error={post.isError ? problemMessage(post.error, "Couldn't save the bill. Try again.") : null}
           onSave={(payments) => void save(payments)}
         />
