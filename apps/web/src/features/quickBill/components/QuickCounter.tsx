@@ -1,11 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { isApiError, isNoAnswerStatus, type PosBill, type PosItem, type PosOptions } from "@marunthagam/api-client";
 import { Button, Callout, Field, Input, Kbd, formatMoney } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { billBody, validPct, type CartLine, type PosBatchRef } from "@/features/pos/cart";
-import { RazorpayQr } from "@/features/pos/components/RazorpayQr";
+import { RazorpayQr, type RazorpayQrHandle } from "@/features/pos/components/RazorpayQr";
 import { SafetyDialog } from "@/features/pos/components/SafetyDialog";
 import { AMOUNT, tenderPayments, upiLink, type Tender } from "@/features/pos/payment";
 import { usePosQuote, usePosSafety, usePostBill } from "@/features/pos/queries";
@@ -36,7 +36,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
   const [askName, setAskName] = useState(false);
   const [tender, setTender] = useState<Tender>(blank);
   const [billNo, setBillNo] = useState(0);
-  const onPaid = useCallback((paid: string, reference: string) => setTender({ code: "UPI", received: "", reference, paid }), []);
+  const razorpay = useRef<RazorpayQrHandle>(null);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [safetyOpen, setSafetyOpen] = useState<"view" | "save" | null>(null);
   const [saved, setSaved] = useState<PosBill | null>(null);
@@ -91,10 +91,22 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
     change([...lines, { key: crypto.randomUUID(), item, batch, qty: "1", loose: false, discountPct: "", fefoReason: "" }]);
   };
 
-  const save = async (read = confirmed) => {
-    if (!body || !canSave || !("payments" in tendered)) return;
+  /** Save: a UPI bill goes to the Razorpay QR first, when that is on. */
+  const saveNow = () => {
+    if (canSave && tender.code === "UPI" && razorpay.current?.ask()) return;
+    void save();
+  };
+  const onPaid = (paid: string, reference: string) => {
+    const next: Tender = { code: "UPI", received: "", reference, paid };
+    setTender(next);
+    edited();
+    void save(confirmed, tenderPayments(next, total ?? "0", false));
+  };
+
+  const save = async (read = confirmed, paying = tendered) => {
+    if (!body || total === undefined || post.isPending || !("payments" in paying)) return;
     if (warnings.some((w) => !read.includes(w.key ?? ""))) return setSafetyOpen("save");
-    const request = { ...body, payments: tendered.payments, safetyConfirmed: read.length > 0 ? read : undefined };
+    const request = { ...body, payments: paying.payments, safetyConfirmed: read.length > 0 ? read : undefined };
     const billKey = key.get();
     setNotKept("");
     try {
@@ -130,7 +142,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
       if (saved || safetyOpen || e.defaultPrevented) return;
       if (e.key === "F2") focusSearch();
       else if (e.key === "F10") {
-        if (!e.repeat) void save();
+        if (!e.repeat) saveNow();
       } else return;
       e.preventDefault();
     };
@@ -202,7 +214,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
             ) : (
               <>
                 {tender.code === "UPI" && (reachable && !practising
-                  ? <RazorpayQr key={billNo} branchId={branchId} total={total} paid={tender.paid} reference={tender.reference} onPaid={onPaid} fallback={plainQr} />
+                  ? <RazorpayQr key={billNo} ref={razorpay} branchId={branchId} total={total} paid={tender.paid} reference={tender.reference} onPaid={onPaid} onSkip={() => void save()} fallback={plainQr} />
                   : plainQr)}
                 <Field label="Reference (optional)">
                   <Input value={tender.reference} maxLength={40} readOnly={Boolean(tender.paid)} onChange={(e) => { setTender({ ...tender, reference: e.target.value }); edited(); }} />
@@ -220,7 +232,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
         )}
         {rule && <Callout tone="critical"><span data-testid="quick-save-error">{problemMessage(post.error, "Couldn't save the bill.")} <a className="underline underline-offset-2" href="/sales/pos/">Prescriptions and customers are on the counter screen.</a></span></Callout>}
         {notKept && <Callout tone="critical"><span data-testid="quick-not-kept">Not saved: no connection. {notKept} Press Save again when connected; it won&rsquo;t be billed twice.</span></Callout>}
-        <Button className="h-12 text-[15px]" onClick={() => void save()} disabled={!canSave} loading={post.isPending} data-testid="quick-save">
+        <Button className="h-12 text-[15px]" onClick={saveNow} disabled={!canSave} loading={post.isPending} data-testid="quick-save">
           Save bill <Kbd className="text-paper">F10</Kbd>
         </Button>
         {lines.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { warnPaid(tender); clear(); focusSearch(); }}>Clear bill</Button>}
