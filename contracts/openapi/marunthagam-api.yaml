@@ -19208,7 +19208,8 @@ paths:
               schema:
                 $ref: "#/components/schemas/GspConnection"
           description: OK
-      summary: Save the connection; leave the key out to keep it
+      summary: "Save the connection; leave the key, or a header's value, out to keep\
+        \ it"
       tags:
       - GST provider
   /api/v1/gst-provider/eway-bills/{id}:
@@ -19307,8 +19308,8 @@ paths:
   /api/v1/gst/e-invoices:
     get:
       description: "Needs sales.invoice.view. status PENDING (to a registered customer,\
-        \ no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN)\
-        \ or ALL (default). summary counts each state and says whether e-invoicing\
+        \ no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN),\
+        \ CANCELLED or ALL (default). summary counts each state and says whether e-invoicing\
         \ applies (turnover above the limit), is switched on, and which provider is\
         \ chosen (Settings)."
       operationId: listEInvoices
@@ -55299,9 +55300,9 @@ paths:
         \ the invoice is posted, the customer has a GSTIN and the invoice has everything\
         \ the e-invoice schema needs (your GSTIN and address, the customer's address,\
         \ an HSN on every medicine). Sends the invoice to the provider and stores\
-        \ the IRN, acknowledgement and signed QR on the invoice. Only the built-in\
-        \ TEST provider exists: its IRNs are not registered anywhere. Marunthagam\
-        \ prepares e-invoices; it does not claim to file anything."
+        \ the IRN, acknowledgement and signed QR on the invoice. The TEST provider's\
+        \ IRNs are not registered anywhere. Marunthagam prepares e-invoices; it does\
+        \ not claim to file anything."
       operationId: makeWholesaleEInvoice
       parameters:
       - in: path
@@ -55331,6 +55332,48 @@ paths:
           description: "EINVOICE_NOT_ENABLED, EINVOICE_PROVIDER_NOT_SET, EINVOICE_BUYER_NOT_REGISTERED,\
             \ EINVOICE_DATA_MISSING"
       summary: Make the e-invoice (IRN and QR) of a posted invoice
+      tags:
+      - Wholesale invoice
+  /api/v1/wholesale/invoices/{id}/einvoice/cancel:
+    post:
+      description: Needs sales.invoice.einvoice. Goes to the provider that made it.
+        The bill stays posted and keeps the IRN; make a credit note to take the sale
+        back. The same number can't get another e-invoice.
+      operationId: cancelWholesaleEInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EInvoiceCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleEInvoice"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleEInvoice"
+          description: "EINVOICE_CANCEL_REASON_INVALID, EINVOICE_CANCEL_REMARK_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WholesaleEInvoice"
+          description: "EINVOICE_NOT_MADE, EINVOICE_CANCELLED, EINVOICE_CANCEL_TOO_LATE,\
+            \ EINVOICE_HAS_EWAY_BILL"
+      summary: Cancel the e-invoice of an invoice within the portal's window
       tags:
       - Wholesale invoice
   /api/v1/year-closing/years:
@@ -67402,6 +67445,27 @@ components:
           type: string
         ok:
           type: boolean
+    EInvoiceCancelReason:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    EInvoiceCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 40
+          minLength: 0
+        remark:
+          type: string
+          maxLength: 100
+          minLength: 0
+      required:
+      - reason
+      - remark
     EInvoicePage:
       type: object
       properties:
@@ -67456,6 +67520,9 @@ components:
           type: boolean
         canMake:
           type: boolean
+        cancelled:
+          type: integer
+          format: int64
         enabled:
           type: boolean
         made:
@@ -71265,12 +71332,18 @@ components:
       properties:
         authHeader:
           type: string
+        cancelUrl:
+          type: string
         connected:
           type: boolean
         einvoiceUrl:
           type: string
         ewayUrl:
           type: string
+        extraHeaders:
+          type: array
+          items:
+            type: string
         lastError:
           type: string
         lastErrorAt:
@@ -71290,6 +71363,10 @@ components:
           maxLength: 60
           minLength: 0
           pattern: "^[A-Za-z][A-Za-z0-9-]*$"
+        cancelUrl:
+          type: string
+          maxLength: 500
+          minLength: 0
         einvoiceUrl:
           type: string
           maxLength: 500
@@ -71298,6 +71375,12 @@ components:
           type: string
           maxLength: 500
           minLength: 0
+        extraHeaders:
+          type: array
+          items:
+            $ref: "#/components/schemas/GspHeader"
+          maxItems: 6
+          minItems: 0
         key:
           type: string
           maxLength: 2000
@@ -71306,6 +71389,21 @@ components:
       required:
       - authHeader
       - einvoiceUrl
+    GspHeader:
+      type: object
+      properties:
+        name:
+          type: string
+          maxLength: 60
+          minLength: 0
+          pattern: "^[A-Za-z][A-Za-z0-9_-]*$"
+        value:
+          type: string
+          maxLength: 500
+          minLength: 0
+          pattern: "^[\\x20-\\x7E]*$"
+      required:
+      - name
     Gst:
       type: object
       properties:
@@ -100554,8 +100652,22 @@ components:
           type: string
         applicable:
           type: boolean
+        canCancel:
+          type: boolean
         canGenerate:
           type: boolean
+        cancelReason:
+          type: string
+        cancelReasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/EInvoiceCancelReason"
+        cancelUntil:
+          type: string
+          format: date-time
+        cancelledAt:
+          type: string
+          format: date-time
         enabled:
           type: boolean
         irn:

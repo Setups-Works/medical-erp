@@ -16,11 +16,13 @@ public final class FakeGsp implements AutoCloseable {
     private volatile String answer = "{}";
     public final List<String> bodies = new ArrayList<>();
     public final List<String> keys = new ArrayList<>();
+    public final List<java.util.Map<String, List<String>>> headers = new ArrayList<>();
 
     public FakeGsp() throws IOException {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         server.createContext("/", exchange -> {
             bodies.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            headers.add(java.util.Map.copyOf(exchange.getRequestHeaders()));
             keys.add(exchange.getRequestHeaders().getFirst("X-Api-Key"));
             byte[] out = answer.getBytes(StandardCharsets.UTF_8);
             exchange.sendResponseHeaders(status, out.length);

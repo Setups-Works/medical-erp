@@ -286,7 +286,7 @@ public class EwayBillService {
         Bill cur = bill(id);
         String no = ewbNo == null ? "" : ewbNo.replaceAll("\\s", "");
         if (!EwayRules.EWB_NO.matcher(no).matches()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EWAY_NUMBER_INVALID", "The e-way bill number has 12 digits.");
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EWAY_NUMBER_INVALID", "The e-way bill number has 12 or 14 digits.");
         }
         if (generatedOn == null || generatedOn.isBefore(cur.docDate()) || generatedOn.isAfter(today())) {
             throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EWAY_GENERATED_DATE_INVALID", "The date it was generated must be between the invoice date and today.");
