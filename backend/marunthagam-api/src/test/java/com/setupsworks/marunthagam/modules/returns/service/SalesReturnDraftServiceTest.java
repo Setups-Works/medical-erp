@@ -112,7 +112,7 @@ class SalesReturnDraftServiceTest {
         when(reads.read(eq(tenant), any())).thenReturn(new SalesReturnService.ReturnDetail(UUID.randomUUID(), "SR/1",
                 LocalDate.of(2026, 12, 8), branch, "Main", UUID.randomUUID(), null, "Asha", null, "DAMAGED",
                 "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0", "0", null, null, null, Instant.now(), 0,
-                List.of()));
+                List.of(), null));
         asUser(() -> service.create(cmd(new NewLine(lineId, "1", "saleable")), null));
         ArgumentCaptor<SalesReturnWriteStore.NewReturn> header = ArgumentCaptor.forClass(SalesReturnWriteStore.NewReturn.class);
         @SuppressWarnings("unchecked")
@@ -198,7 +198,7 @@ class SalesReturnDraftServiceTest {
                         LocalDate.of(2026, 12, 1)), "DAMAGED", "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0",
                 "0", null, null, null, Instant.now(), 0, List.of(new SalesReturnService.ReturnLine(1, lineId,
                         UUID.randomUUID(), "Amoxicillin", null, null, "1", "1", "12", "1", "0", "0", "0", "1",
-                        "PENDING")));
+                        "PENDING")), null);
         when(reads.read(tenant, earlier)).thenReturn(detail);
         var replay = asUser(() -> service.create(cmd(new NewLine(lineId, "1", null)), key));
         assertThat(replay.replayed()).isTrue();
@@ -216,7 +216,7 @@ class SalesReturnDraftServiceTest {
         when(writes.lock(tenant, id)).thenReturn(true);
         var posted = new SalesReturnService.ReturnDetail(id, "SR/1", LocalDate.of(2026, 12, 8), branch, "Main",
                 UUID.randomUUID(), null, "Asha", null, "DAMAGED", "Damaged", null, "POSTED", "0", "0", "0", "0", "0",
-                "0", "0", Instant.now(), null, null, Instant.now(), 3, List.of());
+                "0", "0", Instant.now(), null, null, Instant.now(), 3, List.of(), null);
         when(reads.read(tenant, id)).thenReturn(posted);
         assertCode(() -> asUser(() -> service.cancel(id, "Entered twice", "\"9\"")), "COMMON_VERSION_CONFLICT", 409);
         assertCode(() -> asUser(() -> service.cancel(id, "Entered twice", "\"3\"")),

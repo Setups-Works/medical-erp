@@ -123,6 +123,49 @@ class GiftVoucherIntegrationTest {
         get(o.bearer(), VOUCHERS + "?q=" + code).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].code").doesNotExist()).andExpect(jsonPath("$.outstanding").value("100.00"));
     }
 
+    /** POS-12: a walk-in brings goods back and takes others; only the difference is settled. */
+    @Test
+    void anExchangedReturnPaysTheNextBillAndWhatIsLeftIsPaidOut() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "gvexch", "pos-terms");
+        Shop shop = shop(o);
+        for (String type : new String[] { "SR", "CN" }) {
+            send(o.bearer(), "/api/v1/number-series", "{\"branchId\":\"%s\",\"docType\":\"%s\",\"fyId\":\"%s\",\"prefix\":\"%s\",\"padding\":5}".formatted(shop.branch(), type, shop.fy(), type), null)
+                    .andExpect(status().isCreated());
+        }
+        send(o.bearer(), BILLS, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"2\"") + "],\"payments\":[{\"tender\":\"CASH\",\"amount\":\"224\"}]}", UUID.randomUUID()).andExpect(status().isCreated());
+        String draft = send(o.bearer(), "/api/v1/sales-returns", "{\"salesInvoiceId\":\"%s\",\"reasonCode\":\"DAMAGED\",\"lines\":[{\"salesLineId\":\"%s\",\"qty\":\"2\",\"restockState\":\"SALEABLE\"}]}"
+                .formatted(one(o, "select id::text from sales_invoice", String.class), one(o, "select id::text from sales_line", String.class)), null).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String url = "/api/v1/sales-returns/" + JsonPath.<String>read(draft, "$.id");
+        String posted = act(o.bearer(), post(url + "/post"), "{\"settleMode\":\"EXCHANGE\"}", "\"0\"").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.exchange.balance").value("224.0000")).andReturn().getResponse().getContentAsString();
+        String code = JsonPath.read(posted, "$.exchange.code");
+        // No money moved: the value is owed to whoever holds the code, and the stock is back.
+        assertThat(ledger(o, "GIFT_VOUCHERS")).isEqualByComparingTo("224");
+        assertThat(one(o, "select count(*) from voucher where source_type = 'GIFT_VOUCHER'", Long.class)).isZero();
+        assertThat(one(o, "select qty from stock_balance where batch_id = '" + shop.early() + "'", BigDecimal.class)).isEqualByComparingTo("10");
+
+        // A bill that costs more: the credit first, the rest in cash.
+        send(o.bearer(), BILLS, "{\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"") + "],\"payments\":[{\"tender\":\"VOUCHER\",\"amount\":\"100\",\"reference\":\"" + code
+                + "\"},{\"tender\":\"CASH\",\"amount\":\"12\"}]}", UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(ledger(o, "GIFT_VOUCHERS")).isEqualByComparingTo("124");
+        get(o.bearer(), url).andExpect(jsonPath("$.exchange.balance").value("124.0000")).andExpect(jsonPath("$.exchange.code").value(code));
+
+        // What is left is the customer's own refund, so it is paid out though part was used.
+        String voucher = one(o, "select id::text from gift_voucher", String.class);
+        get(o.bearer(), VOUCHERS + "/" + voucher).andExpect(jsonPath("$.fromReturn").value(true)).andExpect(jsonPath("$.entries[0].kind").value("RETURN"));
+        act(o.bearer(), post(VOUCHERS + "/" + voucher + "/refund"), "{\"tender\":\"CASH\",\"reason\":\"Nothing else needed\"}", "\"1\"").andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("CANCELLED"));
+        assertThat(ledger(o, "GIFT_VOUCHERS")).isEqualByComparingTo("0");
+        assertThat(one(o, "select count(*) from audit_log where audit_log::text like '%" + code + "%' or audit_log::text like '%" + code.replace("-", "") + "%'", Long.class)).isZero();
+
+        // Another business can neither read the return nor spend the code.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "gvexch2", "pos-terms");
+        Shop theirs = shop(other);
+        get(other.bearer(), url).andExpect(status().isNotFound());
+        check(other.bearer(), code, theirs.branch()).andExpect(status().isNotFound());
+    }
+
     @Test
     void anUnusedVoucherIsRefundedAndAnExpiredOneIsExtendedOrClosed() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "gvend", "pos-terms");

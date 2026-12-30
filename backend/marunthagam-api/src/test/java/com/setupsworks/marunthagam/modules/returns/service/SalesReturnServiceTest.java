@@ -37,8 +37,13 @@ class SalesReturnServiceTest {
     private final UUID user = UUID.randomUUID();
     private final SalesReturnStore store = mock(SalesReturnStore.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
+    private final com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore posted =
+            mock(com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore.class);
+    private final com.setupsworks.marunthagam.modules.sales.api.ReturnCredits credits =
+            mock(com.setupsworks.marunthagam.modules.sales.api.ReturnCredits.class);
     private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20),
-            mock(com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore.class));
+            mock(com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore.class),
+            posted, credits);
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -99,8 +104,26 @@ class SalesReturnServiceTest {
                 "RETURNS_SALES_CUSTOMER_NOT_FOUND", 404);
     }
 
+    /** The code is as good as cash, so seeing returns is not enough to see it. */
     @Test
-    void summaryCoversTheFilteredSetAndTheActionsAreNotBuilt() {
+    void theExchangeCodeIsOnlyForSomeoneWhoMayMakeReturns() {
+        UUID id = UUID.randomUUID();
+        UUID note = UUID.randomUUID();
+        when(store.find(tenant, id)).thenReturn(java.util.Optional.of(header("SR/0001", "POSTED")));
+        when(posted.exchangeNote(tenant, id)).thenReturn(java.util.Optional.of(note));
+        when(credits.ofCreditNote(tenant, note)).thenReturn(java.util.Optional.of(
+                new com.setupsworks.marunthagam.modules.sales.api.ReturnCredits.Credit(UUID.randomUUID(), "AAAA-BBBB-CCCC", "CCCC",
+                        new BigDecimal("224"), new BigDecimal("124"), java.time.LocalDate.of(2027, 12, 30))));
+        var seen = asUser(() -> service.get(id)).exchange();
+        assertThat(seen.code()).isNull();
+        assertThat(seen.last4()).isEqualTo("CCCC");
+        assertThat(seen.balance()).isEqualTo("124.0000");
+        when(permissions.has(SalesReturnService.MANAGE)).thenReturn(true);
+        assertThat(asUser(() -> service.get(id)).exchange().code()).isEqualTo("AAAA-BBBB-CCCC");
+    }
+
+    @Test
+    void summaryCoversTheFilteredSetAndTheActionsNeedTheirPermissions() {
         when(store.summary(eq(tenant), any())).thenReturn(new Summary(51, new BigDecimal("1234.5"), 3));
         when(store.page(eq(tenant), any(), eq(25), eq(25))).thenReturn(List.of(header("SR/0001", "POSTED")));
         var page = asUser(() -> service.list(only("  asha ", "posted", null), 1, 25));

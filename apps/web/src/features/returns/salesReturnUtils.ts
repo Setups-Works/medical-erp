@@ -7,7 +7,6 @@ export const SALES_RETURN_PERMISSION = "returns.sales.view";
 export const WALK_IN_CUSTOMER = "Walk-in customer";
 export const SALES_RETURN_EMPTY = "No sales returns yet. Returns appear here once counter billing and returns are in.";
 export const SALES_RETURN_EMPTY_FILTERED = "No sales returns match.";
-export const NOT_BUILT_YET = "Not built yet";
 
 /** The name kept on the return (or the customer's); a walk-in with no name reads "Walk-in customer". */
 export const customerLabel = (name: string | null | undefined): string => (name && name.trim() ? name.trim() : WALK_IN_CUSTOMER);
@@ -17,7 +16,7 @@ export const linesText = (count: number | undefined): string => `${count ?? 0} $
 
 /** marunthagam-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesReturnErrorMessage(error: unknown, fallback: string): string {
-  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD") && error.detail) return error.detail;
+  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD" || error.code === "RETURNS_EXCHANGE_NO_VALUE") && error.detail) return error.detail;
   if (isApiError(error) && error.code === "COMMON_IDEMPOTENCY_MISMATCH") return "This return was already sent with different details. Check it and save again.";
   return problemMessage(error, fallback);
 }
@@ -77,6 +76,11 @@ export function actionLabel(key: string | undefined): string {
 export const plainNumber = (v: string | undefined): string => (v ? d(v).toString() : "");
 
 export const NEW_SALES_RETURN_HREF = "/sales/returns/new/";
+/** The same form for an exchange: the return is then settled by a credit for the next bill. */
+export const EXCHANGE_HREF = `${NEW_SALES_RETURN_HREF}?exchange=1`;
+export const EXCHANGE = "EXCHANGE";
+/** The counter with the credit of an exchanged return ready to use. Never the code: it is as good as cash. */
+export const exchangeBillHref = (returnId: string) => `/sales/pos/?exchange=${encodeURIComponent(returnId)}`;
 /** The new-return form opened on one invoice. */
 export const returnHref = (invoiceId: string) => `${NEW_SALES_RETURN_HREF}?invoice=${encodeURIComponent(invoiceId)}`;
 export const SALES_RETURN_MANAGE_PERMISSION = "returns.sales.manage";

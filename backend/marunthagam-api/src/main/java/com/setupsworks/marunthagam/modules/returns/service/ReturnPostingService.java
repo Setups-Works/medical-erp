@@ -27,6 +27,7 @@ import com.setupsworks.marunthagam.modules.returns.repository.PurchaseReturnWrit
 import com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnWriteStore;
+import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchFiscalYear;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
@@ -62,6 +63,7 @@ public class ReturnPostingService {
     private final SalesReturnService salesReads;
     private final RateNoteStore settlements;
     private final StockReturns stock;
+    private final ReturnCredits credits;
     private final ReturnBranches branches;
     private final BranchFiscalYear years;
     private final NumberSeriesFacade numbers;
@@ -74,7 +76,7 @@ public class ReturnPostingService {
 
     ReturnPostingService(ReturnPostStore store, PurchaseReturnWriteStore purchaseWrites,
             SalesReturnWriteStore salesWrites, PurchaseReturnService purchaseReads, SalesReturnService salesReads,
-            RateNoteStore settlements, StockReturns stock, ReturnBranches branches, BranchFiscalYear years,
+            RateNoteStore settlements, StockReturns stock, ReturnCredits credits, ReturnBranches branches, BranchFiscalYear years,
             NumberSeriesFacade numbers, ApprovalGate approvals, ApplicationEventPublisher events,
             PermissionChecker permissions, AuditRecorder audit, Clock clock,
             @Value("${meno.returns.sales.credit-note-last-month-day:--11-30}") String creditNoteLastDay) {
@@ -85,6 +87,7 @@ public class ReturnPostingService {
         this.salesReads = salesReads;
         this.settlements = settlements;
         this.stock = stock;
+        this.credits = credits;
         this.branches = branches;
         this.years = years;
         this.numbers = numbers;
@@ -180,9 +183,10 @@ public class ReturnPostingService {
             throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_SALES_INVOICE_NOT_POSTED",
                     "The invoice of this return is no longer posted.");
         }
-        if (before.partyId() == null && !"REFUND".equals(settle)) {
+        boolean exchange = "EXCHANGE".equals(settle);
+        if (before.partyId() == null && !"REFUND".equals(settle) && !exchange) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_SETTLE_NEEDS_CUSTOMER",
-                    "A walk-in customer has no account. Choose refund.").setProperty("field", "settleMode");
+                    "A walk-in customer has no account. Choose refund or exchange.").setProperty("field", "settleMode");
         }
         List<ReturnPostStore.SaleLine> lines = store.saleLines(tenantId, id);
         if (lines.stream().anyMatch(l -> "PENDING".equals(l.restockState()))) {
@@ -205,6 +209,14 @@ public class ReturnPostingService {
         BigDecimal sgst = new BigDecimal(before.sgstTotal());
         BigDecimal igst = new BigDecimal(before.igstTotal());
         BigDecimal grand = new BigDecimal(before.net());
+        if (exchange) {
+            // The next bill is paid in paise, so nothing smaller may stay behind on the credit.
+            grand = grand.setScale(2, RoundingMode.HALF_UP);
+            if (grand.signum() <= 0) {
+                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_EXCHANGE_NO_VALUE",
+                        "This return has no value to use on another bill.").setProperty("field", "settleMode");
+            }
+        }
         BigDecimal cess = lines.stream().map(ReturnPostStore.SaleLine::cess).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal roundOff = grand.subtract(taxable).subtract(cgst).subtract(sgst).subtract(igst).subtract(cess);
@@ -226,6 +238,9 @@ public class ReturnPostingService {
         UUID noteId = store.insertCreditNote(new ReturnPostStore.Note(tenantId, before.branchId(), fyId, docNo, today,
                 before.partyId(), id, taxable, cgst, sgst, igst, cess, roundOff, grand, key, userId, now),
                 before.invoice().id(), before.customerName(), invoice.gstin(), settle);
+        if (exchange) {
+            credits.hold(tenantId, new ReturnCredits.NewCredit(before.branchId(), noteId, docNo, grand, before.partyId(), today));
+        }
         events.publishEvent(new ReturnNoteEvents.CreditNotePosted(tenantId, before.branchId(),
                 noteId, docNo, today, before.partyId(), before.customerName(), taxable,
                 cgst, sgst, igst, cess, roundOff, grand, settle, false));

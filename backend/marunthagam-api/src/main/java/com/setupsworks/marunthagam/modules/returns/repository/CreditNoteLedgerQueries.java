@@ -32,7 +32,7 @@ public class CreditNoteLedgerQueries {
                   from sales_credit_note c
                   join branch b on b.id = c.branch_id and b.tenant_id = c.tenant_id
                  where c.tenant_id = :tenantId and c.party_id in (:ids) and c.status = 'POSTED'
-                   and c.settle_mode <> 'REFUND'
+                   and c.settle_mode not in ('REFUND', 'EXCHANGE')
                  order by c.note_date, c.id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("ids", customerIds),
                 rs -> {
@@ -44,14 +44,14 @@ public class CreditNoteLedgerQueries {
         return byCustomer;
     }
 
-    /** A REFUND note is paid back in cash, so it leaves the customer's balance as it was and is left out. */
+    /** A REFUND note is paid back in cash and an EXCHANGE note is spent on a bill by its code, so both leave the customer's balance as it was. */
     public List<LedgerCreditNote> postedCreditNotes(UUID tenantId, UUID customerId) {
         return jdbc.query("""
                 select c.id, c.credit_note_no, c.note_date, c.branch_id, b.name as branch_name, c.grand_total
                   from sales_credit_note c
                   join branch b on b.id = c.branch_id and b.tenant_id = c.tenant_id
                  where c.tenant_id = :tenantId and c.party_id = :customerId and c.status = 'POSTED'
-                   and c.settle_mode <> 'REFUND'
+                   and c.settle_mode not in ('REFUND', 'EXCHANGE')
                  order by c.note_date, c.id""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("customerId", customerId),
                 (rs, n) -> new LedgerCreditNote(rs.getObject("id", UUID.class), rs.getString("credit_note_no"),

@@ -42,7 +42,7 @@ const watchSaves = (page: Page, problem?: { status: number; body: Record<string,
 const line = (page: Page, n: number) => page.getByTestId("srn-line").nth(n);
 
 test.describe("create sales return", () => {
-  test("with no posted invoices it says so, and that return without a bill and exchange are not available", async ({ page }) => {
+  test("with no posted invoices it says so, and that a return without a bill is not available", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/returns/new/");
     await expect(page.getByText("No posted sales invoices yet. Invoices appear once counter billing is live.")).toBeVisible();
@@ -117,6 +117,43 @@ test.describe("create sales return", () => {
     await expect(page.getByTestId("srn-saved")).toContainText("Stock has not moved and no credit note is raised");
     await page.getByTestId("srn-saved-link").click();
     await expect(page).toHaveURL(/\/sales\/returns\/?$/);
+  });
+
+  test("an exchange: the returned goods pay for the new bill and only the difference is taken", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await page.goto("/sales/returns/new/?exchange=1");
+    await expect(page.getByRole("heading", { level: 1, name: "Exchange goods" })).toBeVisible();
+    await page.getByTestId("srn-invoice-picker-results").getByRole("button", { name: /2001/ }).click();
+    await line(page, 0).getByTestId("srn-qty").fill("2");
+    await line(page, 0).getByRole("combobox", { name: /Stock for/ }).click();
+    await page.getByRole("option", { name: "Goes back to stock" }).click();
+    await page.getByRole("combobox", { name: /Reason/ }).click();
+    await page.getByRole("option", { name: "Damaged" }).click();
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await page.getByTestId("srn-open").click();
+
+    // The settlement is already "exchange", so it is one click and a confirmation.
+    await page.getByTestId("sr-post-submit").click();
+    await expect(page.getByRole("dialog")).toContainText("kept for the customer's next bill");
+    await page.getByRole("dialog").getByRole("button", { name: "Post return" }).click();
+    await expect(page.getByTestId("sr-exchange-left")).toHaveText("₹22.40");
+    await expect(page.getByTestId("sr-exchange-code")).toHaveText(/^[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/);
+    await page.getByTestId("sr-exchange-bill").click();
+
+    await expect(page.getByTestId("pos-exchange-left")).toHaveText("₹22.40");
+    await expect(page.getByTestId("pos-exchange-use")).toBeDisabled();
+    await page.getByTestId("pos-search").fill("acme");
+    await page.getByTestId("pos-result").first().click();
+    await expect(page.getByTestId("pos-exchange-use")).toHaveText("Use it, then take ₹89.60");
+    await page.getByTestId("pos-exchange-use").click();
+    const split = page.getByRole("dialog");
+    await expect(split.getByTestId("pos-pay-VOUCHER")).toHaveValue("22.40");
+    await expect(split.getByTestId("pos-change")).toHaveText("₹89.60");
+    await split.getByTestId("pos-pay-CASH").fill("89.60");
+    await split.getByTestId("pos-save-bill").click();
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
+    await expect(page.getByTestId("pos-exchange")).toContainText("has been used");
   });
 
   test("Ctrl+Enter saves from the quantity box and Esc asks before leaving a started return", async ({ page }) => {

@@ -31350,6 +31350,7 @@ export interface components {
             entries?: components["schemas"]["GiftVoucherEntry"][];
             /** Format: date */
             expiresOn?: string;
+            fromReturn?: boolean;
             /** Format: uuid */
             id?: string;
             last4?: string;
@@ -31381,7 +31382,7 @@ export interface components {
             code?: string;
             label?: string;
         };
-        /** @description kind SALE, REDEEM (paid a bill), REFUND or EXPIRE (moved to income). */
+        /** @description kind SALE, RETURN (the value of an exchanged return), REDEEM (paid a bill), REFUND or EXPIRE (moved to income). */
         GiftVoucherEntry: {
             amount?: string;
             balanceAfter?: string;
@@ -41383,6 +41384,7 @@ export interface components {
             /** Format: date-time */
             createdAt?: string;
             customerName?: string;
+            exchange?: components["schemas"]["SalesReturnExchangeCredit"];
             /** Format: uuid */
             fyId?: string;
             /** Format: uuid */
@@ -41407,6 +41409,15 @@ export interface components {
             taxableTotal?: string;
             /** Format: int64 */
             version?: number;
+        };
+        /** @description Only on a posted return settled by EXCHANGE. code pays the next bill (tender VOUCHER) and is shown only with returns.sales.manage. */
+        SalesReturnExchangeCredit: {
+            balance?: string;
+            code?: string;
+            /** Format: date */
+            expiresOn?: string;
+            last4?: string;
+            value?: string;
         };
         SalesReturnInvoiceLink: {
             /** Format: date */

@@ -24,7 +24,7 @@ import org.springframework.stereotype.Repository;
 public class GiftVoucherStore {
 
     public record Row(UUID id, UUID companyId, UUID branchId, String branchName, String code, BigDecimal faceValue, BigDecimal balance, LocalDate soldOn, LocalDate expiresOn, UUID partyId,
-            String partyName, String recipient, String status, long version) {
+            String partyName, String recipient, String status, long version, UUID creditNoteId) {
     }
 
     public record Entry(UUID id, String kind, BigDecimal amount, BigDecimal balanceAfter, LocalDate on, String tender, String reference, UUID invoiceId, String docNo, String note) {
@@ -68,7 +68,7 @@ public class GiftVoucherStore {
     private static Row row(ResultSet rs) throws SQLException {
         return new Row(rs.getObject("id", UUID.class), rs.getObject("company_id", UUID.class), rs.getObject("branch_id", UUID.class), rs.getString("branch_name"), rs.getString("code"),
                 rs.getBigDecimal("face_value"), rs.getBigDecimal("balance"), rs.getDate("sold_on").toLocalDate(), rs.getDate("expires_on").toLocalDate(), rs.getObject("party_id", UUID.class),
-                rs.getString("party_name"), rs.getString("recipient"), rs.getString("status"), rs.getLong("version"));
+                rs.getString("party_name"), rs.getString("recipient"), rs.getString("status"), rs.getLong("version"), rs.getObject("sales_credit_note_id", UUID.class));
     }
 
     public long count(UUID tenantId, Filter f) {
@@ -107,6 +107,10 @@ public class GiftVoucherStore {
                 .stream().findFirst();
     }
 
+    public Optional<Row> byCreditNote(UUID tenantId, UUID creditNoteId) {
+        return jdbc.query(SELECT + FROM + "where v.tenant_id = :t and v.sales_credit_note_id = :note", t(tenantId).addValue("note", creditNoteId), (rs, n) -> row(rs)).stream().findFirst();
+    }
+
     public List<Entry> entries(UUID tenantId, UUID voucherId) {
         return jdbc.query("""
                 select e.*, i.doc_no from gift_voucher_entry e left join sales_invoice i on i.id = e.invoice_id and i.tenant_id = e.tenant_id
@@ -118,12 +122,12 @@ public class GiftVoucherStore {
     /** False when the code is already taken (ask for another). */
     public boolean insert(UUID tenantId, Row v, UUID by, Instant now) {
         return jdbc.update("""
-                insert into gift_voucher (id, tenant_id, company_id, branch_id, code, face_value, balance, sold_on, expires_on, party_id, recipient, status, created_at, created_by, updated_at, updated_by)
-                values (:id, :t, :company, :branch, :code, :value, :value, :on, :expires, :party, :recipient, 'ACTIVE', :now, :by, :now, :by)
+                insert into gift_voucher (id, tenant_id, company_id, branch_id, code, face_value, balance, sold_on, expires_on, party_id, recipient, sales_credit_note_id, status, created_at, created_by, updated_at, updated_by)
+                values (:id, :t, :company, :branch, :code, :value, :value, :on, :expires, :party, :recipient, :note, 'ACTIVE', :now, :by, :now, :by)
                 on conflict on constraint uq_gift_voucher_code do nothing""",
                 t(tenantId).addValue("id", v.id()).addValue("company", v.companyId()).addValue("branch", v.branchId()).addValue("code", v.code()).addValue("value", v.faceValue())
                         .addValue("on", Date.valueOf(v.soldOn())).addValue("expires", Date.valueOf(v.expiresOn())).addValue("party", v.partyId(), Types.OTHER)
-                        .addValue("recipient", v.recipient(), Types.VARCHAR).addValue("now", Timestamp.from(now)).addValue("by", by, Types.OTHER)) == 1;
+                        .addValue("note", v.creditNoteId(), Types.OTHER).addValue("recipient", v.recipient(), Types.VARCHAR).addValue("now", Timestamp.from(now)).addValue("by", by, Types.OTHER)) == 1;
     }
 
     /** The voucher row must be locked. The entry and the new balance go together. */
@@ -135,7 +139,7 @@ public class GiftVoucherStore {
         jdbc.update("""
                 insert into gift_voucher_entry (id, tenant_id, branch_id, voucher_id, kind, amount, balance_after, entry_date, tender, reference, invoice_id, note, created_at, created_by)
                 values (:id, :t, :branch, :voucher, :kind, :amount, :after, :on, :tender, :reference, :invoice, :note, :now, :by)""", p);
-        if (!"SALE".equals(e.kind())) {
+        if (!"SALE".equals(e.kind()) && !"RETURN".equals(e.kind())) {
             jdbc.update("update gift_voucher set balance = :after, status = :status, updated_at = :now, updated_by = :by, version = version + 1 where tenant_id = :t and id = :voucher", p);
         }
         return id;

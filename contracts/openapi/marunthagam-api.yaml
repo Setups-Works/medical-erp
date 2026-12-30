@@ -68635,6 +68635,8 @@ components:
         expiresOn:
           type: string
           format: date
+        fromReturn:
+          type: boolean
         id:
           type: string
           format: uuid
@@ -68691,7 +68693,8 @@ components:
           type: string
     GiftVoucherEntry:
       type: object
-      description: "kind SALE, REDEEM (paid a bill), REFUND or EXPIRE (moved to income)."
+      description: "kind SALE, RETURN (the value of an exchanged return), REDEEM (paid\
+        \ a bill), REFUND or EXPIRE (moved to income)."
       properties:
         amount:
           type: string
@@ -88549,6 +88552,8 @@ components:
           format: date-time
         customerName:
           type: string
+        exchange:
+          $ref: "#/components/schemas/SalesReturnExchangeCredit"
         fyId:
           type: string
           format: uuid
@@ -88593,6 +88598,22 @@ components:
         version:
           type: integer
           format: int64
+    SalesReturnExchangeCredit:
+      type: object
+      description: Only on a posted return settled by EXCHANGE. code pays the next
+        bill (tender VOUCHER) and is shown only with returns.sales.manage.
+      properties:
+        balance:
+          type: string
+        code:
+          type: string
+        expiresOn:
+          type: string
+          format: date
+        last4:
+          type: string
+        value:
+          type: string
     SalesReturnInvoiceLink:
       type: object
       properties:

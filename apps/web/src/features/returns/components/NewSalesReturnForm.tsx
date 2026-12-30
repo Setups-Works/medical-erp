@@ -16,7 +16,7 @@ import { LinesTable } from "@/components/LinesTable";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useCreateSalesReturn } from "../salesReturnQueries";
-import { SALES_RETURNS_HREF, customerLabel, estimatedLineRefund, estimatedRefundTotal, plainNumber, restockChoiceLabel, salesReturnErrorMessage } from "../salesReturnUtils";
+import { SALES_RETURNS_HREF, customerLabel, estimatedLineRefund, estimatedRefundTotal, plainNumber, restockChoiceLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 
 const NUMBER_SERIES_HREF = "/admin/number-series/";
 const header = (
@@ -29,7 +29,7 @@ const header = (
   </>
 );
 
-type Props = { options: SalesReturnOptions; detail: ReturnableInvoiceDetail; onChangeInvoice: () => void };
+type Props = { options: SalesReturnOptions; detail: ReturnableInvoiceDetail; /** Goods for goods (POS-12): once posted, the value pays for the next bill. */ exchange?: boolean; onChangeInvoice: () => void };
 
 /**
  * Step 2 of a new sales return: every line of the chosen invoice with what was sold, already returned and can still come
@@ -37,7 +37,7 @@ type Props = { options: SalesReturnOptions; detail: ReturnableInvoiceDetail; onC
  * estimate is exact decimal maths from the invoice rate and GST; the API sets the real amounts when the return is posted,
  * which is not built yet, so this only saves a draft. Ctrl+Enter saves, Esc leaves. Lists and limits come from the API.
  */
-export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) {
+export function NewSalesReturnForm({ options, detail, exchange = false, onChangeInvoice }: Props) {
   const router = useRouter();
   const invoice = detail.invoice ?? {};
   const invoiceLines = useMemo(() => detail.lines ?? [], [detail.lines]);
@@ -110,7 +110,10 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
           <span data-testid="srn-saved-no">{saved.returnNo}</span> is a draft against invoice {invoice.docNo}. Stock has not moved and no credit note is raised. Open it to inspect and post it.
         </Callout>
         <div className="flex flex-wrap gap-2">
-          <Link href={SALES_RETURNS_HREF} className="inline-flex h-9 items-center rounded-ctl bg-accent px-4 text-[13.5px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10" data-testid="srn-saved-link">
+          <Link href={`${salesReturnHref(saved.id ?? "")}${exchange ? "&exchange=1" : ""}`} className="inline-flex h-9 items-center rounded-ctl bg-accent px-4 text-[13.5px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10" data-testid="srn-open">
+            {exchange ? "Post it and start the new bill" : "Open this return"}
+          </Link>
+          <Link href={SALES_RETURNS_HREF} className="inline-flex h-9 items-center rounded-ctl border border-line px-4 text-[13.5px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="srn-saved-link">
             View in sales returns
           </Link>
           <Button type="button" variant="outline" onClick={onChangeInvoice} data-testid="srn-another">
@@ -132,7 +135,7 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
     <>
       <DocumentForm
         eyebrow={header}
-        title="Create sales return"
+        title={exchange ? "Exchange goods" : "Create sales return"}
         onSubmit={(e) => void onSubmit(e)}
         onCancel={() => leave("list")}
         submitLabel="Save as draft"
