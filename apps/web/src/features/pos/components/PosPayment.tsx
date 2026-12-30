@@ -4,7 +4,8 @@ import { forwardRef, useImperativeHandle, useRef } from "react";
 import type { PosOptions } from "@marunthagam/api-client";
 import { Button, Input, cn, formatMoney } from "@marunthagam/ui";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
-import { VOUCHER, tenderPayments, upiLink, type Tender } from "../payment";
+import { CARD, VOUCHER, onlyMachine, tenderPayments, upiLink, type CardMachine, type Tender } from "../payment";
+import { CardMachineSelect } from "./CardMachineSelect";
 import { PosPanel } from "./PosPanel";
 import { RazorpayQr, type RazorpayQrHandle } from "./RazorpayQr";
 import { VoucherCodeField } from "./VoucherCodeField";
@@ -16,6 +17,8 @@ const cell = "h-[30px] truncate rounded-tab px-1 text-[12.5px]";
 /** The payment beside the bill: one mode for the whole amount, or Split for several (POS-07). Modes come from the API. */
 export const PosPayment = forwardRef<PosPaymentHandle, {
   tenders: NonNullable<PosOptions["tenders"]>;
+  /** The branch's card machines in use. */
+  machines: CardMachine[];
   upiId: string | undefined;
   upiName: string | undefined;
   tender: Tender;
@@ -34,14 +37,14 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
   /** Razorpay confirmed the money: the tender to keep on the bill, which is saved next. */
   onPaidOnline: (tender: Tender) => void;
   onSkipOnline: () => void;
-}>(function PosPayment({ tenders, upiId, upiName, tender, onChange, total, hasCustomer, branchId, onSplit, splitDisabled, onSave, billNo, online, onPaidOnline, onSkipOnline }, ref) {
+}>(function PosPayment({ tenders, machines, upiId, upiName, tender, onChange, total, hasCustomer, branchId, onSplit, splitDisabled, onSave, billNo, online, onPaidOnline, onSkipOnline }, ref) {
   const razorpay = useRef<RazorpayQrHandle>(null);
   const panel = useRef<HTMLDivElement>(null);
   const radios = useRef<Record<string, HTMLButtonElement | null>>({});
   const choose = (code: string) => {
     // Money has already arrived for this bill: another mode would lose track of it.
     if (tender.paid) return;
-    onChange({ code, received: "", reference: "" });
+    onChange({ code, received: "", reference: "", terminalId: code === CARD ? onlyMachine(machines) : undefined });
     radios.current[code]?.focus();
   };
   const move = (by: number) => {
@@ -118,6 +121,7 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
             {tender.code === "UPI" && (online
               ? <RazorpayQr key={billNo} ref={razorpay} branchId={branchId} total={total} paid={tender.paid} reference={tender.reference} onPaid={onPaid} onSkip={onSkipOnline} fallback={plainQr} />
               : plainQr)}
+            {tender.code === CARD && <CardMachineSelect machines={machines} value={tender.terminalId} onChange={(terminalId) => onChange({ ...tender, terminalId })} />}
             <Input aria-label="Payment reference" placeholder="Reference number (optional)" maxLength={40} readOnly={Boolean(tender.paid)} className="h-8 px-2.5 text-[13px]" value={tender.reference} onChange={(e) => onChange({ ...tender, reference: e.target.value })} onKeyDown={enterSaves} data-testid="pos-reference" />
           </>
         )}

@@ -99,6 +99,7 @@ public enum AuditEntity {
     TERMS_CONDITION("Terms and conditions"),
     NARRATION("Narration"),
     PAYMENT_MODE("Payment mode"),
+    CARD_TERMINAL("Card machine"),
     SALES_ROUTE("Delivery route"),
     CUSTOMER_SALES_SETUP("Customer route and salesman"),
     DOCTOR("Doctor"),

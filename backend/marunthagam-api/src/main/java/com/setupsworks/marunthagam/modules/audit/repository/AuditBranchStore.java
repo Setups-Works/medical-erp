@@ -36,7 +36,7 @@ public class AuditBranchStore {
             Map.entry("JOURNAL", "journal_entry"), Map.entry("VOUCHER", "voucher"),
             Map.entry("CUSTOMER_RECEIPT", "customer_receipt"), Map.entry("SUPPLIER_PAYMENT", "supplier_payment"),
             Map.entry("COLLECTION_SHEET", "collection_sheet"), Map.entry("CHEQUE_BOUNCE", "cheque_bounce"),
-            Map.entry("PARTY_ADJUSTMENT", "party_adjustment"), Map.entry("DEVICE", "device"), Map.entry("COUNTER", "counter"),
+            Map.entry("PARTY_ADJUSTMENT", "party_adjustment"), Map.entry("CARD_TERMINAL", "card_terminal"), Map.entry("DEVICE", "device"), Map.entry("COUNTER", "counter"),
             Map.entry("PRINTER_PROFILE", "printer_profile"), Map.entry("NUMBER_SERIES", "number_series"),
             Map.entry("TRADE_CONNECTION", "trade_connection"), Map.entry("PORTAL_ACCESS", "portal_access"),
             Map.entry("CUSTOMER_FEEDBACK", "crm_feedback"));

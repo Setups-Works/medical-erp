@@ -1489,7 +1489,7 @@ const ACTIVITY_MODULES = [
   ["TAX", "Tax and units", ["UNIT", "UNIT_CONVERSION", "TAX_RATE", "HSN_TAX", "GST_RATE_CHANGE"]],
   ["CATALOGUE", "Medicine catalogue", ["ITEM", "MANUFACTURER", "ITEM_CATEGORY", "STORAGE_CONDITION", "SALT", "COMPOSITION", "BRAND", "SCHEDULE_RULE"]],
   ["PARTIES", "Suppliers and customers", ["SUPPLIER", "CUSTOMER", "SUPPLIER_PRICE"]],
-  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE", "SALES_ROUTE", "CUSTOMER_SALES_SETUP"]],
+  ["DOCUMENTS", "Document masters", ["SALESMAN", "TRANSPORTER", "TERMS_CONDITION", "NARRATION", "PAYMENT_MODE", "CARD_TERMINAL", "SALES_ROUTE", "CUSTOMER_SALES_SETUP"]],
   ["PURCHASING", "Purchasing", ["GOODS_RECEIPT", "PURCHASE_ORDER", "FREE_QTY_SCHEME"]],
   ["INVENTORY", "Inventory", ["RACK", "BATCH_CATEGORY", "STOCK_ADJUSTMENT", "ITEM_BRANCH_SETTING", "STOCK_RECONCILIATION"]],
   ["DATA", "Imports and files", ["FILE", "IMPORT_JOB", "BULK_UPDATE_JOB", "IMPORT_TEMPLATE_JOB"]],
@@ -8165,7 +8165,33 @@ const MOCK_IFSC: Record<string, { bank: string; branch: string; address?: string
   KKBK0000469: { bank: "Kotak Mahindra Bank", branch: "ANNA NAGAR", address: "BLOCK Q-100, 3RD AVENUE, ANNA NAGAR, CHENNAI 600040, TAMILNADU", city: "CHENNAI", district: "CHENNAI", state: "TAMIL NADU" },
 };
 const publicAccount = (a: MockBankAccount) => ({ id: a.id, holderName: a.holderName, ifsc: a.ifsc, bankName: a.bankName, branchName: a.branchName, accountLast4: a.accountLast4, active: a.active, version: a.version });
+// Card machines (ADM-02), per business. sessionStorage "meno.mock.machines"="sample" starts with two at the counter's branch.
+type MockTerminal = { id: string; branchId: string; branchName: string; name: string; provider?: string; terminalCode?: string; active: boolean; version: number };
+const mockTerminals = kept<Record<string, MockTerminal[]>>("card-terminals", {});
+const terminalBranches = (tenant: MockTenant) => [{ id: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, name: "Main shop" }];
+const terminalsOf = (tenant: MockTenant) =>
+  (mockTerminals[tenant.id] ??= mockSwitch("meno.mock.machines", "sample")
+    ? ["Front desk", "Back counter"].map((name, i) => ({ id: `terminal-${i + 1}`, branchId: terminalBranches(tenant)[0]!.id, branchName: "Main shop", name, provider: "Test Bank", terminalCode: `TEST000${i + 1}`, active: true, version: 0 }))
+    : []);
+const saveTerminal = async (tenant: MockTenant, user: MockUser, request: Request, id?: string) => {
+  if (!permissionsOf(user).includes("sales.master.manage")) return denied();
+  const b = (await request.json()) as { branchId: string; name: string; provider?: string; terminalCode?: string; active: boolean };
+  const rows = terminalsOf(tenant);
+  const row = rows.find((r) => r.id === id);
+  if (id && !row) return problem(404, "SALES_CARD_TERMINAL_NOT_FOUND", "This card machine doesn't exist.");
+  if (rows.some((r) => r !== row && r.name.toLowerCase() === b.name.trim().toLowerCase())) {
+    return problem(409, "SALES_CARD_TERMINAL_TAKEN", "This branch already has a card machine with this name.", { field: "name" });
+  }
+  const values = { name: b.name.trim(), provider: b.provider, terminalCode: b.terminalCode?.toUpperCase(), active: b.active };
+  if (row) return HttpResponse.json(Object.assign(row, values, { version: row.version + 1 }));
+  const added: MockTerminal = { id: crypto.randomUUID(), branchId: b.branchId, branchName: "Main shop", ...values, version: 0 };
+  rows.push(added);
+  return HttpResponse.json(added, { status: 201 });
+};
 const bankHandlers = [
+  http.get(`${API}/card-terminals`, withAuth(({ tenant, user }) => (permissionsOf(user).includes("sales.master.view") ? HttpResponse.json({ items: terminalsOf(tenant), branches: terminalBranches(tenant) }) : denied()))),
+  http.post(`${API}/card-terminals`, withAuth(({ tenant, user, request }) => saveTerminal(tenant, user, request))),
+  http.put(`${API}/card-terminals/:id`, withAuth(({ tenant, user, request, params }) => saveTerminal(tenant, user, request, String(params.id)))),
   http.get(
     `${API}/reference/ifsc/:ifsc`,
     withAuth(({ params }) => {
@@ -15426,7 +15452,7 @@ const posHandlers = [
   })),
   http.post(`${API}/pos/offline-bills`, withAuth(async ({ user }) => (canBill(user) ? HttpResponse.json({ status: "POSTED" }) : denied()))),
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ ...posPharmacists(tenant.id), branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them.", bluetoothPrinter: { services: ["000018f0-0000-1000-8000-00805f9b34fb"], characteristics: ["00002af1-0000-1000-8000-00805f9b34fb"], chunkBytes: 100, chunkPauseMs: 0, columns: [32, 48] } })
+    ? HttpResponse.json({ ...posPharmacists(tenant.id), cardTerminals: terminalsOf(tenant).filter((t) => t.active), branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them.", bluetoothPrinter: { services: ["000018f0-0000-1000-8000-00805f9b34fb"], characteristics: ["00002af1-0000-1000-8000-00805f9b34fb"], chunkBytes: 100, chunkPauseMs: 0, columns: [32, 48] } })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();

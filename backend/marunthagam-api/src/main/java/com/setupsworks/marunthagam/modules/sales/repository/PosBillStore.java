@@ -59,7 +59,12 @@ public class PosBillStore {
     public record RepeatWalkIn(String mobile, String name, long visits, LocalDate lastVisit, BigDecimal total) {
     }
 
-    public record Payment(String tender, BigDecimal amount, String reference) {
+    /** {@code terminalId}: the card machine that took it, when one was chosen. */
+    public record Payment(String tender, BigDecimal amount, String reference, UUID terminalId) {
+
+        public Payment(String tender, BigDecimal amount, String reference) {
+            this(tender, amount, reference, null);
+        }
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -234,13 +239,13 @@ public class PosBillStore {
         for (Payment p : payments) {
             jdbc.update("""
                     insert into sales_payment (id, tenant_id, branch_id, invoice_id, line_no, tender, amount,
-                           reference, created_at, created_by, updated_at, updated_by)
-                    values (:id, :tenantId, :branch, :invoice, :no, :tender, :amount, :reference, :now, :by, :now,
+                           reference, terminal_id, created_at, created_by, updated_at, updated_by)
+                    values (:id, :tenantId, :branch, :invoice, :no, :tender, :amount, :reference, :terminal, :now, :by, :now,
                            :by)""",
                     new MapSqlParameterSource("tenantId", tenantId).addValue("id", Uuids.v7())
                             .addValue("branch", h.branchId()).addValue("invoice", h.id()).addValue("no", no++)
                             .addValue("tender", p.tender()).addValue("amount", p.amount())
-                            .addValue("reference", p.reference(), Types.VARCHAR).addValue("now", now)
+                            .addValue("reference", p.reference(), Types.VARCHAR).addValue("terminal", p.terminalId(), Types.OTHER).addValue("now", now)
                             .addValue("by", userId, Types.OTHER));
         }
     }

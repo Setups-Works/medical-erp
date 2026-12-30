@@ -4,17 +4,20 @@ import { useState } from "react";
 import type { PosOptions } from "@marunthagam/api-client";
 import { Button, Callout, Dialog, DialogContent, Field, Input, formatMoney } from "@marunthagam/ui";
 import { voucherCode } from "@marunthagam/validation";
-import { AMOUNT, VOUCHER, VOUCHER_CODE_NEEDED, paise, rupees, wholeBill, type Payment } from "../payment";
+import { AMOUNT, CARD, VOUCHER, VOUCHER_CODE_NEEDED, onlyMachine, paise, rupees, wholeBill, type CardMachine, type Payment } from "../payment";
+import { CardMachineSelect } from "./CardMachineSelect";
 import { VoucherCodeField } from "./VoucherCodeField";
 
 /** POS-07: several modes on one bill; cash may be more than the bill and the change is shown. */
-export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, hasCustomer, branchId, pending, error, start, onSave }: {
+export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, machines, hasCustomer, branchId, pending, error, start, onSave }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where focus goes afterwards: the search box, ready for the next scan. */
   onClosed: () => void;
   total: string;
   tenders: NonNullable<PosOptions["tenders"]>;
+  /** The branch's card machines in use. */
+  machines: CardMachine[];
   hasCustomer: boolean;
   branchId: string | undefined;
   pending: boolean;
@@ -26,6 +29,7 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
   const [amounts, setAmounts] = useState<Record<string, string>>(start ? { [VOUCHER]: start.amount } : {});
   const [reference, setReference] = useState("");
   const [voucher, setVoucher] = useState(start?.voucher ?? "");
+  const [terminalId, setTerminalId] = useState(onlyMachine(machines));
   const entered = tenders.filter((t) => (amounts[t.code!] ?? "") !== "");
   const invalid = entered.some((t) => !AMOUNT.test(amounts[t.code!]!));
   const due = paise(total || "0");
@@ -40,7 +44,7 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
     if (invalid || short || noCode || pending) return;
     onSave(entered.length === 0
       ? wholeBill("CASH", total)
-      : entered.filter((t) => paise(amounts[t.code!]!) > 0n).map((t) => ({ tender: t.code!, amount: amounts[t.code!]!, reference: t.code === "CASH" ? undefined : t.code === VOUCHER ? voucher : reference.trim() || undefined })));
+      : entered.filter((t) => paise(amounts[t.code!]!) > 0n).map((t) => ({ tender: t.code!, amount: amounts[t.code!]!, reference: t.code === "CASH" ? undefined : t.code === VOUCHER ? voucher : reference.trim() || undefined, ...(t.code === CARD && terminalId ? { terminalId } : {}) })));
   };
 
   return (
@@ -87,6 +91,11 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
               <VoucherCodeField value={voucher} onChange={setVoucher} branchId={branchId} amount={amounts[VOUCHER]} />
               {noCode && voucher !== "" && <p role="alert" className="text-[12px] text-critical">{VOUCHER_CODE_NEEDED}</p>}
             </>
+          )}
+          {machines.length > 0 && entered.some((t) => t.code === CARD) && (
+            <Field label="Card machine">
+              <CardMachineSelect machines={machines} value={terminalId} onChange={setTerminalId} />
+            </Field>
           )}
           <Field label="Reference (UPI / card)">
             <Input value={reference} maxLength={40} onChange={(e) => setReference(e.target.value)} />

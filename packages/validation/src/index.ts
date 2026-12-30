@@ -93,6 +93,7 @@ export * from "./ceilingPrice";
 export * from "./reportCentre";
 export * from "./emailNotifications";
 export * from "./bankAccounts";
+export * from "./cardTerminals";
 export * from "./partyAdjustment";
 export * from "./partyTax";
 export * from "./partyTerms";

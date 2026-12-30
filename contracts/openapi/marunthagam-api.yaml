@@ -313,6 +313,8 @@ tags:
   name: Purchase register
 - description: "Change a few fields of many medicines at once, with preview and approval."
   name: Bulk update
+- description: The card machines of each branch. No card data is ever kept.
+  name: Card machines
 - description: The supplier's bill scan and other papers on a purchase invoice.
   name: Purchase attachments
 - description: In-app alerts switched off per role or by a person for themselves.
@@ -4313,6 +4315,7 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - CARD_TERMINAL
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
@@ -4659,6 +4662,7 @@ paths:
           - TERMS_CONDITION
           - NARRATION
           - PAYMENT_MODE
+          - CARD_TERMINAL
           - SALES_ROUTE
           - CUSTOMER_SALES_SETUP
           - DOCTOR
@@ -7072,6 +7076,95 @@ paths:
       summary: Reject a waiting bulk update
       tags:
       - Bulk update
+  /api/v1/card-terminals:
+    get:
+      description: "Needs sales.master.view. The ones in use first, then by name."
+      operationId: listCardTerminals
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminalList"
+          description: "The machines, and the branches a machine can be added to"
+      summary: The card machines of your branches
+      tags:
+      - Card machines
+    post:
+      description: Needs sales.master.manage.
+      operationId: createCardTerminal
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTerminalRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: Added; ETag = its version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: "COMMON_VALIDATION_FAILED, SALES_CARD_TERMINAL_INVALID"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: SALES_CARD_TERMINAL_TAKEN
+      summary: Add a card machine
+      tags:
+      - Card machines
+  /api/v1/card-terminals/{id}:
+    put:
+      description: "If-Match: its version. The branch cannot change; branchId is ignored."
+      operationId: updateCardTerminal
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CardTerminalRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: Changed; ETag = the new version
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: SALES_CARD_TERMINAL_NOT_FOUND (also another business's)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CardTerminal"
+          description: "SALES_CARD_TERMINAL_TAKEN, COMMON_VERSION_CONFLICT"
+      summary: Change a card machine or switch it off
+      tags:
+      - Card machines
   /api/v1/central-control:
     get:
       description: Needs central.control.view.
@@ -58397,6 +58490,70 @@ components:
       - branchId
       - patientName
       - schedule
+    CardTerminal:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        provider:
+          type: string
+        terminalCode:
+          type: string
+        version:
+          type: integer
+          format: int64
+    CardTerminalBranch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+    CardTerminalList:
+      type: object
+      properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTerminalBranch"
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/CardTerminal"
+    CardTerminalRequest:
+      type: object
+      properties:
+        active:
+          type: boolean
+        branchId:
+          type: string
+          format: uuid
+        name:
+          type: string
+          maxLength: 40
+          minLength: 0
+        provider:
+          type: string
+          maxLength: 60
+          minLength: 0
+        terminalCode:
+          type: string
+          pattern: "\\s*|\\s*[A-Za-z0-9]{4,12}\\s*"
+      required:
+      - active
+      - branchId
+      - name
     CashEntry:
       type: object
       properties:
@@ -58525,6 +58682,13 @@ components:
           format: uuid
         name:
           type: string
+    CashShiftCardMachine:
+      type: object
+      properties:
+        amount:
+          type: string
+        name:
+          type: string
     CashShiftCloseRequest:
       type: object
       properties:
@@ -58620,6 +58784,10 @@ components:
           format: uuid
         branchName:
           type: string
+        cardMachines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CashShiftCardMachine"
         cashRefunds:
           type: string
         cashSales:
@@ -82423,6 +82591,17 @@ components:
           $ref: "#/components/schemas/PosItem"
         qty:
           type: string
+    PosCardTerminal:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PosConversion:
       type: object
       properties:
@@ -82714,6 +82893,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/PosOption"
+        cardTerminals:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosCardTerminal"
         confirmSafety:
           type: boolean
         convert:
@@ -82764,6 +82947,9 @@ components:
           type: string
           maxLength: 10
           minLength: 0
+        terminalId:
+          type: string
+          format: uuid
       required:
       - amount
       - tender
@@ -85118,6 +85304,9 @@ components:
           type: string
           maxLength: 20
           minLength: 0
+        terminalId:
+          type: string
+          format: uuid
     QuotationSummary:
       type: object
       properties:

@@ -7,7 +7,7 @@ import { keys } from "@/lib/query/keys";
 export const QUOTATION_PAGE_SIZE = 25;
 export type QuotationFilter = { status?: string; branchId?: string; q?: string };
 export type NewQuotationBody = { branchId: string; customerName?: string; partyId?: string; notes?: string; validUntil?: string; billDiscountPct?: string; lines: { itemId: string; qty: string; discountPct?: string }[] };
-export type ConvertPayment = { tender: string; amount: string; reference?: string };
+export type ConvertPayment = { tender: string; amount: string; reference?: string; terminalId?: string };
 
 export const useQuotationOptions = () => useQuery({ queryKey: keys.quotations.options, queryFn: () => api.get("/api/v1/sales/quotations/options"), staleTime: 5 * 60_000 });
 
