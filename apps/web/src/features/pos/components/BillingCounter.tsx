@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { PosItem, PosOptions, PosQuote } from "@marunthagam/api-client";
 import type { PosLineColumn } from "@marunthagam/validation";
 import { isApiError } from "@marunthagam/api-client";
-import { Button, Callout, Input, Kbd, formatInstantInZone } from "@marunthagam/ui";
+import { Button, Callout, Input, Kbd, Select, formatInstantInZone } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { pointsUsed } from "@/features/crm/benefits";
 import { PosBenefits, type AppliedBenefit } from "@/features/crm/components/PosBenefits";
@@ -64,6 +64,8 @@ type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "r
  * The bill being made (docs/design/mockups/dashboard-demo.html, POS): the lines on the left, the customer, prescription, totals
  * and payment on the right. The server prices every change; F10 posts the bill once (its own Idempotency-Key).
  */
+const NO_PHARMACIST = "NONE";
+
 export function BillingCounter({ branchId, options, columns, counter, hasCashDrawer = false, offline = null }: { branchId: string | undefined; options: PosOptions; columns: PosLineColumn[]; counter: React.ReactNode; hasCashDrawer?: boolean; offline?: OfflineCounter | null }) {
   // Cut off, the bill is priced from this computer's copy; the copy must be of this counter's branch.
   const local = offline && (!branchId || offline.catalogue.branchId === branchId) ? offline : null;
@@ -99,6 +101,10 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const [seed, setSeed] = useState<CustomerSeed>({});
   const [services, setServices] = useState<BillService[]>([]);
   const [doctor, setDoctor] = useState<BillDoctor | null>(null);
+  // Who dispenses: the signed-in pharmacist, or the one chosen here; it stays for the next bills at this counter.
+  const pharmacists = (options.pharmacists ?? []).filter((p) => !p.branchId || p.branchId === branchId);
+  const [chosenPharmacist, setChosenPharmacist] = useState<string | null>(null);
+  const pharmacistId = pharmacists.find((p) => p.id === (chosenPharmacist ?? options.myPharmacistId))?.id ?? "";
   // CMP-13: the keys of the safety warnings read and confirmed on this bill.
   const [confirmed, setConfirmed] = useState<string[]>([]);
   // The payments of the split dialog, waiting for a safety confirmation.
@@ -130,7 +136,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
 
   const priceable = billBody(branchId, lines, discount, customer.id, customer.name, services);
   const details = customer.id ? undefined : walkInBody(walkIn);
-  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details, couponCode: coupon || undefined } : null;
+  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details, couponCode: coupon || undefined, pharmacistId: (!local && pharmacistId) || undefined } : null;
   const debounced = useDebouncedValue(JSON.stringify(body), 150);
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
   // The bill's own id once a manager was asked about its discount (POS-21); any edit starts a new bill, so the ask is forgotten.
@@ -561,6 +567,22 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onOpenChange={toggle("prescription")}
             onDone={focusSearch}
           />}
+          {!local && pharmacists.length > 0 && (
+            <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] text-ink-3 2xl:px-5" data-testid="pos-pharmacist">
+              <span className="shrink-0">Pharmacist</span>
+              <div className="ml-auto w-48">
+                <Select
+                  aria-label="Pharmacist"
+                  value={pharmacistId || NO_PHARMACIST}
+                  onValueChange={(v) => {
+                    setChosenPharmacist(v === NO_PHARMACIST ? "" : v);
+                    edited();
+                  }}
+                  options={[...(pharmacists.some((p) => p.id === options.myPharmacistId) ? [] : [{ value: NO_PHARMACIST, label: "Not recorded" }]), ...pharmacists.map((p) => ({ value: p.id ?? "", label: p.name ?? "" }))]}
+                />
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5 border-b border-line px-4 py-2.5 2xl:px-5">
             <div className="flex items-center gap-2 text-[13px] text-ink-3">
               <label htmlFor="pos-bill-discount">Bill discount %</label>

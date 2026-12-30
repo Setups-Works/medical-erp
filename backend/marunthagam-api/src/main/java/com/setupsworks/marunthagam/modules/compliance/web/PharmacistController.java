@@ -139,11 +139,11 @@ class PharmacistController {
             LocalDate validUntil,
             @Size(max = 200, message = "Keep the notes under 200 characters.")
             @Pattern(regexp = PharmacistRules.TEXT_PATTERN, message = PharmacistRules.TEXT_MESSAGE) String notes,
-            Boolean active) {
+            Boolean active, UUID userId) {
 
         PharmacistChange change(boolean isActive, long version) {
             return new PharmacistChange(name, regNo, councilState, qualification, phone, branchId, validUntil, notes,
-                    isActive, version);
+                    isActive, userId, version);
         }
     }
 }
