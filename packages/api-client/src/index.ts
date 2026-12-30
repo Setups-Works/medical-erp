@@ -895,6 +895,8 @@ export type SecurityRule = S["SecurityRule"];
 export type SecuritySetting = S["SecuritySetting"];
 export type SecuritySeverity = S["SecuritySeverity"];
 // counter billing (/sales/pos, sales /api/v1/pos)
+export type CardTerminal = S["CardTerminal"];
+export type CardTerminalRequest = S["CardTerminalRequest"];
 export type PosOptions = S["PosOptions"];
 export type CounterPayment = S["CounterPayment"];
 export type PosItems = S["PosItems"];

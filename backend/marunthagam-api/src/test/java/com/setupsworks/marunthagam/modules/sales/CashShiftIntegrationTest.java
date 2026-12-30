@@ -2,6 +2,7 @@ package com.setupsworks.marunthagam.modules.sales;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -76,6 +77,51 @@ class CashShiftIntegrationTest {
     private String bill(SignedUp o, Shop shop, String payments) throws Exception {
         String body = "{\"customerName\":\"Walk in\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"2\"") + "],\"payments\":" + payments + "}";
         return JsonPath.read(send(o.bearer(), "/api/v1/pos/bills", body, UUID.randomUUID()).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+    }
+
+    private static final String CT = "/api/v1/card-terminals";
+
+    private static String machine(String branch, String name, String code) {
+        return "{\"branchId\":\"%s\",\"name\":\"%s\",\"provider\":\"Test Bank\",\"terminalCode\":\"%s\",\"active\":true}".formatted(branch, name, code);
+    }
+
+    @Test
+    void aCardPaymentNamesItsMachineAndTheShiftAddsUpEachOne() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "cardmach", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "cardmachx", "pos-terms");
+        Shop shop = shop(o);
+        Shop theirs = shop(other);
+        String one = send(o.bearer(), CT, machine(shop.branch().toString(), " Front  desk ", "ab12cd34"), null).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Front desk")).andExpect(jsonPath("$.terminalCode").value("AB12CD34")).andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(one, "$.id");
+        send(o.bearer(), CT, machine(shop.branch().toString(), "front desk", ""), null).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_CARD_TERMINAL_TAKEN")).andExpect(jsonPath("$.field").value("name"));
+        send(o.bearer(), CT, machine(shop.branch().toString(), "Second", "AB12CD34"), null).andExpect(status().isConflict()).andExpect(jsonPath("$.field").value("terminalCode"));
+        // A card number never fits.
+        send(o.bearer(), CT, machine(shop.branch().toString(), "Second", "4111111111111111"), null).andExpect(status().isBadRequest());
+        send(o.bearer(), CT, machine(theirs.branch().toString(), "Second", ""), null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.field").value("branchId"));
+
+        // Another business: not in its list, not changeable, not usable on its bill.
+        get(other.bearer(), CT).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(put(CT + "/" + id).header("Authorization", other.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(machine(theirs.branch().toString(), "Mine", ""))).andExpect(status().isNotFound());
+        String card = "[{\"tender\":\"%s\",\"amount\":\"224\",\"terminalId\":\"" + id + "\"}]";
+        String theirBill = "{\"customerName\":\"Walk in\",\"lines\":[" + line(theirs.early(), theirs, "\"qty\":\"2\"") + "],\"payments\":" + card.formatted("CARD") + "}";
+        send(other.bearer(), "/api/v1/pos/bills", theirBill, UUID.randomUUID()).andExpect(jsonPath("$.code").value("SALES_POS_TERMINAL_INVALID"));
+        String upiBill = "{\"customerName\":\"Walk in\",\"lines\":[" + line(shop.early(), shop, "\"qty\":\"2\"") + "],\"payments\":" + card.formatted("UPI") + "}";
+        send(o.bearer(), "/api/v1/pos/bills", upiBill, UUID.randomUUID()).andExpect(jsonPath("$.code").value("SALES_POS_TERMINAL_INVALID"));
+
+        get(o.bearer(), "/api/v1/pos/options").andExpect(jsonPath("$.cardTerminals[0].id").value(id));
+        String shift = JsonPath.read(send(o.bearer(), SH, "{\"branchId\":\"%s\",\"openingFloat\":\"0\"}".formatted(shop.branch()), UUID.randomUUID()).andReturn().getResponse().getContentAsString(), "$.id");
+        bill(o, shop, card.formatted("CARD"));
+        bill(o, shop, "[{\"tender\":\"CARD\",\"amount\":\"100\"},{\"tender\":\"CASH\",\"amount\":\"124\"}]");
+        get(o.bearer(), SH + "/" + shift).andExpect(jsonPath("$.cardMachines.length()").value(2)).andExpect(jsonPath("$.cardMachines[0].name").value("Front desk"))
+                .andExpect(jsonPath("$.cardMachines[0].amount").value("224.00")).andExpect(jsonPath("$.cardMachines[1].amount").value("100.00"));
+
+        // Switched off: gone from the counter, still in the list.
+        String off = machine(shop.branch().toString(), "Front desk", "AB12CD34").replace("true", "false");
+        mvc.perform(put(CT + "/" + id).header("Authorization", o.bearer()).header("If-Match", "\"4\"").contentType(MediaType.APPLICATION_JSON).content(off)).andExpect(status().isConflict());
+        mvc.perform(put(CT + "/" + id).header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off)).andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1));
+        get(o.bearer(), "/api/v1/pos/options").andExpect(jsonPath("$.cardTerminals.length()").value(0));
+        get(o.bearer(), CT).andExpect(jsonPath("$.items[0].active").value(false));
     }
 
     @SuppressWarnings("unchecked")

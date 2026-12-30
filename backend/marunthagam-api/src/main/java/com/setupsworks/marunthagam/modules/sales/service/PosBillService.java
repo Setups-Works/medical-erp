@@ -47,6 +47,7 @@ import com.setupsworks.marunthagam.modules.sales.domain.CounterChoices;
 import com.setupsworks.marunthagam.modules.sales.domain.GiftVoucherRules;
 import com.setupsworks.marunthagam.modules.sales.domain.HeldBillRules;
 import com.setupsworks.marunthagam.modules.sales.domain.PosMaths;
+import com.setupsworks.marunthagam.modules.sales.repository.CardTerminalStore;
 import com.setupsworks.marunthagam.modules.sales.repository.PosBillStore;
 import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemStore;
 import com.setupsworks.marunthagam.common.gst.GstCalculator.PriceMode;
@@ -124,6 +125,7 @@ public class PosBillService {
 
     private final SellerTaxes sellerTax;
     private final ProhibitedStock prohibited;
+    private final CardTerminalStore terminals;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
@@ -133,7 +135,9 @@ public class PosBillService {
             ApplicationEventPublisher events, com.setupsworks.marunthagam.modules.inventory.api.StockReservations reservations,
             DispensingFacts facts, ServiceItemStore serviceItems,
             com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers,
-            BluetoothPrinterProperties printer, SellerTaxes sellerTax, ProhibitedStock prohibited) {
+            BluetoothPrinterProperties printer, SellerTaxes sellerTax, ProhibitedStock prohibited,
+            CardTerminalStore terminals) {
+        this.terminals = terminals;
         this.prohibited = prohibited;
         this.sellerTax = sellerTax;
         this.printer = printer;
@@ -172,7 +176,12 @@ public class PosBillService {
 
     public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
             String maxDiscountPct, String upiId, List<PosOption> genders, boolean convert, boolean manageServices,
-            String safetyMode, boolean confirmSafety, String upiName, String healthConsent, BluetoothPrinterProperties bluetoothPrinter, List<PosPharmacist> pharmacists, UUID myPharmacistId) {
+            String safetyMode, boolean confirmSafety, String upiName, String healthConsent, BluetoothPrinterProperties bluetoothPrinter, List<PosPharmacist> pharmacists, UUID myPharmacistId,
+            List<PosCardTerminal> cardTerminals) {
+    }
+
+    /** A card machine in use at the branch. */
+    public record PosCardTerminal(UUID id, String name, UUID branchId) {
     }
 
     /** {@code branchId} null = works at every branch. */
@@ -230,7 +239,11 @@ public class PosBillService {
     public record NewService(UUID serviceId, String qty) {
     }
 
-    public record NewPayment(String tender, String amount, String reference) {
+    public record NewPayment(String tender, String amount, String reference, UUID terminalId) {
+
+        public NewPayment(String tender, String amount, String reference) {
+            this(tender, amount, reference, null);
+        }
     }
 
     /** POS-30: optional details of a walk-in, stored on the bill. A mobile needs the person's consent. */
@@ -325,7 +338,8 @@ public class PosBillService {
                 settings.option("compliance.safety_warnings"), mayConfirmSafety(),
                 tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null), printer,
                 pharmacists.stream().map(p -> new PosPharmacist(p.id(), p.name(), p.regNo(), p.branchId())).toList(),
-                pharmacists.stream().filter(p -> me != null && me.equals(p.userId())).map(PosBillStore.Pharmacist::id).findFirst().orElse(null));
+                pharmacists.stream().filter(p -> me != null && me.equals(p.userId())).map(PosBillStore.Pharmacist::id).findFirst().orElse(null),
+                terminals.all(tenantId, true).stream().map(c -> new PosCardTerminal(c.id(), c.values().name(), c.values().branchId())).toList());
     }
 
     /** Settings under which anyone who bills may go on. */
@@ -693,7 +707,7 @@ public class PosBillService {
         List<Warning> warnings = confirmedWarnings(tenantId, bill, billed, atCounter, missed);
         DoctorRef doctor = doctor(tenantId, bill);
         PosBillStore.Pharmacist pharmacist = pharmacist(tenantId, branchId, bill.pharmacistId(), atCounter);
-        Money money = money(bill.payments(), t.grandTotal(), customer);
+        Money money = money(tenantId, branchId, bill.payments(), t.grandTotal(), customer);
         UUID id = Uuids.v7();
         if (money.credit().signum() > 0) {
             CreditGate.Decision d = credit.enforce(tenantId, customer.id(), dues.of(tenantId, customer.id()).outstanding(),
@@ -1042,7 +1056,18 @@ public class PosBillService {
             BigDecimal credit, String label) {
     }
 
-    private Money money(List<NewPayment> wanted, BigDecimal total, CustomerRef customer) {
+    /** A machine since switched off is still taken: the money went through it, perhaps on a bill kept while offline. */
+    private UUID terminal(UUID tenantId, UUID branchId, NewPayment p, String at) {
+        if (p.terminalId() == null) {
+            return null;
+        }
+        if (!"CARD".equals(p.tender()) || terminals.find(tenantId, p.terminalId(), false).filter(t -> t.values().branchId().equals(branchId)).isEmpty()) {
+            throw bad("SALES_POS_TERMINAL_INVALID", at + "terminalId", "Choose a card machine of this branch.");
+        }
+        return p.terminalId();
+    }
+
+    private Money money(UUID tenantId, UUID branchId, List<NewPayment> wanted, BigDecimal total, CustomerRef customer) {
         List<NewPayment> list = wanted == null ? List.of() : wanted;
         Map<String, String> labels = lookups.options("pos_tender").stream()
                 .collect(Collectors.toMap(LookupLists.LookupItem::code, LookupLists.LookupItem::label));
@@ -1085,7 +1110,7 @@ public class PosBillService {
                 continue;
             }
             out.add(new PosBillStore.Payment(p.tender(), value, HeldBillRules.text(p.reference(), 40,
-                    "SALES_POS_REFERENCE_INVALID", at + "reference", "reference")));
+                    "SALES_POS_REFERENCE_INVALID", at + "reference", "reference"), terminal(tenantId, branchId, p, at)));
         }
         if (other.compareTo(total) > 0) {
             throw bad("SALES_POS_OVERPAID", "payments", "Only cash can be more than the bill: change is given in cash.");

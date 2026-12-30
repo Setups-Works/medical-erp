@@ -61,7 +61,7 @@ class PosController {
     }
 
     record PosPaymentRequest(@NotNull @Size(max = 10) String tender, @NotNull @Size(max = 14) String amount,
-            @Size(max = 40) String reference) {
+            @Size(max = 40) String reference, UUID terminalId) {
     }
 
     record PosWalkInRequest(@Size(max = 10) String mobile, @Min(0) @Max(130) Integer age, @Size(max = 10) String gender,
@@ -82,7 +82,7 @@ class PosController {
                     lines.stream().map(l -> new NewLine(l.itemId(), l.batchId(), l.qty(), l.looseQty(),
                             l.discountPct(), l.fefoReason(), l.convertedFromItemId())).toList(),
                     payments == null ? List.of()
-                            : payments.stream().map(p -> new NewPayment(p.tender(), p.amount(), p.reference()))
+                            : payments.stream().map(p -> new NewPayment(p.tender(), p.amount(), p.reference(), p.terminalId()))
                                     .toList(),
                     walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()),
                     doctorId, services == null ? List.of() : services.stream().map(s -> new NewService(s.serviceId(), s.qty())).toList(), safetyConfirmed,

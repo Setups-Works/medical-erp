@@ -81,7 +81,13 @@ public class CashShiftService {
 
     @Schema(name = "CashShiftReport")
     public record Report(UUID id, UUID branchId, String branchName, String status, Instant openedAt, UUID openedBy, Instant closedAt, UUID closedBy, String openingFloat, int bills, String salesTotal,
-            List<TenderLine> tenders, String cashSales, String expectedCash, String countedCash, String variance, String closeNote, List<CountLine> counts, boolean live, long version, String cashRefunds, String voucherCash) {
+            List<TenderLine> tenders, String cashSales, String expectedCash, String countedCash, String variance, String closeNote, List<CountLine> counts, boolean live, long version, String cashRefunds, String voucherCash,
+            List<CardMachineLine> cardMachines) {
+    }
+
+    /** {@code name} null: card payments with no machine chosen. */
+    @Schema(name = "CashShiftCardMachine")
+    public record CardMachineLine(String name, String amount) {
     }
 
     public record CountEntry(Integer denomination, Integer count) {
@@ -304,7 +310,8 @@ public class CashShiftService {
         List<TenderLine> lines = tenders.entrySet().stream().map(e -> new TenderLine(e.getKey(), labels.getOrDefault(e.getKey(), e.getKey()), money(e.getValue()))).toList();
         List<CountLine> counts = store.counts(tenantId, h.id()).stream().map(c -> new CountLine(c.denomination(), c.notes(), money(c.amount()))).toList();
         return new Report(h.id(), h.branchId(), h.branchName(), h.status(), h.openedAt(), h.openedBy(), h.closedAt(), h.closedBy(), money(h.openingFloat()), bills, money(sales), lines, money(tenders.getOrDefault("CASH", BigDecimal.ZERO)),
-                money(expected), h.countedCash() == null ? null : money(h.countedCash()), h.variance() == null ? null : money(h.variance()), h.closeNote(), counts, live, h.version(), money(refunds), money(vouchers));
+                money(expected), h.countedCash() == null ? null : money(h.countedCash()), h.variance() == null ? null : money(h.variance()), h.closeNote(), counts, live, h.version(), money(refunds), money(vouchers),
+                store.cardMachines(tenantId, h.branchId(), h.openedAt(), h.closedAt()).stream().map(m -> new CardMachineLine(m.getKey(), money(m.getValue()))).toList());
     }
 
     private static BigDecimal amount(String text) {

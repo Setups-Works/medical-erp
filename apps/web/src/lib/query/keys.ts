@@ -418,6 +418,7 @@ export const keys = {
   partyTerms: (id: string) => ["party-terms", id] as const,
   partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,
+  cardTerminals: ["card-terminals"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {
     all: ["reports"] as const,

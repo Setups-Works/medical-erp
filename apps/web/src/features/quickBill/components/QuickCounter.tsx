@@ -7,7 +7,7 @@ import { toast } from "sonner";
 import { billBody, validPct, type CartLine, type PosBatchRef } from "@/features/pos/cart";
 import { RazorpayQr, type RazorpayQrHandle } from "@/features/pos/components/RazorpayQr";
 import { SafetyDialog } from "@/features/pos/components/SafetyDialog";
-import { AMOUNT, tenderPayments, upiLink, type Tender } from "@/features/pos/payment";
+import { AMOUNT, CARD, machinesAt, onlyMachine, tenderPayments, upiLink, type Tender } from "@/features/pos/payment";
 import { usePosQuote, usePosSafety, usePostBill } from "@/features/pos/queries";
 import { warnPaid } from "@/features/pos/warnPaid";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
@@ -17,6 +17,7 @@ import { problemMessage } from "@/lib/problem";
 import { useSessionUser } from "@/lib/session";
 import { useReachable } from "@/stores/connection";
 import { usePractising } from "@/stores/practice";
+import { CardMachineSelect } from "@/features/pos/components/CardMachineSelect";
 import { enqueue, queueBlock, useQueuedBills } from "../queue";
 import { QuickFind } from "./QuickFind";
 import { QuickLine } from "./QuickLine";
@@ -29,6 +30,7 @@ const COUNTER_ONLY = ["CREDIT", "VOUCHER"];
 /** The phone's bill: medicines, payment, save. F2 goes to the search box, F10 saves. */
 export function QuickCounter({ branchId, options }: { branchId: string | undefined; options: PosOptions }) {
   const tenders = (options.tenders ?? []).filter((t) => !COUNTER_ONLY.includes(t.code ?? ""));
+  const machines = machinesAt(options, branchId);
   const blank: Tender = { code: tenders[0]?.code ?? "", received: "", reference: "" };
   const [lines, setLines] = useState<CartLine[]>([]);
   const [discount, setDiscount] = useState("");
@@ -202,7 +204,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
             </p>
             <div role="group" aria-label="Payment" className="grid grid-cols-3 gap-2">
               {tenders.map((t) => (
-                <Button key={t.code} type="button" variant={tender.code === t.code ? "default" : "outline"} className="h-11" aria-pressed={tender.code === t.code} disabled={Boolean(tender.paid) && tender.code !== t.code} onClick={() => { if (tender.paid) return; setTender({ code: t.code ?? "", received: "", reference: "" }); edited(); }}>
+                <Button key={t.code} type="button" variant={tender.code === t.code ? "default" : "outline"} className="h-11" aria-pressed={tender.code === t.code} disabled={Boolean(tender.paid) && tender.code !== t.code} onClick={() => { if (tender.paid) return; setTender({ code: t.code ?? "", received: "", reference: "", terminalId: t.code === CARD ? onlyMachine(machines) : undefined }); edited(); }}>
                   {t.label}
                 </Button>
               ))}
@@ -216,6 +218,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
                 {tender.code === "UPI" && (reachable && !practising
                   ? <RazorpayQr key={billNo} ref={razorpay} branchId={branchId} total={total} paid={tender.paid} reference={tender.reference} onPaid={onPaid} onSkip={() => void save()} fallback={plainQr} />
                   : plainQr)}
+                {tender.code === CARD && <CardMachineSelect machines={machines} value={tender.terminalId} onChange={(terminalId) => { setTender({ ...tender, terminalId }); edited(); }} />}
                 <Field label="Reference (optional)">
                   <Input value={tender.reference} maxLength={40} readOnly={Boolean(tender.paid)} onChange={(e) => { setTender({ ...tender, reference: e.target.value }); edited(); }} />
                 </Field>
