@@ -96,6 +96,14 @@ public class GstReturnQueries {
               left join sales_invoice o on o.id = r.sales_invoice_id and o.tenant_id = r.tenant_id
              where not exists (select 1 from sales_credit_note n where n.tenant_id = r.tenant_id
                    and n.sales_return_id = r.id and n.status = 'POSTED')
+            union all
+            -- Goods sent to another GSTIN of the business: a supply to a registered person.
+            select false, t.id, t.doc_no, t.doc_date, t.to_gstin, t.place_of_supply, t.grand_total, t.grand_total, 0, l.hsn, l.qty,
+                   l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst
+              from scope c
+              join transfer_invoice t on t.tenant_id = c.tenant and t.from_company_id = c.company and t.status = 'POSTED'
+                   and t.doc_date between c.d1 and c.d2
+              join transfer_invoice_line l on l.invoice_id = t.id and l.tenant_id = t.tenant_id
             order by 4, 3""";
 
     private static final String INWARD = """
@@ -129,6 +137,14 @@ public class GstReturnQueries {
               join party s on s.id = n.party_id and s.tenant_id = n.tenant_id
               join rate_note_line x on x.debit_note_id = n.id and x.tenant_id = n.tenant_id
               left join purchase_invoice o on o.id = n.purchase_invoice_id and o.tenant_id = n.tenant_id
+            union all
+            -- Goods from another GSTIN of the business: credit once they are received (s.16(2)(b)). No purchase to block, so no id.
+            select false, null, t.doc_no, t.doc_date, t.from_gstin, t.from_name, 0, l.taxable, l.cgst, l.sgst, l.igst, true, l.gst_rate
+              from scope c
+              join transfer_invoice t on t.tenant_id = c.tenant and t.to_company_id = c.company and t.status = 'POSTED'
+              join stock_transfer st on st.id = t.transfer_id and st.tenant_id = t.tenant_id and st.status = 'RECEIVED'
+                   and greatest(t.doc_date, (st.received_at at time zone 'Asia/Kolkata')::date) between c.d1 and c.d2
+              join transfer_invoice_line l on l.invoice_id = t.id and l.tenant_id = t.tenant_id
             order by 4, 3""";
 
     public List<Outward> outward(UUID tenantId, UUID companyId, LocalDate from, LocalDate to) {
@@ -149,10 +165,14 @@ public class GstReturnQueries {
                        count(*) filter (where status = 'CANCELLED') as cancelled
                   from sales_invoice where tenant_id = ? and company_id = ? and doc_date between ? and ?
                    and status in ('POSTED', 'CANCELLED') and doc_no is not null
-                 group by branch_id, fy_id order by 1""",
+                 group by branch_id, fy_id
+                union all
+                select min(doc_no), max(doc_no), count(*), count(*) filter (where status = 'CANCELLED')
+                  from transfer_invoice where tenant_id = ? and from_company_id = ? and doc_date between ? and ?
+                 group by from_branch_id, fy_id order by 1""",
                 (rs, i) -> new Series(rs.getString("first"), rs.getString("last"), rs.getLong("total"),
                         rs.getLong("cancelled")),
-                tenantId, companyId, from, to);
+                tenantId, companyId, from, to, tenantId, companyId, from, to);
     }
 
     private static Outward outward(ResultSet rs, int i) throws SQLException {

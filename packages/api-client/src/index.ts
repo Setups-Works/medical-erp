@@ -946,6 +946,7 @@ export type DrugReferencePanel = S["DrugReferencePanel"];
 export type DrugLeaflet = S["DrugLeaflet"];
 export type UnknownBarcode = S["UnknownBarcodeFound"];
 export type CustomerContactRequest = S["CustomerContactRequest"];
+export type TransferInvoice = S["TransferInvoice"];
 export type StockTransferSummary = S["StockTransferSummary"];
 export type StockTransferOptions = S["StockTransferOptions"];
 export type StockVoucherSummary = S["StockVoucherSummary"];

@@ -981,11 +981,47 @@ const approvalHandlers = [
 
 // ---- stock transfers (INV-08): list, send, receive, cancel and the challan facts, with the API's own rules.
 type MockTransfer = { id: string; docNo: string; fromBranchId: string; fromBranchName: string; toBranchId: string; toBranchName: string; docDate: string; status: string; notes?: string; cancelReason?: string; version: number; lines: { lineNo: number; itemId: string; itemName: string; hsn: string; batchNo: string; expiry: string; mrp: string; qty: string; value: string }[] };
-const TRANSFER_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA" }];
+const TRANSFER_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA" }, { id: "00000000-0000-4000-8000-0000000000c3", name: "Mumbai shop", code: "MUM" }];
+/** The Mumbai branch belongs to another GSTIN, so a transfer to it needs a tax invoice. */
+const mockGstinOf = (branchId: string) => (branchId.endsWith("c3") ? "27AAAAA0000A1Z2" : "33AAAAA0000A1Z5");
+type MockTransferInvoice = { transferId: string; docNo: string; docDate: string; status: string; cancelReason?: string };
+const mockTransferInvoices: MockTransferInvoice[] = [];
+const liveTransferInvoice = (id: string) => mockTransferInvoices.find((v) => v.transferId === id && v.status === "POSTED");
+const transferInvoiceView = (v: MockTransferInvoice) => {
+  const t = mockStockTransfers.find((x) => x.id === v.transferId)!;
+  const taxable = t.lines.reduce((n, l) => n.plus(l.value), d(0));
+  const detail = transferDetail(t);
+  const party = (s: { legalName: string; branchName: string; gstin: string; address: string }) => ({ name: s.legalName, gstin: s.gstin, address: s.address });
+  const lines = t.lines.map((l) => ({ lineNo: l.lineNo, itemName: l.itemName, hsn: l.hsn, batchNo: l.batchNo, expiry: l.expiry, qty: l.qty, rate: "30", taxable: l.value, gstRate: "5", cgst: "0.00", sgst: "0.00", igst: fixed(d(l.value).times("0.05"), 2) }));
+  const igst = lines.reduce((n, l) => n.plus(l.igst), d(0));
+  return { ...v, id: `tti-${v.docNo}`, transferNo: t.docNo, from: party(detail.from), to: party(detail.to), placeOfSupply: "27", interState: true, lines, taxableTotal: fixed(taxable, 2), cgstTotal: "0.00", sgstTotal: "0.00", igstTotal: fixed(igst, 2), grandTotal: fixed(taxable.plus(igst), 2), canCancel: v.status === "POSTED" && t.status === "IN_TRANSIT" };
+};
 const mockStockTransfers: MockTransfer[] = [];
 const transferSummary = (t: MockTransfer) => ({ id: t.id, fromBranchId: t.fromBranchId, fromBranchName: t.fromBranchName, toBranchId: t.toBranchId, toBranchName: t.toBranchName, docNo: t.docNo, docDate: t.docDate, status: t.status, lines: t.lines.length });
-const transferDetail = (t: MockTransfer) => ({ ...t, from: { branchName: t.fromBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "1 Test Street, Chennai, 600001", stateCode: "33" }, to: { branchName: t.toBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "2 Test Street, Chennai, 600001", stateCode: "33" }, totalValue: t.lines.reduce((n, l) => n + Number(l.value), 0).toFixed(2), supply: "SAME_REGISTRATION", taxInvoiceNeeded: false });
+const transferDetail = (t: MockTransfer) => ({ ...t, from: { branchName: t.fromBranchName, legalName: "Demo Pharmacy", gstin: mockGstinOf(t.fromBranchId), address: "1 Test Street, Chennai, 600001", stateCode: "33" }, to: { branchName: t.toBranchName, legalName: "Demo Pharmacy", gstin: mockGstinOf(t.toBranchId), address: "2 Test Street, Chennai, 600001", stateCode: "33" }, totalValue: t.lines.reduce((n, l) => n + Number(l.value), 0).toFixed(2), supply: mockGstinOf(t.fromBranchId) === mockGstinOf(t.toBranchId) ? "SAME_REGISTRATION" : "BETWEEN_REGISTRATIONS", taxInvoiceNeeded: mockGstinOf(t.fromBranchId) !== mockGstinOf(t.toBranchId), taxInvoiceNo: liveTransferInvoice(t.id)?.docNo });
 const stockTransferHandlers = [
+  http.get(`${API}/stock-transfers/:id/tax-invoice`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.view")) return denied();
+    const v = mockTransferInvoices.filter((x) => x.transferId === params.id).at(-1);
+    return v ? HttpResponse.json(transferInvoiceView(v)) : problem(404, "TAXATION_TRANSFER_INVOICE_NOT_FOUND", "This transfer has no tax invoice.");
+  })),
+  http.post(`${API}/stock-transfers/:id/tax-invoice`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const t = mockStockTransfers.find((x) => x.id === params.id);
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    if (mockSwitch("meno.mock.transfers", "norate")) return problem(422, "TAXATION_TRANSFER_RATE_MISSING", "HSN 30049099 (Paracetamol 500) has no GST rate for today. Add it under GST rates first.");
+    const v = liveTransferInvoice(t.id) ?? { transferId: t.id, docNo: `TT/${String(mockTransferInvoices.length + 1).padStart(5, "0")}`, docDate: new Date().toISOString().slice(0, 10), status: "POSTED" };
+    if (!mockTransferInvoices.includes(v)) mockTransferInvoices.push(v);
+    return HttpResponse.json(transferInvoiceView(v));
+  })),
+  http.post(`${API}/stock-transfers/:id/tax-invoice/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const v = liveTransferInvoice(String(params.id));
+    if (!v) return problem(404, "TAXATION_TRANSFER_INVOICE_NOT_FOUND", "This transfer has no tax invoice.");
+    v.status = "CANCELLED";
+    v.cancelReason = ((await request.json()) as { reason: string }).reason;
+    return HttpResponse.json(transferInvoiceView(v));
+  })),
   http.get(`${API}/stock-transfers/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("inventory.transfer.view")) return denied();
@@ -1033,6 +1069,8 @@ const stockTransferHandlers = [
     if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
     const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
     if (reason.length < 3) return problem(400, "INVENTORY_TRANSFER_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    const invoice = liveTransferInvoice(t.id);
+    if (invoice) return problem(409, "INVENTORY_TRANSFER_INVOICED", `Tax invoice ${invoice.docNo} was made for this transfer. Cancel the invoice first.`);
     t.status = "CANCELLED";
     t.cancelReason = reason;
     t.version += 1;
