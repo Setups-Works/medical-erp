@@ -27,7 +27,7 @@ import org.springframework.transaction.annotation.Transactional;
 /**
  * The chart of accounts (ACX-11, ACX-15): every business gets the default groups and ledgers when its company is set up
  * (or the first time the chart is opened, for businesses set up earlier). System records can be renamed, never deleted:
- * there is no delete here and the database refuses one.
+ * only a group of the business's own can be moved or, when empty, deleted; the database refuses it for a system one.
  */
 @Service
 public class ChartService {
@@ -121,6 +121,62 @@ public class ChartService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.LEDGER, id, "Added ledger group " + name)
                 .after(Map.of("name", name, "parent", parent.name())));
         return new GroupView(id, name, parent.id(), parent.nature(), parent.affectsGrossProfit(), false, 0);
+    }
+
+    /**
+     * ACX-14: puts a group of one's own under another one. The new parent must be of the same nature and on the same side of
+     * gross profit, so no ledger changes from, say, an asset to a cost and the profit of earlier periods stays as it was.
+     */
+    @Transactional
+    public GroupView moveGroup(UUID id, UUID parentId) {
+        permissions.require(BooksService.MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        store.lockGroups(tenantId);
+        var group = own(tenantId, id);
+        var parent = group(tenantId, parentId);
+        var parents = new java.util.HashMap<UUID, UUID>();
+        store.groups(tenantId).forEach(g -> parents.put(g.id(), g.parentId()));
+        for (UUID up = parentId; up != null; up = parents.get(up)) {
+            if (up.equals(id)) {
+                throw invalid("ACCOUNTING_GROUP_LOOP", "A group cannot sit under itself or its own sub-group.", "parentId");
+            }
+        }
+        if (!parent.nature().equals(group.nature()) || parent.affectsGrossProfit() != group.affectsGrossProfit()) {
+            throw invalid("ACCOUNTING_GROUP_NATURE_DIFFERS",
+                    "Choose a group of the same kind, so earlier reports stay the same.", "parentId");
+        }
+        if (!parentId.equals(group.parentId())) {
+            store.moveGroup(tenantId, id, parentId, user(), clock.instant());
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.LEDGER, id, "Moved ledger group " + group.name())
+                    .before(Map.of("parent", group.parentId() == null ? "" : group(tenantId, group.parentId()).name()))
+                    .after(Map.of("parent", parent.name())));
+        }
+        return view(group(tenantId, id), group.name(), store.partyCounts(tenantId).getOrDefault(id, 0));
+    }
+
+    /** ACX-14: only a group of one's own that holds no ledger and no sub-group. */
+    @Transactional
+    public void deleteGroup(UUID id) {
+        permissions.require(BooksService.MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        store.lockGroups(tenantId);
+        var group = own(tenantId, id);
+        if (store.groups(tenantId).stream().anyMatch(g -> id.equals(g.parentId())) || store.groupHasLedgers(tenantId, id)) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "ACCOUNTING_GROUP_NOT_EMPTY",
+                    "This group still has ledgers or sub-groups, so it can't be deleted.");
+        }
+        store.deleteGroup(tenantId, id);
+        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.LEDGER, id, "Deleted ledger group " + group.name())
+                .before(Map.of("name", group.name())));
+    }
+
+    private ChartStore.Group own(UUID tenantId, UUID id) {
+        var group = group(tenantId, id);
+        if (group.systemCode() != null) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "ACCOUNTING_GROUP_IS_SYSTEM",
+                    "This group belongs to the chart of accounts. It can only be renamed.");
+        }
+        return group;
     }
 
     /** ACX-03: the opening balance of a ledger; zero clears it. A party's opening is kept on the party. */
