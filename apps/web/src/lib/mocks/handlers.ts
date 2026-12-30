@@ -1814,6 +1814,8 @@ const itemHandlers = [
         ),
       ];
       const stamp = new Date().toISOString().slice(0, 10).replaceAll("-", "");
+      // The mock only stands in for the workbook: name and type are right, the bytes are not a real Excel file.
+      if (p.get("format") === "XLSX") return new HttpResponse("mock workbook", { headers: { "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", "Content-Disposition": `attachment; filename="medicines-${stamp}.xlsx"` } });
       return new HttpResponse("\uFEFF" + lines.join("\r\n") + "\r\n", { headers: { "Content-Type": "text/csv;charset=UTF-8", "Content-Disposition": `attachment; filename="medicines-${stamp}.csv"` } });
     }),
   ),
