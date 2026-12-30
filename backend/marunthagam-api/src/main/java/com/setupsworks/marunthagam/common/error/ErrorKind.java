@@ -16,5 +16,9 @@ public enum ErrorKind {
     /** The values are fine on their own, but a business rule refuses them. */
     RULE_VIOLATION,
     /** The caller must say which version they are changing (If-Match). */
-    VERSION_REQUIRED
+    VERSION_REQUIRED,
+    /** Asked too often; the same request can work later. */
+    TOO_MANY_REQUESTS,
+    /** A service outside Marunthagam is off or down. */
+    UNAVAILABLE
 }

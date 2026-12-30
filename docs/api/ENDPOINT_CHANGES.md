@@ -93,7 +93,44 @@ The Java classes were renamed (`CreateBrandRequest`, `BrandResponse`, ...), but 
 | `POST /api/v1/item-bundles` | `catalog.bundle.manage` | same | same | same | none |
 | `PUT /api/v1/item-bundles/{id}` | `catalog.bundle.manage` | same | same | same | none |
 
-### Side effect on medicines (not moved yet)
+### Medicines, bulk updates, cold chain and medicine reference: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/items/options` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items/add-options` | `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/items` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/items/hsn-codes` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/items/hsn-tax` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/items/form-options` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/items/{id}` | `catalog.item.view` | same | same | same | none |
+| `PUT /api/v1/items/{id}` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/items/{id}/profile` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items/{id}/history` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items/{id}/substitutes` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items/{id}/drug-reference` | `catalog.item.view` | same | same | same | none |
+| `POST /api/v1/items/merge` | `catalog.item.merge` | same | same | same | none |
+| `GET /api/v1/items/export` | `catalog.item.export` | same | same | same | none |
+| `GET /api/v1/items/discontinued` | `catalog.item.view` | same | same | same | none |
+| `PUT /api/v1/items/{id}/discontinuation` | `catalog.item.discontinue` | same | same | same | none |
+| `POST /api/v1/items/{id}/resume` | `catalog.item.discontinue` | same | same | same | none |
+| `GET /api/v1/items/search` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items/{itemId}/images` | `catalog.item.view` | same | same | same | none |
+| `POST /api/v1/items/{itemId}/images` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/items/{itemId}/images/{imageId}/content` | `catalog.item.view` | same | same | same | none |
+| `DELETE /api/v1/items/{itemId}/images/{imageId}` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/cold-chain-items` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/medicine-reference/search` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/medicine-reference/products/{productId}` | `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/bulk-updates/preview` | `catalog.bulk.update` | same | same | same | none |
+| `POST /api/v1/bulk-updates` | `catalog.bulk.update` | same | same | same | none |
+| `GET /api/v1/bulk-updates` | `catalog.bulk.update` | same | same | same | none |
+| `GET /api/v1/bulk-updates/{id}` | `catalog.bulk.update` | same | same | same | none |
+| `POST /api/v1/bulk-updates/{id}/approve` | `catalog.bulk.approve` | same | same | same | none |
+| `POST /api/v1/bulk-updates/{id}/reject` | `catalog.bulk.approve` | same | same | same | none |
+
+### Adding masters from a medicine
 
 `POST /api/v1/items` and `PUT /api/v1/items/{id}` add the brand, pack unit, category, therapeutic class, salts and
 composition a medicine names. If two people add the same new one at the same moment, the second save is now refused with 409
@@ -103,4 +140,4 @@ other person had just added.
 
 ### Not moved yet
 
-Bulk updates, cold chain, items (including search, discontinuation and images) and medicine reference.
+Nothing: all 82 catalog endpoints have moved.

@@ -10,12 +10,12 @@ import java.util.stream.Collectors;
 
 import java.util.Arrays;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 
-import org.springframework.http.HttpStatus;
 
 /**
  * The domain rule for what a bulk update may write: 1 to 3 fields from {@link BulkItemField}, one new value each
@@ -38,7 +38,7 @@ public final class BulkItemChanges {
         }
         for (String key : raw.keySet()) {
             if (BulkItemField.byKey(key).isEmpty()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_FIELD_NOT_ALLOWED",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "BULK_FIELD_NOT_ALLOWED",
                         "You can't change \"" + key + "\" in bulk. You can change: " + allowedLabels() + ".");
             }
         }
@@ -87,7 +87,7 @@ public final class BulkItemChanges {
     }
 
     private static MarunthagamException invalid(List<Map<String, String>> errors) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", "Some request values are not valid.")
+        return new MarunthagamException(ErrorKind.INVALID, "COMMON_VALIDATION_FAILED", "Some request values are not valid.")
                 .setProperty("errors", errors);
     }
 }

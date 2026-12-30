@@ -31,6 +31,8 @@ public class MarunthagamException extends RuntimeException {
             case CONFLICT -> HttpStatus.CONFLICT;
             case RULE_VIOLATION -> HttpStatus.valueOf(422);
             case VERSION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
+            case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
         };
     }
 

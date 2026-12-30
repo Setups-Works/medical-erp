@@ -23,9 +23,14 @@ import org.junit.jupiter.api.Test;
 class RequestFlowTest {
 
     /** {@code module.Resource}: its controller is {@code ResourceController}, its service {@code ResourceService}. */
-    private static final Set<String> MOVED = Set.of("catalog.Barcode", "catalog.Brand", "catalog.Bundle",
-            "catalog.Category", "catalog.Composition", "catalog.DrugSchedule", "catalog.Manufacturer", "catalog.Rack",
-            "catalog.Salt", "catalog.StorageCondition", "catalog.Unit", "catalog.UnitConversion");
+    private static final Set<String> MOVED = Set.of(
+            "catalog.Barcode", "catalog.Brand", "catalog.BulkUpdate", "catalog.Bundle", "catalog.Category",
+            "catalog.ColdChain", "catalog.Composition", "catalog.DrugReference", "catalog.DrugSchedule",
+            "catalog.HsnChoice", "catalog.ItemAdd", "catalog.ItemDiscontinuation", "catalog.ItemEdit",
+            "catalog.ItemExport", "catalog.ItemHistory", "catalog.ItemImage", "catalog.ItemList", "catalog.ItemMerge",
+            "catalog.ItemProfile", "catalog.ItemSearch", "catalog.ItemSubstitute", "catalog.Manufacturer",
+            "catalog.MedicineReference", "catalog.Rack", "catalog.Salt", "catalog.StorageCondition", "catalog.Unit",
+            "catalog.UnitConversion");
 
     private static final String ROOT = "com.setupsworks.marunthagam.modules.";
 

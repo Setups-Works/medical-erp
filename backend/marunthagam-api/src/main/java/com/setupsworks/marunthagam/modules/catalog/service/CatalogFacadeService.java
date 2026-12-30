@@ -6,12 +6,14 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemHsnQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.domain.Manufacturer;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ManufacturerRepository;
 import com.setupsworks.marunthagam.modules.catalog.repository.RestrictedItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemSubstituteQueries;
 import com.setupsworks.marunthagam.security.TenantContext;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -23,55 +25,54 @@ import org.springframework.transaction.annotation.Transactional;
 @Transactional(readOnly = true)
 class CatalogFacadeService implements CatalogFacade {
 
-    private final ItemStore store;
-    private final ItemHsnQueries hsn;
+    private final ItemRepository items;
+    private final ManufacturerRepository companies;
     private final DrugScheduleService schedules;
-    private final ItemSubstituteQueries substitutes;
     private final RestrictedItemQueries restricted;
 
-    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, DrugScheduleService schedules, ItemSubstituteQueries substitutes,
+    CatalogFacadeService(ItemRepository items, ManufacturerRepository companies, DrugScheduleService schedules,
             RestrictedItemQueries restricted) {
-        this.store = store;
-        this.hsn = hsn;
+        this.items = items;
+        this.companies = companies;
         this.schedules = schedules;
-        this.substitutes = substitutes;
         this.restricted = restricted;
     }
 
     @Override
     public boolean isDiscontinued(UUID itemId) {
-        return store.isDiscontinued(TenantContext.requireTenantId(), itemId);
+        return item(itemId).filter(Item::isDiscontinued).isPresent();
     }
 
     @Override
     public Optional<ItemRef> findItem(UUID itemId) {
-        return store.candidate(TenantContext.requireTenantId(), itemId)
-                .map(c -> new ItemRef(c.id(), c.name(), c.active(), c.discontinued()));
+        return item(itemId).map(CatalogFacadeService::ref);
     }
 
     @Override
     public Optional<UUID> manufacturerOf(UUID itemId) {
-        return store.manufacturerOf(TenantContext.requireTenantId(), itemId);
+        return item(itemId).map(Item::getManufacturer).map(Manufacturer::getId);
     }
 
     @Override
     public Optional<String> manufacturerName(UUID manufacturerId) {
-        return store.manufacturerName(TenantContext.requireTenantId(), manufacturerId);
+        return companies.findByTenantIdAndId(TenantContext.requireTenantId(), manufacturerId).map(Manufacturer::getName);
     }
 
     @Override
     public List<HsnUse> hsnInUse() {
-        return hsn.inUse(TenantContext.requireTenantId());
+        return items.countByHsn(TenantContext.requireTenantId()).stream()
+                .map(h -> new HsnUse(h.getHsn(), h.getTotal())).toList();
     }
 
     @Override
     public List<ItemRef> itemsWithoutHsn(int limit) {
-        return hsn.withoutHsn(TenantContext.requireTenantId(), limit);
+        return items.findWithoutHsn(TenantContext.requireTenantId(), Limit.of(limit)).stream()
+                .map(CatalogFacadeService::ref).toList();
     }
 
     @Override
     public long countItemsWithoutHsn() {
-        return hsn.countWithoutHsn(TenantContext.requireTenantId());
+        return items.countWithoutHsn(TenantContext.requireTenantId());
     }
 
     @Override
@@ -87,11 +88,11 @@ class CatalogFacadeService implements CatalogFacade {
 
     @Override
     public List<UUID> substituteIds(UUID itemId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        return store.find(tenantId, itemId, false)
-                .filter(d -> d.values().dosageForm() != null && !d.values().dosageForm().isBlank())
-                .map(d -> substitutes.find(tenantId, itemId, ItemSubstituteService.LIMIT).stream()
-                        .filter(s -> !s.discontinued()).map(ItemSubstituteService.Substitute::id).toList())
+        return item(itemId).filter(i -> i.getCompositionKey() != null && i.getDosageForm() != null
+                        && !i.getDosageForm().isBlank())
+                .map(i -> items.findSubstitutes(i.getTenantId(), itemId, i.getCompositionKey(), i.getDosageForm(),
+                        Limit.of(ItemSubstituteService.LIMIT)).stream()
+                        .filter(s -> !s.isDiscontinued()).map(Item::getId).toList())
                 .orElse(List.of());
     }
 
@@ -125,5 +126,13 @@ class CatalogFacadeService implements CatalogFacade {
     @Override
     public java.util.List<RestrictedItem> classifiedItems(Collection<UUID> itemIds) {
         return restricted.findAll(TenantContext.requireTenantId(), UNSCHEDULED_CODE, itemIds);
+    }
+
+    private Optional<Item> item(UUID id) {
+        return items.findByTenantIdAndId(TenantContext.requireTenantId(), id);
+    }
+
+    private static ItemRef ref(Item i) {
+        return new ItemRef(i.getId(), i.getName(), i.isActive(), i.isDiscontinued());
     }
 }

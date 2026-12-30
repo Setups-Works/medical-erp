@@ -4,7 +4,9 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.catalog.api.UnknownBarcode;
-import com.setupsworks.marunthagam.modules.catalog.repository.DrugReferenceQueries;
+import com.setupsworks.marunthagam.modules.catalog.domain.Barcode;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.repository.BarcodeRepository;
 import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference;
 import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.MedicineLookupException;
 
@@ -16,19 +18,19 @@ class UnknownBarcodeService implements UnknownBarcode {
 
     private static final int SUGGESTIONS = 5;
 
-    private final DrugReferenceQueries queries;
+    private final BarcodeRepository barcodes;
     private final MedicineReference reference;
 
-    UnknownBarcodeService(DrugReferenceQueries queries, MedicineReference reference) {
-        this.queries = queries;
+    UnknownBarcodeService(BarcodeRepository barcodes, MedicineReference reference) {
+        this.barcodes = barcodes;
         this.reference = reference;
     }
 
     @Override
     public Found lookUp(UUID tenantId, String code) {
-        var own = queries.inactiveByBarcode(tenantId, code).orElse(null);
+        Item own = barcodes.findByCode(tenantId, code).map(Barcode::getItem).filter(i -> !i.isActive()).orElse(null);
         if (own != null) {
-            return new Found(own.id(), own.name(), List.of(), true);
+            return new Found(own.getId(), own.getName(), List.of(), true);
         }
         try {
             MedicineReference.SearchResult r = reference.search(code, SUGGESTIONS);

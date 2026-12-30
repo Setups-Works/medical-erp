@@ -11,18 +11,20 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.catalog.api.DrugReference;
+import com.setupsworks.marunthagam.modules.catalog.domain.DrugName;
 import com.setupsworks.marunthagam.modules.catalog.domain.SaltNames;
-import com.setupsworks.marunthagam.modules.catalog.repository.DrugReferenceQueries;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.DrugReferenceResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.MedicineReferenceMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.DrugNameRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference.Label;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference.LabelLookupException;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,7 +35,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DrugReferenceService implements DrugReference {
 
-    public static final String VIEW = "catalog.item.view";
     private static final int LABELS_PER_SALT = 10;
     private static final Duration KEPT = Duration.ofDays(7);
     private static final Duration MISS_KEPT = Duration.ofHours(6);
@@ -43,62 +44,53 @@ public class DrugReferenceService implements DrugReference {
     private record Cached(Label label, Instant until) {
     }
 
-    public record DrugLeaflet(String setId, List<String> genericNames, String indications, String dosage,
-            String boxedWarning, String warnings, String contraindications, String interactions, String pregnancy,
-            String storage, String effectiveDate) {
-    }
-
-    /** {@code usName} is the name searched; {@code leaflet} null when the source has none or did not answer. */
-    public record DrugSalt(String salt, String usName, DrugLeaflet leaflet) {
-    }
-
-    public record DrugReferencePanel(boolean available, String source, List<DrugSalt> salts) {
-    }
-
-    private final DrugReferenceQueries queries;
+    private final ItemRepository items;
+    private final DrugNameRepository names;
     private final DrugLabelReference labels;
-    private final PermissionChecker permissions;
+    private final MedicineReferenceMapper mapper;
     private final Clock clock;
     private final Map<String, Cached> bySalt = new ConcurrentHashMap<>();
 
-    DrugReferenceService(DrugReferenceQueries queries, DrugLabelReference labels, PermissionChecker permissions,
-            Clock clock) {
-        this.queries = queries;
+    DrugReferenceService(ItemRepository items, DrugNameRepository names, DrugLabelReference labels,
+            MedicineReferenceMapper mapper, Clock clock) {
+        this.items = items;
+        this.names = names;
         this.labels = labels;
-        this.permissions = permissions;
+        this.mapper = mapper;
         this.clock = clock;
     }
 
     /** Not transactional: the provider is slow and must not hold a database connection. */
-    public DrugReferencePanel panel(UUID itemId) {
-        permissions.require(VIEW);
+    public DrugReferenceResponse panel(UUID itemId) {
         List<Medicine> found = medicines(TenantContext.requireTenantId(), List.of(itemId));
         if (found.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+            throw ItemTexts.notFound();
         }
         List<String> salts = found.get(0).salts();
-        Map<String, String> us = queries.usNames(salts);
+        Map<String, String> us = usNames(salts);
         boolean answered = false;
-        List<DrugSalt> out = new ArrayList<>();
+        List<DrugReferenceResponse.Salt> out = new ArrayList<>();
         for (String salt : salts) {
             String name = us.getOrDefault(salt, salt);
             Optional<Cached> hit = label(name, false);
             answered |= hit.isPresent();
-            out.add(new DrugSalt(salt, name, hit.map(Cached::label).map(DrugReferenceService::leaflet).orElse(null)));
+            out.add(new DrugReferenceResponse.Salt(salt, name, hit.map(Cached::label).map(mapper::toLeaflet).orElse(null)));
         }
-        return new DrugReferencePanel(answered, labels.source(), out);
+        return new DrugReferenceResponse(answered, labels.source(), out);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Medicine> medicines(UUID tenantId, Collection<UUID> itemIds) {
-        return queries.compositions(tenantId, itemIds).stream()
-                .map(c -> new Medicine(c.id(), c.name(), SaltNames.of(c.text()))).toList();
+        return itemIds.isEmpty() ? List.of() : items.findAllByName(tenantId, itemIds).stream()
+                .map(i -> new Medicine(i.getId(), i.getName(),
+                        SaltNames.of(i.getComposition() == null ? i.getGenericName() : i.getComposition())))
+                .toList();
     }
 
     @Override
     public Interactions interactions(List<Medicine> medicines, boolean cachedOnly) {
-        Map<String, String> us = queries.usNames(medicines.stream().flatMap(m -> m.salts().stream()).distinct().toList());
+        Map<String, String> us = usNames(medicines.stream().flatMap(m -> m.salts().stream()).distinct().toList());
         List<Interaction> found = new ArrayList<>();
         boolean complete = true;
         for (Medicine m : medicines) {
@@ -129,7 +121,7 @@ public class DrugReferenceService implements DrugReference {
     @Override
     public List<SaltPair> cachedInteractions(Collection<String> salts) {
         List<String> all = salts.stream().distinct().sorted().toList();
-        Map<String, String> us = queries.usNames(all);
+        Map<String, String> us = usNames(all);
         List<SaltPair> found = new ArrayList<>();
         for (String salt : all) {
             String text = label(us.getOrDefault(salt, salt), true).map(Cached::label).map(Label::leaflet)
@@ -180,9 +172,9 @@ public class DrugReferenceService implements DrugReference {
                 .orElse(null);
     }
 
-    private static DrugLeaflet leaflet(Label l) {
-        DrugLabelReference.Leaflet x = l.leaflet();
-        return new DrugLeaflet(l.setId(), l.genericNames(), l.indications(), x.dosage(), x.boxedWarning(), l.warnings(),
-                x.contraindications(), x.interactions(), x.pregnancy(), x.storage(), l.effectiveDate());
+    /** Only the salts whose US name differs. */
+    private Map<String, String> usNames(Collection<String> salts) {
+        return salts.isEmpty() ? Map.of() : names.findByInnNameIn(salts).stream()
+                .collect(Collectors.toMap(DrugName::getInnName, DrugName::getUsName));
     }
 }

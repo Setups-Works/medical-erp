@@ -38,6 +38,18 @@ public interface ManufacturerRepository
     @Query("select m from Manufacturer m where m.tenantId = :tenantId and m.active = true order by lower(m.name), m.id")
     List<Manufacturer> findActive(@Param("tenantId") UUID tenantId);
 
+    /** Companies that make at least one medicine: a filter shouldn't offer empty choices. */
+    @Query("""
+            select m from Manufacturer m
+             where m.tenantId = :tenantId
+               and exists (select 1 from Item i where i.tenantId = :tenantId and i.manufacturer.id = m.id)
+             order by lower(m.name), m.id""")
+    List<Manufacturer> findInUse(@Param("tenantId") UUID tenantId);
+
+    /** The company with this name (ignoring case), active or not. */
+    @Query("select m from Manufacturer m where m.tenantId = :tenantId and lower(m.name) = lower(:name)")
+    Optional<Manufacturer> findByName(@Param("tenantId") UUID tenantId, @Param("name") String name);
+
     /** {@code exceptId}: the company being changed, or a random id when adding. */
     @Query("""
             select count(m) > 0 from Manufacturer m
@@ -63,8 +75,8 @@ public interface ManufacturerRepository
 
     /** Medicines that name each company as manufacturer; a company without any is left out. */
     @Query("""
-            select i.manufacturerId as companyId, count(i.id) as total from Item i
-             where i.tenantId = :tenantId and i.manufacturerId in :ids
-             group by i.manufacturerId""")
+            select i.manufacturer.id as companyId, count(i.id) as total from Item i
+             where i.tenantId = :tenantId and i.manufacturer.id in :ids
+             group by i.manufacturer.id""")
     List<Uses> itemCounts(@Param("tenantId") UUID tenantId, @Param("ids") Collection<UUID> ids);
 }

@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.catalog.repository;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -35,6 +36,20 @@ public interface BarcodeRepository extends JpaRepository<Barcode, UUID>, JpaSpec
             select b from Barcode b join fetch b.item
              where b.tenantId = :tenantId and lower(b.code) = lower(:code)""")
     Optional<Barcode> findByCode(@Param("tenantId") UUID tenantId, @Param("code") String code);
+
+    /** The active medicines these barcodes (lower case) belong to. */
+    @Query("""
+            select distinct i.id from Barcode b join b.item i
+             where b.tenantId = :tenantId and i.active = true and lower(b.code) in :codes""")
+    List<UUID> findActiveItemIds(@Param("tenantId") UUID tenantId, @Param("codes") Collection<String> codes);
+
+    /** The barcodes of these medicines except the business's own labels, oldest first. */
+    @Query("""
+            select b from Barcode b
+             where b.tenantId = :tenantId and b.item.id in :itemIds and b.kind <> :ownLabel
+             order by b.createdAt, b.id""")
+    List<Barcode> findPrintedByMakers(@Param("tenantId") UUID tenantId, @Param("itemIds") Collection<UUID> itemIds,
+            @Param("ownLabel") String ownLabel);
 
     @Query("select count(b) > 0 from Barcode b where b.tenantId = :tenantId and lower(b.code) = lower(:code)")
     boolean codeInUse(@Param("tenantId") UUID tenantId, @Param("code") String code);

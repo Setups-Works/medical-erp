@@ -12,19 +12,21 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
 import com.setupsworks.marunthagam.modules.catalog.domain.MedicineCsv;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.StatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.ItemStatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemFilter;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemSpecifications;
 import com.setupsworks.marunthagam.modules.imports.api.ImportColumn;
 import com.setupsworks.marunthagam.security.PermissionChecker;
-import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -42,19 +44,19 @@ import org.springframework.transaction.support.TransactionTemplate;
  * <p>The file is written while the rows are read, {@code batchSize} at a time, in the request's own thread (so the
  * tenant stays set). The count, the size check and the audit entry are one short transaction that ends before the
  * first byte is sent, so a slow download never holds a database transaction open, and the entry survives a download
- * the person cancels. Needs {@code catalog.item.export}.
+ * the person cancels. The controller checks {@code catalog.item.export}; the export centre comes in through {@code ItemExports}.
  */
 @Service
 public class ItemExportService implements com.setupsworks.marunthagam.modules.catalog.api.ItemExports {
 
-    public static final String EXPORT = "catalog.item.export";
+    private static final String EXPORT = "catalog.item.export";
     public static final String CONTENT_TYPE = "text/csv;charset=UTF-8";
     /** The date in the file name is the pharmacy's local day; India only for now (no tenant time zone setting yet). */
     private static final ZoneId LOCAL_DAY = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd");
 
     /** The list's filters (the same query-string values as {@code GET /api/v1/items}). */
-    public record Request(String q, UUID manufacturerId, String dosageForm, String schedule, StatusFilter status) {
+    public record Request(String q, UUID manufacturerId, String dosageForm, String schedule, ItemStatusFilter status) {
     }
 
     /** Where the file goes. Called once, after every check has passed, so the caller can set its headers then. */
@@ -63,7 +65,7 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
         OutputStream open(String filename, String contentType) throws IOException;
     }
 
-    private final ItemQueries queries;
+    private final ItemRepository items;
     private final ItemListService list;
     private final ItemImportHandler columns;
     private final ItemExportProperties properties;
@@ -71,11 +73,12 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
     private final AuditRecorder audit;
     private final Clock clock;
     private final TransactionTemplate tx;
+    private final TransactionTemplate reading;
 
-    ItemExportService(ItemQueries queries, ItemListService list, ItemImportHandler columns,
+    ItemExportService(ItemRepository items, ItemListService list, ItemImportHandler columns,
             ItemExportProperties properties, PermissionChecker permissions, AuditRecorder audit, Clock clock,
             PlatformTransactionManager transactionManager) {
-        this.queries = queries;
+        this.items = items;
         this.list = list;
         this.columns = columns;
         this.properties = properties;
@@ -83,24 +86,26 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
         this.audit = audit;
         this.clock = clock;
         this.tx = new TransactionTemplate(transactionManager);
+        this.reading = new TransactionTemplate(transactionManager);
+        this.reading.setReadOnly(true);
     }
 
+    /** For the export centre, which has no controller of this module in front of it. */
     @Override
     public long export(String q, com.setupsworks.marunthagam.common.export.ReportExporter.Sink sink) {
-        return export(new Request(q, null, null, null, ItemListService.StatusFilter.ALL), sink::open);
+        permissions.require(EXPORT);
+        return export(new Request(q, null, null, null, ItemStatusFilter.ALL), sink::open);
     }
 
     /** Writes the file to the sink and returns how many medicines it holds. */
     public long export(Request request, Sink sink) {
-        permissions.require(EXPORT);
-        UUID tenantId = TenantContext.requireTenantId();
-        ItemQueries.Filter filter = list.filter(tenantId, request.q(), request.manufacturerId(),
+        ItemFilter filter = list.filter(request.q(), request.manufacturerId(),
                 request.dosageForm(), request.schedule(), request.status());
 
         long total = tx.execute(status -> {
-            long n = queries.count(filter);
+            long n = items.count(ItemSpecifications.byName(filter));
             if (n > properties.maxRows()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_EXPORT_TOO_LARGE",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "CATALOG_EXPORT_TOO_LARGE",
                         "That is more than " + properties.maxRows() + " medicines (" + n
                                 + "). Narrow the filters (manufacturer, dosage form, schedule or search) and try again.");
             }
@@ -111,7 +116,6 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
         });
 
         List<ImportColumn> cols = columns.columns();
-        List<String[]> schedules = queries.schedules();
         String filename = "medicines-" + STAMP.format(clock.instant().atZone(LOCAL_DAY)) + ".csv";
         try (OutputStream out = sink.open(filename, CONTENT_TYPE);
                 MedicineCsv csv = new MedicineCsv(out, cols.stream().map(ImportColumn::label).toList())) {
@@ -120,11 +124,12 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
             while (written < total) {
                 // A limit past the count taken above stops the file growing if rows are added while it is written.
                 int size = (int) Math.min(properties.batchSize(), total - written);
-                List<ItemQueries.Row> rows = queries.exportBatch(filter, offset, size);
+                int from = offset;
+                List<Item> rows = reading.execute(status -> items.findRange(ItemSpecifications.byName(filter), from, size));
                 if (rows.isEmpty()) {
                     break;
                 }
-                for (ItemQueries.Row row : rows) {
+                for (Item row : rows) {
                     csv.row(cells(cols, row));
                 }
                 offset += rows.size();
@@ -154,25 +159,25 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
     }
 
     /** One value per import column, by the column's key, in the column order. */
-    private static List<String> cells(List<ImportColumn> cols, ItemQueries.Row r) {
+    private static List<String> cells(List<ImportColumn> cols, Item r) {
         List<String> cells = new ArrayList<>(cols.size());
         for (ImportColumn c : cols) {
             cells.add(switch (c.key()) {
-                case "name" -> r.name();
-                case "code" -> r.code();
-                case "printName" -> r.printName();
-                case "brand" -> r.brand();
-                case "genericName" -> r.genericName();
-                case "composition" -> r.composition();
-                case "manufacturerName" -> r.manufacturerName();
-                case "dosageForm" -> r.dosageForm();
-                case "packType" -> r.packType();
-                case "packQuantity" -> r.packQuantity() == null ? null
-                        : r.packQuantity().stripTrailingZeros().toPlainString();
-                case "packLabel" -> r.packLabel();
-                case "schedule" -> r.schedule();
-                case "rxRequired" -> r.rxRequired() == null ? null : r.rxRequired() ? "Yes" : "No";
-                case "hsnCode" -> r.hsnCode();
+                case "name" -> r.getName();
+                case "code" -> r.getCode();
+                case "printName" -> r.getPrintName();
+                case "brand" -> r.getBrand();
+                case "genericName" -> r.getGenericName();
+                case "composition" -> r.getComposition();
+                case "manufacturerName" -> r.getManufacturer() == null ? null : r.getManufacturer().getName();
+                case "dosageForm" -> r.getDosageForm();
+                case "packType" -> r.getPackType();
+                case "packQuantity" -> r.getPackQuantity() == null ? null
+                        : r.getPackQuantity().stripTrailingZeros().toPlainString();
+                case "packLabel" -> r.getPackLabel();
+                case "schedule" -> r.getSchedule();
+                case "rxRequired" -> r.getRxRequired() == null ? null : r.getRxRequired() ? "Yes" : "No";
+                case "hsnCode" -> r.getHsnCode();
                 // A column added to the import must be added here too: fail loudly, never write a wrong file.
                 default -> throw new IllegalStateException("The medicine export has no value for column " + c.key());
             });

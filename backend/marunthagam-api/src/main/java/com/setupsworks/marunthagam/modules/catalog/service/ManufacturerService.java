@@ -32,6 +32,7 @@ import com.setupsworks.marunthagam.security.TenantContext;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
@@ -80,6 +81,33 @@ public class ManufacturerService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.MANUFACTURER, company.getId(),
                 "Added company " + details.name()).after(auditValues(details)));
         return response(tenantId, company);
+    }
+
+    /**
+     * The company with this name (ignoring case) as it is, or a new one, inside the transaction of the medicine that
+     * names it. A new one makes medicines, or only sells them when {@code marketer}. Two people adding the same new
+     * company at once: the second is told the name is taken and saves again.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Manufacturer findOrAdd(String name, boolean marketer) {
+        return findOrAdd(name, marketer, "");
+    }
+
+    /** The same for a medicine import that may create missing manufacturers. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Manufacturer findOrAddFromImport(String name) {
+        return findOrAdd(name, false, " from an import");
+    }
+
+    private Manufacturer findOrAdd(String name, boolean marketer, String origin) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return companies.findByName(tenantId, name).orElseGet(() -> {
+            Manufacturer added = save(new Manufacturer(tenantId, new CompanyDetails(name, !marketer, marketer, null,
+                    null, null, null, null, true), userId(), clock.instant()));
+            audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.MANUFACTURER, added.getId(),
+                    "Added " + (marketer ? "marketer " : "manufacturer ") + name + origin).after(Map.of("name", name)));
+            return added;
+        });
     }
 
     @Transactional

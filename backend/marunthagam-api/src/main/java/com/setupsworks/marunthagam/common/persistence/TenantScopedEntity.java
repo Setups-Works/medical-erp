@@ -75,6 +75,10 @@ public abstract class TenantScopedEntity {
         return createdAt;
     }
 
+    public UUID getCreatedBy() {
+        return createdBy;
+    }
+
     public Instant getUpdatedAt() {
         return updatedAt;
     }
