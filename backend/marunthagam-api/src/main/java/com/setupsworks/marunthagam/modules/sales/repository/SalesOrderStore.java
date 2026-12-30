@@ -124,6 +124,27 @@ public class SalesOrderStore {
                         .addValue("expectedDate", o.expectedDate())
                         .addValue("notes", o.notes()).addValue("subtotal", o.subtotal())
                         .addValue("key", o.idempotencyKey()).addValue("now", now).addValue("userId", o.userId()));
+        insertLines(o.tenantId(), id, lines, o.userId(), now);
+        return id;
+    }
+
+    /** Replaces what a draft says. The number, branch, year and order date never change. */
+    public void updateDraft(UUID tenantId, UUID id, UUID customerId, String source, LocalDate expectedDate,
+            String notes, BigDecimal subtotal, List<NewLine> lines, UUID userId, Instant at) {
+        Timestamp now = Timestamp.from(at);
+        jdbc.update("""
+                update sales_order set party_id = :customerId, source = :source, expected_date = :expectedDate,
+                       notes = :notes, subtotal = :subtotal, updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id and status = 'DRAFT'""",
+                tenant(tenantId).addValue("id", id).addValue("customerId", customerId).addValue("source", source)
+                        .addValue("expectedDate", expectedDate).addValue("notes", notes).addValue("subtotal", subtotal)
+                        .addValue("now", now).addValue("userId", userId));
+        jdbc.update("delete from sales_order_line where tenant_id = :tenantId and order_id = :id",
+                tenant(tenantId).addValue("id", id));
+        insertLines(tenantId, id, lines, userId, now);
+    }
+
+    private void insertLines(UUID tenantId, UUID orderId, List<NewLine> lines, UUID userId, Timestamp now) {
         int lineNo = 1;
         for (NewLine l : lines) {
             jdbc.update("""
@@ -131,12 +152,11 @@ public class SalesOrderStore {
                                                   discount_pct, amount, created_at, created_by, updated_at, updated_by)
                     values (:id, :tenantId, :orderId, :lineNo, :itemId, :qty, :freeQty, :rate, :discountPct, :amount,
                             :now, :userId, :now, :userId)""",
-                    tenant(o.tenantId()).addValue("id", Uuids.v7()).addValue("orderId", id).addValue("lineNo", lineNo++)
+                    tenant(tenantId).addValue("id", Uuids.v7()).addValue("orderId", orderId).addValue("lineNo", lineNo++)
                             .addValue("itemId", l.itemId()).addValue("qty", l.qty()).addValue("freeQty", l.freeQty()).addValue("rate", l.rate())
                             .addValue("discountPct", l.discountPct())
-                            .addValue("amount", l.amount()).addValue("now", now).addValue("userId", o.userId()));
+                            .addValue("amount", l.amount()).addValue("now", now).addValue("userId", userId));
         }
-        return id;
     }
 
     /** The credit check's answer is kept on the order: the exposure it was checked at and whether an override covered it. */

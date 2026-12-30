@@ -36,6 +36,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -156,15 +157,39 @@ class SalesOrderController {
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
         Created created = service.create(new SalesOrderService.NewOrder(r.customerId(), r.branchId(),
-                r.source(), r.expectedDate(), r.notes(),
-                r.lines().stream().map(l -> new SalesOrderService.NewLine(l.itemId(), l.qty(), l.freeQty(), l.rate(),
-                        l.discountPct())).toList()),
-                idempotencyKey);
+                r.source(), r.expectedDate(), r.notes(), lines(r.lines())), idempotencyKey);
         OrderDetail order = created.order();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/sales-orders/" + order.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
+    }
+
+    @Operation(summary = "Change a draft order",
+            description = "Replaces the customer, source, expected date, notes and lines of a DRAFT order; amounts are "
+                    + "worked out again under the rules of a new order. The number, branch and order date stay. If-Match = the "
+                    + "version. Needs sales.order.manage.")
+    @ApiResponse(responseCode = "200", description = "Changed; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "The field errors of a new order")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "SALES_ORDER_NOT_FOUND, PARTY_CUSTOMER_NOT_FOUND, SALES_ORDER_ITEM_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_ORDER_NOT_DRAFT, "
+            + "SALES_ORDER_FROM_RETAILER (the retailer sent it from their own Marunthagam)")
+    @ApiResponse(responseCode = "422", description = "SALES_ORDER_CUSTOMER_INACTIVE, SALES_ORDER_ITEM_INACTIVE, "
+            + "SALES_ORDER_DISCOUNT_ABOVE_CAP, CATALOG_ITEM_DISCONTINUED, SALES_ORDER_DUPLICATE_ITEM")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<OrderDetail> update(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody UpdateRequest r) {
+        OrderDetail order = service.update(id, new SalesOrderService.ChangedOrder(r.customerId(), r.source(),
+                r.expectedDate(), r.notes(), lines(r.lines())), ifMatch);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
+    }
+
+    private static List<SalesOrderService.NewLine> lines(List<LineRequest> lines) {
+        return lines.stream().map(l -> new SalesOrderService.NewLine(l.itemId(), l.qty(), l.freeQty(), l.rate(),
+                l.discountPct())).toList();
     }
 
     @Operation(summary = "Confirm a draft order",
@@ -209,6 +234,15 @@ class SalesOrderController {
             @Schema(description = "Leave out when you work at one branch only") UUID branchId,
             @NotNull @Size(max = 20) @Schema(description = "A code of the order_source list (GET /options)") String source,
             @Schema(description = "Not before today") LocalDate expectedDate,
+            @Size(max = SalesOrderRules.NOTES_MAX) String notes,
+            @NotEmpty @Valid List<LineRequest> lines) {
+    }
+
+    @Schema(name = "SalesOrderUpdateRequest")
+    record UpdateRequest(
+            @NotNull UUID customerId,
+            @NotNull @Size(max = 20) @Schema(description = "A code of the order_source list (GET /options)") String source,
+            @Schema(description = "Not before the order date") LocalDate expectedDate,
             @Size(max = SalesOrderRules.NOTES_MAX) String notes,
             @NotEmpty @Valid List<LineRequest> lines) {
     }

@@ -20,6 +20,8 @@ async function pickCustomer(page: Page, name = "Example Medicals") {
 async function chooseSource(page: Page, label = "Phone") {
   await page.getByRole("combobox", { name: /Came in by/ }).click();
   await page.getByRole("option", { name: label }).click();
+  // The closing list hands the focus back to its box; typing before that would lose the focus halfway.
+  await expect(page.getByRole("combobox", { name: /Came in by/ })).toBeFocused();
 }
 
 async function addMedicine(page: Page, search: string, name: RegExp) {
@@ -51,7 +53,7 @@ test.describe("sales orders", () => {
     await page.goto("/sales/orders/");
     await expect(page.getByRole("heading", { level: 1, name: "Sales orders" })).toBeVisible();
     await expect(page.getByText("No sales orders yet.")).toBeVisible();
-    await expect(page.getByTestId("so-not-built")).toContainText("not built yet");
+    await expect(page.getByTestId("so-how")).toContainText("Open a draft to change it");
     await page.getByTestId("so-new").click();
     await expect(page).toHaveURL(/\/sales\/orders\/new\/$/);
     await expect(page.getByTestId("so-form")).toBeVisible();
@@ -109,6 +111,44 @@ test.describe("sales orders", () => {
     await page.getByTestId("confirm-action").click();
     await expect(list(page).getByText("Confirmed", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Confirm SO\// })).toHaveCount(0);
+  });
+
+  test("a draft is changed from its drawer; a stale one and a confirmed one are refused", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/orders/");
+    await createDraft(page);
+    await page.getByRole("button", { name: /Open SO\// }).click();
+    await page.getByTestId("so-drawer-edit").click();
+    await expect(page).toHaveURL(/\/sales\/orders\/edit\/\?id=/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Change SO/");
+    await expect(page.getByTestId("so-customer-name")).toHaveText("Example Medicals");
+    await expect(qty(page)).toHaveValue("4");
+    await expect(rate(page)).toHaveValue("100");
+    await qty(page).fill("6");
+    await page.getByTestId("so-notes").fill("Two more strips");
+    await expect(page.getByTestId("so-subtotal")).toContainText("600.00");
+    await setFlag(page, "conflict");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByTestId("so-form")).toContainText("Someone else changed this order just now, so your changes were not saved.");
+    await expect(qty(page)).toHaveValue("6");
+    await setFlag(page, null);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(/\/sales\/orders\/$/);
+    await page.getByRole("button", { name: /Open SO\// }).click();
+    await expect(page.getByTestId("so-drawer-subtotal")).toContainText("600.00");
+    await expect(page.getByTestId("so-drawer")).toContainText("Two more strips");
+    // Once it is confirmed there is no Change button, and the address says why.
+    await page.getByTestId("so-drawer-edit").click();
+    await expect(page.getByTestId("so-form")).toBeVisible();
+    const url = page.url();
+    await page.goto("/sales/orders/");
+    await page.getByRole("button", { name: /^Confirm SO\// }).click();
+    await page.getByTestId("confirm-action").click();
+    await expect(list(page).getByText("Confirmed", { exact: true })).toBeVisible();
+    await page.goto(url);
+    await expect(page.getByTestId("so-edit-closed")).toContainText("Only a draft order can be changed.");
+    await page.goto("/sales/orders/edit/?id=00000000-0000-4000-8000-0000000000ff");
+    await expect(page.getByTestId("so-edit-missing")).toBeVisible();
   });
 
   test("the credit limit refuses a second confirm, and cancelling gives the credit back", async ({ page }) => {

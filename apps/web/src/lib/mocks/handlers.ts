@@ -11972,6 +11972,42 @@ const salesOrderVersion = (request: Request) => {
 type MockPending = { id: string; docNo: string; docDate: string; ageDays: number; branchId: string; branchName: string; customerName: string; lines: number; pendingLines: number; ordered: string; invoiced: string; pending: string; fulfilledPct: number; status: string; version: number };
 const mockPending: MockPending[] = [{ id: "00000000-0000-4000-8000-0000000000e1", docNo: "SO/26-27/00001", docDate: "2026-12-15", ageDays: 7, branchId: MOCK_BRANCH_MAIN, branchName: "Main shop", customerName: "Gamma Medicals", lines: 1, pendingLines: 1, ordered: "12", invoiced: "0", pending: "12", fulfilledPct: 0, status: "NOT_STARTED", version: 1 }];
 const SALES_ORDER_STATUSES = ["DRAFT", "CONFIRMED", "CANCELLED"];
+type MockSalesOrderBody = { customerId?: string; branchId?: string; source?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; rate?: string; discountPct?: string }[] };
+/** The API's rules for a new or changed order; the answer is the problem, or what is stored. */
+const checkSalesOrder = (b: MockSalesOrderBody, docDate: string) => {
+  const lines = b.lines ?? [];
+  if (lines.length === 0) return problem(400, "SALES_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
+  if (lines.length > ORDER_MAX_LINES) return problem(400, "SALES_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
+  if (!SALES_ORDER_SOURCES.some((s) => s.code === b.source)) return problem(400, "SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.", { field: "source" });
+  const seen = new Set<string>();
+  for (const [i, l] of lines.entries()) {
+    if (!SO_PATTERN_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "SALES_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
+    if (l.freeQty && !SO_PATTERN_QTY.test(l.freeQty)) return problem(400, "SALES_ORDER_FREE_QTY_INVALID", "Enter a free quantity of 0 or more and below 100000, with up to 3 decimals.", { field: `lines[${i}].freeQty` });
+    if (!SO_PATTERN_RATE.test(l.rate ?? "")) return problem(400, "SALES_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
+    if (l.discountPct && !SO_PATTERN_DISCOUNT.test(l.discountPct)) return problem(400, "SALES_ORDER_DISCOUNT_INVALID", "Enter a discount from 0 to 100 %, with up to 2 decimals.", { field: `lines[${i}].discountPct` });
+    if (!l.itemId || seen.has(l.itemId)) return problem(422, "SALES_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
+    seen.add(l.itemId);
+  }
+  if (b.expectedDate && b.expectedDate < docDate) return problem(400, "SALES_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
+  if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
+  const customer = MOCK_CUSTOMERS.find((m) => m.id === b.customerId);
+  if (!customer) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+  if (!customer.active) return problem(422, "SALES_ORDER_CUSTOMER_INACTIVE", `${customer.name} is not active, so you can't take an order from them.`);
+  const cap = SO_TERMS[customer.id]?.maxDiscountPct;
+  const built: MockSalesLine[] = [];
+  for (const [i, l] of lines.entries()) {
+    const item = mockItems().find((x) => x.id === l.itemId);
+    const field = `lines[${i}].itemId`;
+    if (!item) return problem(404, "SALES_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
+    if (!item.active) return problem(422, "SALES_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
+    if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
+    const discount = d(l.discountPct || "0");
+    if (cap && discount.gt(d(cap))) return problem(422, "SALES_ORDER_DISCOUNT_ABOVE_CAP", `${customer.name}'s discount can't go above ${cap} %.`, { field: `lines[${i}].discountPct` });
+    const amount = d(l.qty ?? "0").times(d(l.rate ?? "0")).times(d(100).minus(discount)).div(100);
+    built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), freeQty: fixed(d(l.freeQty || "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), discountPct: fixed(discount, 2), amount: fixed(amount, 4) });
+  }
+  return { customerId: customer.id, customerName: customer.name, customerCode: customer.code, source: b.source ?? "OTHER", expectedDate: b.expectedDate || undefined, notes: (b.notes ?? "").trim() || undefined, lines: built, subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4) };
+};
 const salesOrderHandlers = [
   http.get(
     `${API}/sales-orders/options`,
@@ -12080,43 +12116,14 @@ const salesOrderHandlers = [
       const key = request.headers.get("Idempotency-Key");
       const replay = key ? store.orders.find((o) => o.id === store.keys[key]) : undefined;
       if (replay) return salesOrderReply(replay, 200);
-      const b = (await request.json()) as { customerId?: string; branchId?: string; source?: string; expectedDate?: string; notes?: string; lines?: { itemId?: string; qty?: string; freeQty?: string; rate?: string; discountPct?: string }[] };
-      const lines = b.lines ?? [];
-      if (lines.length === 0) return problem(400, "SALES_ORDER_LINES_REQUIRED", "Add at least one medicine to the order.", { field: "lines" });
-      if (lines.length > ORDER_MAX_LINES) return problem(400, "SALES_ORDER_TOO_MANY_LINES", `An order can have at most ${ORDER_MAX_LINES} medicines. Split it into two orders.`, { field: "lines" });
-      if (!SALES_ORDER_SOURCES.some((s) => s.code === b.source)) return problem(400, "SALES_ORDER_SOURCE_INVALID", "Choose how the order came in.", { field: "source" });
-      const seen = new Set<string>();
-      for (const [i, l] of lines.entries()) {
-        if (!SO_PATTERN_QTY.test(l.qty ?? "") || !/[1-9]/.test(l.qty ?? "")) return problem(400, "SALES_ORDER_QTY_INVALID", "Enter a quantity above 0 and below 100000, with up to 3 decimals.", { field: `lines[${i}].qty` });
-        if (l.freeQty && !SO_PATTERN_QTY.test(l.freeQty)) return problem(400, "SALES_ORDER_FREE_QTY_INVALID", "Enter a free quantity of 0 or more and below 100000, with up to 3 decimals.", { field: `lines[${i}].freeQty` });
-        if (!SO_PATTERN_RATE.test(l.rate ?? "")) return problem(400, "SALES_ORDER_RATE_INVALID", "Enter a rate of 0 or more and below 1000000, with up to 4 decimals.", { field: `lines[${i}].rate` });
-        if (l.discountPct && !SO_PATTERN_DISCOUNT.test(l.discountPct)) return problem(400, "SALES_ORDER_DISCOUNT_INVALID", "Enter a discount from 0 to 100 %, with up to 2 decimals.", { field: `lines[${i}].discountPct` });
-        if (!l.itemId || seen.has(l.itemId)) return problem(422, "SALES_ORDER_DUPLICATE_ITEM", "This medicine is already on the order. Change its quantity instead.", { field: `lines[${i}].itemId` });
-        seen.add(l.itemId);
-      }
+      const b = (await request.json()) as MockSalesOrderBody;
+      const docDate = today();
+      const checked = checkSalesOrder(b, docDate);
+      if (checked instanceof Response) return checked;
       const branches = orderBranches(tenant);
       const branch = b.branchId ? branches.find((x) => x.id === b.branchId) : branches.length === 1 ? branches[0] : undefined;
       if (b.branchId && !branch) return problem(400, "SALES_ORDER_BRANCH_INVALID", "Choose one of the branches you work at.", { field: "branchId" });
       if (!branch) return problem(400, "SALES_ORDER_BRANCH_REQUIRED", "Choose the branch this order is for.", { field: "branchId" });
-      const docDate = today();
-      if (b.expectedDate && b.expectedDate < docDate) return problem(400, "SALES_ORDER_EXPECTED_DATE_INVALID", "The expected date can't be before the order date.", { field: "expectedDate" });
-      if ((b.notes ?? "").length > ORDER_NOTES_MAX) return problem(400, "COMMON_VALIDATION_FAILED", "Check the notes.", { errors: [{ field: "notes", code: "Size", message: `Notes can be at most ${ORDER_NOTES_MAX} characters.` }] });
-      const customer = MOCK_CUSTOMERS.find((m) => m.id === b.customerId);
-      if (!customer) return problem(404, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-      if (!customer.active) return problem(422, "SALES_ORDER_CUSTOMER_INACTIVE", `${customer.name} is not active, so you can't take an order from them.`);
-      const cap = SO_TERMS[customer.id]?.maxDiscountPct;
-      const built: MockSalesLine[] = [];
-      for (const [i, l] of lines.entries()) {
-        const item = mockItems().find((x) => x.id === l.itemId);
-        const field = `lines[${i}].itemId`;
-        if (!item) return problem(404, "SALES_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field });
-        if (!item.active) return problem(422, "SALES_ORDER_ITEM_INACTIVE", `${item.name} is not active, so it can't be ordered.`, { field });
-        if (item.discontinuedAt) return problem(422, "CATALOG_ITEM_DISCONTINUED", `${item.name} is discontinued, so it can't be ordered.`, { field });
-        const discount = d(l.discountPct || "0");
-        if (cap && discount.gt(d(cap))) return problem(422, "SALES_ORDER_DISCOUNT_ABOVE_CAP", `${customer.name}'s discount can't go above ${cap} %.`, { field: `lines[${i}].discountPct` });
-        const amount = d(l.qty ?? "0").times(d(l.rate ?? "0")).times(d(100).minus(discount)).div(100);
-        built.push({ lineNo: i + 1, itemId: item.id, itemCode: item.code, itemName: item.name, qty: fixed(d(l.qty ?? "0"), 3), freeQty: fixed(d(l.freeQty || "0"), 3), rate: fixed(d(l.rate ?? "0"), 4), discountPct: fixed(discount, 2), amount: fixed(amount, 4) });
-      }
       if (salesOrderFlag("noseries")) return problem(409, "TENANCY_NUMBER_SERIES_MISSING", "There is no Sales order series for this branch and financial year.");
       const counter = store.counter + 1;
       const order: MockSalesOrder = {
@@ -12125,20 +12132,31 @@ const salesOrderHandlers = [
         branchName: branch.name,
         docNo: `SO/${orderYear(docDate)}/${String(counter).padStart(5, "0")}`,
         docDate,
-        customerId: customer.id,
-        customerName: customer.name,
-        customerCode: customer.code,
-        source: b.source ?? "OTHER",
-        expectedDate: b.expectedDate || undefined,
+        ...checked,
         status: "DRAFT",
-        notes: (b.notes ?? "").trim() || undefined,
-        lines: built,
-        subtotal: fixed(built.reduce((sum, l) => sum.plus(l.amount), d(0)), 4),
         version: 0,
         createdAt: new Date().toISOString(),
       };
       saveSalesOrderStore(tenant, { orders: [...store.orders, order], counter, keys: key ? { ...store.keys, [key]: order.id } : store.keys });
       return salesOrderReply(order, 201);
+    }),
+  ),
+  http.put(
+    `${API}/sales-orders/:id`,
+    withAuth(async ({ user, tenant, request, params }) => {
+      if (!permissionsOf(user).includes("sales.order.manage")) return denied();
+      const store = salesOrderStore(tenant);
+      const o = findSalesOrder(store, params.id);
+      if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+      const v = salesOrderVersion(request);
+      if (v === null) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
+      if (salesOrderFlag("conflict") || v !== o.version) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (o.status !== "DRAFT") return problem(409, "SALES_ORDER_NOT_DRAFT", `Only a draft order can be changed. This one is ${o.status.toLowerCase()}.`);
+      const checked = checkSalesOrder((await request.json()) as MockSalesOrderBody, o.docDate);
+      if (checked instanceof Response) return checked;
+      const next: MockSalesOrder = { ...o, ...checked, version: o.version + 1 };
+      saveSalesOrderStore(tenant, upsertSalesOrder(store, next));
+      return salesOrderReply(next);
     }),
   ),
   http.post(

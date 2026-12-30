@@ -27,7 +27,7 @@ const FALLBACK_STATUSES = ["DRAFT", "CONFIRMED", "CANCELLED"];
  * customer name, 2+ letters) and order date, with server paging. `?status=pending` (WHS-02) opens it on the confirmed
  * orders. A row opens a read-only drawer. People with sales.order.manage can create an order, confirm a draft (the
  * customer's credit limit is checked) and cancel a draft or confirmed order (reason). Needs sales.order.view; the API
- * checks every call. Not built yet: editing a draft, dispatch and the delivery challan.
+ * checks every call. A draft is changed from its drawer; confirmed orders are dispatched from Delivery challans.
  */
 export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
   const router = useRouter();
@@ -117,8 +117,8 @@ export function SalesOrdersScreen({ inbox = false }: { inbox?: boolean } = {}) {
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={SALES_ORDER_PAGE_SIZE} totalItems={orders.data?.totalItems ?? 0} totalPages={orders.data?.totalPages ?? 0} onPageChange={setPage} busy={orders.isFetching} noun="orders" />}
         note={
-          <span data-testid="so-not-built">
-          Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.
+          <span data-testid="so-how">
+          Pack and dispatch confirmed orders from Delivery challans. Open a draft to change it.
           </span>
         }
       >
