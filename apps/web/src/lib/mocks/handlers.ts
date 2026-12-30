@@ -1301,6 +1301,12 @@ const mockSegments: Record<string, unknown>[] = [];
 const mockMemberships: { plans: Record<string, unknown>[]; members: Record<string, unknown>[] } = { plans: [], members: [] };
 const mockComplaints: Record<string, unknown>[] = [];
 const mockFollowUps: Record<string, unknown>[] = [];
+/** Counter payments (POS-08): the first look after asking says waiting, the next says paid. */
+const mockCounterPayments = new Map<string, { amount: string; looks: number; status: string }>();
+const mockCounterPayment = (id: string) => {
+  const p = mockCounterPayments.get(id)!;
+  return { id, amount: p.amount, url: `https://rzp.io/i/${id.slice(0, 8)}`, status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
+};
 let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
 const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
 const mockPlanning: { routes: Record<string, unknown>[]; trips: Record<string, unknown>[] } = { routes: [], trips: [] };
@@ -17609,6 +17615,22 @@ export const builtHandlers = [
   http.get(`${API}/gst/gstr9/export`, () => new HttpResponse("Table", { headers: { "Content-Type": "text/csv" } })),
   http.get(`${API}/gst/gstr9`, () => HttpResponse.json({ companies: [{ id: "c1", name: "Demo Pharmacy" }], companyId: "c1", rows: [{ code: "4A", label: "Supplies to consumers", taxable: "1000.00", igst: "0.00", cgst: "25.00", sgst: "25.00", cess: "0.00" }], hsn: [] })),
   http.get(`${API}/compliance/schedule-x`, () => HttpResponse.json({ missing: 1, copies: [{ prescriptionId: "x1", rxNumber: "RX-9", rxDate: "2026-12-01", doctorName: "Dr Rao" }], receipts: [] })),
+  http.get(`${API}/counter-payments/gateway`, () => HttpResponse.json({ ready: mockGateway.enabled, testMode: mockGateway.keyId?.startsWith("rzp_test_") ?? false })),
+  http.post(`${API}/counter-payments`, async ({ request }) => {
+    const id = crypto.randomUUID();
+    mockCounterPayments.set(id, { amount: ((await request.json()) as { amount: string }).amount, looks: 0, status: "WAITING" });
+    return HttpResponse.json(mockCounterPayment(id), { status: 201 });
+  }),
+  http.post(`${API}/counter-payments/:id/check`, ({ params }) => {
+    const p = mockCounterPayments.get(String(params.id))!;
+    if (p.status === "WAITING" && ++p.looks > 1) p.status = "PAID";
+    return HttpResponse.json(mockCounterPayment(String(params.id)));
+  }),
+  http.post(`${API}/counter-payments/:id/cancel`, ({ params }) => {
+    const p = mockCounterPayments.get(String(params.id))!;
+    if (p.status === "WAITING") p.status = "CANCELLED";
+    return HttpResponse.json(mockCounterPayment(String(params.id)));
+  }),
   http.get(`${API}/payment-gateway`, () => HttpResponse.json(mockGateway)),
   http.put(`${API}/payment-gateway`, async ({ request }) => {
     const body = (await request.json()) as { keyId: string; enabled: boolean };

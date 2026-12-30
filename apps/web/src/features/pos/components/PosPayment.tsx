@@ -1,11 +1,12 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useRef } from "react";
+import { forwardRef, useCallback, useImperativeHandle, useRef } from "react";
 import type { PosOptions } from "@marunthagam/api-client";
 import { Button, Input, cn, formatMoney } from "@marunthagam/ui";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 import { VOUCHER, tenderPayments, upiLink, type Tender } from "../payment";
 import { PosPanel } from "./PosPanel";
+import { RazorpayQr } from "./RazorpayQr";
 import { VoucherCodeField } from "./VoucherCodeField";
 
 export type PosPaymentHandle = { /** F9: into the panel; pressed again inside it, the next mode. */ next: () => void };
@@ -26,10 +27,16 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
   onSplit: () => void;
   splitDisabled: boolean;
   onSave: () => void;
-}>(function PosPayment({ tenders, upiId, upiName, tender, onChange, total, hasCustomer, branchId, onSplit, splitDisabled, onSave }, ref) {
+  /** Changes with each new bill, so a QR never carries over. */
+  billNo: number;
+  /** False when cut off or practising: no online payment then. */
+  online: boolean;
+}>(function PosPayment({ tenders, upiId, upiName, tender, onChange, total, hasCustomer, branchId, onSplit, splitDisabled, onSave, billNo, online }, ref) {
   const panel = useRef<HTMLDivElement>(null);
   const radios = useRef<Record<string, HTMLButtonElement | null>>({});
   const choose = (code: string) => {
+    // Money has already arrived for this bill: another mode would lose track of it.
+    if (tender.paid) return;
     onChange({ code, received: "", reference: "" });
     radios.current[code]?.focus();
   };
@@ -45,6 +52,13 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
   const result = tenderPayments(tender, total ?? "0", hasCustomer);
   const problem = "problem" in result && (total !== undefined || tender.code === "CREDIT") ? result.problem : null;
   const link = tender.code === "UPI" ? upiLink(upiId, upiName, total) : null;
+  const onPaid = useCallback((paid: string, reference: string) => onChange({ code: "UPI", received: "", reference, paid }), [onChange]);
+  const plainQr = upiId ? (
+    <div className="flex items-center gap-3">
+      {link && <span data-testid="pos-upi-qr"><InvoiceQr value={link} size={132} label={`UPI QR code for ${formatMoney(total)}`} /></span>}
+      <p className="min-w-0 text-[12px] break-words text-ink-3">Customer scans and pays {total !== undefined && <b className="font-medium text-ink">{formatMoney(total)}</b>} to <span className="font-mono text-ink-2">{upiId}</span>. Check the payment arrived before saving.</p>
+    </div>
+  ) : null;
   const enterSaves = (e: React.KeyboardEvent) => {
     if (e.key !== "Enter") return;
     e.preventDefault();
@@ -69,6 +83,7 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
                   type="button"
                   role="radio"
                   aria-checked={on}
+                  disabled={Boolean(tender.paid) && !on}
                   aria-label={t.label}
                   title={t.label}
                   tabIndex={on ? 0 : -1}
@@ -95,13 +110,10 @@ export const PosPayment = forwardRef<PosPaymentHandle, {
           <VoucherCodeField value={tender.reference} onChange={(reference) => onChange({ ...tender, reference })} branchId={branchId} amount={total} onEnter={onSave} />
         ) : tender.code !== "CREDIT" && (
           <>
-            <Input aria-label="Payment reference" placeholder="Reference number (optional)" maxLength={40} className="h-8 px-2.5 text-[13px]" value={tender.reference} onChange={(e) => onChange({ ...tender, reference: e.target.value })} onKeyDown={enterSaves} data-testid="pos-reference" />
-            {tender.code === "UPI" && upiId && (
-              <div className="flex items-center gap-3">
-                {link && <span data-testid="pos-upi-qr"><InvoiceQr value={link} size={132} label={`UPI QR code for ${formatMoney(total)}`} /></span>}
-                <p className="min-w-0 text-[12px] break-words text-ink-3">Customer scans and pays {total !== undefined && <b className="font-medium text-ink">{formatMoney(total)}</b>} to <span className="font-mono text-ink-2">{upiId}</span>. Check the payment arrived before saving.</p>
-              </div>
-            )}
+            <Input aria-label="Payment reference" placeholder="Reference number (optional)" maxLength={40} readOnly={Boolean(tender.paid)} className="h-8 px-2.5 text-[13px]" value={tender.reference} onChange={(e) => onChange({ ...tender, reference: e.target.value })} onKeyDown={enterSaves} data-testid="pos-reference" />
+            {tender.code === "UPI" && (online
+              ? <RazorpayQr key={billNo} branchId={branchId} total={total} paid={tender.paid} reference={tender.reference} onPaid={onPaid} fallback={plainQr} />
+              : plainQr)}
           </>
         )}
         {problem && (tender.code !== VOUCHER || tender.reference !== "") && <p className="text-[12px] text-critical" role="alert" data-testid="pos-payment-problem">{problem}</p>}

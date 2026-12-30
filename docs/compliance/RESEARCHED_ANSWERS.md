@@ -952,3 +952,8 @@ Services at the counter (POS-26) follow R-34: Marunthagam seeds no service and n
 - **Not listed: sanitary pads (9619, exempt status not confirmed) ⚠.**
 - Decision (AI): ship as suggestions. Nothing is saved until a person with `taxation.settings.manage` presses Fetch GST, which saves the general rate (owner's choice, 24-12-2026).
 - Third-party rate APIs rejected: gstaccelerator.in returned 5% for split air conditioners (taxed at 18%); hsn.krakelabsindia.com still returns 12% for HSN 3004.
+
+### R-79 Razorpay at the counter (POS-08) — confidence B (read 30-12-2026; not tried against a real account)
+- UPI Payment Links are refused with test keys; a standard link can be limited to UPI with `options.checkout.method`; `expire_by` at least 15 minutes ahead; test mode allows 30 links per business; only a `created` link can be cancelled. QR Codes (`upi_qr`) must be enabled by Razorpay per account. In test mode `success@razorpay` pays.
+- Decision (AI): a standard link limited to UPI, shown as a QR, made only when the cashier asks.
+- Sources: https://razorpay.com/docs/api/payments/payment-links/create-standard.md - https://razorpay.com/docs/api/payments/payment-links/create-upi.md - https://razorpay.com/docs/api/payments/payment-links/customise-payment-methods.md - https://razorpay.com/docs/api/payments/payment-links/cancel-standard.md - https://razorpay.com/docs/api/qr-codes/create.md - https://razorpay.com/docs/payments/payments/test-upi-details.md

@@ -28,6 +28,8 @@ import { ProvisionalSlipDialog, type ProvisionalSlip } from "./ProvisionalSlipDi
 import { tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
+import { usePractising } from "@/stores/practice";
+import { warnPaid } from "../warnPaid";
 import { afterBill, usePoleDisplay } from "../hardware";
 import { BillServices } from "./BillServices";
 import { ConversionDialog } from "./ConversionDialog";
@@ -88,6 +90,8 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const [chosenTender, setTender] = useState<Tender>(blankTender);
   // Credit and gift vouchers aren't offered offline: a choice made before the connection dropped falls back.
   const tender = tenders.some((t) => t.code === chosenTender.code) ? chosenTender : blankTender;
+  const [billNo, setBillNo] = useState(0);
+  const practising = usePractising();
   const [slip, setSlip] = useState<ProvisionalSlip | null>(null);
   const keeping = useRef(false);
   const [layer, setLayer] = useState<Layer>(params.has("recall") ? "recall" : null);
@@ -195,6 +199,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     setCustomer(WALK_IN);
     setPrescriptionId("");
     setTender(blankTender);
+    setBillNo((n) => n + 1);
     setNotes([]);
     setWalkIn(NO_WALK_IN);
     setServices([]);
@@ -281,6 +286,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const holdNow = async () => {
     if (!canHold || hold.isPending) return;
     if (lines.length === 0) return void toast.info("There is nothing to hold yet.");
+    if (tender.paid) return void toast.error("This bill is already paid online. Save it instead of holding it.");
     // A held bill has no place for these, so its notes tell whoever recalls it.
     const lost = [coupon ? `Coupon was ${coupon}.` : "", discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : "", doctor && !prescriptionId ? `Doctor was ${doctor.name}.` : "", services.length > 0 ? `Services were ${services.map((s) => `${s.name} (${s.qty})`).join(", ")}.` : ""].filter(Boolean).join(" ");
     const request = validPct(discount) ? holdRequest(branchId, lines, customer, lost.slice(0, HELD_NOTES_MAX)) : null;
@@ -592,6 +598,8 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onSplit={() => setLayer("split")}
             splitDisabled={total === undefined}
             onSave={saveNow}
+            billNo={billNo}
+            online={!local && !practising}
           />
         </div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-paper px-4 py-3 lg:static 2xl:px-5">
@@ -605,7 +613,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             <Button variant="outline" className="h-[42px] text-[14px]" onClick={() => void holdNow()} disabled={!canHold || lines.length === 0} loading={hold.isPending} data-testid="pos-hold">Hold <Kbd>F6</Kbd></Button>
             <Button className="h-[42px] text-[14.5px]" onClick={saveNow} disabled={!canSave} loading={post.isPending && layer !== "split"} data-testid="pos-pay">Save &amp; print <Kbd className="text-paper">F10</Kbd></Button>
           </div>
-          {lines.length + services.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { clear(); focusSearch(); }} data-testid="pos-clear">Clear bill</Button>}
+          {lines.length + services.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { warnPaid(tender); clear(); focusSearch(); }} data-testid="pos-clear">Clear bill</Button>}
         </div>
       </aside>
 

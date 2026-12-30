@@ -4334,6 +4334,77 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/counter-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask for an amount: a link to show as a QR
+         * @description Idempotency-Key required: a retry returns the same link. 409 PAYMENT_GATEWAY_OFF, PAYMENT_REQUEST_IN_PROGRESS; 422 PAYMENT_REQUEST_AMOUNT_TOO_SMALL, COMMON_IDEMPOTENCY_MISMATCH; 502 PAYMENT_GATEWAY_UNAVAILABLE.
+         */
+        post: operations["askCounterPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter-payments/gateway": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Whether the counter can ask for a payment online */
+        get: operations["getCounterGateway"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter-payments/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stop it being paid; answers PAID if the customer was first */
+        post: operations["cancelCounterPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/counter-payments/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask Razorpay whether it is paid */
+        post: operations["checkCounterPayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/credit/customers": {
         parameters: {
             query?: never;
@@ -27074,6 +27145,10 @@ export interface components {
             /** Format: date-time */
             verifiedAt?: string;
         };
+        CounterGateway: {
+            ready?: boolean;
+            testMode?: boolean;
+        };
         CounterPage: {
             items?: components["schemas"]["CounterView"][];
             /** Format: int32 */
@@ -27084,6 +27159,21 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        CounterPayment: {
+            amount?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: date-time */
+            paidAt?: string;
+            paymentId?: string;
+            status?: string;
+            url?: string;
+        };
+        CounterPaymentRequest: {
+            amount: string;
+            /** Format: uuid */
+            branchId: string;
         };
         CounterPinPeople: {
             items?: components["schemas"]["Person"][];
@@ -55421,6 +55511,96 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Composition"];
+                };
+            };
+        };
+    };
+    askCounterPayment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CounterPaymentRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPayment"];
+                };
+            };
+        };
+    };
+    getCounterGateway: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterGateway"];
+                };
+            };
+        };
+    };
+    cancelCounterPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPayment"];
+                };
+            };
+        };
+    };
+    checkCounterPayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CounterPayment"];
                 };
             };
         };

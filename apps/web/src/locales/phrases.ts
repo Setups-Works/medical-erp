@@ -4,6 +4,7 @@
  * Written by an AI and not yet read by a native speaker. Leave out a word that means two things on two screens ("Open", "Returns").
  */
 export const PHRASES = `en|ta|hi
+Show Razorpay QR|Razorpay QR காட்டு|Razorpay QR दिखाएं
 Dashboard|முகப்பு|डैशबोर्ड
 Sales|விற்பனை|बिक्री
 Purchase|கொள்முதல்|खरीद

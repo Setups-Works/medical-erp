@@ -26,12 +26,15 @@ export const VOUCHER = "VOUCHER";
 export const VOUCHER_CODE_NEEDED = "Enter the 12 letters and digits on the voucher.";
 
 /** One payment mode chosen beside the bill. For cash, an empty box means the exact amount. */
-export type Tender = { code: string; received: string; reference: string };
+export type Tender = { code: string; received: string; reference: string; /** What Razorpay confirmed for this bill (POS-08); the reference is then its payment id. */ paid?: string };
 
 /** What to post for the chosen mode, or why it can't be posted yet. */
 export function tenderPayments(tender: Tender, total: string, hasCustomer: boolean): { payments: Payment[]; change: string } | { problem: string } {
   if (tender.code === "CREDIT" && !hasCustomer) return { problem: "Credit needs a customer. Press F3." };
   if (tender.code === VOUCHER && voucherCode(tender.reference) === null) return { problem: VOUCHER_CODE_NEEDED };
+  if (tender.paid && paise(tender.paid) !== paise(total)) {
+    return { problem: `₹${rupees(paise(tender.paid))} is already paid online (${tender.reference}), but the bill is now ₹${rupees(paise(total))}. Change the bill back, or press Split and enter that number with the UPI amount.` };
+  }
   if (tender.code !== "CASH") return { payments: wholeBill(tender.code, total, tender.code === "CREDIT" ? undefined : tender.reference.trim() || undefined), change: "0.00" };
   if (tender.received === "") return { payments: wholeBill("CASH", total), change: "0.00" };
   if (!AMOUNT.test(tender.received)) return { problem: "Enter an amount with up to 2 decimals." };

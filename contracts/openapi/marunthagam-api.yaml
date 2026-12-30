@@ -9867,6 +9867,88 @@ paths:
       summary: Make a composition active or inactive
       tags:
       - Compositions
+  /api/v1/counter-payments:
+    post:
+      description: "Idempotency-Key required: a retry returns the same link. 409 PAYMENT_GATEWAY_OFF,\
+        \ PAYMENT_REQUEST_IN_PROGRESS; 422 PAYMENT_REQUEST_AMOUNT_TOO_SMALL, COMMON_IDEMPOTENCY_MISMATCH;\
+        \ 502 PAYMENT_GATEWAY_UNAVAILABLE."
+      operationId: askCounterPayment
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CounterPaymentRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPayment"
+          description: Created
+      summary: "Ask for an amount: a link to show as a QR"
+      tags:
+      - Counter payments
+  /api/v1/counter-payments/gateway:
+    get:
+      operationId: getCounterGateway
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterGateway"
+          description: OK
+      summary: Whether the counter can ask for a payment online
+      tags:
+      - Counter payments
+  /api/v1/counter-payments/{id}/cancel:
+    post:
+      operationId: cancelCounterPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPayment"
+          description: OK
+      summary: Stop it being paid; answers PAID if the customer was first
+      tags:
+      - Counter payments
+  /api/v1/counter-payments/{id}/check:
+    post:
+      operationId: checkCounterPayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CounterPayment"
+          description: OK
+      summary: Ask Razorpay whether it is paid
+      tags:
+      - Counter payments
   /api/v1/credit/customers:
     get:
       description: "Active customers and retailers (not merged), biggest share of\
@@ -60253,6 +60335,13 @@ components:
         verifiedAt:
           type: string
           format: date-time
+    CounterGateway:
+      type: object
+      properties:
+        ready:
+          type: boolean
+        testMode:
+          type: boolean
     CounterPage:
       type: object
       properties:
@@ -60272,6 +60361,35 @@ components:
         totalPages:
           type: integer
           format: int32
+    CounterPayment:
+      type: object
+      properties:
+        amount:
+          type: string
+        id:
+          type: string
+          format: uuid
+        paidAt:
+          type: string
+          format: date-time
+        paymentId:
+          type: string
+        status:
+          type: string
+        url:
+          type: string
+    CounterPaymentRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "\\d{1,9}(\\.\\d{1,2})?"
+        branchId:
+          type: string
+          format: uuid
+      required:
+      - amount
+      - branchId
     CounterPinPeople:
       type: object
       properties:
