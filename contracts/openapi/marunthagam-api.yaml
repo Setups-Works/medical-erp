@@ -22591,11 +22591,11 @@ paths:
   /api/v1/items/export:
     get:
       description: "The same filters as the list (q, manufacturerId, dosageForm, schedule,\
-        \ status; no paging). UTF-8 with a byte-order mark so Excel opens it; the\
-        \ header row is the import's column labels; sorted by name. A cell starting\
-        \ with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. Needs\
-        \ catalog.item.export. Written while read, so a large file is not held in\
-        \ memory."
+        \ status; no paging). format CSV (default) or XLSX. The CSV is UTF-8 with\
+        \ a byte-order mark so Excel opens it; the header row is the import's column\
+        \ labels; sorted by name. A CSV cell starting with = + - @ gets a leading\
+        \ apostrophe; every Excel cell is text. Needs catalog.item.export. Written\
+        \ while read, so a large file is not held in memory."
       operationId: exportItems
       parameters:
       - in: query
@@ -22635,14 +22635,27 @@ paths:
           - ACTIVE
           - INACTIVE
           - ALL
+      - in: query
+        name: format
+        required: false
+        schema:
+          type: string
+          default: CSV
+          enum:
+          - CSV
+          - XLSX
       responses:
         "200":
           content:
+            application/vnd.openxmlformats-officedocument.spreadsheetml.sheet:
+              schema:
+                type: string
+                format: binary
             text/csv:
               schema:
                 type: string
                 format: binary
-          description: "The file, filename medicines-yyyyMMdd.csv"
+          description: "The file, filename medicines-yyyyMMdd.csv or .xlsx"
         "400":
           description: "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field\
             \ errors"
@@ -22650,8 +22663,8 @@ paths:
           description: COMMON_PERMISSION_DENIED
         "422":
           description: CATALOG_EXPORT_TOO_LARGE (narrow the filters)
-      summary: Download the medicines as a CSV file (same columns as the medicine
-        import)
+      summary: Download the medicines as a CSV or Excel file (same columns as the
+        medicine import)
       tags:
       - Medicines
   /api/v1/items/form-options:

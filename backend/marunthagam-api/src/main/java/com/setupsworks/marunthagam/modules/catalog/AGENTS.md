@@ -287,19 +287,19 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
   the filters. Both limits are configuration (`ItemExportProperties`, `MENO_CATALOG_EXPORT_MAX_ROWS` / `_BATCH_SIZE`).
 - File format (`MedicineCsv`): UTF-8 **with** a byte-order mark (Excel opens it correctly and shows accented / Indic text instead of guessing a legacy code
   page), RFC 4180 quoting, CRLF lines, and CSV-injection safety: a cell starting with `=`, `+`, `-`, `@`, tab or CR gets a leading apostrophe (the same
-  rule as the import's error file; duplicated because modules may not use each other's domain classes). Excel `.xlsx` is **not built** (no new dependency;
-  Excel opens the CSV).
+  rule as the import's error file; duplicated because modules may not use each other's domain classes). `format=XLSX` gives a real
+  Excel workbook (`MedicineXlsx`, Apache POI streaming, already a dependency): one sheet, every cell text, no apostrophes.
 - **Columns: the import's, defined once.** The Medicine import (PLT-16, `ItemImportHandler.columns()`) already exists, so the export takes its column list
   and labels as they are: Medicine name, Code, Print name, Brand, Generic name, Composition, Manufacturer, Dosage form, Pack type, Pack quantity, Pack label,
   Schedule, Rx required (Yes / No / empty), HSN code. The header row is the import's *labels*, which the import also matches, so a downloaded file can be
   edited and imported again; adding a column to the import without a value for it in `ItemExportService.cells` fails loudly. Builder's choices, Prakalya
   to confirm: (1) there is no "active" column, because the import has none and always creates active medicines (the status filter decides what the file
-  holds); (2) the file is CSV only; (3) an apostrophe-prefixed cell is the price of formula safety: a medicine name that really starts with `=`, `+`, `-`
+  holds); (2) CSV unless `format=XLSX`; (3) an apostrophe-prefixed cell is the price of formula safety: a medicine name that really starts with `=`, `+`, `-`
   or `@` is written with the apostrophe (re-importing it would keep it; rare, accepted).
 - Audit: an export hands out the whole master, so each download writes one entry, action `EXPORT` (new `AuditAction`, shown as "Downloaded"), entity
   ITEM, summary "Downloaded the medicine list (n medicines)", the filters and row count as `after`. The count, size check and audit entry are one short
   transaction that ends before the first byte; a refused (400 / 403 / 422) request writes nothing.
-- Not built: Excel (.xlsx), exporting other masters, a background job for very large files. The page (Hub FE) is pending.
+- Not built: exporting other masters, a background job for very large files. The page (Hub FE) is pending.
 
 ## Built so far (P3, Rack management, Hub BE #1136, 05-12-2026)
 - `V202612051100__catalog_rack.sql`: `rack(id, tenant_id, branch_id, code, name, shelf_note, is_active, audit cols, version)`; code stored upper-case (`^[A-Z0-9/-]{1,20}$`), name 1-80, note 0-200 (blank = none, no control characters, no padding), `unique (tenant_id, branch_id, code)`, composite FK to `branch (id, tenant_id)`, RLS, `(tenant_id, branch_id, is_active)` index. Code: `RackStore` (JDBC, reads `branch` for name and existence like inventory does), `RackService`, `RackController`.

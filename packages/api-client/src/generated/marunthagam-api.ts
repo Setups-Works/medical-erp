@@ -10092,8 +10092,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Download the medicines as a CSV file (same columns as the medicine import)
-         * @description The same filters as the list (q, manufacturerId, dosageForm, schedule, status; no paging). UTF-8 with a byte-order mark so Excel opens it; the header row is the import's column labels; sorted by name. A cell starting with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. Needs catalog.item.export. Written while read, so a large file is not held in memory.
+         * Download the medicines as a CSV or Excel file (same columns as the medicine import)
+         * @description The same filters as the list (q, manufacturerId, dosageForm, schedule, status; no paging). format CSV (default) or XLSX. The CSV is UTF-8 with a byte-order mark so Excel opens it; the header row is the import's column labels; sorted by name. A CSV cell starting with = + - @ gets a leading apostrophe; every Excel cell is text. Needs catalog.item.export. Written while read, so a large file is not held in memory.
          */
         get: operations["exportItems"];
         put?: never;
@@ -69770,6 +69770,7 @@ export interface operations {
                 dosageForm?: string;
                 schedule?: string;
                 status?: "ACTIVE" | "INACTIVE" | "ALL";
+                format?: "CSV" | "XLSX";
             };
             header?: never;
             path?: never;
@@ -69777,12 +69778,13 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The file, filename medicines-yyyyMMdd.csv */
+            /** @description The file, filename medicines-yyyyMMdd.csv or .xlsx */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
                     "text/csv": string;
                 };
             };

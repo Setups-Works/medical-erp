@@ -103,6 +103,48 @@ class ItemExportIntegrationTest {
     }
 
     @Test
+    void excelHasTheSameColumnsAndRowsAsText() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "expxlsx", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "expxlsxtwo", "items-terms");
+        item(owner, "00650", "=SUM(A1) Tablet", null, null, "Tablet", "H", true, true);
+        item(owner, null, "Bravo Syrup", null, null, "Syrup", null, null, true);
+        item(owner, null, "Charlie Syrup", null, null, "Syrup", null, null, true);
+
+        var response = call(get(URL + "?format=XLSX"), owner).andExpect(status().isOk()).andReturn().getResponse();
+        assertThat(response.getContentType())
+                .isEqualTo("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+        assertThat(response.getHeader("Content-Disposition"))
+                .matches("attachment; filename=\"medicines-\\d{8}\\.xlsx\"");
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new java.io.ByteArrayInputStream(response.getContentAsByteArray()))) {
+            var sheet = book.getSheet("Medicines");
+            java.util.List<String> header = new java.util.ArrayList<>();
+            sheet.getRow(0).forEach(c -> header.add(c.getStringCellValue()));
+            assertThat(String.join(",", header)).isEqualTo(HEADER);
+            assertThat(sheet.getLastRowNum()).isEqualTo(3);
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (int r = 1; r <= 3; r++) {
+                names.add(sheet.getRow(r).getCell(0).getStringCellValue());
+                if (names.getLast().startsWith("=")) {
+                    // Text, not a formula, and the code keeps its zeros.
+                    assertThat(sheet.getRow(r).getCell(0).getCellType()).isEqualTo(org.apache.poi.ss.usermodel.CellType.STRING);
+                    assertThat(sheet.getRow(r).getCell(1).getStringCellValue()).isEqualTo("00650");
+                }
+            }
+            assertThat(names).containsExactlyInAnyOrder("=SUM(A1) Tablet", "Bravo Syrup", "Charlie Syrup");
+        }
+
+        var empty = call(get(URL + "?format=XLSX"), other).andExpect(status().isOk()).andReturn().getResponse();
+        try (var book = new org.apache.poi.xssf.usermodel.XSSFWorkbook(
+                new java.io.ByteArrayInputStream(empty.getContentAsByteArray()))) {
+            assertThat(book.getSheet("Medicines").getLastRowNum()).isZero();
+        }
+        call(get(URL + "?format=PDF"), owner).andExpect(status().isBadRequest());
+        mvc.perform(get(URL + "?format=XLSX").header("Authorization", staffBearer(owner, "PHARMACIST")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void theListsFiltersApplyAndABadOneIsRefused() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "exptwo", "items-terms");
         UUID alpha = manufacturer(owner, "Alpha Remedies Ltd");

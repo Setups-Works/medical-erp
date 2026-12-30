@@ -18,6 +18,8 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.domain.MedicineCsv;
+import com.setupsworks.marunthagam.modules.catalog.domain.MedicineFile;
+import com.setupsworks.marunthagam.modules.catalog.domain.MedicineXlsx;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.StatusFilter;
 import com.setupsworks.marunthagam.modules.imports.api.ImportColumn;
@@ -31,7 +33,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * The Medicine export (/masters/items/export, CAT-18): the medicines the Medicine list would show for the same
- * filters, as a CSV file with the same columns as the Medicine import ({@link ItemImportHandler#columns()} is the one
+ * filters, as a CSV or Excel file with the same columns as the Medicine import ({@link ItemImportHandler#columns()} is the one
  * place the column set is defined, so a file downloaded here can be fixed and imported again).
  *
  * <p>Builder's choices, Prakalya to confirm: the header row uses the import's column labels (the import also accepts
@@ -48,7 +50,25 @@ import org.springframework.transaction.support.TransactionTemplate;
 public class ItemExportService implements com.setupsworks.marunthagam.modules.catalog.api.ItemExports {
 
     public static final String EXPORT = "catalog.item.export";
-    public static final String CONTENT_TYPE = "text/csv;charset=UTF-8";
+
+    /** The file to write. Both hold the same columns, and the import reads both. */
+    public enum Format {
+        CSV("csv", "text/csv;charset=UTF-8"),
+        XLSX("xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+
+        private final String extension;
+        private final String contentType;
+
+        Format(String extension, String contentType) {
+            this.extension = extension;
+            this.contentType = contentType;
+        }
+
+        MedicineFile open(OutputStream out, List<String> header) throws IOException {
+            return this == XLSX ? new MedicineXlsx(out, header) : new MedicineCsv(out, header);
+        }
+    }
+
     /** The date in the file name is the pharmacy's local day; India only for now (no tenant time zone setting yet). */
     private static final ZoneId LOCAL_DAY = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyyMMdd");
@@ -87,11 +107,11 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
 
     @Override
     public long export(String q, com.setupsworks.marunthagam.common.export.ReportExporter.Sink sink) {
-        return export(new Request(q, null, null, null, ItemListService.StatusFilter.ALL), sink::open);
+        return export(new Request(q, null, null, null, ItemListService.StatusFilter.ALL), Format.CSV, sink::open);
     }
 
     /** Writes the file to the sink and returns how many medicines it holds. */
-    public long export(Request request, Sink sink) {
+    public long export(Request request, Format format, Sink sink) {
         permissions.require(EXPORT);
         UUID tenantId = TenantContext.requireTenantId();
         ItemQueries.Filter filter = list.filter(tenantId, request.q(), request.manufacturerId(),
@@ -106,15 +126,15 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
             }
             // Reads aren't audited, but this hands the whole master out of the system: say who took it and with what.
             audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.ITEM, null,
-                    "Downloaded the medicine list (" + n + " medicines)").after(auditedFilters(request, n)));
+                    "Downloaded the medicine list (" + n + " medicines)").after(auditedFilters(request, format, n)));
             return n;
         });
 
         List<ImportColumn> cols = columns.columns();
         List<String[]> schedules = queries.schedules();
-        String filename = "medicines-" + STAMP.format(clock.instant().atZone(LOCAL_DAY)) + ".csv";
-        try (OutputStream out = sink.open(filename, CONTENT_TYPE);
-                MedicineCsv csv = new MedicineCsv(out, cols.stream().map(ImportColumn::label).toList())) {
+        String filename = "medicines-" + STAMP.format(clock.instant().atZone(LOCAL_DAY)) + "." + format.extension;
+        try (OutputStream out = sink.open(filename, format.contentType);
+                MedicineFile file = format.open(out, cols.stream().map(ImportColumn::label).toList())) {
             int offset = 0;
             long written = 0;
             while (written < total) {
@@ -125,20 +145,22 @@ public class ItemExportService implements com.setupsworks.marunthagam.modules.ca
                     break;
                 }
                 for (ItemQueries.Row row : rows) {
-                    csv.row(cells(cols, row));
+                    file.row(cells(cols, row));
                 }
                 offset += rows.size();
                 written += rows.size();
             }
+            file.finish();
             return written;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
     }
 
-    private static Map<String, Object> auditedFilters(Request r, long rows) {
+    private static Map<String, Object> auditedFilters(Request r, Format format, long rows) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("rows", rows);
+        m.put("format", format.name());
         putIfSet(m, "search", r.q());
         putIfSet(m, "manufacturerId", r.manufacturerId());
         putIfSet(m, "dosageForm", r.dosageForm());

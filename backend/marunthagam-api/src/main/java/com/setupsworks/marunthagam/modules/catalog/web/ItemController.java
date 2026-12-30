@@ -328,25 +328,30 @@ class ItemController {
         return service.list(new Query(q, manufacturerId, dosageForm, schedule, status, page, size));
     }
 
-    @Operation(summary = "Download the medicines as a CSV file (same columns as the medicine import)",
+    @Operation(summary = "Download the medicines as a CSV or Excel file (same columns as the medicine import)",
             description = "The same filters as the list (q, manufacturerId, dosageForm, schedule, status; no paging). "
+                    + "format CSV (default) or XLSX. The CSV is "
                     + "UTF-8 with a byte-order mark so Excel opens it; the header row is the import's column labels; "
-                    + "sorted by name. A cell starting with = + - @ gets a leading apostrophe. Excel (.xlsx) is not built. "
+                    + "sorted by name. A CSV cell starting with = + - @ gets a leading apostrophe; every Excel cell is text. "
                     + "Needs catalog.item.export. Written while read, so a large file is not held in memory.")
-    @ApiResponse(responseCode = "200", description = "The file, filename medicines-yyyyMMdd.csv",
-            content = @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")))
+    @ApiResponse(responseCode = "200", description = "The file, filename medicines-yyyyMMdd.csv or .xlsx",
+            content = { @Content(mediaType = "text/csv", schema = @Schema(type = "string", format = "binary")),
+                    @Content(mediaType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                            schema = @Schema(type = "string", format = "binary")) })
     @ApiResponse(responseCode = "400", description = "CATALOG_SEARCH_TOO_SHORT, CATALOG_SCHEDULE_UNKNOWN, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "422", description = "CATALOG_EXPORT_TOO_LARGE (narrow the filters)")
-    @GetMapping(path = "/export", produces = { "text/csv", MediaType.APPLICATION_JSON_VALUE })
+    @GetMapping(path = "/export", produces = { "text/csv",
+            "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", MediaType.APPLICATION_JSON_VALUE })
     void exportItems(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID manufacturerId,
             @RequestParam(required = false) @Size(max = 60) String dosageForm,
             @RequestParam(required = false) @Size(max = 10) String schedule,
-            @RequestParam(defaultValue = "ACTIVE") StatusFilter status, HttpServletResponse response) {
+            @RequestParam(defaultValue = "ACTIVE") StatusFilter status,
+            @RequestParam(defaultValue = "CSV") ItemExportService.Format format, HttpServletResponse response) {
         // Written straight to the response in this request's thread (the tenant is a thread-local), after the
         // service has checked permission, filters and size; so an error is still a normal Problem Details answer.
-        exports.export(new Request(q, manufacturerId, dosageForm, schedule, status), (filename, contentType) -> {
+        exports.export(new Request(q, manufacturerId, dosageForm, schedule, status), format, (filename, contentType) -> {
             response.setContentType(contentType);
             response.setHeader(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + filename + "\"");
             response.setHeader(HttpHeaders.CACHE_CONTROL, "no-store");
