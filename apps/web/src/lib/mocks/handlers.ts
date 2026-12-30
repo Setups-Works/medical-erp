@@ -16847,7 +16847,28 @@ const bannedToday = () => {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 };
+const bannedDismissed = new Set<string>();
+/** The official list is loaded only with sessionStorage "meno.mock.banned" = "official": one made-up notice that the sample cough syrup matches. */
+const officialMatches = (user: { tenantId: string }) => {
+  if (bannedFlag() !== "official") return [];
+  const noticeId = "0192f3a4-3000-7000-8000-000000000001";
+  return mockItems()
+    .filter((i) => i.composition?.startsWith("Dextromethorphan") && !bannedDismissed.has(`${user.tenantId}|${i.id}`) && !mockBanned.some((e) => e.tenantId === user.tenantId && e.itemId === i.id))
+    .map((i) => ({ noticeId, title: "Test notice", noticeComposition: "Dextromethorphan", referenceNo: "TEST S.O. 1(E)", notifiedOn: "2024-08-02", itemId: i.id, itemName: i.name, itemComposition: i.composition }));
+};
 const bannedHandlers = [
+  http.get(`${API}/compliance/banned-drugs/matches`, withAuth(({ user }) => {
+    if (!permissionsOf(user).includes("compliance.banned.view")) return denied();
+    const items = officialMatches(user);
+    return HttpResponse.json(bannedFlag() === "official" ? { listLoaded: true, listDate: "2024-08-02", notices: 1, total: items.length, items } : { listLoaded: false, notices: 0, total: 0, items: [] });
+  })),
+  http.post(`${API}/compliance/banned-drugs/matches/dismiss`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("compliance.banned.manage")) return denied();
+    const b = (await request.json()) as { itemId: string };
+    if (!officialMatches(user).some((m) => m.itemId === b.itemId)) return problem(404, "COMPLIANCE_BANNED_MATCH_NOT_FOUND", "This match is no longer on the list.");
+    bannedDismissed.add(`${user.tenantId}|${b.itemId}`);
+    return new HttpResponse(null, { status: 204 });
+  })),
   http.get(`${API}/compliance/banned-drugs/options`, withAuth(({ user }) => !permissionsOf(user).includes("compliance.banned.view") ? denied() : HttpResponse.json({
     kinds: [{ code: "BANNED", label: "Banned" }, { code: "RECALLED", label: "Recalled" }],
     statuses: [{ code: "ACTIVE", label: "Active" }, { code: "LIFTED", label: "Lifted" }],
@@ -16909,7 +16930,7 @@ const bannedHandlers = [
     const itemId = str(b.itemId);
     const item = itemId ? mockItems().find((i) => i.id === itemId) : undefined;
     if (itemId && !item) return problem(404, "COMPLIANCE_BANNED_ITEM_NOT_FOUND", "This medicine doesn't exist.", { field: "itemId" });
-    if (mockBanned.some((e) => e.tenantId === user.tenantId && e.status === "ACTIVE" && e.kind === kind && e.title.toLowerCase() === title.toLowerCase() && (e.batchNo ?? "") === (batchNo ?? "") && e.referenceNo.toLowerCase() === referenceNo.toLowerCase()))
+    if (mockBanned.some((e) => e.tenantId === user.tenantId && e.status === "ACTIVE" && e.kind === kind && e.title.toLowerCase() === title.toLowerCase() && (e.batchNo ?? "") === (batchNo ?? "") && e.itemId === itemId && e.referenceNo.toLowerCase() === referenceNo.toLowerCase()))
       return problem(409, "COMPLIANCE_BANNED_DUPLICATE", "This notice is already on the list for this medicine and batch.");
     const now = new Date().toISOString();
     const next: MockBanned = { id: newId(), tenantId: user.tenantId, kind, title, itemId, itemName: item?.name, batchNo, referenceNo, notifiedOn, sourceNote: str(b.sourceNote), reason: str(b.reason), status: "ACTIVE", key, createdAt: now, updatedAt: now, version: 0 };

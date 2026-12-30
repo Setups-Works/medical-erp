@@ -103,14 +103,16 @@ public class BannedDrugStore {
     }
 
     /** An active entry with the same notice: the same rule as {@code ux_banned_drug_active_notice}. */
-    public boolean activeDuplicate(UUID tenantId, String kind, String title, String batchNo, String referenceNo) {
+    public boolean activeDuplicate(UUID tenantId, String kind, String title, UUID itemId, String batchNo,
+            String referenceNo) {
         return Boolean.TRUE.equals(jdbc.queryForObject("""
                 select exists (select 1 from compliance_banned_drug
                                 where tenant_id = :tenantId and status = 'ACTIVE' and kind = :kind
                                   and lower(title) = lower(:title) and coalesce(batch_no, '') = coalesce(:batchNo, '')
-                                  and lower(reference_no) = lower(:referenceNo))""",
+                                  and lower(reference_no) = lower(:referenceNo)
+                                  and item_id is not distinct from cast(:itemId as uuid))""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("kind", kind).addValue("title", title)
-                        .addValue("batchNo", batchNo).addValue("referenceNo", referenceNo),
+                        .addValue("batchNo", batchNo).addValue("referenceNo", referenceNo).addValue("itemId", itemId),
                 Boolean.class));
     }
 
