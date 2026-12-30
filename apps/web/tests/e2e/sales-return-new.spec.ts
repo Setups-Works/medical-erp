@@ -74,12 +74,13 @@ test.describe("create sales return", () => {
 
     // A prescription medicine is refused with its reason.
     await page.getByTestId("nbr-picker-search").fill("Example Syrup");
-    await page.getByTestId("nbr-picker-results").getByRole("button").first().click();
+    await page.getByTestId("nbr-picker-results").getByRole("button", { name: /Example Syrup/ }).first().click();
     await expect(page.getByTestId("nbr-pick-error")).toContainText("Ask for the bill");
     await expect(page.getByTestId("nbr-line")).toHaveCount(0);
 
     await page.getByTestId("nbr-picker-search").fill("Sample Tab");
-    await page.getByTestId("nbr-picker-results").getByRole("button").first().click();
+    // The old matches stay until the new ones arrive: pick by name.
+    await page.getByTestId("nbr-picker-results").getByRole("button", { name: /Sample Tab/ }).first().click();
     await page.getByTestId("nbr-qty").fill("9");
     await page.getByTestId("nbr-customer").fill("Test Customer");
     await page.getByRole("combobox", { name: /^Reason/ }).click();
