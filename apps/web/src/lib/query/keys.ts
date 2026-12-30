@@ -669,6 +669,7 @@ export const keys = {
     // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)
     creditNotes: (filter: Record<string, string | undefined>, page: number) => ["sales", "credit-notes", filter, page] as const,
     creditNoteDetail: (id: string) => ["sales", "credit-notes", "detail", id] as const,
+    creditNotePrint: (id: string) => ["sales", "credit-notes", "print", id] as const,
     creditNoteOptions: ["sales", "credit-notes", "options"] as const,
     // document masters (sales /api/v1/document-masters/{kind}, DOC-04) — Nitheesh
     masters: ["sales", "document-masters"] as const,

@@ -11259,8 +11259,7 @@ const returnInspectionHandlers = [
     }),
   ),
 ];
-// ---- sales credit notes (RET-02, read only): no posted sales return exists until counter billing and returns are built, so the
-// default answer is an empty page. E2E only: sessionStorage "meno.mock.salescreditnotes" = "empty" (the default), "many" (30
+// ---- sales credit notes (RET-02): the default answer is an empty page. E2E only: sessionStorage "meno.mock.salescreditnotes" = "empty" (the default), "many" (30
 // fake notes: three cancelled, three drafts, every third a walk-in; 25 + 5 over two pages) or "error" (500). Honours q, status,
 // settleMode, from, to, page and size, and answers the API's 400s (short search, bad status, bad settlement, from after to) and
 // the 404 of a note that isn't there. All names and numbers are made up.
@@ -11270,11 +11269,11 @@ const SALES_CREDIT_NOTE_SETTLES: [string, string][] = [
   ["CARRY_FORWARD", "Use on future bills"],
 ];
 const SALES_CREDIT_NOTE_ACTION_REASONS: [string, string][] = [
-  ["NEW_CREDIT_NOTE", "A credit note is raised from a posted sales return, and returns are not posted yet."],
+  ["NEW_CREDIT_NOTE", "A credit note is raised by posting a sales return."],
   ["REFUND", "The settlement is chosen when the sales return is posted."],
   ["ADJUST_OUTSTANDING", "The settlement is chosen when the sales return is posted."],
   ["CARRY_FORWARD", "The settlement is chosen when the sales return is posted."],
-  ["PRINT", "Printing needs posted credit notes and the print templates, which are not built yet."],
+  ["PRINT", "Open a posted credit note and choose Print."],
 ];
 const salesCreditNoteFlag = () => {
   try {
@@ -11337,7 +11336,48 @@ const salesCreditNoteDetail = (n: (typeof SAMPLE_SALES_CREDIT_NOTES)[number]) =>
   createdAt: `${n.noteDate}T05:00:00Z`,
   version: 0,
 });
+/** Prints made in this tab, per credit note: copy 1 is the original. */
+const creditNotePrints = (id: string): { copyNo: number; duplicate: boolean; printedByName: string; printedAt: string }[] => JSON.parse(sessionStorage.getItem(`meno.mock.salescreditnotes.prints.${id}`) ?? "[]");
+const printableCreditNote = (id: unknown) => {
+  const n = salesCreditNoteFlag() === "many" ? SAMPLE_SALES_CREDIT_NOTES.find((x) => x.id === id) : undefined;
+  if (!n) return { stop: problem(404, "RETURNS_CREDIT_NOTE_NOT_FOUND", "This credit note isn't there.") };
+  if (n.status !== "POSTED") return { stop: problem(422, "RETURNS_CREDIT_NOTE_NOT_POSTED", "Only a posted credit note can be printed.") };
+  return { n };
+};
 const salesCreditNoteHandlers = [
+  http.get(
+    `${API}/sales-credit-notes/:id/print`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("returns.creditnote.print")) return denied();
+      const { n, stop } = printableCreditNote(params.id);
+      if (!n) return stop;
+      const history = creditNotePrints(n.id);
+      return HttpResponse.json({
+        note: salesCreditNoteDetail(n),
+        supplier: { companyName: "Sample Medicals", tradeName: null, gstin: "33AAAAA0000A1Z5", address: "1 Sample Street, Chennai, 600001", phone: "9800000000" },
+        customerAddress: n.customerName ? "5 Sample Road, Chennai, 600002" : null,
+        lines: [{ lineNo: 1, itemName: "Sample Tablet 500", batchNo: "SB1", qty: "2.0000", rate: "10.0000", gstRate: "12.0000", taxable: "20.0000", cgst: "1.2000", sgst: "1.2000", igst: "0.0000", total: "22.4000" }],
+        headerLines: null,
+        terms: null,
+        practice: false,
+        printCount: history.length,
+        nextCopyNo: history.length + 1,
+        history,
+      });
+    }),
+  ),
+  http.post(
+    `${API}/sales-credit-notes/:id/prints`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("returns.creditnote.print")) return denied();
+      const { n, stop } = printableCreditNote(params.id);
+      if (!n) return stop;
+      const before = creditNotePrints(n.id);
+      const copy = { copyNo: before.length + 1, duplicate: before.length > 0, printedByName: user.fullName, printedAt: new Date().toISOString() };
+      sessionStorage.setItem(`meno.mock.salescreditnotes.prints.${n.id}`, JSON.stringify([copy, ...before]));
+      return HttpResponse.json({ copy, printCount: copy.copyNo, replayed: false }, { status: 201 });
+    }),
+  ),
   http.get(
     `${API}/sales-credit-notes/options`,
     withAuth(({ user }) => {
@@ -11368,7 +11408,7 @@ const salesCreditNoteHandlers = [
       return HttpResponse.json({
         ...pageOf(all, p),
         summary: { noteCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((n) => n.status === "DRAFT").length },
-        actions: SALES_CREDIT_NOTE_ACTION_REASONS.map(([key, reason]) => ({ key, available: false, reason })),
+        actions: SALES_CREDIT_NOTE_ACTION_REASONS.map(([key, reason]) => ({ key, available: key === "PRINT", reason })),
       });
     }),
   ),

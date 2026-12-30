@@ -455,11 +455,6 @@ tags:
   name: Account statements
 - description: "The customer and retailer master: list and search."
   name: Customers
-- description: "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED.\
-    \ Settlement: refund, adjust against outstanding or use on future bills. Money\
-    \ is decimal text with 4 decimals. Reading only: raising, settling and printing\
-    \ a credit note are not built yet."
-  name: Sales credit notes
 - description: Named lists of selling rates before GST.
   name: Price lists
 - description: "Rules that spot unusual activity by one person, the alerts they raise\
@@ -647,6 +642,11 @@ tags:
 - description: "Marunthagam staff only: recovery targets, backups and their copies,\
     \ restore drills and performance budgets."
   name: Reliability
+- description: "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED.\
+    \ Settlement: refund, adjust against outstanding or use on future bills. Money\
+    \ is decimal text with 4 decimals. A note is raised and settled by posting a sales\
+    \ return."
+  name: Sales credit notes
 - description: "Count what is on the shelf against the system, then post the differences\
     \ into the stock ledger."
   name: Stock counts
@@ -4266,6 +4266,7 @@ paths:
           - BANK_ACCOUNT
           - CHEQUE
           - RATE_NOTE
+          - SALES_CREDIT_NOTE
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
@@ -4610,6 +4611,7 @@ paths:
           - BANK_ACCOUNT
           - CHEQUE
           - RATE_NOTE
+          - SALES_CREDIT_NOTE
           - PERIOD_LOCK
           - JOURNAL
           - COMMISSION_VOUCHER
@@ -40085,9 +40087,8 @@ paths:
         \ partyId (a customer), branchId, settleMode (a code from /options), from\
         \ / to (note date, yyyy-MM-dd, inclusive; from not after to). net is the note\
         \ total after round-off. summary covers the whole filtered set: noteCount,\
-        \ netTotal (POSTED notes only) and draftCount. actions lists what can be done\
-        \ on the page; none is built yet so each says available false with a reason.\
-        \ Needs returns.creditnote.view."
+        \ netTotal (POSTED notes only) and draftCount. actions says where each thing\
+        \ is done; PRINT is available when the caller may print. Needs returns.creditnote.view."
       operationId: list_17
       parameters:
       - in: query
@@ -40235,6 +40236,106 @@ paths:
                 $ref: "#/components/schemas/SalesCreditNoteDetail"
           description: RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note)
       summary: One sales credit note
+      tags:
+      - Sales credit notes
+  /api/v1/sales-credit-notes/{id}/print:
+    get:
+      description: "The posted note, supplier, recipient's address, lines (one per\
+        \ GST rate on a rate-difference note), how many copies were printed and the\
+        \ history (newest first, 20). Needs returns.creditnote.print."
+      operationId: printView
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintView"
+          description: The print view
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintView"
+          description: RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintView"
+          description: RETURNS_CREDIT_NOTE_NOT_POSTED
+      summary: Everything the credit note paper shows
+      tags:
+      - Sales credit notes
+  /api/v1/sales-credit-notes/{id}/prints:
+    post:
+      description: "Copy 1 is the original, copy 2 onwards is a duplicate copy. Idempotency-Key\
+        \ makes a retry return the same copy (200, replayed true). 201 on a new print.\
+        \ Needs returns.creditnote.print."
+      operationId: print_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintResult"
+          description: The copy this request already made
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintResult"
+          description: A new copy
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintResult"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintResult"
+          description: RETURNS_CREDIT_NOTE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintResult"
+          description: COMMON_IDEMPOTENCY_KEY_REUSED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CreditNotePrintResult"
+          description: RETURNS_CREDIT_NOTE_NOT_POSTED
+      summary: Record a print of a credit note and get its copy number
       tags:
       - Sales credit notes
   /api/v1/sales-orders:
@@ -60981,6 +61082,100 @@ components:
         overdueCount:
           type: integer
           format: int64
+    CreditNotePrintCopy:
+      type: object
+      properties:
+        copyNo:
+          type: integer
+          format: int32
+        duplicate:
+          type: boolean
+        printedAt:
+          type: string
+          format: date-time
+        printedBy:
+          type: string
+          format: uuid
+        printedByName:
+          type: string
+    CreditNotePrintLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    CreditNotePrintResult:
+      type: object
+      properties:
+        copy:
+          $ref: "#/components/schemas/CreditNotePrintCopy"
+        printCount:
+          type: integer
+          format: int32
+        replayed:
+          type: boolean
+    CreditNotePrintSupplier:
+      type: object
+      properties:
+        address:
+          type: string
+        companyName:
+          type: string
+        gstin:
+          type: string
+        phone:
+          type: string
+        tradeName:
+          type: string
+    CreditNotePrintView:
+      type: object
+      properties:
+        customerAddress:
+          type: string
+        headerLines:
+          type: string
+        history:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditNotePrintCopy"
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreditNotePrintLine"
+        nextCopyNo:
+          type: integer
+          format: int32
+        note:
+          $ref: "#/components/schemas/SalesCreditNoteDetail"
+        practice:
+          type: boolean
+        printCount:
+          type: integer
+          format: int32
+        supplier:
+          $ref: "#/components/schemas/CreditNotePrintSupplier"
+        terms:
+          type: string
     CreditNoteRequest:
       type: object
       properties:

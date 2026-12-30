@@ -77,7 +77,7 @@ class SalesCreditNoteIntegrationTest {
     }
 
     @Test
-    void anEmptyTenantSeesAnEmptyListWithTheNotBuiltActions() throws Exception {
+    void anEmptyTenantSeesAnEmptyListWithWhatIsDoneWhere() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "scn-empty", "items-terms");
         books(owner);
         call(get(BASE), owner).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0))
@@ -90,7 +90,83 @@ class SalesCreditNoteIntegrationTest {
                 .andExpect(jsonPath("$.actions[0].available").value(false))
                 .andExpect(jsonPath("$.actions[0].reason").isNotEmpty())
                 .andExpect(jsonPath("$.actions[1].key").value("REFUND"))
-                .andExpect(jsonPath("$.actions[1].available").value(false));
+                .andExpect(jsonPath("$.actions[1].available").value(false))
+                .andExpect(jsonPath("$.actions[4].key").value("PRINT"))
+                .andExpect(jsonPath("$.actions[4].available").value(true));
+    }
+
+    @Test
+    void aPostedNoteIsPrintedWithCopyNumbersAndARetryMakesNoSecondCopy() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "scn-print", "items-terms");
+        Books books = books(owner);
+        UUID asha = party(owner, "Asha Customer", "CUSTOMER");
+        UUID invoice = invoice(owner, books, asha, "INV/0001");
+        UUID salesReturn = salesReturn(owner, books, "SR/0001", invoice, asha);
+        UUID note = insertNote(owner, books, "CN/0001", LocalDate.now(), asha, null, salesReturn, invoice, "REFUND",
+                "POSTED", null);
+        UUID item = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            jdbc.update("""
+                    insert into item (id, tenant_id, name, created_at, updated_at) values (?, ?, 'Sample Tablet', now(), now())""",
+                    item, owner.tenantId());
+            jdbc.update("""
+                    insert into party_address (id, tenant_id, party_id, address_type, line1, pincode, state_code, city,
+                                               created_at, updated_at)
+                    values (?, ?, ?, (select code from lookup_option where list_code = 'party_address_type' limit 1),
+                            '5 Sample Road', '600002', '33', 'Chennai', now(), now())""",
+                    Uuids.v7(), owner.tenantId(), asha);
+            return jdbc.update("""
+                    insert into sales_return_line (id, tenant_id, branch_id, return_id, line_no, item_id, item_name,
+                                                   batch_no, qty, rate, gst_rate, taxable, cgst, sgst, line_total,
+                                                   created_at, updated_at)
+                    values (?, ?, ?, ?, 1, ?, 'Sample Tablet', 'B1', 2, 50, 12, 100, 6, 6, 112, now(), now())""",
+                    Uuids.v7(), owner.tenantId(), books.branch(), salesReturn, item);
+        });
+        String print = BASE + "/" + note + "/print";
+        call(get(print), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.note.creditNoteNo").value("CN/0001"))
+                .andExpect(jsonPath("$.note.invoice.docNo").value("INV/0001"))
+                .andExpect(jsonPath("$.supplier.companyName").value("Test Medicals"))
+                .andExpect(jsonPath("$.supplier.address").value("1 Test Street, Chennai, 600001"))
+                .andExpect(jsonPath("$.customerAddress").value("5 Sample Road, Chennai, 600002"))
+                .andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.lines[0].itemName").value("Sample Tablet"))
+                .andExpect(jsonPath("$.lines[0].gstRate").value("12.0000"))
+                .andExpect(jsonPath("$.lines[0].total").value("112.0000"))
+                .andExpect(jsonPath("$.practice").value(false))
+                .andExpect(jsonPath("$.printCount").value(0)).andExpect(jsonPath("$.nextCopyNo").value(1));
+
+        String prints = BASE + "/" + note + "/prints";
+        String key = UUID.randomUUID().toString();
+        call(post(prints).header("Idempotency-Key", key), owner).andExpect(status().isCreated())
+                .andExpect(jsonPath("$.copy.copyNo").value(1)).andExpect(jsonPath("$.copy.duplicate").value(false));
+        call(post(prints).header("Idempotency-Key", key), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.replayed").value(true)).andExpect(jsonPath("$.printCount").value(1));
+        call(post(prints), owner).andExpect(status().isCreated()).andExpect(jsonPath("$.copy.copyNo").value(2))
+                .andExpect(jsonPath("$.copy.duplicate").value(true));
+        call(get(print), owner).andExpect(jsonPath("$.printCount").value(2))
+                .andExpect(jsonPath("$.history[0].copyNo").value(2)).andExpect(jsonPath("$.history.length()").value(2));
+
+        UUID other = insertNote(owner, books, "CN/0002", LocalDate.now(), asha, null, null, null, "REFUND", "POSTED", null);
+        call(post(BASE + "/" + other + "/prints").header("Idempotency-Key", key), owner).andExpect(status().isConflict());
+        // The log can't be rewritten, and a draft is not paper.
+        assertThatThrownBy(() -> TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update sales_credit_note_print_log set copy_no = 9")))
+                .isInstanceOf(DataIntegrityViolationException.class);
+        UUID draft = insertNote(owner, books, "CN/0003", LocalDate.now(), asha, null, null, null, null, "DRAFT", null);
+        call(get(BASE + "/" + draft + "/print"), owner).andExpect(status().is(422))
+                .andExpect(jsonPath("$.code").value("RETURNS_CREDIT_NOTE_NOT_POSTED"));
+        call(post(BASE + "/" + draft + "/prints"), owner).andExpect(status().is(422));
+
+        // Another business gets the same 404 as for a note that never existed; a biller may not print.
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "scn-print-b", "items-terms");
+        books(stranger);
+        call(get(print), stranger).andExpect(status().isNotFound());
+        call(post(prints), stranger).andExpect(status().isNotFound());
+        String biller = staff(owner, "BILLING_OPERATOR", books.branch());
+        mvc.perform(get(print).header("Authorization", biller)).andExpect(status().isForbidden());
+        mvc.perform(post(prints).header("Authorization", biller)).andExpect(status().isForbidden());
+        mvc.perform(get(print)).andExpect(status().isUnauthorized());
     }
 
     @Test
