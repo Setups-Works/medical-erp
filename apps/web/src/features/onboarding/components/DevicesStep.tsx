@@ -74,7 +74,7 @@ export function DevicesStep() {
           </div>
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="desktop-note">
-          Printing without a dialog, the cash drawer test and the desktop installer come with the desktop app (not built yet).
+          Printing without a dialog and opening the cash drawer work in the desktop app. In a browser, bills print through the browser&rsquo;s own print window.
         </p>
 
         <div className="grid gap-6 border-t border-line pt-5 lg:grid-cols-3">

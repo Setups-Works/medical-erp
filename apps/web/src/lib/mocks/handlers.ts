@@ -10690,6 +10690,7 @@ const SAMPLE_SALES_INVOICES = Array.from({ length: 30 }, (_, k) => {
     customerGstin: named && i % 3 === 2 ? "33ABCDE1234F1Z5" : null,
     partyId: named ? `00000000-0000-4000-8000-0000000200${i % 3}` : null,
     status: i % 10 === 0 ? "CANCELLED" : "POSTED",
+    saleType: named && i % 3 === 2 ? "WHOLESALE" : "RETAIL",
     lineCount: (i % 4) + 1,
     gross: (net + 5).toFixed(4),
     discount: "5.0000",
@@ -10889,7 +10890,7 @@ const salesInvoiceHandlers = [
       if (from && to && from > to) return invalid("SALES_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
       if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > SALES_MAX_RANGE_DAYS) return invalid("SALES_DATE_RANGE_INVALID", `Pick a period of at most ${SALES_MAX_RANGE_DAYS} days.`);
       const all = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES : [])
-        .filter((i) => (status === "ALL" || i.status === status) && (!q || `${i.docNo} ${i.customerName ?? ""} ${i.customerGstin ?? ""}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .filter((i) => (status === "ALL" || i.status === status) && (!p.get("saleType") || p.get("saleType") === i.saleType) && (!q || `${i.docNo} ${i.customerName ?? ""} ${i.customerGstin ?? ""}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
         .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
       const net = all.filter((i) => i.status !== "CANCELLED").reduce((sum, i) => sum + Number(i.net), 0);
       return HttpResponse.json({

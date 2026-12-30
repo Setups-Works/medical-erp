@@ -17,7 +17,7 @@ test.describe("sales invoices", () => {
     await signUpThroughForm(page);
     await page.goto("/sales/invoices/");
     await expect(page.getByRole("heading", { level: 1, name: "Sales invoices" })).toBeVisible();
-    await expect(page.getByText("No sales invoices yet. Invoices appear here once counter billing is in.")).toBeVisible();
+    await expect(page.getByText("No sales invoices yet. Bills from the counter and new invoices appear here.")).toBeVisible();
     await expect(figures(page)).toContainText("Invoices");
     await expect(figures(page)).toContainText("₹0.00");
     await expect(page.getByTestId("si-note")).toContainText("Open an invoice by its number");

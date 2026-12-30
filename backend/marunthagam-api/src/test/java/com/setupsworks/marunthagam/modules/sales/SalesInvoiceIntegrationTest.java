@@ -117,6 +117,19 @@ class SalesInvoiceIntegrationTest {
         org.assertj.core.api.Assertions.assertThat(JsonPath.<String>read(all, "$.items[2].id"))
                 .isEqualTo((shopFirst ? may : betaMay).toString());
 
+        // Sale type: only the wholesale invoice, with its own summary; anything else is a 400.
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update sales_invoice set sale_type = 'WHOLESALE' where id = ?", betaMay));
+        call(get(BASE).param("saleType", "wholesale"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(betaMay.toString()))
+                .andExpect(jsonPath("$.items[0].saleType").value("WHOLESALE"))
+                .andExpect(jsonPath("$.summary.netTotal").value("398.0000"));
+        call(get(BASE).param("saleType", "RETAIL"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(3));
+        call(get(BASE).param("saleType", "EXPORT"), owner).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("SALES_TYPE_INVALID"));
+
         // The whole shape of one item, money as 4-decimal text, tax = cgst + sgst + igst + cess.
         call(get(BASE).param("q", "INV/1"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalItems").value(1))

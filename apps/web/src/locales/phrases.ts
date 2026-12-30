@@ -112,7 +112,7 @@ Retailer Orders|சில்லறை வியாபாரி ஆர்டர�
 Scheme Claims|திட்ட உரிமைக்கோரல்கள்|स्कीम क्लेम
 Delivery Planning|விநியோகத் திட்டம்|डिलीवरी योजना
 Routes|வழித்தடங்கள்|रूट
-Wholesale Invoice|மொத்த விற்பனை பில்|थोक बिल
+Wholesale Invoices|மொத்த விற்பனை பில்கள்|थोक बिल
 Bulk Billing|மொத்தமாக பில்லிங்|एक साथ बिलिंग
 Distributor Pricing|விநியோகஸ்தர் விலை|वितरक मूल्य
 Price Lists|விலைப் பட்டியல்கள்|मूल्य सूचियाँ

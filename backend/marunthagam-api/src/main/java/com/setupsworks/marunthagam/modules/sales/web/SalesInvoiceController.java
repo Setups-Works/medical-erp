@@ -44,8 +44,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 @RestController
 @RequestMapping(path = "/api/v1/sales/invoices", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Sales invoices", description = "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts are "
-        + "never listed). Only the list and the details exist so far: billing, posting, credit notes and printing are not built, so "
-        + "no invoice can be created yet. Money is decimal text with 4 decimals.")
+        + "never listed). Money is decimal text with 4 decimals.")
 class SalesInvoiceController {
 
     private final SalesInvoiceService service;
@@ -111,35 +110,35 @@ class SalesInvoiceController {
             description = "Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): "
                     + "q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, "
                     + "CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), "
-                    + "partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not "
+                    + "saleType (RETAIL or WHOLESALE; default both), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not "
                     + "after to; at most meno.sales.invoice-max-range-days days apart when both are given). "
                     + "customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + "
                     + "SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole "
                     + "filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. "
-                    + "actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL); none is built yet "
-                    + "so each says available false with a reason. Needs sales.invoice.view.")
+                    + "actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL), with a reason when it "
+                    + "can't be done from the list. Needs sales.invoice.view.")
     @ApiResponse(responseCode = "200", description = "One page of invoices")
-    @ApiResponse(responseCode = "400", description = "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, "
+    @ApiResponse(responseCode = "400", description = "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_TYPE_INVALID, "
             + "SALES_DATE_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND")
     @GetMapping
     InvoicePage list(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 20) String status,
+            @RequestParam(required = false) @Size(max = 10) String saleType,
             @RequestParam(required = false) UUID partyId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return service.list(new SalesInvoiceService.Filters(q, status, partyId, branchId, from, to), page, size);
+        return service.list(new SalesInvoiceService.Filters(q, status, saleType, partyId, branchId, from, to), page, size);
     }
 
     @Operation(summary = "One sales invoice with its lines",
             description = "A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), "
                     + "lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, "
                     + "net = total after round-off), posting and cancellation facts and actions (REPRINT, "
-                    + "SHARE_WHATSAPP, SHARE_SMS, CANCEL; none is built yet so each says available false with a "
-                    + "reason). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an "
+                    + "SHARE_WHATSAPP, SHARE_SMS, CANCEL, each with a reason when it can't be done). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an "
                     + "unknown id and another tenant's id are all 404. Needs sales.invoice.view.")
     @ApiResponse(responseCode = "200", description = "The invoice")
     @ApiResponse(responseCode = "400", description = "The id is not a UUID")

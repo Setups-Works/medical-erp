@@ -51,7 +51,7 @@ public class SalesInvoiceStore {
     public record PharmacistFacts(UUID id, String name, String regNo, String councilState) {}
 
     public record Row(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName, String customerName,
-            String customerGstin, UUID partyId, String status, long lineCount, BigDecimal gross, BigDecimal discount,
+            String customerGstin, UUID partyId, String status, String saleType, long lineCount, BigDecimal gross, BigDecimal discount,
             BigDecimal taxable, BigDecimal tax, BigDecimal roundOff, BigDecimal net, Instant postedAt) {
     }
 
@@ -60,7 +60,7 @@ public class SalesInvoiceStore {
     }
 
     /** List filters; every one is optional. {@code status} is POSTED or CANCELLED (null = both). */
-    public record Filter(String status, UUID partyId, UUID branchId, String pattern, LocalDate from, LocalDate to) {
+    public record Filter(String status, String saleType, UUID partyId, UUID branchId, String pattern, LocalDate from, LocalDate to) {
     }
 
     /** One invoice with everything the details page shows besides its lines. */
@@ -109,7 +109,7 @@ public class SalesInvoiceStore {
         MapSqlParameterSource p = tenant(tenantId).addValue("offset", offset).addValue("limit", limit);
         return jdbc.query("""
                 select i.id, i.doc_no, i.doc_date, i.branch_id, b.name as branch_name,
-                       coalesce(i.customer_name, p.name) as customer_name, i.customer_gstin, i.party_id, i.status,
+                       coalesce(i.customer_name, p.name) as customer_name, i.customer_gstin, i.party_id, i.status, i.sale_type,
                        (select count(*) from sales_line l where l.tenant_id = i.tenant_id and l.invoice_id = i.id)
                            as line_count,
                        i.gross_total, i.discount_total, i.taxable_total,
@@ -485,6 +485,10 @@ public class SalesInvoiceStore {
             c.add("i.status = :status");
             p.addValue("status", f.status());
         }
+        if (f.saleType() != null) {
+            c.add("i.sale_type = :saleType");
+            p.addValue("saleType", f.saleType());
+        }
         if (f.partyId() != null) {
             c.add("i.party_id = :partyId");
             p.addValue("partyId", f.partyId());
@@ -547,7 +551,7 @@ public class SalesInvoiceStore {
         return new Row(rs.getObject("id", UUID.class), rs.getString("doc_no"), rs.getDate("doc_date").toLocalDate(),
                 rs.getObject("branch_id", UUID.class), rs.getString("branch_name"), rs.getString("customer_name"),
                 rs.getString("customer_gstin"), rs.getObject("party_id", UUID.class), rs.getString("status"),
-                rs.getLong("line_count"), rs.getBigDecimal("gross_total"), rs.getBigDecimal("discount_total"),
+                rs.getString("sale_type"), rs.getLong("line_count"), rs.getBigDecimal("gross_total"), rs.getBigDecimal("discount_total"),
                 rs.getBigDecimal("taxable_total"), rs.getBigDecimal("tax_total"), rs.getBigDecimal("round_off"),
                 rs.getBigDecimal("grand_total"), posted == null ? null : posted.toInstant());
     }
