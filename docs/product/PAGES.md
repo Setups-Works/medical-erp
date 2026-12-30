@@ -80,7 +80,7 @@ Masters that every other module depends on.
 | Drug classification | `/masters/schedules` | Prescription and schedule categories (rules are data) | CAT-03 | P2 | Kamesh | Ashok | OW PH | Prakalya |
 | Unit master | `/masters/units` | Tablet, strip, box, bottle | CAT-17 | P2 | Kamesh | Ashok | OW IM | Prakalya |
 | Unit conversion | `/masters/units/conversions` | Box → strip → tablet | CAT-17, CAT-05 | P4 | Kamesh | Ashok | OW IM | Prakalya |
-| Barcode management | `/masters/barcodes` | Barcodes and QR, label printing | CAT-04, INV-15 | P5 | Kamesh | Ashok | OW IM | Prakalya |
+| Barcode management | `/masters/barcodes` | Barcodes and QR, label printing (browser, or straight to an ESC/POS label printer from the desktop app) | CAT-04, INV-15 | P5 | Kamesh | Ashok | OW IM | Prakalya |
 | Medicine import | `/admin/imports?type=items` | Excel/CSV import with row errors | PLT-16, ADM-06 | P3 | Nitheesh | Nitheesh | OW IM | Ashok |
 | Medicine export | `/masters/items/export` | Excel/CSV export | CAT-18 | P3 | Kamesh | Ashok | OW IM | Prakalya |
 | Item merge | `/masters/items/merge` | Merge duplicate medicines, history kept | CAT-11 | P3 | Kamesh | Ashok | OW IM | Prakalya |

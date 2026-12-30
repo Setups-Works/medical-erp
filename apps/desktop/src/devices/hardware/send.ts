@@ -9,14 +9,14 @@ import { randomUUID } from "node:crypto";
 
 const TIMEOUT_MS = 3000;
 
-export function sendNetwork(host: string, port: number, bytes: Buffer): Promise<void> {
+export function sendNetwork(host: string, port: number, bytes: Buffer, idleMs = TIMEOUT_MS): Promise<void> {
   return new Promise((resolve, reject) => {
     const socket = connect({ host, port });
     const fail = (e: Error) => {
       socket.destroy();
       reject(e);
     };
-    socket.setTimeout(TIMEOUT_MS, () => fail(new Error("timeout")));
+    socket.setTimeout(idleMs, () => fail(new Error("timeout")));
     socket.once("error", fail);
     socket.once("connect", () => socket.end(bytes, () => resolve()));
   });

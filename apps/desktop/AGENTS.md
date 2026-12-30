@@ -41,6 +41,10 @@ Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop star
 - `src/devices/backup.ts`: File → Export offline backup… writes the waiting signed bills to a passphrase-protected file (scrypt + AES-256-GCM); restore queues them again (the server checks signatures and duplicates).
 - `src/devices/clock.ts`: the latest `Date` the API answered with, kept in the vault. The web app (`lib/offlineLicense.ts`) refuses a new offline bill when the clock was set back, the certificate is older than its lifetime, or the grace days have passed. An unreadable certificate does not restrict: the server enforces (ADR-0015).
 
+## Label printer (INV-15)
+
+`src/devices/hardware/label.ts`: `window.meno.hardware.printLabels({ width, height, bits, count })`. The web app (`features/catalog/labelRaster.ts`) draws one label in the printer's own dots (203 or 300 dpi), so bars are whole dots wide; the main process checks the size against the bytes and sends it as an ESC/POS raster image `count` times. Die-cut labels are fed to the next one with `GS FF`, a plain roll by lines or a cut. Set up under Devices, kept in `hardware.json`. Only ESC/POS: printers that speak only TSPL or ZPL print through the print window. Not tried on physical hardware yet.
+
 ## Cash drawer and pole display (POS-13)
 
 `src/devices/hardware/`: `window.meno.hardware.{get,set,openDrawer,display}`. Where they are plugged in is kept on the computer (`hardware.json`), validated in `config.ts`. Drawer: ESC/POS pulse to a network printer (port 9100) or a system printer (CUPS raw; on Windows the printer must be shared under its own name). Display: ESC/POS VFD frames to a serial port or the network. Set up under Devices; the counter opens the drawer after a cash bill on a counter marked "has cash drawer". Not tried on physical hardware yet.
