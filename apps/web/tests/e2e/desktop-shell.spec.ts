@@ -18,7 +18,7 @@ test.describe("inside the desktop app", () => {
             return { web, api: "https://api.example.test" };
           },
         },
-        hardware: { get: async () => off, set: async (c: unknown) => c, openDrawer: async () => ({ ok: true }), display: async () => ({ ok: true }) },
+        hardware: { get: async () => off, set: async (c: unknown) => c, openDrawer: async () => ({ ok: true }), display: async () => ({ ok: true }), printLabels: async () => ({ ok: true }), labelLanguages: ["escpos", "tspl", "zpl"] },
       };
     });
   });
@@ -34,6 +34,24 @@ test.describe("inside the desktop app", () => {
     await page.getByTestId("web-address-input").fill("https://shop.example.test");
     await page.getByTestId("web-address-save").click();
     await expect(box).toContainText("Used in the QR on bills");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
+  test("a label printer's language and gap are chosen under Devices", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/onboarding/devices/");
+    await page.getByTestId("label-kind").click();
+    await page.getByRole("option", { name: "The network" }).click();
+    await page.getByTestId("label-host").fill("192.168.1.60");
+    await expect(page.getByTestId("label-gap")).toHaveCount(0);
+    await page.getByTestId("label-language").click();
+    await page.getByRole("option", { name: "TSPL (TSC and similar)" }).click();
+    await page.getByTestId("label-gap").fill("40");
+    await page.getByTestId("label-gap").blur();
+    await expect(page.getByTestId("label-gap")).toHaveValue("2");
+    await page.getByTestId("label-gap").fill("3");
+    await page.getByTestId("hardware-save").click();
+    await expect(page.getByText("Saved on this computer.")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
 

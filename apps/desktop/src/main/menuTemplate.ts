@@ -16,6 +16,7 @@ export type MenuActions = {
   newWindow: () => void;
   checkForUpdates: () => void;
   showLogs: () => void;
+  lightGraphics: (on: boolean) => void;
 };
 
 const MAX_ITEMS = 100;
@@ -51,7 +52,7 @@ export function parseMenuData(raw: unknown): MenuData | null {
   return { go, create: entries(data.create) };
 }
 
-export function buildTemplate(data: MenuData | null, actions: MenuActions, opts: { mac: boolean; isDev: boolean }): MenuItemConstructorOptions[] {
+export function buildTemplate(data: MenuData | null, actions: MenuActions, opts: { mac: boolean; isDev: boolean; lightGraphics?: boolean }): MenuItemConstructorOptions[] {
   const open = (e: MenuEntry): MenuItemConstructorOptions => ({ label: e.shortcut ? `${e.label}\t${e.shortcut}` : e.label, click: () => actions.go(e.route) });
   const cmd = (label: string, command: string, accelerator?: string): MenuItemConstructorOptions => ({ label, accelerator, click: () => actions.command(command) });
   const separator: MenuItemConstructorOptions = { type: "separator" };
@@ -86,6 +87,8 @@ export function buildTemplate(data: MenuData | null, actions: MenuActions, opts:
     { role: "zoomOut" },
     separator,
     { role: "togglefullscreen" },
+    // For old counter PCs with weak or faulty graphics drivers; it takes effect at the next start.
+    { label: "Light graphics (older computers)", type: "checkbox", checked: opts.lightGraphics === true, click: (item) => actions.lightGraphics(item.checked) },
     ...(opts.isDev ? ([{ role: "toggleDevTools" }] as MenuItemConstructorOptions[]) : []),
   ];
 

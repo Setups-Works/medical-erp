@@ -1,4 +1,5 @@
 import { app, BrowserWindow, net, protocol, session, shell, systemPreferences } from "electron";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadApiOrigin, loadIdleLockMinutes } from "./config";
 import { registerDeviceHandlers } from "../devices/register";
@@ -8,7 +9,8 @@ import { registerPrintHandlers } from "../devices/printer/silentPrint";
 import { installMenu } from "./menu";
 import { allowsPermission, CSP, openingOf } from "./security";
 import { openSignIn, signInKey } from "./signIn";
-import { resolveStaticFile } from "./staticPath";
+import { readSettings } from "./settings";
+import { contentType, resolveStaticFile } from "./staticPath";
 import { registerWebAddress } from "./webAddress";
 
 /**
@@ -25,7 +27,10 @@ const devUrl = app.isPackaged ? undefined : process.env.MENO_DESKTOP_DEV_URL;
 // Packaged: web build copied to resources/web by the packaging step (Jeeva). Dev: the monorepo build output.
 const webRoot = app.isPackaged ? join(process.resourcesPath, "web") : join(__dirname, "..", "..", "..", "web", "out");
 
-protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true } }]);
+protocol.registerSchemesAsPrivileged([{ scheme: SCHEME, privileges: { standard: true, secure: true, supportFetchAPI: true, codeCache: true } }]);
+
+// Must be decided before the app is ready. Drawing then runs on the processor, with no graphics driver involved.
+if (readSettings().lightGraphics === true) app.disableHardwareAcceleration();
 
 if (!app.requestSingleInstanceLock()) app.quit();
 
@@ -61,11 +66,9 @@ function registerAppProtocol(apiOrigin: string, serverTime: (header: string | nu
     }
     const hit = resolveStaticFile(webRoot, url.pathname);
     if (!hit) return new Response("Not found", { status: 404 });
-    const res = await net.fetch(`file://${hit.file}`, { bypassCustomProtocolHandlers: true });
-    const headers = new Headers(res.headers);
-    headers.set("Content-Security-Policy", CSP);
-    headers.set("X-Content-Type-Options", "nosniff");
-    return new Response(res.body, { status: hit.status, headers });
+    // Read directly: a second trip through the network process for every chunk is what made pages slow to open.
+    const headers = { "Content-Type": contentType(hit.file), "Content-Security-Policy": CSP, "X-Content-Type-Options": "nosniff" };
+    return new Response(new Uint8Array(await readFile(hit.file)), { status: hit.status, headers });
   });
 }
 
@@ -85,6 +88,7 @@ function createWindow(start?: string): void {
       nodeIntegration: false,
       sandbox: true,
       webSecurity: true,
+      spellcheck: false, // medicine names and codes: a dictionary only costs memory
     },
   });
   mainWindow = win;
@@ -130,7 +134,8 @@ app.whenReady().then(() => {
   registerWebAddress((sender) => BrowserWindow.fromWebContents(sender) !== null && isAppUrl(sender.getURL()), loadApiOrigin());
   registerAppProtocol(loadApiOrigin(), (header) => clock.note(header));
   createWindow();
-  initUpdater(() => mainWindow);
+  // After the window is up: checking for an update can wait, the counter can't.
+  setTimeout(() => void initUpdater(() => mainWindow), 10_000).unref();
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
   });
