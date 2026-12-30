@@ -11,6 +11,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { PrinterError, bluetoothSupported, connectPrinter, escposReceipt, forgetPrinter } from "../printer";
 import { receiptLines, receiptText } from "../receipt";
+import { publicWebOrigin } from "@/lib/publicAddress";
 
 const PAPER_KEY = "meno.quickbill.paper";
 
@@ -39,7 +40,7 @@ export function ReceiptDialog({ bill, printer, onClose }: { bill: PosBill; print
       const device = await connectPrinter(printer);
       // The API counts the copy (a second one says "Duplicate copy"); the same key until it has printed.
       const done = await record.mutateAsync({ template: columns <= 32 ? "THERMAL_2" : "THERMAL_3", idempotencyKey: copyKey.get() });
-      await device.print(escposReceipt(receiptLines(view.data, done.copy ?? null, columns, { changeDue: bill.changeDue, verifyOrigin: window.location.origin, token: done.verifyToken })));
+      await device.print(escposReceipt(receiptLines(view.data, done.copy ?? null, columns, { changeDue: bill.changeDue, verifyOrigin: publicWebOrigin() ?? undefined, token: done.verifyToken })));
       copyKey.reset();
       setStatus({ tone: "success", text: `Sent to ${device.name}.` });
     } catch (e) {
