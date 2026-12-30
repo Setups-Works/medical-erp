@@ -21312,11 +21312,31 @@ export interface paths {
         };
         /**
          * Damaged stock bucket (page envelope)
-         * @description One row per batch that an approved stock adjustment with the damage reason took stock out of, latest first. damagedQty is the total taken out; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
+         * @description One row per batch that has goods which can't be sold but are still in the shop, latest first. damagedQty is what is there now; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
          */
         get: operations["list_16"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/damaged/{batchId}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put damaged goods back on the shelf, or record that they were thrown away
+         * @description Needs inventory.adjustment.approve. PUT_BACK adds the quantity to saleable stock and needs an active batch that has not expired. Send an Idempotency-Key (UUID) to repeat safely.
+         */
+        post: operations["moveDamagedStock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28854,8 +28874,19 @@ export interface components {
             unitCost?: string;
             value?: string;
         };
+        DamagedMoveRequest: {
+            /** @description PUT_BACK or THROWN_AWAY */
+            action: string;
+            note: string;
+            qty: string;
+        };
+        DamagedMoveResult: {
+            damagedQty?: string;
+        };
         DamagedPage: {
             items?: components["schemas"]["DamagedLine"][];
+            /** @description These goods can be returned to the supplier, put back or thrown away */
+            movable?: boolean;
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -39155,6 +39186,8 @@ export interface components {
              * @description Leave out when you work at one branch only
              */
             branchId?: string;
+            /** @description true: the goods are in damaged stock, not on the shelf */
+            fromDamaged?: boolean;
             lines: components["schemas"]["PurchaseReturnLineRequest"][];
             notes?: string;
             /** @description A code from the reasons in /options */
@@ -40687,6 +40720,8 @@ export interface components {
             /** Format: date */
             docDate?: string;
             docNo?: string;
+            /** @description The goods come from damaged stock, not from the shelf */
+            fromDamaged?: boolean;
             /** Format: uuid */
             fyId?: string;
             grandTotal?: string;
@@ -93738,6 +93773,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DamagedPage"];
+                };
+            };
+        };
+    };
+    moveDamagedStock: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DamagedMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description What is left in damaged stock */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
+                };
+            };
+            /** @description INVENTORY_BATCH_NOT_FOUND (also another tenant's batch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
+                };
+            };
+            /** @description INVENTORY_DAMAGED_NOT_ENOUGH */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
+                };
+            };
+            /** @description INVENTORY_DAMAGED_PUT_BACK_REFUSED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
                 };
             };
         };

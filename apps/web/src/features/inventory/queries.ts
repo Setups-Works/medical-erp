@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type MrpRevisionRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@marunthagam/api-client";
+import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type DamagedMoveRequest, type MrpRevisionRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -103,11 +103,21 @@ export type DamagedView = "ALL" | "UNCLAIMED";
 export type DamagedFilter = { q?: string; branchId?: string; view?: DamagedView };
 
 /** One page of batches written off as damaged, with what breakage claims already cover and totals for the whole filtered list. */
-export function useDamagedStock(filter: DamagedFilter, page: number) {
+export function useDamagedStock(filter: DamagedFilter, page: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.inventory.damaged(filter, page),
     queryFn: () => api.get("/api/v1/stock/damaged", { query: { ...filter, page, size: DAMAGED_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Puts damaged goods back on the shelf or records that they were thrown away; both change stock, so every stock list reloads. */
+export function useMoveDamagedStock(batchId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: DamagedMoveRequest; idempotencyKey: string }) => api.post("/api/v1/stock/damaged/{batchId}/moves", { params: { batchId }, body, idempotencyKey }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["inventory"] }),
   });
 }
 

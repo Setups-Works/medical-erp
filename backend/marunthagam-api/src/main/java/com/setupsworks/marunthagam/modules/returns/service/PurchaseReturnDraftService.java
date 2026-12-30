@@ -20,6 +20,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.BatchLookup;
+import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.BatchLookup.BatchRef;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup.SupplierRef;
@@ -58,6 +59,7 @@ public class PurchaseReturnDraftService {
     private final ReturnBranches branches;
     private final SupplierLookup suppliers;
     private final BatchLookup batches;
+    private final DamagedStock damaged;
     private final BranchFiscalYear years;
     private final NumberSeriesFacade numbers;
     private final PermissionChecker permissions;
@@ -66,7 +68,7 @@ public class PurchaseReturnDraftService {
     private final Clock clock;
 
     PurchaseReturnDraftService(PurchaseReturnWriteStore writes, PurchaseReturnStore store,
-            PurchaseReturnService reads, ReturnBranches branches, SupplierLookup suppliers, BatchLookup batches,
+            PurchaseReturnService reads, ReturnBranches branches, SupplierLookup suppliers, BatchLookup batches, DamagedStock damaged,
             BranchFiscalYear years, NumberSeriesFacade numbers, PermissionChecker permissions, AuditRecorder audit,
             PurchaseReturnProperties properties, Clock clock) {
         this.writes = writes;
@@ -75,6 +77,7 @@ public class PurchaseReturnDraftService {
         this.branches = branches;
         this.suppliers = suppliers;
         this.batches = batches;
+        this.damaged = damaged;
         this.years = years;
         this.numbers = numbers;
         this.permissions = permissions;
@@ -86,7 +89,7 @@ public class PurchaseReturnDraftService {
     public record NewLine(UUID batchId, String qty, String rate) {
     }
 
-    public record NewReturn(UUID supplierId, UUID branchId, String reason, String notes, List<NewLine> lines) {
+    public record NewReturn(UUID supplierId, UUID branchId, String reason, String notes, List<NewLine> lines, boolean fromDamaged) {
     }
 
     public record Created(ReturnDetail purchaseReturn, boolean replayed) {
@@ -117,7 +120,7 @@ public class PurchaseReturnDraftService {
                     supplier.name() + " is not active, so you can't return goods to them.");
         }
         UUID branchId = branches.choose(tenantId, cmd.branchId());
-        List<PurchaseReturnWriteStore.NewLine> rows = onBatches(tenantId, branchId, lines);
+        List<PurchaseReturnWriteStore.NewLine> rows = onBatches(tenantId, branchId, lines, cmd.fromDamaged());
         UUID fyId = years.on(branchId, today).orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY,
                 "RETURNS_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
@@ -128,7 +131,7 @@ public class PurchaseReturnDraftService {
         UUID id;
         try {
             id = writes.insert(new PurchaseReturnWriteStore.NewReturn(tenantId, branchId, fyId, docNo, today,
-                    supplier.id(), reason, notes, total, idempotencyKey, userId, clock.instant()), rows);
+                    supplier.id(), reason, notes, total, cmd.fromDamaged(), idempotencyKey, userId, clock.instant()), rows);
         } catch (DuplicateKeyException e) {
             // The same key arrived twice at the same moment: the unique index let one through, return that one.
             UUID earlier = idempotencyKey == null ? null
@@ -226,9 +229,10 @@ public class PurchaseReturnDraftService {
         return t;
     }
 
-    private List<PurchaseReturnWriteStore.NewLine> onBatches(UUID tenantId, UUID branchId, List<Checked> lines) {
+    private List<PurchaseReturnWriteStore.NewLine> onBatches(UUID tenantId, UUID branchId, List<Checked> lines, boolean fromDamaged) {
         Map<UUID, BatchRef> found = batches.find(tenantId, lines.stream().map(Checked::batchId).toList()).stream()
                 .collect(Collectors.toMap(BatchRef::id, Function.identity()));
+        Map<UUID, BigDecimal> inDamaged = fromDamaged ? damaged.onHand(tenantId, found.keySet()) : Map.of();
         List<PurchaseReturnWriteStore.NewLine> out = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
             Checked l = lines.get(i);
@@ -242,10 +246,11 @@ public class PurchaseReturnDraftService {
                 throw field(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_BATCH_OTHER_BRANCH",
                         "Batch " + b.batchNo() + " is in a different branch.", path + ".batchId");
             }
-            if (l.qty().compareTo(b.onHandQty()) > 0) {
+            BigDecimal most = fromDamaged ? inDamaged.getOrDefault(b.id(), BigDecimal.ZERO) : b.onHandQty();
+            if (l.qty().compareTo(most) > 0) {
                 throw field(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_QTY_EXCEEDS_STOCK",
-                        "Batch " + b.batchNo() + " has only " + b.onHandQty().stripTrailingZeros().toPlainString()
-                                + " in stock.", path + ".qty");
+                        "Batch " + b.batchNo() + " has only " + most.stripTrailingZeros().toPlainString()
+                                + (fromDamaged ? " in damaged stock." : " in stock."), path + ".qty");
             }
             out.add(new PurchaseReturnWriteStore.NewLine(b.itemId(), b.id(), l.qty(), l.rate(),
                     PurchaseReturnRules.amount(l.qty(), l.rate())));

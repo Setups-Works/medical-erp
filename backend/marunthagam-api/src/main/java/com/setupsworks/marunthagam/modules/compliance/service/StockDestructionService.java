@@ -26,6 +26,7 @@ import com.setupsworks.marunthagam.modules.compliance.repository.StockDestructio
 import com.setupsworks.marunthagam.modules.compliance.repository.StockDestructionStore.NewLine;
 import com.setupsworks.marunthagam.modules.compliance.repository.StockDestructionStore.Witness;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
+import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.WriteOffs;
 import com.setupsworks.marunthagam.modules.inventory.api.WriteOffs.WriteOff;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
@@ -114,6 +115,8 @@ public class StockDestructionService {
     private static final String VIEW = "compliance.destruction.view";
     private static final String MANAGE = "compliance.destruction.manage";
     private static final String DOC_TYPE = "DST";
+    /** The write-off reason whose goods wait in damaged stock (a platform code). */
+    private static final String DAMAGE = "DAMAGE";
     private static final String REASONS = "destruction_reason";
     private static final String METHODS = "destruction_method";
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
@@ -122,6 +125,7 @@ public class StockDestructionService {
 
     private final StockDestructionStore store;
     private final WriteOffs writeOffs;
+    private final DamagedStock damaged;
     private final BranchDirectory branches;
     private final BranchAccess access;
     private final BranchFiscalYear years;
@@ -132,10 +136,11 @@ public class StockDestructionService {
     private final AuditRecorder audit;
     private final Clock clock;
 
-    StockDestructionService(StockDestructionStore store, WriteOffs writeOffs, BranchDirectory branches, BranchAccess access, BranchFiscalYear years, NumberSeriesFacade numbers, LookupLists lookups, Properties properties,
+    StockDestructionService(StockDestructionStore store, WriteOffs writeOffs, DamagedStock damaged, BranchDirectory branches, BranchAccess access, BranchFiscalYear years, NumberSeriesFacade numbers, LookupLists lookups, Properties properties,
             PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.store = store;
         this.writeOffs = writeOffs;
+        this.damaged = damaged;
         this.branches = branches;
         this.access = access;
         this.years = years;
@@ -168,11 +173,14 @@ public class StockDestructionService {
         }
         List<WriteOff> list = writeOffs.approved(tenantId, properties.reasons(), usable, like(q), properties.candidateLimit());
         Map<UUID, BigDecimal> done = store.destroyedByLine(tenantId, list.stream().map(WriteOff::id).toList());
+        // Damaged goods that already went back to the supplier (or were thrown away) can't be destroyed any more.
+        Map<UUID, BigDecimal> there = damaged.onHand(tenantId, list.stream().filter(w -> DAMAGE.equals(w.reasonCode())).flatMap(w -> w.lines().stream()).map(WriteOffs.Line::batchId).distinct().toList());
         List<Candidate> out = new ArrayList<>();
         for (WriteOff w : list) {
             List<CandidateLine> lines = w.lines().stream().map(l -> {
                 BigDecimal d = done.getOrDefault(l.lineId(), BigDecimal.ZERO);
-                return new CandidateLine(l.lineId(), l.lineNo(), l.batchId(), l.itemName(), l.batchNo(), l.expiry(), qty(l.qty()), qty(d), qty(l.qty().subtract(d)));
+                return new CandidateLine(l.lineId(), l.lineNo(), l.batchId(), l.itemName(), l.batchNo(), l.expiry(), qty(l.qty()), qty(d),
+                        qty(DAMAGE.equals(w.reasonCode()) ? l.qty().subtract(d).min(there.getOrDefault(l.batchId(), BigDecimal.ZERO)) : l.qty().subtract(d)));
             }).filter(l -> new BigDecimal(l.remaining()).signum() > 0).toList();
             if (!lines.isEmpty()) {
                 out.add(new Candidate(w.id(), w.docNo(), w.branchId(), w.branchName(), w.reasonCode(), w.reasonLabel(), w.approvedOn(), lines));
@@ -285,6 +293,9 @@ public class StockDestructionService {
         UUID id = Uuids.v7();
         store.insert(tenantId, new NewHeader(id, w.branchId(), fyId, docNo, cmd.destroyedOn(), w.id(), w.docNo(), reason, method, location, agency, notes, idempotencyKey), lines, witnesses, userId, clock.instant());
         Detail d = detail(tenantId, store.find(tenantId, id, false).orElseThrow());
+        if (DAMAGE.equals(w.reasonCode())) { // expired write-offs are not kept in damaged stock
+            damaged.destroyed(tenantId, w.branchId(), id, ledgerLines(d), userId);
+        }
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.STOCK_DESTRUCTION, id, "Recorded the destruction " + docNo + " of " + d.totalQty() + " units, linked to the write-off " + w.docNo())
                 .after(Map.of("docNo", docNo, "adjustment", w.docNo(), "method", method, "witnesses", witnesses.size(), "lines", lines.size())));
         return new Created(d, false);
@@ -307,8 +318,15 @@ public class StockDestructionService {
             throw bad(HttpStatus.BAD_REQUEST, "DESTRUCTION_CANCEL_REASON_INVALID", "Say why it is cancelled, in at least 3 characters.", "reason");
         }
         store.cancel(tenantId, id, reason, TenantContext.userId().orElse(null), clock.instant());
+        if (writeOffs.find(tenantId, h.adjustmentId()).filter(w -> DAMAGE.equals(w.reasonCode())).isPresent()) {
+            damaged.destructionCancelled(tenantId, h.branchId(), id, ledgerLines(detail(tenantId, h)), TenantContext.userId().orElse(null));
+        }
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.STOCK_DESTRUCTION, id, "Cancelled the destruction " + h.docNo() + ": " + reason).before(Map.of("status", "POSTED")).after(Map.of("status", "CANCELLED")));
         return detail(tenantId, store.find(tenantId, id, false).orElseThrow());
+    }
+
+    private static List<DamagedStock.Line> ledgerLines(Detail d) {
+        return d.lines().stream().map(l -> new DamagedStock.Line(l.id(), l.batchId(), new BigDecimal(l.qty()))).toList();
     }
 
     private Detail detail(UUID tenantId, Header h) {
