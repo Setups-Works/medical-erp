@@ -130,12 +130,13 @@ public class YearClosingStore {
                 (rs, n) -> new LedgerLine(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBigDecimal(4), rs.getBigDecimal(5)));
     }
 
-    /** Stock on hand at the end of the day (India time) per branch of the company and item, valued at the batch's landed cost (else purchase rate, else 0). */
+    /** Stock on hand at the end of the day (India time) per branch of the company and item, by the business's valuation method ({@code stock_unit_cost}). */
     public List<StockLine> stockLines(UUID tenantId, UUID companyId, Instant endOfDay) {
         return jdbc.query("""
-                select m.branch_id, b.item_id, i.name, sum(m.qty_change) as qty, sum(m.qty_change * coalesce(b.landed_cost, b.purchase_rate, 0)) as value
+                select m.branch_id, b.item_id, i.name, sum(m.qty_change) as qty, sum(m.qty_change * coalesce(uc.unit_cost, 0)) as value
                   from inventory_movement m
                   join batch b on b.id = m.batch_id and b.tenant_id = m.tenant_id and b.branch_id = m.branch_id
+                  join stock_unit_cost(:tenantId, :end) uc on uc.batch_id = m.batch_id
                   join item i on i.id = b.item_id and i.tenant_id = b.tenant_id
                   join branch br on br.id = m.branch_id and br.tenant_id = m.tenant_id
                  where m.tenant_id = :tenantId and br.company_id = :c and m.occurred_at < :end

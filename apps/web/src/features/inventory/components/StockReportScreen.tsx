@@ -13,7 +13,7 @@ import { ANY, STOCK_PERMISSION, STOCK_VIEW_OPTIONS, formatQty, isSearchTooShort 
 import { STOCK_COLUMNS, stockStacked } from "./StockOverviewScreen";
 import { StockItemSheet } from "./StockItemSheet";
 
-const VALUATION_NOTE = "Valued at each batch’s landed cost (rule to be confirmed).";
+const VALUATION_NOTE = "Valued at each batch’s landed cost.";
 
 /**
  * Stock report (/reports/stock, RPT-04): the stock position per branch. Same rows as Stock overview, plus a branch picker,

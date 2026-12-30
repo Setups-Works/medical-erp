@@ -16,8 +16,8 @@ import org.springframework.stereotype.Repository;
 /**
  * Stock valuation as on a date (INV-10): replays the insert-only ledger. A batch's quantity on the date is the sum of
  * its movements before {@code cutoff} (the start of the next pharmacy day); a batch with no movements by then, or a
- * zero sum, is not stock on that date. Each batch is valued at round(qty x (landed cost, else purchase rate), 4), the
- * same rule as the stock overview ({@code StockRules.batchValue}); a batch with neither cost counts in
+ * zero sum, is not stock on that date. Each batch is valued at round(qty x unit cost, 4); {@code stock_unit_cost} gives the
+ * unit cost by the business's valuation method. A batch with neither cost counts in
  * {@code missingCostBatches} and adds 0 to the value. Plain JDBC, bound parameters only.
  */
 @Repository
@@ -40,19 +40,20 @@ public class ValuationStore {
     /** {@code %s} = the group key, the group label, the filters. */
     private static final String VALUED = """
             with per_batch as (
-                select %s as gkey, %s as glabel, sum(mv.qty_change) as qty, b.landed_cost, b.purchase_rate
+                select %s as gkey, %s as glabel, sum(mv.qty_change) as qty, uc.unit_cost
                   from batch b
+                  join stock_unit_cost(:tenantId, :cutoff) uc on uc.batch_id = b.id
                   join item m on m.tenant_id = b.tenant_id and m.id = b.item_id
                   join branch br on br.tenant_id = b.tenant_id and br.id = b.branch_id
                   join inventory_movement mv on mv.tenant_id = b.tenant_id and mv.batch_id = b.id
                                             and mv.occurred_at < :cutoff
                  where b.tenant_id = :tenantId%s
-                 group by b.id, br.id, br.name, m.id, m.name
+                 group by b.id, br.id, br.name, m.id, m.name, uc.unit_cost
                 having sum(mv.qty_change) <> 0),
             valued as (
                 select gkey, glabel, qty,
-                       round(qty * coalesce(landed_cost, purchase_rate), 4) as value,
-                       (landed_cost is null and purchase_rate is null) as missing_cost
+                       round(qty * unit_cost, 4) as value,
+                       (unit_cost is null) as missing_cost
                   from per_batch)""";
 
     private static String valued(ValuationGroup by, UUID branchId, String search) {
