@@ -127,7 +127,7 @@ public class SalesPrintStore {
     public Optional<EInvoice> einvoice(UUID tenantId, UUID invoiceId) {
         return jdbc.query("""
                 select einvoice_irn, einvoice_ack_no, einvoice_ack_at, einvoice_signed_qr
-                  from sales_invoice where tenant_id = :tenantId and id = :id and einvoice_irn is not null""",
+                  from sales_invoice where tenant_id = :tenantId and id = :id and einvoice_irn is not null and einvoice_cancelled_at is null""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", invoiceId),
                 (rs, i) -> new EInvoice(rs.getString("einvoice_irn"), rs.getString("einvoice_ack_no"),
                         rs.getTimestamp("einvoice_ack_at") == null ? null : rs.getTimestamp("einvoice_ack_at").toInstant(),

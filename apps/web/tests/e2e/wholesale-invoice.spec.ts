@@ -33,5 +33,14 @@ test.describe("wholesale invoice", () => {
     await expect(page.getByTestId("whi-dispatch")).toContainText("TN 09 AB 1234");
     await page.getByTestId("whi-einvoice-make").click();
     await expect(page.getByTestId("whi-irn")).toContainText("aaaaaaaa");
+    await page.getByTestId("whi-einvoice-cancel").click();
+    await page.getByTestId("whi-cancel-confirm").click();
+    await expect(page.getByTestId("whi-cancel-form")).toContainText("Choose why it is cancelled.");
+    await page.getByTestId("whi-cancel-reason").click();
+    await page.getByRole("option", { name: "Wrong details" }).click();
+    await page.getByTestId("whi-cancel-remark").fill("Wrong address");
+    await page.getByTestId("whi-cancel-confirm").click();
+    await expect(page.getByTestId("whi-einvoice-cancelled")).toContainText("Wrong address");
+    await expect(page.getByTestId("whi-einvoice-cancel")).toHaveCount(0);
   });
 });

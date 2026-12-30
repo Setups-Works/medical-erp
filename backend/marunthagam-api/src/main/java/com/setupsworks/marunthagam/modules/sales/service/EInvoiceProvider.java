@@ -4,8 +4,8 @@ import java.time.Instant;
 
 /**
  * The invoice registration portal (IRP) as seen by Marunthagam (WHS-06): give it the invoice in the e-invoice JSON schema, get back the IRN, the
- * acknowledgement and the signed QR. A provider is chosen by the tenant setting {@code einvoice.provider}. Only the built-in TEST provider exists in
- * this repository; a real GSP / IRP adapter is one more class implementing this port, configured with the business's own portal account (outside the repo).
+ * acknowledgement and the signed QR. A provider is chosen by the tenant setting {@code einvoice.provider}. TEST never leaves the server;
+ * GSP calls the business's own provider account.
  */
 public interface EInvoiceProvider {
 
@@ -18,4 +18,7 @@ public interface EInvoiceProvider {
 
     /** {@code sellerGstin}, {@code docNo} and {@code financialYear} identify the invoice (the IRN is a hash of them); {@code payload} is the e-invoice JSON. */
     Receipt generate(String sellerGstin, String docNo, String financialYear, String payload);
+
+    /** Cancels an IRN; {@code reasonCode} is a code of the {@code einvoice_cancel_reason} list. Returns when the portal cancelled it, or refuses with the portal's reason. */
+    Instant cancel(String irn, String reasonCode, String remark);
 }

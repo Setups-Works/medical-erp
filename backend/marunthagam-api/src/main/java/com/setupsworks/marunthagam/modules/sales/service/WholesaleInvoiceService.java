@@ -42,13 +42,15 @@ import org.springframework.transaction.annotation.Transactional;
  * bill (sales, less sales return, less breakage / expiry return, add replacement, netted) and its e-invoice. Reading needs sales.invoice.view; dispatch
  * details need sales.invoice.dispatch and the e-invoice sales.invoice.einvoice. The tax invoice and each credit note stay separate documents with their own
  * numbers; the combined bill is a presentation that adds them up. E-invoicing ships OFF (einvoice.enabled) and goes through the provider chosen in
- * einvoice.provider; only the TEST provider exists here. Builder's rules, confidence C (see RESEARCHED_ANSWERS.md).
+ * einvoice.provider; TEST (never leaves the server) or GSP (the business's own account). Builder's rules, confidence C (see RESEARCHED_ANSWERS.md).
  */
 @Service
 public class WholesaleInvoiceService {
 
     public static final String DISPATCH = "sales.invoice.dispatch";
     public static final String EINVOICE = "sales.invoice.einvoice";
+    /** The portal's CnlRem field. */
+    private static final int CANCEL_REMARK_MAX = 100;
     private static final DateTimeFormatter IRP_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final BigDecimal CRORE = new BigDecimal("10000000");
 
@@ -61,7 +63,12 @@ public class WholesaleInvoiceService {
     }
 
     @Schema(name = "WholesaleEInvoice")
-    public record EInvoiceView(boolean applicable, boolean enabled, String provider, String irn, String ackNo, java.time.Instant ackAt, String signedQr, String issuedBy, boolean canGenerate, String reason) {
+    public record EInvoiceView(boolean applicable, boolean enabled, String provider, String irn, String ackNo, java.time.Instant ackAt, String signedQr, String issuedBy, boolean canGenerate, String reason,
+            java.time.Instant cancelledAt, String cancelReason, boolean canCancel, java.time.Instant cancelUntil, List<ReasonOption> cancelReasons) {
+    }
+
+    @Schema(name = "EInvoiceCancelReason")
+    public record ReasonOption(String code, String label) {
     }
 
     @Schema(name = "CombinedBillDocument")
@@ -86,6 +93,7 @@ public class WholesaleInvoiceService {
     private final WholesaleInvoiceStore store;
     private final SalesInvoiceService invoices;
     private final WholesaleInvoiceProperties properties;
+    private final GspProperties gsp;
     private final TransporterDirectory transporters;
     private final LookupLists lookups;
     private final SettingsFacade settings;
@@ -94,11 +102,12 @@ public class WholesaleInvoiceService {
     private final PermissionChecker permissions;
     private final Clock clock;
 
-    WholesaleInvoiceService(WholesaleInvoiceStore store, SalesInvoiceService invoices, WholesaleInvoiceProperties properties, TransporterDirectory transporters, LookupLists lookups, SettingsFacade settings,
+    WholesaleInvoiceService(WholesaleInvoiceStore store, SalesInvoiceService invoices, WholesaleInvoiceProperties properties, GspProperties gsp, TransporterDirectory transporters, LookupLists lookups, SettingsFacade settings,
             List<EInvoiceProvider> providers, AuditRecorder audit, PermissionChecker permissions, Clock clock) {
         this.store = store;
         this.invoices = invoices;
         this.properties = properties;
+        this.gsp = gsp;
         this.transporters = transporters;
         this.lookups = lookups;
         this.settings = settings;
@@ -238,15 +247,67 @@ public class WholesaleInvoiceService {
         return einvoice(store.facts(tenantId, id).orElseThrow());
     }
 
+    /**
+     * Cancels the IRN through the provider that issued it. The bill stays posted (a credit note takes the sale back) and keeps the IRN: the portal does
+     * not take the same number again. Refused after the portal's window and while a live e-way bill hangs on the invoice (R-77).
+     */
+    @Transactional
+    public EInvoiceView cancelEInvoice(UUID id, String reasonCode, String remark) {
+        permissions.require(EINVOICE);
+        UUID tenantId = TenantContext.requireTenantId();
+        invoices.get(id);
+        Facts f = store.facts(tenantId, id).orElseThrow(() -> notFound());
+        if (f.irn() == null) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_NOT_MADE", "This invoice has no e-invoice to cancel.");
+        }
+        if (f.cancelledAt() != null) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_CANCELLED", "This e-invoice is already cancelled.");
+        }
+        if (cancelReasons().stream().noneMatch(r -> r.code().equals(reasonCode))) {
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EINVOICE_CANCEL_REASON_INVALID", "Choose why it is cancelled.").setProperty("field", "reason");
+        }
+        String why = remark == null ? "" : remark.strip();
+        if (why.isEmpty() || why.length() > CANCEL_REMARK_MAX) {
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EINVOICE_CANCEL_REMARK_INVALID", "Write a short note of up to " + CANCEL_REMARK_MAX + " characters.").setProperty("field", "remark");
+        }
+        if (f.ackAt() == null || !clock.instant().isBefore(cancelUntil(f))) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_CANCEL_TOO_LATE", "The portal takes a cancellation only within " + gsp.cancelWindow().toHours() + " hours. Make a credit note instead.");
+        }
+        if (f.liveEwayBill()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_HAS_EWAY_BILL", "Cancel the e-way bill of this invoice first.");
+        }
+        EInvoiceProvider provider = providers.stream().filter(p -> p.code().equals(f.provider())).findFirst()
+                .orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_PROVIDER_NOT_SET", "The provider that made this e-invoice is not set up."));
+        java.time.Instant at = provider.cancel(f.irn(), reasonCode, why);
+        if (!store.cancelEinvoice(tenantId, id, f.irn(), at, reasonCode, why, TenantContext.userId().orElse(null), clock.instant())) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_CANCELLED", "This e-invoice is already cancelled.");
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Cancelled the e-invoice of " + f.docNo() + " (" + reasonCode + ")"));
+        return einvoice(store.facts(tenantId, id).orElseThrow());
+    }
+
+    private java.time.Instant cancelUntil(Facts f) {
+        return f.ackAt().plus(gsp.cancelWindow());
+    }
+
+    private List<ReasonOption> cancelReasons() {
+        return lookups.options("einvoice_cancel_reason").stream().map(o -> new ReasonOption(o.code(), o.label())).toList();
+    }
+
     private EInvoiceView einvoice(Facts f) {
         boolean enabled = settings.flag("einvoice.enabled");
         boolean applicable = settings.number("einvoice.turnover_crore") > settings.number("einvoice.threshold_crore");
         String why = blocker(f);
-        return new EInvoiceView(applicable, enabled, settings.option("einvoice.provider"), f.irn(), f.ackNo(), f.ackAt(), f.signedQr(), f.provider(), why == null && permissions.has(EINVOICE), why);
+        boolean canCancel = f.irn() != null && f.cancelledAt() == null && f.ackAt() != null && clock.instant().isBefore(cancelUntil(f)) && permissions.has(EINVOICE);
+        return new EInvoiceView(applicable, enabled, settings.option("einvoice.provider"), f.irn(), f.ackNo(), f.ackAt(), f.signedQr(), f.provider(), why == null && permissions.has(EINVOICE), why,
+                f.cancelledAt(), f.cancelRemark(), canCancel, canCancel ? cancelUntil(f) : null, canCancel ? cancelReasons() : List.of());
     }
 
     /** Why an e-invoice can't be made now, or null. */
     private String blocker(Facts f) {
+        if (f.cancelledAt() != null) {
+            return "The e-invoice of this bill was cancelled, and the portal does not take the same number again.";
+        }
         if (f.irn() != null) {
             return "This invoice already has an IRN.";
         }
@@ -269,6 +330,9 @@ public class WholesaleInvoiceService {
     }
 
     private MarunthagamException refusal(Facts f, String why) {
+        if (f.cancelledAt() != null) {
+            return new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_CANCELLED", why);
+        }
         if (f.irn() != null) {
             return new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_ALREADY_MADE", why);
         }

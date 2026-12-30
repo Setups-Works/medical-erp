@@ -5318,12 +5318,12 @@ const shiftHandlers = [
 // ---- wholesale invoice (WHS-06 / WHS-15 / WHS-16 / DOC-06): one fixed posted invoice, dispatch and e-invoice kept in memory.
 const WHI_ID = "00000000-0000-4000-8000-0000000000b1";
 let whiDispatch: Record<string, unknown> | null = null;
-let whiIrn: { irn: string; ackNo: string; ackAt: string } | null = null;
+let whiIrn: { irn: string; ackNo: string; ackAt: string; cancelledAt?: string; cancelReason?: string } | null = null;
 const whiView = (canDispatch: boolean, canEinvoice: boolean) => ({
   invoice: { id: WHI_ID, docNo: "INV/26-27/000001", docDate: "2026-12-22", branchName: "Main shop", status: "POSTED", saleType: "WHOLESALE", customer: { name: "Gamma Medicals", gstin: "33ABCDE1234F1Z5" }, version: 1, lines: [], totals: { net: "840.00" } },
   dispatch: whiDispatch ?? undefined,
   charges: [{ kind: "FREIGHT", label: "Freight", amount: "100.00", gstRate: "12", gstAmount: "12.00" }],
-  einvoice: { applicable: true, enabled: true, provider: "TEST", irn: whiIrn?.irn, ackNo: whiIrn?.ackNo, ackAt: whiIrn?.ackAt, issuedBy: whiIrn ? "TEST" : undefined, canGenerate: !whiIrn && canEinvoice, reason: whiIrn ? "This invoice already has an IRN." : undefined },
+  einvoice: { applicable: true, enabled: true, provider: "TEST", irn: whiIrn?.irn, ackNo: whiIrn?.ackNo, ackAt: whiIrn?.ackAt, issuedBy: whiIrn ? "TEST" : undefined, canGenerate: !whiIrn && canEinvoice, reason: whiIrn ? "This invoice already has an IRN." : undefined, cancelledAt: whiIrn?.cancelledAt, cancelReason: whiIrn?.cancelReason, canCancel: Boolean(whiIrn) && !whiIrn?.cancelledAt && canEinvoice, cancelUntil: whiIrn ? new Date(Date.parse(whiIrn.ackAt) + 86_400_000).toISOString() : undefined, cancelReasons: [{ code: "DUPLICATE", label: "Made twice" }, { code: "DATA_ENTRY", label: "Wrong details" }, { code: "ORDER_CANCELLED", label: "Order cancelled" }, { code: "OTHER", label: "Other" }] },
   combined: { sections: [
     { section: "SALE", label: "Sales", sign: 1, documents: [{ docNo: "INV/26-27/000001", date: "2026-12-22", taxable: "500.00", tax: "60.00", total: "560.00" }], taxable: "500.00", tax: "60.00", total: "560.00" },
     { section: "SALES_RETURN", label: "Less sales return", sign: -1, documents: [{ docNo: "CN/0001", date: "2026-12-22", taxable: "100.00", tax: "12.00", total: "112.00" }], taxable: "100.00", tax: "12.00", total: "112.00" },
@@ -5351,6 +5351,13 @@ const wholesaleInvoiceHandlers = [
     if (!permissionsOf(user).includes("sales.invoice.einvoice")) return denied();
     if (whiIrn) return problem(409, "EINVOICE_ALREADY_MADE", "This invoice already has an IRN.");
     whiIrn = { irn: "a".repeat(64), ackNo: "123456789012", ackAt: new Date().toISOString() };
+    return HttpResponse.json(whiView(true, true).einvoice);
+  })),
+  http.post(`${API}/wholesale/invoices/:id/einvoice/cancel`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.invoice.einvoice")) return denied();
+    if (!whiIrn || whiIrn.cancelledAt) return problem(409, "EINVOICE_CANCELLED", "This e-invoice is already cancelled.");
+    const b = (await request.json()) as { reason: string; remark: string };
+    whiIrn = { ...whiIrn, cancelledAt: new Date().toISOString(), cancelReason: b.remark };
     return HttpResponse.json(whiView(true, true).einvoice);
   })),
 ];
@@ -5429,7 +5436,7 @@ const eInvoiceHandlers = [
     if (!perms.includes("sales.invoice.view")) return denied();
     const p = new URL(request.url).searchParams;
     const status = p.get("status");
-    if (status && !["PENDING", "MADE", "NOT_REGISTERED", "ALL"].includes(status)) return invalid("EINVOICE_STATUS_INVALID", "Status must be PENDING, MADE, NOT_REGISTERED or ALL.");
+    if (status && !["PENDING", "MADE", "NOT_REGISTERED", "CANCELLED", "ALL"].includes(status)) return invalid("EINVOICE_STATUS_INVALID", "Status must be PENDING, MADE, NOT_REGISTERED or ALL.");
     const q = (p.get("q") ?? "").trim().toLowerCase();
     if (q && q.length < 2) return invalid("EINVOICE_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
     const rows = eInvoiceRows.filter((r) => (!status || status === "ALL" || r.status === status) && (!q || `${r.docNo} ${r.customerName}`.toLowerCase().includes(q)));
@@ -5533,7 +5540,7 @@ const ewayHandlers = [
     const b = ewayBills.find((x) => x.id === params.id);
     if (!b) return problem(404, "EWAY_BILL_NOT_FOUND", "This e-way bill doesn't exist.");
     const body = (await request.json()) as { ewbNo: string; generatedOn: string; validUntil: string };
-    if (!/^\d{12}$/.test(body.ewbNo)) return invalid("EWAY_NUMBER_INVALID", "The e-way bill number has 12 digits.");
+    if (!/^(?:\d{12}|\d{14})$/.test(body.ewbNo)) return invalid("EWAY_NUMBER_INVALID", "The e-way bill number has 12 or 14 digits.");
     if (b.status !== "PREPARED") return problem(409, "EWAY_NOT_PREPARED", "Only a prepared bill can be marked as generated.");
     if (ifMatchOf(request) !== b.version) return conflict();
     Object.assign(b, { status: "GENERATED", ewbNo: body.ewbNo, generatedOn: body.generatedOn, validUntil: body.validUntil, version: b.version + 1 });
@@ -7252,7 +7259,7 @@ const hospitalHandlers = [
   http.put(`${API}/gst-provider`, withAuth(async ({ request }) => {
     const { key, ...body } = (await request.json()) as Record<string, unknown>;
     void key;
-    gsp = { ...body, connected: true, version: Number(gsp.version ?? -1) + 1 };
+    gsp = { ...body, extraHeaders: ((body.extraHeaders ?? []) as { name: string }[]).map((h) => h.name), connected: true, version: Number(gsp.version ?? -1) + 1 };
     return HttpResponse.json(gsp);
   })),
   http.post(`${API}/gst-provider/test`, withAuth(() => { gsp = { ...gsp, lastError: "The provider refused the key (401)." }; return HttpResponse.json(gsp); })),
