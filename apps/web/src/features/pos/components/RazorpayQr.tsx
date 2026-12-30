@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import { isApiError, type CounterPayment } from "@marunthagam/api-client";
-import { Button, Callout, formatMoney } from "@marunthagam/ui";
+import { Button, Callout, Dialog, DialogContent, formatMoney } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -20,19 +20,25 @@ async function stop(p: CounterPayment) {
   }
 }
 
+/** Save on a UPI bill asks here first: true when the QR took over, false when the bill may simply be saved. */
+export type RazorpayQrHandle = { ask: () => boolean };
+
 /**
- * POS-08: a QR for this bill through the business's own Razorpay account, watched until it is paid. Made only when asked
- * for, and closed when the amount changes or the cashier leaves UPI. `fallback` is the plain UPI ID QR, shown until then.
+ * POS-08: a QR for this bill through the business's own Razorpay account, in a dialog and watched until it is paid. Save
+ * opens it, so the cashier can't miss it; closing the dialog or a new amount closes the QR. `fallback` is the plain UPI ID QR.
  */
-export function RazorpayQr({ branchId, total, paid, reference, onPaid, fallback }: {
+export const RazorpayQr = forwardRef<RazorpayQrHandle, {
   branchId: string | undefined;
   /** undefined until the server has priced the bill. */
   total: string | undefined;
   paid: string | undefined;
   reference: string;
   onPaid: (amount: string, paymentId: string) => void;
+  /** The customer paid another way: save the bill as it is. */
+  onSkip: () => void;
   fallback: React.ReactNode;
-}) {
+}>(function RazorpayQr({ branchId, total, paid, reference, onPaid, onSkip, fallback }, ref) {
+  const [shown, setShown] = useState(false);
   const gateway = useCounterGateway(true);
   const [asked, setAsked] = useState<CounterPayment | null>(null);
   const key = useIdempotencyKey();
@@ -41,6 +47,7 @@ export function RazorpayQr({ branchId, total, paid, reference, onPaid, fallback 
   const status = seen?.status;
   const open = useRef<CounterPayment | null>(null);
   const mounted = useRef(true);
+  const wanted = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -54,6 +61,7 @@ export function RazorpayQr({ branchId, total, paid, reference, onPaid, fallback 
   useEffect(() => {
     if (!open.current || !status || status === "WAITING") return;
     open.current = null;
+    if (status === "PAID") setShown(false);
     if (status === "PAID" && seen?.amount && seen.paymentId) onPaid(rupees(paise(seen.amount)), seen.paymentId);
   }, [status, seen, onPaid]);
 
@@ -64,20 +72,15 @@ export function RazorpayQr({ branchId, total, paid, reference, onPaid, fallback 
     void stop(open.current);
     open.current = null;
     setAsked(null);
+    setShown(false);
   }, [changed]);
-
-  if (paid) return <Callout tone="success"><span role="status" data-testid="pos-online-paid">{formatMoney(paid)} received through Razorpay ({reference}). Save the bill.</span></Callout>;
-  if (!gateway.data?.ready) {
-    if (fallback || !gateway.data) return fallback;
-    return <p className="text-[12px] text-ink-3" data-testid="pos-upi-none">No QR to show. Add your UPI ID in Payment settings, or switch on Razorpay in Integrations.</p>;
-  }
 
   const make = async () => {
     if (!branchId || !total || ask.isPending) return;
     try {
       const made = await ask.mutateAsync({ branchId, amount: rupees(paise(total)), key: key.get() });
       key.reset();
-      if (!mounted.current) return void stop(made);
+      if (!mounted.current || !wanted.current) return void stop(made);
       open.current = made;
       setAsked(made);
     } catch (e) {
@@ -85,25 +88,68 @@ export function RazorpayQr({ branchId, total, paid, reference, onPaid, fallback 
       if (isApiError(e) && e.status !== 0 && e.code !== "PAYMENT_REQUEST_IN_PROGRESS") key.reset();
     }
   };
+  const show = () => {
+    wanted.current = true;
+    setAsked(null);
+    ask.reset();
+    setShown(true);
+    void make();
+  };
+  const close = () => {
+    wanted.current = false;
+    if (open.current) void stop(open.current);
+    open.current = null;
+    setAsked(null);
+    setShown(false);
+  };
+  useImperativeHandle(ref, () => ({
+    ask: () => {
+      if (shown) return true;
+      // A typed reference means the money already came another way.
+      if (!gateway.data?.ready || paid || reference.trim() || !branchId || total === undefined || paise(total) <= 0n) return false;
+      show();
+      return true;
+    },
+  }));
 
+  if (paid) return <Callout tone="success"><span role="status" data-testid="pos-online-paid">{formatMoney(paid)} received through Razorpay ({reference}). Save the bill.</span></Callout>;
+  if (!gateway.data?.ready) {
+    if (gateway.isError) return <>{fallback}<p className="text-[12px] text-ink-3" data-testid="pos-razorpay-unknown">Couldn&rsquo;t check whether Razorpay is on. Reload the page to try again.</p></>;
+    if (fallback || !gateway.data) return fallback;
+    return <p className="text-[12px] text-ink-3" data-testid="pos-upi-none">No QR to show. Add your UPI ID in Payment settings, or switch on Razorpay in Integrations.</p>;
+  }
+
+  const waiting = status === "WAITING" && seen?.url;
   return (
     <div className="flex flex-col gap-2" data-testid="pos-razorpay">
-      {status === "WAITING" && seen?.url ? (
-        <div className="flex items-center gap-3">
-          <span data-testid="pos-razorpay-qr"><InvoiceQr value={seen.url} size={132} label={`Razorpay QR code for ${formatMoney(seen.amount)}`} /></span>
-          <p className="min-w-0 text-[12px] text-ink-3" role="status">
-            Waiting for <b className="font-medium text-ink">{formatMoney(seen.amount)}</b>. The customer scans this with the phone&rsquo;s camera and pays with any UPI app. This screen changes when it is paid.
-          </p>
-        </div>
-      ) : (
-        <>
-          {fallback}
-          {(status === "EXPIRED" || status === "CANCELLED") && <p className="text-[12px] text-ink-3">The last QR has ended without a payment.</p>}
-          <Button type="button" variant="outline" size="sm" disabled={!branchId || total === undefined || paise(total) <= 0n} loading={ask.isPending} onClick={() => void make()} data-testid="pos-razorpay-ask">Show Razorpay QR</Button>
-        </>
-      )}
-      {gateway.data.testMode && <p className="text-[12px] text-ink-3">Test mode: no real money moves. On the payment page, pay with the UPI ID <span className="font-mono text-ink-2">success@razorpay</span>.</p>}
-      {ask.isError && <p role="alert" className="text-[12px] text-critical" data-testid="pos-razorpay-error">{problemMessage(ask.error, "Couldn't make the QR.")}</p>}
+      <Button type="button" variant="outline" size="sm" disabled={!branchId || total === undefined || paise(total) <= 0n} onClick={show} data-testid="pos-razorpay-ask">Show Razorpay QR</Button>
+      {fallback}
+      <Dialog open={shown} onOpenChange={(o) => { if (!o) close(); }}>
+        <DialogContent
+          title={`Pay ${formatMoney(seen?.amount ?? total)} by UPI`}
+          description="The customer scans this with the phone's camera and pays with any UPI app."
+          // The counter's F-keys belong to the bill behind; Escape still closes this.
+          onKeyDown={(e) => { if (/^F\d+$/.test(e.key) || e.altKey) { e.preventDefault(); e.nativeEvent.stopPropagation(); } }}
+          // Focus stays on the dialog itself: a stray Enter (or scan) must not press "Paid another way".
+          onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}
+          tabIndex={-1}
+          footer={
+            <>
+              <Button variant="outline" onClick={() => { close(); onSkip(); }} data-testid="pos-razorpay-skip">Paid another way, save bill</Button>
+              {!waiting && <Button loading={ask.isPending} onClick={show} data-testid="pos-razorpay-again">New QR</Button>}
+            </>
+          }
+        >
+          <div className="flex flex-col items-center gap-3 text-center" data-testid="pos-razorpay-dialog">
+            {waiting && <span data-testid="pos-razorpay-qr"><InvoiceQr value={seen.url!} size={220} label={`Razorpay QR code for ${formatMoney(seen.amount)}`} /></span>}
+            <p className="text-[13px] text-ink-2" role="status">
+              {waiting ? "Waiting for the payment. The bill saves by itself when it arrives." : ask.isPending ? "Making the QR…" : status === "EXPIRED" || status === "CANCELLED" ? "This QR has ended without a payment." : ""}
+            </p>
+            {gateway.data.testMode && <p className="text-[12px] text-ink-3">Test mode: no real money moves. On the payment page, pay with the UPI ID <span className="font-mono text-ink-2">success@razorpay</span>.</p>}
+            {ask.isError && <p role="alert" className="text-[13px] text-critical" data-testid="pos-razorpay-error">{problemMessage(ask.error, "Couldn't make the QR.")}</p>}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
-}
+});

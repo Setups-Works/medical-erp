@@ -170,22 +170,33 @@ test.describe("POS billing", () => {
     await expect(page.getByTestId("pos-doctor")).toHaveText("Dr Synthetic");
   });
 
-  test("Razorpay: once switched on, UPI makes a QR, sees it paid and saves the payment id", async ({ page }) => {
-    await page.evaluate(() => fetch("/api/v1/payment-gateway", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId: "rzp_test_synthetic1", keySecret: "synthetic", enabled: true }) }));
+  const razorpayOn = (page: Page) => page.evaluate(() => fetch("/api/v1/payment-gateway", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId: "rzp_test_synthetic1", keySecret: "synthetic", enabled: true }) }));
+
+  test("Razorpay: Save on a UPI bill opens the QR, and the bill saves itself with the payment id once paid", async ({ page }) => {
+    await razorpayOn(page);
     await add(page, "cough");
     await page.getByTestId("pos-mode-UPI").click();
-    await expect(page.getByText("Test mode: no real money moves.")).toBeVisible();
-    await page.getByTestId("pos-razorpay-ask").click();
-    await expect(page.getByRole("img", { name: "Razorpay QR code for ₹84.00" })).toBeVisible();
-    await expect(page.getByTestId("pos-online-paid")).toContainText("pay_synthetic0001", { timeout: 15_000 });
-    await expect(page.getByTestId("pos-reference")).toHaveValue("pay_synthetic0001");
-    await expect(page.getByTestId("pos-mode-CASH")).toBeDisabled();
-    await page.getByTestId("pos-qty").fill("2");
-    await expect(page.getByTestId("pos-payment-problem")).toContainText("already paid online");
-    await expect(page.getByTestId("pos-pay")).toBeDisabled();
-    await page.getByTestId("pos-qty").fill("1");
-    await expect(page.getByTestId("pos-pay")).toBeEnabled();
+    await expect(page.getByTestId("pos-razorpay-ask")).toBeEnabled();
+    const posted = page.waitForRequest((r) => r.url().endsWith("/api/v1/pos/bills") && r.method() === "POST");
     await page.getByTestId("pos-pay").click();
+    await expect(page.getByRole("img", { name: "Razorpay QR code for ₹84.00" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText("Test mode: no real money moves.")).toBeVisible();
+    expect((await posted).postDataJSON().payments).toEqual([{ tender: "UPI", amount: "84.00", reference: "pay_synthetic0001" }]);
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
+  });
+
+  test("Razorpay: closing the QR saves nothing; paid another way saves the bill", async ({ page }) => {
+    await razorpayOn(page);
+    await add(page, "cough");
+    await page.getByTestId("pos-mode-UPI").click();
+    await expect(page.getByTestId("pos-razorpay-ask")).toBeEnabled();
+    await page.keyboard.press("F10");
+    await expect(page.getByTestId("pos-razorpay-qr")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("pos-razorpay-dialog")).toHaveCount(0);
+    await expect(page.getByTestId("pos-line")).toHaveCount(1);
+    await page.getByTestId("pos-pay").click();
+    await page.getByTestId("pos-razorpay-skip").click();
     await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
   });
 
