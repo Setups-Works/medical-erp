@@ -2550,9 +2550,9 @@ paths:
       - Books
   /api/v1/activity:
     get:
-      description: "Filter by person, area of the product and period (from inclusive,\
-        \ to exclusive, ISO-8601 instants). Shows the one-line summary only; values\
-        \ are in the Audit report."
+      description: "Filter by person, area of the product, branch and period (from\
+        \ inclusive, to exclusive, ISO-8601 instants). Shows the one-line summary\
+        \ only; values are in the Audit report."
       operationId: recentActivity
       parameters:
       - in: query
@@ -2581,6 +2581,12 @@ paths:
           - ACCOUNTS
           - DEVICES
           - OTHER
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
       - in: query
         name: from
         required: false
@@ -54857,6 +54863,8 @@ components:
         at:
           type: string
           format: date-time
+        branchName:
+          type: string
         entityLabel:
           type: string
         entityType:
@@ -54878,6 +54886,10 @@ components:
     ActivityOptions:
       type: object
       properties:
+        branches:
+          type: array
+          items:
+            $ref: "#/components/schemas/Branch"
         modules:
           type: array
           items:
@@ -57356,6 +57368,14 @@ components:
         receiptId:
           type: string
           format: uuid
+    Branch:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     BranchDashboard:
       type: object
       properties:

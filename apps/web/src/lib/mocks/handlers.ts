@@ -1508,6 +1508,7 @@ const activityHandlers = [
       return HttpResponse.json({
         people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
         modules: ACTIVITY_MODULES.map(([code, label]) => ({ code, label })),
+        branches: mockBranches.map((b) => ({ id: b.id, name: b.name })),
       });
     }),
   ),
@@ -1526,9 +1527,9 @@ const activityHandlers = [
       const all = auditEntries(tenant)
         .map((e) => {
           const [module, moduleLabel] = moduleOf(e.entityType);
-          return { id: e.id, at: e.at, userId: e.userId, userName: e.userName, action: e.action, actionLabel: e.actionLabel, entityType: e.entityType, entityLabel: e.entityLabel, module, moduleLabel, summary: e.summary };
+          return { id: e.id, at: e.at, userId: e.userId, userName: e.userName, action: e.action, actionLabel: e.actionLabel, entityType: e.entityType, entityLabel: e.entityLabel, module, moduleLabel, summary: e.summary, ...(module === "SETUP" ? { branchId: mockBranches[0]?.id, branchName: mockBranches[0]?.name } : { branchId: undefined }) };
         })
-        .filter((e) => (!q.get("userId") || e.userId === q.get("userId")) && (!q.get("module") || e.module === q.get("module")) && (!from || e.at >= from) && (!to || e.at < to));
+        .filter((e) => (!q.get("userId") || e.userId === q.get("userId")) && (!q.get("module") || e.module === q.get("module")) && (!q.get("branchId") || e.branchId === q.get("branchId")) && (!from || e.at >= from) && (!to || e.at < to));
       return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),

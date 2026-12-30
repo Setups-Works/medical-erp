@@ -1107,7 +1107,7 @@ export interface paths {
         };
         /**
          * Recent activity, newest first (page envelope)
-         * @description Filter by person, area of the product and period (from inclusive, to exclusive, ISO-8601 instants). Shows the one-line summary only; values are in the Audit report.
+         * @description Filter by person, area of the product, branch and period (from inclusive, to exclusive, ISO-8601 instants). Shows the one-line summary only; values are in the Audit report.
          */
         get: operations["recentActivity"];
         put?: never;
@@ -24224,6 +24224,7 @@ export interface components {
             actionLabel?: string;
             /** Format: date-time */
             at?: string;
+            branchName?: string;
             entityLabel?: string;
             entityType?: string;
             /** Format: uuid */
@@ -24236,6 +24237,7 @@ export interface components {
             userName?: string;
         };
         ActivityOptions: {
+            branches?: components["schemas"]["Branch"][];
             modules?: components["schemas"]["ActivityChoice"][];
             people?: components["schemas"]["ActivityPerson"][];
         };
@@ -25520,6 +25522,11 @@ export interface components {
             receiptDocNo?: string;
             /** Format: uuid */
             receiptId?: string;
+        };
+        Branch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
         };
         BranchDashboard: {
             branches?: components["schemas"]["BranchFigures"][];
@@ -48987,6 +48994,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
+                branchId?: string;
                 from?: string;
                 to?: string;
                 page?: number;
