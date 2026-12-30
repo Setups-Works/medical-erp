@@ -110,7 +110,8 @@ public class SalesReturnService {
     @Schema(name = "SalesReturnLine")
     public record ReturnLine(int lineNo, UUID salesLineId, UUID itemId, String itemName, UUID batchId,
             String batchNo, String qty, String rate, String gstRate, String taxable, String cgst, String sgst,
-            String igst, String lineTotal, String restockState) {
+            String igst, String lineTotal, String restockState,
+            @Schema(description = "SALEABLE, DAMAGED or EXPIRED once a pharmacist looked at it") String inspectionResult) {
     }
 
     @Schema(name = "SalesReturnDetail")
@@ -256,7 +257,7 @@ public class SalesReturnService {
                 lines.stream().map(l -> new ReturnLine(l.lineNo(), l.salesLineId(), l.itemId(), l.itemName(),
                         l.batchId(), l.batchNo(), money(l.qty()), money(l.rate()), money(l.gstRate()),
                         money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.lineTotal()),
-                        l.restockState())).toList(), exchange);
+                        l.restockState(), l.inspectionResult())).toList(), exchange);
     }
 
     private static String money(BigDecimal v) {

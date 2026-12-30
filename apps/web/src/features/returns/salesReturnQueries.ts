@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SalesReturnCreateRequest } from "@marunthagam/api-client";
+import type { SalesReturnCreateRequest, SalesReturnUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -67,5 +67,15 @@ export function useCreateSalesReturn() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: SalesReturnCreateRequest; idempotencyKey: string }) => api.post("/api/v1/sales-returns", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sales", "returns"] }),
+  });
+}
+
+/** Changes a draft under the version the person saw (If-Match). The invoice, number, date and branch stay. */
+export function useUpdateSalesReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: SalesReturnUpdateRequest }) => api.put("/api/v1/sales-returns/{id}", { params: { id }, ifMatch: version, body }),
+    // Settled, not success: a stale-version answer means what is on screen is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: ["sales"] }),
   });
 }

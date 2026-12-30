@@ -278,6 +278,11 @@ tags:
 - description: A second person approves a document above a value before it is acted
     on.
   name: Approvals
+- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. A\
+    \ draft is a record only (no stock back, no credit note) and can be changed; posting\
+    \ it brings saleable stock back and raises the credit note. Money and quantities\
+    \ are decimal text with 4 decimals."
+  name: Sales returns
 - description: "Routes and beats, delivery trips and scheme claims."
   name: Wholesale planning
 - description: "The business's own details, changed after set-up."
@@ -554,12 +559,6 @@ tags:
 - description: "NPPA / DPCO ceiling prices the pharmacy records, and the advisory\
     \ MRP check."
   name: Ceiling prices
-- description: "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only\
-    \ the history and draft returns against a posted invoice exist. A draft is a record\
-    \ only (no stock back, no credit note, no GST recompute); posting it (stock back\
-    \ only if saleable, credit note, GST) and exchange are not built. Money and quantities\
-    \ are decimal text with 4 decimals."
-  name: Sales returns
 - description: Vouchers sold for money and spent on bills of the same company.
   name: Gift vouchers
 - description: Credit notes to customers (side SALE) and debit notes to suppliers
@@ -8624,7 +8623,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_9
+      operationId: get_10
       responses:
         "200":
           content:
@@ -11947,7 +11946,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -16663,7 +16662,7 @@ paths:
   /api/v1/eway-bills/{id}:
     get:
       description: ETag = the version. Needs sales.eway.view.
-      operationId: get_7
+      operationId: get_8
       parameters:
       - in: path
         name: id
@@ -18111,7 +18110,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -18711,7 +18710,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -28653,7 +28652,7 @@ paths:
   /api/v1/platform/customers/{tenantId}/subscription:
     get:
       description: subscription is null while the business has no plan.
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: tenantId
@@ -35845,7 +35844,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -41965,7 +41964,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to confirm or cancel.
         Needs sales.order.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -42290,7 +42289,7 @@ paths:
         \ return total after round-off. summary covers the whole filtered set: returnCount,\
         \ netTotal (POSTED returns only) and draftCount. actions lists what can be\
         \ done on the page (NEW_RETURN, available when the person has returns.sales.manage;\
-        \ EXCHANGE, not built so available false with a reason). Needs returns.sales.view."
+        \ EXCHANGE, which also needs sales.bill.create). Needs returns.sales.view."
       operationId: list_3
       parameters:
       - in: query
@@ -42570,7 +42569,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_13
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -42598,6 +42597,80 @@ paths:
                 $ref: "#/components/schemas/SalesReturnDetail"
           description: RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)
       summary: One sales return with its lines
+      tags:
+      - Sales returns
+    put:
+      description: "Needs returns.sales.manage and If-Match. Only a draft. The reason,\
+        \ the notes and the lines are replaced; the invoice, the number, the date\
+        \ and the branch stay. The same checks as a new return, with this draft's\
+        \ own quantities free again. An inspected line keeps its result while its\
+        \ quantity stays (restockState is not read); with another quantity it waits\
+        \ for inspection again. Another total withdraws the approval: posting asks\
+        \ for it again."
+      operationId: updateSalesReturn
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesReturnUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Field errors and RETURNS_SALES_* as for a new return
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return),\
+            \ RETURNS_SALES_INVOICE_NOT_FOUND, RETURNS_SALES_LINE_NOT_ON_INVOICE"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_SALES_NOT_EDITABLE, RETURNS_SALES_LINE_REPLACED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a draft sales return
       tags:
       - Sales returns
   /api/v1/sales-returns/{id}/cancel:
@@ -44067,7 +44140,7 @@ paths:
         \ CANCEL, each with a reason when it can't be done). Money and quantities\
         \ are decimal text with 4 decimals. ETag = version. A draft, an unknown id\
         \ and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -47882,7 +47955,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -50166,7 +50239,7 @@ paths:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
         while the business has no plan).
-      operationId: get_10
+      operationId: get_11
       responses:
         "200":
           content:
@@ -91032,6 +91105,9 @@ components:
           type: string
         igst:
           type: string
+        inspectionResult:
+          type: string
+          description: "SALEABLE, DAMAGED or EXPIRED once a pharmacist looked at it"
         itemId:
           type: string
           format: uuid
@@ -91244,6 +91320,26 @@ components:
         returnCount:
           type: integer
           format: int64
+    SalesReturnUpdateRequest:
+      type: object
+      properties:
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesReturnLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        reasonCode:
+          type: string
+          description: A code from the reasons in /options
+          maxLength: 30
+          minLength: 1
+      required:
+      - lines
+      - reasonCode
     SalesSetup:
       type: object
       properties:

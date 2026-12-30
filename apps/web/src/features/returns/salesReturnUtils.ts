@@ -17,6 +17,7 @@ export const linesText = (count: number | undefined): string => `${count ?? 0} $
 /** marunthagam-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesReturnErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD" || error.code === "RETURNS_EXCHANGE_NO_VALUE") && error.detail) return error.detail;
+  if (isApiError(error) && error.status === 405) return "The server can't change a saved return yet. It needs the next update."; // an API older than this screen
   if (isApiError(error) && error.code === "COMMON_IDEMPOTENCY_MISMATCH") return "This return was already sent with different details. Check it and save again.";
   return problemMessage(error, fallback);
 }
@@ -83,6 +84,9 @@ export const EXCHANGE = "EXCHANGE";
 export const exchangeBillHref = (returnId: string) => `/sales/pos/?exchange=${encodeURIComponent(returnId)}`;
 /** The new-return form opened on one invoice. */
 export const returnHref = (invoiceId: string) => `${NEW_SALES_RETURN_HREF}?invoice=${encodeURIComponent(invoiceId)}`;
+/** The same form on a saved draft. */
+export const editReturnHref = (id: string) => `${NEW_SALES_RETURN_HREF}?edit=${encodeURIComponent(id)}`;
+export const canEditReturn = (r: { status?: string; invoice?: unknown }): boolean => r.status === "DRAFT" && Boolean(r.invoice);
 export const SALES_RETURN_MANAGE_PERMISSION = "returns.sales.manage";
 
 /** What each restock choice is called on the new-return form (the codes come from the API's options). */

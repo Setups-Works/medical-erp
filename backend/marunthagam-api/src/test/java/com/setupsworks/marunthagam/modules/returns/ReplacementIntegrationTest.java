@@ -3,6 +3,7 @@ package com.setupsworks.marunthagam.modules.returns;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -166,6 +167,29 @@ class ReplacementIntegrationTest {
         send(o.bearer(), post(URL + "/" + id + "/cancel"), "{\"reason\":\"Credit note instead\"}", "\"0\"").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
         read(o, URL + "/return-lines?customerId=" + w.customer()).andExpect(jsonPath("$[0].available").value("10"));
         send(o.bearer(), post(URL + "/" + id + "/cancel"), "{\"reason\":\"Again\"}", "\"1\"").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURNS_REPLACEMENT_NOT_OPEN"));
+    }
+
+    @Test
+    void aReturnLineOnAReplacementStaysWithWhatWasReplaced() throws Exception {
+        World w = world("rpl-edit");
+        SignedUp o = w.owner();
+        UUID bill = invoice(w, "INV-SOLD", "10", false);
+        String sold = as(o, () -> {
+            String line = jdbc.queryForObject("select id::text from sales_line where invoice_id = ?", String.class, bill);
+            jdbc.update("update sales_return_line set sales_line_id = ?::uuid where id = ?", line, w.returnLine());
+            jdbc.update("update sales_return set sales_invoice_id = ? where return_no = 'SR/0001'", bill);
+            jdbc.update("insert into sales_line (id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name, qty, rate, gst_rate, taxable, line_total, created_at, updated_at) "
+                    + "select ?, tenant_id, branch_id, invoice_id, 2, item_id, item_name, 5, rate, gst_rate, taxable, line_total, now(), now() from sales_line where id = ?::uuid", Uuids.v7(), line);
+            return line;
+        });
+        send(o.bearer(), post(URL), create(w, "6"), null).andExpect(status().isCreated());
+        String url = "/api/v1/sales-returns/" + as(o, () -> jdbc.queryForObject("select id::text from sales_return", String.class));
+        String second = as(o, () -> jdbc.queryForObject("select id::text from sales_line where line_no = 2", String.class));
+        String body = "{\"reasonCode\":\"DAMAGED\",\"lines\":[{\"salesLineId\":\"%s\",\"qty\":\"%s\"}]}";
+        send(o.bearer(), put(url), body.formatted(sold, "5"), "\"0\"").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURNS_SALES_LINE_REPLACED"));
+        send(o.bearer(), put(url), body.formatted(second, "1"), "\"0\"").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURNS_SALES_LINE_REPLACED"));
+        send(o.bearer(), put(url), body.formatted(sold, "7"), "\"0\"").andExpect(status().isOk()).andExpect(jsonPath("$.lines[0].qty").value("7.0000"));
+        read(o, URL + "/return-lines?customerId=" + w.customer()).andExpect(jsonPath("$[0].available").value("1"));
     }
 
     @Test

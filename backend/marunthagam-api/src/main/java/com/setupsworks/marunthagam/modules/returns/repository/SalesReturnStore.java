@@ -35,7 +35,7 @@ public class SalesReturnStore {
 
     public record Line(int lineNo, UUID salesLineId, UUID itemId, String itemName, UUID batchId, String batchNo,
             BigDecimal qty, BigDecimal rate, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst,
-            BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, String restockState) {
+            BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, String restockState, String inspectionResult) {
     }
 
     public record Reason(String code, String label) {
@@ -59,6 +59,12 @@ public class SalesReturnStore {
     public record InvoiceLine(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
             LocalDate expiryDate, BigDecimal qty, BigDecimal rate, BigDecimal gstRate, BigDecimal taxable,
             BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, BigDecimal returnedQty) {
+
+        /** As if {@code own} of it had not been returned yet. */
+        public InvoiceLine without(BigDecimal own) {
+            return new InvoiceLine(id, lineNo, itemId, itemName, batchId, batchNo, expiryDate, qty, rate, gstRate, taxable, cgst,
+                    sgst, igst, lineTotal, returnedQty.subtract(own));
+        }
     }
 
     private static final String INVOICE_SELECT = """
@@ -102,7 +108,8 @@ public class SalesReturnStore {
     public List<Line> lines(UUID tenantId, UUID returnId) {
         return jdbc.query("""
                 select l.line_no, l.sales_line_id, l.item_id, l.item_name, l.batch_id, l.batch_no, l.qty, l.rate,
-                       l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst, l.line_total, l.restock_state
+                       l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst, l.line_total, l.restock_state,
+                       l.inspection_result
                   from sales_return_line l
                  where l.tenant_id = :tenantId and l.return_id = :returnId order by l.line_no""",
                 tenant(tenantId).addValue("returnId", returnId),
@@ -111,7 +118,8 @@ public class SalesReturnStore {
                         rs.getObject("batch_id", UUID.class), rs.getString("batch_no"), rs.getBigDecimal("qty"),
                         rs.getBigDecimal("rate"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"),
                         rs.getBigDecimal("cgst"), rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"),
-                        rs.getBigDecimal("line_total"), rs.getString("restock_state")));
+                        rs.getBigDecimal("line_total"), rs.getString("restock_state"),
+                        rs.getString("inspection_result")));
     }
 
     /** The reasons a return can have, in display order (platform list sales_return_reason). */

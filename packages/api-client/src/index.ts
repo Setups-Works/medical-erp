@@ -265,6 +265,7 @@ export type SalesReturnDetail = S["SalesReturnDetail"];
 export type SalesReturnLine = S["SalesReturnLine"];
 export type SalesReturnOptions = S["SalesReturnOptions"];
 export type SalesReturnCreateRequest = S["SalesReturnCreateRequest"];
+export type SalesReturnUpdateRequest = S["SalesReturnUpdateRequest"];
 export type SalesReturnLineRequest = S["SalesReturnLineRequest"];
 export type ReturnableInvoice = S["ReturnableInvoice"];
 export type ReturnableInvoiceDetail = S["ReturnableInvoiceDetail"];
