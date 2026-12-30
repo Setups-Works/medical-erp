@@ -198,6 +198,7 @@ class PartyBankTaxReminderIntegrationTest {
 
         String customerUrl = REMINDERS.replace("{id}", customer.toString());
         when(sms.enabled()).thenReturn(true);
+        when(sms.ready("PAYMENT_REMINDER")).thenReturn(true);
         call(put(customerUrl), owner.bearer(), reminder("[2]", true, true), null).andExpect(status().isOk())
                 .andExpect(jsonPath("$.viaSms").value(true));
 
@@ -210,6 +211,19 @@ class PartyBankTaxReminderIntegrationTest {
         assertThat(second).as("a second run sends nothing").isZero();
         assertThat(count(owner, "select count(*) from notification where kind = 'PAYMENT_DUE'")).isEqualTo(2);
         verify(sms, times(1)).send(any(SmsSender.OutgoingSms.class));
+
+        // With the pharmacy's own registered template the reminder is that text, under its own DLT ids, and is logged.
+        jdbc("insert into sms_setting (id, tenant_id, enabled, sender_id, entity_id, created_at, updated_at) values (?, '" + owner.tenantId()
+                + "', true, 'TESTHQ', '1234567890123', now(), now())", owner, UUID.randomUUID());
+        jdbc("insert into sms_template (id, tenant_id, purpose, name, dlt_template_id, category, body, created_at, updated_at) values (?, '" + owner.tenantId()
+                + "', 'PAYMENT_REMINDER', 'Reminder', '1107000000000001', 'SERVICE_IMPLICIT', 'Bill {#var#} of Rs {#var#} is due on {#var#}.', now(), now())", owner, UUID.randomUUID());
+        openBill(owner, customer, "C-2", TODAY.minusDays(10), TODAY.plusDays(2), "DR");
+        assertThat(TenantContext.callAs(owner.tenantId(), owner.userId(), runner::run)).isEqualTo(1);
+        var texts = org.mockito.ArgumentCaptor.forClass(SmsSender.OutgoingSms.class);
+        verify(sms, times(2)).send(texts.capture());
+        assertThat(texts.getValue().templateId()).isEqualTo("1107000000000001");
+        assertThat(texts.getValue().text()).startsWith("Bill C-2 of Rs ").contains(" is due on ");
+        assertThat(count(owner, "select count(*) from sms_log where purpose = 'PAYMENT_REMINDER' and status = 'SENT'")).isEqualTo(1);
 
         call(delete(url), owner.bearer(), null, "\"0\"").andExpect(status().isNoContent());
         call(get(url), owner.bearer(), null, null).andExpect(status().isOk()).andExpect(jsonPath("$.configured").value(false));

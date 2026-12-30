@@ -282,8 +282,17 @@ meno:
     from: ${MENO_MAIL_FROM:Marunthagam <no-reply@meno.local>}
   sms:
     # none (default): SMS off, mobile OTP answers 503 NOTIFICATION_CHANNEL_DISABLED. log: local dev only (prints the
-    # message). A real provider is chosen under INT-02 (P5).
+    # message). http: any gateway that takes our JSON. fast2sms: Fast2SMS, DLT manual route; it sends registered text only, so
+    # a message of ours (platform) goes out only when its template id is set. The text to register is in notification/AGENTS.md.
     provider: ${MENO_SMS_PROVIDER:none}
+    fast2sms:
+      api-key: ${MENO_SMS_FAST2SMS_API_KEY:}
+    platform:
+      sender-id: ${MENO_SMS_DLT_SENDER_ID:}
+      entity-id: ${MENO_SMS_DLT_ENTITY_ID:}
+      templates:
+        verification: ${MENO_SMS_DLT_TEMPLATE_VERIFICATION:}
+        invitation: ${MENO_SMS_DLT_TEMPLATE_INVITATION:}
   signup:
     # false closes public sign-up (POST /api/v1/auth/signup answers IDENTITY_SIGNUP_CLOSED).
     enabled: ${MENO_SIGNUP_ENABLED:true}
