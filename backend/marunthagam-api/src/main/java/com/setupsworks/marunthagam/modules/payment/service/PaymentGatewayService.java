@@ -29,7 +29,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
-/** ADM-01: connect and test the business's own payment-link provider. No money is moved and no link is made here. */
+/** ADM-01: connect and test the business's own payment-link provider. The counter's links are CounterPaymentService's. */
 @Service
 public class PaymentGatewayService {
 
@@ -72,7 +72,8 @@ public class PaymentGatewayService {
         return read(TenantContext.requireTenantId());
     }
 
-    private Status read(UUID tenantId) {
+    /** No permission check: the caller has made its own. */
+    Status read(UUID tenantId) {
         return tx.execute(s -> jdbc.query("select * from payment_gateway_connection where tenant_id = ?", (rs, i) -> {
             Timestamp ok = rs.getTimestamp("last_ok_at");
             return new Status(true, rs.getBoolean("enabled"), rs.getString("key_id"),
@@ -104,19 +105,28 @@ public class PaymentGatewayService {
         return read(tenantId);
     }
 
-    private record Keys(String keyId, String secret) {
+    record Keys(String keyId, String secret) {
+    }
+
+    RestClient http() {
+        return http;
+    }
+
+    /** The saved keys, opened. Never returned, logged or audited. */
+    Keys keys(UUID tenantId) {
+        return tx.execute(s -> jdbc.query("select * from payment_gateway_connection where tenant_id = ?",
+                (rs, i) -> new Keys(rs.getString("key_id"), cipher.open(tenantId, rs.getObject("id", UUID.class),
+                        rs.getBytes("secret_ciphertext"), rs.getBytes("secret_nonce"),
+                        rs.getBytes("wrapped_data_key"), rs.getString("wrapping_key_id"))),
+                tenantId).stream().findFirst().orElseThrow(() -> new MarunthagamException(HttpStatus.CONFLICT,
+                        "PAYMENT_GATEWAY_NOT_CONNECTED", "Save the keys first.")));
     }
 
     /** Lists one payment link with the saved keys. Nothing is created. */
     public Status test() {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        Keys keys = tx.execute(s -> jdbc.query("select * from payment_gateway_connection where tenant_id = ?",
-                (rs, i) -> new Keys(rs.getString("key_id"), cipher.open(tenantId, rs.getObject("id", UUID.class),
-                        rs.getBytes("secret_ciphertext"), rs.getBytes("secret_nonce"),
-                        rs.getBytes("wrapped_data_key"), rs.getString("wrapping_key_id"))),
-                tenantId).stream().findFirst().orElseThrow(() -> new MarunthagamException(HttpStatus.CONFLICT,
-                        "PAYMENT_GATEWAY_NOT_CONNECTED", "Save the keys first.")));
+        Keys keys = keys(tenantId);
         String error = null;
         try {
             http.get().uri("/payment_links?count=1").headers(h -> h.setBasicAuth(keys.keyId(), keys.secret()))

@@ -646,6 +646,8 @@ export const keys = {
     unknownBarcode: (code: string) => ["pos", "unknown-barcode", code] as const,
     repeatWalkIns: ["pos", "repeat-walk-ins"] as const,
     services: (active: boolean) => ["pos", "services", active] as const,
+    gateway: ["integrations", "counter-gateway"] as const,
+    payment: (id: string) => ["pos", "payment", id] as const,
   },
   sales: {
     all: ["sales"] as const,

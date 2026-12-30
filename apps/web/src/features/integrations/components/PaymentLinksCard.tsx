@@ -16,7 +16,7 @@ export function PaymentLinksCard() {
   const [error, setError] = useState<string | null>(null);
   const status = useQuery({ queryKey: keys.paymentGateway, queryFn: () => api.get("/api/v1/payment-gateway") });
   const form = useForm<PaymentGatewayValues>({ resolver: zodResolver(paymentGatewayForm), defaultValues: { keyId: "", keySecret: "", enabled: true } });
-  const save = useMutation({ mutationFn: (v: PaymentGatewayValues) => api.put("/api/v1/payment-gateway", { body: v }), onSuccess: (d) => qc.setQueryData(keys.paymentGateway, d) });
+  const save = useMutation({ mutationFn: (v: PaymentGatewayValues) => api.put("/api/v1/payment-gateway", { body: v }), onSuccess: (d) => { qc.setQueryData(keys.paymentGateway, d); void qc.invalidateQueries({ queryKey: keys.pos.gateway }); } });
   const test = useMutation({ mutationFn: () => api.post("/api/v1/payment-gateway/test"), onSuccess: (d) => qc.setQueryData(keys.paymentGateway, d) });
   const submit = form.handleSubmit(async (v) => {
     setError(null);
@@ -35,7 +35,7 @@ export function PaymentLinksCard() {
         <h2 className="text-[14px] font-medium text-ink">Payment links (Razorpay)</h2>
         {d && <Badge tint={d.enabled ? "green" : undefined}>{!d.connected ? "Not set up" : d.enabled ? "On" : "Off"}</Badge>}
       </div>
-      <p className="text-[12.5px] text-ink-3">Connects and tests your account. Marunthagam does not create links or take payments yet.</p>
+      <p className="text-[12.5px] text-ink-3">Takes UPI payments at the counter: on a bill choose UPI, then Show Razorpay QR. Test keys (rzp_test_) move no real money.</p>
       {status.isError && <Callout tone="critical">{problemMessage(status.error, "Couldn't load the status.")}</Callout>}
       {test.isError && <Callout tone="critical">{problemMessage(test.error, "Couldn't test the keys.")}</Callout>}
       {error && <Callout tone="critical">{error}</Callout>}
