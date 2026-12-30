@@ -76,6 +76,8 @@ const mockSessions = [
 ];
 const API = "*/api/v1";
 
+let stepUpUser: ReturnType<typeof db.get>["users"][number] | null = null;
+
 function problem(status: number, code: string, detail: string, extra: Record<string, unknown> = {}) {
   return HttpResponse.json(
     { type: `https://meno.app/problems/${code.toLowerCase().replace(/_/g, "-")}`, title: "Error", status, detail, code, ...extra },
@@ -18044,7 +18046,16 @@ export const builtHandlers = [
     const id = String(b.identifier ?? "").trim().toLowerCase();
     const digits = id.replace(/[\s-]/g, "").replace(/^(\+?91|0)(?=\d{10}$)/, "");
     const user = db.get().users.find((u) => (id.includes("@") ? u.email === id : u.mobile === digits) && u.password === b.password && !u.disabled);
+    // SEC-13: `sessionStorage "meno.mock.stepUp"` = "1" makes the next right password ask for a passkey.
+    if (user && sessionStorage.getItem("meno.mock.stepUp")) {
+      stepUpUser = user;
+      return HttpResponse.json({ status: 401, code: "AUTH_STEP_UP_REQUIRED", title: "Confirm it is you", detail: "Use your passkey.", challengeId: "00000000-0000-7000-8000-000000000001", challenge: "eA", rpId: "localhost", credentialIds: ["Y3JlZA"], timeoutSeconds: 60 }, { status: 401, headers: { "content-type": "application/problem+json" } });
+    }
     return user ? signIn(user) : problem(401, "AUTH_INVALID_CREDENTIALS", "Email, mobile or password is wrong.");
+  }),
+  http.post(`${API}/auth/step-up`, async ({ request }) => {
+    const b = await body(request);
+    return stepUpUser && b.signature ? signIn(stepUpUser) : problem(401, "AUTH_STEP_UP_FAILED", "The passkey check failed. Try again.");
   }),
   http.post(
     `${API}/auth/practice`,

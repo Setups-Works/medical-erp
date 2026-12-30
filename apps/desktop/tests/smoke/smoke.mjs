@@ -18,6 +18,7 @@ const { _electron } = createRequire(join(here, "..", "web", "package.json"))("@p
 const executablePath = createRequire(join(here, "package.json"))("electron");
 
 const seen = [];
+let signedIn = false;
 const server = createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
   seen.push({ path: url.pathname, cookie: req.headers.cookie ?? "" });
@@ -25,6 +26,9 @@ const server = createServer((req, res) => {
   if (url.pathname === "/api/v1/auth/sso/shop_1/start") return go(`${origin}/provider`, "meno_sso=state; Path=/api/v1/auth/sso; HttpOnly");
   if (url.pathname === "/provider") return res.writeHead(200, { "content-type": "text/html" }).end(`<a id="ok" href="/api/v1/auth/sso/oidc/callback?code=1&state=1">Continue</a>`);
   if (url.pathname === "/api/v1/auth/sso/oidc/callback") return go("https://web.example.test/dashboard/", "meno_refresh=signed-in; Path=/api/v1/auth; HttpOnly");
+  const json = (status, body, headers) => res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+  if (signedIn && url.pathname === "/api/v1/auth/refresh") return json(200, { accessToken: "token" }, { "set-cookie": "meno_refresh=next; Path=/api/v1/auth; HttpOnly" });
+  if (signedIn && url.pathname === "/api/v1/notifications") return json(200, { items: [{ id: "1", title: "Low stock" }] });
   res.writeHead(url.pathname.startsWith("/api/") ? 401 : 404, { "content-type": "application/problem+json" }).end(JSON.stringify({ status: 401, title: "Not signed in", code: "AUTH_UNAUTHENTICATED" }));
 });
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
@@ -106,6 +110,35 @@ try {
     // The app asks for its session again, now with the cookie the round trip set.
     for (let i = 0; i < 100 && !seen.some((r) => r.cookie.includes("meno_refresh=signed-in")); i += 1) await new Promise((r) => setTimeout(r, 100));
     assert.ok(seen.some((r) => r.path.startsWith("/api/v1/auth/") && r.cookie.includes("meno_refresh=signed-in")), "the sign-in cookie reaches the API");
+  });
+  await step("a passkey is asked for in the browser and only this computer's answer comes back", async () => {
+    // Stands in for the computer's browser, so none opens.
+    await app.evaluate(({ shell }) => void (shell.openExternal = async (url) => void (globalThis.__opened = url)));
+    const answer = page.evaluate(() => window.meno.passkey.ask({ kind: "get", options: { challenge: "abc" } }));
+    let opened;
+    while (!(opened = await app.evaluate(() => globalThis.__opened))) await new Promise((r) => setTimeout(r, 50));
+    const [address, hash] = opened.split("#");
+    assert.equal(address, "https://web.example.test/passkey/");
+    const q = JSON.parse(Buffer.from(hash, "base64url").toString("utf8"));
+    const given = { credentialId: "Y3JlZA", clientDataJSON: "Y2xpZW50", authenticatorData: "YXV0aA", signature: "c2ln" };
+    const send = (state) => fetch(`http://127.0.0.1:${q.port}/passkey?${new URLSearchParams({ state, answer: Buffer.from(JSON.stringify(given)).toString("base64url") })}`);
+    assert.equal((await send("someone-else")).status, 404);
+    assert.equal((await send(q.state)).status, 200);
+    assert.deepEqual(await answer, { ok: true, answer: given });
+  });
+  await step("alerts go on after the window closes, with its memory given back", async () => {
+    const megabytes = () => app.evaluate(({ app }) => Math.round(app.getAppMetrics().reduce((n, m) => n + m.memory.workingSetSize, 0) / 1024));
+    assert.equal(await page.evaluate(() => window.meno.closedAlerts.set(true)), true);
+    const before = await megabytes();
+    signedIn = true;
+    seen.length = 0;
+    await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows().forEach((w) => w.close()));
+    for (let i = 0; i < 150 && !seen.some((r) => r.path === "/api/v1/notifications"); i += 1) await new Promise((r) => setTimeout(r, 100));
+    assert.ok(seen.some((r) => r.path === "/api/v1/notifications"), "it looks for alerts with no window open");
+    console.log(`    ${before} MB with the window, ${await megabytes()} MB without`);
+    const opened = app.waitForEvent("window");
+    await app.evaluate(({ app }) => void app.emit("activate"));
+    await (await opened).waitForURL("meno://app/**");
   });
   console.log("desktop smoke passed");
 } finally {

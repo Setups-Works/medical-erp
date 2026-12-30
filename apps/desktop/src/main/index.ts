@@ -1,4 +1,4 @@
-import { app, BrowserWindow, net, protocol, session, shell, systemPreferences } from "electron";
+import { app, BrowserWindow, ipcMain, net, protocol, session, shell, systemPreferences, type WebContents } from "electron";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadApiOrigin, loadIdleLockMinutes } from "./config";
@@ -6,12 +6,14 @@ import { registerDeviceHandlers } from "../devices/register";
 import { initUpdater } from "../updater";
 import { registerHardwareHandlers } from "../devices/hardware/register";
 import { registerPrintHandlers } from "../devices/printer/silentPrint";
+import { registerClosedAlerts, type ClosedAlerts } from "./closedAlerts";
+import { askPasskey, cancelPasskey, parsePasskeyRequest } from "./passkey";
 import { installMenu } from "./menu";
 import { allowsPermission, CSP, openingOf } from "./security";
 import { openSignIn, signInKey } from "./signIn";
 import { readSettings } from "./settings";
 import { contentType, resolveStaticFile } from "./staticPath";
-import { registerWebAddress } from "./webAddress";
+import { loadWebOrigin, registerWebAddress } from "./webAddress";
 
 /**
  * The window loads the apps/web static export through a private `meno://app` origin (not file://), so absolute
@@ -35,6 +37,7 @@ if (readSettings().lightGraphics === true) app.disableHardwareAcceleration();
 if (!app.requestSingleInstanceLock()) app.quit();
 
 let mainWindow: BrowserWindow | null = null;
+let closedAlerts: ClosedAlerts | null = null;
 
 function registerAppProtocol(apiOrigin: string, serverTime: (header: string | null) => void): void {
   protocol.handle(SCHEME, async (request) => {
@@ -116,7 +119,17 @@ function createWindow(start?: string): void {
       if (/^https?:\/\//.test(url)) void shell.openExternal(url);
     }
   });
-  void win.loadURL(start ?? devUrl ?? `${ORIGIN}/`);
+  const url = start ?? devUrl ?? `${ORIGIN}/`;
+  void (closedAlerts?.beforeWindow() ?? Promise.resolve()).then(() => {
+    if (!win.isDestroyed()) void win.loadURL(url);
+  });
+}
+
+/** The open window comes to the front; with none, a new one opens at `url`. */
+function showWindow(url?: string): void {
+  if (!mainWindow) return createWindow(url);
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.focus();
 }
 
 app.whenReady().then(() => {
@@ -130,9 +143,19 @@ app.whenReady().then(() => {
   installMenu({ window: () => mainWindow, newWindow: () => createWindow(), isDev: !app.isPackaged });
   registerPrintHandlers(() => mainWindow);
   registerHardwareHandlers((sender) => BrowserWindow.fromWebContents(sender) !== null, () => mainWindow);
-  const clock = registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes());
-  registerWebAddress((sender) => BrowserWindow.fromWebContents(sender) !== null && isAppUrl(sender.getURL()), loadApiOrigin());
-  registerAppProtocol(loadApiOrigin(), (header) => clock.note(header));
+  const fromApp = (sender: WebContents) => BrowserWindow.fromWebContents(sender) !== null && isAppUrl(sender.getURL());
+  const device = registerDeviceHandlers(() => mainWindow, loadIdleLockMinutes(), () => closedAlerts?.idle());
+  closedAlerts = registerClosedAlerts({ apiOrigin: loadApiOrigin(), deviceId: device.id, forgetSession: device.forgetSession, open: (route) => showWindow(`${devUrl ?? ORIGIN}${route}`), fromApp });
+  ipcMain.handle("meno:passkey-ask", async (e, raw: unknown) => {
+    const request = fromApp(e.sender) ? parsePasskeyRequest(raw) : null;
+    if (!request) return { ok: false, reason: "failed" };
+    const result = await askPasskey(request, loadWebOrigin(), (url) => shell.openExternal(url));
+    if (result.ok) BrowserWindow.fromWebContents(e.sender)?.focus();
+    return result;
+  });
+  ipcMain.on("meno:passkey-cancel", (e) => fromApp(e.sender) && cancelPasskey());
+  registerWebAddress(fromApp, loadApiOrigin());
+  registerAppProtocol(loadApiOrigin(), (header) => device.clock.note(header));
   createWindow();
   // After the window is up: checking for an update can wait, the counter can't.
   setTimeout(() => void initUpdater(() => mainWindow), 10_000).unref();
@@ -142,11 +165,9 @@ app.whenReady().then(() => {
 });
 
 app.on("second-instance", () => {
-  if (mainWindow) {
-    if (mainWindow.isMinimized()) mainWindow.restore();
-    mainWindow.focus();
-  }
+  showWindow();
 });
 app.on("window-all-closed", () => {
+  if (closedAlerts?.lastWindowClosed()) return;
   if (process.platform !== "darwin") app.quit();
 });

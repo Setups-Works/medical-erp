@@ -11,7 +11,7 @@ import { parseDeviceRecord, Vault } from "./vault";
 const POLL_MS = 15_000;
 
 /** The device channels (window.meno.device) and the idle lock. Every input is checked before use. */
-export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, idleLockMinutes: number): ServerClock {
+export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, idleLockMinutes: number, onIdle: () => void): { clock: ServerClock; id: () => string | null; forgetSession: () => void } {
   const vault = new Vault(join(app.getPath("userData"), "vault"), safeStorage);
   const clock = new ServerClock(vault);
   const outbox = new Outbox(vault);
@@ -55,9 +55,11 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
     return true;
   });
   const crossed = idleLockTracker(idleLockMinutes * 60);
-  setInterval(() => {
-    if (crossed(powerMonitor.getSystemIdleTime())) getWindow()?.webContents.send("meno:idle-lock");
-  }, POLL_MS).unref();
-  powerMonitor.on("lock-screen", () => getWindow()?.webContents.send("meno:idle-lock"));
-  return clock;
+  const idle = () => {
+    getWindow()?.webContents.send("meno:idle-lock");
+    onIdle();
+  };
+  setInterval(() => crossed(powerMonitor.getSystemIdleTime()) && idle(), POLL_MS).unref();
+  powerMonitor.on("lock-screen", idle);
+  return { clock, id: () => vault.read()?.id ?? null, forgetSession: () => vault.removeSecret("session") };
 }

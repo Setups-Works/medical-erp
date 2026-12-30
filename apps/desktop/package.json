@@ -47,6 +47,7 @@
     "asar": true,
     "files": [
       "dist/**",
+      "resources/icons/icon.png",
       "package.json"
     ],
     "extraResources": [
