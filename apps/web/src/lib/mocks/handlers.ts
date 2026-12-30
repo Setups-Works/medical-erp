@@ -534,7 +534,7 @@ const practiceHandlers = [
 
 // ---------------------------------------------------------------- set-up help (tenancy HelpController, AUT-14)
 // E2E / dev switches, sessionStorage "meno.mock.help" (comma separated): "granted" (a View-only grant is already in force),
-// "expired" (an earlier grant has run out), "callrequested" (a call request is open), "partner" (a sign-up partner code),
+// "expired" (an earlier grant has run out), "callrequested" (a call request is open), "callarranged" (it has a helper and a time), "partner" (a sign-up partner code),
 // "events" (support activity exists), "error" (every read fails with a 500), "noaccess" (no help permission).
 // Without a switch: nothing yet. The grant is a consent record only, as in the API: no mock endpoint reads data with it.
 const HELP_WINDOWS = [{ code: "MORNING", label: "Morning (9 am to 12 noon)" }, { code: "AFTERNOON", label: "Afternoon (12 noon to 4 pm)" }, { code: "EVENING", label: "Evening (4 pm to 7 pm)" }];
@@ -554,6 +554,7 @@ function helpState(t: MockTenant, owner = "Owner"): MockHelp {
   once("granted", () => h.grants.push({ id: newId(), scope: "VIEW", grantedToKind: "SUPPORT", status: "ACTIVE", durationHours: 24, grantedAt: hours(-1), grantedByName: owner, expiresAt: hours(23), version: 0 }));
   once("expired", () => h.grants.push({ id: newId(), scope: "ASSIST", grantedToKind: "SUPPORT", status: "ACTIVE", durationHours: 2, grantedAt: hours(-5), grantedByName: owner, expiresAt: hours(-3), version: 0 }));
   once("callrequested", () => h.call.push({ id: newId(), status: "REQUESTED", preferredDate: today(), window: "AFTERNOON", phone: "+919876543210", note: "Please call after lunch", requestedAt: new Date().toISOString(), version: 0 }));
+  once("callarranged", () => h.call.push({ id: newId(), status: "SCHEDULED", helperName: "Asha", scheduledAt: hours(48), preferredDate: today(), window: "AFTERNOON", phone: "+919876543210", requestedAt: new Date().toISOString(), version: 1 }));
   once("events", () => {
     const g = h.grants[0];
     if (g) h.events.push({ id: newId(), grantId: g.id, occurredAt: hours(-0.5), actorName: "Asha (Marunthagam support)", action: "VIEWED_ITEMS", entityType: "ITEM", summary: "Looked at the medicine list" });
@@ -568,7 +569,7 @@ function helpView(t: MockTenant, owner: string) {
     return { ...g, status: active ? "ACTIVE" : g.status === "REVOKED" ? "REVOKED" : "EXPIRED", active, timeLeftSeconds: active ? Math.floor((Date.parse(g.expiresAt) - Date.now()) / 1000) : 0 };
   };
   const grants = [...h.grants].reverse().map(grant);
-  const open = h.call.find((c) => c.status === "REQUESTED");
+  const open = h.call.find((c) => c.status !== "CANCELLED");
   const active = grants.find((g) => g.active) ?? null;
   const events = [...h.events].reverse();
   return {
@@ -610,7 +611,7 @@ const helpHandlers = [
     withAuth(async ({ tenant, user, request }) => {
       if (!canHelp(user, "manage")) return denied();
       const h = helpState(tenant, user.fullName);
-      if (h.call.some((c) => c.status === "REQUESTED")) return problem(409, "TENANCY_HELP_CALL_ALREADY_OPEN", "You already have a call request open. Cancel it first to ask again.");
+      if (h.call.some((c) => c.status !== "CANCELLED")) return problem(409, "TENANCY_HELP_CALL_ALREADY_OPEN", "You already have a call request open. Cancel it first to ask again.");
       const b = await body(request);
       const date = str(b.preferredDate) ?? "";
       if (date < today() || date > addDays(today(), HELP_LIMITS.maxAdvanceDays)) return problem(400, "TENANCY_HELP_CALL_DATE_INVALID", `Pick a day from today to ${HELP_LIMITS.maxAdvanceDays} days ahead.`, { field: "preferredDate" });
@@ -630,7 +631,7 @@ const helpHandlers = [
       if (!canHelp(user, "manage")) return denied();
       const c = helpState(tenant, user.fullName).call.find((x) => x.id === params.id);
       if (!c) return problem(404, "TENANCY_HELP_CALL_NOT_FOUND", "This call request doesn't exist.");
-      if (c.status !== "REQUESTED") return problem(409, "TENANCY_HELP_CALL_NOT_OPEN", "This call request is already cancelled.");
+      if (c.status === "CANCELLED") return problem(409, "TENANCY_HELP_CALL_NOT_OPEN", "This call request is already cancelled.");
       const stale = checkVersion(request, c.version);
       if (stale) return stale;
       Object.assign(c, { status: "CANCELLED", version: c.version + 1 });

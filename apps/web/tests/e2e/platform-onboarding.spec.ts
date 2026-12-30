@@ -15,6 +15,28 @@ async function signIn(page: Page) {
 }
 
 test.describe("onboarding pipeline", () => {
+  test("a set-up call gets a helper and a time, then is finished", async ({ page }) => {
+    await signIn(page);
+    const row = page.getByTestId("help-call-row");
+    await expect(row).toContainText("Lakeside Medicals");
+    await expect(row).toContainText("Waiting");
+    await page.getByTestId("help-call-handle").click();
+    await page.getByTestId("help-call-schedule").click();
+    await expect(page.getByText("Choose a helper.")).toBeVisible();
+    await expect(page.getByText("Pick a time.")).toBeVisible();
+    await page.getByRole("combobox", { name: "Who calls" }).click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("help-call-time").fill("15:30");
+    await page.getByTestId("help-call-schedule").click();
+    await expect(page.getByText("The owner is emailed at o***@shop.test.")).toBeVisible();
+    await expect(page.getByTestId("help-call-when")).toContainText("3:30");
+    await page.getByTestId("help-call-outcome").fill("Went through the licences step");
+    await page.getByTestId("help-call-close").click();
+    await expect(page.getByText("Nobody is waiting for a call.")).toBeVisible();
+    await page.getByRole("radio", { name: "Finished" }).click();
+    await expect(row).toContainText("Went through the licences step");
+  });
+
   test("shows the funnel, the steps and who is stuck", async ({ page }) => {
     await signIn(page);
     await expect(page.getByTestId("funnel-SIGNED_UP")).toContainText("4 · 100%");

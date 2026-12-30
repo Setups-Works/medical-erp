@@ -40,10 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Set-up help (AUT-14, /onboarding/help): the OWNER's side. A set-up call request, and the owner's time-boxed consent
  * for Marunthagam support (or the partner named by the sign-up partner code) to VIEW or ASSIST.
  *
- * <p><b>This is a consent record, nothing more.</b> No code path here or elsewhere reads or changes tenant data on the
- * strength of a grant: there is no platform endpoint, no BYPASSRLS role, no impersonation. The future support console
- * (PLT-28) must, on every call, check an ACTIVE grant of the right scope for that tenant and write one
- * {@code support_access_event} (contract in this module's AGENTS.md).
+ * <p>This side only records consent. Marunthagam support uses it through a read-only session (PLT-15,
+ * {@code SupportSessionService}) that checks the grant and writes a {@code support_access_event} on every call; ASSIST is
+ * read-only there too, and a PARTNER grant opens nothing yet. Staff arrange the call through {@code HelpCallService}.
  *
  * <p>Rules (mine, Prakalya / Nitheesh to confirm): one open call request and one active grant per business; a grant is
  * immutable except for ending it, revoking is final, "extend" is a new grant after the old one ended; active is always
@@ -82,7 +81,8 @@ public class HelpService {
 
     @Schema(name = "HelpCallRequestView")
     public record CallRequestView(UUID id, String status, LocalDate preferredDate, String window, String windowLabel,
-            String phone, String language, String note, Instant requestedAt, long version) {
+            String phone, String language, String note, Instant requestedAt, long version,
+            @Schema(description = "Who will call; set once Marunthagam has arranged a time") String helperName, Instant scheduledAt) {
     }
 
     /** {@code status} is ACTIVE, REVOKED or EXPIRED as read now; {@code active} is true only for ACTIVE. */
@@ -187,15 +187,15 @@ public class HelpService {
         UUID tenantId = TenantContext.requireTenantId();
         CallRow call = store.call(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
                 "TENANCY_HELP_CALL_NOT_FOUND", "This call request doesn't exist."));
-        if (!"REQUESTED".equals(call.status())) {
+        if (!"REQUESTED".equals(call.status()) && !"SCHEDULED".equals(call.status())) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "TENANCY_HELP_CALL_NOT_OPEN",
-                    "This call request is already cancelled.");
+                    "This call request is already closed.");
         }
         if (!store.cancelCall(tenantId, id, version, TenantContext.userId().orElse(null))) {
             throw versionConflict();
         }
         audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.CALL_REQUEST, id, "Cancelled the set-up call request")
-                .before(Map.of("status", "REQUESTED")).after(Map.of("status", "CANCELLED")));
+                .before(Map.of("status", call.status())).after(Map.of("status", "CANCELLED")));
         return view(tenantId);
     }
 
@@ -298,7 +298,7 @@ public class HelpService {
         String label = props.callWindows().stream().filter(w -> w.code().equals(c.window())).map(w -> w.label())
                 .findFirst().orElse(c.window());
         return new CallRequestView(c.id(), c.status(), c.preferredDate(), c.window(), label, c.phone(), c.language(),
-                c.note(), c.requestedAt(), c.version());
+                c.note(), c.requestedAt(), c.version(), c.helperName(), c.scheduledAt());
     }
 
     private static GrantView grant(GrantRow g, Map<UUID, String> names) {

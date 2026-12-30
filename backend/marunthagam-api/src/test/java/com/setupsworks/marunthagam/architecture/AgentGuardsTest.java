@@ -80,6 +80,7 @@ class AgentGuardsTest {
             Map.entry("inventory.service.StockReceiptService", "ledger writes inside a purchase, which is audited as the document"),
             Map.entry("platform.service.ReleaseAdminService", "Marunthagam staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.OnboardingPipelineService", "Marunthagam staff changes go to platform_change, not a tenant audit"),
+            Map.entry("platform.service.HelpCallService", "Marunthagam staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.StatusNoticeService", "Marunthagam staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PrivilegedAccessService", "Marunthagam staff changes go to platform_change, not a tenant audit"),
             Map.entry("platform.service.PrivilegedGate", "consumes an approval inside the gated action, whose own service logs the platform_change row"),
