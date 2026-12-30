@@ -3,6 +3,7 @@ package com.setupsworks.marunthagam.modules.purchase;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -150,8 +151,18 @@ class MergePurchaseOrdersIntegrationTest {
                 line(theirItem, "B1", "1", "0"))), intruder).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("PURCHASE_ORDER_NOT_FOUND"));
 
+        // Changing the note counts it against the same orders again: 9 instead of 13, all on the first order.
+        call(put(GRN + "/" + note).header("If-Match", "\"0\"").contentType(JSON).content(receipt(alpha, List.of(),
+                line(other, "P1", "2", "0"))), owner).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("PURCHASE_GRN_ORDER_NO_MATCH"));
+        call(put(GRN + "/" + note).header("If-Match", "\"0\"").contentType(JSON).content(receipt(alpha, List.of(),
+                line(amox, "B1", "9", "0"))), owner).andExpect(status().isOk());
+        call(get(PENDING + "?supplierId=" + alpha), owner)
+                .andExpect(jsonPath("$.items[?(@.orderId == '%s')].pendingQty".formatted(first)).value("1.000"))
+                .andExpect(jsonPath("$.items[?(@.orderId == '%s')].pendingQty".formatted(second)).value("8.000"));
+
         // Cancelling the merged note makes its quantities pending again.
-        call(post(GRN + "/" + note + "/cancel").header("If-Match", "\"0\"").contentType(JSON)
+        call(post(GRN + "/" + note + "/cancel").header("If-Match", "\"1\"").contentType(JSON)
                 .content("{\"reason\":\"Entered twice\"}"), owner).andExpect(status().isOk());
         call(get(PENDING + "?supplierId=" + alpha), owner).andExpect(jsonPath("$.totalItems").value(2))
                 .andExpect(jsonPath("$.items[?(@.orderId == '%s')].pendingQty".formatted(first)).value("10.000"))
@@ -189,8 +200,9 @@ class MergePurchaseOrdersIntegrationTest {
     }
 
     private static String receipt(UUID supplier, List<String> orderIds, String... lines) {
-        return "{\"supplierId\":\"%s\",\"purchaseOrderIds\":[\"%s\"],\"lines\":[%s]}"
-                .formatted(supplier, String.join("\",\"", orderIds), String.join(",", lines));
+        return "{\"supplierId\":\"%s\",\"purchaseOrderIds\":[%s],\"lines\":[%s]}".formatted(supplier,
+                orderIds.stream().map(id -> "\"" + id + "\"").collect(java.util.stream.Collectors.joining(",")),
+                String.join(",", lines));
     }
 
     private void refused(SignedUp who, UUID supplier, String code, List<String> orderIds, String line)

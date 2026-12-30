@@ -7,7 +7,8 @@ import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-h
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
-import type { GoodsReceiptOptions, PendingOrderLine } from "@marunthagam/api-client";
+import type { GoodsReceiptDetail, GoodsReceiptOptions, PendingOrderLine } from "@marunthagam/api-client";
+import { d } from "@marunthagam/billing-engine";
 import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Input, Select, Skeleton, Textarea } from "@marunthagam/ui";
 import { goodsReceiptFormFor, GRN_DEFAULT_BATCH_NO_MAX, GRN_DEFAULT_CHALLAN_NO_MAX, GRN_DEFAULT_LINE_NOTES_MAX, GRN_DEFAULT_MAX_LINES, GRN_DEFAULT_NOTES_MAX, type GoodsReceiptForm, type GoodsReceiptValues } from "@marunthagam/validation";
 import { useItemPick } from "@/features/catalog/queries";
@@ -17,8 +18,8 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCreateGoodsReceipt, useGrnOptions } from "../grnQueries";
-import { GRN_HREF, GRN_NUMBER_SERIES_HREF, GRN_STOCK_NOTE, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
+import { useCreateGoodsReceipt, useGoodsReceipt, useGrnOptions, useUpdateGoodsReceipt } from "../grnQueries";
+import { GRN_HREF, GRN_NUMBER_SERIES_HREF, GRN_STOCK_NOTE, canEditGrn, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
 import { PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { MERGE_HREF, orderIdsFrom, pendingByMedicine } from "../mergeUtils";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
@@ -37,13 +38,22 @@ const CODE_FIELD: Partial<Record<string, string>> = {
   PURCHASE_GRN_CHALLAN_NO_INVALID: "challanNo",
 };
 
-const header = (
+const plain = (v: string | undefined) => (v ? d(v).toString() : "");
+/** A quantity of 0 is shown empty, as on a new note. */
+const plainQty = (v: string | undefined) => (plain(v) === "0" ? "" : plain(v));
+/** The form filled from a saved draft, to change it. */
+const savedValues = (n: GoodsReceiptDetail): GoodsReceiptForm => ({
+  supplierId: n.supplier?.id ?? "", branchId: n.branchId ?? "", challanNo: n.challanNo ?? "", challanDate: n.challanDate ?? "", notes: n.notes ?? "",
+  lines: (n.lines ?? []).map((l) => ({ itemId: l.itemId ?? "", itemName: l.itemName ?? "This medicine", batchNo: l.batchNo ?? "", mfgDate: l.mfgDate ?? "", expiryDate: l.expiryDate ?? "", mrp: plain(l.mrp), receivedQty: plainQty(l.receivedQty), freeQty: plainQty(l.freeQty), shortQty: plainQty(l.shortQty), excessQty: plainQty(l.excessQty), damagedQty: plainQty(l.damagedQty), notes: l.notes ?? "" })),
+});
+
+const header = (last: string) => (
   <>
     Purchase /{" "}
     <Link href={GRN_HREF} className="hover:text-ink">
       Goods received
     </Link>{" "}
-    / New
+    / {last}
   </>
 );
 
@@ -59,7 +69,10 @@ export function NewGoodsReceiptScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has("purchase.grn.manage");
   const options = useGrnOptions(canManage);
-  const orderIds = orderIdsFrom(useSearchParams().get("orders"));
+  const params = useSearchParams();
+  const editId = params.get("edit");
+  const saved = useGoodsReceipt(canManage ? editId : null);
+  const orderIds = orderIdsFrom(params.get("orders"));
   const pending = usePendingOrderLines({ orderId: orderIds }, 0, PENDING_SUPPLIER_SIZE, canManage && orderIds.length > 0);
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
@@ -85,6 +98,24 @@ export function NewGoodsReceiptScreen() {
     );
   }
   if (!options.data) return <Skeleton className="h-64" />;
+  if (editId) {
+    if (saved.isError) {
+      return (
+        <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void saved.refetch()}>Try again</Button>}>
+          {problemMessage(saved.error, "Couldn't open this goods received note.")}
+        </Callout>
+      );
+    }
+    if (!saved.data) return <Skeleton className="h-64" />;
+    if (!canEditGrn(saved.data.status)) {
+      return (
+        <Callout tone="warning" action={<Link href={GRN_HREF} className="text-[13px] font-medium underline">Back to goods received</Link>}>
+          <span data-testid="grn-edit-closed">{saved.data.docNo} is cancelled, so it can&rsquo;t be changed.</span>
+        </Callout>
+      );
+    }
+    return <NewGrnForm key={saved.data.id} options={options.data} editing={saved.data} />;
+  }
   if (orderIds.length === 0) return <NewGrnForm options={options.data} />;
   if (pending.isError) return <Callout tone="critical">{problemMessage(pending.error, "Couldn't load the purchase orders.")}</Callout>;
   // Not the cached or previous answer: the pending quantities must be current before they fill the form.
@@ -100,7 +131,7 @@ export function NewGoodsReceiptScreen() {
   return <NewGrnForm options={options.data} from={from} />;
 }
 
-function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from?: PendingOrderLine[] }) {
+function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOptions; from?: PendingOrderLine[]; editing?: GoodsReceiptDetail }) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = options.branches ?? [];
@@ -121,21 +152,23 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
     branchId: from[0]?.branchId ?? "",
     lines: pendingByMedicine(from).map((m) => ({ itemId: m.itemId, itemName: m.itemName, batchNo: "", mfgDate: "", expiryDate: "", mrp: "", receivedQty: m.qty, freeQty: "", shortQty: "", excessQty: "", damagedQty: "", notes: "" })),
   }));
-  const linked = orders.ids.length > 0;
-  const form = useForm<GoodsReceiptForm, unknown, GoodsReceiptValues>({ resolver: zodResolver(schema), defaultValues: { supplierId: orders.supplier?.id ?? "", branchId: orders.branchId, challanNo: "", challanDate: "", notes: "", lines: orders.lines } });
+  const linked = editing ? Boolean(editing.orders?.length) : orders.ids.length > 0;
+  const linkedNumbers = editing ? (editing.orders ?? []).map((o) => o.docNo) : orders.numbers;
+  const form = useForm<GoodsReceiptForm, unknown, GoodsReceiptValues>({ resolver: zodResolver(schema), defaultValues: editing ? savedValues(editing) : { supplierId: orders.supplier?.id ?? "", branchId: orders.branchId, challanNo: "", challanDate: "", notes: "", lines: orders.lines } });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
   const notes = useWatch({ control: form.control, name: "notes" });
 
   const create = useCreateGoodsReceipt();
+  const update = useUpdateGoodsReceipt();
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   // Supplier: search the active suppliers (the first page shows before anything is typed).
-  const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(orders.supplier);
+  const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(editing?.supplier?.id ? { id: editing.supplier.id, name: editing.supplier.name ?? "", code: editing.supplier.code } : orders.supplier);
   const [supplierText, setSupplierText] = useState("");
   const supplierQ = searchTerm(useDebouncedValue(supplierText));
   const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
@@ -164,32 +197,30 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
     setFormError(null);
     setSeriesError(null);
     try {
-      const note = await create.mutateAsync({
-        body: {
-          supplierId: v.supplierId,
-          branchId: linked ? orders.branchId : v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
-          purchaseOrderIds: linked ? orders.ids : undefined,
-          challanNo: v.challanNo.trim() || undefined,
-          challanDate: v.challanDate || undefined,
-          notes: v.notes.trim() || undefined,
-          lines: v.lines.map((l) => ({
-            itemId: l.itemId,
-            batchNo: l.batchNo.trim(),
-            mfgDate: l.mfgDate || undefined,
-            expiryDate: l.expiryDate,
-            mrp: l.mrp,
-            receivedQty: qtyOrUndefined(l.receivedQty) ?? "0",
-            freeQty: qtyOrUndefined(l.freeQty),
-            shortQty: qtyOrUndefined(l.shortQty),
-            excessQty: qtyOrUndefined(l.excessQty),
-            damagedQty: qtyOrUndefined(l.damagedQty),
-            notes: l.notes.trim() || undefined,
-          })),
-        },
-        idempotencyKey: key.get(),
-      });
+      const body = {
+        supplierId: v.supplierId,
+        branchId: linked && !editing ? orders.branchId : v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
+        purchaseOrderIds: linked && !editing ? orders.ids : undefined,
+        challanNo: v.challanNo.trim() || undefined,
+        challanDate: v.challanDate || undefined,
+        notes: v.notes.trim() || undefined,
+        lines: v.lines.map((l) => ({
+          itemId: l.itemId,
+          batchNo: l.batchNo.trim(),
+          mfgDate: l.mfgDate || undefined,
+          expiryDate: l.expiryDate,
+          mrp: l.mrp,
+          receivedQty: qtyOrUndefined(l.receivedQty) ?? "0",
+          freeQty: qtyOrUndefined(l.freeQty),
+          shortQty: qtyOrUndefined(l.shortQty),
+          excessQty: qtyOrUndefined(l.excessQty),
+          damagedQty: qtyOrUndefined(l.damagedQty),
+          notes: l.notes.trim() || undefined,
+        })),
+      };
+      const note = editing ? await update.mutateAsync({ id: editing.id ?? "", version: editing.version ?? 0, body }) : await create.mutateAsync({ body, idempotencyKey: key.get() });
       key.reset();
-      toast.success(`Goods received note ${note.docNo} recorded.`);
+      toast.success(`Goods received note ${note.docNo} ${editing ? "changed" : "recorded"}.`);
       router.push(GRN_HREF);
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the goods received note. Try again.");
@@ -204,7 +235,7 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
     }
   });
 
-  const dirty = linked || Boolean(supplier) || fields.length > 0 || Boolean(notes);
+  const dirty = editing ? form.formState.isDirty : linked || Boolean(supplier) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(GRN_HREF));
   const today = todayIso();
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
@@ -217,12 +248,12 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
   return (
     <>
       <FormPage
-        eyebrow={header}
-        title="New goods received note"
+        eyebrow={header(editing?.docNo ?? "New")}
+        title={editing ? `Edit ${editing.docNo}` : "New goods received note"}
         description="Record what a supplier delivered: the batch, expiry, MRP and quantities of each medicine."
         onSubmit={(e) => void onSubmit(e)}
         onCancel={leave}
-        submitLabel="Save goods received note"
+        submitLabel={editing ? "Save changes" : "Save goods received note"}
         saving={isSubmitting}
         error={formError}
         data-testid="grn-form"
@@ -246,7 +277,9 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
         {linked && (
           <Callout tone="info">
             <span data-testid="grn-linked-orders">
-              Receiving against {orders.numbers.join(", ")}. Quantities start at what is pending: change them to what arrived, add a line for each extra batch, and remove what didn&rsquo;t come.
+              {editing
+                ? `Received against ${linkedNumbers.join(", ")}. What counts against these orders is worked out again when you save.`
+                : `Receiving against ${linkedNumbers.join(", ")}. Quantities start at what is pending: change them to what arrived, add a line for each extra batch, and remove what didn’t come.`}
             </span>
           </Callout>
         )}
@@ -295,7 +328,7 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
           )}
 
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {branches.length > 1 && !linked && (
+            {branches.length > 1 && !linked && !editing && (
               <Field label="Branch" error={errors.branchId?.message} required>
                 <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
               </Field>
@@ -364,14 +397,14 @@ function NewGrnForm({ options, from = [] }: { options: GoodsReceiptOptions; from
           </div>
         </Card>
         <p className="text-[12.5px] text-ink-3" data-testid="grn-stock-note">
-          {GRN_STOCK_NOTE} A saved note can&rsquo;t be edited yet; cancel it and enter it again.
+          {GRN_STOCK_NOTE} {editing ? "The number, the date and the branch stay as they are." : "A note can be changed until its check-in is completed."}
         </p>
       </FormPage>
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}
         title="Leave without saving?"
-        description="The goods received note you started is not saved. It will be lost."
+        description={editing ? "Your changes are not saved. The note stays as it was." : "The goods received note you started is not saved. It will be lost."}
         confirmLabel="Leave"
         tone="destructive"
         onConfirm={() => router.push(GRN_HREF)}

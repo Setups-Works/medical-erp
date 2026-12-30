@@ -77,7 +77,8 @@ class GoodsReceiptServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new GoodsReceiptService(store, mock(ReceiptOrders.class), suppliers, catalog, branches, access, years, numbers, permissions,
+        service = new GoodsReceiptService(store, mock(ReceiptOrders.class), org.mockito.Mockito.mock(
+                com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore.class), suppliers, catalog, branches, access, years, numbers, permissions,
                 audit, new GoodsReceiptProperties(2, 20), clock);
         when(suppliers.find(eq(tenant), eq(supplier))).thenReturn(
                 Optional.of(new SupplierRef(supplier, "S1", "Alpha Distributors", null, true)));

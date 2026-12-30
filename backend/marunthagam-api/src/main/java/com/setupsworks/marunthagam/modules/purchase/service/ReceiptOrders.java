@@ -88,6 +88,10 @@ class ReceiptOrders {
         return shares;
     }
 
+    void release(UUID tenantId, UUID receiptId) {
+        store.deleteShares(tenantId, receiptId);
+    }
+
     void record(UUID tenantId, UUID receiptId, List<OrderAllocation.Share> shares, UUID userId, Instant now) {
         for (OrderAllocation.Share s : shares) {
             store.insertShare(tenantId, receiptId, s.lineNo(), s.orderId(), s.orderLineId(), s.qty(), userId, now);

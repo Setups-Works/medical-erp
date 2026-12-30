@@ -286,6 +286,25 @@ test.describe("goods received notes", () => {
     await expect(page.getByRole("button", { name: /Open CB\// })).toBeVisible();
   });
 
+  test("a draft note can be changed under the same number", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/grn/");
+    await createNote(page);
+    await page.getByRole("button", { name: /^Open / }).first().click();
+    const drawer = page.getByTestId("grn-drawer");
+    await expect(drawer).toBeVisible();
+    await page.getByTestId("grn-drawer-edit").click();
+    await expect(page.getByRole("heading", { level: 1, name: /^Edit .*000001$/ })).toBeVisible();
+    await expect(page.getByTestId("grn-supplier-name")).toBeVisible();
+    await page.getByTestId("grn-challan-no").fill("CH-42");
+    await page.locator('[data-testid="grn-received"]').first().fill("7");
+    await expect(page.getByTestId("grn-total-received")).toHaveText("7");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText(/Goods received note .*000001 changed\./)).toBeVisible();
+    await page.getByRole("button", { name: /^Open / }).first().click();
+    await expect(drawer).toContainText("CH-42");
+  });
+
   test("a stale note says so instead of cancelling it", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/grn/");
