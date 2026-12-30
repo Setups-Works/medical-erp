@@ -46,13 +46,41 @@ The Java classes were renamed (`CreateBrandRequest`, `BrandResponse`, ...), but 
 | `POST /api/v1/units` | `catalog.item.manage` | same | same | same | none |
 | `PUT /api/v1/units/{id}` | `catalog.item.manage` | same | same | same | none |
 
+### Categories, racks, unit conversions, salts and compositions: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/item-categories` | `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/item-categories` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/item-categories/{id}` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/racks` | `catalog.rack.view` | same | same | same | none |
+| `POST /api/v1/racks` | `catalog.rack.manage` | same | same | same | none |
+| `PUT /api/v1/racks/{id}` | `catalog.rack.manage` | same | same | same | none |
+| `GET /api/v1/racks/{id}/items` | `catalog.rack.view` | same | same | same | none |
+| `POST /api/v1/racks/{id}/items` | `catalog.rack.manage` | same | same | same | none |
+| `DELETE /api/v1/racks/{id}/items/{itemId}` | `catalog.rack.manage` | same | none | none (204) | none |
+| `GET /api/v1/racks/of-item/{itemId}` | `catalog.rack.view` | same | none | same | none |
+| `GET /api/v1/unit-conversions` | `catalog.item.view` | same | none | same | none |
+| `POST /api/v1/unit-conversions` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/unit-conversions/{id}` | `catalog.item.manage` | same | same | same | none |
+| `DELETE /api/v1/unit-conversions/{id}` | `catalog.item.manage` | same | none | none (204) | none |
+| `GET /api/v1/salts/options` | `catalog.item.view` | same | none | same | none |
+| `GET /api/v1/salts` | `catalog.item.view` | same | same | same | none |
+| `POST /api/v1/salts` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/salts/{id}` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/compositions` | `catalog.item.view` | same | same | same | none |
+| `POST /api/v1/compositions` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/compositions/{id}` | `catalog.item.manage` | same | same | same | none |
+
 ### Side effect on medicines (not moved yet)
 
-`POST /api/v1/items` and `PUT /api/v1/items/{id}` add the brand and pack unit a medicine names. If two people add the same
-new one at the same moment, the second save is now refused with 409 (`CATALOG_BRAND_NAME_TAKEN`, `CATALOG_UNIT_NAME_TAKEN` or
-`CATALOG_UNIT_CODE_TAKEN`) and works when repeated. Before, it carried on with the one the other person had just added.
+`POST /api/v1/items` and `PUT /api/v1/items/{id}` add the brand, pack unit, category, therapeutic class, salts and
+composition a medicine names. If two people add the same new one at the same moment, the second save is now refused with 409
+(`CATALOG_BRAND_NAME_TAKEN`, `CATALOG_UNIT_NAME_TAKEN`, `CATALOG_UNIT_CODE_TAKEN`, `CATALOG_CATEGORY_NAME_TAKEN`,
+`CATALOG_SALT_NAME_TAKEN` or `CATALOG_COMPOSITION_EXISTS`) and works when repeated. Before, it carried on with the one the
+other person had just added.
 
 ### Not moved yet
 
-Barcodes, bulk updates, bundles, categories, cold chain, compositions, drug schedules, items (including search,
-discontinuation and images), medicine reference, racks, salts and unit conversions.
+Barcodes, bulk updates, bundles, cold chain, drug schedules, items (including search, discontinuation and images) and
+medicine reference.

@@ -21,10 +21,11 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.TaxRateDirectory;
 import com.setupsworks.marunthagam.modules.catalog.api.UnitConversions;
 import com.setupsworks.marunthagam.modules.catalog.domain.BarcodeRules;
+import com.setupsworks.marunthagam.modules.catalog.domain.Category;
 import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.marunthagam.modules.catalog.domain.StorageCondition;
 import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
-import com.setupsworks.marunthagam.modules.catalog.repository.CategoryStore;
+import com.setupsworks.marunthagam.modules.catalog.repository.CategoryRepository;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
@@ -69,7 +70,7 @@ public class ItemAddService {
     private final ItemProfileService profiles;
     private final BarcodeService barcodes;
     private final BarcodeProperties barcodeProperties;
-    private final CategoryStore categories;
+    private final CategoryRepository categories;
     private final StorageConditionRepository storage;
     private final UnitRepository units;
     private final UnitConversions conversions;
@@ -85,7 +86,7 @@ public class ItemAddService {
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
-            CategoryStore categories, StorageConditionRepository storage, UnitRepository units, UnitConversions conversions,
+            CategoryRepository categories, StorageConditionRepository storage, UnitRepository units, UnitConversions conversions,
             TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
             SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses,
             ItemImageProperties imageProperties, ItemMastersService masters) {
@@ -169,10 +170,9 @@ public class ItemAddService {
         permissions.require(ItemEditService.MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         ItemEditService.ItemFormOptions base = edits.formOptions();
-        List<CategoryOption> top = categories.list(tenantId, "CATEGORY", true).stream()
-                .map(c -> new CategoryOption(c.id(), c.name(), c.parentId())).toList();
-        List<CategoryOption> classes = categories.list(tenantId, "THERAPEUTIC_CLASS", true).stream()
-                .map(c -> new CategoryOption(c.id(), c.name(), c.parentId())).toList();
+        List<Category> groups = categories.findTree(tenantId);
+        List<CategoryOption> top = groupOptions(groups, CategoryService.KIND_CATEGORY);
+        List<CategoryOption> classes = groupOptions(groups, CategoryService.KIND_THERAPEUTIC_CLASS);
         return new AddOptions(base.manufacturers(), base.dosageForms(), base.schedules(),
                 profileQueries.list("item_department"), profileQueries.list("item_nature"), top, classes,
                 storage.findByStatus(tenantId, true).stream().map(s -> new NamedOption(s.getId(), s.getName())).toList(),
@@ -182,6 +182,12 @@ public class ItemAddService {
                         r.cess().toPlainString(), r.rate().toPlainString() + "%"
                                 + (r.cess().signum() > 0 ? " + " + r.cess().toPlainString() + "% cess" : ""))).toList(),
                 barcodeProperties.maxPerItem(), imageProperties.maxPerItem(), imageProperties.maxBytes());
+    }
+
+    /** The active groups of one kind, in tree order. */
+    private static List<CategoryOption> groupOptions(List<Category> groups, String kind) {
+        return groups.stream().filter(c -> c.isActive() && c.getKind().equals(kind)).map(c -> new CategoryOption(
+                c.getId(), c.getName(), c.getParent() == null ? null : c.getParent().getId())).toList();
     }
 
     /** Where a filled value came from: the id's prefix says which list (DrugDB ids start DDID, the bundled list SEED). */
@@ -411,8 +417,8 @@ public class ItemAddService {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("department", x.department());
         m.put("nature", "GOODS".equals(x.nature()) ? null : x.nature());
-        m.put("category", x.categoryId() == null ? null : categories.find(tenantId, x.categoryId(), false).map(CategoryStore.Row::name).orElse(null));
-        m.put("therapeuticClass", x.therapeuticClassId() == null ? null : categories.find(tenantId, x.therapeuticClassId(), false).map(CategoryStore.Row::name).orElse(null));
+        m.put("category", x.categoryId() == null ? null : categories.findByTenantIdAndId(tenantId, x.categoryId()).map(Category::getName).orElse(null));
+        m.put("therapeuticClass", x.therapeuticClassId() == null ? null : categories.findByTenantIdAndId(tenantId, x.therapeuticClassId()).map(Category::getName).orElse(null));
         m.put("packUnit", x.packUnitId() == null ? null : units.findByTenantIdAndId(tenantId, x.packUnitId()).map(Unit::getCode).orElse(null));
         m.put("looseUnit", x.looseUnitId() == null ? null : units.findByTenantIdAndId(tenantId, x.looseUnitId()).map(Unit::getCode).orElse(null));
         m.put("ownGstRate", x.taxRateId() == null ? null : taxRates.rate(x.taxRateId()).map(r -> r.rate().toPlainString()).orElse(null));

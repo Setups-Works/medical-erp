@@ -60,7 +60,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   No new permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
 - `GET|POST /api/v1/item-categories` and `PUT /api/v1/item-categories/{id}` (name, active; If-Match = version; the whole
   tree comes back in one list, not paged); `GET|POST /api/v1/storage-conditions` and `PUT …/{id}` (whole set of values).
-  `CategoryService` + `CategoryStore` (JDBC); `StorageConditionService` + `StorageConditionRepository` (JPA flow, like Brand).
+  `CategoryService` + `CategoryRepository`; `StorageConditionService` + `StorageConditionRepository` (both JPA flow, like Brand).
 - Rules (mine, from catalog rule 3 and the two-level tree of CAT-25): never deleted, only inactive; a name is unique under
   its parent ignoring case; a sub-group needs an active top-level parent of the same kind; a parent can't become inactive
   while it has active sub-groups, and a sub-group can't become active under an inactive parent. Unchanged save = no new
@@ -76,7 +76,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - `GET /api/v1/salts/options` (units), `GET|POST /api/v1/salts`, `PUT /api/v1/salts/{id}` (name, active; If-Match);
   `GET|POST /api/v1/compositions`, `PUT /api/v1/compositions/{id}` (only `active`; If-Match). Lists are page envelopes with
   `q` (salt name contains it, names starting with it first; compositions: has such a salt) and `active`.
-  `SaltService`, `CompositionService`, `SaltStore` (JDBC).
+  `SaltService` + `SaltRepository`, `CompositionService` + `CompositionRepository` (JPA flow, like Brand).
 - Rules (mine, from the feature text and catalog rule 3; Prakalya to confirm): a salt name is unique per tenant ignoring
   case and extra spaces; a composition has 1 to 10 salts, each once, strength above zero with up to 3 decimals, a unit from
   the list; the same set of salt + strength + unit is refused (409 CATALOG_COMPOSITION_EXISTS) in any line order; compositions
@@ -302,7 +302,7 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
 - Not built: Excel (.xlsx), exporting other masters, a background job for very large files. The page (Hub FE) is pending.
 
 ## Built so far (P3, Rack management, Hub BE #1136, 05-12-2026)
-- `V202612051100__catalog_rack.sql`: `rack(id, tenant_id, branch_id, code, name, shelf_note, is_active, audit cols, version)`; code stored upper-case (`^[A-Z0-9/-]{1,20}$`), name 1-80, note 0-200 (blank = none, no control characters, no padding), `unique (tenant_id, branch_id, code)`, composite FK to `branch (id, tenant_id)`, RLS, `(tenant_id, branch_id, is_active)` index. Code: `RackStore` (JDBC, reads `branch` for name and existence like inventory does), `RackService`, `RackController`.
+- `V202612051100__catalog_rack.sql`: `rack(id, tenant_id, branch_id, code, name, shelf_note, is_active, audit cols, version)`; code stored upper-case (`^[A-Z0-9/-]{1,20}$`), name 1-80, note 0-200 (blank = none, no control characters, no padding), `unique (tenant_id, branch_id, code)`, composite FK to `branch (id, tenant_id)`, RLS, `(tenant_id, branch_id, is_active)` index. Code (JPA flow, like Brand): `RackController`, `RackService`, `RackRepository`, `ItemRackRepository`; branch names and existence come from `tenancy::api` `BranchDirectory`.
 - Permissions (`V202612051300`, builder's choice, Prakalya to confirm): `catalog.rack.view` OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, PHARMACIST; `catalog.rack.manage` OWNER, INVENTORY_MANAGER.
 - `GET /api/v1/racks?branchId&q&active&page&size` (page envelope, default size 50, max 200; q over code and name, those starting with it first; sorted by branch name then code), `POST /api/v1/racks` (body `branchId, code, name, note?`; 201 + ETag), `PUT /api/v1/racks/{id}` (whole set: `code, name, note?, active`; `If-Match`; the branch never changes; an unchanged save keeps the version and writes no audit). A rack is never deleted, only made inactive (`active: false`); there are no separate activate / deactivate endpoints. Audited as `RACK` (CREATE, UPDATE with only the changed values).
 - Error codes: `CATALOG_RACK_NOT_FOUND` (404, also another tenant's rack), `CATALOG_BRANCH_NOT_FOUND` (404, also another tenant's branch), `CATALOG_RACK_CODE_TAKEN` (409, code unique per branch in any case), plus `COMMON_VERSION_CONFLICT` (409), `COMMON_PRECONDITION_REQUIRED` (428), `COMMON_IF_MATCH_INVALID` (400).

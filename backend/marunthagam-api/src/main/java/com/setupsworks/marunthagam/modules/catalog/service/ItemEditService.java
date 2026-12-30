@@ -16,9 +16,9 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.catalog.domain.Category;
 import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
-import com.setupsworks.marunthagam.modules.catalog.repository.CategoryStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.Named;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.UnitRef;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
@@ -215,8 +215,8 @@ public class ItemEditService {
         if (now != null && (id != null ? now.id().equals(id) : now.name().equalsIgnoreCase(name))) {
             return now;
         }
-        CategoryStore.Row row = masters.activeGroup(kind, id != null ? id : masters.category(kind, name));
-        return new Named(row.id(), row.name());
+        Category group = masters.activeGroup(kind, id != null ? id : masters.category(kind, name));
+        return new Named(group.getId(), group.getName());
     }
 
     /** Purchases, opening stock and the HSN summary count in the pack unit, so it can be set once but not changed. */
