@@ -72,6 +72,27 @@ The Java classes were renamed (`CreateBrandRequest`, `BrandResponse`, ...), but 
 | `POST /api/v1/compositions` | `catalog.item.manage` | same | same | same | none |
 | `PUT /api/v1/compositions/{id}` | `catalog.item.manage` | same | same | same | none |
 
+### Drug schedules, barcodes and bundles: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/drug-schedules` | `catalog.schedule.manage` | same | none | same | none |
+| `PUT /api/v1/drug-schedules/{code}` | `catalog.schedule.manage` | same | same | same | none |
+| `GET /api/v1/barcodes` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/barcodes/kinds` | **`catalog.item.view` (new)**; before, any signed-in person | same | none | same | none: the page's list already needs it |
+| `GET /api/v1/barcodes/label-options` | `catalog.barcode.print` | same | none | same | none |
+| `GET /api/v1/barcodes/lookup` | `catalog.item.view` | same | same | same | none |
+| `GET /api/v1/items/{id}/barcodes` | `catalog.item.view` | same | none | same | none |
+| `POST /api/v1/items/{id}/barcodes` | `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/items/{id}/barcodes/generate` | `catalog.item.manage` | same | none | same | none |
+| `DELETE /api/v1/items/{id}/barcodes/{barcodeId}` | `catalog.item.manage` | same | none | none (204) | none |
+| `GET /api/v1/item-bundles/options` | `catalog.bundle.view` | same | none | same | none |
+| `GET /api/v1/item-bundles` | `catalog.bundle.view` | same | same | same | none |
+| `GET /api/v1/item-bundles/{id}` | `catalog.bundle.view` | same | none | same | none |
+| `GET /api/v1/item-bundles/by-item/{itemId}` | `catalog.bundle.view` | same | none | same | none |
+| `POST /api/v1/item-bundles` | `catalog.bundle.manage` | same | same | same | none |
+| `PUT /api/v1/item-bundles/{id}` | `catalog.bundle.manage` | same | same | same | none |
+
 ### Side effect on medicines (not moved yet)
 
 `POST /api/v1/items` and `PUT /api/v1/items/{id}` add the brand, pack unit, category, therapeutic class, salts and
@@ -82,5 +103,4 @@ other person had just added.
 
 ### Not moved yet
 
-Barcodes, bulk updates, bundles, cold chain, drug schedules, items (including search, discontinuation and images) and
-medicine reference.
+Bulk updates, cold chain, items (including search, discontinuation and images) and medicine reference.

@@ -1,32 +1,26 @@
 package com.setupsworks.marunthagam.modules.catalog.web;
 
 import java.net.URI;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.catalog.domain.BundleRules;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.CreateBundleRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.UpdateBundleRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BundleOptionsResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BundlePageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BundleResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemBundlesResponse;
 import com.setupsworks.marunthagam.modules.catalog.service.BundleService;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.Bundle;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.BundleChange;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.BundlePage;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.Created;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.ItemBundles;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.NewComponent;
-import com.setupsworks.marunthagam.modules.catalog.service.BundleService.BundleOptions;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -44,19 +38,15 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Bundles / kits (/masters/items/bundles, CAT-26). Permissions are checked in the service; tenant from the token only.
+ * Bundles / kits (/masters/items/bundles, CAT-26). Permissions checked here; tenant from the token only.
  * The master only: billing does not read bundles and nothing takes stock from the components yet.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/item-bundles", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("catalog.bundle.view")
 @Tag(name = "Bundles", description = "Kits sold as one line and made of component medicines (master only).")
 class BundleController {
-
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
-    // Blanks are allowed (and stored as none); the service trims.
-    private static final String CODE = "\\s*(" + BundleRules.CODE_PATTERN + ")?\\s*";
-    private static final String BARCODE = "\\s*(" + BundleRules.BARCODE_PATTERN + ")?\\s*";
 
     private final BundleService service;
 
@@ -69,7 +59,7 @@ class BundleController {
     @ApiResponse(responseCode = "200", description = "The limits")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    BundleOptions getBundleOptions() {
+    BundleOptionsResponse getBundleOptions() {
         return service.options();
     }
 
@@ -80,7 +70,7 @@ class BundleController {
     @ApiResponse(responseCode = "200", description = "One page of bundles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    BundlePage listBundles(@RequestParam(required = false) @Size(max = 100) String q,
+    BundlePageResponse listBundles(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
@@ -92,8 +82,8 @@ class BundleController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_BUNDLE_NOT_FOUND")
     @GetMapping("/{id}")
-    ResponseEntity<Bundle> getBundle(@PathVariable UUID id) {
-        Bundle b = service.get(id);
+    ResponseEntity<BundleResponse> getBundle(@PathVariable UUID id) {
+        BundleResponse b = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(b.version())).body(b);
     }
 
@@ -104,7 +94,7 @@ class BundleController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND")
     @GetMapping("/by-item/{itemId}")
-    ItemBundles getBundlesUsingItem(@PathVariable UUID itemId) {
+    ItemBundlesResponse getBundlesUsingItem(@PathVariable UUID itemId) {
         return service.usingItem(itemId);
     }
 
@@ -121,12 +111,12 @@ class BundleController {
     @ApiResponse(responseCode = "422", description = "CATALOG_BUNDLE_COMPONENTS_COUNT, "
             + "CATALOG_BUNDLE_COMPONENT_DUPLICATE, CATALOG_BUNDLE_COMPONENT_INVALID, COMMON_IDEMPOTENCY_MISMATCH")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Bundle> createBundle(@Valid @RequestBody NewBundleRequest r,
+    @RequiresPermission("catalog.bundle.manage")
+    ResponseEntity<BundleResponse> createBundle(@Valid @RequestBody CreateBundleRequest request,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same bundle")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(new BundleChange(r.code(), r.name(), r.barcode(), true,
-                components(r.components()), 0), idempotencyKey);
-        Bundle b = created.bundle();
+        BundleService.Created created = service.create(request, idempotencyKey);
+        BundleResponse b = created.bundle();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok().header("Idempotent-Replayed", "true")
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/item-bundles/" + b.id()))
@@ -148,41 +138,11 @@ class BundleController {
             + "CATALOG_BUNDLE_COMPONENT_DUPLICATE, CATALOG_BUNDLE_COMPONENT_INVALID")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Bundle> updateBundle(@PathVariable UUID id,
+    @RequiresPermission("catalog.bundle.manage")
+    ResponseEntity<BundleResponse> updateBundle(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody BundleUpdateRequest r) {
-        long version = Versions.fromIfMatch(ifMatch);
-        Bundle b = service.update(id, new BundleChange(r.code(), r.name(), r.barcode(), r.active(),
-                components(r.components()), version));
+            @Valid @RequestBody UpdateBundleRequest request) {
+        BundleResponse b = service.update(id, request, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(b.version())).body(b);
-    }
-
-    private static List<NewComponent> components(List<ComponentRequest> in) {
-        return in.stream().map(c -> new NewComponent(c.itemId(), c.qty())).toList();
-    }
-
-    @Schema(name = "BundleComponentRequest")
-    record ComponentRequest(
-            @NotNull UUID itemId,
-            @NotNull @Pattern(regexp = BundleRules.QTY_PATTERN, message = BundleRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text above 0, below 100000, up to 4 decimals, e.g. \"2\" or \"0.5\"")
-            String qty) {
-    }
-
-    @Schema(name = "NewBundleRequest")
-    record NewBundleRequest(
-            @NotBlank @Size(max = BundleRules.NAME_MAX) @Pattern(regexp = NO_CONTROL) String name,
-            @Size(max = 40) @Pattern(regexp = CODE, message = BundleRules.CODE_MESSAGE) String code,
-            @Size(max = 60) @Pattern(regexp = BARCODE, message = BundleRules.BARCODE_MESSAGE) String barcode,
-            @NotNull @Size(max = 200) List<@Valid @NotNull ComponentRequest> components) {
-    }
-
-    @Schema(name = "BundleUpdateRequest")
-    record BundleUpdateRequest(
-            @NotBlank @Size(max = BundleRules.NAME_MAX) @Pattern(regexp = NO_CONTROL) String name,
-            @Size(max = 40) @Pattern(regexp = CODE, message = BundleRules.CODE_MESSAGE) String code,
-            @Size(max = 60) @Pattern(regexp = BARCODE, message = BundleRules.BARCODE_MESSAGE) String barcode,
-            @NotNull Boolean active,
-            @NotNull @Size(max = 200) List<@Valid @NotNull ComponentRequest> components) {
     }
 }

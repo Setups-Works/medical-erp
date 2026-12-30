@@ -9,7 +9,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.catalog.api.TaxRateDirectory;
-import com.setupsworks.marunthagam.modules.catalog.repository.BarcodeStore;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BarcodeResponse;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.Option;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.Profile;
@@ -17,7 +17,6 @@ import com.setupsworks.marunthagam.modules.catalog.repository.ItemDefaultsStore;
 import com.setupsworks.marunthagam.modules.tenancy.api.WarehouseDirectory;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
-import com.setupsworks.marunthagam.modules.catalog.service.BarcodeService.BarcodeView;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -39,7 +38,7 @@ public class ItemProfileService {
 
     private final ItemStore items;
     private final ItemProfileQueries queries;
-    private final BarcodeStore barcodes;
+    private final BarcodeService barcodes;
     private final TaxRateDirectory taxRates;
     private final BarcodeProperties barcodeProperties;
     private final PermissionChecker permissions;
@@ -48,7 +47,7 @@ public class ItemProfileService {
     private final SupplierLookup suppliers;
     private final WarehouseDirectory warehouses;
 
-    ItemProfileService(ItemStore items, ItemProfileQueries queries, BarcodeStore barcodes, TaxRateDirectory taxRates,
+    ItemProfileService(ItemStore items, ItemProfileQueries queries, BarcodeService barcodes, TaxRateDirectory taxRates,
             BarcodeProperties barcodeProperties, PermissionChecker permissions, Clock clock,
             ItemDefaultsStore defaultsStore, SupplierLookup suppliers, WarehouseDirectory warehouses) {
         this.warehouses = warehouses;
@@ -80,7 +79,7 @@ public class ItemProfileService {
             String natureLabel, Named category, Named therapeuticClass, Named storageCondition, UnitRef packUnit,
             UnitRef looseUnit, Integer shelfLifeMonths, Integer warrantyMonths, boolean barcodeEnabled,
             boolean batchEnabled, String remarks, String hsnCode, Gst gst, int maxBarcodes,
-            List<BarcodeView> barcodes, ItemDefaultsView defaults) {
+            List<BarcodeResponse> barcodes, ItemDefaultsView defaults) {
     }
 
     /** Price and stock defaults as decimal text; a null is not set. Suppliers are in rank order, names by the screen. */
@@ -102,9 +101,6 @@ public class ItemProfileService {
         ItemStore.Detail item = items.find(tenantId, id, false).orElseThrow(ItemEditService::notFound);
         Profile p = queries.find(tenantId, id).orElseThrow(ItemEditService::notFound);
         ItemStore.Extras x = p.extras();
-        List<BarcodeView> codes = barcodes.forItem(tenantId, id).stream().map(b -> new BarcodeView(b.id(), b.code(),
-                b.kind(), BarcodeService.kindLabel(b.kind()), b.itemId(), b.itemName(), b.itemCode(), b.itemActive(),
-                b.createdAt())).toList();
         return new ItemProfile(id, x.department(), label("item_department", x.department()), x.nature(),
                 label("item_nature", x.nature()),
                 p.category() == null ? null : new Named(p.category().id(), p.category().name()),
@@ -114,7 +110,7 @@ public class ItemProfileService {
                 p.looseUnit() == null ? null : new UnitRef(p.looseUnit().id(), p.looseUnit().code(), p.looseUnit().name()),
                 x.shelfLifeMonths(), x.warrantyMonths(), x.barcodeEnabled(), x.batchEnabled(), x.remarks(),
                 item.values().hsnCode(), gst(item.values().hsnCode(), x.taxRateId(), x.taxInclusive()),
-                barcodeProperties.maxPerItem(), codes, defaults(tenantId, id));
+                barcodeProperties.maxPerItem(), barcodes.listOf(id), defaults(tenantId, id));
     }
 
     private ItemDefaultsView defaults(UUID tenantId, UUID id) {

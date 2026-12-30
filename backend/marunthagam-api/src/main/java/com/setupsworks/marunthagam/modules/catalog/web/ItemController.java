@@ -10,9 +10,6 @@ import com.setupsworks.marunthagam.modules.catalog.domain.BarcodeRules;
 import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
 import com.setupsworks.marunthagam.modules.catalog.service.HsnChoiceService;
 import com.setupsworks.marunthagam.modules.catalog.service.HsnChoiceService.HsnChoices;
-import com.setupsworks.marunthagam.modules.catalog.service.BarcodeService;
-import com.setupsworks.marunthagam.modules.catalog.service.BarcodeService.BarcodeView;
-import com.setupsworks.marunthagam.modules.catalog.service.BarcodeService.ItemBarcodes;
 import com.setupsworks.marunthagam.modules.catalog.service.DrugReferenceService;
 import com.setupsworks.marunthagam.modules.catalog.service.DrugReferenceService.DrugReferencePanel;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemAddService;
@@ -57,10 +54,8 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -91,14 +86,13 @@ class ItemController {
     private final ItemSubstituteService substituteService;
     private final ItemAddService adds;
     private final ItemProfileService profiles;
-    private final BarcodeService barcodes;
     private final DrugReferenceService drugReference;
 
     private final HsnChoiceService hsnChoices;
 
     ItemController(ItemListService service, ItemEditService edits, ItemHistoryService history,
             ItemMergeService merges, ItemExportService exports, ItemSubstituteService substituteService,
-            ItemAddService adds, ItemProfileService profiles, BarcodeService barcodes,
+            ItemAddService adds, ItemProfileService profiles,
             DrugReferenceService drugReference, HsnChoiceService hsnChoices) {
         this.hsnChoices = hsnChoices;
         this.service = service;
@@ -109,7 +103,6 @@ class ItemController {
         this.substituteService = substituteService;
         this.adds = adds;
         this.profiles = profiles;
-        this.barcodes = barcodes;
         this.drugReference = drugReference;
     }
 
@@ -188,57 +181,6 @@ class ItemController {
     @GetMapping("/{id}/profile")
     ItemProfile getItemProfile(@PathVariable UUID id) {
         return profiles.get(id);
-    }
-
-    @Operation(summary = "A medicine's barcodes")
-    @ApiResponse(responseCode = "200", description = "The barcodes, oldest first, with the most one medicine may carry")
-    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
-    @GetMapping("/{id}/barcodes")
-    ItemBarcodes getItemBarcodes(@PathVariable UUID id) {
-        return barcodes.forItem(id);
-    }
-
-    @Operation(summary = "Add a barcode to a medicine",
-            description = "The kind is read from the code: 8, 12, 13 or 14 digits must have a right GS1 check digit "
-                    + "(EAN-8, UPC-A, EAN-13, GTIN-14); a 13-digit code starting with 2 is the pharmacy's own; any other "
-                    + "3 to 48 letters, digits or . _ / - is a supplier's own. Unique in the business ignoring case.")
-    @ApiResponse(responseCode = "201", description = "Added")
-    @ApiResponse(responseCode = "400", description = "Field errors, CATALOG_BARCODE_INVALID")
-    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
-    @ApiResponse(responseCode = "409", description = "CATALOG_DUPLICATE_BARCODE, CATALOG_ITEM_MERGED")
-    @ApiResponse(responseCode = "422", description = "CATALOG_BARCODE_LIMIT")
-    @PostMapping(path = "/{id}/barcodes", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<BarcodeView> addItemBarcode(@PathVariable UUID id, @Valid @RequestBody BarcodeRequest r) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(barcodes.add(id, r.code()));
-    }
-
-    @Operation(summary = "Make an own-label barcode for a medicine",
-            description = "An EAN-13 starting with 2 (GS1's in-store range) from the business's own counter.")
-    @ApiResponse(responseCode = "201", description = "Made")
-    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's medicine)")
-    @ApiResponse(responseCode = "409", description = "CATALOG_ITEM_MERGED, CATALOG_BARCODE_GENERATE_FAILED")
-    @ApiResponse(responseCode = "422", description = "CATALOG_BARCODE_LIMIT")
-    @PostMapping("/{id}/barcodes/generate")
-    ResponseEntity<BarcodeView> generateItemBarcode(@PathVariable UUID id) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(barcodes.generate(id));
-    }
-
-    @Operation(summary = "Remove a barcode from a medicine")
-    @ApiResponse(responseCode = "204", description = "Removed")
-    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
-    @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND, CATALOG_BARCODE_NOT_FOUND (also another tenant's)")
-    @DeleteMapping("/{id}/barcodes/{barcodeId}")
-    ResponseEntity<Void> removeItemBarcode(@PathVariable UUID id, @PathVariable UUID barcodeId) {
-        barcodes.remove(id, barcodeId);
-        return ResponseEntity.noContent().build();
-    }
-
-    /** One barcode as typed or scanned; shape rules match the Zod schema {@code barcodeForm}. */
-    record BarcodeRequest(@NotBlank(message = BarcodeRules.REQUIRED_MESSAGE) @Size(max = 60)
-            @Pattern(regexp = BarcodeRules.CODE, message = BarcodeRules.CODE_MESSAGE) String code) {
     }
 
     /**

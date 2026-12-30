@@ -307,12 +307,7 @@ public class ItemAddService {
         after.values().removeIf(Objects::isNull);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.ITEM, id, "Added medicine " + n.name()).after(after));
 
-        for (BarcodeRules.Parsed b : typed) {
-            barcodes.addTo(tenantId, id, n.name(), b.code());
-        }
-        if (n.generateBarcode()) {
-            barcodes.generateFor(tenantId, id, n.name());
-        }
+        barcodes.addToNewItem(id, typed.stream().map(BarcodeRules.Parsed::code).toList(), n.generateBarcode());
         ItemDetail detail = ItemEditService.detail(store.find(tenantId, id, false).orElseThrow(ItemEditService::notFound),
                 queries.schedules());
         return new Created(detail, profiles.build(tenantId, id));

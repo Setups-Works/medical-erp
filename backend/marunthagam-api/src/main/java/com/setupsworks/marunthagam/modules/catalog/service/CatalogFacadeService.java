@@ -9,7 +9,6 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemHsnQueries;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.RestrictedItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ScheduleRuleStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemSubstituteQueries;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -26,15 +25,15 @@ class CatalogFacadeService implements CatalogFacade {
 
     private final ItemStore store;
     private final ItemHsnQueries hsn;
-    private final ScheduleRuleStore scheduleRules;
+    private final DrugScheduleService schedules;
     private final ItemSubstituteQueries substitutes;
     private final RestrictedItemQueries restricted;
 
-    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, ScheduleRuleStore scheduleRules, ItemSubstituteQueries substitutes,
+    CatalogFacadeService(ItemStore store, ItemHsnQueries hsn, DrugScheduleService schedules, ItemSubstituteQueries substitutes,
             RestrictedItemQueries restricted) {
         this.store = store;
         this.hsn = hsn;
-        this.scheduleRules = scheduleRules;
+        this.schedules = schedules;
         this.substitutes = substitutes;
         this.restricted = restricted;
     }
@@ -77,14 +76,13 @@ class CatalogFacadeService implements CatalogFacade {
 
     @Override
     public Optional<ScheduleRetention> scheduleRetention(String scheduleCode) {
-        return scheduleRules.find(TenantContext.requireTenantId(), scheduleCode, false)
-                .map(r -> new ScheduleRetention(scheduleCode, r.values().retentionYears(), r.values().source()));
+        return schedules.recordedRules().stream().filter(r -> r.code().equals(scheduleCode)).findFirst()
+                .map(r -> new ScheduleRetention(scheduleCode, r.retentionYears(), r.source()));
     }
 
     @Override
     public List<ScheduleOption> drugSchedules() {
-        return scheduleRules.list(TenantContext.requireTenantId()).stream()
-                .map(r -> new ScheduleOption(r.code(), r.label())).toList();
+        return schedules.recordedRules().stream().map(r -> new ScheduleOption(r.code(), r.label())).toList();
     }
 
     @Override
@@ -99,9 +97,7 @@ class CatalogFacadeService implements CatalogFacade {
 
     @Override
     public List<ScheduleRule> scheduleRules() {
-        return scheduleRules.list(TenantContext.requireTenantId()).stream()
-                .map(r -> new ScheduleRule(r.code(), r.label(), r.values().rxRequired(), r.values().registerRequired(),
-                        r.values().retentionYears(), r.values().source())).toList();
+        return schedules.recordedRules();
     }
 
     @Override
