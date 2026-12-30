@@ -16942,7 +16942,7 @@ const officialMatches = (user: { tenantId: string }) => {
   const noticeId = "0192f3a4-3000-7000-8000-000000000001";
   return mockItems()
     .filter((i) => i.composition?.startsWith("Dextromethorphan") && !bannedDismissed.has(`${user.tenantId}|${i.id}`) && !mockBanned.some((e) => e.tenantId === user.tenantId && e.itemId === i.id))
-    .map((i) => ({ noticeId, title: "Test notice", noticeComposition: "Dextromethorphan", referenceNo: "TEST S.O. 1(E)", notifiedOn: "2024-08-02", itemId: i.id, itemName: i.name, itemComposition: i.composition }));
+    .map((i) => ({ noticeId, title: "Dextromethorphan syrup", noticeComposition: "Dextromethorphan", referenceNo: "TEST S.O. 1(E)", notifiedOn: "2024-08-02", itemId: i.id, itemName: i.name, itemComposition: i.composition }));
 };
 const bannedHandlers = [
   http.get(`${API}/compliance/banned-drugs/matches`, withAuth(({ user }) => {

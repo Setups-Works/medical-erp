@@ -12,7 +12,7 @@ const NOTE_MAX = 200;
 type Decision = { match: BannedDrugMatch; act: "BLOCK" | "DISMISS"; key: string };
 
 /**
- * The official banned list (section 26A notices loaded by Marunthagam staff) against this pharmacy's medicines, by salts
+ * The official banned list (section 26A notices that ship with Marunthagam or are loaded by its staff) against this pharmacy's medicines, by salts
  * only. A match blocks nothing: the pharmacist blocks the medicine (an entry on the list below) or says why it is not the
  * same one. Draws nothing until the list is loaded, and on a server that does not have it yet.
  */
@@ -61,7 +61,7 @@ export function BannedMatchesPanel({ canManage }: { canManage: boolean }) {
         <h2 className="text-[15px] font-medium text-ink">Check against the official list</h2>
         <p className="mt-0.5 text-[13px] text-ink-3">
           {`${formatCount(data.notices ?? 0)} notices, list dated ${formatDate(data.listDate ?? "")}. `}
-          {total === 0 ? "None of your medicines has the same salts as a notice you haven’t decided on. Medicines without a composition can’t be compared." : `${formatCount(total)} of your medicines have the same salts as a banned drug. Strength is not compared, so read the notice before you decide.`}
+          {total === 0 ? "None of your medicines has the same salts as a notice you haven’t decided on. Medicines without a composition can’t be compared." : `${formatCount(total)} of your medicines have the same salts as a banned drug. Strength and form are not compared: a notice may cover only an injection, a syrup or one strength, so read it before you decide.`}
         </p>
       </div>
       {items.length > 0 && (
@@ -71,7 +71,7 @@ export function BannedMatchesPanel({ canManage }: { canManage: boolean }) {
               <div className="min-w-0 flex-1 basis-64 break-words">
                 <p className="text-[13.5px] font-medium text-ink">{m.itemName}</p>
                 <p className="text-[12.5px] text-ink-3">{m.itemComposition}</p>
-                <p className="text-[12.5px] text-ink-3">{`Notice ${m.referenceNo} · ${formatDate(m.notifiedOn ?? "")}: ${m.noticeComposition}`}</p>
+                <p className="text-[12.5px] text-ink-3">{`Notice ${m.referenceNo} · ${formatDate(m.notifiedOn ?? "")}: ${m.title || m.noticeComposition}`}</p>
               </div>
               {canManage && (
                 <div className="flex flex-wrap gap-2">
