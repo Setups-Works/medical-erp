@@ -15104,9 +15104,29 @@ export interface paths {
         put?: never;
         /**
          * Link a captured prescription to a posted sale
-         * @description If-Match = the prescription version. The sale must be a posted sale of this business and the prescription's branch. The same sale again changes nothing (200); another sale is 409. Linking is not edited or removed here.
+         * @description If-Match = the prescription version. The sale must be a posted sale of this business and the prescription's branch. The same sale again changes nothing (200); another sale is 409. A wrong link is taken off with /invoice-unlink first.
          */
         post: operations["linkInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescriptions/{id}/invoice-unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a prescription off a sale it was linked to by mistake
+         * @description If-Match = the prescription version. Needs compliance.prescription.unlink. The old link stays in removedLinks with the reason. A register entry the sale wrote itself can't be taken off.
+         */
+        post: operations["unlinkInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -33766,6 +33786,9 @@ export interface components {
         InvoiceShareSettings: {
             template?: string;
         };
+        InvoiceUnlinkRequest: {
+            reason: string;
+        };
         IssueLicenseRequest: {
             buyerEmail: string;
             buyerGstin?: string;
@@ -38340,11 +38363,13 @@ export interface components {
             branchId?: string;
             branchName?: string;
             canLink?: boolean;
+            canUnlink?: boolean;
             doctorName?: string;
             /** Format: uuid */
             id?: string;
             lines?: components["schemas"]["PrescriptionBillingLine"][];
             linkedInvoice?: components["schemas"]["PrescriptionBillingInvoice"];
+            removedLinks?: components["schemas"]["PrescriptionRemovedLink"][];
             /** Format: date */
             rxDate?: string;
             rxNumber?: string;
@@ -38398,6 +38423,13 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        PrescriptionRemovedLink: {
+            docNo?: string;
+            reason?: string;
+            /** Format: date-time */
+            removedAt?: string;
+            removedByName?: string;
         };
         PrescriptionSummary: {
             /** Format: int64 */
@@ -80703,6 +80735,79 @@ export interface operations {
             };
             /** @description COMPLIANCE_INVOICE_NOT_FOUND, COMPLIANCE_INVOICE_BRANCH_MISMATCH */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+        };
+    };
+    unlinkInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceUnlinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Not linked any more; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, COMPLIANCE_UNLINK_REASON_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMPLIANCE_PRESCRIPTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMPLIANCE_PRESCRIPTION_NOT_LINKED, COMPLIANCE_PRESCRIPTION_LINK_PERMANENT, COMMON_VERSION_CONFLICT */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

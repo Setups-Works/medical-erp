@@ -153,7 +153,7 @@ class PrescriptionController {
     @Operation(summary = "Link a captured prescription to a posted sale",
             description = "If-Match = the prescription version. The sale must be a posted sale of this business and the "
                     + "prescription's branch. The same sale again changes nothing (200); another sale is 409. "
-                    + "Linking is not edited or removed here.")
+                    + "A wrong link is taken off with /invoice-unlink first.")
     @ApiResponse(responseCode = "200", description = "Linked (or already linked to that sale); ETag = the version")
     @ApiResponse(responseCode = "400", description = "Field validation failed")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
@@ -168,6 +168,27 @@ class PrescriptionController {
         long version = Versions.fromIfMatch(ifMatch);
         PrescriptionService.Linked linked = service.linkInvoice(id, request.invoiceId(), version);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(linked.view().version())).body(linked.view());
+    }
+
+    /** @param reason why the link was wrong; must not name the patient */
+    public record InvoiceUnlinkRequest(@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(min = 3, max = 200) String reason) {
+    }
+
+    @Operation(summary = "Take a prescription off a sale it was linked to by mistake",
+            description = "If-Match = the prescription version. Needs compliance.prescription.unlink. The old link stays in "
+                    + "removedLinks with the reason. A register entry the sale wrote itself can't be taken off.")
+    @ApiResponse(responseCode = "200", description = "Not linked any more; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED, COMPLIANCE_UNLINK_REASON_INVALID")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "COMPLIANCE_PRESCRIPTION_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "COMPLIANCE_PRESCRIPTION_NOT_LINKED, COMPLIANCE_PRESCRIPTION_LINK_PERMANENT, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PostMapping(path = "/{id}/invoice-unlink", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<PrescriptionService.BillingView> unlinkInvoice(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody InvoiceUnlinkRequest request) {
+        PrescriptionService.BillingView view = service.unlinkInvoice(id, request.reason(), Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(view.version())).body(view);
     }
 
     @Operation(summary = "Add a PDF or image attachment to an encrypted prescription record")

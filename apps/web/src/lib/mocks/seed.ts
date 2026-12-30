@@ -436,6 +436,7 @@ for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_P
 for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.register.view"];
 // Prescription-linked billing (POS-06, V202612161200): link a captured prescription to a posted sale, OW PH BM BO (builder's choice, Prakalya to confirm).
 for (const role of ["OWNER", "PHARMACIST", "BRANCH_MANAGER", "BILLING_OPERATOR"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.link"];
+for (const role of ["OWNER", "PHARMACIST", "BRANCH_MANAGER"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.prescription.unlink"];
 // NPPA ceiling prices and the MRP check (CMP-12, V202612091200): OW PH only (no auditor role yet).
 for (const role of ["OWNER", "PHARMACIST"]) ROLE_PERMISSIONS[role] = [...(ROLE_PERMISSIONS[role] ?? []), "compliance.ceiling.view", "compliance.ceiling.manage"];
 // Banned and recalled drugs (CAT-12, V202612091100): OW PH see and change it (no auditor role yet).
