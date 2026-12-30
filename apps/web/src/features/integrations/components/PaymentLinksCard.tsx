@@ -35,7 +35,7 @@ export function PaymentLinksCard() {
         <h2 className="text-[14px] font-medium text-ink">Payment links (Razorpay)</h2>
         {d && <Badge tint={d.enabled ? "green" : undefined}>{!d.connected ? "Not set up" : d.enabled ? "On" : "Off"}</Badge>}
       </div>
-      <p className="text-[12.5px] text-ink-3">Takes UPI payments at the counter: on a bill choose UPI, then Show Razorpay QR. Test keys (rzp_test_) move no real money.</p>
+      <p className="text-[12.5px] text-ink-3">Takes UPI payments at the counter: on a bill choose UPI and press Save. The Razorpay QR opens, and the bill saves once it is paid. Test keys (rzp_test_) move no real money.</p>
       {status.isError && <Callout tone="critical">{problemMessage(status.error, "Couldn't load the status.")}</Callout>}
       {test.isError && <Callout tone="critical">{problemMessage(test.error, "Couldn't test the keys.")}</Callout>}
       {error && <Callout tone="critical">{error}</Callout>}

@@ -280,7 +280,13 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   };
   const saveNow = () => {
     if (lines.length === 0 && services.length === 0) toast.info("Add a medicine or a service first.");
-    else if (canSave) void save(tendered.payments);
+    else if (canSave && !payment.current?.askOnline()) void save(tendered.payments);
+  };
+  const paidOnline = (next: Tender) => {
+    setTender(next);
+    // Kept on the bill whatever happens next, so a refused save never loses the payment id.
+    const done = total === undefined ? null : tenderPayments(next, total, Boolean(customer.id));
+    if (done && "payments" in done) void save(done.payments);
   };
 
   const holdNow = async () => {
@@ -600,6 +606,8 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onSave={saveNow}
             billNo={billNo}
             online={!local && !practising}
+            onPaidOnline={paidOnline}
+            onSkipOnline={() => { if (canSave) void save(tendered.payments); }}
           />
         </div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-paper px-4 py-3 lg:static 2xl:px-5">
