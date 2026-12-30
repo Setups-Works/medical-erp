@@ -80744,6 +80744,8 @@ components:
         id:
           type: string
           format: uuid
+        mine:
+          type: boolean
         name:
           type: string
         notes:
@@ -80759,6 +80761,11 @@ components:
         updatedAt:
           type: string
           format: date-time
+        userId:
+          type: string
+          format: uuid
+        userName:
+          type: string
         validUntil:
           type: string
           format: date
@@ -80802,6 +80809,14 @@ components:
         regNoMax:
           type: integer
           format: int32
+    PharmacistLogin:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     PharmacistOptions:
       type: object
       properties:
@@ -80811,6 +80826,10 @@ components:
             $ref: "#/components/schemas/PharmacistBranch"
         limits:
           $ref: "#/components/schemas/PharmacistLimits"
+        logins:
+          type: array
+          items:
+            $ref: "#/components/schemas/PharmacistLogin"
         states:
           type: array
           items:
@@ -80871,6 +80890,9 @@ components:
           maxLength: 40
           minLength: 0
           pattern: "[^\\p{Cntrl}]*"
+        userId:
+          type: string
+          format: uuid
         validUntil:
           type: string
           format: date
@@ -82170,6 +82192,9 @@ components:
             $ref: "#/components/schemas/PosPaymentRequest"
           maxItems: 10
           minItems: 0
+        pharmacistId:
+          type: string
+          format: uuid
         prescriptionId:
           type: string
           format: uuid
@@ -82547,6 +82572,13 @@ components:
           type: boolean
         maxDiscountPct:
           type: string
+        myPharmacistId:
+          type: string
+          format: uuid
+        pharmacists:
+          type: array
+          items:
+            $ref: "#/components/schemas/PosPharmacist"
         safetyMode:
           type: string
         tenders:
@@ -82575,6 +82607,19 @@ components:
       required:
       - amount
       - tender
+    PosPharmacist:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        regNo:
+          type: string
     PosQuote:
       type: object
       properties:

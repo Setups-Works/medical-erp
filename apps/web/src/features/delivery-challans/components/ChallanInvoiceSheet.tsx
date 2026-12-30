@@ -31,7 +31,8 @@ function Form({ id, onClose }: { id: string; onClose: () => void }) {
   const invoice = useInvoiceChallans();
   const key = useIdempotencyKey();
   const pharmacists = usePharmacists({ status: "ACTIVE" }, 0, true);
-  const [pharmacistId, setPharmacistId] = useState("");
+  const [chosen, setPharmacistId] = useState("");
+  const pharmacistId = chosen || (pharmacists.data?.items?.find((p) => p.mine)?.id ?? "");
   const [edits, setEdits] = useState<Record<string, string>>({});
   const [error, setError] = useState<string | null>(null);
   const d = plan.data;

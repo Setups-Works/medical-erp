@@ -23,7 +23,7 @@ public class PharmacistStore {
 
     /** What a pharmacist holds; text is already tidied and blank is null. */
     public record Values(String name, String regNo, String councilState, String qualification, String phone,
-            UUID branchId, LocalDate validUntil, String notes, boolean active) {
+            UUID branchId, LocalDate validUntil, String notes, boolean active, UUID userId) {
     }
 
     public record Row(UUID id, Values values, Instant updatedAt, long version) {
@@ -37,7 +37,7 @@ public class PharmacistStore {
     }
 
     private static final String SELECT = "select id, name, reg_no, council_state, qualification, phone, branch_id, "
-            + "valid_until, notes, is_active, updated_at, version from pharmacist where tenant_id = :tenantId";
+            + "valid_until, notes, is_active, user_id, updated_at, version from pharmacist where tenant_id = :tenantId";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -92,13 +92,21 @@ public class PharmacistStore {
                         .addValue("id", exceptId == null ? new UUID(0, 0) : exceptId), Boolean.class));
     }
 
+    /** One login is one pharmacist. */
+    public boolean loginTaken(UUID tenantId, UUID loginId, UUID exceptId) {
+        return Boolean.TRUE.equals(jdbc.queryForObject(
+                "select exists (select 1 from pharmacist where tenant_id = :tenantId and user_id = :login and id <> :id)",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("login", loginId)
+                        .addValue("id", exceptId == null ? new UUID(0, 0) : exceptId), Boolean.class));
+    }
+
     public UUID insert(UUID tenantId, Values v, UUID userId, Instant now) {
         UUID id = Uuids.v7();
         jdbc.update("""
                 insert into pharmacist (id, tenant_id, name, reg_no, council_state, qualification, phone, branch_id,
-                    valid_until, notes, is_active, created_at, created_by, updated_at, updated_by)
+                    valid_until, notes, is_active, user_id, created_at, created_by, updated_at, updated_by)
                 values (:id, :tenantId, :name, :regNo, :councilState, :qualification, :phone, :branchId, :validUntil,
-                    :notes, :active, :now, :userId, :now, :userId)""", params(tenantId, id, v, userId, now));
+                    :notes, :active, :login, :now, :userId, :now, :userId)""", params(tenantId, id, v, userId, now));
         return id;
     }
 
@@ -106,7 +114,7 @@ public class PharmacistStore {
         jdbc.update("""
                 update pharmacist set name = :name, reg_no = :regNo, council_state = :councilState,
                        qualification = :qualification, phone = :phone, branch_id = :branchId,
-                       valid_until = :validUntil, notes = :notes, is_active = :active, updated_at = :now,
+                       valid_until = :validUntil, notes = :notes, is_active = :active, user_id = :login, updated_at = :now,
                        updated_by = :userId, version = version + 1
                  where tenant_id = :tenantId and id = :id""", params(tenantId, id, v, userId, now));
     }
@@ -127,7 +135,7 @@ public class PharmacistStore {
                 new Values(rs.getString("name"), rs.getString("reg_no"), rs.getString("council_state"),
                         rs.getString("qualification"), rs.getString("phone"), rs.getObject("branch_id", UUID.class),
                         validUntil == null ? null : validUntil.toLocalDate(), rs.getString("notes"),
-                        rs.getBoolean("is_active")),
+                        rs.getBoolean("is_active"), rs.getObject("user_id", UUID.class)),
                 rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
     }
 
@@ -137,7 +145,7 @@ public class PharmacistStore {
                 .addValue("qualification", v.qualification()).addValue("phone", v.phone())
                 .addValue("branchId", v.branchId())
                 .addValue("validUntil", v.validUntil() == null ? null : Date.valueOf(v.validUntil()))
-                .addValue("notes", v.notes()).addValue("active", v.active())
+                .addValue("notes", v.notes()).addValue("active", v.active()).addValue("login", v.userId(), java.sql.Types.OTHER)
                 .addValue("now", Timestamp.from(now)).addValue("userId", userId);
     }
 

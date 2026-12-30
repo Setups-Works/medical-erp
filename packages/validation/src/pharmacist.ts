@@ -44,6 +44,7 @@ export const pharmacistForm = z.object({
     .transform((v) => v.trim())
     .refine((v) => v === "" || INDIAN_MOBILE_PATTERN.test(v), PHARMACIST_MESSAGES.phone),
   branchId: z.string(),
+  userId: z.string(),
   validUntil: z
     .string()
     .transform((v) => v.trim())

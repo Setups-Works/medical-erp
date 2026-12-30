@@ -37273,6 +37273,7 @@ export interface components {
             expiry?: string;
             /** Format: uuid */
             id?: string;
+            mine?: boolean;
             name?: string;
             notes?: string;
             phone?: string;
@@ -37281,6 +37282,9 @@ export interface components {
             status?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** Format: uuid */
+            userId?: string;
+            userName?: string;
             /** Format: date */
             validUntil?: string;
             /** Format: int64 */
@@ -37310,9 +37314,15 @@ export interface components {
             /** Format: int32 */
             regNoMax?: number;
         };
+        PharmacistLogin: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         PharmacistOptions: {
             branches?: components["schemas"]["PharmacistBranch"][];
             limits?: components["schemas"]["PharmacistLimits"];
+            logins?: components["schemas"]["PharmacistLogin"][];
             states?: components["schemas"]["PharmacistState"][];
         };
         PharmacistPage: {
@@ -37337,6 +37347,8 @@ export interface components {
             phone?: string;
             qualification?: string;
             regNo: string;
+            /** Format: uuid */
+            userId?: string;
             /** Format: date */
             validUntil?: string;
         };
@@ -38009,6 +38021,8 @@ export interface components {
             partyId?: string;
             payments?: components["schemas"]["PosPaymentRequest"][];
             /** Format: uuid */
+            pharmacistId?: string;
+            /** Format: uuid */
             prescriptionId?: string;
             safetyConfirmed?: string[];
             services?: components["schemas"]["PosServiceRequest"][];
@@ -38185,6 +38199,9 @@ export interface components {
             looseSale?: boolean;
             manageServices?: boolean;
             maxDiscountPct?: string;
+            /** Format: uuid */
+            myPharmacistId?: string;
+            pharmacists?: components["schemas"]["PosPharmacist"][];
             safetyMode?: string;
             tenders?: components["schemas"]["PosOption"][];
             upiId?: string;
@@ -38194,6 +38211,14 @@ export interface components {
             amount: string;
             reference?: string;
             tender: string;
+        };
+        PosPharmacist: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            regNo?: string;
         };
         PosQuote: {
             couponProblem?: string;

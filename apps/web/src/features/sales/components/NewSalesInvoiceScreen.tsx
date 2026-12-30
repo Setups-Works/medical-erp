@@ -124,6 +124,13 @@ export function NewSalesInvoiceScreen({ wholesale = false }: { wholesale?: boole
   const estimate = estimateSale(watched, picked, usual, Object.values(form.watch("charges") ?? {}), tradeSale);
   const short = overStock(watched, picked);
 
+  // The signed-in pharmacist comes first; anyone else on duty can still be chosen.
+  const me = pharmacists.data?.items?.find((p) => p.mine)?.id;
+  const { getValues, setValue } = form;
+  useEffect(() => {
+    if (me && !getValues("pharmacistId")) setValue("pharmacistId", me);
+  }, [me, branchId, getValues, setValue]);
+
   // Another branch has other pharmacists and other stock, so what was chosen for the last one goes.
   const changeBranch = (id: string) => {
     if (!id || id === branchId) return;
