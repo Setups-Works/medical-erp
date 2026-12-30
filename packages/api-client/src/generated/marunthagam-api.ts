@@ -713,6 +713,24 @@ export interface paths {
         /** Rename a ledger group */
         put: operations["renameGroup"];
         post?: never;
+        /** Delete an empty ledger group of your own */
+        delete: operations["deleteGroup"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/accounting/ledger-groups/{id}/parent": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Move a ledger group of your own under another group */
+        put: operations["moveGroup"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1089,7 +1107,7 @@ export interface paths {
         };
         /**
          * Recent activity, newest first (page envelope)
-         * @description Filter by person, area of the product and period (from inclusive, to exclusive, ISO-8601 instants). Shows the one-line summary only; values are in the Audit report.
+         * @description Filter by person, area of the product, branch and period (from inclusive, to exclusive, ISO-8601 instants). Shows the one-line summary only; values are in the Audit report.
          */
         get: operations["recentActivity"];
         put?: never;
@@ -2832,6 +2850,26 @@ export interface paths {
          * @description If-Match: its version. A kind left out is removed. Drug licences need a future expiry; FSSAI is 14 digits.
          */
         put: operations["saveLicences_1"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/branches/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch a branch off or on
+         * @description If-Match: its version. Off: only when it holds no stock and has nothing open; it then takes no new documents and its history stays.
+         */
+        put: operations["setBranchStatus"];
         post?: never;
         delete?: never;
         options?: never;
@@ -24186,6 +24224,7 @@ export interface components {
             actionLabel?: string;
             /** Format: date-time */
             at?: string;
+            branchName?: string;
             entityLabel?: string;
             entityType?: string;
             /** Format: uuid */
@@ -24198,6 +24237,7 @@ export interface components {
             userName?: string;
         };
         ActivityOptions: {
+            branches?: components["schemas"]["Branch"][];
             modules?: components["schemas"]["ActivityChoice"][];
             people?: components["schemas"]["ActivityPerson"][];
         };
@@ -25483,6 +25523,11 @@ export interface components {
             /** Format: uuid */
             receiptId?: string;
         };
+        Branch: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         BranchDashboard: {
             branches?: components["schemas"]["BranchFigures"][];
             /** Format: date */
@@ -25600,6 +25645,7 @@ export interface components {
             pin: string;
         };
         BranchSettingsView: {
+            active?: boolean;
             addressLine1?: string;
             addressLine2?: string;
             city?: string;
@@ -25624,7 +25670,11 @@ export interface components {
             /** Format: int64 */
             version?: number;
         };
+        BranchStatusRequest: {
+            active: boolean;
+        };
         BranchSummary: {
+            active?: boolean;
             code?: string;
             headOffice?: boolean;
             /** Format: uuid */
@@ -35108,6 +35158,10 @@ export interface components {
             voucherId?: string;
             voucherType?: string;
         };
+        MoveGroupRequest: {
+            /** Format: uuid */
+            parentId: string;
+        };
         MovementEntry: {
             /** Format: uuid */
             batchId?: string;
@@ -37273,6 +37327,7 @@ export interface components {
             expiry?: string;
             /** Format: uuid */
             id?: string;
+            mine?: boolean;
             name?: string;
             notes?: string;
             phone?: string;
@@ -37281,6 +37336,9 @@ export interface components {
             status?: string;
             /** Format: date-time */
             updatedAt?: string;
+            /** Format: uuid */
+            userId?: string;
+            userName?: string;
             /** Format: date */
             validUntil?: string;
             /** Format: int64 */
@@ -37310,9 +37368,15 @@ export interface components {
             /** Format: int32 */
             regNoMax?: number;
         };
+        PharmacistLogin: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         PharmacistOptions: {
             branches?: components["schemas"]["PharmacistBranch"][];
             limits?: components["schemas"]["PharmacistLimits"];
+            logins?: components["schemas"]["PharmacistLogin"][];
             states?: components["schemas"]["PharmacistState"][];
         };
         PharmacistPage: {
@@ -37337,6 +37401,8 @@ export interface components {
             phone?: string;
             qualification?: string;
             regNo: string;
+            /** Format: uuid */
+            userId?: string;
             /** Format: date */
             validUntil?: string;
         };
@@ -38009,6 +38075,8 @@ export interface components {
             partyId?: string;
             payments?: components["schemas"]["PosPaymentRequest"][];
             /** Format: uuid */
+            pharmacistId?: string;
+            /** Format: uuid */
             prescriptionId?: string;
             safetyConfirmed?: string[];
             services?: components["schemas"]["PosServiceRequest"][];
@@ -38185,6 +38253,9 @@ export interface components {
             looseSale?: boolean;
             manageServices?: boolean;
             maxDiscountPct?: string;
+            /** Format: uuid */
+            myPharmacistId?: string;
+            pharmacists?: components["schemas"]["PosPharmacist"][];
             safetyMode?: string;
             tenders?: components["schemas"]["PosOption"][];
             upiId?: string;
@@ -38194,6 +38265,14 @@ export interface components {
             amount: string;
             reference?: string;
             tender: string;
+        };
+        PosPharmacist: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+            regNo?: string;
         };
         PosQuote: {
             couponProblem?: string;
@@ -48114,6 +48193,93 @@ export interface operations {
             };
         };
     };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACCOUNTING_GROUP_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description ACCOUNTING_GROUP_IS_SYSTEM or ACCOUNTING_GROUP_NOT_EMPTY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    moveGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveGroupRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_GROUP_LOOP or ACCOUNTING_GROUP_NATURE_DIFFERS */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_GROUP_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+            /** @description ACCOUNTING_GROUP_IS_SYSTEM */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GroupView"];
+                };
+            };
+        };
+    };
     listLedgers: {
         parameters: {
             query?: {
@@ -48828,6 +48994,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
+                branchId?: string;
                 from?: string;
                 to?: string;
                 page?: number;
@@ -52618,6 +52785,70 @@ export interface operations {
                 };
             };
             /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+        };
+    };
+    setBranchStatus: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BranchStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, or the plan has no room for one more branch */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_NOT_FOUND (also another business's branch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchSettingsView"];
+                };
+            };
+            /** @description TENANCY_BRANCH_IN_USE, TENANCY_BRANCH_IS_HEAD_OFFICE, COMMON_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;

@@ -17,6 +17,7 @@ import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
+import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.compliance.domain.PharmacistRules;
 import com.setupsworks.marunthagam.modules.compliance.repository.PharmacistStore;
@@ -50,24 +51,31 @@ public class PharmacistService {
     private final PharmacistProperties props;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
+    private final AuditPeople people;
     private final Clock clock;
 
 
     PharmacistService(PharmacistStore store, TenantFacade tenants, BranchDirectory branches,
-            PharmacistProperties props, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            PharmacistProperties props, PermissionChecker permissions, AuditRecorder audit, AuditPeople people,
+            Clock clock) {
         this.store = store;
         this.tenants = tenants;
         this.branches = branches;
         this.props = props;
         this.permissions = permissions;
         this.audit = audit;
+        this.people = people;
         this.clock = clock;
     }
 
-    /** {@code expiry} is EXPIRED, EXPIRING or null; {@code status} is ACTIVE or INACTIVE. */
+    /**
+     * {@code expiry} is EXPIRED, EXPIRING or null; {@code status} is ACTIVE or INACTIVE. {@code userId} is the login this
+     * pharmacist uses, {@code mine} says it is the caller's own.
+     */
     public record Pharmacist(UUID id, String name, String regNo, String councilState, String councilStateName,
             String qualification, String phone, UUID branchId, String branchName, LocalDate validUntil,
-            String expiry, String notes, String status, Instant updatedAt, long version) {
+            String expiry, String notes, String status, UUID userId, String userName, boolean mine, Instant updatedAt,
+            long version) {
     }
 
     public record PharmacistSummary(long active, long inactive, long expiring, long expired) {
@@ -88,14 +96,18 @@ public class PharmacistService {
             int expiryWarningDays, int minSearchLength, LocalDate earliestValidUntil, LocalDate latestValidUntil) {
     }
 
+    /** A person who signs in, to link a pharmacist to; only given to someone who may change pharmacists. */
+    public record PharmacistLogin(UUID id, String name) {
+    }
+
     /** What the form needs that is data, not code: states, branches and the limits. */
     public record PharmacistOptions(List<PharmacistState> states, List<PharmacistBranch> branches,
-            PharmacistLimits limits) {
+            List<PharmacistLogin> logins, PharmacistLimits limits) {
     }
 
     /** The whole set of values (create and PUT) as the client sent them; the service tidies the text. */
     public record PharmacistChange(String name, String regNo, String councilState, String qualification, String phone,
-            UUID branchId, LocalDate validUntil, String notes, boolean active, long version) {
+            UUID branchId, LocalDate validUntil, String notes, boolean active, UUID userId, long version) {
     }
 
     @Transactional(readOnly = true)
@@ -136,6 +148,8 @@ public class PharmacistService {
                 tenants.activeStates().stream().map(s -> new PharmacistState(s.code(), s.name())).toList(),
                 branches.branches(tenantId).stream().map(b -> new PharmacistBranch(b.id(), b.name(), b.code()))
                         .toList(),
+                permissions.has(MANAGE) ? people.names(tenantId).entrySet().stream().map(e -> new PharmacistLogin(e.getKey(), e.getValue()))
+                        .sorted(java.util.Comparator.comparing(PharmacistLogin::name, String.CASE_INSENSITIVE_ORDER)).toList() : List.of(),
                 new PharmacistLimits(100, 40, 40, 200, props.expiryWarningDays(), props.minSearchLength(),
                         props.earliestValidUntil(), today.plusYears(props.maxFutureYears())));
     }
@@ -200,7 +214,7 @@ public class PharmacistService {
         return new Values(PharmacistRules.tidy(c.name()), PharmacistRules.tidy(c.regNo()),
                 PharmacistRules.tidy(c.councilState()), PharmacistRules.tidy(c.qualification()),
                 PharmacistRules.tidy(c.phone()), c.branchId(), c.validUntil(), PharmacistRules.tidy(c.notes()),
-                c.active());
+                c.active(), c.userId());
     }
 
     /** {@code before} null on create. A state, branch or date saved earlier stays accepted even if it has since ended. */
@@ -234,6 +248,14 @@ public class PharmacistService {
                     "Enter a valid-until date between " + props.earliestValidUntil() + " and "
                             + today().plusYears(props.maxFutureYears()) + ".");
         }
+        if (v.userId() != null && !v.userId().equals(before == null ? null : before.userId())
+                && !people.names(tenantId).containsKey(v.userId())) {
+            throw field("COMPLIANCE_PHARMACIST_LOGIN_UNKNOWN", "userId", "Choose a person from the list.");
+        }
+        if (v.userId() != null && store.loginTaken(tenantId, v.userId(), exceptId)) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "COMPLIANCE_PHARMACIST_LOGIN_TAKEN",
+                    "This login is already linked to another pharmacist.").setProperty("field", "userId");
+        }
         if (store.registrationTaken(tenantId, v.regNo(), v.councilState(), exceptId)) {
             throw registrationTaken();
         }
@@ -248,7 +270,9 @@ public class PharmacistService {
         return new Pharmacist(r.id(), v.name(), v.regNo(), v.councilState(),
                 states.computeIfAbsent(v.councilState(), c -> tenants.stateName(c).orElse(c)), v.qualification(),
                 v.phone(), v.branchId(), v.branchId() == null ? null : branchNames.get(v.branchId()), v.validUntil(),
-                mark, v.notes(), v.active() ? "ACTIVE" : "INACTIVE", r.updatedAt(), r.version());
+                mark, v.notes(), v.active() ? "ACTIVE" : "INACTIVE", v.userId(),
+                v.userId() == null ? null : people.names(TenantContext.requireTenantId()).get(v.userId()),
+                v.userId() != null && v.userId().equals(TenantContext.userId().orElse(null)), r.updatedAt(), r.version());
     }
 
     private Map<UUID, String> branchNames(UUID tenantId) {
@@ -272,6 +296,7 @@ public class PharmacistService {
         m.put("validUntil", v.validUntil() == null ? null : v.validUntil().toString());
         m.put("notes", v.notes());
         m.put("active", v.active());
+        m.put("userId", v.userId() == null ? null : v.userId().toString());
         return m;
     }
 

@@ -252,6 +252,10 @@ public class StockTransferService implements StockTransfers {
             throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_TRANSFER_BRANCHES_INVALID",
                     "Choose branches of this business.").setProperty("field", "toBranchId");
         }
+        if (branches.open(tenantId).stream().noneMatch(b -> b.id().equals(to))) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "TENANCY_BRANCH_SWITCHED_OFF",
+                    "The receiving branch is switched off.").setProperty("field", "toBranchId");
+        }
         Set<UUID> seen = new HashSet<>();
         for (Request r : requests) {
             if (r.itemId() == null || !seen.add(r.itemId())) {
@@ -380,6 +384,6 @@ public class StockTransferService implements StockTransfers {
         var all = branches.branches(tenantId);
         var mine = branchAccess.usable(tenantId, TenantContext.userId().orElse(null), all.stream().map(BranchDirectory.BranchSummary::id).toList());
         return new Options(all.stream().filter(b -> mine.contains(b.id())).map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(),
-                all.stream().map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(), 200, permissions.has(MANAGE));
+                all.stream().filter(BranchDirectory.BranchSummary::active).map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(), 200, permissions.has(MANAGE));
     }
 }

@@ -60,12 +60,12 @@ class ChartIntegrationTest {
         SignedUp b = CrossTenantSupport.signUp(mvc, "chartb", "items-terms");
 
         String chart = call(get(BASE + "/chart"), a).andExpect(status().isOk())
-                .andExpect(jsonPath("$.groups.length()").value(24)).andExpect(jsonPath("$.ledgers.length()").value(52))
+                .andExpect(jsonPath("$.groups.length()").value(24)).andExpect(jsonPath("$.ledgers.length()").value(55))
                 .andExpect(jsonPath("$.ledgers[?(@.system == false)]").isEmpty())
                 .andReturn().getResponse().getContentAsString();
         // Reading it again writes nothing.
-        call(get(BASE + "/chart"), a).andExpect(jsonPath("$.ledgers.length()").value(52));
-        assertThat(count(a, "select count(*) from ledger_account")).isEqualTo(52);
+        call(get(BASE + "/chart"), a).andExpect(jsonPath("$.ledgers.length()").value(55));
+        assertThat(count(a, "select count(*) from ledger_account")).isEqualTo(55);
         assertThat(count(a, "select count(*) from audit_log where summary = 'Created the default chart of accounts'"))
                 .isEqualTo(1);
         assertThat(count(a, "select count(*) from ledger_account where group_id is null")).isZero();
@@ -130,6 +130,45 @@ class ChartIntegrationTest {
                 .andExpect(status().isNotFound());
         send(post(BASE + "/ledgers"), b, "{\"name\":\"Theirs\",\"kind\":\"ASSET\",\"groupId\":\"" + group + "\"}")
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void anOwnGroupMovesWithinItsKindAndIsDeletedOnlyWhenEmpty() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "chartmva", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "chartmvb", "items-terms");
+        String chart = call(get(BASE + "/chart"), a).andReturn().getResponse().getContentAsString();
+        call(get(BASE + "/chart"), b);
+        String banks = JsonPath.<java.util.List<String>>read(chart, "$.groups[?(@.name == 'Bank Accounts')].id").getFirst();
+        String cash = JsonPath.<java.util.List<String>>read(chart, "$.groups[?(@.name == 'Cash-in-hand')].id").getFirst();
+        String sales = JsonPath.<java.util.List<String>>read(chart, "$.groups[?(@.name == 'Sales Accounts')].id").getFirst();
+        String outer = group(a, banks, "Outer");
+        String inner = group(a, outer, "Inner");
+        String groups = BASE + "/ledger-groups/";
+
+        send(put(groups + outer + "/parent"), a, "{\"parentId\":\"" + inner + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ACCOUNTING_GROUP_LOOP"));
+        send(put(groups + outer + "/parent"), a, "{\"parentId\":\"" + sales + "\"}").andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("ACCOUNTING_GROUP_NATURE_DIFFERS"));
+        send(put(groups + banks + "/parent"), a, "{\"parentId\":\"" + cash + "\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNTING_GROUP_IS_SYSTEM"));
+        send(put(groups + outer + "/parent"), b, "{\"parentId\":\"" + cash + "\"}").andExpect(status().isNotFound());
+        send(put(groups + outer + "/parent"), a, "{\"parentId\":\"" + cash + "\"}").andExpect(status().isOk())
+                .andExpect(jsonPath("$.parentId").value(cash));
+
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(groups + outer), a).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNTING_GROUP_NOT_EMPTY"));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(groups + banks), a).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("ACCOUNTING_GROUP_IS_SYSTEM"));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(groups + inner), b).andExpect(status().isNotFound());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(groups + inner), a).andExpect(status().isNoContent());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(groups + outer), a).andExpect(status().isNoContent());
+        assertThat(count(a, "select count(*) from ledger_group where name in ('Outer', 'Inner')")).isZero();
+        assertThat(count(a, "select count(*) from audit_log where summary = 'Moved ledger group Outer'")).isEqualTo(1);
+    }
+
+    private String group(SignedUp who, String parent, String name) throws Exception {
+        return JsonPath.read(send(post(BASE + "/ledger-groups"), who, "{\"parentId\":\"" + parent + "\",\"name\":\"" + name + "\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
     }
 
     private void party(SignedUp who, String type, String name) {

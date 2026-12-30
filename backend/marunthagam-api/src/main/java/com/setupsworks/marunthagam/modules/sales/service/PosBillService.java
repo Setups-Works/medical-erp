@@ -13,6 +13,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
@@ -171,7 +172,11 @@ public class PosBillService {
 
     public record PosOptions(List<PosOption> branches, List<PosOption> tenders, boolean looseSale, boolean fefoOverride,
             String maxDiscountPct, String upiId, List<PosOption> genders, boolean convert, boolean manageServices,
-            String safetyMode, boolean confirmSafety, String upiName, String healthConsent, BluetoothPrinterProperties bluetoothPrinter) {
+            String safetyMode, boolean confirmSafety, String upiName, String healthConsent, BluetoothPrinterProperties bluetoothPrinter, List<PosPharmacist> pharmacists, UUID myPharmacistId) {
+    }
+
+    /** {@code branchId} null = works at every branch. */
+    public record PosPharmacist(UUID id, String name, String regNo, UUID branchId) {
     }
 
     /** {@code suggestedDiscountPct}: set when the batch is close to expiry and the business offers a discount on it (MKT-07). */
@@ -234,12 +239,12 @@ public class PosBillService {
 
     public record NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId,
             String billDiscountPct, List<NewLine> lines, List<NewPayment> payments, WalkIn walkIn, UUID doctorId,
-            List<NewService> services, List<String> safetyConfirmed, String couponCode, boolean withOffers) {
+            List<NewService> services, List<String> safetyConfirmed, String couponCode, boolean withOffers, UUID pharmacistId) {
 
         /** Without offers: a quotation keeps the price it promised. */
         public NewBill(UUID branchId, UUID partyId, String customerName, UUID prescriptionId, String billDiscountPct, List<NewLine> lines,
                 List<NewPayment> payments, WalkIn walkIn, UUID doctorId, List<NewService> services, List<String> safetyConfirmed) {
-            this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn, doctorId, services, safetyConfirmed, null, false);
+            this(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn, doctorId, services, safetyConfirmed, null, false, null);
         }
 
         public NewBill {
@@ -256,17 +261,17 @@ public class PosBillService {
         /** A bill priced offline got no offers at the counter, so it gets none when it is posted (DSK-02). */
         public NewBill withoutOffers() {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn,
-                    doctorId, services, safetyConfirmed, null, false);
+                    doctorId, services, safetyConfirmed, null, false, pharmacistId);
         }
 
         NewBill withLines(List<NewLine> next) {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, next, payments, walkIn,
-                    doctorId, services, safetyConfirmed, couponCode, withOffers);
+                    doctorId, services, safetyConfirmed, couponCode, withOffers, pharmacistId);
         }
 
         NewBill withSafetyConfirmed(List<String> keys) {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct, lines, payments, walkIn,
-                    doctorId, services, keys, couponCode, withOffers);
+                    doctorId, services, keys, couponCode, withOffers, pharmacistId);
         }
     }
 
@@ -311,12 +316,16 @@ public class PosBillService {
                 .map(b -> new PosOption(b.id().toString(), b.name())).toList();
         List<PosOption> tenders = lookups.options("pos_tender").stream()
                 .map(o -> new PosOption(o.code(), o.label())).toList();
+        List<PosBillStore.Pharmacist> pharmacists = store.pharmacists(tenantId);
+        UUID me = TenantContext.userId().orElse(null);
         return new PosOptions(usable, tenders, settings.flag("pricing.loose_sale"), permissions.has(FEFO_OVERRIDE),
                 String.valueOf(settings.number("pricing.max_discount_percent")), settings.text("invoice.upi_id"),
                 lookups.options("gender").stream().map(o -> new PosOption(o.code(), o.label())).toList(),
                 permissions.has(CONVERT), permissions.has(ServiceItemService.MANAGE),
                 settings.option("compliance.safety_warnings"), mayConfirmSafety(),
-                tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null), printer);
+                tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null), printer,
+                pharmacists.stream().map(p -> new PosPharmacist(p.id(), p.name(), p.regNo(), p.branchId())).toList(),
+                pharmacists.stream().filter(p -> me != null && me.equals(p.userId())).map(PosBillStore.Pharmacist::id).findFirst().orElse(null));
     }
 
     /** Settings under which anyone who bills may go on. */
@@ -683,6 +692,7 @@ public class PosBillService {
         }
         List<Warning> warnings = confirmedWarnings(tenantId, bill, billed, atCounter, missed);
         DoctorRef doctor = doctor(tenantId, bill);
+        PosBillStore.Pharmacist pharmacist = pharmacist(tenantId, branchId, bill.pharmacistId(), atCounter);
         Money money = money(bill.payments(), t.grandTotal(), customer);
         UUID id = Uuids.v7();
         if (money.credit().signum() > 0) {
@@ -722,7 +732,7 @@ public class PosBillService {
                     t.sgst(), t.igst(), t.cess(), t.roundOff(), t.grandTotal(), money.tendered(), money.change(),
                     idempotencyKey, walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(),
                     priced.customerGstin(), priced.placeOfSupply(), doctor == null ? null : doctor.id(), doctor == null ? null : doctor.name(),
-                    priced.servicesTotal(), t.offerDiscount(), !priced.seller().chargesTax(), priced.seller().composition()), lines, money.payments(), userId, clock.instant());
+                    priced.servicesTotal(), t.offerDiscount(), !priced.seller().chargesTax(), priced.seller().composition(), pharmacist), lines, money.payments(), userId, clock.instant());
         } catch (DuplicateKeyException e) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_IN_PROGRESS",
                     "This bill is already being saved. Try again in a moment.");
@@ -745,6 +755,22 @@ public class PosBillService {
                 .after(snapshot(docNo, t, lines, money, priced.services(), warnings, missed, priced.offers().applied())));
         return new PosBill(id, docNo, docDate, amount(t.grandTotal()), amount(money.tendered()), amount(money.change()),
                 money.label(), false);
+    }
+
+    /**
+     * Who dispensed the bill: the pharmacist chosen at the counter, else the one the signed-in login belongs to, else nobody.
+     * A bill already made offline is never refused for a pharmacist who left since; it is saved without one.
+     */
+    private PosBillStore.Pharmacist pharmacist(UUID tenantId, UUID branchId, UUID chosen, boolean atCounter) {
+        UUID me = TenantContext.userId().orElse(null);
+        Optional<PosBillStore.Pharmacist> found = store.pharmacists(tenantId).stream()
+                .filter(p -> p.branchId() == null || p.branchId().equals(branchId))
+                .filter(p -> chosen != null ? chosen.equals(p.id()) : me != null && me.equals(p.userId())).findFirst();
+        if (chosen != null && found.isEmpty() && atCounter) {
+            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_PHARMACIST_INVALID",
+                    "Choose an active pharmacist who works at this branch.").setProperty("field", "pharmacistId");
+        }
+        return found.orElse(null);
     }
 
     // ------------------------------------------------------------------ pricing
@@ -1104,7 +1130,7 @@ public class PosBillService {
 
     List<BranchSummary> usableBranches(UUID tenantId) {
         UUID userId = TenantContext.userId().orElse(null);
-        List<BranchSummary> all = branches.branches(tenantId);
+        List<BranchSummary> all = branches.open(tenantId);
         Set<UUID> usable = branchAccess.usable(tenantId, userId, all.stream().map(BranchSummary::id).toList());
         return all.stream().filter(b -> usable.contains(b.id())).toList();
     }

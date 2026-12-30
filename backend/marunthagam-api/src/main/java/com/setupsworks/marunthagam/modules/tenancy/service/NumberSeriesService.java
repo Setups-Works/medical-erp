@@ -19,6 +19,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
+import com.setupsworks.marunthagam.modules.tenancy.repository.BranchCloseStore;
 import com.setupsworks.marunthagam.modules.tenancy.repository.NumberSeriesStore;
 import com.setupsworks.marunthagam.modules.tenancy.repository.NumberSeriesStore.Values;
 import com.setupsworks.marunthagam.security.PermissionChecker;
@@ -51,15 +52,17 @@ public class NumberSeriesService implements NumberSeriesFacade {
     static final int MAX_LENGTH = 16;
 
     private final NumberSeriesStore store;
+    private final BranchCloseStore closing;
     private final LookupLists lookups;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApprovalGate approvals;
-    NumberSeriesService(NumberSeriesStore store, LookupLists lookups, PermissionChecker permissions,
+    NumberSeriesService(NumberSeriesStore store, BranchCloseStore closing, LookupLists lookups, PermissionChecker permissions,
             AuditRecorder audit, Clock clock, ApprovalGate approvals) {
         this.approvals = approvals;
         this.store = store;
+        this.closing = closing;
         this.lookups = lookups;
         this.permissions = permissions;
         this.audit = audit;
@@ -222,6 +225,11 @@ public class NumberSeriesService implements NumberSeriesFacade {
     @Transactional(propagation = Propagation.MANDATORY)
     public IssuedNumber next(UUID branchId, String docType, UUID fyId, UUID deviceId) {
         UUID tenantId = TenantContext.requireTenantId();
+        if (!closing.active(tenantId, branchId)) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "TENANCY_BRANCH_SWITCHED_OFF",
+                    "This branch is switched off, so it takes no new documents. The owner can switch it on in Branches.")
+                    .setProperty("field", "branchId");
+        }
         return store.take(tenantId, branchId, docType, fyId, deviceId, clock.instant())
                 .map(t -> new IssuedNumber(t.id(), format(t.prefix(), t.fyStart(), t.fyEnd(), t.padding(), t.sequence()),
                         t.sequence()))

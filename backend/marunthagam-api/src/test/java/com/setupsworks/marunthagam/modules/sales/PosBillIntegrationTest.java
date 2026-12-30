@@ -164,6 +164,43 @@ class PosBillIntegrationTest {
     }
 
     @Test
+    void aBillRecordsThePharmacistWhoDispensedIt() throws Exception {
+        SignedUp who = CrossTenantSupport.signUp(mvc, "pospharm", "pos-terms");
+        Shop shop = shop(who);
+        String pharmacists = "/api/v1/pharmacists";
+        UUID me = who.userId();
+        String form = "{\"name\":\"%s\",\"regNo\":\"%s\",\"councilState\":\"33\"%s}";
+        send(who.bearer(), pharmacists, form.formatted("Test Mine", "TNPC 1", ",\"userId\":\"" + me + "\""), UUID.randomUUID())
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.mine").value(true));
+        // One login is one pharmacist, and only a person of this business can be linked.
+        send(who.bearer(), pharmacists, form.formatted("Test Two", "TNPC 2", ",\"userId\":\"" + me + "\""), UUID.randomUUID())
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMPLIANCE_PHARMACIST_LOGIN_TAKEN"));
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "pospharmx", "pos-terms");
+        UUID outsider = stranger.userId();
+        send(who.bearer(), pharmacists, form.formatted("Test Two", "TNPC 2", ",\"userId\":\"" + outsider + "\""), UUID.randomUUID())
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("COMPLIANCE_PHARMACIST_LOGIN_UNKNOWN"));
+        send(who.bearer(), pharmacists, form.formatted("Test Other", "TNPC 3", ""), UUID.randomUUID()).andExpect(status().isCreated());
+        UUID other = one(who, "select id from pharmacist where name = 'Test Other'", UUID.class);
+        get(who.bearer(), "/api/v1/pos/options").andExpect(jsonPath("$.pharmacists.length()").value(2))
+                .andExpect(jsonPath("$.myPharmacistId").isNotEmpty());
+
+        String line = line(shop.early(), shop, "\"qty\":\"1\"");
+        String bill = "{\"branchId\":\"" + shop.branch() + "\",\"lines\":[" + line + "],\"payments\":PAY%s}";
+        String total = com.jayway.jsonpath.JsonPath.read(send(who.bearer(), QUOTE, bill.replace("PAY", "[]").formatted(""), null)
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.totals.grandTotal");
+        String paid = bill.replace("PAY", "[{\"tender\":\"CASH\",\"amount\":\"" + total + "\"}]");
+        send(who.bearer(), BILLS, paid.formatted(""), UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(one(who, "select pharmacist_name || ' ' || pharmacist_reg_no from sales_invoice", String.class)).isEqualTo("Test Mine TNPC 1");
+        send(who.bearer(), BILLS, paid.formatted(",\"pharmacistId\":\"" + other + "\""), UUID.randomUUID()).andExpect(status().isCreated());
+        assertThat(one(who, "select count(*) from sales_invoice where pharmacist_name = 'Test Other'", Integer.class)).isEqualTo(1);
+
+        // Another business's pharmacist is refused.
+        send(stranger.bearer(), pharmacists, form.formatted("Test Far", "TNPC 9", ""), UUID.randomUUID()).andExpect(status().isCreated());
+        UUID far = one(stranger, "select id from pharmacist where name = 'Test Far'", UUID.class);
+        refused(who, paid.formatted(",\"pharmacistId\":\"" + far + "\""), "SALES_PHARMACIST_INVALID");
+    }
+
+    @Test
     void looseSaleTakesAPartOfAPack() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "posloose", "pos-terms");
         Shop shop = shop(owner);

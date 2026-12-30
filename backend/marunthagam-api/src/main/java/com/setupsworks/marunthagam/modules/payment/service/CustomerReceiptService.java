@@ -220,7 +220,7 @@ public class CustomerReceiptService {
         List<ModeOption> modeOptions = modes.activeModes(tenantId).stream()
                 .map(m -> new ModeOption(m.code(), m.name(), cheque.contains(m.code()))).toList();
         CollectorScope.Scope scope = scoped() ? collectors.of(tenantId, userId()) : null;
-        List<BranchOption> branchOptions = branches.branches(tenantId).stream()
+        List<BranchOption> branchOptions = branches.open(tenantId).stream()
                 .filter(b -> scope == null || scope.branchIds().contains(b.id()))
                 .map(b -> new BranchOption(b.id(), b.name(), b.headOffice())).toList();
         String business = companies.registrations().stream().findFirst()

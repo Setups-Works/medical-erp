@@ -23,6 +23,10 @@ public class PosBillStore {
             BigDecimal tendered, BigDecimal changeDue, String paymentLabel) {
     }
 
+    /** The pharmacist who dispensed the bill, copied onto it; {@code branchId} null works at every branch. */
+    public record Pharmacist(UUID id, String name, String regNo, String councilState, UUID branchId, UUID userId) {
+    }
+
     public record Header(UUID id, UUID branchId, UUID companyId, UUID fyId, String docNo, LocalDate docDate,
             UUID partyId, String customerName, String paymentLabel, UUID prescriptionId, BigDecimal gross,
             BigDecimal discount, BigDecimal billDiscount, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
@@ -30,7 +34,7 @@ public class PosBillStore {
             BigDecimal changeDue, UUID idempotencyKey, String walkInMobile, Integer walkInAge,
             String walkInGender, String walkInAddress, String customerGstin, String placeOfSupply, UUID doctorId,
             String doctorName, BigDecimal servicesTotal, BigDecimal offerDiscount,
-            boolean billOfSupply, boolean composition) {
+            boolean billOfSupply, boolean composition, Pharmacist pharmacist) {
     }
 
     public record Line(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
@@ -163,11 +167,13 @@ public class PosBillStore {
                        grand_total, tendered_total, change_due, prescription_id, idempotency_key, posted_at,
                        created_at, created_by, updated_at, updated_by, walkin_mobile, walkin_age, walkin_gender,
                        walkin_address, walkin_consent_at, customer_gstin, place_of_supply, doctor_id, doctor_name,
-                       services_total, offer_discount_total, bill_of_supply, composition_scheme)
+                       services_total, offer_discount_total, bill_of_supply, composition_scheme,
+                       pharmacist_id, pharmacist_name, pharmacist_reg_no, pharmacist_council_state)
                 values (:id, :tenantId, :branch, :company, :fy, :docNo, :docDate, 'RETAIL', :party, :customer,
                        :label, 'POSTED', :gross, :discount, :billDiscount, :taxable, :cgst, :sgst, :igst, :cess,
                        :roundOff, :grand, :tendered, :change, :rx, :key, :now, :now, :by, :now, :by, :mobile, :age, :gender,
-                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services, :offer, :billOfSupply, :composition)""",
+                       :address, :consented, :gstin, :place, :doctor, :doctorName, :services, :offer, :billOfSupply, :composition,
+                       :pharmacist, :pharmacistName, :pharmacistReg, :pharmacistCouncil)""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", h.id()).addValue("branch", h.branchId())
                         .addValue("company", h.companyId()).addValue("fy", h.fyId()).addValue("docNo", h.docNo())
                         .addValue("docDate", h.docDate()).addValue("party", h.partyId(), Types.OTHER)
@@ -187,7 +193,11 @@ public class PosBillStore {
                         .addValue("gstin", h.customerGstin(), Types.VARCHAR)
                         .addValue("place", h.placeOfSupply(), Types.CHAR).addValue("doctor", h.doctorId(), Types.OTHER)
                         .addValue("doctorName", h.doctorName(), Types.VARCHAR).addValue("services", h.servicesTotal())
-                        .addValue("offer", h.offerDiscount()));
+                        .addValue("offer", h.offerDiscount())
+                        .addValue("pharmacist", h.pharmacist() == null ? null : h.pharmacist().id(), Types.OTHER)
+                        .addValue("pharmacistName", h.pharmacist() == null ? null : h.pharmacist().name(), Types.VARCHAR)
+                        .addValue("pharmacistReg", h.pharmacist() == null ? null : h.pharmacist().regNo(), Types.VARCHAR)
+                        .addValue("pharmacistCouncil", h.pharmacist() == null ? null : h.pharmacist().councilState(), Types.CHAR));
         for (Line l : lines) {
             jdbc.update("""
                     insert into sales_line (id, tenant_id, branch_id, invoice_id, line_no, item_id, item_name,
@@ -269,5 +279,15 @@ public class PosBillStore {
         return new Sold(rs.getObject("item_id", UUID.class), rs.getString("item_name"), rs.getBigDecimal("qty"),
                 rs.getBigDecimal("loose_qty"), rs.getBigDecimal("rate"), rs.getBigDecimal("discount_pct"),
                 rs.getString("doc_no"), rs.getObject("doc_date", LocalDate.class));
+    }
+
+    /** Active pharmacists by name: every branch's, the service picks who works where. */
+    public List<Pharmacist> pharmacists(UUID tenantId) {
+        return jdbc.query("""
+                select id, name, reg_no, council_state, branch_id, user_id from pharmacist
+                 where tenant_id = :tenantId and is_active order by lower(name), id""",
+                new MapSqlParameterSource("tenantId", tenantId),
+                (rs, n) -> new Pharmacist(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("reg_no"),
+                        rs.getString("council_state"), rs.getObject("branch_id", UUID.class), rs.getObject("user_id", UUID.class)));
     }
 }

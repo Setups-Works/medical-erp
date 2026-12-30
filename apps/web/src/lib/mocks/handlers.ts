@@ -1508,6 +1508,7 @@ const activityHandlers = [
       return HttpResponse.json({
         people: db.get().users.filter((u) => u.tenantId === tenant.id).map((u) => ({ id: u.id, name: u.fullName })),
         modules: ACTIVITY_MODULES.map(([code, label]) => ({ code, label })),
+        branches: mockBranches.map((b) => ({ id: b.id, name: b.name })),
       });
     }),
   ),
@@ -1526,9 +1527,9 @@ const activityHandlers = [
       const all = auditEntries(tenant)
         .map((e) => {
           const [module, moduleLabel] = moduleOf(e.entityType);
-          return { id: e.id, at: e.at, userId: e.userId, userName: e.userName, action: e.action, actionLabel: e.actionLabel, entityType: e.entityType, entityLabel: e.entityLabel, module, moduleLabel, summary: e.summary };
+          return { id: e.id, at: e.at, userId: e.userId, userName: e.userName, action: e.action, actionLabel: e.actionLabel, entityType: e.entityType, entityLabel: e.entityLabel, module, moduleLabel, summary: e.summary, ...(module === "SETUP" ? { branchId: mockBranches[0]?.id, branchName: mockBranches[0]?.name } : { branchId: undefined }) };
         })
-        .filter((e) => (!q.get("userId") || e.userId === q.get("userId")) && (!q.get("module") || e.module === q.get("module")) && (!from || e.at >= from) && (!to || e.at < to));
+        .filter((e) => (!q.get("userId") || e.userId === q.get("userId")) && (!q.get("module") || e.module === q.get("module")) && (!q.get("branchId") || e.branchId === q.get("branchId")) && (!from || e.at >= from) && (!to || e.at < to));
       return HttpResponse.json({ items: all.slice(page * size, page * size + size), page, size, totalItems: all.length, totalPages: Math.ceil(all.length / size) });
     }),
   ),
@@ -3265,7 +3266,7 @@ const companyProfileHandlers = [
 
 const LICENCE_KINDS: [string, string, boolean][] = [["DRUG_RETAIL", "Retail drug licence", true], ["DRUG_WHOLESALE", "Wholesale drug licence", true], ["FSSAI", "FSSAI licence", false], ["NARCOTIC", "Narcotic licence", false]];
 type MockBranchLicence = { kind: string; number: string; validTo?: string };
-type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; updatedAt: string; version: number };
+type MockBranch = { id: string; companyId: string; headOffice: boolean; name: string; code: string; addressLine1: string; addressLine2?: string; pin: string; city: string; district?: string; phone?: string; email?: string; licences: MockBranchLicence[]; off?: boolean; updatedAt: string; version: number };
 const mockBranches: MockBranch[] = [
   { id: SERIES_BRANCHES[0]!.id, companyId: mockFirms[0]!.id, headOffice: true, name: "Head office", code: "HO", addressLine1: "1 Sample Street", pin: "600001", city: "Chennai", licences: [{ kind: "DRUG_RETAIL", number: "TN-R-0001", validTo: "2030-03-31" }], updatedAt: new Date().toISOString(), version: 0 },
   { id: SERIES_BRANCHES[1]!.id, companyId: mockFirms[0]!.id, headOffice: false, name: "Anna Nagar", code: "AN", addressLine1: "22 Sample Road", pin: "600040", city: "Chennai", phone: "+919800000001", licences: [], updatedAt: new Date().toISOString(), version: 0 },
@@ -3275,7 +3276,7 @@ const branchView = (b: MockBranch) => {
   return {
     id: b.id, companyId: b.companyId, firmName: firmName(firm), firmGstin: firm.gstin, headOffice: b.headOffice, name: b.name, code: b.code, addressLine1: b.addressLine1, addressLine2: b.addressLine2, pin: b.pin, city: b.city, district: b.district,
     stateCode: firm.stateCode, stateName: stateName(firm.stateCode), phone: b.phone, email: b.email,
-    licences: b.licences.map((l) => ({ ...l, kindLabel: LICENCE_KINDS.find(([c]) => c === l.kind)?.[1] })), updatedAt: b.updatedAt, version: b.version,
+    licences: b.licences.map((l) => ({ ...l, kindLabel: LICENCE_KINDS.find(([c]) => c === l.kind)?.[1] })), active: !b.off, updatedAt: b.updatedAt, version: b.version,
   };
 };
 function checkBranch(b: Json): Response | Pick<MockBranch, "name" | "code" | "addressLine1" | "addressLine2" | "pin" | "city" | "district" | "phone" | "email"> {
@@ -3301,6 +3302,17 @@ const branchHandlers = [
     params.slug === "sample-medicals"
       ? HttpResponse.json({ businessName: "Sample Medicals", branchName: "Main branch", about: "Family pharmacy.", address: "1 Sample Road, Chennai, Tamil Nadu 600001", phone: "+919876543210", whatsapp: "+919876543210", hours: [1, 2, 3, 4, 5, 6].map((day) => ({ day, opens: "09:00", closes: "21:00" })), openNow: true, today: 3 })
       : problem(404, "TENANCY_STORE_NOT_FOUND", "We couldn’t find this shop’s page.")),
+  http.put(`${API}/branches/:id/status`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("tenancy.branch.manage")) return denied();
+    const row = mockBranches.find((x) => x.id === params.id);
+    if (!row) return problem(404, "TENANCY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+    if (ifMatchOf(request) !== row.version) return conflict();
+    const { active } = await body(request);
+    // The seeded branch still has stock, so the refusal can be tried.
+    if (!active && row.code === "AN") return problem(409, "TENANCY_BRANCH_IN_USE", "Finish or cancel these in the branch first. batches in stock: 3, held bills: 1.");
+    Object.assign(row, { off: !active, version: row.version + 1 });
+    return HttpResponse.json(branchView(row), { headers: { ETag: `"${row.version}"` } });
+  })),
   http.get(
     `${API}/branches/options`,
     withAuth(({ user }) =>
@@ -10631,6 +10643,20 @@ const booksHandlers = [
     mockChart.groups.push(row);
     return HttpResponse.json(row, { status: 201 });
   })),
+  http.put(`${API}/accounting/ledger-groups/:id/parent`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    const { parentId } = (await request.json()) as { parentId: string };
+    const row = mockChart.groups.find((g) => g.id === params.id);
+    if (!row || !mockChart.groups.some((g) => g.id === parentId)) return problem(404, "ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist.");
+    row.parentId = parentId;
+    return HttpResponse.json(row);
+  })),
+  http.delete(`${API}/accounting/ledger-groups/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("accounting.ledger.manage")) return denied();
+    if (mockChart.groups.some((g) => g.parentId === params.id) || mockChart.ledgers.some((l) => l.groupId === params.id)) return problem(409, "ACCOUNTING_GROUP_NOT_EMPTY", "This group still has ledgers or sub-groups, so it can't be deleted.");
+    mockChart.groups.splice(mockChart.groups.findIndex((g) => g.id === params.id), 1);
+    return new HttpResponse(null, { status: 204 });
+  })),
   http.put(`${API}/accounting/ledgers/:id/opening`, withAuth(async ({ user, params, request }) => {
     if (!permissionsOf(user).includes("accounting.opening.manage")) return denied();
     const b = (await request.json()) as { amount: string; side?: string };
@@ -15400,7 +15426,7 @@ const posHandlers = [
   })),
   http.post(`${API}/pos/offline-bills`, withAuth(async ({ user }) => (canBill(user) ? HttpResponse.json({ status: "POSTED" }) : denied()))),
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
-    ? HttpResponse.json({ branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them.", bluetoothPrinter: { services: ["000018f0-0000-1000-8000-00805f9b34fb"], characteristics: ["00002af1-0000-1000-8000-00805f9b34fb"], chunkBytes: 100, chunkPauseMs: 0, columns: [32, 48] } })
+    ? HttpResponse.json({ ...posPharmacists(tenant.id), branches: [{ code: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, label: "Main shop" }], tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"], ["CREDIT", "Credit (pay later)"], ["VOUCHER", "Gift voucher"]].map(([code, label]) => ({ code, label })), looseSale: true, fefoOverride: true, maxDiscountPct: "100", upiId: "synthetic.shop@okbank", upiName: "Synthetic Pharmacy", genders: [{ code: "FEMALE", label: "Female" }, { code: "MALE", label: "Male" }, { code: "OTHER", label: "Other" }], convert: permissionsOf(user).includes("sales.bill.convert"), manageServices: permissionsOf(user).includes("sales.service.manage"), safetyMode: "PHARMACIST", confirmSafety: permissionsOf(user).includes("sales.safety.acknowledge"), healthConsent: "We keep these details to check that medicines are safe for you. You can ask us to erase them.", bluetoothPrinter: { services: ["000018f0-0000-1000-8000-00805f9b34fb"], characteristics: ["00002af1-0000-1000-8000-00805f9b34fb"], chunkBytes: 100, chunkPauseMs: 0, columns: [32, 48] } })
     : denied()))),
   http.get(`${API}/pos/items`, withAuth(({ user, request }) => {
     if (!canBill(user)) return denied();
@@ -16194,7 +16220,7 @@ const doctorHandlers = [
 // Starts EMPTY, like the real API. E2E / dev switches, sessionStorage (comma separated): "meno.mock.pharmacists" = "sample" (a few
 // pharmacists, one inactive, one expired, one ending soon) / "many" (60 more, to test paging) / "conflict" (the next change answers a
 // version conflict) / "error" (the list answers 500) / "empty" (explicitly nothing, the default).
-type MockPharmacist = { id: string; tenantId: string; name: string; regNo: string; councilState: string; qualification?: string; phone?: string; branchId?: string; validUntil?: string; notes?: string; active: boolean; version: number; updatedAt: string };
+type MockPharmacist = { id: string; tenantId: string; name: string; regNo: string; councilState: string; qualification?: string; phone?: string; branchId?: string; validUntil?: string; notes?: string; userId?: string; active: boolean; version: number; updatedAt: string };
 const mockPharmacists: MockPharmacist[] = [];
 let pharmacistsSeeded = false;
 const PHARMACIST_WARNING_DAYS = 60;
@@ -16220,7 +16246,8 @@ function seedPharmacists(tenantId: string) {
 const phExpiry = (p: MockPharmacist) => (!p.validUntil ? undefined : p.validUntil < phDay(0) ? "EXPIRED" : p.validUntil <= phDay(PHARMACIST_WARNING_DAYS) ? "EXPIRING" : undefined);
 const pharmacistView = (p: MockPharmacist) => {
   const { tenantId: _tenantId, active, ...rest } = p;
-  return { ...rest, councilStateName: doctorStateName(p.councilState), branchName: p.branchId ? MOCK_BRANCH_NAMES[p.branchId] : undefined, expiry: active ? phExpiry(p) : undefined, status: active ? "ACTIVE" : "INACTIVE" };
+  // The mock signs in one person at a time, so a linked pharmacist is always that person.
+  return { ...rest, mine: Boolean(p.userId), userName: p.userId ? "You" : undefined, councilStateName: doctorStateName(p.councilState), branchName: p.branchId ? MOCK_BRANCH_NAMES[p.branchId] : undefined, expiry: active ? phExpiry(p) : undefined, status: active ? "ACTIVE" : "INACTIVE" };
 };
 const canPharmacist = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "compliance.pharmacist.manage" : "compliance.pharmacist.view");
 async function savePharmacist(request: Request, tenantId: string, id?: string) {
@@ -16250,13 +16277,18 @@ async function savePharmacist(request: Request, tenantId: string, id?: string) {
   if (validUntil && (validUntil < "1950-01-01" || validUntil > phDay(50 * 365))) return problem(422, "COMPLIANCE_PHARMACIST_DATE_INVALID", "Enter a valid-until date between 1950-01-01 and " + phDay(50 * 365) + ".", { field: "validUntil" });
   if (mockPharmacists.some((x) => x.tenantId === tenantId && x.id !== id && x.councilState === councilState && regKey(x.regNo) === regKey(regNo)))
     return problem(409, "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN", "A pharmacist with this registration number is already saved for this state council.", { field: "regNo" });
-  const values = { name, regNo, councilState, qualification: tidy(b.qualification), phone, branchId, validUntil, notes: tidy(b.notes), active: existing ? b.active !== false : true };
+  const values = { name, regNo, councilState, qualification: tidy(b.qualification), phone, branchId, validUntil, notes: tidy(b.notes), userId: str(b.userId), active: existing ? b.active !== false : true };
   const same = existing && (Object.keys(values) as (keyof typeof values)[]).every((k) => values[k] === existing[k]);
   const next: MockPharmacist = same ? existing : { ...values, id: existing?.id ?? newId(), tenantId, version: existing ? existing.version + 1 : 0, updatedAt: new Date().toISOString() };
   if (existing && !same) mockPharmacists[mockPharmacists.indexOf(existing)] = next;
   else if (!existing) mockPharmacists.push(next);
   return HttpResponse.json(pharmacistView(next), { status: existing ? 200 : 201, headers: { ETag: `"${next.version}"` } });
 }
+const posPharmacists = (tenantId: string) => {
+  seedPharmacists(tenantId);
+  const live = mockPharmacists.filter((p) => p.tenantId === tenantId && p.active);
+  return { pharmacists: live.map((p) => ({ id: p.id, name: p.name, regNo: p.regNo, branchId: p.branchId })), myPharmacistId: live.find((p) => p.userId)?.id };
+};
 const pharmacistHandlers = [
   http.get(
     `${API}/pharmacists/options`,
@@ -16265,6 +16297,7 @@ const pharmacistHandlers = [
         ? HttpResponse.json({
             states: STATES.map(({ code, name }) => ({ code, name })),
             branches: Object.entries(MOCK_BRANCH_NAMES).map(([id, name]) => ({ id, name, code: name.slice(0, 4).toUpperCase() })),
+            logins: canPharmacist(user, true) ? [{ id: user.id, name: user.fullName }] : [],
             limits: { nameMax: 100, regNoMax: 40, qualificationMax: 40, notesMax: 200, expiryWarningDays: PHARMACIST_WARNING_DAYS, minSearchLength: 2, earliestValidUntil: "1950-01-01", latestValidUntil: phDay(50 * 365) },
           })
         : denied(),

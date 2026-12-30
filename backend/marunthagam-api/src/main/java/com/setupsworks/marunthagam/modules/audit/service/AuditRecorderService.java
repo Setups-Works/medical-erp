@@ -11,6 +11,7 @@ import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.audit.domain.AuditMasker;
+import com.setupsworks.marunthagam.modules.audit.repository.AuditBranchStore;
 import com.setupsworks.marunthagam.modules.audit.repository.AuditLogStore;
 import com.setupsworks.marunthagam.security.JwtTokenService;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -37,11 +38,13 @@ class AuditRecorderService implements AuditRecorder {
     private static final TypeReference<Map<String, Object>> MAP = new TypeReference<>() { };
 
     private final AuditLogStore store;
+    private final AuditBranchStore branches;
     private final JsonMapper json;
     private final Clock clock;
 
-    AuditRecorderService(AuditLogStore store, JsonMapper json, Clock clock) {
+    AuditRecorderService(AuditLogStore store, AuditBranchStore branches, JsonMapper json, Clock clock) {
         this.store = store;
+        this.branches = branches;
         this.json = json;
         this.clock = clock;
     }
@@ -53,7 +56,7 @@ class AuditRecorderService implements AuditRecorder {
         UUID userId = e.userId() != null ? e.userId() : TenantContext.userId().orElse(null);
         store.insert(new AuditLogStore.Row(Uuids.v7(), tenantId, userId, e.action().name(), e.entityType().name(),
                 e.entityId(), summary(e), toJson(e.before()), toJson(e.after()), clientIp(),
-                clock.instant()));
+                clock.instant(), branch(tenantId, e)));
     }
 
     @Override
@@ -74,9 +77,19 @@ class AuditRecorderService implements AuditRecorder {
             }
             rows.add(new AuditLogStore.Row(Uuids.v7(), e.tenantId() != null ? e.tenantId() : currentTenant,
                     e.userId() != null ? e.userId() : currentUser, e.action().name(), e.entityType().name(),
-                    e.entityId(), summary(e), toJson(e.before()), toJson(e.after()), ip, at));
+                    e.entityId(), summary(e), toJson(e.before()), toJson(e.after()), ip, at,
+                    branch(e.tenantId() != null ? e.tenantId() : currentTenant, e)));
         }
         store.insertAll(rows);
+    }
+
+    /** The record's own branch, or the one the change names; a move between two branches shows under the sending one. */
+    private UUID branch(UUID tenantId, AuditEvent e) {
+        return branches.branchOf(tenantId, e.entityType().name(), e.entityId(), named(e.after()) != null ? named(e.after()) : named(e.before()));
+    }
+
+    private static Object named(Object values) {
+        return values instanceof Map<?, ?> m ? m.get("branchId") : null;
     }
 
     private String toJson(Object values) {

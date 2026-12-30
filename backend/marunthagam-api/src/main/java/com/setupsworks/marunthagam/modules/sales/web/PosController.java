@@ -75,7 +75,7 @@ class PosController {
             @Size(max = 6) String billDiscountPct, @NotNull @Size(max = 100) List<@Valid PosLineRequest> lines,
             @Size(max = 10) List<@Valid PosPaymentRequest> payments, @Valid PosWalkInRequest walkIn, UUID doctorId,
             @Size(max = 100) List<@Valid PosServiceRequest> services, @Size(max = 200) List<@Size(max = 200) String> safetyConfirmed,
-            @Pattern(regexp = "^$|^[A-Za-z0-9-]{3,20}$", message = "Use 3 to 20 letters, digits or hyphens.") String couponCode) {
+            @Pattern(regexp = "^$|^[A-Za-z0-9-]{3,20}$", message = "Use 3 to 20 letters, digits or hyphens.") String couponCode, UUID pharmacistId) {
 
         NewBill toBill() {
             return new NewBill(branchId, partyId, customerName, prescriptionId, billDiscountPct,
@@ -86,7 +86,7 @@ class PosController {
                                     .toList(),
                     walkIn == null ? null : new WalkIn(walkIn.mobile(), walkIn.age(), walkIn.gender(), walkIn.address(), walkIn.consent()),
                     doctorId, services == null ? List.of() : services.stream().map(s -> new NewService(s.serviceId(), s.qty())).toList(), safetyConfirmed,
-                    couponCode, true);
+                    couponCode, true, pharmacistId);
         }
     }
 

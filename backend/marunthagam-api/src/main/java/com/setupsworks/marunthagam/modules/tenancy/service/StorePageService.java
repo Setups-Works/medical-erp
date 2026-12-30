@@ -147,7 +147,7 @@ public class StorePageService {
                       join company c on c.id = b.company_id and c.active
                       join tenant t on t.id = p.tenant_id join state s on s.code = b.state_code
                       left join tenant_branding g on g.tenant_id = p.tenant_id
-                     where p.slug = ? and p.published""",
+                     where p.slug = ? and p.published and b.is_active""",
                     (rs, i) -> new Found(rs.getObject(1, UUID.class), rs.getObject(2, UUID.class),
                             new Page(rs.getString(3), rs.getString(4), rs.getString(5), rs.getString(6), rs.getString(7), rs.getString(8),
                                     rs.getString(9), rs.getString(10), List.of(), false, 0)),

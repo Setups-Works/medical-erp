@@ -205,7 +205,7 @@ public class SupplierPaymentService {
         Set<String> cheque = Set.copyOf(properties.chequeModeCodes());
         List<ModeOption> modeOptions = modes.activeModes(tenantId).stream()
                 .map(m -> new ModeOption(m.code(), m.name(), cheque.contains(m.code()))).toList();
-        List<BranchOption> branchOptions = branches.branches(tenantId).stream()
+        List<BranchOption> branchOptions = branches.open(tenantId).stream()
                 .map(b -> new BranchOption(b.id(), b.name(), b.headOffice())).toList();
         return new Options(modeOptions, !cheque.isEmpty(), branchOptions,
                 new Limits(properties.maxFutureDays(), properties.maxPdcDays(), properties.maxAllocations(),
