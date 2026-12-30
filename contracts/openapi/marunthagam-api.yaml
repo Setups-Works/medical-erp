@@ -127,10 +127,10 @@ tags:
     \ rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED.\
     \ Quantities are decimal text with 3 decimals."
   name: GRN checks
-- description: "The medicine master: list, search, filters, read and change one."
-  name: Medicines
 - description: Open a staff invitation link and join the business.
   name: Invitations
+- description: "The medicine master: list, search, filters, read and change one."
+  name: Medicines
 - description: "The rate agreed with a supplier for each medicine, next to the last\
     \ rate actually bought at."
   name: Supplier prices
@@ -36223,7 +36223,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RackPlaced"
-          description: CATALOG_RACK_INACTIVE
+          description: "CATALOG_RACK_INACTIVE, COMMON_VERSION_CONFLICT (someone else\
+            \ placed one of them at the same moment)"
       summary: Put medicines on a rack (up to 200)
       tags:
       - Racks

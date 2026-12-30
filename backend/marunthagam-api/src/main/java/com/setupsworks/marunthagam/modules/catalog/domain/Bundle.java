@@ -18,6 +18,7 @@ import jakarta.persistence.Table;
 
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Formula;
+import org.hibernate.annotations.OptimisticLock;
 
 /** A kit sold as one line and made of medicines (CAT-26). Never deleted, only made inactive. */
 @Entity
@@ -43,6 +44,7 @@ public class Bundle extends TenantScopedEntity {
      * list. Updating them in place would break the "each medicine once" key when two lines swap.
      */
     @ElementCollection
+    @OptimisticLock(excluded = true) // else writing a new row's lines raises its version to 1
     @CollectionTable(name = "item_bundle_line", joinColumns = @JoinColumn(name = "bundle_id"))
     @OrderBy("lineNo")
     @BatchSize(size = 100)

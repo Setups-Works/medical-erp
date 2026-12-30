@@ -18,6 +18,7 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.OptimisticLock;
 
 /**
  * A set of salts with a strength and unit each (CAT-15). The lines are the composition: only {@code active} changes. The
@@ -34,6 +35,7 @@ public class Composition extends TenantScopedEntity {
     private boolean active;
 
     @ElementCollection
+    @OptimisticLock(excluded = true) // else writing a new row's lines raises its version to 1
     @CollectionTable(name = "composition_line", joinColumns = @JoinColumn(name = "composition_id"))
     @BatchSize(size = 200)
     private List<CompositionLine> lines = new ArrayList<>();

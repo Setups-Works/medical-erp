@@ -103,6 +103,7 @@ class ItemImportHandlerTest {
     void anUnknownOrInactiveManufacturerRejectsTheRowAndNeverAddsOne() {
         when(companies.findByName(TENANT, "Nobody Ltd")).thenReturn(Optional.empty());
         Manufacturer sleepy = maker(false);
+        when(companies.findByName(TENANT, "Sleepy")).thenReturn(Optional.of(sleepy));
 
         assertThat(validate(row("name", "A", "manufacturerName", "Nobody Ltd"))).extracting(RowError::code)
                 .containsExactly("CATALOG_MANUFACTURER_UNKNOWN");
