@@ -2373,7 +2373,7 @@
     },
     "/api/v1/sales/invoices/{id}" : {
       "get" : {
-        "operationId" : "get_11",
+        "operationId" : "get_12",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2566,7 +2566,7 @@
     },
     "/api/v1/sales-credit-notes/{id}" : {
       "get" : {
-        "operationId" : "get_13",
+        "operationId" : "get_14",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",

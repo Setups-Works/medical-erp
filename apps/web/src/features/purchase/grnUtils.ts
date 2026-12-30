@@ -6,6 +6,7 @@ import { problemMessage } from "@/lib/problem";
 
 export const GRN_HREF = "/purchase/grn/";
 export const NEW_GRN_HREF = "/purchase/grn/new/";
+export const editGrnHref = (id: string) => `${NEW_GRN_HREF}?edit=${id}`;
 export const GRN_NUMBER_SERIES_HREF = "/admin/number-series/";
 /** A note never moves stock itself: the supplier's bill does, so the same goods are not counted twice. */
 export const GRN_STOCK_NOTE = "A note doesn't change stock by itself. Create the purchase invoice from it, then post the invoice into stock.";
@@ -26,6 +27,7 @@ export function grnStatus(status: string | undefined): { label: string; tint: Ti
   }
 }
 
+export const canEditGrn = (status: string | undefined) => status === "DRAFT";
 export const canCancelGrn = (status: string | undefined) => status === "DRAFT";
 /** A cancelled note can't be billed. */
 export const canInvoiceGrn = (status: string | undefined) => status === "DRAFT";

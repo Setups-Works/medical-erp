@@ -28,7 +28,7 @@ const FALLBACK_STATUSES = ["DRAFT", "CANCELLED"];
  * purchase.grn.manage can record a note (its own page) and cancel a draft (reason). Needs purchase.grn.view; the API
  * checks every call. "/" focuses search. A note moves no stock itself:
  * "Create invoice" (purchase.invoice.create) opens the purchase invoice filled from it, and posting that invoice does.
- * Editing a saved note is not built.
+ * A draft note can be changed from its drawer until its check-in is completed.
  */
 export function GoodsReceivedScreen() {
   const router = useRouter();
@@ -103,7 +103,7 @@ export function GoodsReceivedScreen() {
         footer={<Pagination page={page} size={GRN_PAGE_SIZE} totalItems={notes.data?.totalItems ?? 0} totalPages={notes.data?.totalPages ?? 0} onPageChange={setPage} busy={notes.isFetching} noun="notes" />}
         note={
           <span data-testid="grn-stock-note">
-          {GRN_STOCK_NOTE} A saved note can&rsquo;t be edited yet.
+          {GRN_STOCK_NOTE} A note can be changed until its check-in is completed.
           </span>
         }
       >
