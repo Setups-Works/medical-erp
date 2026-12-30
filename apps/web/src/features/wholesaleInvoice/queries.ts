@@ -20,6 +20,14 @@ export function useSaveDispatch() {
   });
 }
 
+export function useCancelEInvoice() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, reason, remark }: { id: string; reason: string; remark: string }) => api.post("/api/v1/wholesale/invoices/{id}/einvoice/cancel", { params: { id }, body: { reason, remark } }),
+    onSuccess: (_d, v) => void qc.invalidateQueries({ queryKey: keys.wholesaleInvoice.detail(v.id) }),
+  });
+}
+
 export function useMakeEInvoice() {
   const qc = useQueryClient();
   return useMutation({

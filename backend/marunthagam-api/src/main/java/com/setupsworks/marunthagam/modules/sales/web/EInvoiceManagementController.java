@@ -43,7 +43,7 @@ class EInvoiceManagementController {
     }
 
     @Operation(operationId = "listEInvoices", summary = "Posted wholesale invoices with their e-invoice state",
-            description = "Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN) or ALL (default). summary counts each state and says whether e-invoicing "
+            description = "Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN), CANCELLED or ALL (default). summary counts each state and says whether e-invoicing "
                     + "applies (turnover above the limit), is switched on, and which provider is chosen (Settings).")
     @ApiResponse(responseCode = "200", description = "OK", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = Page.class)))
     @ApiResponse(responseCode = "400", description = "EINVOICE_STATUS_INVALID, EINVOICE_SEARCH_TOO_SHORT, EINVOICE_DATE_RANGE_INVALID")

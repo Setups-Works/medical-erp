@@ -8567,7 +8567,7 @@ export interface paths {
         };
         /** The connection, without the key */
         get: operations["getGspConnection"];
-        /** Save the connection; leave the key out to keep it */
+        /** Save the connection; leave the key, or a header's value, out to keep it */
         put: operations["saveGspConnection"];
         post?: never;
         delete?: never;
@@ -8651,7 +8651,7 @@ export interface paths {
         };
         /**
          * Posted wholesale invoices with their e-invoice state
-         * @description Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN) or ALL (default). summary counts each state and says whether e-invoicing applies (turnover above the limit), is switched on, and which provider is chosen (Settings).
+         * @description Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN), CANCELLED or ALL (default). summary counts each state and says whether e-invoicing applies (turnover above the limit), is switched on, and which provider is chosen (Settings).
          */
         get: operations["listEInvoices"];
         put?: never;
@@ -24342,9 +24342,29 @@ export interface paths {
         put?: never;
         /**
          * Make the e-invoice (IRN and QR) of a posted invoice
-         * @description Needs sales.invoice.einvoice. Refused unless e-invoicing is switched on (einvoice.enabled, off by default) and a provider is chosen (einvoice.provider), the invoice is posted, the customer has a GSTIN and the invoice has everything the e-invoice schema needs (your GSTIN and address, the customer's address, an HSN on every medicine). Sends the invoice to the provider and stores the IRN, acknowledgement and signed QR on the invoice. Only the built-in TEST provider exists: its IRNs are not registered anywhere. Marunthagam prepares e-invoices; it does not claim to file anything.
+         * @description Needs sales.invoice.einvoice. Refused unless e-invoicing is switched on (einvoice.enabled, off by default) and a provider is chosen (einvoice.provider), the invoice is posted, the customer has a GSTIN and the invoice has everything the e-invoice schema needs (your GSTIN and address, the customer's address, an HSN on every medicine). Sends the invoice to the provider and stores the IRN, acknowledgement and signed QR on the invoice. The TEST provider's IRNs are not registered anywhere. Marunthagam prepares e-invoices; it does not claim to file anything.
          */
         post: operations["makeWholesaleEInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale/invoices/{id}/einvoice/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the e-invoice of an invoice within the portal's window
+         * @description Needs sales.invoice.einvoice. Goes to the provider that made it. The bill stays posted and keeps the IRN; make a credit note to take the sale back. The same number can't get another e-invoice.
+         */
+        post: operations["cancelWholesaleEInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30585,6 +30605,14 @@ export interface components {
             message?: string;
             ok?: boolean;
         };
+        EInvoiceCancelReason: {
+            code?: string;
+            label?: string;
+        };
+        EInvoiceCancelRequest: {
+            reason: string;
+            remark: string;
+        };
         EInvoicePage: {
             items?: components["schemas"]["EInvoiceRow"][];
             /** Format: int32 */
@@ -30615,6 +30643,8 @@ export interface components {
         EInvoiceSummary: {
             applicable?: boolean;
             canMake?: boolean;
+            /** Format: int64 */
+            cancelled?: number;
             enabled?: boolean;
             /** Format: int64 */
             made?: number;
@@ -32511,9 +32541,11 @@ export interface components {
         };
         GspConnection: {
             authHeader?: string;
+            cancelUrl?: string;
             connected?: boolean;
             einvoiceUrl?: string;
             ewayUrl?: string;
+            extraHeaders?: string[];
             lastError?: string;
             /** Format: date-time */
             lastErrorAt?: string;
@@ -32524,9 +32556,15 @@ export interface components {
         };
         GspConnectionRequest: {
             authHeader: string;
+            cancelUrl?: string;
             einvoiceUrl: string;
             ewayUrl?: string;
+            extraHeaders?: components["schemas"]["GspHeader"][];
             key?: string;
+        };
+        GspHeader: {
+            name: string;
+            value?: string;
         };
         Gst: {
             cess?: string;
@@ -47465,7 +47503,14 @@ export interface components {
             ackAt?: string;
             ackNo?: string;
             applicable?: boolean;
+            canCancel?: boolean;
             canGenerate?: boolean;
+            cancelReason?: string;
+            cancelReasons?: components["schemas"]["EInvoiceCancelReason"][];
+            /** Format: date-time */
+            cancelUntil?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
             enabled?: boolean;
             irn?: string;
             issuedBy?: string;
@@ -102461,6 +102506,50 @@ export interface operations {
             };
             /** @description EINVOICE_NOT_ENABLED, EINVOICE_PROVIDER_NOT_SET, EINVOICE_BUYER_NOT_REGISTERED, EINVOICE_DATA_MISSING */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+        };
+    };
+    cancelWholesaleEInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EInvoiceCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+            /** @description EINVOICE_CANCEL_REASON_INVALID, EINVOICE_CANCEL_REMARK_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+            /** @description EINVOICE_NOT_MADE, EINVOICE_CANCELLED, EINVOICE_CANCEL_TOO_LATE, EINVOICE_HAS_EWAY_BILL */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
