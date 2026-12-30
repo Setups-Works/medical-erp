@@ -278,6 +278,32 @@ class ReturnPostingIntegrationTest {
 
     // ---------------------------------------------------------------- helpers
 
+    /** A customer return of goods that can't be sold waits in damaged stock, and can then go back to the supplier from there. */
+    @Test
+    void returnedGoodsThatCantBeSoldWaitInDamagedStockAndGoBackToTheSupplier() throws Exception {
+        Shop shop = shop("rp-damaged");
+        UUID supplier = party(shop.owner(), "SUPPLIER", "Alpha Distributors");
+        bought(shop, supplier, false);
+        Sold sold = invoice(shop, party(shop.owner(), "CUSTOMER", "City Clinic"), LocalDate.now(), "INV/DM/1");
+        String back = salesDraft(shop, sold, line(sold.line1(), "2", "NOT_SALEABLE"));
+        call(postSales(back, "CARRY_FORWARD", "0"), shop.owner()).andExpect(status().isOk());
+        assertThat(one(shop, "select qty::text from stock_balance where batch_id = ?", shop.batch())).isEqualTo("10.0000");
+        assertThat(one(shop, "select qty::text from damaged_stock_balance where batch_id = ?", shop.batch())).isEqualTo("2.0000");
+
+        // Three are on the shelf, but only two are damaged.
+        call(damagedDraft(shop, supplier, "3"), shop.owner()).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("RETURNS_QTY_EXCEEDS_STOCK"));
+        String first = created(call(damagedDraft(shop, supplier, "2"), shop.owner()));
+        String second = created(call(damagedDraft(shop, supplier, "1"), shop.owner()));
+        call(postPurchase(first, "0"), shop.owner()).andExpect(status().isOk()).andExpect(jsonPath("$.fromDamaged").value(true));
+        call(postPurchase(second, "0"), shop.owner()).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVENTORY_DAMAGED_NOT_ENOUGH"));
+        assertThat(one(shop, "select qty::text from stock_balance where batch_id = ?", shop.batch())).isEqualTo("10.0000");
+        assertThat(one(shop, "select qty::text from damaged_stock_balance where batch_id = ?", shop.batch())).isEqualTo("0.0000");
+        assertThat(one(shop, "select string_agg(kind || ' ' || qty_change::numeric(9,1), ', ' order by occurred_at) from damaged_stock_movement where batch_id = ?", shop.batch()))
+                .isEqualTo("CUSTOMER_RETURN 2.0, SUPPLIER_RETURN -2.0");
+    }
+
     private Shop shop(String name) throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, name, "items-terms");
         Books books = books(owner);
@@ -329,6 +355,12 @@ class ReturnPostingIntegrationTest {
         return created(call(post(SR).contentType(JSON).content(
                 "{\"salesInvoiceId\":\"%s\",\"reasonCode\":\"DAMAGED\",\"lines\":[%s]}"
                         .formatted(sold.invoice(), String.join(",", lines))), shop.owner()));
+    }
+
+    private static MockHttpServletRequestBuilder damagedDraft(Shop shop, UUID supplier, String qty) {
+        return post(PR).contentType(JSON).content(
+                "{\"supplierId\":\"%s\",\"reason\":\"BREAKAGE\",\"fromDamaged\":true,\"lines\":[{\"batchId\":\"%s\",\"qty\":\"%s\",\"rate\":\"10\"}]}"
+                        .formatted(supplier, shop.batch(), qty));
     }
 
     private static String created(ResultActions result) throws Exception {

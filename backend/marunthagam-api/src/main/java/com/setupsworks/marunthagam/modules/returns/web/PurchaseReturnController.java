@@ -90,7 +90,7 @@ class PurchaseReturnController {
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
         PurchaseReturnDraftService.Created c = drafts.create(new PurchaseReturnDraftService.NewReturn(body.supplierId(),
                 body.branchId(), body.reason(), body.notes(), body.lines().stream()
-                        .map(l -> new PurchaseReturnDraftService.NewLine(l.batchId(), l.qty(), l.rate())).toList()),
+                        .map(l -> new PurchaseReturnDraftService.NewLine(l.batchId(), l.qty(), l.rate())).toList(), Boolean.TRUE.equals(body.fromDamaged())),
                 idempotencyKey);
         ReturnDetail r = c.purchaseReturn();
         ResponseEntity.BodyBuilder reply = c.replayed() ? ResponseEntity.ok()
@@ -177,7 +177,8 @@ class PurchaseReturnController {
             @Schema(description = "Leave out when you work at one branch only") UUID branchId,
             @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the reasons in /options") String reason,
             @Size(max = PurchaseReturnRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<PurchaseReturnLineRequest> lines) {
+            @NotEmpty @Valid List<PurchaseReturnLineRequest> lines,
+            @Schema(description = "true: the goods are in damaged stock, not on the shelf") Boolean fromDamaged) {
     }
 
     @Schema(name = "PurchaseReturnLineRequest")

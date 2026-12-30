@@ -10,20 +10,18 @@ import { NEW_RETURN_HREF, SUPPLIER_CLAIMS_HREF } from "@/features/returns/utils"
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { DamagedMoveDialog } from "./DamagedMoveDialog";
 import { DAMAGED_PAGE_SIZE, useDamagedStock, useStockBranches, type DamagedView } from "../queries";
 import { ANY, DAMAGED_PERMISSION, DAMAGED_VIEW_OPTIONS, NEW_ADJUSTMENT_HREF, batchHref, claimCoverage, countText, formatQty, isSearchTooShort, plainQty } from "../utils";
 
 const DAMAGE_RETURN_HREF = `${NEW_RETURN_HREF}?type=damage`;
 
 /**
- * Damage management (/inventory/damaged, MKT-04): the damaged stock bucket. Stock counts as damaged once an approved
- * stock adjustment with the damage reason took it off the shelves, so it is already out of saleable stock. Each row is
- * a batch with the quantity written off and how much of it a breakage claim already covers, so what is left can be
- * claimed from the supplier. A row with something left shows "Raise claim" (returns.claim.manage), which opens a new
- * breakage claim with that batch, the quantity left and its cost as the rate. Filters: search, branch, and "Not yet claimed". Links: "Claim from supplier" opens the damage
- * return (returns.purchase.manage), "Claims" the supplier claims (returns.claim.view) and "Write off damaged stock" a new
- * stock adjustment (inventory.adjustment.create). Read-only; needs inventory.adjustment.view. Not built: the destruction
- * record (CMP-14). Keyboard: "/" focuses search, Esc clears it.
+ * Damage management (/inventory/damaged, MKT-04): goods that can't be sold but are still in the shop, apart from saleable stock. They come
+ * from an approved adjustment with the damage reason and from customer returns marked not saleable. Each row is a batch with what is there
+ * and how much of it a breakage claim already covers; "Raise claim" (returns.claim.manage) opens a claim with that batch filled in, and
+ * "Move" (inventory.adjustment.approve) puts goods back on the shelf or records that they were thrown away. Links: "Return to supplier"
+ * opens the damage return, which takes the goods from here. Needs inventory.adjustment.view. Keyboard: "/" focuses search, Esc clears it.
  */
 export function DamageManagementScreen() {
   const permissions = usePermissions();
@@ -39,18 +37,20 @@ export function DamageManagementScreen() {
   const canReturn = permissions.has("returns.purchase.manage");
   const canClaims = permissions.has("returns.claim.view");
   const canRaise = permissions.has("returns.claim.manage");
+  const canMove = permissions.has("inventory.adjustment.approve");
+  const [moving, setMoving] = useState<DamagedLine | null>(null);
   const canWriteOff = permissions.has("inventory.adjustment.create");
   const linkClass = "inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10";
   const header = {
     eyebrow: "Inventory",
     title: "Damage management",
-    description: "Stock written off as damaged, kept apart from what you can sell, and what is left to claim from suppliers.",
+    description: "Goods you can't sell but still have. They are kept apart from your saleable stock.",
     actions:
       canReturn || canClaims || canWriteOff ? (
         <span className="flex flex-wrap gap-2">
           {canReturn && (
             <Link href={DAMAGE_RETURN_HREF} className={linkClass} data-testid="damaged-return">
-              Claim from supplier
+              Return to supplier
             </Link>
           )}
           {canClaims && (
@@ -87,7 +87,7 @@ export function DamageManagementScreen() {
   const figures = totals
     ? [
         { label: "Damaged batches", value: countText(data?.totalItems) },
-        { label: "Quantity written off", value: formatQty(totals.damagedQty) || "0" },
+        { label: "Quantity", value: formatQty(totals.damagedQty) || "0" },
         { label: "Left to claim", value: formatQty(totals.unclaimedQty) || "0" },
         { label: "Value", value: totals.value && /[1-9]/.test(totals.value) ? formatMoney(totals.value) : <span className="text-[15px] text-ink-3">No cost recorded</span>, hint: "At landed cost (rule to be confirmed)" },
       ]
@@ -123,10 +123,10 @@ export function DamageManagementScreen() {
     <DataList
       items={data?.items ?? []}
       getKey={(l) => l.batchId ?? ""}
-      columns={columns(canRaise)}
-      stacked={(l) => stacked(l, canRaise)}
+      columns={columns(canRaise, canMove && data?.movable ? setMoving : undefined)}
+      stacked={(l) => stacked(l, canRaise, canMove && data?.movable ? setMoving : undefined)}
       loading={damaged.isPending}
-      emptyTitle={filtered ? "No batches match." : "No damaged stock. Stock written off with the damage reason appears here once it is approved."}
+      emptyTitle={filtered ? "No batches match." : "No damaged stock. Approved damage write-offs and customer returns you can't sell appear here."}
       data-testid="damaged-list"
     />
   );
@@ -140,12 +140,13 @@ export function DamageManagementScreen() {
         <div className="flex flex-col gap-3">
           <Pagination page={page} size={DAMAGED_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={damaged.isFetching} noun="batches" />
           <p className="text-[12.5px] text-ink-3" data-testid="damaged-note">
-            Only approved write-offs with the damage reason count, and a claim covers a batch once it names the same medicine, batch number and expiry date. Record how it was destroyed under <Link href="/compliance/destruction/" className="underline underline-offset-2 hover:text-ink">Stock destruction</Link>.
+            A claim covers a batch once it names the same medicine, batch number and expiry date. Record how it was destroyed under <Link href="/compliance/destruction/" className="underline underline-offset-2 hover:text-ink">Stock destruction</Link>.
           </p>
         </div>
       }
     >
       <div data-testid="damaged-stock">{body}</div>
+      {moving && <DamagedMoveDialog line={moving} onClose={() => setMoving(null)} />}
     </ReportPage>
   );
 }
@@ -170,7 +171,9 @@ function raiseClaimHref(line: DamagedLine): string | undefined {
   return claimFromBatchHref({ claimType: BREAKAGE_CLAIM_TYPE, branchId: line.branchId ?? "", itemId: line.itemId, itemName: line.itemName, batchNo: line.batchNo, expiryDate: line.expiryDate, qty: plainQty(line.unclaimedQty), rate: plainQty(line.unitCost) });
 }
 
-function CoverageCell({ line, canRaise }: { line: DamagedLine; canRaise: boolean }) {
+type Mover = ((line: DamagedLine) => void) | undefined;
+
+function CoverageCell({ line, canRaise, onMove }: { line: DamagedLine; canRaise: boolean; onMove: Mover }) {
   const c = claimCoverage(line);
   const href = canRaise ? raiseClaimHref(line) : undefined;
   return (
@@ -182,22 +185,27 @@ function CoverageCell({ line, canRaise }: { line: DamagedLine; canRaise: boolean
           Raise claim
         </Link>
       )}
+      {onMove && (
+        <Button variant="link" size="sm" className="h-auto p-0 text-[12.5px] pointer-coarse:h-10" onClick={() => onMove(line)} data-testid="damaged-move-open">
+          Move
+        </Button>
+      )}
     </span>
   );
 }
 
 const valueText = (line: DamagedLine) => (line.value?.trim() ? formatMoney(line.value) : "No cost recorded");
 
-const columns = (canRaise: boolean): DataColumn<DamagedLine>[] => [
+const columns = (canRaise: boolean, onMove: Mover): DataColumn<DamagedLine>[] => [
   { id: "item", header: "Medicine", track: "minmax(0,2fr)", cell: (l) => <MedicineCell line={l} /> },
   { id: "batch", header: "Batch", track: "110px", className: "font-mono text-[13px]", cell: (l) => l.batchNo },
-  { id: "written", header: "Last written off", track: "130px", className: "tabular-nums text-ink-2", cell: (l) => (l.lastDamagedAt ? formatDate(l.lastDamagedAt) : "") },
+  { id: "written", header: "Last added", track: "130px", className: "tabular-nums text-ink-2", cell: (l) => (l.lastDamagedAt ? formatDate(l.lastDamagedAt) : "") },
   { id: "qty", header: "Damaged", track: "90px", className: "text-right tabular-nums", cell: (l) => formatQty(l.damagedQty) },
-  { id: "claim", header: "Claim", track: "minmax(0,1.3fr)", cell: (l) => <CoverageCell line={l} canRaise={canRaise} /> },
+  { id: "claim", header: "Claim", track: "minmax(0,1.3fr)", cell: (l) => <CoverageCell line={l} canRaise={canRaise} onMove={onMove} /> },
   { id: "value", header: "Value", track: "130px", className: "text-right tabular-nums", cell: (l) => <span className={l.value ? undefined : "text-ink-3"}>{valueText(l)}</span> },
 ];
 
-function stacked(l: DamagedLine, canRaise: boolean) {
+function stacked(l: DamagedLine, canRaise: boolean, onMove: Mover) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
@@ -213,7 +221,7 @@ function stacked(l: DamagedLine, canRaise: boolean) {
         <span className="tabular-nums">{valueText(l)}</span>
         {l.lastDamagedAt && <span className="tabular-nums">{formatDate(l.lastDamagedAt)}</span>}
       </span>
-      <CoverageCell line={l} canRaise={canRaise} />
+      <CoverageCell line={l} canRaise={canRaise} onMove={onMove} />
     </>
   );
 }

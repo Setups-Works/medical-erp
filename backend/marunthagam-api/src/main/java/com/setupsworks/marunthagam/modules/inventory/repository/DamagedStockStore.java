@@ -14,15 +14,14 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Repository;
 
 /**
- * The damaged stock bucket (MKT-04), read side. Stock that was taken out of the saleable shelves by an approved stock
- * adjustment with the damage reason, per batch, set against what supplier breakage claims already ask for. Plain JDBC
+ * The damaged stock bucket (MKT-04), read side: what the damaged stock ledger holds per batch, set against what supplier breakage claims already ask for. Plain JDBC
  * under the caller's RLS tenant, filtering on tenant_id as well; every value is a bound parameter.
  */
 @Repository
 public class DamagedStockStore {
 
     public record Row(UUID batchId, UUID itemId, UUID branchId, String itemCode, String itemName, String branchName, String batchNo,
-            LocalDate expiryDate, BigDecimal damagedQty, BigDecimal claimedQty, BigDecimal landedCost,
+            LocalDate expiryDate, BigDecimal damagedQty, BigDecimal claimedQty, BigDecimal unclaimedQty, BigDecimal landedCost,
             BigDecimal purchaseRate, Instant lastDamagedAt) {
     }
 
@@ -30,12 +29,13 @@ public class DamagedStockStore {
     }
 
     private static final String FROM = """
-              from (select l.batch_id, sum(-l.qty_change) as qty, max(a.decided_at) as last_at
-                      from stock_adjustment_line l
-                      join stock_adjustment a on a.tenant_id = l.tenant_id and a.id = l.adjustment_id
-                     where l.tenant_id = :tenantId and a.reason_code = :reason and a.status = 'APPROVED'
-                       and l.qty_change < 0
-                     group by l.batch_id) d
+              from (select s.batch_id, s.qty,
+                           (select sum(v.qty_change) from damaged_stock_movement v
+                             where v.tenant_id = s.tenant_id and v.batch_id = s.batch_id and v.kind <> 'PUT_BACK' and v.qty_change > 0) as came_in,
+                           (select max(v.occurred_at) from damaged_stock_movement v
+                             where v.tenant_id = s.tenant_id and v.batch_id = s.batch_id and v.qty_change > 0) as last_at
+                      from damaged_stock_balance s
+                     where s.tenant_id = :tenantId and s.qty > 0) d
               join batch b on b.tenant_id = :tenantId and b.id = d.batch_id
               join item m on m.tenant_id = b.tenant_id and m.id = b.item_id
               join branch br on br.tenant_id = b.tenant_id and br.id = b.branch_id
@@ -51,7 +51,7 @@ public class DamagedStockStore {
                           group by b2.id) k on k.batch_id = b.id
              where true""";
 
-    private static final String UNCLAIMED = "greatest(d.qty - coalesce(k.qty, 0), 0)";
+    private static final String UNCLAIMED = "greatest(least(d.qty, d.came_in - coalesce(k.qty, 0)), 0)";
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -59,31 +59,36 @@ public class DamagedStockStore {
         this.jdbc = jdbc;
     }
 
-    public Totals totals(UUID tenantId, String reason, String claimType, UUID branchId, String search,
+    public Totals totals(UUID tenantId, String claimType, UUID branchId, String search,
             DamagedStockView view) {
         return jdbc.queryForObject("select count(*) as n, coalesce(sum(d.qty), 0) as qty, coalesce(sum(" + UNCLAIMED
                 + "), 0) as unclaimed, coalesce(sum(round(d.qty * coalesce(b.landed_cost, b.purchase_rate, 0), 4)), 0)"
                 + " as value" + FROM + filters(branchId, search, view),
-                params(tenantId, reason, claimType, branchId, search),
+                params(tenantId, claimType, branchId, search),
                 (rs, n) -> new Totals(rs.getLong("n"), rs.getBigDecimal("qty"), rs.getBigDecimal("unclaimed"),
                         rs.getBigDecimal("value")));
     }
 
+    public boolean keyUsed(UUID tenantId, UUID key) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from damaged_stock_movement where tenant_id = :t and idempotency_key = :key)",
+                new MapSqlParameterSource("t", tenantId).addValue("key", key), Boolean.class));
+    }
+
     /** Latest damage first; ties by medicine, batch and id so pages never overlap. */
-    public List<Row> page(UUID tenantId, String reason, String claimType, UUID branchId, String search,
+    public List<Row> page(UUID tenantId, String claimType, UUID branchId, String search,
             DamagedStockView view, int offset, int limit) {
         return jdbc.query("""
                 select b.id, b.item_id, b.branch_id, m.code as item_code, m.name as item_name, br.name as branch_name, b.batch_no,
                        b.expiry_date, d.qty as damaged_qty, coalesce(k.qty, 0) as claimed_qty, b.landed_cost,
-                       b.purchase_rate, d.last_at""" + "\n" + FROM + filters(branchId, search, view)
+                       b.purchase_rate, d.last_at, """ + UNCLAIMED + " as unclaimed_qty\n" + FROM + filters(branchId, search, view)
                 + " order by d.last_at desc, lower(m.name), b.batch_no, b.id offset :offset limit :limit",
-                params(tenantId, reason, claimType, branchId, search).addValue("offset", offset)
+                params(tenantId, claimType, branchId, search).addValue("offset", offset)
                         .addValue("limit", limit),
                 (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getObject("item_id", UUID.class),
                         rs.getObject("branch_id", UUID.class), rs.getString("item_code"),
                         rs.getString("item_name"), rs.getString("branch_name"), rs.getString("batch_no"),
                         rs.getObject("expiry_date", LocalDate.class), rs.getBigDecimal("damaged_qty"),
-                        rs.getBigDecimal("claimed_qty"), rs.getBigDecimal("landed_cost"),
+                        rs.getBigDecimal("claimed_qty"), rs.getBigDecimal("unclaimed_qty"), rs.getBigDecimal("landed_cost"),
                         rs.getBigDecimal("purchase_rate"), rs.getTimestamp("last_at").toInstant()));
     }
 
@@ -91,12 +96,12 @@ public class DamagedStockStore {
         return (branchId == null ? "" : " and b.branch_id = :branchId")
                 + (search == null ? "" : " and (lower(m.name) like :pattern escape '\\' or lower(m.code) like :pattern "
                         + "escape '\\' or lower(b.batch_no) like :pattern escape '\\')")
-                + (view == DamagedStockView.UNCLAIMED ? " and d.qty - coalesce(k.qty, 0) > 0" : "");
+                + (view == DamagedStockView.UNCLAIMED ? " and " + UNCLAIMED + " > 0" : "");
     }
 
-    private static MapSqlParameterSource params(UUID tenantId, String reason, String claimType, UUID branchId,
+    private static MapSqlParameterSource params(UUID tenantId, String claimType, UUID branchId,
             String search) {
-        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("reason", reason)
+        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId)
                 .addValue("claimType", claimType).addValue("branchId", branchId);
         if (search != null) {
             p.addValue("pattern", "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%")

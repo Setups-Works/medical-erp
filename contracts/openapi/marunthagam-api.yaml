@@ -47260,14 +47260,13 @@ paths:
       - Batch categories
   /api/v1/stock/damaged:
     get:
-      description: "One row per batch that an approved stock adjustment with the damage\
-        \ reason took stock out of, latest first. damagedQty is the total taken out;\
-        \ claimedQty is what open, submitted or settled breakage claims of the same\
-        \ branch already ask for; unclaimedQty is the rest. q searches medicine name,\
-        \ code and batch number (2+ characters); view is ALL or UNCLAIMED. totals\
-        \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
-        \ and money are decimal text with 4 decimals; value is null for a batch with\
-        \ no cost."
+      description: "One row per batch that has goods which can't be sold but are still\
+        \ in the shop, latest first. damagedQty is what is there now; claimedQty is\
+        \ what open, submitted or settled breakage claims of the same branch already\
+        \ ask for; unclaimedQty is the rest. q searches medicine name, code and batch\
+        \ number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole\
+        \ filtered list. Needs inventory.adjustment.view. Quantities and money are\
+        \ decimal text with 4 decimals; value is null for a batch with no cost."
       operationId: list_16
       parameters:
       - in: query
@@ -47336,6 +47335,60 @@ paths:
                 $ref: "#/components/schemas/DamagedPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
       summary: Damaged stock bucket (page envelope)
+      tags:
+      - Damaged stock
+  /api/v1/stock/damaged/{batchId}/moves:
+    post:
+      description: Needs inventory.adjustment.approve. PUT_BACK adds the quantity
+        to saleable stock and needs an active batch that has not expired. Send an
+        Idempotency-Key (UUID) to repeat safely.
+      operationId: moveDamagedStock
+      parameters:
+      - in: path
+        name: batchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DamagedMoveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: What is left in damaged stock
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: INVENTORY_DAMAGED_NOT_ENOUGH
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: INVENTORY_DAMAGED_PUT_BACK_REFUSED
+      summary: "Put damaged goods back on the shelf, or record that they were thrown\
+        \ away"
       tags:
       - Damaged stock
   /api/v1/stock/expiry:
@@ -63765,6 +63818,30 @@ components:
           type: string
         value:
           type: string
+    DamagedMoveRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          description: PUT_BACK or THROWN_AWAY
+          pattern: PUT_BACK|THROWN_AWAY
+        note:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+        qty:
+          type: string
+          pattern: "(?!0+(\\.0+)?$)[0-9]{1,9}(\\.[0-9]{1,3})?"
+      required:
+      - action
+      - note
+      - qty
+    DamagedMoveResult:
+      type: object
+      properties:
+        damagedQty:
+          type: string
     DamagedPage:
       type: object
       properties:
@@ -63772,6 +63849,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DamagedLine"
+        movable:
+          type: boolean
+          description: "These goods can be returned to the supplier, put back or thrown\
+            \ away"
         page:
           type: integer
           format: int32
@@ -84389,6 +84470,9 @@ components:
           type: string
           format: uuid
           description: Leave out when you work at one branch only
+        fromDamaged:
+          type: boolean
+          description: "true: the goods are in damaged stock, not on the shelf"
         lines:
           type: array
           items:
@@ -87348,6 +87432,9 @@ components:
           format: date
         docNo:
           type: string
+        fromDamaged:
+          type: boolean
+          description: "The goods come from damaged stock, not from the shelf"
         fyId:
           type: string
           format: uuid
