@@ -716,6 +716,7 @@ export const keys = {
     ordersAll: ["purchase", "orders"] as const,
     orders: (filter: Record<string, string | undefined>, page: number) => ["purchase", "orders", "list", filter, page] as const,
     order: (id: string) => ["purchase", "orders", "one", id] as const,
+    orderEmails: (id: string) => ["purchase", "orders", "one", id, "emails"] as const,
     orderOptions: ["purchase", "orders", "options"] as const,
     priceLookup: (supplierId: string) => ["purchase", "orders", "price-lookup", supplierId] as const,
     // purchase returns, the history (returns /api/v1/purchase-returns, RET-03)

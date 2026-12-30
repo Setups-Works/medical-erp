@@ -16474,6 +16474,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/purchase-orders/{id}/email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Email an issued order to the supplier
+         * @description To the email of the supplier's primary contact, never to an address in the request. Every attempt is recorded. Sending again is allowed. Needs purchase.order.manage.
+         */
+        post: operations["emailOrder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/purchase-orders/{id}/emails": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Emails sent for an order
+         * @description The supplier's email (null when there is none), whether this server can send email, and the last 20 attempts, newest first: SENT = the mail server took it, FAILED = it did not. Needs purchase.order.view.
+         */
+        get: operations["listOrderEmails"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/purchase-orders/{id}/issue": {
         parameters: {
             query?: never;
@@ -16485,7 +16525,7 @@ export interface paths {
         put?: never;
         /**
          * Issue a draft order
-         * @description DRAFT to ISSUED (the order is ready to send to the supplier). If-Match = the version. Needs purchase.order.manage. Sending it by email / WhatsApp is not built.
+         * @description DRAFT to ISSUED (the order is ready to send to the supplier). If-Match = the version. Needs purchase.order.manage.
          */
         post: operations["issue"];
         delete?: never;
@@ -36462,6 +36502,18 @@ export interface components {
             supplier?: components["schemas"]["OrderSupplier"];
             /** Format: int64 */
             version?: number;
+        };
+        OrderEmail: {
+            /** Format: date-time */
+            sentAt?: string;
+            sentByName?: string;
+            sentTo?: string;
+            status?: string;
+        };
+        OrderEmails: {
+            emailReady?: boolean;
+            sent?: components["schemas"]["OrderEmail"][];
+            supplierEmail?: string;
         };
         OrderInvoiceLineRequest: {
             /** Format: uuid */
@@ -84108,6 +84160,113 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OrderDetail"];
+                };
+            };
+        };
+    };
+    emailOrder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sent; the updated list of attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description PURCHASE_ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description PURCHASE_ORDER_NOT_ISSUED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description PURCHASE_ORDER_NO_EMAIL, PURCHASE_ORDER_EMAIL_OFF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description PURCHASE_ORDER_EMAIL_FAILED (recorded as FAILED) */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+        };
+    };
+    listOrderEmails: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The supplier's email and the attempts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
+                };
+            };
+            /** @description PURCHASE_ORDER_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderEmails"];
                 };
             };
         };

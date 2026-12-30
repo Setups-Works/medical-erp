@@ -11945,7 +11945,28 @@ const orderVersion = (request: Request) => {
   const h = request.headers.get("If-Match");
   return h === null ? null : Number(h.replace(/^W\//, "").replace(/"/g, ""));
 };
+// Order emails (PUR-01). sessionStorage "meno.mock.purchaseorders" = "mailfail" makes the mail server refuse. The sample supplier has an email.
+const mockOrderEmails: { orderId: string; sentTo: string; status: string; sentAt: string; sentByName: string }[] = [];
+const orderEmailsView = (o: MockOrder) => ({
+  supplierEmail: o.supplierName === "Sample Distributors" ? "orders@sample.test" : undefined,
+  emailReady: true,
+  sent: mockOrderEmails.filter((e) => e.orderId === o.id).reverse(),
+});
 const purchaseOrderHandlers = [
+  http.get(`${API}/purchase-orders/:id/emails`, withAuth(({ user, tenant, params }) => {
+    if (!permissionsOf(user).includes("purchase.order.view")) return denied();
+    const o = findOrder(orderStore(tenant), params.id);
+    return o ? HttpResponse.json(orderEmailsView(o)) : problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+  })),
+  http.post(`${API}/purchase-orders/:id/email`, withAuth(({ user, tenant, params }) => {
+    if (!permissionsOf(user).includes("purchase.order.manage")) return denied();
+    const o = findOrder(orderStore(tenant), params.id);
+    if (!o) return problem(404, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+    if (o.status !== "ISSUED") return problem(409, "PURCHASE_ORDER_NOT_ISSUED", "Only an issued order can be sent to the supplier.");
+    const failed = orderFlag("mailfail");
+    mockOrderEmails.push({ orderId: o.id, sentTo: "orders@sample.test", status: failed ? "FAILED" : "SENT", sentAt: new Date().toISOString(), sentByName: user.fullName });
+    return failed ? problem(502, "PURCHASE_ORDER_EMAIL_FAILED", "The order could not be emailed. Try again, or send it on WhatsApp.") : HttpResponse.json(orderEmailsView(o));
+  })),
   http.get(
     `${API}/purchase-orders/options`,
     withAuth(({ user, tenant }) => {

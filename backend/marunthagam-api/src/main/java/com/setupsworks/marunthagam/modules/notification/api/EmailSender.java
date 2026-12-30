@@ -10,6 +10,12 @@ public interface EmailSender {
 
     void send(OutgoingEmail email);
 
+    /** Sends and says whether the mail server took it, for a caller that keeps a record of what went out. */
+    default boolean trySend(OutgoingEmail email) {
+        send(email);
+        return enabled();
+    }
+
     /** Plain-text email. Never put passwords in it; links with one-time tokens are fine (they expire). */
     record OutgoingEmail(String to, String subject, String text, String senderName, String replyTo,
             java.util.List<Attachment> attachments) {

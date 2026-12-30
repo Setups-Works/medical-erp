@@ -35702,11 +35702,98 @@ paths:
       summary: Cancel an order
       tags:
       - Purchase orders
+  /api/v1/purchase-orders/{id}/email:
+    post:
+      description: "To the email of the supplier's primary contact, never to an address\
+        \ in the request. Every attempt is recorded. Sending again is allowed. Needs\
+        \ purchase.order.manage."
+      operationId: emailOrder
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: Sent; the updated list of attempts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_NOT_ISSUED
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: "PURCHASE_ORDER_NO_EMAIL, PURCHASE_ORDER_EMAIL_OFF"
+        "502":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_EMAIL_FAILED (recorded as FAILED)
+      summary: Email an issued order to the supplier
+      tags:
+      - Purchase orders
+  /api/v1/purchase-orders/{id}/emails:
+    get:
+      description: "The supplier's email (null when there is none), whether this server\
+        \ can send email, and the last 20 attempts, newest first: SENT = the mail\
+        \ server took it, FAILED = it did not. Needs purchase.order.view."
+      operationId: listOrderEmails
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: The supplier's email and the attempts
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OrderEmails"
+          description: PURCHASE_ORDER_NOT_FOUND
+      summary: Emails sent for an order
+      tags:
+      - Purchase orders
   /api/v1/purchase-orders/{id}/issue:
     post:
       description: DRAFT to ISSUED (the order is ready to send to the supplier). If-Match
-        = the version. Needs purchase.order.manage. Sending it by email / WhatsApp
-        is not built.
+        = the version. Needs purchase.order.manage.
       operationId: issue
       parameters:
       - in: path
@@ -79217,6 +79304,29 @@ components:
         version:
           type: integer
           format: int64
+    OrderEmail:
+      type: object
+      properties:
+        sentAt:
+          type: string
+          format: date-time
+        sentByName:
+          type: string
+        sentTo:
+          type: string
+        status:
+          type: string
+    OrderEmails:
+      type: object
+      properties:
+        emailReady:
+          type: boolean
+        sent:
+          type: array
+          items:
+            $ref: "#/components/schemas/OrderEmail"
+        supplierEmail:
+          type: string
     OrderInvoiceLineRequest:
       type: object
       properties:

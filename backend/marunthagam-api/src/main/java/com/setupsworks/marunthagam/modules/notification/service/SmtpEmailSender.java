@@ -60,14 +60,19 @@ class SmtpEmailSender implements EmailSender {
 
     @Override
     public void send(OutgoingEmail email) {
+        trySend(email);
+    }
+
+    @Override
+    public boolean trySend(OutgoingEmail email) {
         if (blocked()) {
-            return;
+            return false;
         }
         JavaMailSender sender = mailSender.getIfAvailable();
         if (host == null || host.isBlank() || sender == null) {
             log.warn("Email '{}' to *@{} not sent: set MENO_MAIL_HOST to enable SMTP", email.subject(),
                     domainOf(email.to()));
-            return;
+            return false;
         }
         try {
             if (email.attachments().isEmpty()) {
@@ -98,8 +103,10 @@ class SmtpEmailSender implements EmailSender {
                 sender.send(mime);
             }
             log.info("Email '{}' sent to *@{}", email.subject(), domainOf(email.to()));
+            return true;
         } catch (MailException | jakarta.mail.MessagingException e) {
             log.error("Email '{}' to *@{} failed: {}", email.subject(), domainOf(email.to()), e.getMessage());
+            return false;
         }
     }
 
