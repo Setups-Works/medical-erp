@@ -22,16 +22,18 @@ const header = (
 
 /**
  * Create sales return (/sales/returns/new, RET-01, POS-12): pick a posted invoice, say how much of each line comes back,
- * why, and whether it goes back on the shelf. It saves a draft only: stock and the credit note are not touched, because
- * posting a return is not built yet. Needs returns.sales.manage; the API checks everything again. Not here: a return
- * without the original bill (RET-09, the rule is not confirmed) and exchange.
+ * why, and whether it goes back on the shelf. It saves a draft: stock and the credit note wait until it is
+ * posted from its details. Needs returns.sales.manage; the API checks everything again. `?exchange=1` is the same form for
+ * an exchange (POS-12). Not here: a return without the original bill (RET-09, the rule is not confirmed).
  */
 export function NewSalesReturnScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has(SALES_RETURN_MANAGE_PERMISSION);
   const options = useSalesReturnOptions(canManage);
   // Opened from an invoice ("Cancel invoice"), the invoice is already chosen.
-  const fromInvoice = useSearchParams().get("invoice");
+  const params = useSearchParams();
+  const fromInvoice = params.get("invoice");
+  const exchange = params.has("exchange");
   const [invoiceId, setInvoiceId] = useState<string | null>(fromInvoice);
   const detail = useReturnableInvoice(invoiceId);
 
@@ -58,11 +60,11 @@ export function NewSalesReturnScreen() {
   }
   if (!options.data) return <Skeleton className="h-64" />;
 
-  if (invoiceId && detail.data) return <NewSalesReturnForm key={invoiceId} options={options.data} detail={detail.data} onChangeInvoice={() => setInvoiceId(null)} />;
+  if (invoiceId && detail.data) return <NewSalesReturnForm key={invoiceId} options={options.data} detail={detail.data} exchange={exchange} onChangeInvoice={() => setInvoiceId(null)} />;
 
   return (
     <div className="flex flex-col gap-5" data-testid="srn-step-invoice">
-      <PageHeader eyebrow={header} title="Create sales return" description="Choose the posted invoice the goods came from. This saves a draft: stock and the credit note do not change yet." className="mb-0" />
+      <PageHeader eyebrow={header} title={exchange ? "Exchange goods" : "Create sales return"} description={exchange ? "Choose the posted invoice the goods came from. Once the return is posted, its value pays for the new bill." : "Choose the posted invoice the goods came from. This saves a draft: stock and the credit note do not change yet."} className="mb-0" />
       <Card className="flex flex-col gap-4">
         <h2 className="text-[13.5px] font-medium text-ink">Step 1. Find the invoice</h2>
         {invoiceId && detail.isError ? (
@@ -88,7 +90,7 @@ export function NewSalesReturnScreen() {
         )}
       </Card>
       <p className="text-[12.5px] text-ink-3" data-testid="srn-not-available">
-        Not available yet: a return without the original bill (the rule is not confirmed) and exchange.
+        Not available yet: a return without the original bill (the rule is not confirmed).
       </p>
     </div>
   );

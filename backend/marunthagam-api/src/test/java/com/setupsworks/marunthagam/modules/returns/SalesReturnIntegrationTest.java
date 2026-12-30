@@ -89,7 +89,7 @@ class SalesReturnIntegrationTest {
                 .andExpect(jsonPath("$.actions[0].key").value("NEW_RETURN"))
                 .andExpect(jsonPath("$.actions[0].available").value(true))
                 .andExpect(jsonPath("$.actions[1].key").value("EXCHANGE"))
-                .andExpect(jsonPath("$.actions[1].available").value(false));
+                .andExpect(jsonPath("$.actions[1].available").value(true));
     }
 
     @Test

@@ -12,8 +12,10 @@ import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnStatus;
 import com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore.Header;
+import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -47,12 +49,12 @@ public class SalesReturnService {
     static final int MONEY_SCALE = 4;
 
     /**
-     * The things a person can do on this page. NEW_RETURN (a draft against a posted invoice) is built and needs
-     * returns.sales.manage; EXCHANGE is not built, and the API says so.
+     * The things a person can do on this page. NEW_RETURN (a draft against a posted invoice) needs returns.sales.manage;
+     * EXCHANGE is the same return settled by a credit for the next bill, so it also needs sales.bill.create.
      */
     public enum ActionKey {
         NEW_RETURN("You don't have permission to make a sales return."),
-        EXCHANGE("An exchange is not built yet.");
+        EXCHANGE("You need permission to make sales returns and bills for an exchange.");
 
         private final String reason;
 
@@ -66,9 +68,13 @@ public class SalesReturnService {
     private final SalesReturnProperties properties;
 
     private final RateNoteStore settlements;
+    private final ReturnPostStore posted;
+    private final ReturnCredits credits;
 
     SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties,
-            RateNoteStore settlements) {
+            RateNoteStore settlements, ReturnPostStore posted, ReturnCredits credits) {
+        this.posted = posted;
+        this.credits = credits;
         this.settlements = settlements;
         this.store = store;
         this.permissions = permissions;
@@ -91,7 +97,7 @@ public class SalesReturnService {
     public record Action(ActionKey key, boolean available, String reason) {
     }
 
-    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and the (not built) actions. */
+    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and what the person can do. */
     @Schema(name = "SalesReturnPage")
     public record ReturnPage(List<ReturnSummary> items, int page, int size, long totalItems, int totalPages,
             Totals summary, List<Action> actions) {
@@ -112,7 +118,11 @@ public class SalesReturnService {
             UUID fyId, UUID partyId, String customerName, InvoiceLink invoice, String reasonCode,
             String reasonLabel, String notes, String status, String taxableTotal, String cgstTotal,
             String sgstTotal, String igstTotal, String cessTotal, String roundOff, String net, Instant postedAt,
-            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines) {
+            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines, ExchangeCredit exchange) {
+    }
+
+    @Schema(name = "SalesReturnExchangeCredit", description = "Only on a posted return settled by EXCHANGE. code pays the next bill (tender VOUCHER) and is shown only with returns.sales.manage.")
+    public record ExchangeCredit(String code, String last4, String value, String balance, LocalDate expiresOn) {
     }
 
     @Schema(name = "SalesReturnReasonOption")
@@ -196,7 +206,11 @@ public class SalesReturnService {
     /** The return without a permission check, for the draft service that has checked its own. */
     ReturnDetail read(UUID tenantId, UUID id) {
         Header h = store.find(tenantId, id).orElseThrow(SalesReturnService::notFound);
-        return detail(h, store.lines(tenantId, id));
+        ExchangeCredit exchange = !"POSTED".equals(h.status()) ? null
+                : posted.exchangeNote(tenantId, id).flatMap(note -> credits.ofCreditNote(tenantId, note))
+                        .map(c -> new ExchangeCredit(permissions.has(MANAGE) ? c.code() : null, c.last4(),
+                                money(c.value()), money(c.balance()), c.expiresOn())).orElse(null);
+        return detail(h, store.lines(tenantId, id), exchange);
     }
 
     static MarunthagamException notFound() {
@@ -218,9 +232,11 @@ public class SalesReturnService {
 
     private List<Action> actions() {
         boolean canCreate = permissions.has(MANAGE);
-        return Arrays.stream(ActionKey.values()).map(k -> k == ActionKey.NEW_RETURN
-                ? new Action(k, canCreate, canCreate ? null : k.reason)
-                : new Action(k, false, k.reason)).toList();
+        boolean canBill = permissions.has("sales.bill.create");
+        return Arrays.stream(ActionKey.values()).map(k -> {
+            boolean can = canCreate && (k == ActionKey.NEW_RETURN || canBill);
+            return new Action(k, can, can ? null : k.reason);
+        }).toList();
     }
 
     private static ReturnSummary summary(Header h) {
@@ -229,7 +245,7 @@ public class SalesReturnService {
                 h.reasonLabel(), h.lineCount(), money(h.grandTotal()), h.postedAt());
     }
 
-    private static ReturnDetail detail(Header h, List<SalesReturnStore.Line> lines) {
+    private static ReturnDetail detail(Header h, List<SalesReturnStore.Line> lines, ExchangeCredit exchange) {
         InvoiceLink invoice = h.salesInvoiceId() == null ? null
                 : new InvoiceLink(h.salesInvoiceId(), h.salesInvoiceNo(), h.salesInvoiceDate());
         return new ReturnDetail(h.id(), h.returnNo(), h.returnDate(), h.branchId(), h.branchName(), h.fyId(),
@@ -240,7 +256,7 @@ public class SalesReturnService {
                 lines.stream().map(l -> new ReturnLine(l.lineNo(), l.salesLineId(), l.itemId(), l.itemName(),
                         l.batchId(), l.batchNo(), money(l.qty()), money(l.rate()), money(l.gstRate()),
                         money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.lineTotal()),
-                        l.restockState())).toList());
+                        l.restockState())).toList(), exchange);
     }
 
     private static String money(BigDecimal v) {

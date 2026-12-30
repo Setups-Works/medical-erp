@@ -28,8 +28,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * ACC-04 for returns: a posted sales credit note is one voucher (Dr Sales Return and the output tax ledgers, Cr the customer's ledger, or Cr cash when it is
- * refunded), a posted purchase debit note the mirror for the supplier (Dr the supplier, Cr Purchase Return and the input tax ledgers). The ledgers come from the
+ * ACC-04 for returns: a posted sales credit note is one voucher (Dr Sales Return and the output tax ledgers, Cr the customer's ledger, Cr cash when it is
+ * refunded, or Cr the vouchers outstanding when it is exchanged), a posted purchase debit note the mirror for the supplier (Dr the supplier, Cr Purchase Return and the input tax ledgers). The ledgers come from the
  * posting rules (events SALES_RETURN and PURCHASE_RETURN) on the note's date. A cancelled note posts the mirror voucher; one voucher of a kind per document.
  */
 @Service
@@ -76,6 +76,9 @@ class ReturnVoucherPoster {
         UUID counter;
         if ("REFUND".equals(e.settleMode())) {
             counter = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), "SALE", "CASH", e.date()), userId, now);
+        } else if ("EXCHANGE".equals(e.settleMode())) {
+            // Owed to whoever holds the code, like a gift voucher: the bill that uses it takes it off the same ledger.
+            counter = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), "GIFT_VOUCHER", "OUTSTANDING", e.date()), userId, now);
         } else {
             String id = e.customerId().toString().replace("-", "");
             String name = e.customerName() == null ? "Customer " + id.substring(20) : e.customerName();

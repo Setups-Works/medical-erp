@@ -10914,7 +10914,7 @@ const SALES_RETURN_REASONS: [string, string][] = [
 ];
 const SALES_RETURN_ACTION_REASONS: [string, string][] = [
   ["NEW_RETURN", "You don't have permission to make a sales return."],
-  ["EXCHANGE", "An exchange is not built yet."],
+  ["EXCHANGE", "You need permission to make sales returns and bills for an exchange."],
 ];
 const salesReturnFlag = () => {
   try {
@@ -11095,13 +11095,38 @@ const salesReturnWriteHandlers = [
     }),
   ),
 ];
+/** The credit of an exchanged return lives with the gift vouchers, so it is gone after a page load like them. */
+const exchangeOf = (returnId: string) => {
+  const v = giftVoucherStore.find((x) => x.returnId === returnId);
+  return v && { code: v.code.replace(/(.{4})(.{4})/, "$1-$2-"), last4: v.code.slice(8), value: posText(v.value), balance: posText(v.balance), expiresOn: v.expiresOn };
+};
 const salesReturnHandlers = [
+  http.post(
+    `${API}/sales-returns/:id/post`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      const mine = savedSalesReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const r = mine.returns.find((x) => x.id === params.id);
+      if (!r) return problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+      const { settleMode } = (await request.json()) as { settleMode?: string };
+      if (r.status !== "DRAFT") return problem(409, "RETURNS_NOT_POSTABLE", "Only a draft return can be posted.");
+      if ((r.lines as { restockState: string }[]).some((l) => l.restockState === "PENDING")) return problem(422, "RETURNS_INSPECTION_PENDING", "Mark every line saleable or not saleable under Return inspection first.");
+      const posted = { ...r, status: "POSTED", postedAt: new Date().toISOString(), version: Number(r.version) + 1 };
+      sessionStorage.setItem(SALES_RETURN_STORE_KEY, JSON.stringify({ ...savedSalesReturns(), [tenant.id]: { ...mine, returns: mine.returns.map((x) => (x.id === r.id ? posted : x)) } }));
+      if (settleMode === "EXCHANGE") {
+        const v: MockGiftVoucher = { id: newId(), code: newVoucherCode(), branchName: String(r.branchName), value: posPaise(d(String(r.net)).toFixed(2)), balance: posPaise(d(String(r.net)).toFixed(2)), soldOn: offerToday(), expiresOn: `${Number(offerToday().slice(0, 4)) + 1}-01-31`, partyId: r.partyId as string | undefined, status: "ACTIVE", version: 0, entries: [], returnId: r.id as string };
+        voucherMove(v, "RETURN", v.value);
+        giftVoucherStore.push(v);
+      }
+      return HttpResponse.json({ ...posted, exchange: exchangeOf(r.id as string) }, { headers: { ETag: `"${posted.version}"` } });
+    }),
+  ),
   http.get(
     `${API}/sales-returns/options`,
     withAuth(({ user }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
-      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200, settleModes: [["REFUND", "Refund"], ["ADJUST_OUTSTANDING", "Adjust against dues"], ["CARRY_FORWARD", "Carry forward"]].map(([code, label]) => ({ code, label })) });
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200, settleModes: [["REFUND", "Refund"], ["ADJUST_OUTSTANDING", "Adjust against dues"], ["CARRY_FORWARD", "Carry forward"], ["EXCHANGE", "Exchange for other goods"]].map(([code, label]) => ({ code, label })) });
     }),
   ),
   http.get(
@@ -11126,16 +11151,18 @@ const salesReturnHandlers = [
       return HttpResponse.json({
         ...pageOf(all, p),
         summary: { returnCount: all.length, netTotal: net.toFixed(4), draftCount: all.filter((r) => r.status === "DRAFT").length },
-        actions: SALES_RETURN_ACTION_REASONS.map(([key, reason]) => (key === "NEW_RETURN" ? { key, available: permissionsOf(user).includes("returns.sales.manage"), reason: permissionsOf(user).includes("returns.sales.manage") ? undefined : "You don't have permission to make a sales return." } : { key, available: false, reason })),
+        actions: SALES_RETURN_ACTION_REASONS.map(([key, reason]) => (key === "NEW_RETURN" ? { key, available: permissionsOf(user).includes("returns.sales.manage"), reason: permissionsOf(user).includes("returns.sales.manage") ? undefined : "You don't have permission to make a sales return." } : { key, available: permissionsOf(user).includes("returns.sales.manage") && permissionsOf(user).includes("sales.bill.create"), reason })),
       });
     }),
   ),
   ...salesReturnWriteHandlers,
   http.get(
     `${API}/sales-returns/:id`,
-    withAuth(({ user, params }) => {
+    withAuth(({ user, tenant, params }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
+      const saved = savedSalesReturns()[tenant.id]?.returns.find((x) => x.id === params.id);
+      if (saved) return HttpResponse.json({ ...saved, exchange: exchangeOf(saved.id as string) }, { headers: { ETag: `"${String(saved.version)}"` } });
       const r = salesReturnFlag() === "many" ? SAMPLE_SALES_RETURNS.find((x) => x.id === params.id) : undefined;
       return r ? HttpResponse.json(salesReturnDetail(r), { headers: { ETag: '"0"' } }) : problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
     }),
@@ -15076,16 +15103,20 @@ function posPrice(body: PosMockBill) {
   return { lines, services, grand, couponProblem, offers: offerSum > 0n ? running.slice(0, 1).map((x) => ({ offerId: x.id, name: x.name, couponCode: x.couponCode, discount: posText(offerSum) })) : [], totals: { offerDiscount: posText(offerSum), services: posText(servicesTotal), subTotal: posText(sub), itemDiscount: posText(itemDisc), billDiscount: posText(billDisc), taxable: posText(taxableSum), cgst: posText(cgst), sgst: posText(gstSum - cgst), igst: "0.00", cess: "0.00", roundOff: posText(grand - total), grandTotal: posText(grand) } };
 }
 /** Gift vouchers (/crm/vouchers, CRM-09): a new page load starts without any. */
-type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; partyId?: string; status: string; version: number; entries: Record<string, unknown>[] };
+type MockGiftVoucher = { id: string; code: string; branchName: string; value: bigint; balance: bigint; soldOn: string; expiresOn: string; recipient?: string; partyId?: string; status: string; version: number; entries: Record<string, unknown>[]; returnId?: string };
 const giftVoucherStore: MockGiftVoucher[] = [];
+const newVoucherCode = () => {
+  const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  return Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => letters[n % letters.length]).join("");
+};
 const voucherByCode = (typed: string | undefined) => giftVoucherStore.find((v) => v.code === (typed ?? "").replace(/[\s-]/g, "").toUpperCase());
 const giftVoucherState = (v: MockGiftVoucher) => (v.status !== "ACTIVE" ? v.status : v.balance === 0n ? "USED" : v.expiresOn < offerToday() ? "EXPIRED" : "ACTIVE");
 const voucherProblem = (v: MockGiftVoucher) => ({ USED: "This voucher has nothing left on it.", EXPIRED: "This voucher has expired.", CANCELLED: "This voucher was refunded.", CLOSED: "This voucher expired and is closed." })[giftVoucherState(v)];
 const voucherMove = (v: MockGiftVoucher, kind: string, amount: bigint, more: Record<string, unknown> = {}) => {
-  if (kind !== "SALE") Object.assign(v, { balance: v.balance - amount, version: v.version + 1 });
+  if (kind !== "SALE" && kind !== "RETURN") Object.assign(v, { balance: v.balance - amount, version: v.version + 1 });
   v.entries.push({ id: newId(), kind, amount: posText(amount), balanceAfter: posText(v.balance), on: offerToday(), ...more });
 };
-const giftVoucherView = (v: MockGiftVoucher, whole: boolean) => ({ id: v.id, last4: v.code.slice(8), code: whole ? v.code.replace(/(.{4})(.{4})/, "$1-$2-") : undefined, branchName: v.branchName, value: posText(v.value), balance: posText(v.balance), soldOn: v.soldOn, expiresOn: v.expiresOn, recipient: v.recipient, state: giftVoucherState(v), version: v.version, entries: whole ? v.entries : undefined });
+const giftVoucherView = (v: MockGiftVoucher, whole: boolean) => ({ id: v.id, last4: v.code.slice(8), code: whole ? v.code.replace(/(.{4})(.{4})/, "$1-$2-") : undefined, branchName: v.branchName, value: posText(v.value), balance: posText(v.balance), soldOn: v.soldOn, expiresOn: v.expiresOn, recipient: v.recipient, state: giftVoucherState(v), version: v.version, fromReturn: Boolean(v.returnId), entries: whole ? v.entries : undefined });
 const giftVoucherBranches = (tenant: Parameters<typeof teamBranches>[0]) => (teamBranches(tenant).length > 0 ? teamBranches(tenant).map((b) => ({ code: b.id, label: b.name })) : [{ code: heldBranch(tenant).id, label: "Main shop" }]);
 const giftVoucherTenders = [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"], ["WALLET", "Wallet"]].map(([code, label]) => ({ code, label }));
 const giftVoucherChange = (path: string, method: "post" | "put", change: (v: MockGiftVoucher, body: Record<string, string>) => Response | undefined) =>
@@ -15127,15 +15158,14 @@ const giftVoucherHandlers = [
   http.post(`${API}/gift-vouchers`, withAuth(async ({ user, tenant, request }) => {
     if (!permissionsOf(user).includes("sales.voucher.manage")) return denied();
     const body = (await request.json()) as { id: string; branchId?: string; value: string; tender: string; reference?: string; recipient?: string; partyId?: string; expiresOn: string };
-    const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-    const code = Array.from(crypto.getRandomValues(new Uint8Array(12)), (n) => letters[n % letters.length]).join("");
+    const code = newVoucherCode();
     const v: MockGiftVoucher = { id: body.id, code, branchName: giftVoucherBranches(tenant).find((b) => b.code === body.branchId)?.label ?? "Main shop", value: posPaise(body.value), balance: posPaise(body.value), soldOn: offerToday(), expiresOn: body.expiresOn, recipient: body.recipient, partyId: body.partyId, status: "ACTIVE", version: 0, entries: [] };
     voucherMove(v, "SALE", v.value, { tender: body.tender, reference: body.reference });
     giftVoucherStore.push(v);
     return HttpResponse.json(giftVoucherView(v, true), { status: 201 });
   })),
   giftVoucherChange("refund", "post", (v, body) => {
-    if (v.status !== "ACTIVE" || v.balance !== v.value) return problem(409, "SALES_VOUCHER_NOT_REFUNDABLE", "Only a voucher nobody has used can be refunded.");
+    if (v.status !== "ACTIVE" || (!v.returnId && v.balance !== v.value)) return problem(409, "SALES_VOUCHER_NOT_REFUNDABLE", "Only a voucher nobody has used can be refunded.");
     voucherMove(v, "REFUND", v.balance, { tender: body.tender, note: body.reason });
     v.status = "CANCELLED";
   }),

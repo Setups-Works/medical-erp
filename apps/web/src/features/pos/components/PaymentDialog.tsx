@@ -8,7 +8,7 @@ import { AMOUNT, VOUCHER, VOUCHER_CODE_NEEDED, paise, rupees, wholeBill, type Pa
 import { VoucherCodeField } from "./VoucherCodeField";
 
 /** POS-07: several modes on one bill; cash may be more than the bill and the change is shown. */
-export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, hasCustomer, branchId, pending, error, onSave }: {
+export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, hasCustomer, branchId, pending, error, start, onSave }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Where focus goes afterwards: the search box, ready for the next scan. */
@@ -19,11 +19,13 @@ export function PaymentDialog({ open, onOpenChange, onClosed, total, tenders, ha
   branchId: string | undefined;
   pending: boolean;
   error: string | null;
+  /** The credit of an exchange, already filled in (POS-12). */
+  start?: { voucher: string; amount: string };
   onSave: (payments: Payment[]) => void;
 }) {
-  const [amounts, setAmounts] = useState<Record<string, string>>({});
+  const [amounts, setAmounts] = useState<Record<string, string>>(start ? { [VOUCHER]: start.amount } : {});
   const [reference, setReference] = useState("");
-  const [voucher, setVoucher] = useState("");
+  const [voucher, setVoucher] = useState(start?.voucher ?? "");
   const entered = tenders.filter((t) => (amounts[t.code!] ?? "") !== "");
   const invalid = entered.some((t) => !AMOUNT.test(amounts[t.code!]!));
   const due = paise(total || "0");
