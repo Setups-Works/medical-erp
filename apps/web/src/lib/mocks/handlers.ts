@@ -3,6 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
+import { upiPoster } from "./upiPoster";
 import { API_SCOPES } from "./apiScopes";
 import { PUBLIC_API } from "./publicApi";
 import { MOCK_LESSONS } from "./training";
@@ -1343,7 +1344,7 @@ const mockFollowUps: Record<string, unknown>[] = [];
 const mockCounterPayments = new Map<string, { amount: string; looks: number; status: string }>();
 const mockCounterPayment = (id: string) => {
   const p = mockCounterPayments.get(id)!;
-  return { id, amount: p.amount, ...(mockGateway.keyId?.startsWith("rzp_live_") ? { kind: "UPI_QR", url: `upi://pay?pa=synthetic@rzp&am=${p.amount}` } : { kind: "LINK", url: `https://rzp.io/i/${id.slice(0, 8)}` }), status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
+  return { id, amount: p.amount, ...(mockGateway.keyId?.startsWith("rzp_live_") ? { kind: "UPI_QR", url: `https://rzp.io/i/${id.slice(0, 8)}`, image: upiPoster(`upi://pay?pa=synthetic@rzp&pn=Synthetic&tr=${id}&am=${p.amount}&cu=INR`) } : { kind: "LINK", url: `https://rzp.io/i/${id.slice(0, 8)}` }), status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
 };
 let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
 const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
