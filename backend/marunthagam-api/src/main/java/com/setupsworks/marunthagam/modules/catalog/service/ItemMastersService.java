@@ -2,7 +2,6 @@ package com.setupsworks.marunthagam.modules.catalog.service;
 
 import java.time.Clock;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
@@ -13,12 +12,12 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.domain.CompositionText;
-import com.setupsworks.marunthagam.modules.catalog.repository.BrandStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.CategoryStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.SaltStore;
@@ -44,14 +43,14 @@ public class ItemMastersService {
 
     private final CategoryStore categories;
     private final UnitStore units;
-    private final BrandStore brands;
+    private final BrandService brands;
     private final SaltStore salts;
     private final ItemStore items;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ItemMastersService(CategoryStore categories, UnitStore units, BrandStore brands, SaltStore salts, ItemStore items,
+    ItemMastersService(CategoryStore categories, UnitStore units, BrandService brands, SaltStore salts, ItemStore items,
             PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.categories = categories;
         this.units = units;
@@ -67,7 +66,7 @@ public class ItemMastersService {
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID category(String kind, String rawName) {
         UUID tenantId = tenant();
-        String name = BrandService.tidy(rawName);
+        String name = SearchText.tidy(rawName);
         boolean isClass = CategoryService.KIND_THERAPEUTIC_CLASS.equals(kind);
         Optional<CategoryStore.Row> existing = categories.byName(tenantId, kind, name);
         if (existing.isEmpty()) {
@@ -146,30 +145,11 @@ public class ItemMastersService {
     /** Adds the brand with its companies unless the name is already there. {@code marketedBy} may be null. */
     @Transactional(propagation = Propagation.MANDATORY)
     public void brand(String rawName, UUID manufacturerId, String marketedBy) {
-        UUID tenantId = tenant();
+        tenant(); // checks the permission, also when there is nothing to add
         UUID marketerId = marketedBy == null ? null : company(marketedBy, true).id();
-        if (rawName == null) {
-            return;
+        if (rawName != null) {
+            brands.addIfMissing(rawName, manufacturerId, marketerId);
         }
-        String name = BrandService.tidy(rawName);
-        UUID maker = activeCompany(tenantId, manufacturerId);
-        UUID marketer = activeCompany(tenantId, marketerId);
-        brands.insertIfNew(tenantId, new BrandStore.Values(name, maker, marketer, true), user(), clock.instant())
-                .ifPresent(id -> {
-                    Map<String, Object> after = new HashMap<>();
-                    after.put("name", name);
-                    after.put("active", true);
-                    brands.find(tenantId, id, false).ifPresent(b -> {
-                        if (b.manufacturerName() != null) {
-                            after.put("manufacturer", b.manufacturerName());
-                        }
-                        if (b.marketerName() != null) {
-                            after.put("marketer", b.marketerName());
-                        }
-                    });
-                    audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BRAND, id, "Added brand " + name)
-                            .after(after));
-                });
     }
 
     /**
@@ -225,12 +205,6 @@ public class ItemMastersService {
                     "Added " + (marketer ? "marketer " : "manufacturer ") + m.name()).after(Map.of("name", m.name())));
         }
         return m;
-    }
-
-    /** A new brand never points at an inactive company (the Brand page's rule). */
-    private UUID activeCompany(UUID tenantId, UUID id) {
-        return id == null ? null
-                : brands.maker(tenantId, id).filter(BrandStore.Maker::active).map(BrandStore.Maker::id).orElse(null);
     }
 
     private UUID tenant() {

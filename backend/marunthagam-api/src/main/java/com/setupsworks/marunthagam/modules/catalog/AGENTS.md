@@ -94,7 +94,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
 - `GET /api/v1/brands/options` (active manufacturers), `GET|POST /api/v1/brands`, `PUT /api/v1/brands/{id}` (whole set of values;
   If-Match). The list is a page envelope: `q` (name contains it, names starting with it first), `companyId` (manufacturer OR
-  marketer), `active`. Each brand carries `itemCount`, the medicines whose brand text equals its name. `BrandService` + `BrandStore`.
+  marketer), `active`. Each brand carries `itemCount`, the medicines whose brand text equals its name. First resource on the DTO / mapper / JPA flow (`docs/api/ENDPOINT_CHANGES.md`): `dto/`, `BrandMapper`, `Brand`, `BrandRepository`; the permission is on `BrandController`.
 - Rules (mine, from catalog rule 3; Prakalya to confirm): a name is unique per tenant ignoring case and extra spaces; manufacturer and
   marketer are optional, must be the tenant's own, and a company that is inactive can't be newly chosen (a brand keeps one it already
   has); never deleted, only inactive. Audit entity BRAND with companies by name; an unchanged save writes nothing.
