@@ -49,6 +49,7 @@ export function CreditNoteSheet({ view, copy }: { view: CreditNotePrintView; cop
         {n.customerGstin && <Fact label="Customer GSTIN" value={n.customerGstin} />}
         {view.customerAddress && <Fact label="Address" value={view.customerAddress} />}
         {n.invoice && <Fact label="Against invoice" value={[n.invoice.docNo, n.invoice.docDate ? `dated ${formatDate(n.invoice.docDate)}` : ""].filter(Boolean).join(" ")} />}
+        {n.salesReturn && !n.invoice && <Fact label="Against invoice" value="Taken back without the bill. No GST is reduced." />}
         {n.salesReturn && <Fact label="Sales return" value={n.salesReturn.returnNo} />}
         {n.notes && <Fact label="Reason" value={n.notes} />}
       </dl>

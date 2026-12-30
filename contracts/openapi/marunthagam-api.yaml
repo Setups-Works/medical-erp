@@ -42459,6 +42459,131 @@ paths:
       summary: Save a draft sales return
       tags:
       - Sales returns
+  /api/v1/sales-returns/no-bill:
+    post:
+      description: "Needs returns.sales.manage and the setting returns.no_bill_allowed.\
+        \ Every line is checked as in /no-bill/goods. No GST is reversed: a GST credit\
+        \ note must name its invoice. Posting needs returns.sales.nobill. Send an\
+        \ Idempotency-Key (UUID): the same key returns the same return (200)."
+      operationId: createNoBillReturn
+      parameters:
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/NoBillReturnRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Replay of an earlier create with the same Idempotency-Key
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: Created; Location and ETag set
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "Field errors, RETURNS_SALES_CUSTOMER_REQUIRED, RETURNS_NO_BILL_NOT_SEALED,\
+            \ RETURNS_SALES_*"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: RETURNS_SALES_BRANCH_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_NO_BILL_OFF, TENANCY_NUMBER_SERIES_*"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesReturnDetail"
+          description: "RETURNS_NO_BILL_NOT_SOLD_HERE, RETURNS_NO_BILL_NOT_ALLOWED,\
+            \ RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE, COMMON_IDEMPOTENCY_MISMATCH"
+      summary: Save a draft return without the bill
+      tags:
+      - Sales returns
+  /api/v1/sales-returns/no-bill/goods:
+    get:
+      description: "Needs returns.sales.manage and the setting returns.no_bill_allowed.\
+        \ The batches this branch sold over the counter in the last returns.no_bill_days\
+        \ days whose medicine name or batch number contains q (2+ characters). available\
+        \ is what was sold less what came back; refundEach is the lower of the last\
+        \ price paid, tax included, and the MRP. problem says why a batch can't come\
+        \ back without its bill."
+      operationId: searchNoBillGoods
+      parameters:
+      - in: query
+        name: branchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: q
+        required: true
+        schema:
+          type: string
+          maxLength: 100
+          minLength: 0
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoBillGoodsPage"
+          description: The batches
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoBillGoodsPage"
+          description: RETURNS_SALES_SEARCH_TOO_SHORT
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoBillGoodsPage"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoBillGoodsPage"
+          description: RETURNS_SALES_BRANCH_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NoBillGoodsPage"
+          description: RETURNS_NO_BILL_OFF
+      summary: Medicines that may come back without the bill
+      tags:
+      - Sales returns
   /api/v1/sales-returns/options:
     get:
       description: "The return reasons, statuses and restock marks, and the limits\
@@ -42732,10 +42857,11 @@ paths:
       - Sales returns
   /api/v1/sales-returns/{id}/post:
     post:
-      description: "Needs returns.sales.manage and If-Match. Every line must be inspected.\
-        \ In one transaction the saleable lines go back to their batches, a credit\
-        \ note is raised with the chosen settlement and its voucher is posted. Send\
-        \ an Idempotency-Key (UUID) to repeat safely."
+      description: "Needs returns.sales.manage and If-Match, and returns.sales.nobill\
+        \ for a return without its bill. Every line must be inspected. In one transaction\
+        \ the saleable lines go back to their batches, a credit note is raised with\
+        \ the chosen settlement and its voucher is posted. Send an Idempotency-Key\
+        \ (UUID) to repeat safely."
       operationId: post_1
       parameters:
       - in: path
@@ -42792,7 +42918,7 @@ paths:
               schema:
                 $ref: "#/components/schemas/SalesReturnDetail"
           description: "RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, RETURNS_SALES_INVOICE_NOT_POSTED,\
-            \ COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_*"
+            \ RETURNS_NO_BILL_OFF, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_*"
         "422":
           content:
             application/json:
@@ -78289,6 +78415,96 @@ components:
       - allowsDecimal
       - code
       - name
+    NoBillGoods:
+      type: object
+      description: A batch this branch sold lately. problem says why it can't come
+        back without its bill; null when it can.
+      properties:
+        available:
+          type: string
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lastSoldOn:
+          type: string
+          format: date
+        problem:
+          type: string
+        refundEach:
+          type: string
+    NoBillGoodsPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/NoBillGoods"
+        limit:
+          type: integer
+          format: int32
+        soldSince:
+          type: string
+          format: date
+    NoBillReturnLineRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        qty:
+          type: string
+          pattern: "^(0|[1-9][0-9]{0,4})(\\.[0-9]{1,4})?$"
+        restockState:
+          type: string
+          description: "SALEABLE, NOT_SALEABLE or PENDING (default)"
+          maxLength: 12
+          minLength: 0
+      required:
+      - batchId
+      - qty
+    NoBillReturnRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        customerName:
+          type: string
+          maxLength: 200
+          minLength: 1
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/NoBillReturnLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        reasonCode:
+          type: string
+          description: A code from the reasons in /options
+          maxLength: 30
+          minLength: 1
+        sealed:
+          type: boolean
+          description: "Must be true: every pack is sealed"
+      required:
+      - branchId
+      - customerName
+      - lines
+      - reasonCode
+      - sealed
     NonMovingClassTotal:
       type: object
       properties:
@@ -90961,6 +91177,14 @@ components:
           - EXCHANGE
         reason:
           type: string
+    SalesReturnBranchOption:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
     SalesReturnCancelRequest:
       type: object
       properties:
@@ -90990,8 +91214,7 @@ components:
         salesInvoiceId:
           type: string
           format: uuid
-          description: A POSTED sales invoice; this build only returns against an
-            invoice
+          description: A POSTED sales invoice; without one use /no-bill
       required:
       - lines
       - reasonCode
@@ -91036,6 +91259,9 @@ components:
             $ref: "#/components/schemas/SalesReturnLine"
         net:
           type: string
+        noBill:
+          type: boolean
+          description: "Taken back without the bill: no GST is reversed"
         notes:
           type: string
         partyId:
@@ -91152,6 +91378,11 @@ components:
     SalesReturnOptions:
       type: object
       properties:
+        branches:
+          type: array
+          description: The branches the person works at
+          items:
+            $ref: "#/components/schemas/SalesReturnBranchOption"
         cancelReasonMaxLength:
           type: integer
           format: int32
@@ -91161,6 +91392,13 @@ components:
         maxLines:
           type: integer
           format: int32
+        noBillAllowed:
+          type: boolean
+          description: The shop takes medicines back without the bill (setting returns.no_bill_allowed)
+        noBillDays:
+          type: integer
+          format: int32
+          description: Then only what was sold in these days
         notesMaxLength:
           type: integer
           format: int32
@@ -91287,6 +91525,9 @@ components:
           format: int32
         net:
           type: string
+        noBill:
+          type: boolean
+          description: Taken back without the bill
         partyId:
           type: string
           format: uuid

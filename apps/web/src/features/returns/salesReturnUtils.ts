@@ -16,7 +16,7 @@ export const linesText = (count: number | undefined): string => `${count ?? 0} $
 
 /** marunthagam-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesReturnErrorMessage(error: unknown, fallback: string): string {
-  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD" || error.code === "RETURNS_EXCHANGE_NO_VALUE") && error.detail) return error.detail;
+  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code.startsWith("RETURNS_NO_BILL_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD" || error.code === "RETURNS_EXCHANGE_NO_VALUE") && error.detail) return error.detail;
   if (isApiError(error) && error.status === 405) return "The server can't change a saved return yet. It needs the next update."; // an API older than this screen
   if (isApiError(error) && error.code === "COMMON_IDEMPOTENCY_MISMATCH") return "This return was already sent with different details. Check it and save again.";
   return problemMessage(error, fallback);
@@ -84,6 +84,12 @@ export const EXCHANGE = "EXCHANGE";
 export const exchangeBillHref = (returnId: string) => `/sales/pos/?exchange=${encodeURIComponent(returnId)}`;
 /** The new-return form opened on one invoice. */
 export const returnHref = (invoiceId: string) => `${NEW_SALES_RETURN_HREF}?invoice=${encodeURIComponent(invoiceId)}`;
+/** A return without the bill (RET-09), when the shop allows it. */
+export const NO_BILL_RETURN_HREF = `${NEW_SALES_RETURN_HREF}?nobill=1`;
+/** Posting one pays money out with no bill to show for it, so it needs its own permission. */
+export const NO_BILL_POST_PERMISSION = "returns.sales.nobill";
+/** What stands where the invoice number would. */
+export const NO_BILL = "Without a bill";
 /** The same form on a saved draft. */
 export const editReturnHref = (id: string) => `${NEW_SALES_RETURN_HREF}?edit=${encodeURIComponent(id)}`;
 export const canEditReturn = (r: { status?: string; invoice?: unknown }): boolean => r.status === "DRAFT" && Boolean(r.invoice);

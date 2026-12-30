@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SalesReturnCreateRequest, SalesReturnUpdateRequest } from "@marunthagam/api-client";
+import type { NoBillReturnRequest, SalesReturnCreateRequest, SalesReturnUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -66,6 +66,24 @@ export function useCreateSalesReturn() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: SalesReturnCreateRequest; idempotencyKey: string }) => api.post("/api/v1/sales-returns", { body, idempotencyKey }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ["sales", "returns"] }),
+  });
+}
+
+/** What a branch sold lately, to take back without the bill (RET-09). Never cached for long: another counter may take the same pack back. */
+export const useNoBillGoods = (branchId: string, q: string | undefined) =>
+  useQuery({
+    queryKey: keys.sales.noBillGoods(branchId, q ?? ""),
+    queryFn: () => api.get("/api/v1/sales-returns/no-bill/goods", { query: { branchId, q: q ?? "" } }),
+    enabled: Boolean(branchId && q),
+    retry: false,
+  });
+
+/** Saves a draft return without the bill; the key makes a retry return the same draft. */
+export function useCreateNoBillReturn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: NoBillReturnRequest; idempotencyKey: string }) => api.post("/api/v1/sales-returns/no-bill", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ["sales", "returns"] }),
   });
 }

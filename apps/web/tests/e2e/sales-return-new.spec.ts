@@ -42,11 +42,60 @@ const watchSaves = (page: Page, problem?: { status: number; body: Record<string,
 const line = (page: Page, n: number) => page.getByTestId("srn-line").nth(n);
 
 test.describe("create sales return", () => {
-  test("with no posted invoices it says so, and that a return without a bill is not available", async ({ page }) => {
+  test("with no posted invoices it says so, and that the shop does not take returns without a bill", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/returns/new/");
     await expect(page.getByText("No posted sales invoices yet. Invoices appear once counter billing is live.")).toBeVisible();
-    await expect(page.getByTestId("srn-not-available")).toContainText("return without the original bill");
+    await expect(page.getByTestId("srn-nobill-note")).toContainText("doesn’t take medicines back without the bill");
+    await page.goto("/sales/returns/new/?nobill=1");
+    await expect(page.getByTestId("srn-nobill-off")).toBeVisible();
+  });
+
+  test("once the shop allows it, a sealed medicine comes back without the bill, with no GST", async ({ page }) => {
+    await signUpThroughForm(page);
+    // The owner's setting, through the API the settings page uses.
+    await page.goto("/admin/");
+    const allow = page.getByTestId("setting-returns.no_bill_allowed");
+    await expect(allow).not.toBeChecked();
+    await allow.check();
+    await page.getByTestId("save-settings").click();
+    await expect(page.getByText("Settings saved.")).toBeVisible();
+
+    await page.goto("/sales/returns/new/");
+    await page.getByTestId("srn-nobill").click();
+    await expect(page.getByTestId("nbr-form")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Nothing filled in: every rule speaks.
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByText("Write who brought it back: there is no bill to show it.")).toBeVisible();
+    await expect(page.getByText("Without the bill, only a sealed pack can come back.")).toBeVisible();
+    await expect(page.getByTestId("nbr-lines-error")).toContainText("Add at least one line");
+
+    // A prescription medicine is refused with its reason.
+    await page.getByTestId("nbr-picker-search").fill("Example Syrup");
+    await page.getByTestId("nbr-picker-results").getByRole("button").first().click();
+    await expect(page.getByTestId("nbr-pick-error")).toContainText("Ask for the bill");
+    await expect(page.getByTestId("nbr-line")).toHaveCount(0);
+
+    await page.getByTestId("nbr-picker-search").fill("Sample Tab");
+    await page.getByTestId("nbr-picker-results").getByRole("button").first().click();
+    await page.getByTestId("nbr-qty").fill("9");
+    await page.getByTestId("nbr-customer").fill("Test Customer");
+    await page.getByRole("combobox", { name: /^Reason/ }).click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("nbr-sealed").check();
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByText("Only 8 can come back without the bill.")).toBeVisible();
+    await page.getByTestId("nbr-qty").fill("2");
+    await expect(page.getByTestId("nbr-total")).toHaveText("₹22.40");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+
+    await expect(page.getByTestId("sr-nobill")).toHaveText("Without a bill");
+    await expect(page.getByTestId("sr-customer")).toHaveText("Test Customer");
+    await expect(page.getByTestId("sr-net")).toHaveText("₹22.40");
+    // It can't be edited: there is no invoice to open.
+    await expect(page.getByTestId("sr-edit")).toHaveCount(0);
   });
 
   test("the list's New sales return button opens the form", async ({ page }) => {

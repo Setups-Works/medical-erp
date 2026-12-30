@@ -30,7 +30,7 @@ public class SalesReturnStore {
             String reasonCode, String reasonLabel, String notes, String status, BigDecimal taxableTotal,
             BigDecimal cgstTotal, BigDecimal sgstTotal, BigDecimal igstTotal, BigDecimal cessTotal,
             BigDecimal roundOff, BigDecimal grandTotal, Instant postedAt, Instant cancelledAt, String cancelReason,
-            Instant createdAt, long version, int lineCount) {
+            Instant createdAt, long version, int lineCount, boolean noBill) {
     }
 
     public record Line(int lineNo, UUID salesLineId, UUID itemId, String itemName, UUID batchId, String batchNo,
@@ -89,7 +89,7 @@ public class SalesReturnStore {
                    si.doc_no as sales_invoice_no, si.doc_date as sales_invoice_date, r.reason_code,
                    lo.label as reason_label, r.notes, r.status, r.taxable_total, r.cgst_total, r.sgst_total,
                    r.igst_total, r.cess_total, r.round_off, r.grand_total, r.posted_at, r.cancelled_at,
-                   r.cancel_reason, r.created_at, r.version,
+                   r.cancel_reason, r.created_at, r.version, r.no_bill,
                    (select count(*) from sales_return_line l
                      where l.tenant_id = r.tenant_id and l.return_id = r.id) as line_count
             """;
@@ -264,7 +264,7 @@ public class SalesReturnStore {
                 rs.getBigDecimal("sgst_total"), rs.getBigDecimal("igst_total"), rs.getBigDecimal("cess_total"),
                 rs.getBigDecimal("round_off"), rs.getBigDecimal("grand_total"), instant(rs, "posted_at"),
                 instant(rs, "cancelled_at"), rs.getString("cancel_reason"), instant(rs, "created_at"),
-                rs.getLong("version"), rs.getInt("line_count"));
+                rs.getLong("version"), rs.getInt("line_count"), rs.getBoolean("no_bill"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

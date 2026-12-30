@@ -34,6 +34,7 @@ public final class SalesReturnRules {
     /** Same as the column lengths of sales_return. */
     public static final int NOTES_MAX = 500;
     public static final int CANCEL_REASON_MAX = 200;
+    public static final int CUSTOMER_NAME_MAX = 200;
     /** Money and quantities are stored as numeric(18,4). */
     public static final int SCALE = 4;
 

@@ -11245,7 +11245,60 @@ const savedSalesReturns = (): SavedSalesReturns => {
     return {};
   }
 };
+/** Return without the bill (RET-09): the tenant's own setting decides; the goods are what the made-up invoices sold. */
+const noBillAllowed = (t: MockTenant) => t.settings["returns.no_bill_allowed"] === "true";
+const noBillDays = (t: MockTenant) => Number(t.settings["returns.no_bill_days"] ?? 7);
+const NO_BILL_GOODS = [
+  { batchId: "00000000-0000-4000-8000-000000000501", itemId: "00000000-0000-4000-8000-00000004000a", itemName: "Sample Tablet 500", batchNo: "B-1001", expiryDate: "2027-08-31", available: "8.0000", refundEach: "11.2000", problem: null },
+  { batchId: "00000000-0000-4000-8000-000000000502", itemId: "00000000-0000-4000-8000-00000004000b", itemName: "Example Syrup 100 ml", batchNo: "S-77", expiryDate: "2027-03-31", available: "3.0000", refundEach: "47.7750", problem: "only medicines sold without a prescription can come back. Ask for the bill." },
+];
+const noBillOff = () => returnProblem(409, "RETURNS_NO_BILL_OFF", "Your shop doesn't take medicines back without the bill. The owner can turn it on in Settings.");
 const salesReturnWriteHandlers = [
+  http.get(
+    `${API}/sales-returns/no-bill/goods`,
+    withAuth(({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      if (!noBillAllowed(tenant)) return noBillOff();
+      const q = tidyName(new URL(request.url).searchParams.get("q") ?? "").toLowerCase();
+      if (q.length < 2) return invalid("RETURNS_SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+      return HttpResponse.json({ items: NO_BILL_GOODS.filter((g) => `${g.itemName} ${g.batchNo}`.toLowerCase().includes(q)).map((g) => ({ ...g, lastSoldOn: today() })), soldSince: today(), limit: 20 });
+    }),
+  ),
+  http.post(
+    `${API}/sales-returns/no-bill`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      if (!noBillAllowed(tenant)) return noBillOff();
+      const b = (await request.json()) as { branchId?: string; customerName?: string; reasonCode?: string; notes?: string; sealed?: boolean; lines?: { batchId?: string; qty?: string; restockState?: string }[] };
+      const mine = savedSalesReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const key = request.headers.get("Idempotency-Key");
+      const earlier = key ? mine.keys[key] : undefined;
+      if (earlier) return HttpResponse.json(mine.returns.find((r) => r.id === earlier.id), { status: 200, headers: { ETag: '"0"' } });
+      if (!b.customerName?.trim()) return returnProblem(400, "RETURNS_SALES_CUSTOMER_REQUIRED", "Write who brought it back: there is no bill to show it.", "customerName");
+      if (!b.sealed) return returnProblem(400, "RETURNS_NO_BILL_NOT_SEALED", "Without the bill, only a sealed pack can come back.", "sealed");
+      const reason = SALES_RETURN_REASONS.find(([c]) => c === b.reasonCode);
+      if (!reason) return returnProblem(400, "RETURNS_SALES_REASON_INVALID", "Choose a reason from the list.", "reasonCode");
+      if (!b.lines?.length) return returnProblem(400, "RETURNS_SALES_LINES_REQUIRED", "Add at least one medicine to the return.", "lines");
+      const lines = [];
+      let net = d(0);
+      for (const [n, l] of b.lines.entries()) {
+        const g = NO_BILL_GOODS.find((x) => x.batchId === l.batchId);
+        if (!g) return returnProblem(422, "RETURNS_NO_BILL_NOT_SOLD_HERE", `This branch has not sold this batch in the last ${noBillDays(tenant)} days. Ask for the bill.`, `lines[${n}].batchId`);
+        if (g.problem) return returnProblem(422, "RETURNS_NO_BILL_NOT_ALLOWED", `${g.itemName}: ${g.problem}`, `lines[${n}].batchId`);
+        if (d(l.qty ?? "0").gt(g.available)) return returnProblem(422, "RETURNS_QTY_EXCEEDS_SOLD", `${g.itemName}: only ${d(g.available).toString()} can come back without a bill.`, `lines[${n}].qty`);
+        const total = d(l.qty ?? "0").times(g.refundEach);
+        net = net.plus(total);
+        lines.push({ lineNo: n + 1, itemId: g.itemId, itemName: g.itemName, batchId: g.batchId, batchNo: g.batchNo, qty: fixed(d(l.qty ?? "0"), 4), rate: g.refundEach, gstRate: "0.0000", taxable: fixed(total, 4), cgst: "0.0000", sgst: "0.0000", igst: "0.0000", lineTotal: fixed(total, 4), restockState: l.restockState ?? "PENDING" });
+      }
+      const saved = {
+        id: newId(), returnNo: `SR/26-27/${String(mine.returns.length + 1).padStart(6, "0")}`, returnDate: today(), branchId: b.branchId, branchName: RETURNABLE_INVOICES[0]!.branchName, fyId: "00000000-0000-4000-8000-0000000000f1",
+        customerName: b.customerName.trim(), noBill: true, reasonCode: reason[0], reasonLabel: reason[1], notes: b.notes || undefined, status: "DRAFT",
+        taxableTotal: fixed(net, 4), cgstTotal: "0.0000", sgstTotal: "0.0000", igstTotal: "0.0000", cessTotal: "0.0000", roundOff: "0.0000", net: fixed(net, 4), createdAt: new Date().toISOString(), version: 0, lines,
+      };
+      sessionStorage.setItem(SALES_RETURN_STORE_KEY, JSON.stringify({ ...savedSalesReturns(), [tenant.id]: { returns: [...mine.returns, saved], keys: key ? { ...mine.keys, [key]: { id: saved.id, fingerprint: "" } } : mine.keys } }));
+      return HttpResponse.json(saved, { status: 201, headers: { ETag: '"0"' } });
+    }),
+  ),
   http.get(
     `${API}/sales-returns/returnable-invoices`,
     withAuth(({ user, request }) => {
@@ -11359,6 +11412,7 @@ const salesReturnHandlers = [
       if (!r) return problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
       const { settleMode } = (await request.json()) as { settleMode?: string };
       if (r.status !== "DRAFT") return problem(409, "RETURNS_NOT_POSTABLE", "Only a draft return can be posted.");
+      if (r.noBill && !permissionsOf(user).includes("returns.sales.nobill")) return denied();
       if ((r.lines as { restockState: string }[]).some((l) => l.restockState === "PENDING")) return problem(422, "RETURNS_INSPECTION_PENDING", "Mark every line saleable or not saleable under Return inspection first.");
       const posted = { ...r, status: "POSTED", postedAt: new Date().toISOString(), version: Number(r.version) + 1 };
       sessionStorage.setItem(SALES_RETURN_STORE_KEY, JSON.stringify({ ...savedSalesReturns(), [tenant.id]: { ...mine, returns: mine.returns.map((x) => (x.id === r.id ? posted : x)) } }));
@@ -11372,10 +11426,10 @@ const salesReturnHandlers = [
   ),
   http.get(
     `${API}/sales-returns/options`,
-    withAuth(({ user }) => {
+    withAuth(({ user, tenant }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.view")) return denied();
-      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200, settleModes: [["REFUND", "Refund"], ["ADJUST_OUTSTANDING", "Adjust against dues"], ["CARRY_FORWARD", "Carry forward"], ["EXCHANGE", "Exchange for other goods"]].map(([code, label]) => ({ code, label })) });
+      return HttpResponse.json({ reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), statuses: ["DRAFT", "POSTED", "CANCELLED"], restockStates: ["SALEABLE", "NOT_SALEABLE", "PENDING"], noBillAllowed: noBillAllowed(tenant), noBillDays: noBillDays(tenant), branches: [{ id: RETURNABLE_INVOICES[0]!.branchId, name: RETURNABLE_INVOICES[0]!.branchName }], maxLines: 200, invoiceSearchLimit: 20, notesMaxLength: 500, cancelReasonMaxLength: 200, settleModes: [["REFUND", "Refund"], ["ADJUST_OUTSTANDING", "Adjust against dues"], ["CARRY_FORWARD", "Carry forward"], ["EXCHANGE", "Exchange for other goods"]].map(([code, label]) => ({ code, label })) });
     }),
   ),
   http.get(
@@ -13625,7 +13679,7 @@ const labelTaken = (t: MockTenant, label: string, except = "") => tenantRoles(t)
 
 // ---- Settings home (PLT-13): business settings and the discount limit per role. Labels and help are the same data the
 // real API serves from setting_definition; values live on the tenant (shared with onboarding's configuration step).
-const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"], ["IMPORTS", "Data import"], ["COMPLIANCE", "Prescriptions"]] as const;
+const SETTING_GROUPS = [["STOCK", "Stock"], ["PRICING", "Pricing and rounding"], ["PRINTING", "Printing"], ["IMPORTS", "Data import"], ["COMPLIANCE", "Prescriptions"], ["RETURNS", "Returns and claims"]] as const;
 const SETTING_DEFS = [
   { key: "stock.negative_policy", group: "STOCK", label: "Negative stock", help: "What happens when a sale needs more than the stock on hand." },
   { key: "stock.fefo_default", group: "STOCK", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another." },
@@ -13637,7 +13691,7 @@ const SETTING_DEFS = [
   { key: "compliance.safety_warnings", group: "COMPLIANCE", label: "Safety warnings while billing", help: "Checks the customer's recorded allergies, the same salt twice on a bill, and known interactions when the drug reference is on.", type: "LIST", listCode: "safety_ack_mode", defaultValue: "PHARMACIST" },
   { key: "imports.sources_enabled", group: "IMPORTS", label: "Import files from other pharmacy software", help: "Lets the Import centre read column names used by Marg, Tally, Busy, Vyapar and GoFrugal exports. The names are not confirmed against real exports yet: check the dry run before approving.", type: "BOOLEAN", defaultValue: "false" },
   { key: "invoice.paper_size", group: "PRINTING", label: "Print format (paper size)", help: "The paper the invoice prints on by default." },
-  ...SETTINGS.filter((d) => ["stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "pricing.discount_caps_enabled", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
+  ...SETTINGS.filter((d) => ["returns.no_bill_allowed", "returns.no_bill_days", "stock.low_stock_alerts", "pricing.loose_sale", "pricing.max_discount_percent", "pricing.discount_caps_enabled", "invoice.header_lines", "invoice.terms", "invoice.bank_details", "invoice.upi_id", "invoice.declaration"].includes(d.key)).map((d) => ({ key: d.key, group: d.groupCode, label: d.label, help: d.help })),
 ].map((d) => ({ ...(SETTINGS.find((s) => s.key === d.key) ?? {}), ...d }) as { key: string; group: string; label: string; help: string; type: string; defaultValue: string; min?: number; max?: number; listCode?: string; pattern?: string });
 /** Mock settings version per tenant (the real one counts stored rows); a reload of the mock starts again at 0. */
 const settingsVersion: Record<string, number> = {};

@@ -16,6 +16,7 @@ import com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore.Header;
 import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
+import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -27,8 +28,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Sales returns (RET-01, POS-12): the history ("Return management", /sales/returns), read side. Draft returns are
- * written by {@link SalesReturnDraftService}. Posting (stock back only if saleable, credit note, GST) and exchange are
- * not built.
+ * written by {@link SalesReturnDraftService} and {@link NoBillReturnService}, posted by {@link ReturnPostingService}.
  *
  * <p>Rules this task set itself (Prakalya to confirm; also in the module AGENTS.md):
  * <ul>
@@ -70,9 +70,13 @@ public class SalesReturnService {
     private final RateNoteStore settlements;
     private final ReturnPostStore posted;
     private final ReturnCredits credits;
+    private final SettingsFacade settings;
+    private final ReturnBranches branches;
 
     SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties,
-            RateNoteStore settlements, ReturnPostStore posted, ReturnCredits credits) {
+            RateNoteStore settlements, ReturnPostStore posted, ReturnCredits credits, SettingsFacade settings, ReturnBranches branches) {
+        this.branches = branches;
+        this.settings = settings;
         this.posted = posted;
         this.credits = credits;
         this.settlements = settlements;
@@ -86,7 +90,8 @@ public class SalesReturnService {
     @Schema(name = "SalesReturnSummary")
     public record ReturnSummary(UUID id, String returnNo, LocalDate returnDate, UUID branchId, String branchName,
             String customerName, UUID partyId, UUID salesInvoiceId, String salesInvoiceNo, String status,
-            String reasonCode, String reasonLabel, int lineCount, String net, Instant postedAt) {
+            String reasonCode, String reasonLabel, int lineCount, String net, Instant postedAt,
+            @Schema(description = "Taken back without the bill") boolean noBill) {
     }
 
     @Schema(name = "SalesReturnTotals")
@@ -119,7 +124,8 @@ public class SalesReturnService {
             UUID fyId, UUID partyId, String customerName, InvoiceLink invoice, String reasonCode,
             String reasonLabel, String notes, String status, String taxableTotal, String cgstTotal,
             String sgstTotal, String igstTotal, String cessTotal, String roundOff, String net, Instant postedAt,
-            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines, ExchangeCredit exchange) {
+            Instant cancelledAt, String cancelReason, Instant createdAt, long version, List<ReturnLine> lines, ExchangeCredit exchange,
+            @Schema(description = "Taken back without the bill: no GST is reversed") boolean noBill) {
     }
 
     @Schema(name = "SalesReturnExchangeCredit", description = "Only on a posted return settled by EXCHANGE. code pays the next bill (tender VOUCHER) and is shown only with returns.sales.manage.")
@@ -140,7 +146,14 @@ public class SalesReturnService {
      */
     @Schema(name = "SalesReturnOptions")
     public record ReturnOptions(List<ReasonOption> reasons, List<String> statuses, List<String> restockStates,
-            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength, List<SettleOption> settleModes) {
+            int maxLines, int invoiceSearchLimit, int notesMaxLength, int cancelReasonMaxLength, List<SettleOption> settleModes,
+            @Schema(description = "The shop takes medicines back without the bill (setting returns.no_bill_allowed)") boolean noBillAllowed,
+            @Schema(description = "Then only what was sold in these days") int noBillDays,
+            @Schema(description = "The branches the person works at") List<BranchOption> branches) {
+    }
+
+    @Schema(name = "SalesReturnBranchOption")
+    public record BranchOption(UUID id, String name) {
     }
 
     /** The list filters as the API receives them (all optional). */
@@ -226,7 +239,9 @@ public class SalesReturnService {
                 Arrays.stream(SalesReturnRules.RestockState.values()).map(Enum::name).toList(),
                 properties.maxLines(), properties.invoiceSearchLimit(), SalesReturnRules.NOTES_MAX,
                 SalesReturnRules.CANCEL_REASON_MAX,
-                settlements.settleOptions().stream().map(c -> new SettleOption(c.code(), c.label())).toList());
+                settlements.settleOptions().stream().map(c -> new SettleOption(c.code(), c.label())).toList(),
+                settings.flag(NoBillReturnService.ALLOWED), settings.number(NoBillReturnService.DAYS),
+                branches.usable(TenantContext.requireTenantId()).stream().map(b -> new BranchOption(b.id(), b.name())).toList());
     }
 
     // ------------------------------------------------------------------ mapping
@@ -243,7 +258,7 @@ public class SalesReturnService {
     private static ReturnSummary summary(Header h) {
         return new ReturnSummary(h.id(), h.returnNo(), h.returnDate(), h.branchId(), h.branchName(),
                 h.customerName(), h.partyId(), h.salesInvoiceId(), h.salesInvoiceNo(), h.status(), h.reasonCode(),
-                h.reasonLabel(), h.lineCount(), money(h.grandTotal()), h.postedAt());
+                h.reasonLabel(), h.lineCount(), money(h.grandTotal()), h.postedAt(), h.noBill());
     }
 
     private static ReturnDetail detail(Header h, List<SalesReturnStore.Line> lines, ExchangeCredit exchange) {
@@ -257,7 +272,7 @@ public class SalesReturnService {
                 lines.stream().map(l -> new ReturnLine(l.lineNo(), l.salesLineId(), l.itemId(), l.itemName(),
                         l.batchId(), l.batchNo(), money(l.qty()), money(l.rate()), money(l.gstRate()),
                         money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.lineTotal()),
-                        l.restockState(), l.inspectionResult())).toList(), exchange);
+                        l.restockState(), l.inspectionResult())).toList(), exchange, h.noBill());
     }
 
     private static String money(BigDecimal v) {

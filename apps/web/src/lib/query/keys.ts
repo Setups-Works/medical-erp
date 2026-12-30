@@ -675,6 +675,7 @@ export const keys = {
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
     returnOptions: ["sales", "returns", "options"] as const,
     // new sales return: posted invoices that can still be returned against (RET-01)
+    noBillGoods: (branchId: string, q: string) => ["sales", "returns", "no-bill", branchId, q] as const,
     returnableInvoices: (q: string, branchId: string) => ["sales", "returns", "returnable", q, branchId] as const,
     returnableInvoice: (id: string) => ["sales", "returns", "returnable", "invoice", id] as const,
     // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { d, fixed } from "@marunthagam/billing-engine";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { useSalesReturn } from "../salesReturnQueries";
-import { customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
+import { NO_BILL, customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
 /**
@@ -44,7 +44,7 @@ export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose:
             <Row label="Branch" value={r.branchName} />
             <Row label="Return date" value={formatDate(r.returnDate)} />
             <Row label="Reason" value={r.reasonLabel} />
-            <Row label="Against invoice" value={r.invoice ? [r.invoice.docNo, r.invoice.docDate ? formatDate(r.invoice.docDate) : null].filter(Boolean).join(" · ") : "None"} />
+            <Row label="Against invoice" value={r.invoice ? [r.invoice.docNo, r.invoice.docDate ? formatDate(r.invoice.docDate) : null].filter(Boolean).join(" · ") : r.noBill ? NO_BILL : "None"} />
             {r.postedAt && <Row label="Posted" value={formatDate(r.postedAt)} />}
             {r.cancelledAt && <Row label="Cancelled" value={formatDate(r.cancelledAt)} />}
             {r.cancelReason && <Row label="Cancel reason" value={r.cancelReason} />}

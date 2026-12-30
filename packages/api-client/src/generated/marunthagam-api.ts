@@ -19107,6 +19107,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales-returns/no-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a draft return without the bill
+         * @description Needs returns.sales.manage and the setting returns.no_bill_allowed. Every line is checked as in /no-bill/goods. No GST is reversed: a GST credit note must name its invoice. Posting needs returns.sales.nobill. Send an Idempotency-Key (UUID): the same key returns the same return (200).
+         */
+        post: operations["createNoBillReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-returns/no-bill/goods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines that may come back without the bill
+         * @description Needs returns.sales.manage and the setting returns.no_bill_allowed. The batches this branch sold over the counter in the last returns.no_bill_days days whose medicine name or batch number contains q (2+ characters). available is what was sold less what came back; refundEach is the lower of the last price paid, tax included, and the MRP. problem says why a batch can't come back without its bill.
+         */
+        get: operations["searchNoBillGoods"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales-returns/options": {
         parameters: {
             query?: never;
@@ -19222,7 +19262,7 @@ export interface paths {
         put?: never;
         /**
          * Post a draft sales return
-         * @description Needs returns.sales.manage and If-Match. Every line must be inspected. In one transaction the saleable lines go back to their batches, a credit note is raised with the chosen settlement and its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.
+         * @description Needs returns.sales.manage and If-Match, and returns.sales.nobill for a return without its bill. Every line must be inspected. In one transaction the saleable lines go back to their batches, a credit note is raised with the chosen settlement and its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.
          */
         post: operations["post_1"];
         delete?: never;
@@ -35888,6 +35928,47 @@ export interface components {
             code: string;
             name: string;
         };
+        /** @description A batch this branch sold lately. problem says why it can't come back without its bill; null when it can. */
+        NoBillGoods: {
+            available?: string;
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastSoldOn?: string;
+            problem?: string;
+            refundEach?: string;
+        };
+        NoBillGoodsPage: {
+            items?: components["schemas"]["NoBillGoods"][];
+            /** Format: int32 */
+            limit?: number;
+            /** Format: date */
+            soldSince?: string;
+        };
+        NoBillReturnLineRequest: {
+            /** Format: uuid */
+            batchId: string;
+            qty: string;
+            /** @description SALEABLE, NOT_SALEABLE or PENDING (default) */
+            restockState?: string;
+        };
+        NoBillReturnRequest: {
+            /** Format: uuid */
+            branchId: string;
+            customerName: string;
+            lines: components["schemas"]["NoBillReturnLineRequest"][];
+            notes?: string;
+            /** @description A code from the reasons in /options */
+            reasonCode: string;
+            /** @description Must be true: every pack is sealed */
+            sealed: boolean;
+        };
         NonMovingClassTotal: {
             /** Format: int64 */
             rows?: number;
@@ -42415,6 +42496,11 @@ export interface components {
             key?: "NEW_RETURN" | "EXCHANGE";
             reason?: string;
         };
+        SalesReturnBranchOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         SalesReturnCancelRequest: {
             reason: string;
         };
@@ -42425,7 +42511,7 @@ export interface components {
             reasonCode: string;
             /**
              * Format: uuid
-             * @description A POSTED sales invoice; this build only returns against an invoice
+             * @description A POSTED sales invoice; without one use /no-bill
              */
             salesInvoiceId: string;
         };
@@ -42450,6 +42536,8 @@ export interface components {
             invoice?: components["schemas"]["SalesReturnInvoiceLink"];
             lines?: components["schemas"]["SalesReturnLine"][];
             net?: string;
+            /** @description Taken back without the bill: no GST is reversed */
+            noBill?: boolean;
             notes?: string;
             /** Format: uuid */
             partyId?: string;
@@ -42515,12 +42603,21 @@ export interface components {
             salesLineId: string;
         };
         SalesReturnOptions: {
+            /** @description The branches the person works at */
+            branches?: components["schemas"]["SalesReturnBranchOption"][];
             /** Format: int32 */
             cancelReasonMaxLength?: number;
             /** Format: int32 */
             invoiceSearchLimit?: number;
             /** Format: int32 */
             maxLines?: number;
+            /** @description The shop takes medicines back without the bill (setting returns.no_bill_allowed) */
+            noBillAllowed?: boolean;
+            /**
+             * Format: int32
+             * @description Then only what was sold in these days
+             */
+            noBillDays?: number;
             /** Format: int32 */
             notesMaxLength?: number;
             reasons?: components["schemas"]["SalesReturnReasonOption"][];
@@ -42586,6 +42683,8 @@ export interface components {
             /** Format: int32 */
             lineCount?: number;
             net?: string;
+            /** @description Taken back without the bill */
+            noBill?: boolean;
             /** Format: uuid */
             partyId?: string;
             /** Format: date-time */
@@ -89788,6 +89887,145 @@ export interface operations {
             };
         };
     };
+    createNoBillReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoBillReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier create with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description Field errors, RETURNS_SALES_CUSTOMER_REQUIRED, RETURNS_NO_BILL_NOT_SEALED, RETURNS_SALES_* */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NO_BILL_OFF, TENANCY_NUMBER_SERIES_* */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NO_BILL_NOT_SOLD_HERE, RETURNS_NO_BILL_NOT_ALLOWED, RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+        };
+    };
+    searchNoBillGoods: {
+        parameters: {
+            query: {
+                branchId: string;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description RETURNS_SALES_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description RETURNS_SALES_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description RETURNS_NO_BILL_OFF */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+        };
+    };
     options_1: {
         parameters: {
             query?: never;
@@ -90147,7 +90385,7 @@ export interface operations {
                     "application/json": components["schemas"]["SalesReturnDetail"];
                 };
             };
-            /** @description RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, RETURNS_SALES_INVOICE_NOT_POSTED, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_* */
+            /** @description RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, RETURNS_SALES_INVOICE_NOT_POSTED, RETURNS_NO_BILL_OFF, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_* */
             409: {
                 headers: {
                     [name: string]: unknown;
