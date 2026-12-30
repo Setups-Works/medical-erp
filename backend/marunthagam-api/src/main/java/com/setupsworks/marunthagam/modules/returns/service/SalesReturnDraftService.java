@@ -48,7 +48,9 @@ import org.springframework.transaction.annotation.Transactional;
  * returnable (sold minus DRAFT and POSTED returns); taxable, each tax and the line total are the
  * sold line's amount x returned / sold, 4 decimals, HALF_UP (CALCULATIONS.md); the number comes from the branch's
  * {@code SR} series of the financial year that contains today; the return date is today; a line not marked is PENDING;
- * only a draft can be cancelled.
+ * only a draft can be cancelled or changed. A change keeps the invoice, number, date and branch; an inspected line keeps
+ * the pharmacist's mark while its quantity stays and is inspected again otherwise; a line on a replacement stays, with at
+ * least what was replaced; another total withdraws the approval, which posting asks for again.
  */
 @Service
 public class SalesReturnDraftService {
@@ -157,6 +159,77 @@ public class SalesReturnDraftService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_RETURN, id,
                 "Draft sales return " + returnNo + " against invoice " + invoice.docNo()).after(snapshot(created)));
         return new Created(created, false);
+    }
+
+    /** Changes a draft: reason, notes and lines. The invoice stays: goods of another bill are another return. */
+    @Transactional
+    public ReturnDetail update(UUID id, String reasonCode, String notesText, List<NewLine> lines, String ifMatch) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID userId = TenantContext.userId().orElse(null);
+        if (!writes.lock(tenantId, id)) {
+            throw SalesReturnService.notFound();
+        }
+        ReturnDetail before = reads.read(tenantId, id);
+        Set<UUID> usable = branches.usable(tenantId).stream().map(BranchSummary::id).collect(Collectors.toSet());
+        if (!usable.contains(before.branchId())) {
+            throw SalesReturnService.notFound();
+        }
+        if (Versions.fromIfMatch(ifMatch) != before.version()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+                    "Someone else changed this just now. Reload to see the latest and try again.");
+        }
+        if (!"DRAFT".equals(before.status()) || before.invoice() == null) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_SALES_NOT_EDITABLE",
+                    "Only a draft return against an invoice can be changed.");
+        }
+        String reason = reason(reasonCode);
+        List<Checked> wanted = checkLines(lines);
+        String notes = notes(notesText);
+        InvoiceRef invoice = store.invoice(tenantId, before.invoice().id(), usable)
+                .orElseThrow(SalesReturnInvoiceService::invoiceNotFound);
+        writes.lockInvoice(tenantId, invoice.id());
+        Map<UUID, SalesReturnWriteStore.KeptLine> kept = writes.lockLines(tenantId, id).stream()
+                .collect(Collectors.toMap(SalesReturnWriteStore.KeptLine::salesLineId, Function.identity()));
+        // What this draft holds itself is free to be changed.
+        Map<UUID, InvoiceLine> sold = store.invoiceLines(tenantId, invoice.id()).stream()
+                .map(l -> kept.containsKey(l.id()) ? l.without(kept.get(l.id()).qty()) : l)
+                .collect(Collectors.toMap(InvoiceLine::id, Function.identity()));
+        List<SalesReturnWriteStore.NewLine> rows = new ArrayList<>();
+        List<SalesReturnWriteStore.NewLine> checked = onInvoice(wanted, sold);
+        for (int i = 0; i < checked.size(); i++) {
+            var row = checked.get(i);
+            var was = kept.get(row.salesLineId());
+            if (was != null && row.qty().compareTo(was.replaced()) < 0) {
+                throw replaced(row.itemName(), was.replaced(), "lines[" + i + "].qty");
+            }
+            // The inspection decides the stock, not this form; another quantity is looked at again.
+            rows.add(was == null || !was.inspected() ? row
+                    : row.withRestock(was.qty().compareTo(row.qty()) == 0 ? was.restockState() : RestockState.PENDING.name()));
+        }
+        Set<UUID> stays = rows.stream().map(SalesReturnWriteStore.NewLine::salesLineId).collect(Collectors.toSet());
+        kept.values().stream().filter(k -> k.onReplacement() && !stays.contains(k.salesLineId())).findFirst().ifPresent(k -> {
+            throw replaced(sold.get(k.salesLineId()).itemName(), k.replaced(), "lines");
+        });
+        BigDecimal total = sum(rows, SalesReturnWriteStore.NewLine::lineTotal);
+        writes.update(new SalesReturnWriteStore.NewReturn(tenantId, before.branchId(), before.fyId(), before.returnNo(),
+                before.returnDate(), invoice.id(), before.partyId(), before.customerName(), reason, notes,
+                sum(rows, SalesReturnWriteStore.NewLine::taxable), sum(rows, SalesReturnWriteStore.NewLine::cgst),
+                sum(rows, SalesReturnWriteStore.NewLine::sgst), sum(rows, SalesReturnWriteStore.NewLine::igst), total, null,
+                userId, clock.instant()), id, rows, kept);
+        if (total.compareTo(new BigDecimal(before.net())) != 0) {
+            approvals.withdraw("RETURN", id, userId);
+        }
+        ReturnDetail after = reads.read(tenantId, id);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_RETURN, id,
+                "Changed draft sales return " + after.returnNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
+    }
+
+    private static MarunthagamException replaced(String item, BigDecimal qty, String path) {
+        return field(HttpStatus.CONFLICT, "RETURNS_SALES_LINE_REPLACED", item + " is on a replacement"
+                + (qty.signum() > 0 ? " for " + qty.stripTrailingZeros().toPlainString() : "")
+                + ", so it stays on this return.", path);
     }
 
     @Transactional

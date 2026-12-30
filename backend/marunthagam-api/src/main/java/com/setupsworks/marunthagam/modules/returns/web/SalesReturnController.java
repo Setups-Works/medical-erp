@@ -38,6 +38,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -45,17 +46,16 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Sales returns (RET-01, POS-12, /sales/returns and /sales/returns/new): the history, and draft returns against a
- * posted invoice. Thin: validates the request, calls the service. The permission is checked in the service; the
- * tenant comes from the token only. Posting a return and exchange are not built yet.
+ * Sales returns (RET-01, POS-12, /sales/returns and /sales/returns/new): the history, draft returns against a
+ * posted invoice (written, changed, cancelled) and posting them. Thin: validates the request, calls the service. The permission is checked in the service; the
+ * tenant comes from the token only.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/sales-returns", produces = MediaType.APPLICATION_JSON_VALUE)
-@Tag(name = "Sales returns", description = "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. Only the "
-        + "history and draft returns against a posted invoice exist. A draft is a record only (no stock back, no "
-        + "credit note, no GST recompute); posting it (stock back only if saleable, credit note, GST) and exchange "
-        + "are not built. Money and quantities are decimal text with 4 decimals.")
+@Tag(name = "Sales returns", description = "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. A "
+        + "draft is a record only (no stock back, no credit note) and can be changed; posting it brings saleable "
+        + "stock back and raises the credit note. Money and quantities are decimal text with 4 decimals.")
 class SalesReturnController {
 
     private final SalesReturnService service;
@@ -97,14 +97,39 @@ class SalesReturnController {
     ResponseEntity<ReturnDetail> create(@Valid @RequestBody SalesReturnCreateRequest body,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
         SalesReturnDraftService.Created c = drafts.create(new SalesReturnDraftService.NewReturn(body.salesInvoiceId(),
-                body.reasonCode(), body.notes(), body.lines().stream()
-                        .map(l -> new SalesReturnDraftService.NewLine(l.salesLineId(), l.qty(), l.restockState()))
-                        .toList()),
+                body.reasonCode(), body.notes(), lines(body.lines())),
                 idempotencyKey);
         ReturnDetail r = c.salesReturn();
         ResponseEntity.BodyBuilder reply = c.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/sales-returns/" + r.id()));
         return reply.header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    @Operation(operationId = "updateSalesReturn", summary = "Change a draft sales return",
+            description = "Needs returns.sales.manage and If-Match. Only a draft. The reason, the notes and the lines are "
+                    + "replaced; the invoice, the number, the date and the branch stay. The same checks as a new return, "
+                    + "with this draft's own quantities free again. An inspected line keeps its result while its quantity "
+                    + "stays (restockState is not read); with another quantity it waits for inspection again. Another "
+                    + "total withdraws the approval: posting asks for it again.")
+    @ApiResponse(responseCode = "200", description = "Changed; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "Field errors and RETURNS_SALES_* as for a new return")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return), "
+            + "RETURNS_SALES_INVOICE_NOT_FOUND, RETURNS_SALES_LINE_NOT_ON_INVOICE")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RETURNS_SALES_NOT_EDITABLE, "
+            + "RETURNS_SALES_LINE_REPLACED")
+    @ApiResponse(responseCode = "422", description = "RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<ReturnDetail> update(@PathVariable UUID id, @Valid @RequestBody SalesReturnUpdateRequest body,
+            @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        ReturnDetail r = drafts.update(id, body.reasonCode(), body.notes(), lines(body.lines()), ifMatch);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
+    }
+
+    private static List<SalesReturnDraftService.NewLine> lines(List<SalesReturnLineRequest> lines) {
+        return lines.stream().map(l -> new SalesReturnDraftService.NewLine(l.salesLineId(), l.qty(), l.restockState()))
+                .toList();
     }
 
     @Operation(summary = "Cancel a draft sales return",
@@ -180,8 +205,8 @@ class SalesReturnController {
                     + "from /options), from / to (return date, yyyy-MM-dd, inclusive; from not after to). net is "
                     + "the return total after round-off. summary covers the whole filtered set: returnCount, "
                     + "netTotal (POSTED returns only) and draftCount. actions lists what can be done on the page "
-                    + "(NEW_RETURN, available when the person has returns.sales.manage; EXCHANGE, not built so "
-                    + "available false with a reason). "
+                    + "(NEW_RETURN, available when the person has returns.sales.manage; EXCHANGE, which "
+                    + "also needs sales.bill.create). "
                     + "Needs returns.sales.view.")
     @ApiResponse(responseCode = "200", description = "One page of returns")
     @ApiResponse(responseCode = "400", description = "RETURNS_SALES_SEARCH_TOO_SHORT, RETURNS_SALES_STATUS_INVALID, "
@@ -227,6 +252,14 @@ class SalesReturnController {
     record SalesReturnCreateRequest(
             @NotNull @Schema(description = "A POSTED sales invoice; this build only returns against an invoice")
             UUID salesInvoiceId,
+            @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the reasons in /options")
+            String reasonCode,
+            @Size(max = SalesReturnRules.NOTES_MAX) String notes,
+            @NotEmpty @Valid List<SalesReturnLineRequest> lines) {
+    }
+
+    @Schema(name = "SalesReturnUpdateRequest")
+    record SalesReturnUpdateRequest(
             @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the reasons in /options")
             String reasonCode,
             @Size(max = SalesReturnRules.NOTES_MAX) String notes,

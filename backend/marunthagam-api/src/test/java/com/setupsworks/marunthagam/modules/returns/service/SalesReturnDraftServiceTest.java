@@ -198,7 +198,7 @@ class SalesReturnDraftServiceTest {
                         LocalDate.of(2026, 12, 1)), "DAMAGED", "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0",
                 "0", null, null, null, Instant.now(), 0, List.of(new SalesReturnService.ReturnLine(1, lineId,
                         UUID.randomUUID(), "Amoxicillin", null, null, "1", "1", "12", "1", "0", "0", "0", "1",
-                        "PENDING")), null);
+                        "PENDING", null)), null);
         when(reads.read(tenant, earlier)).thenReturn(detail);
         var replay = asUser(() -> service.create(cmd(new NewLine(lineId, "1", null)), key));
         assertThat(replay.replayed()).isTrue();

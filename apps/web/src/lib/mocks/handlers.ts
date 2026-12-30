@@ -11266,11 +11266,44 @@ const salesReturnWriteHandlers = [
   ),
   http.get(
     `${API}/sales-returns/returnable-invoices/:invoiceId`,
-    withAuth(({ user, params }) => {
+    withAuth(({ user, tenant, params }) => {
       if (salesReturnFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
       const invoice = hasReturnableInvoices() ? RETURNABLE_INVOICES.find((i) => i.id === params.invoiceId) : undefined;
-      return invoice ? HttpResponse.json({ invoice, lines: RETURNABLE_LINES[invoice.id] ?? [] }) : problem(404, "RETURNS_SALES_INVOICE_NOT_FOUND", "This invoice isn't there, or it isn't posted.");
+      // What saved returns hold is no longer returnable, as in the API.
+      const held = (id: string) => (savedSalesReturns()[tenant.id]?.returns ?? []).filter((r) => r.status !== "CANCELLED").flatMap((r) => r.lines as { salesLineId: string; qty: string }[]).filter((l) => l.salesLineId === id).reduce((sum, l) => sum.plus(l.qty), d(0));
+      return invoice ? HttpResponse.json({ invoice, lines: (RETURNABLE_LINES[invoice.id] ?? []).map((l) => ({ ...l, returnedQty: fixed(d(l.returnedQty).plus(held(l.salesLineId)), 4), returnableQty: fixed(d(l.returnableQty).minus(held(l.salesLineId)), 4) })) }) : problem(404, "RETURNS_SALES_INVOICE_NOT_FOUND", "This invoice isn't there, or it isn't posted.");
+    }),
+  ),
+  http.put(
+    `${API}/sales-returns/:id`,
+    withAuth(async ({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("returns.sales.manage")) return denied();
+      const mine = savedSalesReturns()[tenant.id] ?? { returns: [], keys: {} };
+      const r = mine.returns.find((x) => x.id === params.id);
+      if (!r) return problem(404, "RETURNS_SALES_RETURN_NOT_FOUND", "This return isn't there.");
+      if (!request.headers.get("If-Match")) return problem(428, "COMMON_PRECONDITION_REQUIRED", "Reload and try again.");
+      if (request.headers.get("If-Match") !== `"${String(r.version)}"`) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      if (r.status !== "DRAFT") return problem(409, "RETURNS_SALES_NOT_EDITABLE", "Only a draft return against an invoice can be changed.");
+      const b = (await request.json()) as { reasonCode?: string; notes?: string; lines: { salesLineId: string; qty: string; restockState?: string }[] };
+      const was = r.lines as { salesLineId: string; qty: string; restockState: string; inspectionResult?: string }[];
+      const sold = RETURNABLE_LINES[(r.invoice as { id: string }).id] ?? [];
+      const lines = [];
+      for (const [n, l] of b.lines.entries()) {
+        const s = sold.find((x) => x.salesLineId === l.salesLineId);
+        if (!s) return returnProblem(404, "RETURNS_SALES_LINE_NOT_ON_INVOICE", "This line is not on the invoice.", `lines[${n}].salesLineId`);
+        if (d(l.qty).gt(s.returnableQty)) return returnProblem(422, "RETURNS_QTY_EXCEEDS_SOLD", `${s.itemName}: only ${d(s.returnableQty).toString()} can still be returned.`, `lines[${n}].qty`);
+        const old = was.find((x) => x.salesLineId === l.salesLineId);
+        const same = old?.inspectionResult && d(old.qty).eq(l.qty);
+        const taxable = d(l.qty).times(s.rate);
+        lines.push({ lineNo: n + 1, salesLineId: s.salesLineId, itemId: s.itemId, itemName: s.itemName, batchId: s.batchId, batchNo: s.batchNo, qty: fixed(d(l.qty), 4), rate: s.rate, gstRate: s.gstRate, taxable: fixed(taxable, 4), cgst: "0.0000", sgst: "0.0000", igst: "0.0000", lineTotal: fixed(taxable.times(d(1).plus(d(s.gstRate).div(100))), 4), restockState: same ? old.restockState : old?.inspectionResult ? "PENDING" : (l.restockState ?? "PENDING"), inspectionResult: same ? old.inspectionResult : undefined });
+      }
+      const net = fixed(lines.reduce((sum, l) => sum.plus(l.lineTotal), d(0)), 4);
+      const reason = SALES_RETURN_REASONS.find(([c]) => c === b.reasonCode);
+      if (!reason) return returnProblem(400, "RETURNS_SALES_REASON_INVALID", "Choose a reason from the list.", "reasonCode");
+      const changed = { ...r, reasonCode: reason[0], reasonLabel: reason[1], notes: b.notes || undefined, lines, taxableTotal: net, net, version: Number(r.version) + 1 };
+      sessionStorage.setItem(SALES_RETURN_STORE_KEY, JSON.stringify({ ...savedSalesReturns(), [tenant.id]: { ...mine, returns: mine.returns.map((x) => (x.id === r.id ? changed : x)) } }));
+      return HttpResponse.json(changed, { headers: { ETag: `"${changed.version}"` } });
     }),
   ),
   http.post(
