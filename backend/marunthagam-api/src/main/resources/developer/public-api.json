@@ -6606,6 +6606,10 @@
           "onHandQty" : {
             "type" : "string"
           },
+          "racks" : {
+            "type" : "string",
+            "description" : "Rack it is kept on; several codes when branches differ"
+          },
           "stockValue" : {
             "type" : "string"
           }

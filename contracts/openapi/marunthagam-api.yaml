@@ -74,11 +74,11 @@ tags:
 - description: Open and close a counter shift with a denomination count and a day-end
     report.
   name: Counter closing
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
 - description: "Admissions, ward indents, IP bills, payers and claims."
   name: Hospital pharmacy
 - description: Scans of a supplier's or customer's licences.
@@ -35630,8 +35630,8 @@ paths:
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
-        it (those starting with it first); active = true / false filters. Assigning
-        medicines to racks is NOT built yet (it needs the per-branch medicine settings).
+        it (those starting with it first); active = true / false filters. itemCount
+        is how many medicines are kept on it.
       operationId: listRacks
       parameters:
       - in: query
@@ -35735,6 +35735,27 @@ paths:
       summary: Add a rack to a branch
       tags:
       - Racks
+  /api/v1/racks/of-item/{itemId}:
+    get:
+      description: Needs catalog.rack.view.
+      operationId: getItemRacks
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemRackPlaces"
+          description: Branches that have set one; empty when none has
+      summary: The rack of a medicine at each branch
+      tags:
+      - Racks
   /api/v1/racks/{id}:
     put:
       description: "If-Match: its version. The branch cannot change. Saving without\
@@ -35788,7 +35809,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Rack"
-          description: "CATALOG_RACK_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+          description: "CATALOG_RACK_CODE_TAKEN, CATALOG_RACK_NOT_EMPTY (made inactive\
+            \ while it holds medicines), COMMON_VERSION_CONFLICT"
         "428":
           content:
             application/json:
@@ -35796,6 +35818,114 @@ paths:
                 $ref: "#/components/schemas/Rack"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: Change a rack (whole set of values)
+      tags:
+      - Racks
+  /api/v1/racks/{id}/items:
+    get:
+      description: Needs catalog.rack.view.
+      operationId: listRackItems
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackItemPage"
+          description: One page of medicines
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackItemPage"
+          description: CATALOG_RACK_NOT_FOUND
+      summary: "The medicines kept on a rack, by name"
+      tags:
+      - Racks
+    post:
+      description: "Needs catalog.rack.manage. A medicine has one rack per branch,\
+        \ so one kept elsewhere in the branch moves here. All or nothing."
+      operationId: putItemsOnRack
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RackItemsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPlaced"
+          description: "How many moved here, and the rack"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPlaced"
+          description: "CATALOG_RACK_NOT_FOUND, CATALOG_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPlaced"
+          description: CATALOG_RACK_INACTIVE
+      summary: Put medicines on a rack (up to 200)
+      tags:
+      - Racks
+  /api/v1/racks/{id}/items/{itemId}:
+    delete:
+      description: Needs catalog.rack.manage.
+      operationId: takeItemOffRack
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: It is not on this rack
+        "404":
+          description: CATALOG_RACK_NOT_FOUND
+      summary: Take a medicine off a rack
       tags:
       - Racks
   /api/v1/rate-contracts:
@@ -73840,6 +73970,28 @@ components:
         warrantyMonths:
           type: integer
           format: int32
+    ItemRackPlace:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        rackCode:
+          type: string
+        rackId:
+          type: string
+          format: uuid
+        rackName:
+          type: string
+    ItemRackPlaces:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemRackPlace"
     ItemSubstitutes:
       type: object
       properties:
@@ -80381,6 +80533,8 @@ components:
           type: string
         pendingQty:
           type: string
+        rack:
+          type: string
         shortfall:
           type: string
     PickList:
@@ -81784,6 +81938,9 @@ components:
           type: string
         packLabel:
           type: string
+        rack:
+          type: string
+          description: Rack it is kept on at this branch
         schedule:
           type: string
         unitsPerPack:
@@ -84371,6 +84528,9 @@ components:
         id:
           type: string
           format: uuid
+        itemCount:
+          type: integer
+          format: int64
         name:
           type: string
         note:
@@ -84381,6 +84541,49 @@ components:
         version:
           type: integer
           format: int64
+    RackItem:
+      type: object
+      properties:
+        active:
+          type: boolean
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+    RackItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RackItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RackItemsRequest:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - itemIds
     RackPage:
       type: object
       properties:
@@ -84400,6 +84603,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    RackPlaced:
+      type: object
+      properties:
+        placed:
+          type: integer
+          format: int32
+        rack:
+          $ref: "#/components/schemas/Rack"
     RackUpdateRequest:
       type: object
       properties:
@@ -92513,6 +92724,9 @@ components:
           type: string
         onHandQty:
           type: string
+        racks:
+          type: string
+          description: Rack it is kept on; several codes when branches differ
         stockValue:
           type: string
     StockMovement:
@@ -97223,6 +97437,8 @@ components:
         itemName:
           type: string
         qty:
+          type: string
+        rack:
           type: string
     TrustAnswer:
       type: object

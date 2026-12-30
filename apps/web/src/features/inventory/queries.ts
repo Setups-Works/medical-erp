@@ -233,6 +233,28 @@ export function useUpdateRack() {
   });
 }
 
+/** The most medicines one save can put on a rack (RackController). */
+export const RACK_ITEMS_MAX = 200;
+
+export const useRackItems = (id: string, page: number) =>
+  useQuery({ queryKey: keys.inventory.rackItems(id, page), queryFn: () => api.get("/api/v1/racks/{id}/items", { params: { id }, query: { page, size: RACK_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled: Boolean(id) });
+
+export const useActiveRacks = (enabled: boolean) =>
+  useQuery({ queryKey: keys.inventory.activeRacks, queryFn: () => api.get("/api/v1/racks", { query: { active: true, page: 0, size: 200 } }), enabled });
+
+export const useItemRacks = (itemId: string, enabled: boolean) =>
+  useQuery({ queryKey: keys.inventory.itemRacks(itemId), queryFn: () => api.get("/api/v1/racks/of-item/{itemId}", { params: { itemId } }), enabled: enabled && Boolean(itemId), retry: false });
+
+export function usePlaceItems() {
+  const done = useRackReload();
+  return useMutation({ mutationFn: ({ id, itemIds }: { id: string; itemIds: string[] }) => api.post("/api/v1/racks/{id}/items", { params: { id }, body: { itemIds } }), onSuccess: done });
+}
+
+export function useTakeOffRack() {
+  const done = useRackReload();
+  return useMutation({ mutationFn: ({ id, itemId }: { id: string; itemId: string }) => api.delete("/api/v1/racks/{id}/items/{itemId}", { params: { id, itemId } }), onSuccess: done });
+}
+
 // ---------------------------------------------------------------- batch categories (IJX-03)
 
 export const BATCH_CATEGORY_PAGE_SIZE = 50;

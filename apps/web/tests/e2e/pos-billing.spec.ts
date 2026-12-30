@@ -30,6 +30,7 @@ test.describe("POS billing", () => {
   test("bills with the keyboard: search, quantity, cash with change, save", async ({ page }) => {
     await page.getByTestId("pos-search").fill("acme");
     await expect(page.getByTestId("pos-result")).toHaveCount(1);
+    await expect(page.getByTestId("pos-result")).toContainText("Rack A-01");
     await page.getByTestId("pos-search").press("Enter");
     await page.getByTestId("pos-qty").fill("2");
     await expect(total(page)).toHaveText(/224\.00/);

@@ -19,6 +19,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.catalog.api.BillingItems;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
@@ -69,7 +70,7 @@ public class OrderFulfilmentService {
 
     @Schema(name = "PickLine")
     public record PickLine(UUID orderLineId, int lineNo, UUID itemId, String itemCode, String itemName, String ordered, String invoiced, String pendingQty, String pendingFree, String pending,
-            List<Allocation> allocations, String shortfall) {
+            List<Allocation> allocations, String shortfall, String rack) {
     }
 
     @Schema(name = "PickList")
@@ -84,6 +85,7 @@ public class OrderFulfilmentService {
     }
 
     private final OrderFulfilmentStore store;
+    private final BillingItems items;
     private final SalesOrderStore orders;
     private final SaleStock stock;
     private final StockReservations reservations;
@@ -96,7 +98,8 @@ public class OrderFulfilmentService {
     private final Clock clock;
 
     OrderFulfilmentService(OrderFulfilmentStore store, SalesOrderStore orders, SaleStock stock, StockReservations reservations, SalesInvoiceService invoices, BranchDirectory branches,
-            BranchAccess branchAccess, SettingsFacade settings, AuditRecorder audit, PermissionChecker permissions, Clock clock) {
+            BranchAccess branchAccess, SettingsFacade settings, AuditRecorder audit, PermissionChecker permissions, Clock clock, BillingItems items) {
+        this.items = items;
         this.store = store;
         this.orders = orders;
         this.stock = stock;
@@ -154,6 +157,7 @@ public class OrderFulfilmentService {
         List<Line> lines = store.lines(tenantId, orderId);
         List<UUID> itemIds = lines.stream().filter(l -> pendingOf(l).signum() > 0).map(Line::itemId).distinct().toList();
         Map<UUID, List<Batch>> byItem = itemIds.isEmpty() ? Map.of() : stock.sellable(tenantId, order.branchId(), itemIds, lastBlocked()).stream().collect(Collectors.groupingBy(Batch::itemId));
+        Map<UUID, String> racks = items.racks(tenantId, order.branchId(), itemIds);
         List<PickLine> out = new ArrayList<>();
         boolean complete = true;
         for (Line l : lines) {
@@ -175,7 +179,7 @@ public class OrderFulfilmentService {
             }
             complete &= left.signum() == 0;
             out.add(new PickLine(l.id(), l.lineNo(), l.itemId(), l.itemCode(), l.itemName(), qty(l.qty().add(l.freeQty())), qty(l.invoicedQty().add(l.invoicedFree())), qty(l.qty().subtract(l.invoicedQty()).max(BigDecimal.ZERO)),
-                    qty(l.freeQty().subtract(l.invoicedFree()).max(BigDecimal.ZERO)), qty(pending), alloc, qty(left)));
+                    qty(l.freeQty().subtract(l.invoicedFree()).max(BigDecimal.ZERO)), qty(pending), alloc, qty(left), racks.get(l.itemId())));
         }
         return new PickList(order.id(), order.docNo(), order.customerName(), order.branchId(), order.branchName(), out, complete);
     }

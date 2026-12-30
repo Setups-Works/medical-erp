@@ -29,7 +29,7 @@ public class DeliveryTripService {
     }
 
     @Schema(name = "TripPickLine")
-    public record Pick(String itemName, String qty) {
+    public record Pick(String itemName, String qty, String rack) {
     }
 
     @Schema(name = "DeliveryTrip")
@@ -75,11 +75,14 @@ public class DeliveryTripService {
                              where l.tenant_id = ? and l.trip_id = ? order by c.doc_no""",
                             (c, n) -> new Challan(c.getObject(1, UUID.class), c.getString(2), c.getString(3)), tenantId, id),
                     jdbc.query("""
-                            select i.name, sum(d.qty + d.free_qty) from delivery_trip_challan l
+                            select i.name, sum(d.qty + d.free_qty), string_agg(distinct r.code, ', ') as rack from delivery_trip_challan l
+                              join delivery_challan c on c.id = l.challan_id and c.tenant_id = l.tenant_id
                               join delivery_challan_line d on d.challan_id = l.challan_id and d.tenant_id = l.tenant_id
                               join item i on i.id = d.item_id and i.tenant_id = d.tenant_id
-                             where l.tenant_id = ? and l.trip_id = ? group by i.id, i.name order by lower(i.name)""",
-                            (p, n) -> new Pick(p.getString(1), p.getBigDecimal(2).stripTrailingZeros().toPlainString()), tenantId, id));
+                              left join item_rack k on k.item_id = d.item_id and k.branch_id = c.branch_id and k.tenant_id = d.tenant_id
+                              left join rack r on r.id = k.rack_id and r.tenant_id = k.tenant_id
+                             where l.tenant_id = ? and l.trip_id = ? group by i.id, i.name order by rack nulls last, lower(i.name)""",
+                            (p, n) -> new Pick(p.getString(1), p.getBigDecimal(2).stripTrailingZeros().toPlainString(), p.getString(3)), tenantId, id));
         }, tenantId);
         List<Challan> waiting = jdbc.query("""
                 select c.id, c.doc_no, p.name from delivery_challan c join party p on p.id = c.party_id and p.tenant_id = c.tenant_id
