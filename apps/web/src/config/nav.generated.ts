@@ -102,6 +102,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Finance","label":"Day Book","route":"/finance/day-book","edition":"B","features":["ACC-06"],"permission":"accounting.books.view","live":true},
   {"group":"Finance","label":"Bank Book","route":"/finance/bank-book","edition":"B","features":["ACC-06","ACX-08"],"permission":"accounting.books.view","live":true},
   {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01","ACC-14"],"permission":"payment.customer.view","live":true},
+  {"group":"Finance","label":"Online Payments","route":"/finance/online-payments","edition":"B","features":["POS-08"],"permission":"payment.online.view","live":true},
   {"group":"Finance","label":"Cheques","route":"/finance/cheques","edition":"B","features":["ACC-16"],"permission":"payment.cheque.view","live":true},
   {"group":"Finance","label":"Period Lock","route":"/finance/period-lock","edition":"B","features":["PLT-23"],"permission":"tenancy.periodlock.view","live":true},
   {"group":"Finance","label":"Year Closing","route":"/finance/year-closing","edition":"B","features":["PLT-04"],"permission":"accounting.yearclose.view","live":true},

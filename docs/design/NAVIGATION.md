@@ -111,6 +111,7 @@ Rules:
 | Finance | Day Book | /finance/day-book | B | ACC-06 |  |  | `accounting.books.view` |
 | Finance | Bank Book | /finance/bank-book | B | ACC-06, ACX-08 |  |  | `accounting.books.view` |
 | Finance | Receipts | /finance/receipts | B | ACC-01, ACC-14 |  |  | `payment.customer.view` |
+| Finance | Online Payments | /finance/online-payments | B | POS-08 |  |  | `payment.online.view` |
 | Finance | Cheques | /finance/cheques | B | ACC-16 |  |  | `payment.cheque.view` |
 | Finance | Period Lock | /finance/period-lock | B | PLT-23 |  |  | `tenancy.periodlock.view` |
 | Finance | Year Closing | /finance/year-closing | B | PLT-04 |  |  | `accounting.yearclose.view` |

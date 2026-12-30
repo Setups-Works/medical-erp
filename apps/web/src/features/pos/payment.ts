@@ -42,7 +42,7 @@ export function tenderPayments(tender: Tender, total: string, hasCustomer: boole
   if (tender.code === "CREDIT" && !hasCustomer) return { problem: "Credit needs a customer. Press F3." };
   if (tender.code === VOUCHER && voucherCode(tender.reference) === null) return { problem: VOUCHER_CODE_NEEDED };
   if (tender.paid && paise(tender.paid) !== paise(total)) {
-    return { problem: `₹${rupees(paise(tender.paid))} is already paid online (${tender.reference}), but the bill is now ₹${rupees(paise(total))}. Change the bill back, or press Split and enter that number with the UPI amount.` };
+    return { problem: `₹${rupees(paise(tender.paid))} is already paid online (${tender.reference}), but the bill is now ₹${rupees(paise(total))}. Change the bill back, or press Split to pay the rest another way.` };
   }
   if (tender.code !== "CASH") return { payments: wholeBill(tender.code, total, tender.code === "CREDIT" ? undefined : tender.reference.trim() || undefined, tender.code === CARD ? tender.terminalId : undefined), change: "0.00" };
   if (tender.received === "") return { payments: wholeBill("CASH", total), change: "0.00" };

@@ -4387,6 +4387,7 @@ paths:
           - SUBSCRIPTION
           - SUPPLIER_PAYMENT
           - CUSTOMER_RECEIPT
+          - ONLINE_REFUND
           - COLLECTION_SHEET
           - REPLACEMENT
           - EWAY_BILL
@@ -4734,6 +4735,7 @@ paths:
           - SUBSCRIPTION
           - SUPPLIER_PAYMENT
           - CUSTOMER_RECEIPT
+          - ONLINE_REFUND
           - COLLECTION_SHEET
           - REPLACEMENT
           - EWAY_BILL
@@ -26370,6 +26372,144 @@ paths:
       summary: "Ready, dispatched, completed or cancelled"
       tags:
       - Online orders
+  /api/v1/online-payments:
+    get:
+      description: "Needs payment.online.view. show: UNBILLED (paid, on no bill),\
+        \ PAID, REFUNDED or ALL. Own branches only."
+      operationId: listOnlinePayments
+      parameters:
+      - in: query
+        name: show
+        required: false
+        schema:
+          type: string
+          default: ALL
+          pattern: UNBILLED|PAID|REFUNDED|ALL
+      - in: query
+        name: branchId
+        required: false
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: from
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: to
+        required: false
+        schema:
+          type: string
+          format: date
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlinePaymentPage"
+          description: OK
+      summary: "Payments asked for through Razorpay, newest first"
+      tags:
+      - Online payments
+  /api/v1/online-payments/{id}:
+    get:
+      description: Needs payment.online.view. 404 PAYMENT_REQUEST_NOT_FOUND.
+      operationId: getOnlinePayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlinePayment"
+          description: OK
+      summary: "One online payment, its refunds and the credit notes it can pay out"
+      tags:
+      - Online payments
+  /api/v1/online-payments/{id}/check:
+    post:
+      description: Needs payment.online.view. 502 PAYMENT_GATEWAY_UNAVAILABLE.
+      operationId: recheckOnlinePayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlinePayment"
+          description: OK
+      summary: Ask Razorpay again about this payment and its refunds
+      tags:
+      - Online payments
+  /api/v1/online-payments/{id}/refunds:
+    post:
+      description: "Needs payment.online.refund and an Idempotency-Key: a retry returns\
+        \ the same refund. Money on a bill needs a posted credit note settled by refund.\
+        \ 409 PAYMENT_REQUEST_NOT_PAID, PAYMENT_GATEWAY_NOT_CONNECTED; 422 PAYMENT_REFUND_TOO_MUCH,\
+        \ PAYMENT_REFUND_NEEDS_RETURN, PAYMENT_REFUND_NOTE_INVALID, PAYMENT_REFUND_AMOUNT_TOO_SMALL,\
+        \ COMMON_IDEMPOTENCY_MISMATCH."
+      operationId: refundOnlinePayment
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: true
+        schema:
+          type: string
+          pattern: "[A-Za-z0-9._:-]{8,64}"
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OnlineRefundRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/OnlinePayment"
+          description: OK
+      summary: Send money back to the customer through Razorpay
+      tags:
+      - Online payments
   /api/v1/owner-digest:
     get:
       description: Needs reporting.digest.view.
@@ -27725,6 +27865,22 @@ paths:
               schema:
                 $ref: "#/components/schemas/PaymentGateway"
           description: OK
+      tags:
+      - Integrations
+  /api/v1/payment-gateway/webhook:
+    post:
+      description: The secret is in this answer only. Calling again replaces it. 409
+        PAYMENT_GATEWAY_NOT_CONNECTED.
+      operationId: makePaymentGatewayWebhook
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PaymentGatewayWebhook"
+          description: OK
+      summary: Make (or replace) the address and secret Razorpay uses to tell us about
+        payments
       tags:
       - Integrations
   /api/v1/period-locks:
@@ -79359,6 +79515,122 @@ components:
           format: date-time
         status:
           type: string
+    OnlinePayment:
+      type: object
+      properties:
+        amount:
+          type: string
+        askedAt:
+          type: string
+          format: date-time
+        billed:
+          type: string
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        invoiceId:
+          type: string
+          format: uuid
+        invoiceNo:
+          type: string
+        notes:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineRefundNote"
+        paidAt:
+          type: string
+          format: date-time
+        paymentId:
+          type: string
+        refundable:
+          type: string
+        refunded:
+          type: string
+        refunds:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlineRefund"
+        status:
+          type: string
+    OnlinePaymentPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/OnlinePayment"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    OnlineRefund:
+      type: object
+      properties:
+        amount:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        creditNoteNo:
+          type: string
+        failure:
+          type: string
+        id:
+          type: string
+          format: uuid
+        providerRefundId:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+    OnlineRefundNote:
+      type: object
+      properties:
+        date:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        left:
+          type: string
+        total:
+          type: string
+    OnlineRefundRequest:
+      type: object
+      properties:
+        amount:
+          type: string
+          pattern: "\\d{1,9}(\\.\\d{1,2})?"
+        creditNoteId:
+          type: string
+          format: uuid
+          description: The posted credit note this pays out; needed for money that
+            is on a bill
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - amount
+      - reason
     OnlineRejectRequest:
       type: object
       properties:
@@ -81367,6 +81639,13 @@ components:
         lastOkAt:
           type: string
           format: date-time
+        webhookLastAt:
+          type: string
+          format: date-time
+          description: When Razorpay last called with a good signature
+        webhookPath:
+          type: string
+          description: Path Razorpay calls about payments; null until switched on
     PaymentGatewayRequest:
       type: object
       properties:
@@ -81383,6 +81662,13 @@ components:
       required:
       - keyId
       - keySecret
+    PaymentGatewayWebhook:
+      type: object
+      properties:
+        path:
+          type: string
+        secret:
+          type: string
     PaymentLink:
       type: object
       properties:

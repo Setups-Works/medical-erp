@@ -82,6 +82,7 @@ public class CounterPaymentService {
 
     private final PaymentGatewayService gateway;
     private final PaymentGatewayRequestStore requests;
+    private final GatewayBillLink bills;
     private final BranchDirectory branches;
     private final BranchAccess branchAccess;
     private final PracticeCompanies practice;
@@ -93,13 +94,14 @@ public class CounterPaymentService {
     private final List<String> imageHosts;
     private final RestClient pictures;
 
-    CounterPaymentService(PaymentGatewayService gateway, PaymentGatewayRequestStore requests, BranchDirectory branches,
+    CounterPaymentService(PaymentGatewayService gateway, PaymentGatewayRequestStore requests, GatewayBillLink bills, BranchDirectory branches,
             BranchAccess branchAccess, PracticeCompanies practice, PermissionChecker permissions, AuditRecorder audit,
             PlatformTransactionManager manager, Clock clock,
             @Value("${meno.payment.gateway.request-minutes:20}") int minutes,
             @Value("${meno.payment.gateway.image-hosts:rzp.io}") List<String> imageHosts) {
         this.gateway = gateway;
         this.requests = requests;
+        this.bills = bills;
         this.branches = branches;
         this.branchAccess = branchAccess;
         this.practice = practice;
@@ -175,7 +177,15 @@ public class CounterPaymentService {
         permissions.require(BILL);
         UUID tenantId = TenantContext.requireTenantId();
         Request r = own(tenantId, id);
-        if (!"WAITING".equals(r.status())) {
+        return "WAITING".equals(r.status()) ? sync(tenantId, r) : view(r);
+    }
+
+    /**
+     * Reads one request back from Razorpay and keeps what it says: the one path of the counter, the webhook and "Check
+     * again". No permission check: the caller has made its own.
+     */
+    View sync(UUID tenantId, Request r) {
+        if (r.linkId() == null || "PAID".equals(r.status())) {
             return view(r);
         }
         try {
@@ -314,7 +324,10 @@ public class CounterPaymentService {
         }
         tx.executeWithoutResult(s -> {
             boolean moved = requests.move(tenantId, r.id(), seen.status(), null, null, null, seen.paymentId(), seen.paidAt(),
-                    TenantContext.userId().orElseThrow(), clock.instant());
+                    TenantContext.userId().orElse(null), clock.instant());
+            if (moved && seen.paymentId() != null) {
+                bills.paid(tenantId, seen.paymentId());
+            }
             if (moved) {
                 audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.CUSTOMER_RECEIPT, r.id(),
                         "PAID".equals(seen.status())
@@ -394,7 +407,7 @@ public class CounterPaymentService {
         return new View(r.id(), r.amount().toPlainString(), r.kind(), r.url(), null, r.status(), r.paymentId(), r.paidAt());
     }
 
-    private static MarunthagamException unavailable() {
+    static MarunthagamException unavailable() {
         return new MarunthagamException(HttpStatus.BAD_GATEWAY, "PAYMENT_GATEWAY_UNAVAILABLE",
                 "Razorpay refused the request or could not be reached. Test the keys in Integrations, or try again.");
     }
