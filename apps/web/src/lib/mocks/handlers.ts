@@ -12230,7 +12230,7 @@ const salesOrderHandlers = [
 // sessionStorage "meno.mock.challans" (comma separated) = "error" (every call answers 500), "noseries" (create answers 409),
 // "conflict" (the next dispatch / lr / deliver / cancel answers 409, stale).
 type MockChallanLine = { lineNo: number; orderLineId: string; itemId: string; itemName: string; itemCode?: string; qty: string; freeQty: string };
-type MockChallan = { cases?: { weightKg?: string; note?: string; lines: { lineNo: number; qty: string }[] }[]; id: string; branchId: string; branchName: string; docNo: string; docDate: string; orderId: string; orderNo: string; customerId: string; customerName: string; status: "PACKED" | "DISPATCHED" | "DELIVERED" | "CANCELLED"; parcels: number; notes?: string; transporterId?: string; transporterName?: string; vehicleNo?: string; lrNo?: string; lrDate?: string; packedAt: string; dispatchedAt?: string; deliveredAt?: string; receivedBy?: string; cancelledAt?: string; cancelReason?: string; lines: MockChallanLine[]; version: number };
+type MockChallan = { invoiceId?: string; invoiceNo?: string; cases?: { weightKg?: string; note?: string; lines: { lineNo: number; qty: string }[] }[]; id: string; branchId: string; branchName: string; docNo: string; docDate: string; orderId: string; orderNo: string; customerId: string; customerName: string; status: "PACKED" | "DISPATCHED" | "DELIVERED" | "CANCELLED"; parcels: number; notes?: string; transporterId?: string; transporterName?: string; vehicleNo?: string; lrNo?: string; lrDate?: string; packedAt: string; dispatchedAt?: string; deliveredAt?: string; receivedBy?: string; cancelledAt?: string; cancelReason?: string; lines: MockChallanLine[]; version: number };
 type ChallanStore = { challans: MockChallan[]; counter: number; keys: Record<string, string> };
 const CHALLAN_KEY = "meno.mock-challans.v1";
 const CHALLAN_STATUSES = ["PACKED", "DISPATCHED", "DELIVERED", "CANCELLED"];
@@ -12250,7 +12250,7 @@ const challanStores = (): Record<string, ChallanStore> => {
 };
 const challanStore = (t: MockTenant) => challanStores()[t.id] ?? { challans: [], counter: 0, keys: {} };
 const saveChallanStore = (t: MockTenant, store: ChallanStore) => sessionStorage.setItem(CHALLAN_KEY, JSON.stringify({ ...challanStores(), [t.id]: store }));
-const challanSummary = (c: MockChallan) => ({ id: c.id, branchId: c.branchId, branchName: c.branchName, docNo: c.docNo, docDate: c.docDate, orderId: c.orderId, orderNo: c.orderNo, customerId: c.customerId, customerName: c.customerName, status: c.status, parcels: c.parcels, lineCount: c.lines.length, transporterName: c.transporterName, vehicleNo: c.vehicleNo, lrNo: c.lrNo, dispatchedAt: c.dispatchedAt, deliveredAt: c.deliveredAt, version: c.version });
+const challanSummary = (c: MockChallan) => ({ id: c.id, branchId: c.branchId, branchName: c.branchName, docNo: c.docNo, docDate: c.docDate, orderId: c.orderId, orderNo: c.orderNo, customerId: c.customerId, customerName: c.customerName, status: c.status, parcels: c.parcels, lineCount: c.lines.length, transporterName: c.transporterName, vehicleNo: c.vehicleNo, lrNo: c.lrNo, dispatchedAt: c.dispatchedAt, deliveredAt: c.deliveredAt, version: c.version, invoiceId: c.invoiceId, invoiceNo: c.invoiceNo });
 const challanDetail = (c: MockChallan) => ({ ...challanSummary(c), customer: { id: c.customerId, name: c.customerName }, fyId: "00000000-0000-4000-8000-0000000000f1", notes: c.notes, transporterId: c.transporterId, lrDate: c.lrDate, packedAt: c.packedAt, receivedBy: c.receivedBy, cancelledAt: c.cancelledAt, cancelReason: c.cancelReason, lines: c.lines });
 const challanReply = (c: MockChallan, status = 200) => HttpResponse.json(challanDetail(c), { status, headers: { ETag: `"${c.version}"` } });
 /** What is left of each line of an order: ordered minus what live (not cancelled) challans took. */
@@ -12760,6 +12760,15 @@ const parcelsReply = (c: MockChallan) => {
   const unassigned = c.lines.filter((l) => (room.get(l.lineNo) ?? d(0)).gt(0)).map((l) => ({ lineNo: l.lineNo, itemCode: l.itemCode, itemName: l.itemName, qty: fixed(room.get(l.lineNo) ?? d(0), 3) }));
   return HttpResponse.json({ challanId: c.id, docNo: c.docNo, docDate: c.docDate, status: c.status, customerName: c.customerName, orderNo: c.orderNo, parcels: c.parcels, version: c.version, cases, unassigned }, { headers: { ETag: `"${c.version}"` } });
 };
+/** What the chosen challans carried together, per order line. */
+const mockChallanSent = (chosen: MockChallan[]) => {
+  const sent = new Map<string, { orderLineId: string; itemId: string; itemCode?: string; itemName: string; qty: string; freeQty: string }>();
+  for (const l of chosen.flatMap((c) => c.lines)) {
+    const s = sent.get(l.orderLineId);
+    sent.set(l.orderLineId, { orderLineId: l.orderLineId, itemId: l.itemId, itemCode: l.itemCode, itemName: l.itemName, qty: d(l.qty).plus(s?.qty ?? "0").toString(), freeQty: d(l.freeQty).plus(s?.freeQty ?? "0").toString() });
+  }
+  return [...sent.values()];
+};
 const challanHandlers = [
   http.get(
     `${API}/delivery-challans/options`,
@@ -12864,6 +12873,42 @@ const challanHandlers = [
       const next: MockChallan = { ...c, cases: b.cases, parcels: b.cases.length, version: c.version + 1 };
       saveChallanStore(tenant, { ...store, challans: store.challans.map((x) => (x.id === c.id ? next : x)) });
       return parcelsReply(next);
+    }),
+  ),
+  http.get(
+    `${API}/delivery-challans/:id/invoice-plan`,
+    withAuth(({ user, tenant, params, request }) => {
+      if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
+      const all = challanStore(tenant).challans;
+      const first = all.find((x) => x.id === params.id);
+      if (!first) return problem(404, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist.");
+      if (first.invoiceNo) return problem(409, "SALES_CHALLAN_ALREADY_INVOICED", `Challan ${first.docNo} is already invoiced as ${first.invoiceNo}.`);
+      const ids = new URL(request.url).searchParams.getAll("challanIds").flatMap((v) => v.split(","));
+      const open = all.filter((c) => c.orderId === first.orderId && ["DISPATCHED", "DELIVERED"].includes(c.status) && !c.invoiceNo);
+      const sent = mockChallanSent(open.filter((c) => ids.includes(c.id)));
+      return HttpResponse.json({
+        orderId: first.orderId, orderNo: first.orderNo, customerName: first.customerName, branchName: first.branchName, ready: !challanFlag("short"),
+        challans: open.map((c) => ({ id: c.id, docNo: c.docNo, docDate: c.docDate, status: c.status, lineCount: c.lines.length, chosen: ids.includes(c.id) })),
+        lines: sent.map((l) => ({ ...l, shortfall: challanFlag("short") ? "2" : "0", overOrder: "0", batches: [{ batchId: `${l.itemId}-b1`, batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "50", qty: l.qty, freeQty: l.freeQty }, { batchId: `${l.itemId}-b2`, batchNo: "AMX-2", expiryDate: "2028-03-31", onHand: "50", qty: "0", freeQty: "0" }] })),
+      });
+    }),
+  ),
+  http.post(
+    `${API}/delivery-challans/invoice`,
+    withAuth(async ({ user, tenant, request }) => {
+      if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
+      const b = (await request.json()) as { challanIds?: string[]; pharmacistId?: string; lines?: { orderLineId: string; batchId: string; qty?: string; freeQty?: string }[] };
+      const store = challanStore(tenant);
+      const chosen = store.challans.filter((c) => b.challanIds?.includes(c.id));
+      const billed = chosen.find((c) => c.invoiceNo);
+      if (billed) return problem(409, "SALES_CHALLAN_ALREADY_INVOICED", `Challan ${billed.docNo} is already invoiced as ${billed.invoiceNo}.`);
+      for (const s of mockChallanSent(chosen)) {
+        const sum = (f: "qty" | "freeQty") => (b.lines ?? []).filter((l) => l.orderLineId === s.orderLineId).reduce((n, l) => n.plus(l[f] || "0"), d(0));
+        if (!sum("qty").eq(s.qty) || !sum("freeQty").eq(s.freeQty)) return problem(422, "SALES_CHALLAN_INVOICE_QTY_MISMATCH", `${s.itemName}: the challans carried ${s.qty}. The batches must add up to exactly that.`);
+      }
+      const made = { invoiceId: newId(), invoiceNo: `INV/26-27/${String(store.challans.filter((c) => c.invoiceNo).length + 101).padStart(5, "0")}` };
+      saveChallanStore(tenant, { ...store, challans: store.challans.map((c) => (chosen.includes(c) ? { ...c, ...made, version: c.version + 1 } : c)) });
+      return HttpResponse.json({ ...made, grandTotal: "456.00", remaining: "0", fulfilled: true });
     }),
   ),
   http.get(

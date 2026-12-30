@@ -31,7 +31,7 @@ public class DeliveryChallanStore {
             UUID orderId, String orderNo, UUID customerId, String customerCode, String customerName, String status,
             int parcels, String notes, UUID transporterId, String transporterName, String vehicleNo, String lrNo,
             LocalDate lrDate, Instant packedAt, Instant dispatchedAt, Instant deliveredAt, String receivedBy,
-            Instant cancelledAt, String cancelReason, long version, int lineCount) {
+            Instant cancelledAt, String cancelReason, long version, int lineCount, UUID invoiceId, String invoiceNo) {
     }
 
     public record Line(int lineNo, UUID orderLineId, UUID itemId, String itemCode, String itemName, BigDecimal qty,
@@ -60,7 +60,7 @@ public class DeliveryChallanStore {
                    o.doc_no as order_no, c.party_id, p.code as customer_code, p.name as customer_name, c.status,
                    c.parcels, c.notes, c.transporter_id, t.name as transporter_name, c.vehicle_no, c.lr_no, c.lr_date,
                    c.packed_at, c.dispatched_at, c.delivered_at, c.received_by, c.cancelled_at, c.cancel_reason,
-                   c.version,
+                   c.version, inv.id as invoice_id, inv.doc_no as invoice_no,
                    (select count(*) from delivery_challan_line l
                      where l.tenant_id = c.tenant_id and l.challan_id = c.id) as line_count
               from delivery_challan c
@@ -68,6 +68,7 @@ public class DeliveryChallanStore {
               join sales_order o on o.id = c.order_id and o.tenant_id = c.tenant_id
               join party p on p.id = c.party_id and p.tenant_id = c.tenant_id
               left join transporter t on t.id = c.transporter_id and t.tenant_id = c.tenant_id
+              left join sales_invoice inv on inv.id = c.sales_invoice_id and inv.tenant_id = c.tenant_id and inv.status <> 'CANCELLED'
              where c.tenant_id = :tenantId""";
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -193,6 +194,28 @@ public class DeliveryChallanStore {
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 
+    /** Challans of an order whose goods have left and that no live invoice billed yet, oldest first. */
+    public List<Header> billable(UUID tenantId, UUID orderId) {
+        return jdbc.query(SELECT + " and c.order_id = :orderId and c.status in ('DISPATCHED', 'DELIVERED') and inv.id is null"
+                + " order by c.doc_date, c.created_at, c.id", tenant(tenantId).addValue("orderId", orderId), DeliveryChallanStore::header);
+    }
+
+    /** Whether this invoice was made with this Idempotency-Key (a retried request). */
+    public boolean invoiceHasKey(UUID tenantId, UUID invoiceId, UUID key) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("select exists (select 1 from sales_invoice where tenant_id = :tenantId and id = :id and idempotency_key = :key)",
+                tenant(tenantId).addValue("id", invoiceId).addValue("key", key), Boolean.class));
+    }
+
+    /** Ties the challans to the invoice that billed them; the version moves so an open page reloads. */
+    public void markInvoiced(UUID tenantId, List<UUID> ids, UUID invoiceId, UUID userId, Instant now) {
+        jdbc.update("""
+                update delivery_challan set sales_invoice_id = :invoiceId, invoiced_at = :now, updated_at = :now,
+                       updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id in (:ids)""",
+                tenant(tenantId).addValue("ids", ids).addValue("invoiceId", invoiceId).addValue("now", Timestamp.from(now))
+                        .addValue("userId", userId));
+    }
+
     public void markCancelled(UUID tenantId, UUID id, String reason, UUID userId, Instant now) {
         jdbc.update("""
                 update delivery_challan set status = 'CANCELLED', cancelled_at = :now, cancel_reason = :reason,
@@ -281,7 +304,7 @@ public class DeliveryChallanStore {
                 rs.getString("lr_no"), rs.getDate("lr_date") == null ? null : rs.getDate("lr_date").toLocalDate(),
                 instant(rs, "packed_at"), instant(rs, "dispatched_at"), instant(rs, "delivered_at"),
                 rs.getString("received_by"), instant(rs, "cancelled_at"), rs.getString("cancel_reason"),
-                rs.getLong("version"), rs.getInt("line_count"));
+                rs.getLong("version"), rs.getInt("line_count"), rs.getObject("invoice_id", UUID.class), rs.getString("invoice_no"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

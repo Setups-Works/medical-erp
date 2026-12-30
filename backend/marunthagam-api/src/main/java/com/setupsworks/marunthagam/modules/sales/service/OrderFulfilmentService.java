@@ -252,6 +252,27 @@ public class OrderFulfilmentService {
         return new Invoiced(created.id(), posted.docNo(), posted.totals() == null ? null : posted.totals().net(), qty(remaining), left.isEmpty());
     }
 
+    /** An invoice made earlier from this order, for a retried request. */
+    Invoiced made(UUID tenantId, UUID orderId, UUID invoiceId) {
+        var invoice = invoices.get(invoiceId);
+        BigDecimal left = store.lines(tenantId, orderId).stream().map(OrderFulfilmentService::pendingOf).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return new Invoiced(invoiceId, invoice.docNo(), invoice.totals() == null ? null : invoice.totals().net(), qty(left), left.signum() == 0);
+    }
+
+    /** What an order line still has pending, and the batches that can cover the medicine here, earliest expiry first. */
+    record Open(BigDecimal qty, BigDecimal freeQty, List<Batch> batches) {
+    }
+
+    /** By order line, for the invoice raised from delivery challans. Checks the order is one of the person's branches. */
+    Map<UUID, Open> open(UUID tenantId, UUID orderId) {
+        SalesOrderStore.Header order = order(tenantId, orderId, false);
+        List<Line> lines = store.lines(tenantId, orderId);
+        Map<UUID, List<Batch>> byItem = lines.isEmpty() ? Map.of() : stock.sellable(tenantId, order.branchId(), lines.stream().map(Line::itemId).distinct().toList(), lastBlocked()).stream()
+                .collect(Collectors.groupingBy(Batch::itemId));
+        return lines.stream().collect(Collectors.toMap(Line::id, l -> new Open(l.qty().subtract(l.invoicedQty()).max(BigDecimal.ZERO), l.freeQty().subtract(l.invoicedFree()).max(BigDecimal.ZERO),
+                byItem.getOrDefault(l.itemId(), List.of()))));
+    }
+
     // ------------------------------------------------------------------ helpers
 
     private SalesOrderStore.Header order(UUID tenantId, UUID id, boolean forUpdate) {
@@ -270,7 +291,7 @@ public class OrderFulfilmentService {
         return today().minusDays(1).plusDays(settings.number("stock.expiry_block_days"));
     }
 
-    private static BigDecimal number(String text, String field) {
+    static BigDecimal number(String text, String field) {
         if (text == null || text.isBlank()) {
             return BigDecimal.ZERO;
         }
@@ -290,7 +311,7 @@ public class OrderFulfilmentService {
         return v.stripTrailingZeros().toPlainString();
     }
 
-    private static String qty(BigDecimal v) {
+    static String qty(BigDecimal v) {
         return v.setScale(3, RoundingMode.HALF_UP).stripTrailingZeros().toPlainString();
     }
 }

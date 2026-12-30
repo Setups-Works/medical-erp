@@ -213,6 +213,104 @@ class OrderFulfilmentIntegrationTest {
         mvc.perform(get(BASE + "/pending")).andExpect(status().isUnauthorized());
     }
 
+    private static final String CHALLANS = "/api/v1/delivery-challans";
+
+    private String challan(SignedUp o, String orderId, boolean send, String... lines) throws Exception {
+        String res = call(post(CHALLANS).contentType(JSON).content("{\"orderId\":\"%s\",\"parcels\":1,\"lines\":[%s]}".formatted(orderId, String.join(",", lines))), o).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String id = JsonPath.read(res, "$.id");
+        if (send) {
+            call(post(CHALLANS + "/" + id + "/dispatch").contentType(JSON).header("If-Match", "\"0\"").content("{}"), o).andExpect(status().isOk());
+        }
+        return id;
+    }
+
+    private static String sent(String orderLineId, String qty, String free) {
+        return "{\"orderLineId\":\"%s\",\"qty\":\"%s\",\"freeQty\":\"%s\"}".formatted(orderLineId, qty, free);
+    }
+
+    private static String batch(String orderLineId, UUID batch, String qty, String free) {
+        return "{\"orderLineId\":\"%s\",\"batchId\":\"%s\",\"qty\":\"%s\",\"freeQty\":\"%s\"}".formatted(orderLineId, batch, qty, free);
+    }
+
+    private static String bill(Stock s, List<String> challans, String... lines) {
+        return "{\"challanIds\":[%s],\"pharmacistId\":\"%s\",\"lines\":[%s]}".formatted(String.join(",", challans.stream().map(c -> "\"" + c + "\"").toList()), s.pharmacist(), String.join(",", lines));
+    }
+
+    @Test
+    void oneInvoiceBillsExactlyWhatTheChallansCarriedAndOnlyOnce() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "ful-dc", "items-terms");
+        Stock s = shop(o);
+        series(o, s.branch(), s.fy(), "DC", "DC");
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update stock_balance set qty = 8 where batch_id = ?", s.amoxBatch()));
+        String order = confirmedOrder(o, s);
+        String amox = lineId(o, order, s.amox());
+        String cetri = lineId(o, order, s.cetri());
+        String first = challan(o, order, true, sent(amox, "4", "1"));
+        String second = challan(o, order, true, sent(amox, "2", "0"), sent(cetri, "4", "0"));
+        String packed = challan(o, order, false, sent(amox, "1", "0"));
+
+        // The plan: both sent challans are offered, the packed one isn't; ticking both adds them up.
+        call(get(CHALLANS + "/" + first + "/invoice-plan"), o).andExpect(status().isOk()).andExpect(jsonPath("$.ready").value(true)).andExpect(jsonPath("$.challans.length()").value(2))
+                .andExpect(jsonPath("$.lines.length()").value(1)).andExpect(jsonPath("$.lines[0].qty").value("4")).andExpect(jsonPath("$.lines[0].freeQty").value("1"))
+                .andExpect(jsonPath("$.lines[0].batches[0].qty").value("4")).andExpect(jsonPath("$.lines[0].batches[0].freeQty").value("1"));
+        call(get(CHALLANS + "/" + first + "/invoice-plan").param("challanIds", first, second), o).andExpect(jsonPath("$.lines.length()").value(2)).andExpect(jsonPath("$.lines[0].qty").value("6"));
+        call(get(CHALLANS + "/" + packed + "/invoice-plan"), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_CHALLAN_NOT_SENT"));
+
+        // Not a unit less or more than was sent, and nothing left out.
+        String[][] wrong = { { batch(amox, s.amoxBatch(), "5", "1"), batch(cetri, s.cetriBatch(), "4", "0") }, { batch(amox, s.amoxBatch(), "7", "1"), batch(cetri, s.cetriBatch(), "4", "0") },
+                { batch(amox, s.amoxBatch(), "6", "1") }, { batch(amox, s.amoxBatch(), "6", "0"), batch(cetri, s.cetriBatch(), "4", "0") } };
+        for (String[] lines : wrong) {
+            call(post(CHALLANS + "/invoice").contentType(JSON).content(bill(s, List.of(first, second), lines)), o).andExpect(status().isUnprocessableEntity())
+                    .andExpect(jsonPath("$.code").value("SALES_CHALLAN_INVOICE_QTY_MISMATCH"));
+        }
+        call(post(CHALLANS + "/invoice").contentType(JSON).content(bill(s, List.of(packed), batch(amox, s.amoxBatch(), "1", "0"))), o).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SALES_CHALLAN_NOT_SENT"));
+
+        // One invoice for both: 6 paid and 1 free amox, 4 cetri.
+        String key = UUID.randomUUID().toString();
+        String body = bill(s, List.of(first, second), batch(amox, s.amoxBatch(), "6", "1"), batch(cetri, s.cetriBatch(), "4", "0"));
+        String made = call(post(CHALLANS + "/invoice").contentType(JSON).header("Idempotency-Key", key).content(body), o).andExpect(status().isOk()).andExpect(jsonPath("$.remaining").value("5"))
+                .andReturn().getResponse().getContentAsString();
+        String invoiceId = JsonPath.read(made, "$.invoiceId");
+        String invoiceNo = JsonPath.read(made, "$.invoiceNo");
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select taxable_total from sales_invoice where id = ?::uuid", java.math.BigDecimal.class, invoiceId))).isEqualByComparingTo("576");
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select qty from stock_balance where batch_id = ?", java.math.BigDecimal.class, s.amoxBatch()))).isEqualByComparingTo("1");
+        call(get(CHALLANS + "/" + first), o).andExpect(jsonPath("$.invoiceNo").value(invoiceNo)).andExpect(jsonPath("$.invoiceId").value(invoiceId));
+        // The same request again gives the same invoice; a new one is refused; nothing is billed twice.
+        call(post(CHALLANS + "/invoice").contentType(JSON).header("Idempotency-Key", key).content(body), o).andExpect(status().isOk()).andExpect(jsonPath("$.invoiceId").value(invoiceId)).andExpect(jsonPath("$.remaining").value("5"));
+        call(post(CHALLANS + "/invoice").contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(bill(s, List.of(second), batch(amox, s.amoxBatch(), "2", "0"), batch(cetri, s.cetriBatch(), "4", "0"))), o)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_CHALLAN_ALREADY_INVOICED"));
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select count(*) from sales_invoice", Integer.class))).isEqualTo(1);
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select count(*) from audit_log where entity_type = 'DELIVERY_CHALLAN' and entity_id in (?, ?) and summary like 'Invoiced%'", Integer.class, first, second))).isEqualTo(2);
+    }
+
+    @Test
+    void goodsInvoicedFromTheOrderCantBeBilledAgainFromTheirChallan() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "ful-dc2", "items-terms");
+        Stock s = shop(o);
+        series(o, s.branch(), s.fy(), "DC", "DC");
+        String order = confirmedOrder(o, s);
+        String cetri = lineId(o, order, s.cetri());
+        String sent = challan(o, order, true, sent(cetri, "4", "0"));
+        call(post(BASE + "/" + order + "/invoice").contentType(JSON).content("{\"pharmacistId\":\"%s\",\"lines\":[%s]}".formatted(s.pharmacist(), batch(cetri, s.cetriBatch(), "3", "0"))), o).andExpect(status().isOk());
+        call(get(CHALLANS + "/" + sent + "/invoice-plan"), o).andExpect(jsonPath("$.ready").value(false)).andExpect(jsonPath("$.lines[0].overOrder").value("3"));
+        call(post(CHALLANS + "/invoice").contentType(JSON).content(bill(s, List.of(sent), batch(cetri, s.cetriBatch(), "4", "0"))), o).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_ORDER_QTY_EXCEEDS_PENDING"));
+
+        // Challans of two orders don't share an invoice; other people can't see or bill them.
+        String otherOrder = confirmedOrder(o, s);
+        String elsewhere = challan(o, otherOrder, true, sent(lineId(o, otherOrder, s.cetri()), "1", "0"));
+        call(post(CHALLANS + "/invoice").contentType(JSON).content(bill(s, List.of(sent, elsewhere), batch(cetri, s.cetriBatch(), "4", "0"))), o).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_CHALLAN_ORDER_MIXED"));
+        SignedUp other = CrossTenantSupport.signUp(mvc, "ful-dc3", "items-terms");
+        call(get(CHALLANS + "/" + sent + "/invoice-plan"), other).andExpect(status().isNotFound());
+        call(post(CHALLANS + "/invoice").contentType(JSON).content(bill(s, List.of(sent), batch(cetri, s.cetriBatch(), "4", "0"))), other).andExpect(status().isNotFound());
+        String operator = staff(o, "BILLING_OPERATOR", s.branch());
+        mvc.perform(get(CHALLANS + "/" + sent + "/invoice-plan").header("Authorization", operator)).andExpect(status().isForbidden());
+        mvc.perform(post(CHALLANS + "/invoice").contentType(JSON).header("Authorization", operator).content(bill(s, List.of(sent), batch(cetri, s.cetriBatch(), "4", "0")))).andExpect(status().isForbidden());
+    }
+
     private ResultActions call(MockHttpServletRequestBuilder req, SignedUp who) throws Exception {
         return mvc.perform(req.header("Authorization", who.bearer()));
     }

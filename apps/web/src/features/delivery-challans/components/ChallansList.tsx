@@ -3,7 +3,7 @@
 import type { DeliveryChallanSummary } from "@marunthagam/api-client";
 import { Button, DataTable, EmptyState, Skeleton, formatDate, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanStatus } from "../utils";
+import { canCancelChallan, canDeliver, canDispatch, canInvoiceChallan, canUpdateLr, challanStatus } from "../utils";
 
 export type ChallanRowAction = "dispatch" | "lr" | "deliver" | "cancel";
 
@@ -68,7 +68,7 @@ export function ChallansList({ rows, loading, filtered, showBranch, canManage, r
             </span>
             <span className="text-[13.5px] text-ink">{r.customerName}</span>
             <span className="text-[12.5px] text-ink-3">
-              {[formatDate(r.docDate), `Order ${r.orderNo}`, showBranch ? r.branchName : null, r.transporterName, r.vehicleNo, r.lrNo ? `L.R. ${r.lrNo}` : null].filter(Boolean).join(" · ")}
+              {[formatDate(r.docDate), `Order ${r.orderNo}`, showBranch ? r.branchName : null, r.transporterName, r.vehicleNo, r.lrNo ? `L.R. ${r.lrNo}` : null, r.invoiceNo ? `Invoice ${r.invoiceNo}` : null].filter(Boolean).join(" · ")}
             </span>
             {actions(r)}
           </li>
@@ -90,7 +90,10 @@ export function ChallansList({ rows, loading, filtered, showBranch, canManage, r
           { key: "vehicle", header: "Vehicle", cell: (r: DeliveryChallanSummary) => r.vehicleNo ?? <span className="text-ink-4">—</span> },
           { key: "lr", header: "L.R. no.", cell: (r: DeliveryChallanSummary) => r.lrNo ?? <span className="text-ink-4">{r.dispatchedAt ? "Not added" : "—"}</span> },
         ]
-      : [{ key: "lines", header: "Lines", numeric: true, cell: (r: DeliveryChallanSummary) => r.lineCount }]),
+      : [
+          { key: "lines", header: "Lines", numeric: true, cell: (r: DeliveryChallanSummary) => r.lineCount },
+          { key: "invoice", header: "Invoice", cell: (r: DeliveryChallanSummary) => (r.invoiceNo ? <span className="font-mono text-[13px]">{r.invoiceNo}</span> : <span className="text-ink-4">{canInvoiceChallan(r) ? "Not invoiced" : "—"}</span>) },
+        ]),
     { key: "status", header: "Status", cell: badge },
   ];
   if (canManage) columns.push({ key: "actions", header: <span className="sr-only">Actions</span>, cell: (r) => actions(r) });
