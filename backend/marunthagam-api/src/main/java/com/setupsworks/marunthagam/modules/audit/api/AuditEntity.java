@@ -74,6 +74,7 @@ public enum AuditEntity {
     STOCK_LOCATION_MOVE("Stock location move"),
     ITEM_BRANCH_SETTING("Reorder level"),
     BATCH("Batch"),
+    MRP_REVISION("MRP revision"),
     STOCK_RECONCILIATION("Stock reconciliation"),
     IMPORT_TEMPLATE_JOB("Import template check"),
     PRESCRIPTION("Prescription record"),

@@ -374,6 +374,10 @@ export type SameBatch = S["SameBatch"];
 export type BatchMovement = S["BatchMovement"];
 export type BatchMovementPage = S["BatchMovementPage"];
 export type BatchStatusRequest = S["BatchStatusRequest"];
+// MRP revision (INV-19)
+export type MrpRevision = S["MrpRevision"];
+export type MrpRevisionRequest = S["MrpRevisionRequest"];
+export type ItemPriceEntry = S["ItemPriceEntry"];
 export type RecallLine = S["RecallLine"];
 export type RecallPage = S["RecallPage"];
 export type MovementPage = S["MovementPage"];
