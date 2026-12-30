@@ -53,7 +53,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Rules this task set itself (⚠ Prakalya to confirm; the list is also in the module AGENTS.md):
  * <ul>
  * <li>OPEN -> SUBMITTED ("sent to the supplier") -> SETTLED (credit note number, date and amount) or REJECTED (reason);
- * OPEN -> CANCELLED (reason). The last three are final. Nothing is deleted; editing a claim is not built.</li>
+ * OPEN -> CANCELLED (reason). The last three are final. Nothing is deleted; only an OPEN claim can be changed.</li>
  * <li>The claim date is today (injected Clock). The supplier must be active; a medicine must be active (a discontinued
  * medicine can be claimed: that is exactly when stock is stuck). At most {@code meno.returns.claim.max-lines} lines (200).</li>
  * <li>Per line: batch number (1 to 30 characters), expiry date (any date: an expiry claim is usually past it), a
@@ -248,6 +248,38 @@ public class SupplierClaimService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SUPPLIER_CLAIM, id,
                 "Supplier claim " + docNo + " on " + supplier.name()).after(snapshot(claim)));
         return new Created(claim, false);
+    }
+
+    /**
+     * Changes an OPEN claim: the supplier, the type, the notes and the lines, which are replaced. The number, the claim date
+     * and the branch stay, and the person must work at that branch. The same checks as raising it.
+     */
+    @Transactional
+    public SupplierClaimDetail update(UUID id, NewClaim cmd, String ifMatch) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Header claim = find(tenantId, id, true);
+        checkVersion(claim, ifMatch);
+        if (!status(claim.status()).canSubmit()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_CLAIM_NOT_EDITABLE",
+                    "Only a claim that has not been sent to the supplier can be changed.");
+        }
+        branch(tenantId, claim.branchId());
+        SupplierClaimDetail before = detail(tenantId, claim);
+        String type = claimType(cmd.claimType());
+        List<SupplierClaimStore.NewLine> lines = checkLines(cmd.lines());
+        String notes = notes(cmd.notes());
+        if (!claim.supplierId().equals(cmd.supplierId())) {
+            activeSupplier(tenantId, cmd.supplierId());
+        }
+        checkItems(cmd.lines());
+        BigDecimal total = lines.stream().map(SupplierClaimStore.NewLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
+        store.update(tenantId, id, cmd.supplierId(), type, notes, total, lines,
+                TenantContext.userId().orElse(null), clock.instant());
+        SupplierClaimDetail after = detail(tenantId, find(tenantId, id, false));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_CLAIM, id,
+                "Changed supplier claim " + claim.docNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
     }
 
     /** OPEN to SUBMITTED: the claim went to the supplier. {@code ifMatch} is the version the screen read. */

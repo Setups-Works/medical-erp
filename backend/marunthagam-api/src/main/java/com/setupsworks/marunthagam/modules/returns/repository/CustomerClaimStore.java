@@ -138,6 +138,30 @@ public class CustomerClaimStore {
                         .addValue("notes", r.notes())
                         .addValue("total", r.claimedTotal()).addValue("key", r.idempotencyKey())
                         .addValue("now", now).addValue("userId", r.userId()));
+        insertLines(r.tenantId(), id, lines, now, r.userId());
+        return id;
+    }
+
+    /** The new content of an open claim; its lines are replaced. */
+    public void update(UUID tenantId, UUID id, UUID customerId, String claimType, String invoiceRef, LocalDate invoiceDate,
+            String notes,
+            BigDecimal claimedTotal, List<NewLine> lines, UUID userId, Instant at) {
+        Timestamp now = Timestamp.from(at);
+        jdbc.update("""
+                update customer_claim set party_id = :partyId, claim_type = :claimType, invoice_ref = :invoiceRef,
+                       invoice_date = :invoiceDate, notes = :notes,
+                       claimed_total = :total, updated_at = :now, updated_by = :userId, version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                tenant(tenantId).addValue("id", id).addValue("partyId", customerId).addValue("claimType", claimType)
+                        .addValue("invoiceRef", invoiceRef).addValue("invoiceDate", invoiceDate)
+                        .addValue("notes", notes).addValue("total", claimedTotal).addValue("now", now)
+                        .addValue("userId", userId));
+        jdbc.update("delete from customer_claim_line where tenant_id = :tenantId and claim_id = :id",
+                tenant(tenantId).addValue("id", id));
+        insertLines(tenantId, id, lines, now, userId);
+    }
+
+    private void insertLines(UUID tenantId, UUID id, List<NewLine> lines, Timestamp now, UUID userId) {
         int lineNo = 1;
         for (NewLine l : lines) {
             jdbc.update("""
@@ -145,13 +169,12 @@ public class CustomerClaimStore {
                                                      qty, rate, amount, notes, created_at, created_by, updated_at, updated_by)
                     values (:id, :tenantId, :claimId, :lineNo, :itemId, :batchNo, :expiryDate, :qty, :rate, :amount, :notes, :now,
                             :userId, :now, :userId)""",
-                    tenant(r.tenantId()).addValue("id", Uuids.v7()).addValue("claimId", id)
+                    tenant(tenantId).addValue("id", Uuids.v7()).addValue("claimId", id)
                             .addValue("lineNo", lineNo++).addValue("itemId", l.itemId())
                             .addValue("batchNo", l.batchNo()).addValue("expiryDate", l.expiryDate()).addValue("qty", l.qty()).addValue("rate", l.rate())
                             .addValue("amount", l.amount()).addValue("notes", l.notes()).addValue("now", now)
-                            .addValue("userId", r.userId()));
+                            .addValue("userId", userId));
         }
-        return id;
     }
 
     public void markResolved(UUID tenantId, UUID id, String creditNoteNo, LocalDate creditNoteDate,

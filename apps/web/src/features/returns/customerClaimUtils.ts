@@ -5,6 +5,7 @@ import { problemMessage } from "@/lib/problem";
 export const CUSTOMER_CLAIMS_HREF = "/wholesale/claims/";
 export const NEW_CUSTOMER_CLAIM_HREF = "/wholesale/claims/new/";
 export const TRACKING_RETAILERS_HREF = "/purchase/claims/?view=retailers";
+export const editCustomerClaimHref = (id: string) => `${NEW_CUSTOMER_CLAIM_HREF}?edit=${id}`;
 export const CUSTOMER_CLAIM_NUMBER_SERIES_HREF = "/admin/number-series/";
 export const CUSTOMER_CLAIM_NOT_BUILT = "Stock is not changed and no credit note is posted: a claim is a record until you resolve it with the credit note you gave.";
 

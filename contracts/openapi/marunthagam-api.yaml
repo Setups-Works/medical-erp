@@ -8622,7 +8622,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_6
+      operationId: get_8
       responses:
         "200":
           content:
@@ -8648,7 +8648,7 @@ paths:
     put:
       description: "If-Match: its version. The registration of the main firm can't\
         \ change here. Saving without changes keeps the version."
-      operationId: update_5
+      operationId: update_7
       parameters:
       - in: header
         name: If-Match
@@ -11945,7 +11945,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to change the claim.
         Needs returns.customerclaim.view.
-      operationId: get_23
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -11973,6 +11973,76 @@ paths:
                 $ref: "#/components/schemas/CustomerClaimDetail"
           description: RETURNS_CUSTOMER_CLAIM_NOT_FOUND (also another tenant's claim)
       summary: One customer claim with its lines
+      tags:
+      - Customer claims
+    put:
+      description: "Only while OPEN. The customer, the type, the notes and the lines\
+        \ are replaced by the request; the number, the claim date and the branch stay\
+        \ (branchId is not read). Same checks as raising it. If-Match = the version.\
+        \ Needs returns.customerclaim.manage."
+      operationId: update_6
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CustomerClaimCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Field errors and RETURNS_CLAIM_* as when raising a claim
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "The claim, the customer or a medicine does not exist"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CUSTOMER_CLAIM_NOT_OPEN"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: Business rules as when raising a claim
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CustomerClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an open claim
       tags:
       - Customer claims
   /api/v1/customer-claims/{id}/cancel:
@@ -13904,7 +13974,7 @@ paths:
         \ dashboard_landing). A widget without permission is left out; one without\
         \ data is NOT_AVAILABLE with a reason. Money is 2 dp decimal text. Bill and\
         \ stock figures cover only the branches the person may use."
-      operationId: get_22
+      operationId: get_23
       responses:
         "200":
           content:
@@ -14701,7 +14771,7 @@ paths:
     get:
       description: "ETag = the version; send it back in If-Match to dispatch, deliver\
         \ or cancel. Needs sales.challan.view."
-      operationId: get_21
+      operationId: get_22
       parameters:
       - in: path
         name: id
@@ -15266,7 +15336,7 @@ paths:
   /api/v1/dispatch-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs sales.dispatch-check.view.
-      operationId: get_20
+      operationId: get_21
       parameters:
       - in: path
         name: id
@@ -16591,7 +16661,7 @@ paths:
   /api/v1/eway-bills/{id}:
     get:
       description: ETag = the version. Needs sales.eway.view.
-      operationId: get_5
+      operationId: get_6
       parameters:
       - in: path
         name: id
@@ -16617,7 +16687,7 @@ paths:
       - E-way bills
     put:
       description: If-Match = the version. Needs sales.eway.manage.
-      operationId: update_4
+      operationId: update_5
       parameters:
       - in: path
         name: id
@@ -18039,7 +18109,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -18076,7 +18146,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: update_3
+      operationId: update_4
       parameters:
       - in: path
         name: id
@@ -18639,7 +18709,7 @@ paths:
       description: ETag = the version; send it back in If-Match to cancel. Each line
         says whether its batch was already expired on the receipt date (expired).
         Needs purchase.grn.view.
-      operationId: get_19
+      operationId: get_20
       parameters:
       - in: path
         name: id
@@ -18844,7 +18914,7 @@ paths:
   /api/v1/grn-checks/{id}:
     get:
       description: ETag = the version; send it in If-Match to complete. Needs purchase.grn-check.view.
-      operationId: get_18
+      operationId: get_19
       parameters:
       - in: path
         name: id
@@ -19312,7 +19382,7 @@ paths:
         \ notes and returns are not netted; purchases are not included. Money and\
         \ quantities are decimal strings at 4 dp. This is a summary for review, not\
         \ a return."
-      operationId: get_17
+      operationId: get_18
       parameters:
       - in: query
         name: from
@@ -28343,7 +28413,7 @@ paths:
   /api/v1/platform/customers/{tenantId}/subscription:
     get:
       description: subscription is null while the business has no plan.
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: tenantId
@@ -32916,7 +32986,7 @@ paths:
       - Prescriptions
   /api/v1/prescriptions/{id}:
     get:
-      operationId: get_16
+      operationId: get_17
       parameters:
       - in: path
         name: id
@@ -34604,7 +34674,7 @@ paths:
   /api/v1/purchase-debit-notes/{id}:
     get:
       description: ETag = the version. Needs returns.debitnote.view.
-      operationId: get_15
+      operationId: get_16
       parameters:
       - in: path
         name: id
@@ -35535,7 +35605,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: id
@@ -35570,7 +35640,7 @@ paths:
         \ the number, order date and branch stay. If-Match = the version. Needs purchase.order.manage\
         \ and the order's branch. When the supplier or a line changes, an approval\
         \ asked or given for the order is withdrawn."
-      operationId: update_2
+      operationId: update_3
       parameters:
       - in: path
         name: id
@@ -36038,7 +36108,7 @@ paths:
   /api/v1/purchase-returns/{id}:
     get:
       description: ETag = the version. Needs returns.purchase.view.
-      operationId: get_14
+      operationId: get_15
       parameters:
       - in: path
         name: id
@@ -37250,7 +37320,7 @@ paths:
     get:
       description: With its lines and the supplies recorded. ETag = the version. Needs
         returns.replacement.view.
-      operationId: get_13
+      operationId: get_14
       parameters:
       - in: path
         name: id
@@ -41169,7 +41239,7 @@ paths:
     get:
       description: ETag = the version. salesReturn and invoice are null when the note
         names none. Needs returns.creditnote.view.
-      operationId: get_12
+      operationId: get_13
       parameters:
       - in: path
         name: id
@@ -41655,7 +41725,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to confirm or cancel.
         Needs sales.order.view.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -41690,7 +41760,7 @@ paths:
         \ of a DRAFT order; amounts are worked out again under the rules of a new\
         \ order. The number, branch and order date stay. If-Match = the version. Needs\
         \ sales.order.manage."
-      operationId: update_1
+      operationId: update_2
       parameters:
       - in: path
         name: id
@@ -42260,7 +42330,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_11
+      operationId: get_12
       parameters:
       - in: path
         name: id
@@ -43757,7 +43827,7 @@ paths:
         \ CANCEL, each with a reason when it can't be done). Money and quantities\
         \ are decimal text with 4 decimals. ETag = version. A draft, an unknown id\
         \ and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -47572,7 +47642,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -49856,7 +49926,7 @@ paths:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
         while the business has no plan).
-      operationId: get_8
+      operationId: get_9
       responses:
         "200":
           content:
@@ -50187,7 +50257,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_7
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -50215,6 +50285,76 @@ paths:
                 $ref: "#/components/schemas/SupplierClaimDetail"
           description: RETURNS_CLAIM_NOT_FOUND (also another tenant's claim)
       summary: One supplier claim with its batches
+      tags:
+      - Supplier claims
+    put:
+      description: "Only while OPEN. The supplier, the type, the notes and the lines\
+        \ are replaced by the request; the number, the claim date and the branch stay\
+        \ (branchId is not read). Same checks as raising it. If-Match = the version.\
+        \ Needs returns.claim.manage."
+      operationId: update_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SupplierClaimCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Field errors and RETURNS_CLAIM_* as when raising a claim
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "The claim, the supplier or a medicine does not exist"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: "COMMON_VERSION_CONFLICT, RETURNS_CLAIM_NOT_EDITABLE"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: Business rules as when raising a claim
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SupplierClaimDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change an open claim
       tags:
       - Supplier claims
   /api/v1/supplier-claims/{id}/cancel:

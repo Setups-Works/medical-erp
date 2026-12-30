@@ -5,6 +5,7 @@ import { problemMessage } from "@/lib/problem";
 
 export const CLAIMS_HREF = "/purchase/claims/";
 export const NEW_CLAIM_HREF = "/purchase/claims/new/";
+export const editClaimHref = (id: string) => `${NEW_CLAIM_HREF}?edit=${id}`;
 export const CLAIM_NUMBER_SERIES_HREF = "/admin/number-series/";
 export const CLAIM_NOT_BUILT = "Stock is not changed and no voucher is posted: a claim is a record until the supplier's credit note arrives.";
 
@@ -30,6 +31,8 @@ export function claimStatus(status: string | undefined): { label: string; tint: 
 
 /** What the person can do with a claim in each status (the API checks again). */
 export const canSendClaim = (status: string | undefined) => status === "OPEN";
+/** A claim can be changed until it is sent to the supplier. */
+export const canEditClaim = (status: string | undefined) => status === "OPEN";
 export const canCancelClaim = (status: string | undefined) => status === "OPEN";
 export const canAnswerClaim = (status: string | undefined) => status === "SUBMITTED";
 
