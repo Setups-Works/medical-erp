@@ -37,6 +37,8 @@ import com.setupsworks.marunthagam.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import tools.jackson.databind.ObjectMapper;
+
 /**
  * The read-only copy of one branch's counter that the desktop app keeps to bill when the server can't be reached
  * (DSK-02, POS-15). It carries the settings and limits of the person asking, the medicines with sellable stock and what
@@ -79,6 +81,22 @@ public class OfflineCatalogueService {
             boolean fefoOverride, int expiryBlockDays, String safetyMode, boolean confirmSafety, int refreshSeconds,
             int maxAgeHours, List<Option> tenders, List<Option> genders, List<Item> items, List<SaltPair> interactions,
             boolean truncated, String upiId, String upiName) {
+
+        Catalogue withoutItems() {
+            return new Catalogue(generatedAt, businessDate, tenantId, userId, branchId, branchName, mrpInclusive, roundToRupee,
+                    looseSale, fefoDefault, fefoOverride, expiryBlockDays, safetyMode, confirmSafety, refreshSeconds, maxAgeHours,
+                    tenders, genders, List.of(), interactions, truncated, upiId, upiName);
+        }
+    }
+
+    /** Part {@code no} of the copy: its medicines, and a hash that changes when any of them does. */
+    @Schema(name = "OfflinePart")
+    public record Part(int no, String hash, List<Item> items) {
+    }
+
+    /** What changed: {@code catalogue} without its medicines, and the parts that differ. A part with no medicines is gone. */
+    @Schema(name = "OfflineCatalogueChanges")
+    public record Changes(Catalogue catalogue, List<Part> parts) {
     }
 
     private final PosBillService posBills;
@@ -99,13 +117,16 @@ public class OfflineCatalogueService {
     private final int maxBatches;
     private final int refreshSeconds;
     private final int maxAgeHours;
+    private final int parts;
+    private final ObjectMapper json;
 
     OfflineCatalogueService(PosBillService posBills, BillingItems items, SaleStock stock, StockReservations reservations,
             TaxRateDirectory taxRates, DiscountLimit discounts, DispensingFacts facts, DrugReference reference,
             OfflineBills devices, SellerTaxes sellerTax, SettingsFacade settings, LookupLists lookups, TenantFacade tenants, PermissionChecker permissions, Clock clock,
             @Value("${meno.sync.offline-catalogue-max-batches:20000}") int maxBatches,
             @Value("${meno.sync.offline-catalogue-refresh-seconds:300}") int refreshSeconds,
-            @Value("${meno.sync.offline-catalogue-max-age-hours:72}") int maxAgeHours) {
+            @Value("${meno.sync.offline-catalogue-max-age-hours:72}") int maxAgeHours,
+            @Value("${meno.sync.offline-catalogue-parts:256}") int parts, ObjectMapper json) {
         this.posBills = posBills;
         this.items = items;
         this.stock = stock;
@@ -124,6 +145,8 @@ public class OfflineCatalogueService {
         this.maxBatches = maxBatches;
         this.refreshSeconds = refreshSeconds;
         this.maxAgeHours = maxAgeHours;
+        this.parts = parts;
+        this.json = json;
     }
 
     /** {@code deviceId}: the registered computer; its branch wins over {@code branchId}, since its bills must be of it. */
@@ -188,6 +211,36 @@ public class OfflineCatalogueService {
                 options("pos_tender").stream().filter(o -> !ONLINE_ONLY_TENDERS.contains(o.code())).toList(),
                 options("gender"), out, interactions, truncated, settings.text("invoice.upi_id"),
                 tenants.displayName(tenantId).orElse(null));
+    }
+
+    /**
+     * The same copy, but only the parts the computer doesn't already have (ADR-0033). Nothing is remembered here: the
+     * computer says which hash it holds for each part, so a lost or repeated answer can't put the two out of step.
+     */
+    @Transactional
+    public Changes changes(UUID deviceId, UUID branchId, Map<Integer, String> held) {
+        Catalogue all = catalogue(deviceId, branchId);
+        Map<Integer, List<Item>> byPart = new java.util.TreeMap<>();
+        all.items().stream().sorted(java.util.Comparator.comparing(Item::id))
+                .forEach(i -> byPart.computeIfAbsent(Math.floorMod(i.id().hashCode(), parts), p -> new ArrayList<>()).add(i));
+        List<Part> changed = new ArrayList<>();
+        byPart.forEach((no, medicines) -> {
+            String hash = hash(medicines);
+            if (!hash.equals(held.get(no))) {
+                changed.add(new Part(no, hash, medicines));
+            }
+        });
+        held.keySet().stream().filter(no -> !byPart.containsKey(no)).sorted().forEach(no -> changed.add(new Part(no, "", List.of())));
+        return new Changes(all.withoutItems(), changed);
+    }
+
+    private String hash(List<Item> medicines) {
+        try {
+            byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(medicines));
+            return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.Arrays.copyOf(digest, 16));
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private List<Option> options(String list) {

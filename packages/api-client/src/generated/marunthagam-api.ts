@@ -15199,6 +15199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/offline-catalogue/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What changed in the counter's offline copy
+         * @description The computer sends the hash of each part it holds and gets the copy's settings and only the parts that differ; a part with no medicines is to be removed. It changes nothing.
+         */
+        post: operations["offlineCatalogueChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/options": {
         parameters: {
             query?: never;
@@ -36471,6 +36491,22 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        OfflineCatalogueChanges: {
+            catalogue?: components["schemas"]["OfflineCatalogue"];
+            parts?: components["schemas"]["OfflinePart"][];
+        };
+        OfflineCatalogueChangesRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            parts: components["schemas"]["OfflineHeldPart"][];
+        };
+        OfflineHeldPart: {
+            hash: string;
+            /** Format: int32 */
+            no?: number;
+        };
         OfflineItem: {
             barcodes?: string[];
             batches?: components["schemas"]["OfflineBatch"][];
@@ -36498,6 +36534,12 @@ export interface components {
         OfflineOption: {
             code?: string;
             label?: string;
+        };
+        OfflinePart: {
+            hash?: string;
+            items?: components["schemas"]["OfflineItem"][];
+            /** Format: int32 */
+            no?: number;
         };
         OfflineSaltPair: {
             otherSalt?: string;
@@ -81852,6 +81894,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OfflineCatalogue"];
+                };
+            };
+        };
+    };
+    offlineCatalogueChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineCatalogueChangesRequest"];
+            };
+        };
+        responses: {
+            /** @description The settings and the changed parts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogueChanges"];
+                };
+            };
+            /** @description SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogueChanges"];
                 };
             };
         };

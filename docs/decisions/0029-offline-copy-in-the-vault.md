@@ -1,6 +1,6 @@
 # ADR-0029: The desktop's offline copy is an encrypted vault file, not a database
 
-- Status: Accepted
+- Status: Accepted; storage and refresh replaced by [ADR-0033](0033-offline-data-in-sqlite.md)
 - Date: 2026-12-24
 - Deciders: AI agent for Hub #309 / #244 (for review by Nitheesh)
 

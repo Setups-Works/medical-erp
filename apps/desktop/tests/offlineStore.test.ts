@@ -1,8 +1,9 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { isStorable, registerOfflineStore } from "../src/devices/offlineStore";
+import { isStorable, parseCopyChange, registerOfflineStore } from "../src/devices/offlineStore";
+import { LocalDb } from "../src/offline/db/localDb";
 import { Vault, type Keystore } from "../src/devices/vault";
 
 const keystore: Keystore = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from([...Buffer.from(s)].map((b) => b ^ 0x5a)), decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString() };
@@ -18,20 +19,22 @@ function store(keys: Keystore = keystore) {
   dirs.push(root);
   const at = join(root, "vault");
   const vault = new Vault(at, keys);
+  const db = new LocalDb(at, vault);
   const handlers = new Map<string, (event: unknown, value?: unknown) => unknown>();
-  registerOfflineStore({ handle: (channel: string, fn: (event: unknown, value?: unknown) => unknown) => void handlers.set(channel, fn) } as never, vault);
-  return { at, vault, call: async (channel: string, value?: unknown) => handlers.get(channel)!(null, value) };
+  registerOfflineStore({ handle: (channel: string, fn: (event: unknown, value?: unknown) => unknown) => void handlers.set(channel, fn) } as never, vault, db);
+  return { at, vault, db, call: async (channel: string, value?: unknown) => handlers.get(channel)!(null, value) };
 }
 
 describe("the offline copy on disk", () => {
   it("is encrypted, comes back whole, can be cleared, and goes with a wipe", async () => {
     const s = store();
     expect(await s.call("meno:catalogue-save", catalogue)).toBe(true);
-    expect(readFileSync(join(s.at, "catalogue.bin")).toString()).not.toContain("Paracetamol");
-    expect(await s.call("meno:catalogue-load")).toBe(catalogue);
+    for (const f of readdirSync(s.at)) expect(readFileSync(join(s.at, f)).toString("latin1")).not.toContain("Paracetamol");
+    expect(JSON.parse((await s.call("meno:catalogue-load")) as string).catalogue).toEqual(JSON.parse(catalogue).catalogue);
     expect(await s.call("meno:session-save", session)).toBe(true);
     expect(await s.call("meno:session-clear")).toBe(true);
     expect(await s.call("meno:session-load")).toBeNull();
+    s.db.close();
     s.vault.wipe();
     expect(await s.call("meno:catalogue-load")).toBeNull();
   });
@@ -47,5 +50,12 @@ describe("the offline copy on disk", () => {
     expect(isStorable("catalogue", "not json")).toBe(false);
     expect(isStorable("catalogue", 4)).toBe(false);
     expect(isStorable("session", JSON.stringify({ ...JSON.parse(session), me: "x".repeat(300_000) }))).toBe(false);
+  });
+
+  it("takes only a well-formed change", () => {
+    const head = JSON.stringify({ tenantId: id, branchId: id });
+    const good = { head, parts: [{ no: 1, hash: "a", items: "[]" }], hashes: { 2: "b" }, reset: false };
+    expect(parseCopyChange(good)).toEqual(good);
+    for (const bad of [null, { ...good, head: "{}" }, { ...good, head: JSON.stringify({ tenantId: id, branchId: id, items: [] }) }, { ...good, parts: [{ no: -1, hash: "a", items: "[]" }] }, { ...good, parts: [{ no: 1, hash: "a", items: "{}" }] }, { ...good, parts: [{ no: 1, hash: "a", items: "[" }] }, { ...good, hashes: { x: "b" } }, { ...good, reset: 1 }]) expect(parseCopyChange(bad)).toBeNull();
   });
 });

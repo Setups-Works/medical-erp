@@ -1,8 +1,8 @@
 import { newDeviceKey, publicKeyOf, signBill, type SignedBill } from "./signing";
+import type { LocalDb } from "../offline/db/localDb";
 import type { Vault } from "./vault";
 
 const KEY = "signing-key";
-const OUTBOX = "outbox";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_PAYLOAD = 100_000;
 
@@ -13,6 +13,7 @@ const MAX_PAYLOAD = 100_000;
 export class Outbox {
   constructor(
     private readonly vault: Vault,
+    private readonly db: LocalDb,
     private readonly now: () => Date = () => new Date(),
   ) {}
 
@@ -27,8 +28,7 @@ export class Outbox {
   }
 
   pending(): SignedBill[] {
-    const raw = this.vault.readSecret(OUTBOX);
-    return raw ? (JSON.parse(raw) as SignedBill[]) : [];
+    return this.db.bills();
   }
 
   /** Returns false (nothing saved) for bad input, an unlinked computer or no keystore: the counter must not say "saved". */
@@ -38,21 +38,18 @@ export class Outbox {
     const pem = this.vault.readSecret(KEY);
     if (!device || !pem || !v || typeof v.key !== "string" || !UUID.test(v.key)) return false;
     if (typeof v.payload !== "string" || v.payload.length === 0 || v.payload.length > MAX_PAYLOAD) return false;
-    const bills = this.pending();
-    if (bills.some((b) => b.key === v.key)) return true;
     const bill = signBill(pem, { deviceId: device.id, key: v.key, issuedAt: this.now().toISOString().replace(/\.\d{3}Z$/, "Z"), payload: v.payload });
-    return this.vault.writeSecret(OUTBOX, JSON.stringify([...bills, bill]));
+    // The same bill again is already kept.
+    return this.db.addBills([bill]) !== null;
   }
 
   /** Puts bills from a backup back in the queue (DSK-06), skipping ones already waiting. Returns how many were added. */
   restore(bills: readonly SignedBill[]): number {
-    const waiting = this.pending();
-    const added = bills.filter((b) => UUID.test(b.key) && !waiting.some((w) => w.key === b.key));
-    return added.length && this.vault.writeSecret(OUTBOX, JSON.stringify([...waiting, ...added])) ? added.length : 0;
+    return this.db.addBills(bills.filter((b) => UUID.test(b.key))) ?? 0;
   }
 
   remove(key: unknown): boolean {
     if (typeof key !== "string") return false;
-    return this.vault.writeSecret(OUTBOX, JSON.stringify(this.pending().filter((b) => b.key !== key)));
+    return this.db.removeBill(key);
   }
 }

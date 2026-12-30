@@ -915,6 +915,7 @@ export type PosLastRate = S["PosLastRate"];
 export type PosQuote = S["PosQuote"];
 export type OfflineCatalogue = S["OfflineCatalogue"];
 export type OfflineItem = S["OfflineItem"];
+export type OfflineCatalogueChanges = S["OfflineCatalogueChanges"];
 export type PosTotals = S["PosTotals"];
 export type PosBill = S["PosBill"];
 export type PosBillRequest = S["PosBillRequest"];

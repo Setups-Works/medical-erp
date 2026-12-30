@@ -15667,17 +15667,21 @@ const posSafety = (itemIds: string[]) => {
   return same.length > 1 ? [{ key: "DUPLICATE:mock", kind: "DUPLICATE", message: `${same.map((i) => i.name).join(" and ")} have the same salt.`, itemIds: same.map((i) => i.id), medicines: same.map((i) => i.name) }] : [];
 };
 const canBill = (user: MockUser) => permissionsOf(user).includes("sales.bill.create");
+const offlineCopy = (tenant: MockTenant, user: MockUser) => ({
+  generatedAt: new Date().toISOString(), tenantId: user.tenantId, userId: user.id, branchId: tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id, branchName: "Main shop", mrpInclusive: true, roundToRupee: true,
+  looseSale: true, fefoDefault: true, fefoOverride: true, expiryBlockDays: 0, safetyMode: "PHARMACIST", confirmSafety: true, refreshSeconds: 300, maxAgeHours: 72,
+  tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"]].map(([code, label]) => ({ code, label })), genders: [], interactions: [], truncated: false,
+  items: POS_ITEMS.map(({ barcode, ...i }) => ({ ...i, code: i.name.slice(0, 4).toUpperCase(), barcodes: [barcode], salts: [i.composition.split(" ")[0]!.toLowerCase()], maxDiscountPct: "100", cessRate: "0", reservedQty: "0", discontinued: false })),
+});
 const posHandlers = [
   // DSK-02: the desktop counter's offline copy of the branch, and the bills it sends when the connection returns.
-  http.get(`${API}/pos/offline-catalogue`, withAuth(({ tenant, user }) => {
+  http.get(`${API}/pos/offline-catalogue`, withAuth(({ tenant, user }) => (canBill(user) ? HttpResponse.json(offlineCopy(tenant, user)) : denied()))),
+  // The same copy as one part, sent only when it differs from what the computer holds.
+  http.post(`${API}/pos/offline-catalogue/changes`, withAuth(async ({ request, tenant, user }) => {
     if (!canBill(user)) return denied();
-    const branchId = tenant.counters?.[0]?.branchId ?? heldBranch(tenant).id;
-    return HttpResponse.json({
-      generatedAt: new Date().toISOString(), tenantId: user.tenantId, userId: user.id, branchId, branchName: "Main shop", mrpInclusive: true, roundToRupee: true,
-      looseSale: true, fefoDefault: true, fefoOverride: true, expiryBlockDays: 0, safetyMode: "PHARMACIST", confirmSafety: true, refreshSeconds: 300, maxAgeHours: 72,
-      tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"]].map(([code, label]) => ({ code, label })), genders: [], interactions: [], truncated: false,
-      items: POS_ITEMS.map(({ barcode, ...i }) => ({ ...i, code: i.name.slice(0, 4).toUpperCase(), barcodes: [barcode], salts: [i.composition.split(" ")[0]!.toLowerCase()], maxDiscountPct: "100", cessRate: "0", reservedQty: "0", discontinued: false })),
-    });
+    const { items, ...catalogue } = offlineCopy(tenant, user);
+    const has = ((await body(request)).parts as { no: number; hash: string }[]).some((p) => p.no === 0 && p.hash === `mock-${items.length}`);
+    return HttpResponse.json({ catalogue: { ...catalogue, items: [] }, parts: has ? [] : [{ no: 0, hash: `mock-${items.length}`, items }] });
   })),
   http.post(`${API}/pos/offline-bills`, withAuth(async ({ user }) => (canBill(user) ? HttpResponse.json({ status: "POSTED" }) : denied()))),
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)
