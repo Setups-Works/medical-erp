@@ -60,8 +60,10 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Rules this task set itself (⚠ Prakalya to confirm; the list is also in the module AGENTS.md):
  * <ul>
  * <li>An order is DRAFT when created, can be CONFIRMED (needs at least one line, an active customer and the credit
- * check) and CANCELLED from DRAFT or CONFIRMED with a reason; a cancelled order is final. Nothing is deleted. Editing
- * a draft is not built.</li>
+ * check) and CANCELLED from DRAFT or CONFIRMED with a reason; a cancelled order is final. Nothing is deleted.
+ * Only a DRAFT can be changed (customer, source, expected date, notes, lines), under every rule of a new order; its
+ * number, branch and date stay. An order a retailer sent from their own Marunthagam is theirs: it is confirmed or cancelled,
+ * never rewritten here.</li>
  * <li>The order date is today (injected Clock); the expected date, when given, is not before it. How it came in
  * ({@code source}) is one of the platform list {@code order_source}.</li>
  * <li>The customer must be an active customer or retailer of this tenant; a medicine must be active and not
@@ -208,6 +210,11 @@ public class SalesOrderService {
             List<NewLine> lines) {
     }
 
+    /** What can change on a draft. The branch, number, year and order date stay. */
+    public record ChangedOrder(UUID customerId, String source, LocalDate expectedDate, String notes,
+            List<NewLine> lines) {
+    }
+
     public record Filters(String status, UUID customerId, UUID branchId, String q, LocalDate from, LocalDate to, String source, boolean incoming) {
     }
 
@@ -281,10 +288,7 @@ public class SalesOrderService {
     public Created create(NewOrder cmd, UUID idempotencyKey) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        if (cmd.source() != null && RetailerOrdering.ONLINE_SOURCES.contains(cmd.source().trim().toUpperCase(java.util.Locale.ROOT))) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
-                    "Choose how the order came in.").setProperty("field", "source");
-        }
+        typedSource(cmd.source());
         return insert(tenantId, cmd, idempotencyKey, () -> branch(tenantId, cmd.branchId()));
     }
 
@@ -329,6 +333,37 @@ public class SalesOrderService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_ORDER, id,
                 "Sales order " + docNo + " to " + customer.name()).after(snapshot(order)));
         return new Created(order, false);
+    }
+
+    /** Rewrites a DRAFT order under every rule of a new one; amounts are worked out again here. */
+    @Transactional
+    public OrderDetail update(UUID id, ChangedOrder cmd, String ifMatch) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        Header order = find(tenantId, id, true);
+        checkVersion(order, ifMatch);
+        if (!status(order.status()).canConfirm()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_ORDER_NOT_DRAFT",
+                    "Only a draft order can be changed. This one is " + order.status().toLowerCase(java.util.Locale.ROOT) + ".");
+        }
+        if (RetailerOrdering.ONLINE_SOURCES.contains(order.source())) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_ORDER_FROM_RETAILER",
+                    "The retailer sent this order, so it can't be changed here. Confirm it, or cancel it with a reason.");
+        }
+        List<SalesOrderStore.NewLine> lines = checkLines(cmd.lines());
+        CustomerRef customer = activeCustomer(tenantId, cmd.customerId());
+        String source = typedSource(cmd.source());
+        checkDiscountCap(tenantId, customer.id(), lines);
+        checkItems(cmd.lines());
+        SalesOrderRules.checkExpectedDate(cmd.expectedDate(), order.docDate());
+        OrderDetail before = detail(tenantId, order);
+        store.updateDraft(tenantId, id, customer.id(), source, cmd.expectedDate(), SalesOrderRules.clean(cmd.notes()),
+                SalesOrderRules.subtotal(lines.stream().map(SalesOrderStore.NewLine::amount).toList()), lines,
+                TenantContext.userId().orElse(null), clock.instant());
+        OrderDetail after = detail(tenantId, find(tenantId, id, false));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
+                "Changed draft sales order " + order.docNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
     }
 
     /** DRAFT to CONFIRMED. {@code ifMatch} is the version the screen last read. */
@@ -446,6 +481,16 @@ public class SalesOrderService {
         BigDecimal limit = credit.enforce(tenantId, customerId, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null).limit();
         return new FieldSelling.Credit(limit, outstanding, open,
                 limit == null ? null : limit.subtract(outstanding).subtract(open).max(BigDecimal.ZERO));
+    }
+
+    /** A source a person may choose: an online order comes only from the retailer's own order. */
+    private String typedSource(String code) {
+        String c = source(code);
+        if (RetailerOrdering.ONLINE_SOURCES.contains(c)) {
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
+                    "Choose how the order came in.").setProperty("field", "source");
+        }
+        return c;
     }
 
     private String source(String code) {

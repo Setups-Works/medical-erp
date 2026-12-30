@@ -1954,7 +1954,7 @@
     },
     "/api/v1/sales-orders/{id}" : {
       "get" : {
-        "operationId" : "get_11",
+        "operationId" : "get_1",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2373,7 +2373,7 @@
     },
     "/api/v1/sales/invoices/{id}" : {
       "get" : {
-        "operationId" : "get_9",
+        "operationId" : "get_10",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",

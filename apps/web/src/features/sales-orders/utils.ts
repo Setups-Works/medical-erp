@@ -5,6 +5,8 @@ import { problemMessage } from "@/lib/problem";
 
 export const SALES_ORDERS_HREF = "/sales/orders/";
 export const NEW_SALES_ORDER_HREF = "/sales/orders/new/";
+/** Query id, not a path id: the static export can't pre-render ids (ADR-0003). */
+export const editSalesOrderHref = (id: string): string => `/sales/orders/edit/?id=${encodeURIComponent(id)}`;
 export const NUMBER_SERIES_HREF = "/admin/number-series/";
 /**
  * "Pending orders" (WHS-02, /sales/orders?status=pending) = confirmed orders not yet dispatched. Dispatch does not exist
@@ -35,6 +37,8 @@ export function salesOrderStatus(status: string | undefined): { label: string; t
 }
 
 export const canConfirm = (status: string | undefined) => status === "DRAFT";
+/** A draft we typed ourselves. An order a retailer sent has a source that is not in the list a person chooses from. */
+export const canEdit = (order: { status?: string; source?: string }, sources: { code?: string }[] | undefined) => order.status === "DRAFT" && (sources ?? []).some((s) => s.code === order.source);
 export const canCancel = (status: string | undefined) => status === "DRAFT" || status === "CONFIRMED";
 
 /** Friendly messages for the codes this feature knows; the order screens never show raw server text for any other code. */

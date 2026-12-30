@@ -8397,7 +8397,7 @@ paths:
     get:
       description: "Editable values, the main firm's locked registration (type, GSTIN,\
         \ PAN, state) and a version for If-Match."
-      operationId: get_5
+      operationId: get_6
       responses:
         "200":
           content:
@@ -8423,7 +8423,7 @@ paths:
     put:
       description: "If-Match: its version. The registration of the main firm can't\
         \ change here. Saving without changes keeps the version."
-      operationId: update_4
+      operationId: update_5
       parameters:
       - in: header
         name: If-Match
@@ -16192,7 +16192,7 @@ paths:
   /api/v1/eway-bills/{id}:
     get:
       description: ETag = the version. Needs sales.eway.view.
-      operationId: get_4
+      operationId: get_5
       parameters:
       - in: path
         name: id
@@ -16218,7 +16218,7 @@ paths:
       - E-way bills
     put:
       description: If-Match = the version. Needs sales.eway.manage.
-      operationId: update_3
+      operationId: update_4
       parameters:
       - in: path
         name: id
@@ -17640,7 +17640,7 @@ paths:
       - Free-quantity schemes
   /api/v1/free-qty-schemes/{id}:
     get:
-      operationId: get_3
+      operationId: get_4
       parameters:
       - in: path
         name: id
@@ -17677,7 +17677,7 @@ paths:
         \ free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free);\
         \ no two active schemes of one medicine may overlap in use and dates. Quantities\
         \ are decimal text."
-      operationId: update_2
+      operationId: update_3
       parameters:
       - in: path
         name: id
@@ -27815,7 +27815,7 @@ paths:
   /api/v1/platform/customers/{tenantId}/subscription:
     get:
       description: subscription is null while the business has no plan.
-      operationId: get_2
+      operationId: get_3
       parameters:
       - in: path
         name: tenantId
@@ -34791,7 +34791,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to issue or cancel.
         Needs purchase.order.view.
-      operationId: get_1
+      operationId: get_2
       parameters:
       - in: path
         name: id
@@ -34826,7 +34826,7 @@ paths:
         \ the number, order date and branch stay. If-Match = the version. Needs purchase.order.manage\
         \ and the order's branch. When the supplier or a line changes, an approval\
         \ asked or given for the order is withdrawn."
-      operationId: update_1
+      operationId: update_2
       parameters:
       - in: path
         name: id
@@ -40694,7 +40694,7 @@ paths:
     get:
       description: ETag = the version; send it back in If-Match to confirm or cancel.
         Needs sales.order.view.
-      operationId: get_11
+      operationId: get_1
       parameters:
       - in: path
         name: id
@@ -40722,6 +40722,78 @@ paths:
                 $ref: "#/components/schemas/SalesOrderDetail"
           description: SALES_ORDER_NOT_FOUND (also another tenant's order)
       summary: One sales order with its lines
+      tags:
+      - Sales orders
+    put:
+      description: "Replaces the customer, source, expected date, notes and lines\
+        \ of a DRAFT order; amounts are worked out again under the rules of a new\
+        \ order. The number, branch and order date stay. If-Match = the version. Needs\
+        \ sales.order.manage."
+      operationId: update_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesOrderUpdateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: Changed; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: The field errors of a new order
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "SALES_ORDER_NOT_FOUND, PARTY_CUSTOMER_NOT_FOUND, SALES_ORDER_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "COMMON_VERSION_CONFLICT, SALES_ORDER_NOT_DRAFT, SALES_ORDER_FROM_RETAILER\
+            \ (the retailer sent it from their own Marunthagam)"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: "SALES_ORDER_CUSTOMER_INACTIVE, SALES_ORDER_ITEM_INACTIVE,\
+            \ SALES_ORDER_DISCOUNT_ABOVE_CAP, CATALOG_ITEM_DISCONTINUED, SALES_ORDER_DUPLICATE_ITEM"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesOrderDetail"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change a draft order
       tags:
       - Sales orders
   /api/v1/sales-orders/{id}/cancel:
@@ -41227,7 +41299,7 @@ paths:
     get:
       description: ETag = the version. invoice is null when the return names no invoice.
         Needs returns.sales.view.
-      operationId: get_10
+      operationId: get_11
       parameters:
       - in: path
         name: id
@@ -42724,7 +42796,7 @@ paths:
         \ CANCEL, each with a reason when it can't be done). Money and quantities\
         \ are decimal text with 4 decimals. ETag = version. A draft, an unknown id\
         \ and another tenant's id are all 404. Needs sales.invoice.view."
-      operationId: get_9
+      operationId: get_10
       parameters:
       - in: path
         name: id
@@ -46436,7 +46508,7 @@ paths:
     get:
       description: "With the same batch (medicine, batch number, expiry date) in other\
         \ branches or at other MRPs. ETag = the version. Needs inventory.stock.view."
-      operationId: get_8
+      operationId: get_9
       parameters:
       - in: path
         name: id
@@ -48668,7 +48740,7 @@ paths:
     get:
       description: Needs subscription.plan.view. ETag = the subscription version (absent
         while the business has no plan).
-      operationId: get_7
+      operationId: get_8
       responses:
         "200":
           content:
@@ -48999,7 +49071,7 @@ paths:
       description: ETag = the version; send it back in If-Match to change the claim.
         Each line says whether its expiry date was already past on the claim date
         (expired). Needs returns.claim.view.
-      operationId: get_6
+      operationId: get_7
       parameters:
       - in: path
         name: id
@@ -87902,6 +87974,34 @@ components:
         version:
           type: integer
           format: int64
+    SalesOrderUpdateRequest:
+      type: object
+      properties:
+        customerId:
+          type: string
+          format: uuid
+        expectedDate:
+          type: string
+          format: date
+          description: Not before the order date
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesOrderLineRequest"
+          minItems: 1
+        notes:
+          type: string
+          maxLength: 500
+          minLength: 0
+        source:
+          type: string
+          description: A code of the order_source list (GET /options)
+          maxLength: 20
+          minLength: 0
+      required:
+      - customerId
+      - lines
+      - source
     SalesPerformance:
       type: object
       properties:

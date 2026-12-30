@@ -7,7 +7,7 @@ import { Controller, useController, useFieldArray, useForm, useWatch, type Path 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
-import type { SalesOrderOptions } from "@marunthagam/api-client";
+import type { SalesOrderDetail, SalesOrderOptions } from "@marunthagam/api-client";
 import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { salesOrderFormFor, type SalesOrderForm, type SalesOrderValues } from "@marunthagam/validation";
 import { DocumentForm, countProblems } from "@/components/DocumentForm";
@@ -25,8 +25,8 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { fetchCustomerRate, useCreateSalesOrder, useCustomerTerms, useSalesOrderOptions } from "../queries";
-import { NUMBER_SERIES_HREF, SALES_ORDERS_HREF, isNumberSeriesMissing, salesLineAmount, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
+import { fetchCustomerRate, useCreateSalesOrder, useCustomerTerms, useSalesOrder, useSalesOrderOptions, useUpdateSalesOrder } from "../queries";
+import { NUMBER_SERIES_HREF, SALES_ORDERS_HREF, canEdit, isNumberSeriesMissing, isStale, salesLineAmount, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
 
 const CODE_FIELD: Partial<Record<string, string>> = {
   SALES_ORDER_EXPECTED_DATE_INVALID: "expectedDate",
@@ -39,13 +39,13 @@ const CODE_FIELD: Partial<Record<string, string>> = {
   SALES_ORDER_TOO_MANY_LINES: "lines",
 };
 
-const header = (
+const header = (last: string) => (
   <>
     Sales /{" "}
     <Link href={SALES_ORDERS_HREF} className="hover:text-ink">
       Sales orders
     </Link>{" "}
-    / New
+    / {last}
   </>
 );
 
@@ -54,17 +54,21 @@ const header = (
  * say how the order came in, add medicines with quantity, free quantity, rate and discount, see the subtotal, and save a
  * draft. The order number comes from the branch's Sales order series. Needs sales.order.manage; the API checks everything
  * again. Esc leaves (asks first when something was entered).
+ *
+ * With an `orderId` (/sales/orders/edit?id=) the same form changes a draft: its number, branch and date stay, and saving
+ * sends the version the person opened (If-Match).
  */
-export function NewSalesOrderScreen() {
+export function NewSalesOrderScreen({ orderId }: { orderId?: string }) {
   const permissions = usePermissions();
   const canManage = permissions.has("sales.order.manage");
   const options = useSalesOrderOptions(canManage);
+  const order = useSalesOrder(orderId !== undefined && canManage ? orderId : null);
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
   if (denied) {
     return (
       <div className="flex flex-col gap-4" data-testid="so-denied">
-        <Callout tone="warning">You don&rsquo;t have permission to create sales orders. Ask the business owner if you need it.</Callout>
+        <Callout tone="warning">You don&rsquo;t have permission to {orderId === undefined ? "create" : "change"} sales orders. Ask the business owner if you need it.</Callout>
       </div>
     );
   }
@@ -82,11 +86,45 @@ export function NewSalesOrderScreen() {
       </Callout>
     );
   }
-  if (!options.data) return <Skeleton className="h-64" />;
-  return <NewOrderForm options={options.data} />;
+  if (orderId === "" || (order.isError && isApiError(order.error) && order.error.status === 404)) {
+    return (
+      <Callout tone="critical" data-testid="so-edit-missing">
+        This order doesn&rsquo;t exist. Open it again from the list.
+      </Callout>
+    );
+  }
+  if (order.isError) {
+    return (
+      <Callout
+        tone="critical"
+        action={
+          <Button variant="outline" size="sm" onClick={() => void order.refetch()}>
+            Try again
+          </Button>
+        }
+      >
+        {problemMessage(order.error, "Couldn't open this order.")}
+      </Callout>
+    );
+  }
+  if (!options.data || (orderId !== undefined && !order.data)) return <Skeleton className="h-64" />;
+  if (order.data && !canEdit(order.data, options.data.sources)) {
+    return (
+      <Callout tone="warning" data-testid="so-edit-closed">
+        {order.data.status === "DRAFT" ? "The retailer sent this order, so it can’t be changed here. Confirm it, or cancel it with a reason." : "Only a draft order can be changed."}{" "}
+        <Link href={SALES_ORDERS_HREF} className="underline underline-offset-2">
+          Back to sales orders
+        </Link>
+      </Callout>
+    );
+  }
+  // Keyed by id, not version: a background refetch must not throw away what the person has typed.
+  return <OrderForm key={orderId ?? "new"} options={options.data} opened={order.data} />;
 }
 
-function NewOrderForm({ options }: { options: SalesOrderOptions }) {
+function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: SalesOrderDetail }) {
+  // The order as it was when the form opened: its version goes back in If-Match, so a change made meanwhile is noticed.
+  const [order] = useState(opened);
   const router = useRouter();
   const permissions = usePermissions();
   const branches = options.branches ?? [];
@@ -94,17 +132,33 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
   const maxLines = options.maxLines ?? 200;
   const notesMax = options.notesMaxLength ?? 500;
 
-  const [customer, setCustomer] = useState<{ id: string; name: string; code?: string } | null>(null);
+  const [customer, setCustomer] = useState<{ id: string; name: string; code?: string } | null>(order?.customer ? { id: order.customer.id ?? "", name: order.customer.name ?? "", code: order.customer.code } : null);
   const terms = useCustomerTerms(customer?.id ?? "");
   const maxDiscountPct = terms.data?.maxDiscountPct;
-  const schema = useMemo(() => salesOrderFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: branches.length > 1, maxDiscountPct: maxDiscountPct ?? undefined }), [maxLines, notesMax, branches.length, maxDiscountPct]);
-  const form = useForm<SalesOrderForm, unknown, SalesOrderValues>({ resolver: zodResolver(schema), defaultValues: { customerId: "", branchId: "", source: "", expectedDate: "", notes: "", lines: [] } });
+  const schema = useMemo(() => salesOrderFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: branches.length > 1 && !order, maxDiscountPct: maxDiscountPct ?? undefined, today: order?.docDate }), [maxLines, notesMax, branches.length, maxDiscountPct, order]);
+  const form = useForm<SalesOrderForm, unknown, SalesOrderValues>({ resolver: zodResolver(schema), defaultValues: {
+      customerId: order?.customer?.id ?? "",
+      branchId: "",
+      source: order?.source ?? "",
+      expectedDate: order?.expectedDate ?? "",
+      notes: order?.notes ?? "",
+      lines: (order?.lines ?? []).map((l) => ({
+        itemId: l.itemId ?? "",
+        itemName: l.itemName ?? "",
+        qty: trimDecimal(l.qty ?? ""),
+        freeQty: Number(l.freeQty) ? trimDecimal(l.freeQty ?? "") : "",
+        rate: trimDecimal(l.rate ?? ""),
+        discountPct: Number(l.discountPct) ? trimDecimal(l.discountPct ?? "") : "",
+      })),
+    },
+  });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
-  const { errors, isSubmitting } = form.formState;
+  const { errors, isSubmitting, isDirty } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
   const notes = useWatch({ control: form.control, name: "notes" });
 
   const create = useCreateSalesOrder();
+  const update = useUpdateSalesOrder();
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
@@ -125,13 +179,13 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
   const customerInput = useRef<HTMLInputElement | null>(null);
   const medicineInput = useRef<HTMLInputElement | null>(null);
   // The customer comes first, as the supplier does on a purchase bill.
-  useEffect(() => customerInput.current?.focus(), []);
+  useEffect(() => (order ? medicineInput : customerInput).current?.focus(), [order]);
   // The search box stands in for customerId, so a missing customer gets the focus when the form is checked.
   const { ref: customerRef } = useController({ control: form.control, name: "customerId" }).field;
   useEffect(() => customerRef({ focus: () => customerInput.current?.focus(), select: () => customerInput.current?.select(), setCustomValidity: () => undefined, reportValidity: () => undefined }), [customerRef]);
   const changeCustomer = () => {
     setCustomer(null);
-    form.setValue("customerId", "");
+    form.setValue("customerId", "", { shouldDirty: true });
     setCustomerText("");
     setTimeout(() => customerInput.current?.focus(), 0);
   };
@@ -155,33 +209,37 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     setSeriesError(null);
+    const body = {
+      customerId: v.customerId,
+      source: v.source,
+      expectedDate: v.expectedDate || undefined,
+      notes: v.notes.trim() || undefined,
+      lines: v.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, freeQty: l.freeQty || undefined, rate: l.rate, discountPct: l.discountPct || undefined })),
+    };
     try {
-      const order = await create.mutateAsync({
-        body: {
-          customerId: v.customerId,
-          branchId: v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
-          source: v.source,
-          expectedDate: v.expectedDate || undefined,
-          notes: v.notes.trim() || undefined,
-          lines: v.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, freeQty: l.freeQty || undefined, rate: l.rate, discountPct: l.discountPct || undefined })),
-        },
-        idempotencyKey: key.get(),
-      });
-      key.reset();
-      toast.success(`Sales order ${order.docNo} created as a draft.`);
+      if (order) {
+        await update.mutateAsync({ id: order.id ?? "", version: order.version ?? 0, body });
+        toast.success(`Sales order ${order.docNo} changed.`);
+      } else {
+        const created = await create.mutateAsync({ body: { ...body, branchId: v.branchId || (branches.length === 1 ? branches[0]?.id : undefined) }, idempotencyKey: key.get() });
+        key.reset();
+        toast.success(`Sales order ${created.docNo} created as a draft.`);
+      }
       router.push(SALES_ORDERS_HREF);
     } catch (e) {
-      if (!isApiError(e)) return setFormError("Couldn't create the order. Try again.");
+      const failed = order ? "Couldn't save the changes. Try again." : "Couldn't create the order. Try again.";
+      if (!isApiError(e)) return setFormError(failed);
+      if (order && isStale(e)) return setFormError("Someone else changed this order just now, so your changes were not saved. Open it again from the list to see the latest.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
       if (isNumberSeriesMissing(e)) return setSeriesError(salesOrderErrorMessage(e, "Numbering for sales orders isn't set up."));
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<SalesOrderForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
       if (field) return form.setError(field as Path<SalesOrderForm>, { type: "server", message: salesOrderErrorMessage(e, "Check this field.") });
-      setFormError(e.fieldErrors.length > 0 ? "Some details need a fix. Check the highlighted fields." : salesOrderErrorMessage(e, "Couldn't create the order. Try again."));
+      setFormError(e.fieldErrors.length > 0 ? "Some details need a fix. Check the highlighted fields." : salesOrderErrorMessage(e, failed));
     }
   });
 
-  const dirty = Boolean(customer) || fields.length > 0 || Boolean(notes);
+  const dirty = order ? isDirty : Boolean(customer) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(SALES_ORDERS_HREF));
   useGridShortcuts({ item: () => medicineInput.current?.focus(), party: () => (customer ? changeCustomer() : customerInput.current?.focus()), save: () => void onSubmit(), newLine: () => medicineInput.current?.focus() }, !leaving && !isSubmitting);
   const today = new Date();
@@ -193,11 +251,11 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
   return (
     <>
       <DocumentForm
-        eyebrow={header}
-        title="New sales order"
+        eyebrow={header(order ? "Change" : "New")}
+        title={order ? `Change ${order.docNo}` : "New sales order"}
         onSubmit={(e) => void onSubmit(e)}
         onCancel={leave}
-        submitLabel="Create order"
+        submitLabel={order ? "Save changes" : "Create order"}
         saving={isSubmitting}
         dirty={dirty}
         problems={countProblems(errors)}
@@ -251,7 +309,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
                 const c = customerHits.data?.items?.find((x) => x.id === id);
                 if (!c?.id) return;
                 setCustomer({ id: c.id, name: c.name ?? "", code: c.code });
-                form.setValue("customerId", c.id, { shouldValidate: true });
+                form.setValue("customerId", c.id, { shouldValidate: true, shouldDirty: true });
               }}
               required
               floating
@@ -263,13 +321,13 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
             <Field label="Came in by" error={errors.source?.message} required>
               <Controller control={form.control} name="source" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={sources.map((s) => ({ value: s.code ?? "", label: s.label ?? s.code ?? "" }))} placeholder="Choose" />} />
             </Field>
-            {branches.length > 1 && (
+            {branches.length > 1 && !order && (
               <Field label="Branch" error={errors.branchId?.message} required>
                 <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
               </Field>
             )}
-            <Field label="Expected by" error={errors.expectedDate?.message} hint="Not before today." optional>
-              <Controller control={form.control} name="expectedDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} min={todayIso} placeholder="Pick a date" />} />
+            <Field label="Expected by" error={errors.expectedDate?.message} hint={order ? "Not before the order date." : "Not before today."} optional>
+              <Controller control={form.control} name="expectedDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} min={order?.docDate ?? todayIso} placeholder="Pick a date" />} />
             </Field>
         </Card>
 
@@ -352,7 +410,7 @@ function NewOrderForm({ options }: { options: SalesOrderOptions }) {
         open={leaving}
         onOpenChange={setLeaving}
         title="Leave without saving?"
-        description="The order you started is not saved. It will be lost."
+        description={order ? "Your changes are not saved. They will be lost." : "The order you started is not saved. It will be lost."}
         confirmLabel="Leave"
         tone="destructive"
         onConfirm={() => router.push(SALES_ORDERS_HREF)}
