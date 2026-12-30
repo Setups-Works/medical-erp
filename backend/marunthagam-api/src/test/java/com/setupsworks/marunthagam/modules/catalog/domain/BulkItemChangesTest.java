@@ -21,11 +21,11 @@ class BulkItemChangesTest {
     private final Validator validator = Validation.buildDefaultValidatorFactory().getValidator();
 
     @Test
-    void allowListIsHsnBrandAndDosageFormOnly() {
+    void allowListHoldsNoRegulatoryField() {
         assertThat(BulkItemField.values()).extracting(BulkItemField::key)
-                .containsExactly("hsnCode", "brand", "dosageForm");
+                .containsExactly("hsnCode", "brand", "dosageForm", "category", "maxDiscountPct");
         assertThat(BulkItemField.values()).extracting(BulkItemField::column)
-                .containsExactly("hsn_code", "brand", "dosage_form");
+                .containsExactly("hsn_code", "brand", "dosage_form", "category_id", "max_discount_pct");
         for (String regulatory : List.of("name", "code", "schedule", "rxRequired", "manufacturerName", "active")) {
             assertThat(BulkItemField.byKey(regulatory)).as(regulatory).isEmpty();
         }

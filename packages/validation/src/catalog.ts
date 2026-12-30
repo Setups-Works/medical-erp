@@ -51,13 +51,13 @@ export const itemForm = z.object({
 export type ItemForm = z.infer<typeof itemForm>;
 
 /**
- * Master bulk update (PLT-25): mirrors BulkUpdateController / BulkItemChanges in marunthagam-api. One to three fields of the
+ * Master bulk update (PLT-25): mirrors BulkUpdateController / BulkItemChanges in marunthagam-api. One or more fields of the
  * allow-list, one new value each for every medicine the filter matches; a blank value clears the field. Each value
  * follows the Edit medicine form's rule for that field (same messages), so bulk never sends a value the form would
  * refuse. Regulatory fields (schedule, Rx required, manufacturer, name, code) are not here on purpose. The filter is
  * the Medicine list's (search 2+ letters). The previewed count (`expectedCount`) comes from the API, not the form.
  */
-export const BULK_ITEM_FIELDS = ["hsnCode", "brand", "dosageForm"] as const;
+export const BULK_ITEM_FIELDS = ["hsnCode", "brand", "dosageForm", "category", "maxDiscountPct"] as const;
 export type BulkItemFieldKey = (typeof BULK_ITEM_FIELDS)[number];
 export const BULK_STATUS_CHOICES = ["ACTIVE", "INACTIVE", "ALL"] as const;
 
@@ -84,8 +84,15 @@ export const bulkUpdateForm = z.object({
         .optional(),
       brand: text(120).optional(),
       dosageForm: text(60).optional(),
+      /** The category's name; a sub-category as "Parent > Name". */
+      category: text(203).optional(),
+      maxDiscountPct: z
+        .string()
+        .trim()
+        .refine((v) => v === "" || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100), "Enter 0 to 100, with up to 2 decimals.")
+        .optional(),
     })
-    .strict("You can only change HSN code, brand and dosage form in bulk.")
+    .strict("You can only change HSN code, brand, dosage form, category and maximum discount in bulk.")
     .refine((c) => BULK_ITEM_FIELDS.some((k) => c[k] !== undefined), "Choose at least one field to change."),
 });
 export type BulkUpdateForm = z.input<typeof bulkUpdateForm>;

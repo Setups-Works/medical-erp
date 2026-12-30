@@ -1,6 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm, type FieldPath } from "react-hook-form";
 import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, FilterBar, Input, PageHeader, SearchInput, Segmented, Select, SuggestInput } from "@marunthagam/ui";
@@ -13,6 +14,7 @@ import {
   bulkMessage,
   bulkProblemKind,
   bulkStatusMeta,
+  categoryChoices,
   changedFieldsText,
   emptyBulkForm,
   medicineCount,
@@ -21,7 +23,7 @@ import {
   type BulkJob,
   type BulkPreview,
 } from "../bulk";
-import { useItemOptions } from "../queries";
+import { useCategories, useItemOptions } from "../queries";
 import { usePreviewBulk, useStartBulk } from "../bulkQueries";
 import { ANY, MIN_SEARCH, NO_SCHEDULE } from "../utils";
 import { BulkJobsList } from "./BulkJobsList";
@@ -38,16 +40,25 @@ const HINTS: Record<BulkItemFieldKey, string> = {
   hsnCode: "4, 6 or 8 digits. Leave blank to clear the HSN code.",
   brand: "Leave blank to clear the brand.",
   dosageForm: "Pick one or type a new one. Leave blank to clear the dosage form.",
+  category: "One of your categories. Choose No category to clear it.",
+  maxDiscountPct: "0 to 100. The most anyone may give on these medicines. Leave blank for no limit.",
 };
 
-/** What is not built, with the reason: no such fields on the medicine master yet. */
-const NOT_BUILT = ["Rack or location", "Category", "Discount caps", "Reorder levels", "Price list", "Salesman", "Customers and suppliers (the party masters are not built yet)"];
+/** Things people look for here that belong to a branch, a price list or a customer, not to the medicine. */
+const ELSEWHERE = [
+  { label: "Rack", why: "set per branch, many medicines at once", href: "/inventory/racks/" },
+  { label: "Reorder level", why: "set per branch", href: "/inventory/low-stock/" },
+  { label: "Price list", why: "each list holds its own prices", href: "/wholesale/price-lists/" },
+  { label: "Salesman", why: "belongs to a customer", href: "/masters/customers/" },
+];
+/** Select has no empty value: this stands for "clear the category". */
+const NO_CATEGORY = "NONE";
 
 type Shown = { key: string; preview: BulkPreview };
 type Notice = { tone: "success" | "warning" | "critical"; text: string; job?: BulkJob };
 
 /**
- * /masters/bulk-update (PLT-25): change HSN code, brand or dosage form on many medicines at once. Pick the medicines
+ * /masters/bulk-update (PLT-25): change HSN code, brand, dosage form, category or maximum discount on many medicines at once. Pick the medicines
  * (the Medicine list's filters), tick the fields and give one new value each (blank clears), preview, then apply.
  * Above the approval threshold the update waits for a different owner. A preview belongs to one exact selection and
  * change: touching either makes it stale and the Apply button waits for a new preview. The rules shown here are the
@@ -60,6 +71,7 @@ export function BulkUpdateScreen() {
   const { errors } = form.formState;
   const values = form.watch();
   const options = useItemOptions();
+  const categories = useCategories();
   const preview = usePreviewBulk();
   const start = useStartBulk();
   const [shown, setShown] = useState<Shown | null>(null);
@@ -67,7 +79,7 @@ export function BulkUpdateScreen() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [confirming, setConfirming] = useState(false);
 
-  const header = <PageHeader eyebrow="Masters" title="Master bulk update" description="Change HSN code, brand or dosage form on many medicines at once, after a preview." className="mb-0" />;
+  const header = <PageHeader eyebrow="Masters" title="Master bulk update" description="Change HSN code, brand, dosage form, category or maximum discount on many medicines at once, after a preview." className="mb-0" />;
 
   if (!permissions.isPending && !permissions.isError && !canUpdate) {
     return (
@@ -150,7 +162,7 @@ export function BulkUpdateScreen() {
 
       <Callout tone="info" title="How this works">
         <ul className="mt-1 list-disc pl-5" data-testid="bulk-rules">
-          <li>Medicines only. Only HSN code, brand and dosage form can be changed.</li>
+          <li>Medicines only. Only HSN code, brand, dosage form, category and maximum discount can be changed.</li>
           <li>One new value for each field, the same on every medicine you pick. A blank value clears the field.</li>
           <li>Nothing changes until you apply. A large update waits for a different owner to approve it.</li>
           <li>Every changed medicine is recorded in its history.</li>
@@ -203,8 +215,10 @@ export function BulkUpdateScreen() {
                     <Field label={`New ${FIELD_LABELS[field]}`} error={err} hint={HINTS[field]}>
                       {field === "dosageForm" ? (
                         <Controller control={form.control} name="changes.dosageForm" render={({ field: f }) => <SuggestInput value={f.value ?? ""} onChange={f.onChange} suggestions={options.data?.dosageForms ?? []} maxLength={60} data-testid="bulk-value-dosageForm" />} />
+                      ) : field === "category" ? (
+                        <Controller control={form.control} name="changes.category" render={({ field: f }) => <Select value={f.value || NO_CATEGORY} onValueChange={(v) => f.onChange(v === NO_CATEGORY ? "" : v)} options={[{ value: NO_CATEGORY, label: "No category" }, ...categoryChoices(categories.data ?? []).map((c) => ({ value: c, label: c }))]} />} />
                       ) : (
-                        <Input {...form.register(`changes.${field}`)} inputMode={field === "hsnCode" ? "numeric" : undefined} maxLength={field === "hsnCode" ? 8 : 120} data-testid={`bulk-value-${field}`} />
+                        <Input {...form.register(`changes.${field}`)} inputMode={field === "hsnCode" ? "numeric" : field === "maxDiscountPct" ? "decimal" : undefined} maxLength={field === "hsnCode" ? 8 : field === "maxDiscountPct" ? 6 : 120} data-testid={`bulk-value-${field}`} />
                       )}
                     </Field>
                   )}
@@ -261,14 +275,15 @@ export function BulkUpdateScreen() {
         onConfirm={() => void apply()}
       />
 
-      <Card className="flex flex-col gap-2" data-testid="bulk-not-built">
-        <h2 className="text-[13.5px] font-medium text-ink">Not built yet</h2>
+      <Card className="flex flex-col gap-2" data-testid="bulk-elsewhere">
+        <h2 className="text-[13.5px] font-medium text-ink">Changed on their own pages</h2>
         <ul className="list-disc pl-5 text-[13px] text-ink-2">
-          {NOT_BUILT.map((n) => (
-            <li key={n}>{n}</li>
+          {ELSEWHERE.map((e) => (
+            <li key={e.label}>
+              <Link href={e.href} className="font-medium text-ink underline underline-offset-2">{e.label}</Link>: {e.why}.
+            </li>
           ))}
         </ul>
-        <p className="text-[13px] text-ink-3">The medicine master has no such fields yet, so they can&rsquo;t be changed in bulk.</p>
       </Card>
 
       <BulkJobsList canApprove={permissions.has("catalog.bulk.approve")} />

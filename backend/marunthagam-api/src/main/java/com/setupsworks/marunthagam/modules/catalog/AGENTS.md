@@ -211,8 +211,8 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   `POST /api/v1/bulk-updates` (same + `expectedCount` = the previewed affectedCount) -> 201 job (ETag = version): APPLIED at once when affectedCount <= threshold, else PENDING_APPROVAL (nothing changed).
   `GET /api/v1/bulk-updates?status&page&size` (page envelope, newest first, default size 20, max 100), `GET /{id}`, `POST /{id}/approve` and `POST /{id}/reject` `{reason?}` (If-Match = job version; 428 without it).
 - Rules (mine, **Prakalya to confirm**):
-  1. Medicines only (`entity` must be ITEM, else 422 BULK_ENTITY_NOT_SUPPORTED); parties have no editable fields yet. Racks are set on the rack page (many medicines at once); category, discount caps, reorder levels, price list and salesman are not item columns yet, so they are not changeable.
-  2. Changeable: HSN code, brand, dosage form. Regulatory fields (schedule, Rx required, manufacturer, name, code) and `active` are NOT bulk-editable (422 BULK_FIELD_NOT_ALLOWED); change them on the Edit medicine page.
+  1. Medicines only (`entity` must be ITEM, else 422 BULK_ENTITY_NOT_SUPPORTED); parties have no editable fields yet. Rack, reorder level and price list belong to a branch or a list and have their own pages; a salesman belongs to a customer.
+  2. Changeable: HSN code, brand, dosage form, category (by name, a sub-category as "Parent > Name"; CATALOG_CATEGORY_NOT_FOUND) and maximum discount % (0 to 100; 422 CATALOG_DISCOUNT_ORDER_INVALID when a matched medicine's usual sale discount is above it). Regulatory fields (schedule, Rx required, manufacturer, name, code) and `active` are NOT bulk-editable (422 BULK_FIELD_NOT_ALLOWED); change them on the Edit medicine page.
   3. Filter = the Medicine list's (same 400s); status defaults to ACTIVE. More than `max-rows` matched medicines is 422 BULK_TOO_MANY.
   4. `affectedCount` counts only medicines that would really change (`unchangedCount` already hold the value). 0 to change is 422 BULK_NOTHING_TO_CHANGE.
   5. If the live count differs from `expectedCount` at create: 409 BULK_SELECTION_CHANGED, nothing written.

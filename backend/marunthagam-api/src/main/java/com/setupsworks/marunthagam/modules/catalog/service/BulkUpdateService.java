@@ -37,7 +37,7 @@ import tools.jackson.core.type.TypeReference;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
- * Master bulk update (/masters/bulk-update, PLT-25): change one to three plain fields of every medicine a filter
+ * Master bulk update (/masters/bulk-update, PLT-25): change plain fields of every medicine a filter
  * matches, with a preview, a second person's approval above a count, and a full audit trail.
  *
  * <p>Builder's rules, Prakalya to confirm (also listed in the catalog module's AGENTS.md):
@@ -192,6 +192,7 @@ public class BulkUpdateService {
         Map<BulkItemField, String> changes = BulkItemChanges.parse(readChanges(job), validator);
         BulkFilter stored = readFilter(job);
         ItemQueries.Filter filter = resolve(tenantId, stored);
+        checkAgainstData(tenantId, filter, changes);
         if (queries.count(filter) > props.maxRows()) {
             throw tooMany();
         }
@@ -265,6 +266,7 @@ public class BulkUpdateService {
         if (matched > props.maxRows()) {
             throw tooMany();
         }
+        checkAgainstData(tenantId, f, changes);
         long changing = store.countChanging(f, changes);
         if (changing == 0) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_NOTHING_TO_CHANGE", matched == 0
@@ -272,6 +274,24 @@ public class BulkUpdateService {
                     : "The matching medicines already have these values.");
         }
         return new Plan(f, normalised(f), changes, matched, changing);
+    }
+
+    /** What only the data can say: the category is one of yours, and no usual discount is above the new maximum. */
+    private void checkAgainstData(UUID tenantId, ItemQueries.Filter f, Map<BulkItemField, String> changes) {
+        String category = changes.get(BulkItemField.CATEGORY);
+        if (category != null) {
+            changes.put(BulkItemField.CATEGORY, store.category(tenantId, category).orElseThrow(() ->
+                    new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_CATEGORY_NOT_FOUND",
+                            "Choose one of your active categories.").setProperty("field", "changes.category")));
+        }
+        String cap = changes.get(BulkItemField.MAX_DISCOUNT);
+        long above = cap == null ? 0 : store.usualDiscountAbove(f, cap);
+        if (above > 0) {
+            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_DISCOUNT_ORDER_INVALID",
+                    above + (above == 1 ? " medicine has" : " medicines have") + " a usual sale discount above " + cap
+                            + "%. Lower it on the medicine first, or choose a higher maximum.")
+                    .setProperty("field", "changes.maxDiscountPct");
+        }
     }
 
     /** The Medicine list's own validation, so the same filter gives the same 400s. */
