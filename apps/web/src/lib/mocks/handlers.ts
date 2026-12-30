@@ -1305,7 +1305,7 @@ const mockFollowUps: Record<string, unknown>[] = [];
 const mockCounterPayments = new Map<string, { amount: string; looks: number; status: string }>();
 const mockCounterPayment = (id: string) => {
   const p = mockCounterPayments.get(id)!;
-  return { id, amount: p.amount, url: `https://rzp.io/i/${id.slice(0, 8)}`, status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
+  return { id, amount: p.amount, ...(mockGateway.keyId?.startsWith("rzp_live_") ? { kind: "UPI_QR", url: `upi://pay?pa=synthetic@rzp&am=${p.amount}` } : { kind: "LINK", url: `https://rzp.io/i/${id.slice(0, 8)}` }), status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
 };
 let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
 const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };

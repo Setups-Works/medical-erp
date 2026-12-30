@@ -955,5 +955,6 @@ Services at the counter (POS-26) follow R-34: Marunthagam seeds no service and n
 
 ### R-79 Razorpay at the counter (POS-08) — confidence B (read 30-12-2026; not tried against a real account)
 - UPI Payment Links are refused with test keys; a standard link can be limited to UPI with `options.checkout.method`; `expire_by` at least 15 minutes ahead; test mode allows 30 links per business; only a `created` link can be cancelled. QR Codes (`upi_qr`) must be enabled by Razorpay per account. In test mode `success@razorpay` pays.
-- Decision (AI): a standard link limited to UPI, shown as a QR, made only when the cashier asks.
+- UPI apps can scan only QR Codes made in live mode (https://razorpay.com/docs/payments/qr-codes/faqs.md). A `upi_qr` ends within 2 hours (`close_by`); the error for an account without the feature is not documented, so any 4xx falls back to the link.
+- Decision (AI): live keys use a `upi_qr`; test keys, or an account without QR Codes, use a standard link limited to UPI. Both open when a UPI bill is saved.
 - Sources: https://razorpay.com/docs/api/payments/payment-links/create-standard.md - https://razorpay.com/docs/api/payments/payment-links/create-upi.md - https://razorpay.com/docs/api/payments/payment-links/customise-payment-methods.md - https://razorpay.com/docs/api/payments/payment-links/cancel-standard.md - https://razorpay.com/docs/api/qr-codes/create.md - https://razorpay.com/docs/payments/payments/test-upi-details.md

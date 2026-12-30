@@ -49,6 +49,8 @@ class CounterPaymentIntegrationTest {
     private static final AtomicInteger CREATED = new AtomicInteger();
     private static volatile String lastBody = "";
     private static volatile boolean refuse;
+    private static volatile boolean qrAllowed;
+    private static volatile String qrPayment;
     private static final HttpServer PROVIDER = provider();
 
     @Autowired
@@ -60,6 +62,7 @@ class CounterPaymentIntegrationTest {
     @DynamicPropertySource
     static void stub(DynamicPropertyRegistry registry) {
         registry.add("meno.payment.gateway.api-url", () -> "http://127.0.0.1:" + PROVIDER.getAddress().getPort() + "/v1");
+        registry.add("meno.payment.gateway.image-hosts", () -> "127.0.0.1");
     }
 
     @AfterAll
@@ -120,10 +123,38 @@ class CounterPaymentIntegrationTest {
         }
     }
 
+    @Test
+    void liveKeysMakeAUpiQrAndFallBackToALinkUntilRazorpayAllowsIt() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "cpd", "cp-terms");
+        UUID branch = CrossTenantSupport.mainBranch(jdbc, a);
+        connect(a, "rzp_" + "live_stub0000");
+        qrAllowed = false;
+        ask(a, branch, "20", "key-link-1").andExpect(status().isCreated()).andExpect(jsonPath("$.kind").value("LINK"));
+        qrAllowed = true;
+        String id = JsonPath.read(ask(a, branch, "20.50", "key-qr-1").andExpect(status().isCreated())
+                .andExpect(jsonPath("$.kind").value("UPI_QR"))
+                .andExpect(jsonPath("$.image").value("data:image/png;base64,AQID"))
+                .andReturn().getResponse().getContentAsString(), "$.id");
+        assertThat(lastBody).contains("\"payment_amount\":2050").contains("\"usage\":\"single_use\"")
+                .contains("\"fixed_amount\":true");
+        act(a, id, "check").andExpect(jsonPath("$.status").value("WAITING"));
+        qrPayment = "authorized";
+        act(a, id, "check").andExpect(jsonPath("$.status").value("WAITING"));
+        qrPayment = "captured";
+        act(a, id, "check").andExpect(jsonPath("$.status").value("PAID")).andExpect(jsonPath("$.paymentId").value("pay_qr1"));
+        qrPayment = null;
+        String second = JsonPath.read(ask(a, branch, "20.50", "key-qr-2").andReturn().getResponse().getContentAsString(), "$.id");
+        act(a, second, "cancel").andExpect(jsonPath("$.status").value("CANCELLED"));
+    }
+
     private void connect(SignedUp who) throws Exception {
+        connect(who, "rzp_test_stub0000");
+    }
+
+    private void connect(SignedUp who, String keyId) throws Exception {
         mvc.perform(put("/api/v1/payment-gateway").header("Authorization", who.bearer())
                 .contentType(MediaType.APPLICATION_JSON)
-                .content("{\"keyId\":\"rzp_test_stub0000\",\"keySecret\":\"stub-secret\",\"enabled\":true}"))
+                .content("{\"keyId\":\"" + keyId + "\",\"keySecret\":\"stub-secret\",\"enabled\":true}"))
                 .andExpect(status().isOk());
     }
 
@@ -135,6 +166,13 @@ class CounterPaymentIntegrationTest {
 
     private ResultActions act(SignedUp who, String id, String what) throws Exception {
         return mvc.perform(post(PATH + "/" + id + "/" + what).header("Authorization", who.bearer()));
+    }
+
+    private static void answer(com.sun.net.httpserver.HttpExchange exchange, int code, String type, byte[] out) throws IOException {
+        exchange.getResponseHeaders().add("Content-Type", type);
+        exchange.sendResponseHeaders(code, out.length);
+        exchange.getResponseBody().write(out);
+        exchange.close();
     }
 
     private static HttpServer provider() {
@@ -165,6 +203,20 @@ class CounterPaymentIntegrationTest {
                 exchange.sendResponseHeaders(code, out.length);
                 exchange.getResponseBody().write(out);
                 exchange.close();
+            });
+            server.createContext("/i/qr", exchange -> answer(exchange, 200, "image/png", new byte[] { 1, 2, 3 }));
+            server.createContext("/v1/payments/qr_codes", exchange -> {
+                String body = new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                String path = exchange.getRequestURI().getPath();
+                if (path.endsWith("qr_codes")) {
+                    lastBody = body;
+                }
+                String json = path.endsWith("/payments")
+                        ? "{\"items\":[{\"id\":\"pay_qr1\",\"amount\":2050,\"status\":\"" + qrPayment + "\",\"created_at\":1700000000}]}"
+                        : "{\"id\":\"qr_stub1\",\"image_url\":\"http://127.0.0.1:" + server.getAddress().getPort() + "/i/qr\",\"status\":\""
+                                + (path.endsWith("/close") ? "closed\",\"close_reason\":\"on_demand" : "active")
+                                + "\",\"payments_amount_received\":" + (qrPayment == null ? 0 : 2050) + "}";
+                answer(exchange, qrAllowed ? 200 : 400, "application/json", json.getBytes(StandardCharsets.UTF_8));
             });
             server.start();
             return server;
