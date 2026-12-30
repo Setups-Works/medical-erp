@@ -12,6 +12,7 @@ import java.util.stream.Stream;
 
 import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
@@ -32,7 +33,6 @@ import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,9 +73,8 @@ public class BrandService {
     public BrandPageResponse list(String q, UUID companyId, Boolean active, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String term = q == null || q.isBlank() ? null : SearchText.tidy(q);
-        // A page number so high that page * size would wrap is past the end anyway: simply empty.
-        PageRequest wanted = PageRequest.of(Math.min(page, Integer.MAX_VALUE / size - 1), size);
-        Page<Brand> found = brands.findAll(BrandSpecifications.matching(tenantId, term, companyId, active), wanted);
+        Page<Brand> found = brands.findAll(BrandSpecifications.matching(tenantId, term, companyId, active),
+                Paging.at(page, size));
         return new BrandPageResponse(responses(tenantId, found.getContent()), page, size, found.getTotalElements(),
                 found.getTotalPages());
     }

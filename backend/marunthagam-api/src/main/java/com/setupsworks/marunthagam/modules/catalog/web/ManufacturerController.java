@@ -3,21 +3,19 @@ package com.setupsworks.marunthagam.modules.catalog.web;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.ManufacturerRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ManufacturerPageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ManufacturerResponse;
 import com.setupsworks.marunthagam.modules.catalog.service.ManufacturerService;
-import com.setupsworks.marunthagam.modules.catalog.service.ManufacturerService.Manufacturer;
-import com.setupsworks.marunthagam.modules.catalog.service.ManufacturerService.ManufacturerChange;
-import com.setupsworks.marunthagam.modules.catalog.service.ManufacturerService.ManufacturerPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -35,14 +33,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The Manufacturer master (/masters/manufacturers, CAT-16). Permission checked in the service; tenant from the token. */
+/** The Manufacturer master (/masters/manufacturers, CAT-16). Permission checked here; tenant from the token only. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/manufacturers", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("catalog.item.manage")
 @Tag(name = "Manufacturers", description = "The companies that make or sell medicines: GSTIN and contact details.")
 class ManufacturerController {
-
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
 
     private final ManufacturerService service;
 
@@ -56,7 +53,7 @@ class ManufacturerController {
     @ApiResponse(responseCode = "200", description = "One page of companies")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    ManufacturerPage listManufacturers(@RequestParam(required = false) @Size(max = 100) String q,
+    ManufacturerPageResponse listManufacturers(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Pattern(regexp = "MANUFACTURER|MARKETER") String role,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -72,9 +69,10 @@ class ManufacturerController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "409", description = "CATALOG_MANUFACTURER_NAME_TAKEN, CATALOG_GSTIN_TAKEN")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Manufacturer> createManufacturer(@Valid @RequestBody ManufacturerRequest r) {
-        Manufacturer m = service.create(change(r, 0));
-        return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(m.version())).body(m);
+    ResponseEntity<ManufacturerResponse> createManufacturer(@Valid @RequestBody ManufacturerRequest request) {
+        ManufacturerResponse company = service.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(company.version()))
+                .body(company);
     }
 
     @Operation(summary = "Change a company (whole set of values)", description = "If-Match: its version. Blank text "
@@ -88,38 +86,10 @@ class ManufacturerController {
             + "CATALOG_MANUFACTURER_HAS_ACTIVE_BRANDS, COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Manufacturer> updateManufacturer(@PathVariable UUID id,
+    ResponseEntity<ManufacturerResponse> updateManufacturer(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ManufacturerRequest r) {
-        Manufacturer m = service.update(id, change(r, Versions.fromIfMatch(ifMatch)));
-        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(m.version())).body(m);
-    }
-
-    private static ManufacturerChange change(ManufacturerRequest r, long version) {
-        return new ManufacturerChange(r.name().trim().replaceAll("\\s+", " "), r.manufacturer(), r.marketer(),
-                text(r.gstin()), text(r.contactPerson()), text(r.phone()), text(r.email()), text(r.address()),
-                r.active() == null || r.active(), version);
-    }
-
-    /** Trimmed, blank = not set. */
-    private static String text(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
-    }
-
-    /**
-     * Limits follow manufacturer (V202612011900): name 1–200, GSTIN 15 characters in the GSTIN shape (the service does
-     * the PAN, check-character and state checks), phone an Indian mobile number, email up to 254, address up to 300.
-     */
-    record ManufacturerRequest(
-            @NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String name,
-            @NotNull Boolean manufacturer,
-            @NotNull Boolean marketer,
-            @Pattern(regexp = "\\s*([0-9]{2}[A-Za-z]{5}[0-9]{4}[A-Za-z][1-9A-Za-z][Zz][0-9A-Za-z])?\\s*",
-                    message = "is not a GSTIN") String gstin,
-            @Size(max = 100) @Pattern(regexp = NO_CONTROL) String contactPerson,
-            @Pattern(regexp = "\\s*([6-9][0-9]{9})?\\s*", message = "must be 10 digits starting with 6-9") String phone,
-            @Size(max = 254) @Email String email,
-            @Size(max = 300) @Pattern(regexp = NO_CONTROL) String address,
-            Boolean active) {
+            @Valid @RequestBody ManufacturerRequest request) {
+        ManufacturerResponse company = service.update(id, request, Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(company.version())).body(company);
     }
 }

@@ -18,10 +18,11 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.domain.CompositionText;
+import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
 import com.setupsworks.marunthagam.modules.catalog.repository.CategoryStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.SaltStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.UnitStore;
+import com.setupsworks.marunthagam.modules.catalog.repository.UnitRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -39,10 +40,10 @@ import org.springframework.transaction.annotation.Transactional;
 public class ItemMastersService {
 
     private static final int SALT_NAME_MAX = 150;
-    private static final int UNIT_CODE_MAX = 10;
 
     private final CategoryStore categories;
-    private final UnitStore units;
+    private final UnitRepository units;
+    private final UnitService unitService;
     private final BrandService brands;
     private final SaltStore salts;
     private final ItemStore items;
@@ -50,9 +51,10 @@ public class ItemMastersService {
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ItemMastersService(CategoryStore categories, UnitStore units, BrandService brands, SaltStore salts, ItemStore items,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    ItemMastersService(CategoryStore categories, UnitRepository units, UnitService unitService, BrandService brands,
+            SaltStore salts, ItemStore items, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.categories = categories;
+        this.unitService = unitService;
         this.units = units;
         this.brands = brands;
         this.salts = salts;
@@ -89,33 +91,8 @@ public class ItemMastersService {
     /** The unit with this name or code, or a new whole-number one with a code made from the name. */
     @Transactional(propagation = Propagation.MANDATORY)
     public UUID unit(String rawName) {
-        UUID tenantId = tenant();
-        String name = UnitService.tidyName(rawName);
-        String letters = name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
-        if (letters.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_UNIT_NAME_INVALID",
-                    "Use letters or digits in the unit name.");
-        }
-        Optional<UnitStore.Row> existing = units.byNameOrCode(tenantId, name);
-        for (int n = 1; existing.isEmpty() && n <= 99; n++) {
-            // The code may belong to a unit with another name: STRIP, then STRIP2, STRIP3...
-            String suffix = n == 1 ? "" : String.valueOf(n);
-            String code = letters.substring(0, Math.min(letters.length(), UNIT_CODE_MAX - suffix.length())) + suffix;
-            Optional<UUID> added = units.insertIfNew(tenantId, new UnitStore.Values(code, name, false, true), user(),
-                    clock.instant());
-            if (added.isPresent()) {
-                audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.UNIT, added.get(), "Added unit " + name)
-                        .after(Map.of("code", code, "name", name, "allowsDecimal", false, "active", true)));
-                return added.get();
-            }
-            existing = units.byNameOrCode(tenantId, name);
-        }
-        UnitStore.Row row = existing.orElseThrow(() -> new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_UNIT_CODE_TAKEN",
-                "Add this unit under Units first: its short code is already used."));
-        if (!row.values().active()) {
-            throw inactive("CATALOG_UNIT_INACTIVE", row.values().name());
-        }
-        return row.id();
+        tenant(); // checks the permission
+        return unitService.findOrAdd(rawName).getId();
     }
 
     /** A chosen group: it must be the business's own, of this kind and active. */
@@ -130,8 +107,8 @@ public class ItemMastersService {
 
     /** A chosen unit: it must be the business's own and active. */
     @Transactional(propagation = Propagation.MANDATORY)
-    public UnitStore.Row activeUnit(UUID id) {
-        return units.find(tenant(), id, false).filter(u -> u.values().active())
+    public Unit activeUnit(UUID id) {
+        return units.findByTenantIdAndId(tenant(), id).filter(Unit::isActive)
                 .orElseThrow(() -> new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_UNIT_NOT_FOUND",
                         "Choose one of your active units."));
     }

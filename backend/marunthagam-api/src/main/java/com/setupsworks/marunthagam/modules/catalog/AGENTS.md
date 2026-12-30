@@ -60,7 +60,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   No new permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
 - `GET|POST /api/v1/item-categories` and `PUT /api/v1/item-categories/{id}` (name, active; If-Match = version; the whole
   tree comes back in one list, not paged); `GET|POST /api/v1/storage-conditions` and `PUT …/{id}` (whole set of values).
-  `CategoryService` / `StorageConditionService` + `CategoryStore` / `StorageConditionStore` (JDBC).
+  `CategoryService` + `CategoryStore` (JDBC); `StorageConditionService` + `StorageConditionRepository` (JPA flow, like Brand).
 - Rules (mine, from catalog rule 3 and the two-level tree of CAT-25): never deleted, only inactive; a name is unique under
   its parent ignoring case; a sub-group needs an active top-level parent of the same kind; a parent can't become inactive
   while it has active sub-groups, and a sub-group can't become active under an inactive parent. Unchanged save = no new
@@ -106,7 +106,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - `GET|POST /api/v1/manufacturers`, `PUT /api/v1/manufacturers/{id}` (whole set of values; If-Match). The list is a page envelope: `q`
   (name, GSTIN or contact person contains it, names starting with it first), `role` MANUFACTURER | MARKETER, `active`. Each company
   carries `brandCount` (brands it makes or sells) and `itemCount` (medicines naming it as manufacturer). `ManufacturerService`,
-  `ManufacturerStore`; `catalog` now depends on `tenancy::api` (the GSTIN's state code).
+  `ManufacturerRepository` (JPA flow, like Brand); `catalog` now depends on `tenancy::api` (the GSTIN's state code).
 - Rules (mine, from the feature text; Prakalya to confirm): a name is unique per tenant ignoring case; at least one of manufacturer /
   marketer; the GSTIN gets the shape, PAN (chars 3–12), check-character and state-code checks of GSTIN_FETCH.md §4 and belongs to one
   company per tenant (fetching details from the GST portal is PTY-15, not here); phone is an Indian mobile number; email is stored
@@ -139,7 +139,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   pharmacy's to add until the BA confirms a default list (same stance as categories).
 - `GET /api/v1/units?q&active&page&size` (page envelope; q = code or name contains it, those starting with it first),
   `POST /api/v1/units` (`{ code, name, allowsDecimal }`, 201 + ETag) and `PUT /api/v1/units/{id}` (whole set of values
-  `{ code, name, allowsDecimal, active }`; If-Match = version). `UnitService` + `UnitStore` (JDBC).
+  `{ code, name, allowsDecimal, active }`; If-Match = version). `UnitService` + `UnitRepository` (JPA flow, like Brand).
 - Rules (mine, Prakalya to confirm): the code is 1–10 letters or digits, trimmed and stored upper-case, unique per tenant in any case
   (409 CATALOG_UNIT_CODE_TAKEN, checked before the name); the name is unique per tenant ignoring case and extra spaces (409
   CATALOG_UNIT_NAME_TAKEN); both are checked first and caught from the unique indexes on a race; `allowsDecimal` = quantities in the

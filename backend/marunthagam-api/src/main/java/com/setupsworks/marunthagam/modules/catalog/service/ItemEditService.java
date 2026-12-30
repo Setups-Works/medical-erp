@@ -17,12 +17,12 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
+import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
 import com.setupsworks.marunthagam.modules.catalog.repository.CategoryStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.Named;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.UnitRef;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.UnitStore;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.ManufacturerOption;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.ScheduleOption;
 import com.setupsworks.marunthagam.security.PermissionChecker;
@@ -231,8 +231,8 @@ public class ItemEditService {
         if (id == null && name == null) {
             return null;
         }
-        UnitStore.Row row = masters.activeUnit(id != null ? id : masters.unit(name));
-        return new UnitRef(row.id(), row.values().code(), row.values().name());
+        Unit unit = masters.activeUnit(id != null ? id : masters.unit(name));
+        return new UnitRef(unit.getId(), unit.getCode(), unit.getName());
     }
 
     private static void putGroups(Map<String, Object> m, ItemStore.Groups g) {

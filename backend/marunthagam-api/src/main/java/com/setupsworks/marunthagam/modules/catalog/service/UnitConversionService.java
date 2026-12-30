@@ -19,9 +19,10 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.UnitConversions;
+import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
 import com.setupsworks.marunthagam.modules.catalog.repository.UnitConversionStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.UnitConversionStore.Row;
-import com.setupsworks.marunthagam.modules.catalog.repository.UnitStore;
+import com.setupsworks.marunthagam.modules.catalog.repository.UnitRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -41,12 +42,12 @@ import org.springframework.transaction.annotation.Transactional;
 public class UnitConversionService implements UnitConversions {
 
     private final UnitConversionStore store;
-    private final UnitStore units;
+    private final UnitRepository units;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    UnitConversionService(UnitConversionStore store, UnitStore units, PermissionChecker permissions,
+    UnitConversionService(UnitConversionStore store, UnitRepository units, PermissionChecker permissions,
             AuditRecorder audit, Clock clock) {
         this.store = store;
         this.units = units;
@@ -104,30 +105,30 @@ public class UnitConversionService implements UnitConversions {
             throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_UNIT_CONVERSION_SAME_UNIT",
                     "Choose two different units.");
         }
-        UnitStore.Row from = unit(tenantId, fromUnitId);
-        UnitStore.Row to = unit(tenantId, toUnitId);
-        if (!from.values().active() || !to.values().active()) {
+        Unit from = unit(tenantId, fromUnitId);
+        Unit to = unit(tenantId, toUnitId);
+        if (!from.isActive() || !to.isActive()) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_UNIT_INACTIVE",
                     "Both units must be active. Make the unit active first.");
         }
         checkFraction(factor, to);
         if (store.fromTaken(tenantId, fromUnitId)) {
-            throw exists(from.values().name());
+            throw exists(from.getName());
         }
         if (loops(tenantId, fromUnitId, toUnitId)) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_UNIT_CONVERSION_LOOP",
-                    to.values().name() + " already holds " + from.values().name() + ", so this would go in a circle.");
+                    to.getName() + " already holds " + from.getName() + ", so this would go in a circle.");
         }
         UUID id;
         try {
             id = store.insert(tenantId, fromUnitId, toUnitId, factor, TenantContext.userId().orElse(null),
                     clock.instant());
         } catch (DuplicateKeyException e) {
-            throw exists(from.values().name()); // another save took it between the check and the insert
+            throw exists(from.getName()); // another save took it between the check and the insert
         }
-        Map<String, Object> after = auditValues(from.values().code(), to.values().code(), factor);
+        Map<String, Object> after = auditValues(from.getCode(), to.getCode(), factor);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.UNIT_CONVERSION, id, "Added conversion "
-                + describe(from.values().name(), to.values().name(), factor)).after(after));
+                + describe(from.getName(), to.getName(), factor)).after(after));
         return view(store.find(tenantId, id, false).orElseThrow(UnitConversionService::notFound));
     }
 
@@ -186,11 +187,11 @@ public class UnitConversionService implements UnitConversions {
     }
 
     /** A part of a unit needs a smaller unit that can be counted in parts. */
-    private static void checkFraction(BigDecimal factor, UnitStore.Row smaller) {
+    private static void checkFraction(BigDecimal factor, Unit smaller) {
         boolean fraction = factor.stripTrailingZeros().scale() > 0;
-        if (fraction && !smaller.values().allowsDecimal()) {
+        if (fraction && !smaller.isAllowsDecimal()) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_UNIT_CONVERSION_FRACTION",
-                    smaller.values().name() + " is counted in whole numbers, so the factor must be a whole number.");
+                    smaller.getName() + " is counted in whole numbers, so the factor must be a whole number.");
         }
     }
 
@@ -260,8 +261,8 @@ public class UnitConversionService implements UnitConversions {
         return m;
     }
 
-    private UnitStore.Row unit(UUID tenantId, UUID id) {
-        return units.find(tenantId, id, false).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
+    private Unit unit(UUID tenantId, UUID id) {
+        return units.findByTenantIdAndId(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
                 "CATALOG_UNIT_NOT_FOUND", "This unit doesn't exist."));
     }
 

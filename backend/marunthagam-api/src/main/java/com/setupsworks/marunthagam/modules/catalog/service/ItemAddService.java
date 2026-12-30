@@ -22,6 +22,8 @@ import com.setupsworks.marunthagam.modules.catalog.api.TaxRateDirectory;
 import com.setupsworks.marunthagam.modules.catalog.api.UnitConversions;
 import com.setupsworks.marunthagam.modules.catalog.domain.BarcodeRules;
 import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
+import com.setupsworks.marunthagam.modules.catalog.domain.StorageCondition;
+import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
 import com.setupsworks.marunthagam.modules.catalog.repository.CategoryStore;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemProfileQueries.Option;
@@ -29,8 +31,8 @@ import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemDefaultsStore;
 import com.setupsworks.marunthagam.modules.tenancy.api.WarehouseDirectory;
 import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.StorageConditionStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.UnitStore;
+import com.setupsworks.marunthagam.modules.catalog.repository.StorageConditionRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.UnitRepository;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemEditService.ItemDetail;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.ManufacturerOption;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.ScheduleOption;
@@ -40,6 +42,7 @@ import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.domain.Limit;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -67,8 +70,8 @@ public class ItemAddService {
     private final BarcodeService barcodes;
     private final BarcodeProperties barcodeProperties;
     private final CategoryStore categories;
-    private final StorageConditionStore storage;
-    private final UnitStore units;
+    private final StorageConditionRepository storage;
+    private final UnitRepository units;
     private final UnitConversions conversions;
     private final TaxRateDirectory taxRates;
     private final PermissionChecker permissions;
@@ -82,7 +85,7 @@ public class ItemAddService {
 
     ItemAddService(ItemStore store, ItemQueries queries, ItemProfileQueries profileQueries, ItemEditService edits,
             ItemProfileService profiles, BarcodeService barcodes, BarcodeProperties barcodeProperties,
-            CategoryStore categories, StorageConditionStore storage, UnitStore units, UnitConversions conversions,
+            CategoryStore categories, StorageConditionRepository storage, UnitRepository units, UnitConversions conversions,
             TaxRateDirectory taxRates, PermissionChecker permissions, AuditRecorder audit, Clock clock,
             SupplierLookup suppliers, ItemDefaultsStore defaultsStore, WarehouseDirectory warehouses,
             ItemImageProperties imageProperties, ItemMastersService masters) {
@@ -172,9 +175,9 @@ public class ItemAddService {
                 .map(c -> new CategoryOption(c.id(), c.name(), c.parentId())).toList();
         return new AddOptions(base.manufacturers(), base.dosageForms(), base.schedules(),
                 profileQueries.list("item_department"), profileQueries.list("item_nature"), top, classes,
-                storage.list(tenantId, true).stream().map(s -> new NamedOption(s.id(), s.values().name())).toList(),
-                units.page(tenantId, null, true, 0, 500).rows().stream().map(u -> new UnitOption(u.id(),
-                        u.values().code(), u.values().name(), u.values().allowsDecimal())).toList(),
+                storage.findByStatus(tenantId, true).stream().map(s -> new NamedOption(s.getId(), s.getName())).toList(),
+                units.findActive(tenantId, Limit.of(500)).stream().map(u -> new UnitOption(u.getId(),
+                        u.getCode(), u.getName(), u.isAllowsDecimal())).toList(),
                 taxRates.inForce(profiles.today()).stream().map(r -> new TaxRateOption(r.id(), r.rate().toPlainString(),
                         r.cess().toPlainString(), r.rate().toPlainString() + "%"
                                 + (r.cess().signum() > 0 ? " + " + r.cess().toPlainString() + "% cess" : ""))).toList(),
@@ -330,7 +333,7 @@ public class ItemAddService {
             masters.activeGroup(CategoryService.KIND_THERAPEUTIC_CLASS, n.therapeuticClassId());
         }
         if (n.storageConditionId() != null
-                && storage.find(tenantId, n.storageConditionId(), false).filter(s -> s.values().active()).isEmpty()) {
+                && storage.findByTenantIdAndId(tenantId, n.storageConditionId()).filter(StorageCondition::isActive).isEmpty()) {
             throw bad("CATALOG_STORAGE_NOT_FOUND", "Choose one of your active storage conditions.");
         }
         checkUnits(n);
@@ -410,8 +413,8 @@ public class ItemAddService {
         m.put("nature", "GOODS".equals(x.nature()) ? null : x.nature());
         m.put("category", x.categoryId() == null ? null : categories.find(tenantId, x.categoryId(), false).map(CategoryStore.Row::name).orElse(null));
         m.put("therapeuticClass", x.therapeuticClassId() == null ? null : categories.find(tenantId, x.therapeuticClassId(), false).map(CategoryStore.Row::name).orElse(null));
-        m.put("packUnit", x.packUnitId() == null ? null : units.find(tenantId, x.packUnitId(), false).map(u -> u.values().code()).orElse(null));
-        m.put("looseUnit", x.looseUnitId() == null ? null : units.find(tenantId, x.looseUnitId(), false).map(u -> u.values().code()).orElse(null));
+        m.put("packUnit", x.packUnitId() == null ? null : units.findByTenantIdAndId(tenantId, x.packUnitId()).map(Unit::getCode).orElse(null));
+        m.put("looseUnit", x.looseUnitId() == null ? null : units.findByTenantIdAndId(tenantId, x.looseUnitId()).map(Unit::getCode).orElse(null));
         m.put("ownGstRate", x.taxRateId() == null ? null : taxRates.rate(x.taxRateId()).map(r -> r.rate().toPlainString()).orElse(null));
         m.put("taxInclusive", x.taxInclusive() ? true : null);
         m.put("shelfLifeMonths", x.shelfLifeMonths());

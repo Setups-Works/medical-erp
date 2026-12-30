@@ -7,7 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** compiled only. The automated tests run once every module has moved, so nothing here is verified yet.
+**Status:** Brands passed `BrandIntegrationTest` on 30-12-2026. Everything else is compiled only: the full automated tests run
+once every module has moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -31,12 +32,27 @@ The permission itself does not change unless the table says so.
 The Java classes were renamed (`CreateBrandRequest`, `BrandResponse`, ...), but their OpenAPI schema names are kept, so
 `packages/api-client` should not change.
 
-Side effect on another endpoint: `POST /api/v1/items` and `PUT /api/v1/items/{id}` add the brand a medicine names. If two
-people add the same new brand at the same moment, the second save is now refused with 409 `CATALOG_BRAND_NAME_TAKEN` and
-works when repeated. Before, it carried on with the brand the other person had just added.
+### Manufacturers, storage conditions and units: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/manufacturers` | `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/manufacturers` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/manufacturers/{id}` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/storage-conditions` | `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/storage-conditions` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/storage-conditions/{id}` | `catalog.item.manage` | same | same | same | none |
+| `GET /api/v1/units` | `catalog.item.view` | same | same | same | none |
+| `POST /api/v1/units` | `catalog.item.manage` | same | same | same | none |
+| `PUT /api/v1/units/{id}` | `catalog.item.manage` | same | same | same | none |
+
+### Side effect on medicines (not moved yet)
+
+`POST /api/v1/items` and `PUT /api/v1/items/{id}` add the brand and pack unit a medicine names. If two people add the same
+new one at the same moment, the second save is now refused with 409 (`CATALOG_BRAND_NAME_TAKEN`, `CATALOG_UNIT_NAME_TAKEN` or
+`CATALOG_UNIT_CODE_TAKEN`) and works when repeated. Before, it carried on with the one the other person had just added.
 
 ### Not moved yet
 
 Barcodes, bulk updates, bundles, categories, cold chain, compositions, drug schedules, items (including search,
-discontinuation and images), manufacturers, medicine reference, racks, salts, storage conditions, units and unit
-conversions.
+discontinuation and images), medicine reference, racks, salts and unit conversions.
