@@ -10729,6 +10729,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/mrp-revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * MRP changes of a medicine, latest first (up to 100)
+         * @description Needs inventory.stock.view.
+         */
+        get: operations["listMrpRevisions"];
+        put?: never;
+        /**
+         * Change the MRP of one batch, or of every batch of a medicine, from a date
+         * @description Needs inventory.mrp.revise. Applies in every branch, at once when the date is today, else by itself on that day. A PTR or PTS left out stays, held to the new MRP.
+         */
+        post: operations["createMrpRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mrp-revisions/price-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every MRP the batches of a medicine have had, latest first (up to 100)
+         * @description Needs inventory.stock.view.
+         */
+        get: operations["getItemPriceHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/mrp-revisions/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel an MRP change that is still waiting for its date
+         * @description Needs inventory.mrp.revise.
+         */
+        post: operations["cancelMrpRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/notification-channels": {
         parameters: {
             query?: never;
@@ -15040,9 +15104,29 @@ export interface paths {
         put?: never;
         /**
          * Link a captured prescription to a posted sale
-         * @description If-Match = the prescription version. The sale must be a posted sale of this business and the prescription's branch. The same sale again changes nothing (200); another sale is 409. Linking is not edited or removed here.
+         * @description If-Match = the prescription version. The sale must be a posted sale of this business and the prescription's branch. The same sale again changes nothing (200); another sale is 409. A wrong link is taken off with /invoice-unlink first.
          */
         post: operations["linkInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prescriptions/{id}/invoice-unlink": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take a prescription off a sale it was linked to by mistake
+         * @description If-Match = the prescription version. Needs compliance.prescription.unlink. The old link stays in removedLinks with the reason. A register entry the sale wrote itself can't be taken off.
+         */
+        post: operations["unlinkInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -16375,7 +16459,7 @@ export interface paths {
         };
         /**
          * Racks by code or name (page envelope)
-         * @description branchId limits to one branch; q finds codes and names containing it (those starting with it first); active = true / false filters. Assigning medicines to racks is NOT built yet (it needs the per-branch medicine settings).
+         * @description branchId limits to one branch; q finds codes and names containing it (those starting with it first); active = true / false filters. itemCount is how many medicines are kept on it.
          */
         get: operations["listRacks"];
         put?: never;
@@ -16384,6 +16468,26 @@ export interface paths {
          * @description The code is stored upper-case and must be free in that branch whatever the case.
          */
         post: operations["createRack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/racks/of-item/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rack of a medicine at each branch
+         * @description Needs catalog.rack.view.
+         */
+        get: operations["getItemRacks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16405,6 +16509,50 @@ export interface paths {
         put: operations["updateRack"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/racks/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The medicines kept on a rack, by name
+         * @description Needs catalog.rack.view.
+         */
+        get: operations["listRackItems"];
+        put?: never;
+        /**
+         * Put medicines on a rack (up to 200)
+         * @description Needs catalog.rack.manage. A medicine has one rack per branch, so one kept elsewhere in the branch moves here. All or nothing.
+         */
+        post: operations["putItemsOnRack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/racks/{id}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a medicine off a rack
+         * @description Needs catalog.rack.manage.
+         */
+        delete: operations["takeItemOffRack"];
         options?: never;
         head?: never;
         patch?: never;
@@ -20055,7 +20203,7 @@ export interface paths {
         };
         /**
          * Stock per medicine (page envelope with totals)
-         * @description One line per medicine that has a batch, summed over its batches, by name. q searches name and code (2+ characters); branchId limits to one branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals cover the whole filtered set. Quantities and money are decimal text with 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm): each batch is valued at qty x its landed cost (falling back to its purchase rate), so each batch is valued at the cost it came in at (equals FIFO by batch); the weighted-average method (setting inventory.valuation) is not built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days (default 90) of the expiry date, which is the last day of the expiry month; EXPIRED means before today. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
+         * @description One line per medicine that has a batch, summed over its batches, by name. q searches name and code (2+ characters); branchId limits to one branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals cover the whole filtered set. Quantities and money are decimal text with 4 decimals. VALUATION: each batch at qty x its landed cost (falling back to its purchase rate), whatever the setting stock.valuation_method says; that method applies to the valuation report and the accounts. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days (default 90) of the expiry date, which is the last day of the expiry month; EXPIRED means before today. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["listStock"];
         put?: never;
@@ -20850,6 +20998,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/stock-transfers/{id}/tax-invoice": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The tax invoice of a transfer (the live one, else the last cancelled)
+         * @description Needs inventory.transfer.view.
+         */
+        get: operations["getTransferInvoice"];
+        put?: never;
+        /**
+         * Make and post the tax invoice of a transfer between two GSTINs
+         * @description Needs inventory.transfer.manage at the sending branch. Dated today, numbered from that branch's TTI series, valued at the batches' purchase rate, at each HSN's GST rate of the day: IGST across states, else CGST and SGST. Posts the books of both branches. Asking again returns the first invoice.
+         */
+        post: operations["postTransferInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock-transfers/{id}/tax-invoice/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the tax invoice of a transfer that is still in transit
+         * @description Only in the month it was made. The books of both branches are reversed; the number stays used.
+         */
+        post: operations["cancelTransferInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stock-vouchers": {
         parameters: {
             query?: never;
@@ -21140,11 +21332,31 @@ export interface paths {
         };
         /**
          * Damaged stock bucket (page envelope)
-         * @description One row per batch that an approved stock adjustment with the damage reason took stock out of, latest first. damagedQty is the total taken out; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
+         * @description One row per batch that has goods which can't be sold but are still in the shop, latest first. damagedQty is what is there now; claimedQty is what open, submitted or settled breakage claims of the same branch already ask for; unclaimedQty is the rest. q searches medicine name, code and batch number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole filtered list. Needs inventory.adjustment.view. Quantities and money are decimal text with 4 decimals; value is null for a batch with no cost.
          */
         get: operations["list_16"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/damaged/{batchId}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put damaged goods back on the shelf, or record that they were thrown away
+         * @description Needs inventory.adjustment.approve. PUT_BACK adds the quantity to saleable stock and needs an active batch that has not expired. Send an Idempotency-Key (UUID) to repeat safely.
+         */
+        post: operations["moveDamagedStock"];
         delete?: never;
         options?: never;
         head?: never;
@@ -21448,7 +21660,7 @@ export interface paths {
         };
         /**
          * Stock value as on a date (page of groups with totals)
-         * @description asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID). The quantity of a batch on that date is the sum of its ledger movements up to the end of that day (Asia/Kolkata); batches with nothing on hand then, or created later, are left out. Each batch is valued at qty x its landed cost (falling back to its purchase rate), rounded to 4 decimals; free goods are already inside the landed cost. A batch with neither cost is valued 0 and counted in missingCostBatches, so the total is flagged as incomplete. method is always BATCH_COST (unconfirmed, the builder's rule, Prakalya to confirm: FIFO / weighted average are not built). groupBy BRANCH (default) or MEDICINE; q searches medicine name and code (2+ characters); branchId limits to one branch. totals cover the whole filtered set. Quantities and money are 4-decimal text. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
+         * @description asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID). The quantity of a batch on that date is the sum of its ledger movements up to the end of that day (Asia/Kolkata); batches with nothing on hand then, or created later, are left out. method is the setting stock.valuation_method: BATCH_COST (each batch at its landed cost, else its purchase rate), WEIGHTED_AVERAGE (per medicine and branch, moved by goods coming in) or FIFO (what is left is the newest that came in). A batch with no cost is valued 0 and counted in missingCostBatches, so the total is flagged as incomplete. groupBy BRANCH (default) or MEDICINE; q searches medicine name and code (2+ characters); branchId limits to one branch. totals cover the whole filtered set. Quantities and money are 4-decimal text. Accept: text/csv returns every row of the filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows rows, else 422 REPORTING_EXPORT_TOO_LARGE).
          */
         get: operations["valuation"];
         put?: never;
@@ -28682,8 +28894,19 @@ export interface components {
             unitCost?: string;
             value?: string;
         };
+        DamagedMoveRequest: {
+            /** @description PUT_BACK or THROWN_AWAY */
+            action: string;
+            note: string;
+            qty: string;
+        };
+        DamagedMoveResult: {
+            damagedQty?: string;
+        };
         DamagedPage: {
             items?: components["schemas"]["DamagedLine"][];
+            /** @description These goods can be returned to the supplier, put back or thrown away */
+            movable?: boolean;
             /** Format: int32 */
             page?: number;
             /** Format: int32 */
@@ -33563,6 +33786,9 @@ export interface components {
         InvoiceShareSettings: {
             template?: string;
         };
+        InvoiceUnlinkRequest: {
+            reason: string;
+        };
         IssueLicenseRequest: {
             buyerEmail: string;
             buyerGstin?: string;
@@ -33817,6 +34043,19 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        ItemPriceEntry: {
+            /** Format: date-time */
+            at?: string;
+            batchNo?: string;
+            branchName?: string;
+            mrp?: string;
+            /** @description Absent: the MRP it came in at */
+            oldMrp?: string;
+            reason?: string;
+        };
+        ItemPriceHistory: {
+            items?: components["schemas"]["ItemPriceEntry"][];
+        };
         ItemProfile: {
             barcodeEnabled?: boolean;
             barcodes?: components["schemas"]["BarcodeView"][];
@@ -33842,6 +34081,18 @@ export interface components {
             therapeuticClass?: components["schemas"]["Named"];
             /** Format: int32 */
             warrantyMonths?: number;
+        };
+        ItemRackPlace: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            rackCode?: string;
+            /** Format: uuid */
+            rackId?: string;
+            rackName?: string;
+        };
+        ItemRackPlaces: {
+            items?: components["schemas"]["ItemRackPlace"][];
         };
         ItemSubstitutes: {
             item?: components["schemas"]["SubstituteSource"];
@@ -34902,6 +35153,63 @@ export interface components {
             movementCount?: number;
             netQty?: string;
             outQty?: string;
+        };
+        MrpRevision: {
+            /** Format: date-time */
+            appliedAt?: string;
+            batchNo?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            createdByName?: string;
+            /** Format: date */
+            effectiveFrom?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            lines?: components["schemas"]["MrpRevisionLine"][];
+            newMrp?: string;
+            newPtr?: string;
+            newPts?: string;
+            reason?: string;
+            /** @description SCHEDULED, APPLIED or CANCELLED */
+            status?: string;
+        };
+        MrpRevisionLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            branchName?: string;
+            /** @description False: the branch already had this batch at the new MRP, so it was left alone */
+            changed?: boolean;
+            newMrp?: string;
+            newPtr?: string;
+            oldMrp?: string;
+            oldPtr?: string;
+            /** @description On hand when the price changed: packs to relabel */
+            qtyOnHand?: string;
+        };
+        MrpRevisionRequest: {
+            /**
+             * Format: uuid
+             * @description Leave out for every batch of the medicine above the new MRP
+             */
+            batchId?: string;
+            /**
+             * Format: date
+             * @description Today when left out
+             */
+            effectiveFrom?: string;
+            /** Format: uuid */
+            itemId: string;
+            mrp: string;
+            ptr?: string;
+            pts?: string;
+            reason: string;
+        };
+        MrpRevisions: {
+            items?: components["schemas"]["MrpRevision"][];
         };
         MsmePayableBill: {
             category?: string;
@@ -37070,6 +37378,7 @@ export interface components {
             pending?: string;
             pendingFree?: string;
             pendingQty?: string;
+            rack?: string;
             shortfall?: string;
         };
         PickList: {
@@ -37778,6 +38087,8 @@ export interface components {
             marginPct?: string;
             name?: string;
             packLabel?: string;
+            /** @description Rack it is kept on at this branch */
+            rack?: string;
             schedule?: string;
             unitsPerPack?: string;
         };
@@ -38052,11 +38363,13 @@ export interface components {
             branchId?: string;
             branchName?: string;
             canLink?: boolean;
+            canUnlink?: boolean;
             doctorName?: string;
             /** Format: uuid */
             id?: string;
             lines?: components["schemas"]["PrescriptionBillingLine"][];
             linkedInvoice?: components["schemas"]["PrescriptionBillingInvoice"];
+            removedLinks?: components["schemas"]["PrescriptionRemovedLink"][];
             /** Format: date */
             rxDate?: string;
             rxNumber?: string;
@@ -38110,6 +38423,13 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        PrescriptionRemovedLink: {
+            docNo?: string;
+            reason?: string;
+            /** Format: date-time */
+            removedAt?: string;
+            removedByName?: string;
         };
         PrescriptionSummary: {
             /** Format: int64 */
@@ -38898,6 +39218,8 @@ export interface components {
              * @description Leave out when you work at one branch only
              */
             branchId?: string;
+            /** @description true: the goods are in damaged stock, not on the shelf */
+            fromDamaged?: boolean;
             lines: components["schemas"]["PurchaseReturnLineRequest"][];
             notes?: string;
             /** @description A code from the reasons in /options */
@@ -39095,12 +39417,35 @@ export interface components {
             code?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: int64 */
+            itemCount?: number;
             name?: string;
             note?: string;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        RackItem: {
+            active?: boolean;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+        };
+        RackItemPage: {
+            items?: components["schemas"]["RackItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RackItemsRequest: {
+            itemIds: string[];
         };
         RackPage: {
             items?: components["schemas"]["Rack"][];
@@ -39112,6 +39457,11 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        RackPlaced: {
+            /** Format: int32 */
+            placed?: number;
+            rack?: components["schemas"]["Rack"];
         };
         RackUpdateRequest: {
             active: boolean;
@@ -40402,6 +40752,8 @@ export interface components {
             /** Format: date */
             docDate?: string;
             docNo?: string;
+            /** @description The goods come from damaged stock, not from the shelf */
+            fromDamaged?: boolean;
             /** Format: uuid */
             fyId?: string;
             grandTotal?: string;
@@ -43338,6 +43690,8 @@ export interface components {
             itemId?: string;
             itemName?: string;
             onHandQty?: string;
+            /** @description Rack it is kept on; several codes when branches differ */
+            racks?: string;
             stockValue?: string;
         };
         StockMovement: {
@@ -43612,6 +43966,7 @@ export interface components {
             status?: string;
             supply?: string;
             taxInvoiceNeeded?: boolean;
+            taxInvoiceNo?: string;
             to?: components["schemas"]["StockTransferSite"];
             /** Format: uuid */
             toBranchId?: string;
@@ -45757,6 +46112,53 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        TransferInvoice: {
+            canCancel?: boolean;
+            cancelReason?: string;
+            cgstTotal?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            from?: components["schemas"]["TransferInvoiceParty"];
+            grandTotal?: string;
+            /** Format: uuid */
+            id?: string;
+            igstTotal?: string;
+            interState?: boolean;
+            lines?: components["schemas"]["TransferInvoiceLine"][];
+            placeOfSupply?: string;
+            sgstTotal?: string;
+            status?: string;
+            taxableTotal?: string;
+            to?: components["schemas"]["TransferInvoiceParty"];
+            /** Format: uuid */
+            transferId?: string;
+            transferNo?: string;
+        };
+        TransferInvoiceCancelRequest: {
+            reason: string;
+        };
+        TransferInvoiceLine: {
+            batchNo?: string;
+            cgst?: string;
+            /** Format: date */
+            expiry?: string;
+            gstRate?: string;
+            hsn?: string;
+            igst?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+            rate?: string;
+            sgst?: string;
+            taxable?: string;
+        };
+        TransferInvoiceParty: {
+            address?: string;
+            gstin?: string;
+            name?: string;
+        };
         TrialBalance: {
             /** Format: date */
             asOn?: string;
@@ -45783,6 +46185,7 @@ export interface components {
         TripPickLine: {
             itemName?: string;
             qty?: string;
+            rack?: string;
         };
         TrustAnswer: {
             answer?: string;
@@ -50218,7 +50621,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -50267,7 +50670,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -70377,6 +70780,159 @@ export interface operations {
             };
         };
     };
+    listMrpRevisions: {
+        parameters: {
+            query: {
+                itemId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The changes with the batches each one reached */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevisions"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevisions"];
+                };
+            };
+        };
+    };
+    createMrpRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MrpRevisionRequest"];
+            };
+        };
+        responses: {
+            /** @description Applied or scheduled */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_DATE_INVALID, _REASON_INVALID, _RATE_ABOVE, _PTR_NEEDED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_NOTHING_TO_CHANGE, _BATCH_EXISTS, _ALREADY_SCHEDULED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_INCREASE_OFF */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+        };
+    };
+    getItemPriceHistory: {
+        parameters: {
+            query: {
+                itemId: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The price each batch came in at, and each change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPriceHistory"];
+                };
+            };
+            /** @description INVENTORY_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemPriceHistory"];
+                };
+            };
+        };
+    };
+    cancelMrpRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Cancelled */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_REVISION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+            /** @description INVENTORY_MRP_NOT_SCHEDULED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MrpRevision"];
+                };
+            };
+        };
+    };
     getChannels: {
         parameters: {
             query?: never;
@@ -80197,6 +80753,79 @@ export interface operations {
             };
         };
     };
+    unlinkInvoice: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["InvoiceUnlinkRequest"];
+            };
+        };
+        responses: {
+            /** @description Not linked any more; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMMON_VALIDATION_FAILED, COMPLIANCE_UNLINK_REASON_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMPLIANCE_PRESCRIPTION_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMPLIANCE_PRESCRIPTION_NOT_LINKED, COMPLIANCE_PRESCRIPTION_LINK_PERMANENT, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PrescriptionBillingView"];
+                };
+            };
+        };
+    };
     listPriceLists: {
         parameters: {
             query?: never;
@@ -83238,6 +83867,28 @@ export interface operations {
             };
         };
     };
+    getItemRacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Branches that have set one; empty when none has */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemRackPlaces"];
+                };
+            };
+        };
+    };
     updateRack: {
         parameters: {
             query?: never;
@@ -83291,7 +83942,7 @@ export interface operations {
                     "application/json": components["schemas"]["Rack"];
                 };
             };
-            /** @description CATALOG_RACK_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            /** @description CATALOG_RACK_CODE_TAKEN, CATALOG_RACK_NOT_EMPTY (made inactive while it holds medicines), COMMON_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -83308,6 +83959,112 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Rack"];
                 };
+            };
+        };
+    };
+    listRackItems: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackItemPage"];
+                };
+            };
+            /** @description CATALOG_RACK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackItemPage"];
+                };
+            };
+        };
+    };
+    putItemsOnRack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RackItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description How many moved here, and the rack */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackPlaced"];
+                };
+            };
+            /** @description CATALOG_RACK_NOT_FOUND, CATALOG_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackPlaced"];
+                };
+            };
+            /** @description CATALOG_RACK_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackPlaced"];
+                };
+            };
+        };
+    };
+    takeItemOffRack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is not on this rack */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CATALOG_RACK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -92206,7 +92963,7 @@ export interface operations {
                     "application/json": components["schemas"]["StockTransferDetail"];
                 };
             };
-            /** @description INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT */
+            /** @description INVENTORY_TRANSFER_NOT_IN_TRANSIT, INVENTORY_TRANSFER_INVOICED, COMMON_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -92246,6 +93003,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockTransferDetail"];
+                };
+            };
+        };
+    };
+    getTransferInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description INVENTORY_TRANSFER_NOT_FOUND, TAXATION_TRANSFER_INVOICE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+        };
+    };
+    postTransferInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED, TAXATION_TRANSFER_NOT_YOUR_BRANCH */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description TAXATION_TRANSFER_CANCELLED, TENANCY_NUMBER_SERIES_MISSING */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description TAXATION_TRANSFER_SAME_GSTIN, _SENDER_NOT_REGULAR, _RECEIVER_NO_CREDIT, _RATE_MISSING, _NO_VALUE, _NO_FINANCIAL_YEAR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+        };
+    };
+    cancelTransferInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferInvoiceCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description The cancelled invoice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
+                };
+            };
+            /** @description TAXATION_TRANSFER_RECEIVED, TAXATION_TRANSFER_PERIOD_PASSED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferInvoice"];
                 };
             };
         };
@@ -93006,6 +93878,61 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DamagedPage"];
+                };
+            };
+        };
+    };
+    moveDamagedStock: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path: {
+                batchId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DamagedMoveRequest"];
+            };
+        };
+        responses: {
+            /** @description What is left in damaged stock */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
+                };
+            };
+            /** @description INVENTORY_BATCH_NOT_FOUND (also another tenant's batch) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
+                };
+            };
+            /** @description INVENTORY_DAMAGED_NOT_ENOUGH */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
+                };
+            };
+            /** @description INVENTORY_DAMAGED_PUT_BACK_REFUSED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DamagedMoveResult"];
                 };
             };
         };

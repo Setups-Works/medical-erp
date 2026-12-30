@@ -19,7 +19,7 @@ import org.springframework.stereotype.Repository;
 public class PurchaseReturnWriteStore {
 
     public record NewReturn(UUID tenantId, UUID branchId, UUID fyId, String docNo, LocalDate docDate, UUID supplierId,
-            String reason, String notes, BigDecimal total, UUID idempotencyKey, UUID userId, Instant now) {
+            String reason, String notes, BigDecimal total, boolean fromDamaged, UUID idempotencyKey, UUID userId, Instant now) {
     }
 
     public record NewLine(UUID itemId, UUID batchId, BigDecimal qty, BigDecimal rate, BigDecimal amount) {
@@ -48,15 +48,15 @@ public class PurchaseReturnWriteStore {
         Timestamp now = Timestamp.from(r.now());
         jdbc.update("""
                 insert into purchase_return (id, tenant_id, branch_id, fy_id, doc_no, doc_date, party_id, reason, notes,
-                       status, taxable_total, grand_total, idempotency_key, created_at, created_by, updated_at,
+                       status, taxable_total, grand_total, from_damaged, idempotency_key, created_at, created_by, updated_at,
                        updated_by)
                 values (:id, :tenantId, :branchId, :fyId, :docNo, :docDate, :partyId, :reason, :notes, 'DRAFT',
-                        :total, :total, :key, :now, :userId, :now, :userId)""",
+                        :total, :total, :fromDamaged, :key, :now, :userId, :now, :userId)""",
                 new MapSqlParameterSource("id", id).addValue("tenantId", r.tenantId())
                         .addValue("branchId", r.branchId()).addValue("fyId", r.fyId()).addValue("docNo", r.docNo())
                         .addValue("docDate", r.docDate()).addValue("partyId", r.supplierId())
                         .addValue("reason", r.reason()).addValue("notes", r.notes()).addValue("total", r.total())
-                        .addValue("key", r.idempotencyKey()).addValue("userId", r.userId()).addValue("now", now));
+                        .addValue("fromDamaged", r.fromDamaged()).addValue("key", r.idempotencyKey()).addValue("userId", r.userId()).addValue("now", now));
         int lineNo = 1;
         for (NewLine l : lines) {
             jdbc.update("""

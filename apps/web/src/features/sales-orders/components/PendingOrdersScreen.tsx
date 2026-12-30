@@ -135,6 +135,7 @@ function PickSheet({ order, canManage, onCancel, onDone }: { order: PendingOrder
             <span className="text-[13.5px] font-medium text-ink">{l.itemName}</span>
             <span className="text-[12.5px] tabular-nums text-ink-2">{l.pending} to send ({l.pendingQty} + {l.pendingFree} free)</span>
           </div>
+          {l.rack && <p className="text-[12.5px] text-ink-2" data-testid="pick-rack">{`Rack ${l.rack}`}</p>}
           {(l.allocations ?? []).map((a) => {
             const e = entries.find((x) => x.batchId === a.batchId && x.orderLineId === l.orderLineId)!;
             return (

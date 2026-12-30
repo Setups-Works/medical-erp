@@ -21,6 +21,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReturns;
 import com.setupsworks.marunthagam.modules.returns.api.ReturnNoteEvents;
 import com.setupsworks.marunthagam.modules.returns.repository.PurchaseReturnWriteStore;
@@ -63,6 +64,7 @@ public class ReturnPostingService {
     private final SalesReturnService salesReads;
     private final RateNoteStore settlements;
     private final StockReturns stock;
+    private final DamagedStock damaged;
     private final ReturnCredits credits;
     private final ReturnBranches branches;
     private final BranchFiscalYear years;
@@ -76,7 +78,7 @@ public class ReturnPostingService {
 
     ReturnPostingService(ReturnPostStore store, PurchaseReturnWriteStore purchaseWrites,
             SalesReturnWriteStore salesWrites, PurchaseReturnService purchaseReads, SalesReturnService salesReads,
-            RateNoteStore settlements, StockReturns stock, ReturnCredits credits, ReturnBranches branches, BranchFiscalYear years,
+            RateNoteStore settlements, StockReturns stock, DamagedStock damaged, ReturnCredits credits, ReturnBranches branches, BranchFiscalYear years,
             NumberSeriesFacade numbers, ApprovalGate approvals, ApplicationEventPublisher events,
             PermissionChecker permissions, AuditRecorder audit, Clock clock,
             @Value("${meno.returns.sales.credit-note-last-month-day:--11-30}") String creditNoteLastDay) {
@@ -87,6 +89,7 @@ public class ReturnPostingService {
         this.salesReads = salesReads;
         this.settlements = settlements;
         this.stock = stock;
+        this.damaged = damaged;
         this.credits = credits;
         this.branches = branches;
         this.years = years;
@@ -140,8 +143,13 @@ public class ReturnPostingService {
         BigDecimal grand = taxable.add(cgst).add(sgst).add(igst);
         approve(id, before.docNo(), before.branchId(), grand, "Purchase return " + before.docNo() + " to "
                 + before.supplier().name(), userId);
-        stock.toSupplier(tenantId, before.branchId(), id,
-                lines.stream().map(l -> new StockReturns.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
+        if (before.fromDamaged()) {
+            damaged.toSupplier(tenantId, before.branchId(), id,
+                    lines.stream().map(l -> new DamagedStock.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
+        } else {
+            stock.toSupplier(tenantId, before.branchId(), id,
+                    lines.stream().map(l -> new StockReturns.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
+        }
         store.markPurchaseReturnPosted(tenantId, id, cgst, sgst, igst, grand, userId, now);
         LocalDate today = today();
         UUID fyId = financialYear(before.branchId(), today);
@@ -232,6 +240,10 @@ public class ReturnPostingService {
         if (!back.isEmpty()) {
             stock.fromCustomer(tenantId, before.branchId(), id, back, userId);
         }
+        // The rest can't be sold: it waits in damaged stock. A line without a batch has nowhere to be kept.
+        damaged.fromCustomer(tenantId, before.branchId(), id, lines.stream()
+                .filter(l -> !"SALEABLE".equals(l.restockState()) && l.batchId() != null)
+                .map(l -> new DamagedStock.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
         store.markSalesReturnPosted(tenantId, id, cess, roundOff, userId, now);
         UUID fyId = financialYear(before.branchId(), today);
         String docNo = numbers.next(before.branchId(), "CN", fyId, null).number();

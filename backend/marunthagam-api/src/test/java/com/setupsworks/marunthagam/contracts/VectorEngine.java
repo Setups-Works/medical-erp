@@ -53,6 +53,7 @@ final class VectorEngine {
             Map.entry("landedCost", VectorEngine::landedCost),
             Map.entry("suggestedPtr", VectorEngine::suggestedPtr),
             Map.entry("margin", VectorEngine::margin),
+            Map.entry("stockValuation", VectorEngine::stockValuation),
             Map.entry("weightedAverage", VectorEngine::weightedAverage),
             Map.entry("allocatePayment", VectorEngine::allocatePayment),
             Map.entry("changeDue", VectorEngine::changeDue),
@@ -177,6 +178,14 @@ final class VectorEngine {
     private static JsonNode weightedAverage(JsonNode in) {
         return JSON.createObjectNode().put("newAvg",
                 fixed(Valuation.weightedAverage(num(in, "oldQty"), num(in, "oldAvg"), num(in, "inQty"), num(in, "inCost")), 4));
+    }
+
+    private static JsonNode stockValuation(JsonNode in) {
+        java.util.List<Valuation.Movement> moves = new java.util.ArrayList<>();
+        in.path("movements").forEach(m -> moves.add(new Valuation.Movement(num(m, "qty"), num(m, "cost"))));
+        BigDecimal qty = moves.stream().map(Valuation.Movement::qty).reduce(BigDecimal.ZERO, BigDecimal::add);
+        return JSON.createObjectNode().put("qty", fixed(qty, 4)).put("value",
+                fixed("FIFO".equals(in.path("method").asString()) ? Valuation.byFifo(moves) : Valuation.byWeightedAverage(moves), 4));
     }
 
     private static JsonNode allocatePayment(JsonNode in) {

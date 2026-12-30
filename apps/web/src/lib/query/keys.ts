@@ -296,6 +296,9 @@ export const keys = {
     adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
     pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
     racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
+    activeRacks: ["inventory", "racks", "active"] as const,
+    rackItems: (id: string, page: number) => ["inventory", "racks", "items", id, page] as const,
+    itemRacks: (itemId: string) => ["inventory", "racks", "of-item", itemId] as const,
     stockByCategory: (branchId: string | undefined) => ["inventory", "batch-categories", "stock", branchId ?? "all"] as const,
     batchCategories: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "batch-categories", filter, page] as const,
     lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
@@ -552,6 +555,7 @@ export const keys = {
     options: ["transfers", "options"] as const,
     list: (status: string, from: string, to: string, page: number) => ["transfers", "list", status, from, to, page] as const,
     detail: (id: string) => ["transfers", "detail", id] as const,
+    invoice: (id: string) => ["transfers", "invoice", id] as const,
   },
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,

@@ -60,7 +60,7 @@ export function BatchesTab({ itemId }: { itemId: string }) {
           </li>
         ))}
       </ul>
-      <p className="text-[12.5px] text-ink-3">Valued at each batch&rsquo;s landed cost (rule to be confirmed).</p>
+      <p className="text-[12.5px] text-ink-3">Valued at each batch&rsquo;s landed cost.</p>
     </div>
   );
 }

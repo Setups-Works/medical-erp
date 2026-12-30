@@ -203,12 +203,45 @@ public class PrescriptionStore {
     public boolean linkInvoice(UUID tenantId, UUID id, UUID invoiceId, String invoiceNumber, long expectedVersion,
             UUID actor, Instant now) {
         return jdbc.update("""
-                update prescription set invoice_id = :invoiceId, invoice_number_snapshot = :invoiceNo,
+                update prescription set invoice_id = :invoiceId, invoice_number_snapshot = :invoiceNo, linked_at = :now,
                        updated_at = :now, updated_by = :actor, version = version + 1
                  where tenant_id = :tenant and id = :id and version = :version and invoice_id is null
                 """, new MapSqlParameterSource("invoiceId", invoiceId).addValue("invoiceNo", invoiceNumber)
                 .addValue("now", Timestamp.from(now)).addValue("actor", actor).addValue("tenant", tenantId)
                 .addValue("id", id).addValue("version", expectedVersion)) == 1;
+    }
+
+    /** When someone linked it by hand; empty for an unlinked prescription and for a register entry the sale itself wrote. */
+    public Optional<Instant> linkedAt(UUID tenantId, UUID id) {
+        return jdbc.query("select linked_at from prescription where tenant_id = :tenant and id = :id and linked_at is not null",
+                new MapSqlParameterSource("tenant", tenantId).addValue("id", id), (rs, n) -> rs.getTimestamp(1).toInstant()).stream().findFirst();
+    }
+
+    /** Takes the link off and keeps it in the history; false when the row changed in the meantime. */
+    public boolean unlinkInvoice(UUID tenantId, UUID id, String reason, long expectedVersion, UUID actor, Instant now) {
+        MapSqlParameterSource p = new MapSqlParameterSource("tenant", tenantId).addValue("id", id).addValue("version", expectedVersion)
+                .addValue("removal", Uuids.v7()).addValue("reason", reason).addValue("actor", actor).addValue("now", Timestamp.from(now));
+        return jdbc.update("""
+                insert into prescription_link_removal (id, tenant_id, prescription_id, invoice_id, invoice_number_snapshot, reason,
+                       linked_at, removed_at, removed_by)
+                select :removal, tenant_id, id, invoice_id, invoice_number_snapshot, :reason, linked_at, :now, :actor
+                  from prescription where tenant_id = :tenant and id = :id and version = :version and linked_at is not null
+                   for update""", p) == 1
+                && jdbc.update("""
+                update prescription set invoice_id = null, invoice_number_snapshot = null, linked_at = null, updated_at = :now,
+                       updated_by = :actor, version = version + 1
+                 where tenant_id = :tenant and id = :id and version = :version""", p) == 1;
+    }
+
+    /** A link that was taken off; no patient field. */
+    public record Removal(String invoiceNumber, String reason, Instant removedAt, UUID removedBy) { }
+
+    public List<Removal> removals(UUID tenantId, UUID id) {
+        return jdbc.query("""
+                select invoice_number_snapshot, reason, removed_at, removed_by from prescription_link_removal
+                 where tenant_id = :tenant and prescription_id = :id order by removed_at desc, id desc""",
+                new MapSqlParameterSource("tenant", tenantId).addValue("id", id),
+                (rs, n) -> new Removal(rs.getString(1), rs.getString(2), rs.getTimestamp(3).toInstant(), rs.getObject(4, UUID.class)));
     }
 
     public void logAccess(UUID tenantId, UUID prescriptionId, UUID actor, String purpose, Instant now) {

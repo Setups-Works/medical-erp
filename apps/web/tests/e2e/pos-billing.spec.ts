@@ -30,6 +30,7 @@ test.describe("POS billing", () => {
   test("bills with the keyboard: search, quantity, cash with change, save", async ({ page }) => {
     await page.getByTestId("pos-search").fill("acme");
     await expect(page.getByTestId("pos-result")).toHaveCount(1);
+    await expect(page.getByTestId("pos-result")).toContainText("Rack A-01");
     await page.getByTestId("pos-search").press("Enter");
     await page.getByTestId("pos-qty").fill("2");
     await expect(total(page)).toHaveText(/224\.00/);
@@ -192,6 +193,10 @@ test.describe("POS billing", () => {
     await expect(page.getByTestId("pos-razorpay-ask")).toBeEnabled();
     await page.getByTestId("pos-pay").click();
     await expect(page.getByRole("img", { name: "UPI QR code for ₹84.00" }).last()).toBeInViewport({ ratio: 1 });
+    // Only the QR: it was read out of Razorpay's poster and drawn again, without the poster.
+    await expect(page.getByTestId("pos-razorpay-qr").getByTestId("invoice-qr")).toBeVisible();
+    await expect(page.getByTestId("pos-razorpay-poster")).toHaveCount(0);
+    await page.screenshot({ path: test.info().outputPath("qr.png") });
     await expect(page.getByRole("dialog")).toContainText("scans this with GPay, PhonePe");
     await expect(page.getByRole("dialog")).toContainText("INV/26-27/", { timeout: 15_000 });
   });

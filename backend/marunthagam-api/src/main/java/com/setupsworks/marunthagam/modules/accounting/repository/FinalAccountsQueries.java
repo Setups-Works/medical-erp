@@ -54,14 +54,14 @@ public class FinalAccountsQueries {
         return jdbc.query("select min(voucher_date) from voucher where tenant_id = :tenantId", new MapSqlParameterSource("tenantId", tenantId), rs -> rs.next() && rs.getDate(1) != null ? rs.getDate(1).toLocalDate() : null);
     }
 
-    /** Stock on hand before {@code endExclusive} (every branch), valued at the batch's landed cost, else purchase rate, else 0. */
+    /** Stock on hand before {@code endExclusive} (every branch), by the business's valuation method ({@code stock_unit_cost}); a batch with no cost counts as 0. */
     public BigDecimal stockValue(UUID tenantId, Instant endExclusive) {
         BigDecimal v = jdbc.queryForObject("""
                 select coalesce(sum(qty * cost), 0) from (
-                    select sum(m.qty_change) as qty, coalesce(b.landed_cost, b.purchase_rate, 0) as cost
-                      from inventory_movement m join batch b on b.id = m.batch_id and b.tenant_id = m.tenant_id
+                    select sum(m.qty_change) as qty, coalesce(uc.unit_cost, 0) as cost
+                      from inventory_movement m join stock_unit_cost(:tenantId, :end) uc on uc.batch_id = m.batch_id
                      where m.tenant_id = :tenantId and m.occurred_at < :end
-                     group by m.batch_id, b.landed_cost, b.purchase_rate
+                     group by m.batch_id, uc.unit_cost
                     having sum(m.qty_change) > 0) s""", new MapSqlParameterSource("tenantId", tenantId).addValue("end", Timestamp.from(endExclusive)), BigDecimal.class);
         return v == null ? BigDecimal.ZERO : v;
     }

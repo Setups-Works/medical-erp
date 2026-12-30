@@ -70,6 +70,31 @@ export function margin(i: { saleExGst: DecimalString; cost: DecimalString }) {
   return { marginPct: fixed(s.minus(c).div(s).times(100), 2), markupPct: fixed(s.minus(c).div(c).times(100), 2) };
 }
 
+/** §11 What is left of one medicine in one branch, by weighted average or first in first out. `cost` is set only when goods come in at a cost; oldest first. */
+export function stockValuation(i: { method: "WEIGHTED_AVERAGE" | "FIFO"; movements: { qty: DecimalString; cost?: DecimalString }[] }) {
+  const onHand = i.movements.reduce((sum, m) => sum.plus(m.qty), d("0"));
+  if (i.method === "WEIGHTED_AVERAGE") {
+    let qty = d("0");
+    let avg: DecimalString = "0";
+    for (const m of i.movements) {
+      if (m.cost !== undefined) avg = qty.lte(0) ? m.cost : weightedAverage({ oldQty: qty.toString(), oldAvg: avg, inQty: m.qty, inCost: m.cost }).newAvg;
+      qty = qty.plus(m.qty);
+    }
+    return { qty: fixed(onHand, 4), value: fixed(onHand.times(avg), 4) };
+  }
+  let left = onHand;
+  let value = d("0");
+  let cost = d("0");
+  for (const m of [...i.movements].reverse()) {
+    if (m.cost === undefined || left.lte(0)) continue;
+    const take = d(m.qty).lt(left) ? d(m.qty) : left;
+    cost = d(m.cost);
+    value = value.plus(take.times(cost));
+    left = left.minus(take);
+  }
+  return { qty: fixed(onHand, 4), value: fixed(left.gt(0) ? value.plus(left.times(cost)) : value, 4) };
+}
+
 /** §11 Weighted average cost after an inward movement, 4 dp. Free goods come in at zero cost. */
 export function weightedAverage(i: { oldQty: DecimalString; oldAvg: DecimalString; inQty: DecimalString; inCost: DecimalString }) {
   const q = d(i.oldQty).plus(i.inQty);

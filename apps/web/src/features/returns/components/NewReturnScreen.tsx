@@ -8,10 +8,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError, type PurchaseReturnOptions } from "@marunthagam/api-client";
 import { d, fixed } from "@marunthagam/billing-engine";
-import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Icon, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
+import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Icon, Input, Segmented, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { RETURN_QTY_PATTERN, RETURN_RATE_PATTERN, purchaseReturnFormFor, type PurchaseReturnForm, type PurchaseReturnValues } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { BatchPicker } from "@/features/inventory/components/BatchPicker";
+import { useDamagedStock } from "@/features/inventory/queries";
+import { DAMAGED_PERMISSION, plainQty } from "@/features/inventory/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { GrnPicker } from "@/features/purchase/components/GrnPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -21,6 +23,7 @@ import { problemMessage } from "@/lib/problem";
 import { useCreateReturn, useReturnOptions } from "../queries";
 import { EXPIRY_REPORT_HREF, RETURNS_HREF, SUPPLIER_CLAIMS_HREF, modeReason, returnErrorMessage, returnModeOf, type ReturnMode } from "../utils";
 
+const DAMAGED_HREF = "/inventory/damaged/";
 const NUMBER_SERIES_HREF = "/admin/number-series/";
 
 const header = (
@@ -100,6 +103,13 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  // Damage return: the goods are in damaged stock unless the person says they are still on the shelf (or nothing tells us what is damaged).
+  const canSeeDamaged = mode?.type === "damage" && permissions.has(DAMAGED_PERMISSION);
+  const [damagedText, setDamagedText] = useState("");
+  const damaged = useDamagedStock({ q: searchTerm(useDebouncedValue(damagedText)), branchId: branchId || undefined, view: "ALL" }, 0, canSeeDamaged && Boolean(branchId));
+  const [source, setSource] = useState<"damaged" | "shelf">("damaged");
+  const hasDamagedStock = canSeeDamaged && Boolean(damaged.data?.movable);
+  const fromDamaged = hasDamagedStock && source === "damaged";
   const [leaving, setLeaving] = useState(false);
   const batchInput = useRef<HTMLInputElement>(null);
 
@@ -118,6 +128,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
           reason: v.reason,
           notes: v.notes.trim() || undefined,
           lines: v.lines.map((l) => ({ batchId: l.batchId, qty: l.qty, rate: l.rate })),
+          fromDamaged: fromDamaged || undefined,
         },
         idempotencyKey: key.get(),
       });
@@ -248,15 +259,57 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
           )}
           {mode && !mode.expiredOnly && (
             <p className="text-[12.5px] text-ink-3" data-testid="prn-damage-note">
-              Any batch of the branch with stock can be listed. A separate damaged-stock bucket is not built yet, so damaged stock is still counted in the batch&rsquo;s balance. Tracking the supplier&rsquo;s credit note is on{" "}
+              Goods already written off as damaged, or returned by a customer, are in{" "}
+              <Link href={DAMAGED_HREF} className={linkClass}>
+                damaged stock
+              </Link>
+              . Tracking the supplier&rsquo;s credit note is on{" "}
               <Link href={SUPPLIER_CLAIMS_HREF} className={linkClass}>
                 Supplier claims
               </Link>
               .
             </p>
           )}
+          {hasDamagedStock && (
+            <Segmented
+              aria-label="Where the goods are"
+              value={source}
+              onValueChange={(v) => {
+                setSource(v as "damaged" | "shelf");
+                replace([]);
+              }}
+              options={[
+                { value: "damaged", label: "In damaged stock" },
+                { value: "shelf", label: "Still on the shelf" },
+              ]}
+            />
+          )}
           {!branchId ? (
             <p className="text-[13px] text-ink-3">Choose the branch first.</p>
+          ) : canSeeDamaged && damaged.isPending ? (
+            <Skeleton className="h-10" />
+          ) : fromDamaged ? (
+            <GrnPicker
+              label="Damaged batch"
+              hint="Search by medicine, code or batch number."
+              placeholder="Search damaged stock"
+              testId="prn-damaged-picker"
+              text={damagedText}
+              onTextChange={setDamagedText}
+              hits={damaged.data?.items
+                ?.filter((l) => !(lines ?? []).some((x) => x.batchId === l.batchId))
+                .map((l) => ({ id: l.batchId ?? "", title: l.itemName ?? "", code: l.batchNo, detail: `${plainQty(l.damagedQty)} damaged` }))}
+              searching={damaged.isFetching}
+              active
+              error={damaged.isError ? problemMessage(damaged.error, "Couldn't load the damaged stock.") : null}
+              emptyText="No damaged batch to add."
+              onPick={(id) => {
+                const l = damaged.data?.items?.find((x) => x.batchId === id);
+                if (!l?.batchId || fields.length >= maxLines) return;
+                setDamagedText("");
+                append({ batchId: l.batchId, itemName: l.itemName ?? "This medicine", batchNo: l.batchNo ?? "", onHand: plainQty(l.damagedQty), qty: "", rate: "" }, { focusName: `lines.${fields.length}.qty` });
+              }}
+            />
           ) : (
             <BatchPicker
               branchId={branchId}
@@ -279,7 +332,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
                     <div className="min-w-0">
                       <p className="break-words text-[13.5px] font-medium text-ink">{f.itemName}</p>
                       <p className="mt-0.5 text-[12px] text-ink-3">
-                        Batch <span className="font-mono">{f.batchNo}</span> · {f.onHand} on hand
+                        Batch <span className="font-mono">{f.batchNo}</span> · {f.onHand} {fromDamaged ? "damaged" : "on hand"}
                       </p>
                     </div>
                     <Field label="Quantity" error={errors.lines?.[i]?.qty?.message} required>

@@ -74,11 +74,11 @@ tags:
 - description: Open and close a counter shift with a denomination count and a day-end
     report.
   name: Counter closing
+- description: "Rack, shelf and bin locations of a branch."
+  name: Racks
 - description: Search an Indian medicine data source to pre-fill the Add medicine
     form.
   name: Medicine reference
-- description: "Rack, shelf and bin locations of a branch."
-  name: Racks
 - description: "Admissions, ward indents, IP bills, payers and claims."
   name: Hospital pharmacy
 - description: Scans of a supplier's or customer's licences.
@@ -4220,6 +4220,7 @@ paths:
           - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
+          - MRP_REVISION
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
           - PRESCRIPTION
@@ -4565,6 +4566,7 @@ paths:
           - STOCK_LOCATION_MOVE
           - ITEM_BRANCH_SETTING
           - BATCH
+          - MRP_REVISION
           - STOCK_RECONCILIATION
           - IMPORT_TEMPLATE_JOB
           - PRESCRIPTION
@@ -23858,6 +23860,135 @@ paths:
       summary: "Search the medicine reference by brand, salt or pack"
       tags:
       - Medicine reference
+  /api/v1/mrp-revisions:
+    get:
+      description: Needs inventory.stock.view.
+      operationId: listMrpRevisions
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevisions"
+          description: The changes with the batches each one reached
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevisions"
+          description: INVENTORY_ITEM_NOT_FOUND
+      summary: "MRP changes of a medicine, latest first (up to 100)"
+      tags:
+      - MRP revisions
+    post:
+      description: "Needs inventory.mrp.revise. Applies in every branch, at once when\
+        \ the date is today, else by itself on that day. A PTR or PTS left out stays,\
+        \ held to the new MRP."
+      operationId: createMrpRevision
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/MrpRevisionRequest"
+        required: true
+      responses:
+        "201":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: Applied or scheduled
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: "INVENTORY_MRP_DATE_INVALID, _REASON_INVALID, _RATE_ABOVE,\
+            \ _PTR_NEEDED"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: "INVENTORY_MRP_NOTHING_TO_CHANGE, _BATCH_EXISTS, _ALREADY_SCHEDULED"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: INVENTORY_MRP_INCREASE_OFF
+      summary: "Change the MRP of one batch, or of every batch of a medicine, from\
+        \ a date"
+      tags:
+      - MRP revisions
+  /api/v1/mrp-revisions/price-history:
+    get:
+      description: Needs inventory.stock.view.
+      operationId: getItemPriceHistory
+      parameters:
+      - in: query
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPriceHistory"
+          description: "The price each batch came in at, and each change"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemPriceHistory"
+          description: INVENTORY_ITEM_NOT_FOUND
+      summary: "Every MRP the batches of a medicine have had, latest first (up to\
+        \ 100)"
+      tags:
+      - MRP revisions
+  /api/v1/mrp-revisions/{id}/cancel:
+    post:
+      description: Needs inventory.mrp.revise.
+      operationId: cancelMrpRevision
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: Cancelled
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: INVENTORY_MRP_REVISION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/MrpRevision"
+          description: INVENTORY_MRP_NOT_SCHEDULED
+      summary: Cancel an MRP change that is still waiting for its date
+      tags:
+      - MRP revisions
   /api/v1/notification-channels:
     get:
       operationId: getChannels
@@ -32544,7 +32675,8 @@ paths:
     post:
       description: If-Match = the prescription version. The sale must be a posted
         sale of this business and the prescription's branch. The same sale again changes
-        nothing (200); another sale is 409. Linking is not edited or removed here.
+        nothing (200); another sale is 409. A wrong link is taken off with /invoice-unlink
+        first.
       operationId: linkInvoice
       parameters:
       - in: path
@@ -32608,6 +32740,71 @@ paths:
                 $ref: "#/components/schemas/PrescriptionBillingView"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-unlink:
+    post:
+      description: If-Match = the prescription version. Needs compliance.prescription.unlink.
+        The old link stays in removedLinks with the reason. A register entry the sale
+        wrote itself can't be taken off.
+      operationId: unlinkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceUnlinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Not linked any more; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMMON_VALIDATION_FAILED, COMPLIANCE_UNLINK_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_NOT_LINKED, COMPLIANCE_PRESCRIPTION_LINK_PERMANENT,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Take a prescription off a sale it was linked to by mistake
       tags:
       - Prescriptions
   /api/v1/price-lists:
@@ -35630,8 +35827,8 @@ paths:
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
-        it (those starting with it first); active = true / false filters. Assigning
-        medicines to racks is NOT built yet (it needs the per-branch medicine settings).
+        it (those starting with it first); active = true / false filters. itemCount
+        is how many medicines are kept on it.
       operationId: listRacks
       parameters:
       - in: query
@@ -35735,6 +35932,27 @@ paths:
       summary: Add a rack to a branch
       tags:
       - Racks
+  /api/v1/racks/of-item/{itemId}:
+    get:
+      description: Needs catalog.rack.view.
+      operationId: getItemRacks
+      parameters:
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ItemRackPlaces"
+          description: Branches that have set one; empty when none has
+      summary: The rack of a medicine at each branch
+      tags:
+      - Racks
   /api/v1/racks/{id}:
     put:
       description: "If-Match: its version. The branch cannot change. Saving without\
@@ -35788,7 +36006,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Rack"
-          description: "CATALOG_RACK_CODE_TAKEN, COMMON_VERSION_CONFLICT"
+          description: "CATALOG_RACK_CODE_TAKEN, CATALOG_RACK_NOT_EMPTY (made inactive\
+            \ while it holds medicines), COMMON_VERSION_CONFLICT"
         "428":
           content:
             application/json:
@@ -35796,6 +36015,114 @@ paths:
                 $ref: "#/components/schemas/Rack"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: Change a rack (whole set of values)
+      tags:
+      - Racks
+  /api/v1/racks/{id}/items:
+    get:
+      description: Needs catalog.rack.view.
+      operationId: listRackItems
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 50
+          maximum: 200
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackItemPage"
+          description: One page of medicines
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackItemPage"
+          description: CATALOG_RACK_NOT_FOUND
+      summary: "The medicines kept on a rack, by name"
+      tags:
+      - Racks
+    post:
+      description: "Needs catalog.rack.manage. A medicine has one rack per branch,\
+        \ so one kept elsewhere in the branch moves here. All or nothing."
+      operationId: putItemsOnRack
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RackItemsRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPlaced"
+          description: "How many moved here, and the rack"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPlaced"
+          description: "CATALOG_RACK_NOT_FOUND, CATALOG_ITEM_NOT_FOUND"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RackPlaced"
+          description: CATALOG_RACK_INACTIVE
+      summary: Put medicines on a rack (up to 200)
+      tags:
+      - Racks
+  /api/v1/racks/{id}/items/{itemId}:
+    delete:
+      description: Needs catalog.rack.manage.
+      operationId: takeItemOffRack
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: path
+        name: itemId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: It is not on this rack
+        "404":
+          description: CATALOG_RACK_NOT_FOUND
+      summary: Take a medicine off a rack
       tags:
       - Racks
   /api/v1/rate-contracts:
@@ -44135,14 +44462,13 @@ paths:
         \ by name. q searches name and code (2+ characters); branchId limits to one\
         \ branch of the tenant; view is ALL, IN_STOCK, NEAR_EXPIRY or EXPIRED. totals\
         \ cover the whole filtered set. Quantities and money are decimal text with\
-        \ 4 decimals. VALUATION (unconfirmed, the builder's rule, Prakalya to confirm):\
-        \ each batch is valued at qty x its landed cost (falling back to its purchase\
-        \ rate), so each batch is valued at the cost it came in at (equals FIFO by\
-        \ batch); the weighted-average method (setting inventory.valuation) is not\
-        \ built. NEAR EXPIRY (to confirm): within the configured meno.inventory.near-expiry-days\
-        \ (default 90) of the expiry date, which is the last day of the expiry month;\
-        \ EXPIRED means before today. Accept: text/csv returns every row of the filter\
-        \ as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows\
+        \ 4 decimals. VALUATION: each batch at qty x its landed cost (falling back\
+        \ to its purchase rate), whatever the setting stock.valuation_method says;\
+        \ that method applies to the valuation report and the accounts. NEAR EXPIRY\
+        \ (to confirm): within the configured meno.inventory.near-expiry-days (default\
+        \ 90) of the expiry date, which is the last day of the expiry month; EXPIRED\
+        \ means before today. Accept: text/csv returns every row of the filter as\
+        \ a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows\
         \ rows, else 422 REPORTING_EXPORT_TOO_LARGE)."
       operationId: listStock
       parameters:
@@ -46036,7 +46362,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/StockTransferDetail"
-          description: "INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT"
+          description: "INVENTORY_TRANSFER_NOT_IN_TRANSIT, INVENTORY_TRANSFER_INVOICED,\
+            \ COMMON_VERSION_CONFLICT"
       summary: Cancel a transfer still in transit
       tags:
       - Stock transfers
@@ -46073,6 +46400,109 @@ paths:
       summary: Receive a transfer in transit
       tags:
       - Stock transfers
+  /api/v1/stock-transfers/{id}/tax-invoice:
+    get:
+      description: Needs inventory.transfer.view.
+      operationId: getTransferInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: The invoice
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "INVENTORY_TRANSFER_NOT_FOUND, TAXATION_TRANSFER_INVOICE_NOT_FOUND"
+      summary: "The tax invoice of a transfer (the live one, else the last cancelled)"
+      tags:
+      - Transfer tax invoices
+    post:
+      description: "Needs inventory.transfer.manage at the sending branch. Dated today,\
+        \ numbered from that branch's TTI series, valued at the batches' purchase\
+        \ rate, at each HSN's GST rate of the day: IGST across states, else CGST and\
+        \ SGST. Posts the books of both branches. Asking again returns the first invoice."
+      operationId: postTransferInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: The invoice
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "COMMON_PERMISSION_DENIED, TAXATION_TRANSFER_NOT_YOUR_BRANCH"
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "TAXATION_TRANSFER_CANCELLED, TENANCY_NUMBER_SERIES_MISSING"
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "TAXATION_TRANSFER_SAME_GSTIN, _SENDER_NOT_REGULAR, _RECEIVER_NO_CREDIT,\
+            \ _RATE_MISSING, _NO_VALUE, _NO_FINANCIAL_YEAR"
+      summary: Make and post the tax invoice of a transfer between two GSTINs
+      tags:
+      - Transfer tax invoices
+  /api/v1/stock-transfers/{id}/tax-invoice/cancel:
+    post:
+      description: Only in the month it was made. The books of both branches are reversed;
+        the number stays used.
+      operationId: cancelTransferInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TransferInvoiceCancelRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: The cancelled invoice
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TransferInvoice"
+          description: "TAXATION_TRANSFER_RECEIVED, TAXATION_TRANSFER_PERIOD_PASSED"
+      summary: Cancel the tax invoice of a transfer that is still in transit
+      tags:
+      - Transfer tax invoices
   /api/v1/stock-vouchers:
     get:
       description: "Needs inventory.voucher.view. direction IN or OUT, status POSTED\
@@ -46895,14 +47325,13 @@ paths:
       - Batch categories
   /api/v1/stock/damaged:
     get:
-      description: "One row per batch that an approved stock adjustment with the damage\
-        \ reason took stock out of, latest first. damagedQty is the total taken out;\
-        \ claimedQty is what open, submitted or settled breakage claims of the same\
-        \ branch already ask for; unclaimedQty is the rest. q searches medicine name,\
-        \ code and batch number (2+ characters); view is ALL or UNCLAIMED. totals\
-        \ cover the whole filtered list. Needs inventory.adjustment.view. Quantities\
-        \ and money are decimal text with 4 decimals; value is null for a batch with\
-        \ no cost."
+      description: "One row per batch that has goods which can't be sold but are still\
+        \ in the shop, latest first. damagedQty is what is there now; claimedQty is\
+        \ what open, submitted or settled breakage claims of the same branch already\
+        \ ask for; unclaimedQty is the rest. q searches medicine name, code and batch\
+        \ number (2+ characters); view is ALL or UNCLAIMED. totals cover the whole\
+        \ filtered list. Needs inventory.adjustment.view. Quantities and money are\
+        \ decimal text with 4 decimals; value is null for a batch with no cost."
       operationId: list_16
       parameters:
       - in: query
@@ -46971,6 +47400,60 @@ paths:
                 $ref: "#/components/schemas/DamagedPage"
           description: INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)
       summary: Damaged stock bucket (page envelope)
+      tags:
+      - Damaged stock
+  /api/v1/stock/damaged/{batchId}/moves:
+    post:
+      description: Needs inventory.adjustment.approve. PUT_BACK adds the quantity
+        to saleable stock and needs an active batch that has not expired. Send an
+        Idempotency-Key (UUID) to repeat safely.
+      operationId: moveDamagedStock
+      parameters:
+      - in: path
+        name: batchId
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: Idempotency-Key
+        required: false
+        schema:
+          type: string
+          format: uuid
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/DamagedMoveRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: What is left in damaged stock
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: INVENTORY_BATCH_NOT_FOUND (also another tenant's batch)
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: INVENTORY_DAMAGED_NOT_ENOUGH
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DamagedMoveResult"
+          description: INVENTORY_DAMAGED_PUT_BACK_REFUSED
+      summary: "Put damaged goods back on the shelf, or record that they were thrown\
+        \ away"
       tags:
       - Damaged stock
   /api/v1/stock/expiry:
@@ -48200,16 +48683,15 @@ paths:
       description: "asOn (yyyy-MM-dd, default today, never in the future: 400 INVENTORY_AS_ON_DATE_INVALID).\
         \ The quantity of a batch on that date is the sum of its ledger movements\
         \ up to the end of that day (Asia/Kolkata); batches with nothing on hand then,\
-        \ or created later, are left out. Each batch is valued at qty x its landed\
-        \ cost (falling back to its purchase rate), rounded to 4 decimals; free goods\
-        \ are already inside the landed cost. A batch with neither cost is valued\
-        \ 0 and counted in missingCostBatches, so the total is flagged as incomplete.\
-        \ method is always BATCH_COST (unconfirmed, the builder's rule, Prakalya to\
-        \ confirm: FIFO / weighted average are not built). groupBy BRANCH (default)\
-        \ or MEDICINE; q searches medicine name and code (2+ characters); branchId\
-        \ limits to one branch. totals cover the whole filtered set. Quantities and\
-        \ money are 4-decimal text. Accept: text/csv returns every row of the filter\
-        \ as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows\
+        \ or created later, are left out. method is the setting stock.valuation_method:\
+        \ BATCH_COST (each batch at its landed cost, else its purchase rate), WEIGHTED_AVERAGE\
+        \ (per medicine and branch, moved by goods coming in) or FIFO (what is left\
+        \ is the newest that came in). A batch with no cost is valued 0 and counted\
+        \ in missingCostBatches, so the total is flagged as incomplete. groupBy BRANCH\
+        \ (default) or MEDICINE; q searches medicine name and code (2+ characters);\
+        \ branchId limits to one branch. totals cover the whole filtered set. Quantities\
+        \ and money are 4-decimal text. Accept: text/csv returns every row of the\
+        \ filter as a file instead (no paging, same permission, audited, at most meno.reporting.export.max-rows\
         \ rows, else 422 REPORTING_EXPORT_TOO_LARGE)."
       operationId: valuation
       parameters:
@@ -63400,6 +63882,30 @@ components:
           type: string
         value:
           type: string
+    DamagedMoveRequest:
+      type: object
+      properties:
+        action:
+          type: string
+          description: PUT_BACK or THROWN_AWAY
+          pattern: PUT_BACK|THROWN_AWAY
+        note:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+        qty:
+          type: string
+          pattern: "(?!0+(\\.0+)?$)[0-9]{1,9}(\\.[0-9]{1,3})?"
+      required:
+      - action
+      - note
+      - qty
+    DamagedMoveResult:
+      type: object
+      properties:
+        damagedQty:
+          type: string
     DamagedPage:
       type: object
       properties:
@@ -63407,6 +63913,10 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/DamagedLine"
+        movable:
+          type: boolean
+          description: "These goods can be returned to the supplier, put back or thrown\
+            \ away"
         page:
           type: integer
           format: int32
@@ -73098,6 +73608,15 @@ components:
         template:
           type: string
           pattern: "[a-z0-9_]{1,80}"
+    InvoiceUnlinkRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - reason
     IssueLicenseRequest:
       type: object
       properties:
@@ -73687,6 +74206,30 @@ components:
         totalPages:
           type: integer
           format: int32
+    ItemPriceEntry:
+      type: object
+      properties:
+        at:
+          type: string
+          format: date-time
+        batchNo:
+          type: string
+        branchName:
+          type: string
+        mrp:
+          type: string
+        oldMrp:
+          type: string
+          description: "Absent: the MRP it came in at"
+        reason:
+          type: string
+    ItemPriceHistory:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemPriceEntry"
     ItemProfile:
       type: object
       properties:
@@ -73736,6 +74279,28 @@ components:
         warrantyMonths:
           type: integer
           format: int32
+    ItemRackPlace:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        branchName:
+          type: string
+        rackCode:
+          type: string
+        rackId:
+          type: string
+          format: uuid
+        rackName:
+          type: string
+    ItemRackPlaces:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/ItemRackPlace"
     ItemSubstitutes:
       type: object
       properties:
@@ -75858,6 +76423,109 @@ components:
           type: string
         outQty:
           type: string
+    MrpRevision:
+      type: object
+      properties:
+        appliedAt:
+          type: string
+          format: date-time
+        batchNo:
+          type: string
+        createdAt:
+          type: string
+          format: date-time
+        createdByName:
+          type: string
+        effectiveFrom:
+          type: string
+          format: date
+        id:
+          type: string
+          format: uuid
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/MrpRevisionLine"
+        newMrp:
+          type: string
+        newPtr:
+          type: string
+        newPts:
+          type: string
+        reason:
+          type: string
+        status:
+          type: string
+          description: "SCHEDULED, APPLIED or CANCELLED"
+    MrpRevisionLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        branchName:
+          type: string
+        changed:
+          type: boolean
+          description: "False: the branch already had this batch at the new MRP, so\
+            \ it was left alone"
+        newMrp:
+          type: string
+        newPtr:
+          type: string
+        oldMrp:
+          type: string
+        oldPtr:
+          type: string
+        qtyOnHand:
+          type: string
+          description: "On hand when the price changed: packs to relabel"
+    MrpRevisionRequest:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+          description: Leave out for every batch of the medicine above the new MRP
+        effectiveFrom:
+          type: string
+          format: date
+          description: Today when left out
+        itemId:
+          type: string
+          format: uuid
+        mrp:
+          type: string
+          pattern: "(?!0+(\\.0+)?$)[0-9]{1,9}(\\.[0-9]{1,2})?"
+        ptr:
+          type: string
+          pattern: "[0-9]{1,9}(\\.[0-9]{1,2})?"
+        pts:
+          type: string
+          pattern: "[0-9]{1,9}(\\.[0-9]{1,2})?"
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+          pattern: "[^\\p{Cntrl}]*"
+      required:
+      - itemId
+      - mrp
+      - reason
+    MrpRevisions:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/MrpRevision"
     MsmePayableBill:
       type: object
       properties:
@@ -80277,6 +80945,8 @@ components:
           type: string
         pendingQty:
           type: string
+        rack:
+          type: string
         shortfall:
           type: string
     PickList:
@@ -81680,6 +82350,9 @@ components:
           type: string
         packLabel:
           type: string
+        rack:
+          type: string
+          description: Rack it is kept on at this branch
         schedule:
           type: string
         unitsPerPack:
@@ -82254,6 +82927,8 @@ components:
           type: string
         canLink:
           type: boolean
+        canUnlink:
+          type: boolean
         doctorName:
           type: string
         id:
@@ -82265,6 +82940,10 @@ components:
             $ref: "#/components/schemas/PrescriptionBillingLine"
         linkedInvoice:
           $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        removedLinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionRemovedLink"
         rxDate:
           type: string
           format: date
@@ -82365,6 +83044,18 @@ components:
         totalPages:
           type: integer
           format: int32
+    PrescriptionRemovedLink:
+      type: object
+      properties:
+        docNo:
+          type: string
+        reason:
+          type: string
+        removedAt:
+          type: string
+          format: date-time
+        removedByName:
+          type: string
     PrescriptionSummary:
       type: object
       properties:
@@ -83870,6 +84561,9 @@ components:
           type: string
           format: uuid
           description: Leave out when you work at one branch only
+        fromDamaged:
+          type: boolean
+          description: "true: the goods are in damaged stock, not on the shelf"
         lines:
           type: array
           items:
@@ -84267,6 +84961,9 @@ components:
         id:
           type: string
           format: uuid
+        itemCount:
+          type: integer
+          format: int64
         name:
           type: string
         note:
@@ -84277,6 +84974,49 @@ components:
         version:
           type: integer
           format: int64
+    RackItem:
+      type: object
+      properties:
+        active:
+          type: boolean
+        itemCode:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+    RackItemPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/RackItem"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    RackItemsRequest:
+      type: object
+      properties:
+        itemIds:
+          type: array
+          items:
+            type: string
+            format: uuid
+          maxItems: 200
+          minItems: 1
+      required:
+      - itemIds
     RackPage:
       type: object
       properties:
@@ -84296,6 +85036,14 @@ components:
         totalPages:
           type: integer
           format: int32
+    RackPlaced:
+      type: object
+      properties:
+        placed:
+          type: integer
+          format: int32
+        rack:
+          $ref: "#/components/schemas/Rack"
     RackUpdateRequest:
       type: object
       properties:
@@ -86775,6 +87523,9 @@ components:
           format: date
         docNo:
           type: string
+        fromDamaged:
+          type: boolean
+          description: "The goods come from damaged stock, not from the shelf"
         fyId:
           type: string
           format: uuid
@@ -92409,6 +93160,9 @@ components:
           type: string
         onHandQty:
           type: string
+        racks:
+          type: string
+          description: Rack it is kept on; several codes when branches differ
         stockValue:
           type: string
     StockMovement:
@@ -92888,6 +93642,8 @@ components:
           type: string
         taxInvoiceNeeded:
           type: boolean
+        taxInvoiceNo:
+          type: string
         to:
           $ref: "#/components/schemas/StockTransferSite"
         toBranchId:
@@ -96978,6 +97734,97 @@ components:
         userId:
           type: string
           format: uuid
+    TransferInvoice:
+      type: object
+      properties:
+        canCancel:
+          type: boolean
+        cancelReason:
+          type: string
+        cgstTotal:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        from:
+          $ref: "#/components/schemas/TransferInvoiceParty"
+        grandTotal:
+          type: string
+        id:
+          type: string
+          format: uuid
+        igstTotal:
+          type: string
+        interState:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/TransferInvoiceLine"
+        placeOfSupply:
+          type: string
+        sgstTotal:
+          type: string
+        status:
+          type: string
+        taxableTotal:
+          type: string
+        to:
+          $ref: "#/components/schemas/TransferInvoiceParty"
+        transferId:
+          type: string
+          format: uuid
+        transferNo:
+          type: string
+    TransferInvoiceCancelRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 0
+      required:
+      - reason
+    TransferInvoiceLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        cgst:
+          type: string
+        expiry:
+          type: string
+          format: date
+        gstRate:
+          type: string
+        hsn:
+          type: string
+        igst:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        rate:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+    TransferInvoiceParty:
+      type: object
+      properties:
+        address:
+          type: string
+        gstin:
+          type: string
+        name:
+          type: string
     TrialBalance:
       type: object
       properties:
@@ -97026,6 +97873,8 @@ components:
         itemName:
           type: string
         qty:
+          type: string
+        rack:
           type: string
     TrustAnswer:
       type: object

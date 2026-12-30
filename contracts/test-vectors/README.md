@@ -17,16 +17,17 @@ Format and approval rules: [../AGENTS.md](../AGENTS.md). Formulas: [docs/archite
 | `accounting/payments.json` | 8 | §13 FIFO allocation, change due, §14 credit check |
 | `accounting/interest-tds.json` | 10 | §15 simple and compound interest, §16 TDS above threshold |
 | `inventory/reorder-expiry.json` | 8 | §17 reorder point and quantity, §18 expiry status |
+| `inventory/valuation.json` | 12 | §11 closing stock by weighted average and by FIFO (worked by hand; also run against the database function `stock_unit_cost`) |
 | `gst/composition.json` | 3 | GST-07: a seller that may not collect GST (`chargesGst: false`), MRP-inclusive and exclusive, discount, cess |
 | `documents/combined-bill.json` | 3 | §22 combined distributor bill with returns, replacement and charges |
 
-**91 cases, all `"draft"`** (the 3 composition cases were added on 24-12-2026 and have not been run yet; the other 88 were passing) (the 14 cess and place-of-supply cases were added on 15-12-2026 by `scripts/vectors/generate_cess_vectors.py`) in `packages/billing-engine` (`pnpm --filter @meno/billing-engine test`). The first 20 come from `scripts/vectors/generate-draft-vectors.ts` (Hub teaching engine); the other 52 from `scripts/vectors/generate_extended_vectors.py`, an independent Python implementation — so the TypeScript engine was checked against numbers it did not produce. Before any engine treats them as the contract:
+**103 cases, all `"draft"`** (the 3 composition cases were added on 24-12-2026 and have not been run yet; the other 88 were passing) (the 14 cess and place-of-supply cases were added on 15-12-2026 by `scripts/vectors/generate_cess_vectors.py`) in `packages/billing-engine` (`pnpm --filter @meno/billing-engine test`). The first 20 come from `scripts/vectors/generate-draft-vectors.ts` (Hub teaching engine); the other 52 from `scripts/vectors/generate_extended_vectors.py`, an independent Python implementation — so the TypeScript engine was checked against numbers it did not produce. Before any engine treats them as the contract:
 
 1. Prakalya recomputes each case by hand (or in a spreadsheet) and records it in `source`.
 2. Cases that touch a ⚠ rule (odd-paisa split, scheme order, cash discount) wait for the CA's answer in `docs/compliance/RULES_TO_CONFIRM.md`.
 3. Nitheesh approves, and `status` becomes `"confirmed"`. Engines may skip `draft` cases in CI but must report them.
 
-Still missing: returns re-pricing (§12, uses §2 with the original line), ageing buckets (§15), ceiling-price check (§19), cess, FIFO valuation (§11 alternative). Add when the related rules are confirmed.
+Still missing: returns re-pricing (§12, uses §2 with the original line), ageing buckets (§15), ceiling-price check (§19), cess. Add when the related rules are confirmed.
 
 ## Recompute (Hub #965, 2026-12-13)
 

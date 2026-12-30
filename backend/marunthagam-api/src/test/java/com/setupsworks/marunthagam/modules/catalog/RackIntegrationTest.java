@@ -2,6 +2,7 @@ package com.setupsworks.marunthagam.modules.catalog;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -258,6 +259,60 @@ class RackIntegrationTest {
     private long count(SignedUp who, String sql) {
         Long n = TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, Long.class));
         return n == null ? 0 : n;
+    }
+
+    /** Medicines on racks (CAT-07): put, move within the branch, take off, count, and a full rack that can't be made inactive. */
+    @Test
+    void medicinesAreKeptOnOneRackPerBranch() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rackitems", "items-terms");
+        Branches br = branches(owner);
+        String a = JsonPath.read(postJson(owner, rack(br.main(), "A-01", "Front", null)).andReturn().getResponse().getContentAsString(), "$.id");
+        String b = JsonPath.read(postJson(owner, rack(br.main(), "B-01", "Back", null)).andReturn().getResponse().getContentAsString(), "$.id");
+        String s = JsonPath.read(postJson(owner, rack(br.second(), "S-01", "Second", null)).andReturn().getResponse().getContentAsString(), "$.id");
+        UUID one = item(owner, "Rack Tablet");
+        UUID two = item(owner, "Rack Syrup");
+        String both = "{\"itemIds\":[\"%s\",\"%s\"]}".formatted(one, two);
+
+        call(post(URL + "/" + a + "/items").contentType(MediaType.APPLICATION_JSON).content(both), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.placed").value(2)).andExpect(jsonPath("$.rack.itemCount").value(2));
+        call(post(URL + "/" + a + "/items").contentType(MediaType.APPLICATION_JSON).content(both), owner).andExpect(jsonPath("$.placed").value(0));
+        // One moves to the back rack of the same branch; the other branch keeps its own.
+        String moved = "{\"itemIds\":[\"%s\"]}".formatted(one);
+        call(post(URL + "/" + b + "/items").contentType(MediaType.APPLICATION_JSON).content(moved), owner).andExpect(jsonPath("$.placed").value(1));
+        call(post(URL + "/" + s + "/items").contentType(MediaType.APPLICATION_JSON).content(moved), owner).andExpect(jsonPath("$.placed").value(1));
+        call(get(URL + "/" + a + "/items"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].itemName").value("Rack Syrup"));
+        call(get(URL + "/of-item/" + one), owner).andExpect(jsonPath("$.items.length()").value(2)).andExpect(jsonPath("$.items[0].rackCode").value("B-01"))
+                .andExpect(jsonPath("$.items[1].rackCode").value("S-01"));
+
+        // A rack with medicines stays active; an unknown medicine changes nothing.
+        String off = "{\"code\":\"A-01\",\"name\":\"Front\",\"active\":false}";
+        call(put(URL + "/" + a).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("CATALOG_RACK_NOT_EMPTY"));
+        call(post(URL + "/" + a + "/items").contentType(MediaType.APPLICATION_JSON).content("{\"itemIds\":[\"%s\",\"%s\"]}".formatted(one, Uuids.v7())), owner)
+                .andExpect(status().isNotFound());
+        call(post(URL + "/" + a + "/items").contentType(MediaType.APPLICATION_JSON).content("{\"itemIds\":[]}"), owner).andExpect(status().isBadRequest());
+        call(get(URL + "/" + b + "/items"), owner).andExpect(jsonPath("$.totalItems").value(1));
+        call(delete(URL + "/" + a + "/items/" + two), owner).andExpect(status().isNoContent());
+        call(put(URL + "/" + a).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content(off), owner).andExpect(status().isOk());
+        call(post(URL + "/" + a + "/items").contentType(MediaType.APPLICATION_JSON).content(moved), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("CATALOG_RACK_INACTIVE"));
+
+        // Another business, and a role that may only look.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rackitems2", "items-terms");
+        call(get(URL + "/" + b + "/items"), other).andExpect(status().isNotFound());
+        call(post(URL + "/" + b + "/items").contentType(MediaType.APPLICATION_JSON).content(moved), other).andExpect(status().isNotFound());
+        call(delete(URL + "/" + b + "/items/" + one), other).andExpect(status().isNotFound());
+        call(get(URL + "/of-item/" + one), other).andExpect(jsonPath("$.items.length()").value(0));
+        mvc.perform(post(URL + "/" + b + "/items").header("Authorization", staffBearer(owner, "PHARMACIST")).contentType(MediaType.APPLICATION_JSON).content(moved))
+                .andExpect(status().isForbidden());
+    }
+
+    private UUID item(SignedUp who, String name) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into item (id, tenant_id, code, name, composition, hsn_code, dosage_form, pack_type, pack_quantity, pack_label, is_active, created_at, updated_at)
+                values (?, ?, ?, ?, 'Paracetamol 500 mg', '30049099', 'TABLET', 'STRIP', 10, 'Strip of 10', true, now(), now())""", id, who.tenantId(), name.toUpperCase().replace(" ", "-"), name));
+        return id;
     }
 
     private void assertRefused(SignedUp who, String sql, UUID id) {

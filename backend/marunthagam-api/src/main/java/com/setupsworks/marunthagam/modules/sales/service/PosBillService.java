@@ -60,6 +60,8 @@ import com.setupsworks.marunthagam.modules.sales.repository.SellerTaxStore.Selle
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.context.ApplicationEventPublisher;
@@ -185,11 +187,16 @@ public class PosBillService {
     public record PosItem(UUID id, String code, String name, String genericName, String composition,
             String manufacturerName, String packLabel, String unitsPerPack, String hsnCode, String schedule,
             String gstRate, boolean discontinued, boolean barcodeMatch, List<PosBatch> batches, String marginPct,
-            String blockedReason) {
+            String blockedReason, @Schema(description = "Rack it is kept on at this branch") String rack) {
+
+        PosItem on(String place) {
+            return place == null ? this : new PosItem(id, code, name, genericName, composition, manufacturerName, packLabel, unitsPerPack, hsnCode, schedule,
+                    gstRate, discontinued, barcodeMatch, batches, marginPct, blockedReason, place);
+        }
 
         PosItem blocked(String reason) {
             return new PosItem(id, code, name, genericName, composition, manufacturerName, packLabel, unitsPerPack, hsnCode, schedule,
-                    gstRate, discontinued, barcodeMatch, batches, marginPct, reason);
+                    gstRate, discontinued, barcodeMatch, batches, marginPct, reason, rack);
         }
     }
 
@@ -343,15 +350,16 @@ public class PosBillService {
         List<ProhibitedStock.Entry> listed = listed(tenantId, stockOf, batches);
         LocalDate today = today();
         SellerTax seller = sellerTax.ofBranch(tenantId, branch);
+        Map<UUID, String> racks = items.racks(tenantId, branch, stockOf);
         List<PosBundle> bundles = kits.stream().map(k -> {
             List<PosBundlePart> ps = k.parts().stream().filter(p -> parts.containsKey(p.itemId()))
-                    .map(p -> new PosBundlePart(plain(p.qty()), explained(posItem(parts.get(p.itemId()), batches, today, seller), listed))).toList();
+                    .map(p -> new PosBundlePart(plain(p.qty()), explained(posItem(parts.get(p.itemId()), batches, today, seller), listed).on(racks.get(p.itemId())))).toList();
             // Sellable when every component has a batch holding at least one kit's worth.
             boolean sellable = ps.size() == k.parts().size() && k.parts().stream().allMatch(p -> batches.getOrDefault(p.itemId(), List.of()).stream()
                     .anyMatch(b -> b.onHandQty().compareTo(p.qty()) >= 0));
             return new PosBundle(k.id(), k.code(), k.name(), k.barcodeMatch(), sellable, ps);
         }).toList();
-        return new PosItems(found.stream().map(i -> explained(posItem(i, batches, today, seller), listed)).toList(), bundles, similar && !found.isEmpty());
+        return new PosItems(found.stream().map(i -> explained(posItem(i, batches, today, seller), listed).on(racks.get(i.id()))).toList(), bundles, similar && !found.isEmpty());
     }
 
     // ------------------------------------------------------------------ counter lookups
@@ -561,7 +569,7 @@ public class PosBillService {
                 i.hsnCode() == null ? null : taxRates.forHsn(i.hsnCode(), today).map(r -> plain(seller.rate(r.rate()))).orElse(null),
                 i.discontinued(), i.barcodeMatch(),
                 batches.getOrDefault(i.id(), List.of()).stream().map(b -> new PosBatch(b.id(), b.batchNo(), b.expiryDate(), amount(b.mrp()), amount(packRate(b)),
-                        plain(b.onHandQty()), suggestedDiscount(i, b, today))).toList(), plain(margin), null);
+                        plain(b.onHandQty()), suggestedDiscount(i, b, today))).toList(), plain(margin), null, null);
     }
 
     /**

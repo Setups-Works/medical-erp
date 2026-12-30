@@ -48,4 +48,12 @@ export const prescriptionInvoiceLink = z.object({
   invoiceId: z.string().uuid("Choose the sale to link."),
 });
 
+/** Taking a prescription off a sale it was linked to by mistake (InvoiceUnlinkRequest). */
+export const prescriptionInvoiceUnlink = z.object({
+  reason: z
+    .string()
+    .transform((v) => v.trim().replace(/\s+/g, " "))
+    .pipe(z.string().min(3, "Give a reason of at least 3 characters.").max(200, "Keep the reason within 200 characters.")),
+});
+
 export type PrescriptionInvoiceLink = z.infer<typeof prescriptionInvoiceLink>;

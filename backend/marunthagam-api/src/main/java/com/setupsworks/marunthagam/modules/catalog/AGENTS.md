@@ -211,7 +211,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   `POST /api/v1/bulk-updates` (same + `expectedCount` = the previewed affectedCount) -> 201 job (ETag = version): APPLIED at once when affectedCount <= threshold, else PENDING_APPROVAL (nothing changed).
   `GET /api/v1/bulk-updates?status&page&size` (page envelope, newest first, default size 20, max 100), `GET /{id}`, `POST /{id}/approve` and `POST /{id}/reject` `{reason?}` (If-Match = job version; 428 without it).
 - Rules (mine, **Prakalya to confirm**):
-  1. Medicines only (`entity` must be ITEM, else 422 BULK_ENTITY_NOT_SUPPORTED); parties have no editable fields yet. Rack, category, discount caps, reorder levels, price list and salesman are not item columns yet, so they are not changeable.
+  1. Medicines only (`entity` must be ITEM, else 422 BULK_ENTITY_NOT_SUPPORTED); parties have no editable fields yet. Racks are set on the rack page (many medicines at once); category, discount caps, reorder levels, price list and salesman are not item columns yet, so they are not changeable.
   2. Changeable: HSN code, brand, dosage form. Regulatory fields (schedule, Rx required, manufacturer, name, code) and `active` are NOT bulk-editable (422 BULK_FIELD_NOT_ALLOWED); change them on the Edit medicine page.
   3. Filter = the Medicine list's (same 400s); status defaults to ACTIVE. More than `max-rows` matched medicines is 422 BULK_TOO_MANY.
   4. `affectedCount` counts only medicines that would really change (`unchangedCount` already hold the value). 0 to change is 422 BULK_NOTHING_TO_CHANGE.
@@ -306,7 +306,7 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
 - Permissions (`V202612051300`, builder's choice, Prakalya to confirm): `catalog.rack.view` OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, PHARMACIST; `catalog.rack.manage` OWNER, INVENTORY_MANAGER.
 - `GET /api/v1/racks?branchId&q&active&page&size` (page envelope, default size 50, max 200; q over code and name, those starting with it first; sorted by branch name then code), `POST /api/v1/racks` (body `branchId, code, name, note?`; 201 + ETag), `PUT /api/v1/racks/{id}` (whole set: `code, name, note?, active`; `If-Match`; the branch never changes; an unchanged save keeps the version and writes no audit). A rack is never deleted, only made inactive (`active: false`); there are no separate activate / deactivate endpoints. Audited as `RACK` (CREATE, UPDATE with only the changed values).
 - Error codes: `CATALOG_RACK_NOT_FOUND` (404, also another tenant's rack), `CATALOG_BRANCH_NOT_FOUND` (404, also another tenant's branch), `CATALOG_RACK_CODE_TAKEN` (409, code unique per branch in any case), plus `COMMON_VERSION_CONFLICT` (409), `COMMON_PRECONDITION_REQUIRED` (428), `COMMON_IF_MATCH_INVALID` (400).
-- **Not built (said honestly):** putting a medicine on a rack. It needs `item_branch_setting` (with `rack_location`), which does not exist, so there is no rack column on a medicine, no "medicines on this rack" count and no rack filter on stock. The Bulk update page still cannot change a rack for the same reason.
+- **Medicines on racks (V202612313400, 30-12-2026):** `item_rack(tenant_id, branch_id, item_id, rack_id)`, one rack per medicine and branch (primary key), the rack held to the same branch by a composite FK. `GET /racks/{id}/items`, `POST /racks/{id}/items` (1 to 200, all or nothing, moves from another rack of the branch), `DELETE /racks/{id}/items/{itemId}`, `GET /racks/of-item/{itemId}`; `itemCount` on each rack. A rack with medicines can't be made inactive (`CATALOG_RACK_NOT_EMPTY`), an inactive one takes none (`CATALOG_RACK_INACTIVE`). Other modules read codes with `BillingItems.racks`: shown in the counter search, stock list, order pick list and trip pick list (sorted by rack).
 - Rules chosen by the builder, NOT confirmed (Prakalya to confirm): the code format (letters, digits, hyphen, slash, up to 20), the name and note limits, one code per branch, a rack can't change branch, inactive racks stay listed (filter `active`), who may view / manage.
 
 ## Error codes
@@ -325,7 +325,7 @@ CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKE
 
 CATALOG_UNIT_NOT_FOUND (404, also another tenant's unit), CATALOG_UNIT_CODE_TAKEN, CATALOG_UNIT_NAME_TAKEN (409),
 CATALOG_ITEM_DISCONTINUE_DATE_FUTURE, CATALOG_ITEM_DISCONTINUE_INACTIVE, CATALOG_ITEM_REPLACEMENT_INVALID (422), CATALOG_ITEM_MERGED (409, edit of a merged medicine), CATALOG_ITEM_MERGE_SAME, CATALOG_ITEM_MERGE_INACTIVE, CATALOG_ITEM_MERGE_ALREADY_MERGED, CATALOG_ITEM_MERGE_MISMATCH (422), CATALOG_EXPORT_TOO_LARGE (422)
-CATALOG_RACK_NOT_FOUND, CATALOG_BRANCH_NOT_FOUND (404), CATALOG_RACK_CODE_TAKEN (409)
+CATALOG_RACK_NOT_FOUND, CATALOG_BRANCH_NOT_FOUND (404), CATALOG_RACK_CODE_TAKEN, CATALOG_RACK_NOT_EMPTY, CATALOG_RACK_INACTIVE (409)
 
 ## Module rules
 1. Search must use trigram index; p95 < 150 ms for 50k items.

@@ -3,6 +3,7 @@
  * real API). `proposedHandlers` serve endpoints that only exist in contracts/openapi/proposed/auth.yaml (none right
  * now). Mode "missing" uses only the proposed ones.
  */
+import { upiPoster } from "./upiPoster";
 import { API_SCOPES } from "./apiScopes";
 import { PUBLIC_API } from "./publicApi";
 import { MOCK_LESSONS } from "./training";
@@ -981,11 +982,47 @@ const approvalHandlers = [
 
 // ---- stock transfers (INV-08): list, send, receive, cancel and the challan facts, with the API's own rules.
 type MockTransfer = { id: string; docNo: string; fromBranchId: string; fromBranchName: string; toBranchId: string; toBranchName: string; docDate: string; status: string; notes?: string; cancelReason?: string; version: number; lines: { lineNo: number; itemId: string; itemName: string; hsn: string; batchNo: string; expiry: string; mrp: string; qty: string; value: string }[] };
-const TRANSFER_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA" }];
+const TRANSFER_BRANCHES = [{ id: "00000000-0000-4000-8000-0000000000c1", name: "Main shop", code: "MAIN" }, { id: "00000000-0000-4000-8000-0000000000c2", name: "Outlet A", code: "OUTA" }, { id: "00000000-0000-4000-8000-0000000000c3", name: "Mumbai shop", code: "MUM" }];
+/** The Mumbai branch belongs to another GSTIN, so a transfer to it needs a tax invoice. */
+const mockGstinOf = (branchId: string) => (branchId.endsWith("c3") ? "27AAAAA0000A1Z2" : "33AAAAA0000A1Z5");
+type MockTransferInvoice = { transferId: string; docNo: string; docDate: string; status: string; cancelReason?: string };
+const mockTransferInvoices: MockTransferInvoice[] = [];
+const liveTransferInvoice = (id: string) => mockTransferInvoices.find((v) => v.transferId === id && v.status === "POSTED");
+const transferInvoiceView = (v: MockTransferInvoice) => {
+  const t = mockStockTransfers.find((x) => x.id === v.transferId)!;
+  const taxable = t.lines.reduce((n, l) => n.plus(l.value), d(0));
+  const detail = transferDetail(t);
+  const party = (s: { legalName: string; branchName: string; gstin: string; address: string }) => ({ name: s.legalName, gstin: s.gstin, address: s.address });
+  const lines = t.lines.map((l) => ({ lineNo: l.lineNo, itemName: l.itemName, hsn: l.hsn, batchNo: l.batchNo, expiry: l.expiry, qty: l.qty, rate: "30", taxable: l.value, gstRate: "5", cgst: "0.00", sgst: "0.00", igst: fixed(d(l.value).times("0.05"), 2) }));
+  const igst = lines.reduce((n, l) => n.plus(l.igst), d(0));
+  return { ...v, id: `tti-${v.docNo}`, transferNo: t.docNo, from: party(detail.from), to: party(detail.to), placeOfSupply: "27", interState: true, lines, taxableTotal: fixed(taxable, 2), cgstTotal: "0.00", sgstTotal: "0.00", igstTotal: fixed(igst, 2), grandTotal: fixed(taxable.plus(igst), 2), canCancel: v.status === "POSTED" && t.status === "IN_TRANSIT" };
+};
 const mockStockTransfers: MockTransfer[] = [];
 const transferSummary = (t: MockTransfer) => ({ id: t.id, fromBranchId: t.fromBranchId, fromBranchName: t.fromBranchName, toBranchId: t.toBranchId, toBranchName: t.toBranchName, docNo: t.docNo, docDate: t.docDate, status: t.status, lines: t.lines.length });
-const transferDetail = (t: MockTransfer) => ({ ...t, from: { branchName: t.fromBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "1 Test Street, Chennai, 600001", stateCode: "33" }, to: { branchName: t.toBranchName, legalName: "Demo Pharmacy", gstin: "33AAAAA0000A1Z5", address: "2 Test Street, Chennai, 600001", stateCode: "33" }, totalValue: t.lines.reduce((n, l) => n + Number(l.value), 0).toFixed(2), supply: "SAME_REGISTRATION", taxInvoiceNeeded: false });
+const transferDetail = (t: MockTransfer) => ({ ...t, from: { branchName: t.fromBranchName, legalName: "Demo Pharmacy", gstin: mockGstinOf(t.fromBranchId), address: "1 Test Street, Chennai, 600001", stateCode: "33" }, to: { branchName: t.toBranchName, legalName: "Demo Pharmacy", gstin: mockGstinOf(t.toBranchId), address: "2 Test Street, Chennai, 600001", stateCode: "33" }, totalValue: t.lines.reduce((n, l) => n + Number(l.value), 0).toFixed(2), supply: mockGstinOf(t.fromBranchId) === mockGstinOf(t.toBranchId) ? "SAME_REGISTRATION" : "BETWEEN_REGISTRATIONS", taxInvoiceNeeded: mockGstinOf(t.fromBranchId) !== mockGstinOf(t.toBranchId), taxInvoiceNo: liveTransferInvoice(t.id)?.docNo });
 const stockTransferHandlers = [
+  http.get(`${API}/stock-transfers/:id/tax-invoice`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.view")) return denied();
+    const v = mockTransferInvoices.filter((x) => x.transferId === params.id).at(-1);
+    return v ? HttpResponse.json(transferInvoiceView(v)) : problem(404, "TAXATION_TRANSFER_INVOICE_NOT_FOUND", "This transfer has no tax invoice.");
+  })),
+  http.post(`${API}/stock-transfers/:id/tax-invoice`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const t = mockStockTransfers.find((x) => x.id === params.id);
+    if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
+    if (mockSwitch("meno.mock.transfers", "norate")) return problem(422, "TAXATION_TRANSFER_RATE_MISSING", "HSN 30049099 (Paracetamol 500) has no GST rate for today. Add it under GST rates first.");
+    const v = liveTransferInvoice(t.id) ?? { transferId: t.id, docNo: `TT/${String(mockTransferInvoices.length + 1).padStart(5, "0")}`, docDate: new Date().toISOString().slice(0, 10), status: "POSTED" };
+    if (!mockTransferInvoices.includes(v)) mockTransferInvoices.push(v);
+    return HttpResponse.json(transferInvoiceView(v));
+  })),
+  http.post(`${API}/stock-transfers/:id/tax-invoice/cancel`, withAuth(async ({ user, params, request }) => {
+    if (!permissionsOf(user).includes("inventory.transfer.manage")) return denied();
+    const v = liveTransferInvoice(String(params.id));
+    if (!v) return problem(404, "TAXATION_TRANSFER_INVOICE_NOT_FOUND", "This transfer has no tax invoice.");
+    v.status = "CANCELLED";
+    v.cancelReason = ((await request.json()) as { reason: string }).reason;
+    return HttpResponse.json(transferInvoiceView(v));
+  })),
   http.get(`${API}/stock-transfers/options`, withAuth(({ user }) => {
     const p = permissionsOf(user);
     if (!p.includes("inventory.transfer.view")) return denied();
@@ -1033,6 +1070,8 @@ const stockTransferHandlers = [
     if (!t) return problem(404, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist.");
     const reason = (((await request.json()) as { reason?: string }).reason ?? "").trim();
     if (reason.length < 3) return problem(400, "INVENTORY_TRANSFER_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+    const invoice = liveTransferInvoice(t.id);
+    if (invoice) return problem(409, "INVENTORY_TRANSFER_INVOICED", `Tax invoice ${invoice.docNo} was made for this transfer. Cancel the invoice first.`);
     t.status = "CANCELLED";
     t.cancelReason = reason;
     t.version += 1;
@@ -1305,7 +1344,7 @@ const mockFollowUps: Record<string, unknown>[] = [];
 const mockCounterPayments = new Map<string, { amount: string; looks: number; status: string }>();
 const mockCounterPayment = (id: string) => {
   const p = mockCounterPayments.get(id)!;
-  return { id, amount: p.amount, ...(mockGateway.keyId?.startsWith("rzp_live_") ? { kind: "UPI_QR", url: `upi://pay?pa=synthetic@rzp&am=${p.amount}` } : { kind: "LINK", url: `https://rzp.io/i/${id.slice(0, 8)}` }), status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
+  return { id, amount: p.amount, ...(mockGateway.keyId?.startsWith("rzp_live_") ? { kind: "UPI_QR", url: `https://rzp.io/i/${id.slice(0, 8)}`, image: upiPoster(`upi://pay?pa=synthetic@rzp&pn=Synthetic&tr=${id}&am=${p.amount}&cu=INR`) } : { kind: "LINK", url: `https://rzp.io/i/${id.slice(0, 8)}` }), status: p.status, ...(p.status === "PAID" ? { paymentId: "pay_synthetic0001", paidAt: "2026-12-30T10:00:00Z" } : {}) };
 };
 let mockGateway = { connected: false, enabled: false, keyId: undefined as string | undefined };
 const mockRegisters: Record<string, Record<string, unknown>[]> = { "tax-sections": [], "tax-deductions": [], assets: [], loans: [] };
@@ -3906,7 +3945,7 @@ const stockMode = () => {
 };
 /** Block / recall / release done in this session (INV-20). */
 const BATCH_STORE_KEY = "meno.mock-batch-status.v1";
-type BatchOverride = { status: string; blockReason?: string; version: number; categoryId?: string };
+type BatchOverride = { mrp?: number; status: string; blockReason?: string; version: number; categoryId?: string };
 const batchOverrides = (): Record<string, BatchOverride> => {
   try {
     return JSON.parse(sessionStorage.getItem(BATCH_STORE_KEY) ?? "{}") as Record<string, BatchOverride>;
@@ -4054,6 +4093,65 @@ const batchDetail = (i: MockStockItem, b: MockBatch) => {
   };
   return HttpResponse.json(body, { headers: { ETag: `"${version}"` } });
 };
+/** MRP changes made in this session (INV-19). A later date stays planned: the mocks have no clock to apply it. */
+type MockMrpRevision = { id: string; itemId: string; batchNo?: string; newMrp: string; newPtr?: string; effectiveFrom: string; reason: string; status: string; appliedAt?: string; createdAt: string; createdByName: string; lines: { batchId: string; branchName: string; batchNo: string; oldMrp: string; newMrp: string; qtyOnHand: string; changed: boolean }[] };
+const mockMrpRevisions: MockMrpRevision[] = [];
+const mrpRevisionHandlers = [
+  http.get(
+    `${API}/mrp-revisions`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      return HttpResponse.json({ items: mockMrpRevisions.filter((r) => r.itemId === new URL(request.url).searchParams.get("itemId")) });
+    }),
+  ),
+  http.get(
+    `${API}/mrp-revisions/price-history`,
+    withAuth(({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.stock.view")) return denied();
+      const itemId = new URL(request.url).searchParams.get("itemId");
+      const changes = mockMrpRevisions.filter((r) => r.itemId === itemId).flatMap((r) => r.lines.map((l) => ({ at: r.createdAt, batchNo: l.batchNo, branchName: l.branchName, oldMrp: l.oldMrp, mrp: l.newMrp, reason: r.reason })));
+      const first = (MOCK_STOCK_ITEMS.find((i) => i.id === itemId)?.batches ?? []).map((b) => ({ at: `${stockDay(-60)}T05:00:00Z`, batchNo: b.batchNo, branchName: branchOf(b).name, mrp: money(b.mrp) }));
+      return HttpResponse.json({ items: [...changes, ...first] });
+    }),
+  ),
+  http.post(
+    `${API}/mrp-revisions`,
+    withAuth(async ({ user, request }) => {
+      if (!permissionsOf(user).includes("inventory.mrp.revise")) return denied();
+      const body = (await request.json()) as { itemId: string; batchId?: string; mrp: string; ptr?: string; effectiveFrom?: string; reason: string };
+      const item = stockItems().find((i) => i.id === body.itemId);
+      if (!item) return problem(404, "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+      const mrp = Number(body.mrp);
+      const reached = item.batches.filter((b) => (body.batchId ? b.id === body.batchId && b.mrp !== mrp : b.mrp > mrp));
+      if (reached.length === 0) return problem(409, "INVENTORY_MRP_NOTHING_TO_CHANGE", body.batchId ? "This batch already has this MRP." : "No batch of this medicine has a higher MRP than this.", { field: "mrp" });
+      if (reached.some((b) => b.mrp < mrp)) return problem(422, "INVENTORY_MRP_INCREASE_OFF", "The new MRP is higher than the one on the pack. Packs can't be sold above their printed price, so this is switched off in Settings.", { field: "mrp" });
+      const from = body.effectiveFrom ?? stockDay(0);
+      const now = from <= stockDay(0);
+      const made: MockMrpRevision = {
+        id: crypto.randomUUID(), itemId: item.id, batchNo: body.batchId ? reached[0]?.batchNo : undefined, newMrp: money(mrp), newPtr: body.ptr, effectiveFrom: from, reason: body.reason,
+        status: now ? "APPLIED" : "SCHEDULED", appliedAt: now ? new Date().toISOString() : undefined, createdAt: new Date().toISOString(), createdByName: user.fullName,
+        lines: now ? reached.map((b) => ({ batchId: b.id, branchName: branchOf(b).name, batchNo: b.batchNo, oldMrp: money(b.mrp), newMrp: money(mrp), qtyOnHand: b.qty.toFixed(4), changed: true })) : [],
+      };
+      if (now) {
+        const overrides = batchOverrides();
+        for (const b of reached) overrides[b.id] = { ...(overrides[b.id] ?? { status: b.status ?? "ACTIVE", version: 0 }), mrp, version: (overrides[b.id]?.version ?? 0) + 1 };
+        sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify(overrides));
+      }
+      mockMrpRevisions.unshift(made);
+      return HttpResponse.json(made, { status: 201 });
+    }),
+  ),
+  http.post(
+    `${API}/mrp-revisions/:id/cancel`,
+    withAuth(({ user, params }) => {
+      if (!permissionsOf(user).includes("inventory.mrp.revise")) return denied();
+      const r = mockMrpRevisions.find((x) => x.id === params.id);
+      if (!r) return problem(404, "INVENTORY_MRP_REVISION_NOT_FOUND", "This price change doesn't exist.");
+      r.status = "CANCELLED";
+      return HttpResponse.json(r);
+    }),
+  ),
+];
 const batchDetailHandlers = [
   http.get(
     `${API}/stock/batches/recalls`,
@@ -4112,7 +4210,7 @@ const batchDetailHandlers = [
       const from = found.b.status ?? "ACTIVE";
       const allowed: Record<string, string[]> = { ACTIVE: ["BLOCKED", "RECALLED"], BLOCKED: ["RECALLED", "ACTIVE"], RECALLED: ["ACTIVE"] };
       if (!allowed[from]?.includes(status)) return problem(409, "INVENTORY_BATCH_STATUS_NOT_ALLOWED", "This batch can't be changed that way.");
-      sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
+      sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: { mrp: batchOverrides()[id]?.mrp, status, blockReason: status === "ACTIVE" ? undefined : reason, version: version + 1 } }));
       const next = findBatch(id);
       return next ? batchDetail(next.i, next.b) : batchMissing();
     }),
@@ -4133,7 +4231,7 @@ const batchDetailHandlers = [
       if (categoryId && !category) return problem(404, "INVENTORY_BATCH_CATEGORY_NOT_FOUND", "This batch category doesn't exist.");
       if (category && !category.active && category.id !== existing?.categoryId) return problem(409, "INVENTORY_BATCH_CATEGORY_INACTIVE", "This batch category is inactive. Make it active first, or choose another.");
       if ((existing?.categoryId ?? undefined) !== (categoryId ?? undefined)) {
-        const next: BatchOverride = { status: existing?.status ?? found.b.status ?? "ACTIVE", blockReason: existing?.blockReason, version: version + 1, categoryId: categoryId ?? undefined };
+        const next: BatchOverride = { mrp: existing?.mrp, status: existing?.status ?? found.b.status ?? "ACTIVE", blockReason: existing?.blockReason, version: version + 1, categoryId: categoryId ?? undefined };
         sessionStorage.setItem(BATCH_STORE_KEY, JSON.stringify({ ...batchOverrides(), [id]: next }));
       }
       const next = findBatch(id);
@@ -4278,8 +4376,11 @@ const DAMAGED_SEED = [
   { batchId: stockId(201), damaged: 4, claimed: 4, daysAgo: 9 },
   { batchId: stockId(301), damaged: 2, claimed: 1, daysAgo: 20 },
 ];
+/** What was moved out of damaged stock in this session, per batch. */
+const DAMAGED_MOVED_KEY = "meno.mock-damaged-moved.v1";
+const damagedMoved = (): Record<string, number> => JSON.parse(sessionStorage.getItem(DAMAGED_MOVED_KEY) ?? "{}") as Record<string, number>;
 const damagedRows = () =>
-  DAMAGED_SEED.flatMap((d) => {
+  DAMAGED_SEED.map((d) => ({ ...d, damaged: d.damaged - (damagedMoved()[d.batchId] ?? 0) })).filter((d) => d.damaged > 0).flatMap((d) => {
     const hit = stockItems().flatMap((i) => i.batches.map((b) => ({ i, b }))).find(({ b }) => b.id === d.batchId);
     if (!hit) return [];
     const { i, b } = hit;
@@ -4315,7 +4416,20 @@ const damagedHandlers = [
       const rows = (empty ? [] : damagedRows()).filter((r) => (!q || `${r.itemName} ${r.itemCode} ${r.batchNo}`.toLowerCase().includes(q)) && (!branchId || r.branchId === branchId) && (view !== "UNCLAIMED" || Number(r.unclaimedQty) > 0));
       const costed = rows.filter((r) => r.value !== undefined);
       const totals = { damagedQty: rows.reduce((n, r) => n + Number(r.damagedQty), 0).toFixed(4), unclaimedQty: rows.reduce((n, r) => n + Number(r.unclaimedQty), 0).toFixed(4), value: money(costed.reduce((n, r) => n + Number(r.value), 0)) };
-      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals });
+      return HttpResponse.json({ ...pageOf(rows, new URLSearchParams([["page", p.get("page") ?? "0"], ["size", p.get("size") ?? "25"]])), totals, movable: true });
+    }),
+  ),
+  http.post(
+    `${API}/stock/damaged/:batchId/moves`,
+    withAuth(async ({ user, params, request }) => {
+      if (!permissionsOf(user).includes("inventory.adjustment.approve")) return denied();
+      const id = String(params.batchId);
+      const body = (await request.json()) as { action: string; qty: string; note: string };
+      const row = damagedRows().find((r) => r.batchId === id);
+      if (!row || Number(body.qty) > Number(row.damagedQty)) return problem(409, "INVENTORY_DAMAGED_NOT_ENOUGH", "There isn't that much of this batch in damaged stock.");
+      if (body.action === "PUT_BACK" && (findBatch(id)?.b.expiryInDays ?? 0) < 0) return problem(422, "INVENTORY_DAMAGED_PUT_BACK_REFUSED", "Only an active batch that has not expired can go back on the shelf.", { field: "action" });
+      sessionStorage.setItem(DAMAGED_MOVED_KEY, JSON.stringify({ ...damagedMoved(), [id]: (damagedMoved()[id] ?? 0) + Number(body.qty) }));
+      return HttpResponse.json({ damagedQty: (Number(row.damagedQty) - Number(body.qty)).toFixed(4) });
     }),
   ),
 ];
@@ -4526,7 +4640,10 @@ const mockRacks: MockRack[] = [
   { id: "00000000-0000-4000-8000-0000000c0004", branchId: MOCK_BRANCH_ANNA, code: "B-01", name: "Back store", active: true, updatedAt: rackAt(4), version: 0 },
   { id: "00000000-0000-4000-8000-0000000c0005", branchId: MOCK_BRANCH_MAIN, code: "OLD-9", name: "Old shelf", note: "Removed in the refit", active: false, updatedAt: rackAt(5), version: 1 },
 ];
-const rackView = (r: MockRack) => ({ id: r.id, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], code: r.code, name: r.name, note: r.note, active: r.active, updatedAt: r.updatedAt, version: r.version });
+const rackView = (r: MockRack) => ({ id: r.id, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], code: r.code, name: r.name, note: r.note, active: r.active, itemCount: mockOnRack(r.id).length, updatedAt: r.updatedAt, version: r.version });
+/** itemId + branch → rack: one rack per branch. */
+const mockItemRacks = new Map<string, { itemId: string; rackId: string }>();
+const mockOnRack = (rackId: string) => [...mockItemRacks.values()].filter((k) => k.rackId === rackId);
 const canRack = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "catalog.rack.manage" : "catalog.rack.view");
 /** The values to store, or the Problem answer, following RackService and RackController. */
 function checkRack(b: Json, branchId: string, exceptId?: string) {
@@ -4540,6 +4657,31 @@ function checkRack(b: Json, branchId: string, exceptId?: string) {
   return { code, name, note, active: b.active !== false };
 }
 const rackHandlers = [
+  http.get(`${API}/racks/of-item/:itemId`, withAuth(({ user, params }) => {
+    if (!canRack(user)) return denied();
+    const items = [...mockItemRacks.values()].filter((k) => k.itemId === params.itemId).map((k) => rackView(mockRacks.find((r) => r.id === k.rackId)!));
+    return HttpResponse.json({ items: items.map((r) => ({ branchId: r.branchId, branchName: r.branchName, rackId: r.id, rackCode: r.code, rackName: r.name })) });
+  })),
+  http.get(`${API}/racks/:id/items`, withAuth(({ user, params, request }) => {
+    if (!canRack(user)) return denied();
+    const names = new Map(mockItems().map((i) => [i.id, i]));
+    const all = mockOnRack(String(params.id)).map((k) => ({ itemId: k.itemId, itemCode: names.get(k.itemId)?.code, itemName: names.get(k.itemId)?.name ?? "", active: true })).sort((a, b) => a.itemName.localeCompare(b.itemName));
+    return HttpResponse.json(pageOf(all, new URL(request.url).searchParams));
+  })),
+  http.post(`${API}/racks/:id/items`, withAuth(async ({ user, params, request }) => {
+    if (!canRack(user, true)) return denied();
+    const rack = mockRacks.find((r) => r.id === params.id);
+    if (!rack) return problem(404, "CATALOG_RACK_NOT_FOUND", "This rack doesn't exist.");
+    const { itemIds } = (await request.json()) as { itemIds: string[] };
+    const placed = itemIds.filter((itemId) => mockItemRacks.get(`${rack.branchId}:${itemId}`)?.rackId !== rack.id).length;
+    for (const itemId of itemIds) mockItemRacks.set(`${rack.branchId}:${itemId}`, { itemId, rackId: rack.id });
+    return HttpResponse.json({ placed, rack: rackView(rack) });
+  })),
+  http.delete(`${API}/racks/:id/items/:itemId`, withAuth(({ user, params }) => {
+    if (!canRack(user, true)) return denied();
+    for (const [key, k] of mockItemRacks) if (k.rackId === params.id && k.itemId === params.itemId) mockItemRacks.delete(key);
+    return new HttpResponse(null, { status: 204 });
+  })),
   http.get(
     `${API}/racks`,
     withAuth(({ user, request }) => {
@@ -4581,6 +4723,8 @@ const rackHandlers = [
       if (ifMatchOf(request) !== rack.version) return conflict();
       const checked = checkRack(await body(request), rack.branchId, rack.id);
       if (checked instanceof Response) return checked;
+      const held = mockOnRack(rack.id).length;
+      if (rack.active && !checked.active && held) return problem(409, "CATALOG_RACK_NOT_EMPTY", `This rack still holds ${held} ${held === 1 ? "medicine" : "medicines"}. Move them to another rack first.`);
       const same = (["code", "name", "note", "active"] as const).every((k) => checked[k] === rack[k]);
       if (!same) Object.assign(rack, checked, { updatedAt: new Date().toISOString(), version: rack.version + 1 });
       return HttpResponse.json(rackView(rack), { headers: { ETag: `"${rack.version}"` } });
@@ -11610,7 +11754,7 @@ const purchaseReturnHandlers = [
     `${API}/purchase-returns`,
     withAuth(async ({ user, tenant, request }) => {
       if (!permissionsOf(user).includes("returns.purchase.manage")) return denied();
-      const b = (await request.json()) as { supplierId?: string; reason?: string; notes?: string; lines?: { batchId?: string; qty?: string; rate?: string }[] };
+      const b = (await request.json()) as { supplierId?: string; reason?: string; notes?: string; fromDamaged?: boolean; lines?: { batchId?: string; qty?: string; rate?: string }[] };
       const mine = savedReturns()[tenant.id] ?? { returns: [], keys: {} };
       const key = request.headers.get("Idempotency-Key");
       const earlier = key ? mine.returns.find((r) => r.id === mine.keys[key]) : undefined;
@@ -11626,7 +11770,9 @@ const purchaseReturnHandlers = [
       for (const [n, l] of b.lines.entries()) {
         const found = batches.find((y) => y.x.id === l.batchId);
         if (!found) return returnProblem(404, "RETURNS_BATCH_NOT_FOUND", "This batch doesn't exist.", `lines[${n}].batchId`);
-        if (d(l.qty || "0").gt(found.x.qty.toFixed(4))) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${found.x.qty} in stock.`, `lines[${n}].qty`);
+        const inDamaged = damagedRows().find((r) => r.batchId === l.batchId)?.damagedQty ?? "0";
+        if (b.fromDamaged && d(l.qty || "0").gt(inDamaged)) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${d(inDamaged).toString()} in damaged stock.`, `lines[${n}].qty`);
+        if (!b.fromDamaged && d(l.qty || "0").gt(found.x.qty.toFixed(4))) return returnProblem(422, "RETURNS_QTY_EXCEEDS_STOCK", `Batch ${found.x.batchNo} has only ${found.x.qty} in stock.`, `lines[${n}].qty`);
         const amount = d(l.qty || "0").times(l.rate || "0");
         total = total.plus(amount);
         lines.push({ lineNo: n + 1, itemId: found.i.id, itemCode: found.i.code, itemName: found.i.name, batchId: found.x.id, batchNo: found.x.batchNo, expiryDate: stockDay(found.x.expiryInDays), qty: fixed(d(l.qty || "0"), 3), rate: fixed(d(l.rate || "0"), 4), taxable: fixed(amount, 4), gstRate: "0.0000", cgst: "0.0000", sgst: "0.0000", igst: "0.0000", lineTotal: fixed(amount, 4) });
@@ -12062,7 +12208,7 @@ const salesOrderHandlers = [
       if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
       const o = mockPending.find((x) => x.id === params.id);
       if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
-      return HttpResponse.json({ orderId: o.id, docNo: o.docNo, customerName: o.customerName, branchName: "Main shop", complete: false, lines: o.status === "DONE" ? [] : [{ orderLineId: "00000000-0000-4000-8000-0000000000f1", lineNo: 1, itemId: "00000000-0000-4000-8000-0000000000f2", itemName: "Amoxicillin 250", ordered: "12", invoiced: "0", pendingQty: "10", pendingFree: "2", pending: "12", shortfall: "6", allocations: [{ batchId: "00000000-0000-4000-8000-0000000000f3", batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "6", take: "6" }] }] });
+      return HttpResponse.json({ orderId: o.id, docNo: o.docNo, customerName: o.customerName, branchName: "Main shop", complete: false, lines: o.status === "DONE" ? [] : [{ orderLineId: "00000000-0000-4000-8000-0000000000f1", lineNo: 1, itemId: "00000000-0000-4000-8000-0000000000f2", itemName: "Amoxicillin 250", ordered: "12", invoiced: "0", pendingQty: "10", pendingFree: "2", pending: "12", shortfall: "6", rack: "A-01", allocations: [{ batchId: "00000000-0000-4000-8000-0000000000f3", batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "6", take: "6" }] }] });
     }),
   ),
   http.post(
@@ -13359,6 +13505,7 @@ const SETTING_DEFS = [
   { key: "stock.fefo_default", group: "STOCK", label: "Sell earliest-expiry batch first", help: "Billing picks the batch that expires first (FEFO) unless the operator chooses another." },
   { key: "stock.near_expiry_days", group: "STOCK", label: "Near-expiry warning (days)", help: "Stock expiring within this many days is flagged as near expiry." },
   { key: "stock.expiry_block_days", group: "STOCK", label: "Stop selling this many days before expiry", help: "Billing refuses a batch this many days before it expires. 0 blocks only stock that has already expired.", type: "INTEGER", defaultValue: "0", min: 0, max: 365 },
+  { key: "stock.valuation_method", group: "STOCK", label: "How stock is valued", help: "Used by Stock valuation, the final accounts and the year closing. A change also changes the value shown for past dates, so change it only at the start of a financial year and ask your accountant first.", type: "LIST", listCode: "stock_valuation_method", defaultValue: "BATCH_COST" },
   { key: "pricing.round_grand_total", group: "PRICING", label: "Round the invoice total to the nearest rupee", help: "The difference is shown on the invoice as a round-off line." },
   { key: "pricing.mrp_inclusive", group: "PRICING", label: "Bill at MRP, tax included", help: "The selling price already contains GST (MRP-inclusive, as retail pharmacies bill). Turn off to add GST on top.", type: "BOOLEAN", defaultValue: "true" },
   { key: "compliance.safety_warnings", group: "COMPLIANCE", label: "Safety warnings while billing", help: "Checks the customer's recorded allergies, the same salt twice on a bill, and known interactions when the drug reference is on.", type: "LIST", listCode: "safety_ack_mode", defaultValue: "PHARMACIST" },
@@ -15032,7 +15179,7 @@ const heldReply = (b: MockHeldBill, status = 200) => HttpResponse.json(heldDetai
 
 // Counter billing (/sales/pos): two synthetic medicines, priced in whole paise, MRP including GST.
 const POS_ITEMS = [
-  { id: "a1000000-0000-4000-8000-000000000001", name: "Feverfix 500", composition: "Paracetamol 500 mg", manufacturerName: "Acme Labs", barcode: "8901234567890", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
+  { id: "a1000000-0000-4000-8000-000000000001", name: "Feverfix 500", composition: "Paracetamol 500 mg", manufacturerName: "Acme Labs", barcode: "8901234567890", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12", rack: "A-01",
     batches: [{ id: "b1000000-0000-4000-8000-000000000001", batchNo: "EARLY", expiryDate: "2027-06-30", mrp: "112.00", rate: "112.00", onHandQty: "10" }, { id: "b1000000-0000-4000-8000-000000000002", batchNo: "LATE", expiryDate: "2028-03-31", mrp: "112.00", rate: "112.00", onHandQty: "10" }] },
   { id: "a1000000-0000-4000-8000-000000000002", name: "Coughaway Syrup", composition: "Dextromethorphan", manufacturerName: "Zenith Remedies", barcode: "8901234567906", packLabel: "Bottle 100 ml", unitsPerPack: "1", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
     batches: [{ id: "b1000000-0000-4000-8000-000000000003", batchNo: "CA1", expiryDate: "2027-12-31", mrp: "84.00", rate: "84.00", onHandQty: "4" }] },
@@ -16265,11 +16412,12 @@ const rxBillingFlag = () => {
     return "";
   }
 };
-const rxBillingView = (r: MockRx, canLink: boolean) => ({
+const rxRemovedLinks = new Map<string, { docNo: string; reason: string; removedAt: string; removedByName: string }[]>();
+const rxBillingView = (r: MockRx, canLink: boolean, canUnlink = false) => ({
   id: r.id, branchId: r.branchId, branchName: MOCK_HSN_BRANCHES.find((b) => b.id === r.branchId)?.name, rxNumber: r.rxNumber, rxDate: r.rxDate,
   schedule: r.schedule, scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === r.schedule)?.[1], doctorName: r.doctorName,
   lines: r.lines.map((l) => ({ lineNo: l.lineNo, drugName: l.drugName, quantity: l.quantity })),
-  linkedInvoice: r.invoiceId ? { invoiceId: r.invoiceId, docNo: r.invoiceNumber } : null, canLink: !r.invoiceId && canLink, version: r.version ?? 1,
+  linkedInvoice: r.invoiceId ? { invoiceId: r.invoiceId, docNo: r.invoiceNumber } : null, canLink: !r.invoiceId && canLink, canUnlink: Boolean(r.invoiceId) && canUnlink, removedLinks: rxRemovedLinks.get(r.id) ?? [], version: r.version ?? 1,
 });
 const prescriptionBillingHandlers = [
   http.get(
@@ -16279,7 +16427,7 @@ const prescriptionBillingHandlers = [
       if (rxBillingFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
       if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
-      return HttpResponse.json(rxBillingView(r, rxCan(user, "link")), { headers: { ETag: `"${r.version ?? 1}"` } });
+      return HttpResponse.json(rxBillingView(r, rxCan(user, "link"), rxCan(user, "unlink")), { headers: { ETag: `"${r.version ?? 1}"` } });
     }),
   ),
   http.post(
@@ -16299,7 +16447,24 @@ const prescriptionBillingHandlers = [
       r.invoiceId = sale.id;
       r.invoiceNumber = sale.docNo;
       r.version = (r.version ?? 1) + 1;
-      return HttpResponse.json(rxBillingView(r, true), { headers: { ETag: `"${r.version}"` } });
+      return HttpResponse.json(rxBillingView(r, true, rxCan(user, "unlink")), { headers: { ETag: `"${r.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/prescriptions/:id/invoice-unlink`,
+    withAuth(async ({ user, request, params }) => {
+      if (!rxCan(user, "unlink")) return denied();
+      const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+      if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
+      const reason = String((await body(request)).reason ?? "").trim();
+      if (reason.length < 3) return problem(400, "COMPLIANCE_UNLINK_REASON_INVALID", "Give a reason of 3 to 200 characters.", { field: "reason" });
+      if (!r.invoiceId) return problem(409, "COMPLIANCE_PRESCRIPTION_NOT_LINKED", "This prescription is not linked to a sale.");
+      if (ifMatchOf(request) !== (r.version ?? 1)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      rxRemovedLinks.set(r.id, [{ docNo: r.invoiceNumber ?? "", reason, removedAt: new Date().toISOString(), removedByName: user.fullName }, ...(rxRemovedLinks.get(r.id) ?? [])]);
+      r.invoiceId = undefined;
+      r.invoiceNumber = undefined;
+      r.version = (r.version ?? 1) + 1;
+      return HttpResponse.json(rxBillingView(r, rxCan(user, "link"), true), { headers: { ETag: `"${r.version}"` } });
     }),
   ),
 ];
@@ -18423,6 +18588,7 @@ export const builtHandlers = [
   ...alertHandlers,
   ...schemeHandlers,
   ...tradeHandlers,
+  ...mrpRevisionHandlers,
   ...batchDetailHandlers,
   // ---------------------------------------------------------------- accept invitation (auth InvitationController)
   http.get(`${API}/invitations/:token`, ({ params }) =>

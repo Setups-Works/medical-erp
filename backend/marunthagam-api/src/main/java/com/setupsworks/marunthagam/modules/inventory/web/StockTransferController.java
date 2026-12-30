@@ -103,7 +103,7 @@ class StockTransferController {
             description = "Needs inventory.transfer.manage and work at the sending branch. If-Match = version. Each line returns to its own batch.")
     @ApiResponse(responseCode = "200", description = "Cancelled")
     @ApiResponse(responseCode = "400", description = "INVENTORY_TRANSFER_REASON_INVALID")
-    @ApiResponse(responseCode = "409", description = "INVENTORY_TRANSFER_NOT_IN_TRANSIT, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "409", description = "INVENTORY_TRANSFER_NOT_IN_TRANSIT, INVENTORY_TRANSFER_INVOICED, COMMON_VERSION_CONFLICT")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
     ResponseEntity<Detail> cancel(@PathVariable UUID id, @RequestHeader(HttpHeaders.IF_MATCH) String ifMatch,
             @RequestBody ReasonRequest request) {
