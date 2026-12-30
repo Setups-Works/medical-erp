@@ -13318,6 +13318,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/onboarding/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set-up calls owners asked for
+         * @description platform.customer.view; the full phone number and notes need platform.onboarding.manage. Open ones come next call first; done=true lists the finished ones, latest first.
+         */
+        get: operations["listHelpCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/onboarding/calls/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Finish a call
+         * @description platform.onboarding.manage. If-Match: its version. The note is for staff; the owner can then ask for another call.
+         */
+        post: operations["closeHelpCall"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/onboarding/calls/{id}/schedule": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Give a call a helper and a time, or move it
+         * @description platform.onboarding.manage. If-Match: its version. Emails the owner.
+         */
+        put: operations["scheduleHelpCall"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/onboarding/overview": {
         parameters: {
             query?: never;
@@ -32610,6 +32670,8 @@ export interface components {
             window: string;
         };
         HelpCallRequestView: {
+            /** @description Who will call; set once Marunthagam has arranged a time */
+            helperName?: string;
             /** Format: uuid */
             id?: string;
             language?: string;
@@ -32619,6 +32681,8 @@ export interface components {
             preferredDate?: string;
             /** Format: date-time */
             requestedAt?: string;
+            /** Format: date-time */
+            scheduledAt?: string;
             status?: string;
             /** Format: int64 */
             version?: number;
@@ -37738,6 +37802,60 @@ export interface components {
             suspended?: number;
             /** Format: int64 */
             trialsEnding?: number;
+        };
+        PlatformHelpCall: {
+            businessCode?: string;
+            /** Format: uuid */
+            businessId?: string;
+            businessName?: string;
+            /** Format: date-time */
+            closedAt?: string;
+            /** Format: uuid */
+            helperId?: string;
+            helperName?: string;
+            /** Format: uuid */
+            id?: string;
+            language?: string;
+            note?: string;
+            outcome?: string;
+            phone?: string;
+            /** Format: date */
+            preferredDate?: string;
+            /** Format: date-time */
+            requestedAt?: string;
+            /** Format: date-time */
+            scheduledAt?: string;
+            status?: string;
+            /** Format: int64 */
+            version?: number;
+            window?: string;
+        };
+        PlatformHelpCallCloseRequest: {
+            outcome: string;
+        };
+        PlatformHelpCallPage: {
+            items?: components["schemas"]["PlatformHelpCall"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        /** @description date and time are India time. */
+        PlatformHelpCallScheduleRequest: {
+            /** Format: date */
+            date: string;
+            /** Format: uuid */
+            helperId: string;
+            time: string;
+        };
+        PlatformHelpCallScheduled: {
+            call?: components["schemas"]["PlatformHelpCall"];
+            emailedTo?: string;
+            notEmailed?: string;
         };
         PlatformKeyList: {
             items?: components["schemas"]["PlatformKeyView"][];
@@ -76596,6 +76714,149 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["OnboardingNudge"];
+                };
+            };
+        };
+    };
+    listHelpCalls: {
+        parameters: {
+            query?: {
+                done?: boolean;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCallPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCallPage"];
+                };
+            };
+        };
+    };
+    closeHelpCall: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformHelpCallCloseRequest"];
+            };
+        };
+        responses: {
+            /** @description The finished call */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCall"];
+                };
+            };
+            /** @description PLATFORM_HELP_CALL_OUTCOME_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCall"];
+                };
+            };
+            /** @description PLATFORM_HELP_CALL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCall"];
+                };
+            };
+            /** @description PLATFORM_HELP_CALL_CLOSED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCall"];
+                };
+            };
+        };
+    };
+    scheduleHelpCall: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlatformHelpCallScheduleRequest"];
+            };
+        };
+        responses: {
+            /** @description The call, and whether the owner was emailed */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCallScheduled"];
+                };
+            };
+            /** @description PLATFORM_HELP_CALL_TIME_INVALID, PLATFORM_ONBOARDING_HELPER_INVALID, field errors */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCallScheduled"];
+                };
+            };
+            /** @description PLATFORM_HELP_CALL_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCallScheduled"];
+                };
+            };
+            /** @description PLATFORM_HELP_CALL_CLOSED, COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformHelpCallScheduled"];
                 };
             };
         };

@@ -834,6 +834,7 @@ export const keys = {
     onboardingAll: ["platform", "onboarding"] as const,
     onboardingOverview: (days: number | undefined) => ["platform", "onboarding", "overview", days] as const,
     onboardingBusinesses: (filter: Record<string, string | boolean | undefined>, page: number) => ["platform", "onboarding", "businesses", filter, page] as const,
+    onboardingCalls: (done: boolean, page: number) => ["platform", "onboarding", "calls", done, page] as const,
     onboardingNudges: (id: string) => ["platform", "onboarding", "nudges", id] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,

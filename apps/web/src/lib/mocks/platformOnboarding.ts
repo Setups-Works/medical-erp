@@ -42,7 +42,41 @@ const gate = (request: Request, permission: string) => {
 };
 const missing = () => problem(404, "PLATFORM_TENANT_NOT_FOUND", "This business doesn't exist.");
 
+type Call = { id: string; businessId: string; businessName: string; businessCode: string; status: string; preferredDate: string; window: string; phone: string; language?: string; note?: string; requestedAt: string; helperId?: string; helperName?: string; scheduledAt?: string; closedAt?: string; outcome?: string; version: number };
+const calls: Call[] = [
+  { id: "0192f3a4-2900-7000-8000-000000000001", businessId: rows[0]!.id, businessName: rows[0]!.name, businessCode: rows[0]!.code, status: "REQUESTED", preferredDate: ago(-1).slice(0, 10), window: "AFTERNOON", phone: "+919876543210", note: "Please call after lunch", requestedAt: ago(1), version: 0 },
+];
+const openCall = (request: Request, id: unknown): Call | Response => {
+  const denied = gate(request, "platform.onboarding.manage");
+  if (denied) return denied;
+  const c = calls.find((x) => x.id === id);
+  if (!c) return problem(404, "PLATFORM_HELP_CALL_NOT_FOUND", "This call request doesn't exist, or the owner cancelled it.");
+  if (c.status === "DONE") return problem(409, "PLATFORM_HELP_CALL_CLOSED", "This call is already finished.");
+  return request.headers.get("If-Match") === `"${c.version}"` ? c : problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+};
+
 export const platformOnboardingHandlers = [
+  http.get(`${API}/calls`, ({ request }) => {
+    const denied = gate(request, "platform.customer.view");
+    if (denied) return denied;
+    const items = calls.filter((c) => (c.status === "DONE") === (new URL(request.url).searchParams.get("done") === "true"));
+    return HttpResponse.json({ items, page: 0, size: 25, totalItems: items.length, totalPages: items.length ? 1 : 0 });
+  }),
+  http.put(`${API}/calls/:id/schedule`, async ({ request, params }) => {
+    const c = openCall(request, params.id);
+    if (c instanceof Response) return c;
+    const b = (await request.json()) as { helperId: string; date: string; time: string };
+    const at = Date.parse(`${b.date}T${b.time}:00+05:30`);
+    if (at <= Date.now() || at > Date.now() + 60 * DAY) return problem(400, "PLATFORM_HELP_CALL_TIME_INVALID", "Pick a time from now to 60 days ahead.", { field: "time" });
+    Object.assign(c, { status: "SCHEDULED", helperId: b.helperId, helperName: STAFF.fullName, scheduledAt: new Date(at).toISOString(), version: c.version + 1 });
+    return HttpResponse.json({ call: c, emailedTo: "o***@shop.test" });
+  }),
+  http.post(`${API}/calls/:id/close`, async ({ request, params }) => {
+    const c = openCall(request, params.id);
+    if (c instanceof Response) return c;
+    Object.assign(c, { status: "DONE", outcome: ((await request.json()) as { outcome: string }).outcome, closedAt: new Date().toISOString(), version: c.version + 1 });
+    return HttpResponse.json(c);
+  }),
   http.get(`${API}/overview`, ({ request }) => {
     const denied = gate(request, "platform.customer.view");
     if (denied) return denied;

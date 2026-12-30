@@ -106,6 +106,9 @@ tags:
   name: GST registrations
 - description: "Outward supplies by HSN, for review. Prepares data; files nothing."
   name: HSN summary
+- description: "Marunthagam staff only (ADR-0020): the calls owners asked for in Set-up\
+    \ help."
+  name: Set-up calls
 - description: Headline purchase numbers for the purchase dashboard.
   name: Purchase dashboard
 - description: "Public: security overview, VAPT status, DPA template and sub-processors."
@@ -29059,6 +29062,156 @@ paths:
       summary: Send the owner a set-up reminder
       tags:
       - Onboarding pipeline
+  /api/v1/platform/onboarding/calls:
+    get:
+      description: "platform.customer.view; the full phone number and notes need platform.onboarding.manage.\
+        \ Open ones come next call first; done=true lists the finished ones, latest\
+        \ first."
+      operationId: listHelpCalls
+      parameters:
+      - in: query
+        name: done
+        required: false
+        schema:
+          type: boolean
+          default: false
+      - in: query
+        name: page
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 0
+          maximum: 100000
+          minimum: 0
+      - in: query
+        name: size
+        required: false
+        schema:
+          type: integer
+          format: int32
+          default: 25
+          maximum: 100
+          minimum: 1
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallPage"
+          description: One page
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallPage"
+          description: COMMON_PERMISSION_DENIED
+      summary: Set-up calls owners asked for
+      tags:
+      - Set-up calls
+  /api/v1/platform/onboarding/calls/{id}/close:
+    post:
+      description: "platform.onboarding.manage. If-Match: its version. The note is\
+        \ for staff; the owner can then ask for another call."
+      operationId: closeHelpCall
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformHelpCallCloseRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: The finished call
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: "PLATFORM_HELP_CALL_OUTCOME_INVALID, field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: PLATFORM_HELP_CALL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCall"
+          description: "PLATFORM_HELP_CALL_CLOSED, COMMON_VERSION_CONFLICT"
+      summary: Finish a call
+      tags:
+      - Set-up calls
+  /api/v1/platform/onboarding/calls/{id}/schedule:
+    put:
+      description: "platform.onboarding.manage. If-Match: its version. Emails the\
+        \ owner."
+      operationId: scheduleHelpCall
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PlatformHelpCallScheduleRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: "The call, and whether the owner was emailed"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: "PLATFORM_HELP_CALL_TIME_INVALID, PLATFORM_ONBOARDING_HELPER_INVALID,\
+            \ field errors"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: PLATFORM_HELP_CALL_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PlatformHelpCallScheduled"
+          description: "PLATFORM_HELP_CALL_CLOSED, COMMON_VERSION_CONFLICT"
+      summary: "Give a call a helper and a time, or move it"
+      tags:
+      - Set-up calls
   /api/v1/platform/onboarding/overview:
     get:
       description: "platform.customer.view. days: one of funnel.windows."
@@ -71321,6 +71474,9 @@ components:
     HelpCallRequestView:
       type: object
       properties:
+        helperName:
+          type: string
+          description: Who will call; set once Marunthagam has arranged a time
         id:
           type: string
           format: uuid
@@ -71334,6 +71490,9 @@ components:
           type: string
           format: date
         requestedAt:
+          type: string
+          format: date-time
+        scheduledAt:
           type: string
           format: date-time
         status:
@@ -81697,6 +81856,105 @@ components:
         trialsEnding:
           type: integer
           format: int64
+    PlatformHelpCall:
+      type: object
+      properties:
+        businessCode:
+          type: string
+        businessId:
+          type: string
+          format: uuid
+        businessName:
+          type: string
+        closedAt:
+          type: string
+          format: date-time
+        helperId:
+          type: string
+          format: uuid
+        helperName:
+          type: string
+        id:
+          type: string
+          format: uuid
+        language:
+          type: string
+        note:
+          type: string
+        outcome:
+          type: string
+        phone:
+          type: string
+        preferredDate:
+          type: string
+          format: date
+        requestedAt:
+          type: string
+          format: date-time
+        scheduledAt:
+          type: string
+          format: date-time
+        status:
+          type: string
+        version:
+          type: integer
+          format: int64
+        window:
+          type: string
+    PlatformHelpCallCloseRequest:
+      type: object
+      properties:
+        outcome:
+          type: string
+          maxLength: 300
+          minLength: 0
+      required:
+      - outcome
+    PlatformHelpCallPage:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/PlatformHelpCall"
+        page:
+          type: integer
+          format: int32
+        size:
+          type: integer
+          format: int32
+        totalItems:
+          type: integer
+          format: int64
+        totalPages:
+          type: integer
+          format: int32
+    PlatformHelpCallScheduleRequest:
+      type: object
+      description: date and time are India time.
+      properties:
+        date:
+          type: string
+          format: date
+        helperId:
+          type: string
+          format: uuid
+        time:
+          type: string
+          pattern: "([01][0-9]|2[0-3]):[0-5][0-9]"
+      required:
+      - date
+      - helperId
+      - time
+    PlatformHelpCallScheduled:
+      type: object
+      properties:
+        call:
+          $ref: "#/components/schemas/PlatformHelpCall"
+        emailedTo:
+          type: string
+        notEmailed:
+          type: string
     PlatformKeyList:
       type: object
       properties:

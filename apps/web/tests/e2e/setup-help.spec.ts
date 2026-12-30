@@ -35,15 +35,23 @@ async function askForCall(page: Page) {
 }
 
 test.describe("set-up help", () => {
+  test("an arranged call says who calls and when", async ({ page }) => {
+    await signUpThroughForm(page);
+    await openHelp(page, "callarranged");
+    await expect(page.getByTestId("help-call-open")).toContainText("Call arranged");
+    await expect(page.getByTestId("help-call-open")).toContainText("Asha will call you on");
+    await expect(page.getByTestId("help-call-cancel")).toBeVisible();
+  });
+
   test("nothing yet: says plainly what is and is not there", async ({ page }) => {
     await signUpThroughForm(page);
     await openHelp(page);
     await expect(page.getByTestId("help-call-form")).toBeVisible();
-    await expect(page.getByTestId("help-call")).toContainText("nobody is assigned to a request");
-    await expect(page.getByTestId("help-not-usable")).toContainText("Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.");
+    await expect(page.getByTestId("help-call")).toContainText("You see it here and get an email");
+    await expect(page.getByTestId("help-not-usable")).toContainText("support can only look at your account, even with Assist");
     await expect(page.getByTestId("help-activity-empty")).toHaveText("No support activity yet.");
     await expect(page.getByTestId("help-chat")).toContainText("Chat is not available yet");
-    await expect(page.getByTestId("help-not-built")).toContainText("Staff handling of call requests");
+    await expect(page.getByTestId("help-not-built")).toContainText("Changes made for you by support");
     await expect(page.getByTestId("help-partner")).toHaveCount(0);
     // View only is the suggested choice, 24 hours the default; nothing is given until the owner confirms.
     await expect(page.getByRole("radio", { name: /View only/ })).toBeChecked();
