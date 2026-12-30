@@ -226,6 +226,21 @@ export function usePrescriptionGate(args: { branchId: string; itemIds: string[];
   });
 }
 
+/** Takes the prescription off a sale it was linked to by mistake; the old link comes back in `removedLinks`. */
+export function useUnlinkPrescriptionInvoice(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reason, version }: { reason: string; version: number }) =>
+      api.post("/api/v1/prescriptions/{id}/invoice-unlink", { params: { id }, body: { reason }, ifMatch: version }),
+    onSuccess: (view: PrescriptionBillingView) => client.setQueryData(keys.prescriptions.billing(id), view),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.prescriptions.billing(id) });
+      void client.invalidateQueries({ queryKey: ["prescriptions", "list"] });
+      void client.invalidateQueries({ queryKey: ["prescriptions", "detail", id] });
+    },
+  });
+}
+
 /** Links the prescription to a posted sale; sends the version it was read at (If-Match). The answer replaces the cached billing view. */
 export function useLinkPrescriptionInvoice(id: string) {
   const client = useQueryClient();

@@ -18,6 +18,7 @@ import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
+import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.compliance.domain.PatientVaultCipher;
@@ -50,11 +51,13 @@ public class PrescriptionService {
     public static final String READ = "compliance.prescription.read";
     public static final String LEGAL_HOLD = "compliance.prescription.legalhold";
     public static final String LINK = "compliance.prescription.link";
+    public static final String UNLINK = "compliance.prescription.unlink";
 
     private static final int MIN_SEARCH = 2;
     private static final int MAX_ADDRESS = 300;
     private static final int MAX_LINES = 50;
     private static final BigDecimal MAX_QUANTITY = new BigDecimal("1000000");
+    private final AuditPeople people;
     private final PrescriptionStore store;
     private final CatalogFacade catalog;
     private final DoctorStore doctors;
@@ -70,7 +73,7 @@ public class PrescriptionService {
     public PrescriptionService(PrescriptionStore store, CatalogFacade catalog, DoctorStore doctors,
             SalesInvoiceLookup invoices, BranchAccess branchAccess,
             BranchDirectory branchDirectory,
-            PermissionChecker permissions, AuditRecorder audit, PatientVaultCipher cipher, Clock clock,
+            PermissionChecker permissions, AuditRecorder audit, PatientVaultCipher cipher, Clock clock, AuditPeople people,
             @Value("${meno.compliance.vault.max-file-bytes:5242880}") long maxAttachmentBytes) {
         this.store = store;
         this.catalog = catalog;
@@ -82,6 +85,7 @@ public class PrescriptionService {
         this.audit = audit;
         this.cipher = cipher;
         this.clock = clock;
+        this.people = people;
         this.maxAttachmentBytes = maxAttachmentBytes;
     }
 
@@ -118,7 +122,11 @@ public class PrescriptionService {
     @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionBillingView")
     public record BillingView(UUID id, UUID branchId, String branchName, String rxNumber, LocalDate rxDate,
             String schedule, String scheduleLabel, String doctorName, List<BillingLine> lines,
-            BillingInvoice linkedInvoice, boolean canLink, long version) { }
+            BillingInvoice linkedInvoice, boolean canLink, boolean canUnlink, List<RemovedLink> removedLinks, long version) { }
+
+    /** A sale this prescription was linked to by mistake, newest first. */
+    @io.swagger.v3.oas.annotations.media.Schema(name = "PrescriptionRemovedLink")
+    public record RemovedLink(String docNo, String reason, Instant removedAt, String removedByName) { }
 
     /** The result of a link call: the view plus whether anything changed (false = it was already linked to that sale). */
     public record Linked(BillingView view, boolean changed) { }
@@ -305,8 +313,8 @@ public class PrescriptionService {
     }
 
     /**
-     * Links a captured prescription to a posted sale of the same business and branch. Linking is not edited: the
-     * same sale again changes nothing; another sale is {@code COMPLIANCE_PRESCRIPTION_ALREADY_LINKED}.
+     * Links a captured prescription to a posted sale of the same business and branch. Linking is not edited (a
+     * wrong link is taken off first, {@link #unlinkInvoice}): the same sale again changes nothing; another sale is {@code COMPLIANCE_PRESCRIPTION_ALREADY_LINKED}.
      */
     @Transactional
     public Linked linkInvoice(UUID id, UUID invoiceId, long expectedVersion) {
@@ -337,6 +345,37 @@ public class PrescriptionService {
         return new Linked(billingView(store.find(tenantId, id).orElseThrow()), true);
     }
 
+    /**
+     * Takes a prescription off a sale it was linked to by mistake. The old link stays in the history with the reason.
+     * A register entry the sale wrote itself is not a link someone made, so it stays with its sale.
+     */
+    @Transactional
+    public BillingView unlinkInvoice(UUID id, String reason, long expectedVersion) {
+        permissions.require(UNLINK);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID actor = TenantContext.userId().orElseThrow();
+        Row row = store.find(tenantId, id).orElseThrow(PrescriptionService::notFound);
+        requireBranchAccess(tenantId, actor, row.branchId());
+        String why = reason == null ? "" : reason.strip().replaceAll("\\s+", " ");
+        if (why.length() < 3 || why.length() > 200) {
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMPLIANCE_UNLINK_REASON_INVALID",
+                    "Give a reason of 3 to 200 characters.").setProperty("field", "reason");
+        }
+        if (row.invoiceId() == null) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "COMPLIANCE_PRESCRIPTION_NOT_LINKED",
+                    "This prescription is not linked to a sale.");
+        }
+        if (store.linkedAt(tenantId, id).isEmpty()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "COMPLIANCE_PRESCRIPTION_LINK_PERMANENT",
+                    "This record was written by the sale itself, so it stays with that sale.");
+        }
+        if (!store.unlinkInvoice(tenantId, id, why, expectedVersion, actor, clock.instant())) throw versionConflict();
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRESCRIPTION, id, "Took a prescription off a sale")
+                .before(Map.of("linkedInvoice", row.invoiceNumber(), "invoiceId", row.invoiceId()))
+                .after(Map.of("linkedInvoice", "none")));
+        return billingView(store.find(tenantId, id).orElseThrow());
+    }
+
     private void requireViewOrLink() {
         if (!permissions.has(LINK)) permissions.require(VIEW);
     }
@@ -350,8 +389,13 @@ public class PrescriptionService {
         List<BillingLine> lines = store.lines(tenantId, row.id()).stream()
                 .map(l -> new BillingLine(l.lineNo(), l.drugName(), l.quantity())).toList();
         BillingInvoice linked = row.invoiceId() == null ? null : new BillingInvoice(row.invoiceId(), row.invoiceNumber());
+        boolean canUnlink = linked != null && permissions.has(UNLINK) && store.linkedAt(tenantId, row.id()).isPresent();
+        List<PrescriptionStore.Removal> removals = store.removals(tenantId, row.id());
+        Map<UUID, String> names = removals.isEmpty() ? Map.of() : people.names(tenantId);
+        List<RemovedLink> removed = removals.stream().map(r -> new RemovedLink(r.invoiceNumber(), r.reason(), r.removedAt(),
+                names.get(r.removedBy()))).toList();
         return new BillingView(row.id(), row.branchId(), branchName, row.rxNumber(), row.rxDate(), row.schedule(), label,
-                row.doctorName(), lines, linked, linked == null && permissions.has(LINK), row.version());
+                row.doctorName(), lines, linked, linked == null && permissions.has(LINK), canUnlink, removed, row.version());
     }
 
     private static MarunthagamException versionConflict() {

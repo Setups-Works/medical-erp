@@ -164,6 +164,48 @@ class PrescriptionBillingIntegrationTest {
                 .andExpect(jsonPath("$.linkedInvoice.docNo").value("INV/26-27/000201"));
     }
 
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder unlink(UUID rx, String bearer, String reason, String ifMatch) {
+        return post("/api/v1/prescriptions/{id}/invoice-unlink", rx).header("Authorization", bearer).header("If-Match", ifMatch)
+                .contentType(JSON).content("{\"reason\":\"" + reason + "\"}");
+    }
+
+    @Test
+    void aWrongLinkIsTakenOffWithAReasonAndStaysInTheHistory() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rxb-unlink", "prescription-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rxb-unlink-b", "prescription-terms");
+        UUID branch = branch(owner);
+        UUID rx = capture(owner, branch, false);
+        UUID wrong = invoice(owner, branch, "INV/26-27/000301", "POSTED");
+        UUID right = invoice(owner, branch, "INV/26-27/000302", "POSTED");
+        mvc.perform(unlink(rx, owner.bearer(), "Wrong bill", "\"1\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_PRESCRIPTION_NOT_LINKED"));
+        mvc.perform(link(rx, owner, wrong, "\"1\"")).andExpect(status().isOk()).andExpect(jsonPath("$.canUnlink").value(true));
+
+        mvc.perform(unlink(rx, owner.bearer(), "  x ", "\"2\"")).andExpect(status().isBadRequest());
+        mvc.perform(unlink(rx, owner.bearer(), "Wrong bill", "\"1\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        mvc.perform(unlink(rx, other.bearer(), "Wrong bill", "\"2\"")).andExpect(status().isNotFound());
+        AppUser cashier = staff(owner, "BILLING_OPERATOR");
+        assign(owner, cashier, branch);
+        mvc.perform(unlink(rx, bearerFor(cashier), "Wrong bill", "\"2\"")).andExpect(status().isForbidden());
+
+        mvc.perform(unlink(rx, owner.bearer(), " Picked the  wrong bill ", "\"2\"")).andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"3\"")).andExpect(jsonPath("$.linkedInvoice").doesNotExist())
+                .andExpect(jsonPath("$.canLink").value(true)).andExpect(jsonPath("$.canUnlink").value(false))
+                .andExpect(jsonPath("$.removedLinks[0].docNo").value("INV/26-27/000301"))
+                .andExpect(jsonPath("$.removedLinks[0].reason").value("Picked the wrong bill"))
+                .andExpect(jsonPath("$.removedLinks[0].removedByName").isNotEmpty());
+        assertThat(audits(owner, rx, "Took a prescription off a sale")).isEqualTo(1);
+        mvc.perform(link(rx, owner, right, "\"3\"")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linkedInvoice.docNo").value("INV/26-27/000302")).andExpect(jsonPath("$.removedLinks.length()").value(1));
+
+        // A register entry the sale wrote itself has no link time: it stays with its sale.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update prescription set linked_at = null where id = ?", rx));
+        mvc.perform(get(BASE + "/" + rx + "/billing").header("Authorization", owner.bearer())).andExpect(jsonPath("$.canUnlink").value(false));
+        mvc.perform(unlink(rx, owner.bearer(), "Wrong bill", "\"4\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_PRESCRIPTION_LINK_PERMANENT"));
+    }
+
     private int audits(SignedUp owner, UUID rx, String summary) {
         Integer n = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.queryForObject(
                 "select count(*) from audit_log where tenant_id = ? and entity_id = ? and summary = ?", Integer.class,

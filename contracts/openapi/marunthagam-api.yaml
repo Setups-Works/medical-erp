@@ -32675,7 +32675,8 @@ paths:
     post:
       description: If-Match = the prescription version. The sale must be a posted
         sale of this business and the prescription's branch. The same sale again changes
-        nothing (200); another sale is 409. Linking is not edited or removed here.
+        nothing (200); another sale is 409. A wrong link is taken off with /invoice-unlink
+        first.
       operationId: linkInvoice
       parameters:
       - in: path
@@ -32739,6 +32740,71 @@ paths:
                 $ref: "#/components/schemas/PrescriptionBillingView"
           description: COMMON_PRECONDITION_REQUIRED (no If-Match)
       summary: Link a captured prescription to a posted sale
+      tags:
+      - Prescriptions
+  /api/v1/prescriptions/{id}/invoice-unlink:
+    post:
+      description: If-Match = the prescription version. Needs compliance.prescription.unlink.
+        The old link stays in removedLinks with the reason. A register entry the sale
+        wrote itself can't be taken off.
+      operationId: unlinkInvoice
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/InvoiceUnlinkRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: Not linked any more; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMMON_VALIDATION_FAILED, COMPLIANCE_UNLINK_REASON_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMPLIANCE_PRESCRIPTION_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: "COMPLIANCE_PRESCRIPTION_NOT_LINKED, COMPLIANCE_PRESCRIPTION_LINK_PERMANENT,\
+            \ COMMON_VERSION_CONFLICT"
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PrescriptionBillingView"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Take a prescription off a sale it was linked to by mistake
       tags:
       - Prescriptions
   /api/v1/price-lists:
@@ -73542,6 +73608,15 @@ components:
         template:
           type: string
           pattern: "[a-z0-9_]{1,80}"
+    InvoiceUnlinkRequest:
+      type: object
+      properties:
+        reason:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - reason
     IssueLicenseRequest:
       type: object
       properties:
@@ -82852,6 +82927,8 @@ components:
           type: string
         canLink:
           type: boolean
+        canUnlink:
+          type: boolean
         doctorName:
           type: string
         id:
@@ -82863,6 +82940,10 @@ components:
             $ref: "#/components/schemas/PrescriptionBillingLine"
         linkedInvoice:
           $ref: "#/components/schemas/PrescriptionBillingInvoice"
+        removedLinks:
+          type: array
+          items:
+            $ref: "#/components/schemas/PrescriptionRemovedLink"
         rxDate:
           type: string
           format: date
@@ -82963,6 +83044,18 @@ components:
         totalPages:
           type: integer
           format: int32
+    PrescriptionRemovedLink:
+      type: object
+      properties:
+        docNo:
+          type: string
+        reason:
+          type: string
+        removedAt:
+          type: string
+          format: date-time
+        removedByName:
+          type: string
     PrescriptionSummary:
       type: object
       properties:

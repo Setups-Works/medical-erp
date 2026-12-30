@@ -16412,11 +16412,12 @@ const rxBillingFlag = () => {
     return "";
   }
 };
-const rxBillingView = (r: MockRx, canLink: boolean) => ({
+const rxRemovedLinks = new Map<string, { docNo: string; reason: string; removedAt: string; removedByName: string }[]>();
+const rxBillingView = (r: MockRx, canLink: boolean, canUnlink = false) => ({
   id: r.id, branchId: r.branchId, branchName: MOCK_HSN_BRANCHES.find((b) => b.id === r.branchId)?.name, rxNumber: r.rxNumber, rxDate: r.rxDate,
   schedule: r.schedule, scheduleLabel: MOCK_SCHEDULES.find(([c]) => c === r.schedule)?.[1], doctorName: r.doctorName,
   lines: r.lines.map((l) => ({ lineNo: l.lineNo, drugName: l.drugName, quantity: l.quantity })),
-  linkedInvoice: r.invoiceId ? { invoiceId: r.invoiceId, docNo: r.invoiceNumber } : null, canLink: !r.invoiceId && canLink, version: r.version ?? 1,
+  linkedInvoice: r.invoiceId ? { invoiceId: r.invoiceId, docNo: r.invoiceNumber } : null, canLink: !r.invoiceId && canLink, canUnlink: Boolean(r.invoiceId) && canUnlink, removedLinks: rxRemovedLinks.get(r.id) ?? [], version: r.version ?? 1,
 });
 const prescriptionBillingHandlers = [
   http.get(
@@ -16426,7 +16427,7 @@ const prescriptionBillingHandlers = [
       if (rxBillingFlag() === "error") return problem(500, "HTTP_500", "Server error.");
       const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
       if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
-      return HttpResponse.json(rxBillingView(r, rxCan(user, "link")), { headers: { ETag: `"${r.version ?? 1}"` } });
+      return HttpResponse.json(rxBillingView(r, rxCan(user, "link"), rxCan(user, "unlink")), { headers: { ETag: `"${r.version ?? 1}"` } });
     }),
   ),
   http.post(
@@ -16446,7 +16447,24 @@ const prescriptionBillingHandlers = [
       r.invoiceId = sale.id;
       r.invoiceNumber = sale.docNo;
       r.version = (r.version ?? 1) + 1;
-      return HttpResponse.json(rxBillingView(r, true), { headers: { ETag: `"${r.version}"` } });
+      return HttpResponse.json(rxBillingView(r, true, rxCan(user, "unlink")), { headers: { ETag: `"${r.version}"` } });
+    }),
+  ),
+  http.post(
+    `${API}/prescriptions/:id/invoice-unlink`,
+    withAuth(async ({ user, request, params }) => {
+      if (!rxCan(user, "unlink")) return denied();
+      const r = mockPrescriptions.find((x) => x.id === params.id && x.tenantId === user.tenantId);
+      if (!r) return problem(404, "COMPLIANCE_PRESCRIPTION_NOT_FOUND", "This prescription record wasn't found.");
+      const reason = String((await body(request)).reason ?? "").trim();
+      if (reason.length < 3) return problem(400, "COMPLIANCE_UNLINK_REASON_INVALID", "Give a reason of 3 to 200 characters.", { field: "reason" });
+      if (!r.invoiceId) return problem(409, "COMPLIANCE_PRESCRIPTION_NOT_LINKED", "This prescription is not linked to a sale.");
+      if (ifMatchOf(request) !== (r.version ?? 1)) return problem(409, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+      rxRemovedLinks.set(r.id, [{ docNo: r.invoiceNumber ?? "", reason, removedAt: new Date().toISOString(), removedByName: user.fullName }, ...(rxRemovedLinks.get(r.id) ?? [])]);
+      r.invoiceId = undefined;
+      r.invoiceNumber = undefined;
+      r.version = (r.version ?? 1) + 1;
+      return HttpResponse.json(rxBillingView(r, rxCan(user, "link"), true), { headers: { ETag: `"${r.version}"` } });
     }),
   ),
 ];
