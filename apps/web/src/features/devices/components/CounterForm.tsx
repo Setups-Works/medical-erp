@@ -92,7 +92,7 @@ export function CounterForm({ counter, options, profiles, onDone, onReload }: { 
         <Checkbox className="mt-0.5" {...form.register("hasCashDrawer")} />
         <span>
           This counter has a cash drawer
-          <span className="block text-[12.5px] text-ink-3">Opening it from Marunthagam needs the desktop app, which isn't built yet.</span>
+          <span className="block text-[12.5px] text-ink-3">It opens from the desktop app, on the computer it is plugged into.</span>
         </span>
       </label>
       <fieldset className="flex flex-col gap-2 rounded-tile border border-line p-3" data-testid="counter-pos-columns">

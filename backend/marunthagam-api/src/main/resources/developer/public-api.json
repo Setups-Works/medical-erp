@@ -2262,6 +2262,15 @@
           }
         }, {
           "in" : "query",
+          "name" : "saleType",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 10,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
           "name" : "partyId",
           "required" : false,
           "schema" : {
@@ -2333,7 +2342,7 @@
                 }
               }
             },
-            "description" : "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID, field errors"
+            "description" : "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_TYPE_INVALID, SALES_DATE_RANGE_INVALID, field errors"
           },
           "403" : {
             "content" : {
@@ -5304,6 +5313,9 @@
             "format" : "date-time"
           },
           "roundOff" : {
+            "type" : "string"
+          },
+          "saleType" : {
             "type" : "string"
           },
           "status" : {

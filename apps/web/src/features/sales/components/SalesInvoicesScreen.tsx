@@ -27,14 +27,14 @@ const STATUS_OPTIONS: { value: StatusChoice; label: string }[] = [
  * Cancelled, drafts are never listed), text (invoice number, customer name or GSTIN, 2+ letters) and invoice date, with
  * server paging and the Invoices / Net sales / Cancelled figures of the whole filtered set. Zod `salesInvoiceFilter` checks
  * from <= to; the longest period is a server setting, so the API's own message is shown. Read only: needs
- * sales.invoice.view, the API checks every call. "/" focuses search. Not built yet: counter billing (so the list is empty
- * until then), Reprint, Share and Cancel (shown disabled with the API's reason). No branch filter: the
- * branch list needs a permission a counter user does not have.
+ * sales.invoice.view, the API checks every call. "/" focuses search. Print, share and return are on the invoice's own page.
+ * No branch filter: the branch list needs a permission a counter user does not have.
+ * `wholesale` (/wholesale/invoices, WHS-03) shows wholesale invoices only and opens the wholesale page of each.
  */
-export function SalesInvoicesScreen() {
+export function SalesInvoicesScreen({ wholesale = false }: { wholesale?: boolean }) {
   const router = useRouter();
   const permissions = usePermissions();
-  const area = useDocEyebrow("Sales");
+  const area = useDocEyebrow(wholesale ? "Wholesale" : "Sales");
   const canView = permissions.has(SALES_INVOICE_PERMISSION);
   const [status, setStatus] = useState<StatusChoice>("ALL");
   const [search, setSearch] = useState("");
@@ -46,17 +46,18 @@ export function SalesInvoicesScreen() {
   const check = salesInvoiceFilter.safeParse({ q: search, status, from, to });
   const issue = (field: string) => (check.success ? undefined : check.error.issues.find((i) => i.path[0] === field)?.message);
   const datesOk = !issue("from") && !issue("to");
-  const filter = { q, status: status === "ALL" ? undefined : status, from: from || undefined, to: to || undefined };
+  const saleType = wholesale ? ("WHOLESALE" as const) : undefined;
+  const filter = { q, saleType, status: status === "ALL" ? undefined : status, from: from || undefined, to: to || undefined };
   const invoices = useSalesInvoices(filter, page, (canView || permissions.isPending) && datesOk);
-  const nAll = useSalesInvoices({}, 0, canView);
-  const nPosted = useSalesInvoices({ status: "POSTED" }, 0, canView);
-  const nCancelled = useSalesInvoices({ status: "CANCELLED" }, 0, canView);
+  const nAll = useSalesInvoices({ saleType }, 0, canView);
+  const nPosted = useSalesInvoices({ saleType, status: "POSTED" }, 0, canView);
+  const nCancelled = useSalesInvoices({ saleType, status: "CANCELLED" }, 0, canView);
   const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (invoices.isError && isApiError(invoices.error) && invoices.error.status === 403);
 
   useEffect(() => setPage(0), [q, status, from, to]);
 
-  const header = { eyebrow: area, title: "Sales invoices" };
+  const header = { eyebrow: area, title: wholesale ? "Wholesale invoices" : "Sales invoices" };
   if (denied) {
     return (
       <ReportPage {...header}>
@@ -98,7 +99,11 @@ export function SalesInvoicesScreen() {
     </div>
   );
 
-  const body = !datesOk ? (
+  // An older server ignores the sale type and would list counter bills here too; its rows don't say their type.
+  const serverTooOld = wholesale && rows.some((r) => !r.saleType);
+  const body = serverTooOld ? (
+    <Callout tone="warning">This list needs the latest version of the Marunthagam server. Until then, find wholesale invoices under Sales invoices.</Callout>
+  ) : !datesOk ? (
     <Callout tone="warning">{issue("from") ?? issue("to")}</Callout>
   ) : invoices.isError ? (
     isDateRangeError(invoices.error) ? (
@@ -118,7 +123,7 @@ export function SalesInvoicesScreen() {
       </Callout>
     )
   ) : (
-    <SalesInvoiceList rows={rows} loading={invoices.isPending} filtered={filtered} showBranch={showBranch} />
+    <SalesInvoiceList rows={rows} loading={invoices.isPending} filtered={filtered} showBranch={showBranch} wholesale={wholesale} />
   );
 
   return (
@@ -126,10 +131,10 @@ export function SalesInvoicesScreen() {
       {...header}
       actions={
         <>
-          <Link href="/sales/pos/" className="inline-flex h-[34px] items-center rounded-ctl bg-raised px-[13px] text-[13px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover hover:text-ink pointer-coarse:h-10">
+          {!wholesale && <Link href="/sales/pos/" className="inline-flex h-[34px] items-center rounded-ctl bg-raised px-[13px] text-[13px] font-medium text-ink-2 shadow-[inset_0_0_0_1px_var(--line-2)] hover:bg-hover hover:text-ink pointer-coarse:h-10">
             New retail bill
-          </Link>
-          <NewButton onClick={() => router.push("/sales/invoices/new/")} data-testid="si-new">
+          </Link>}
+          <NewButton onClick={() => router.push(wholesale ? "/wholesale/billing/" : "/sales/invoices/new/")} data-testid="si-new">
             New invoice
           </NewButton>
         </>
@@ -140,7 +145,7 @@ export function SalesInvoicesScreen() {
     >
       {body}
       <p className="text-center text-[12px] text-ink-4" data-testid="si-note">
-        Open an invoice by its number to print it, send it or raise a return.
+        {wholesale ? "Open an invoice by its number to fill in dispatch details, print it or make its e-invoice." : "Open an invoice by its number to print it, send it or raise a return."}
       </p>
     </ReportPage>
   );

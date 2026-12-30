@@ -19249,7 +19249,7 @@ export interface paths {
         };
         /**
          * Sales invoices (page envelope)
-         * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL); none is built yet so each says available false with a reason. Needs sales.invoice.view.
+         * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), saleType (RETAIL or WHOLESALE; default both), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL), with a reason when it can't be done from the list. Needs sales.invoice.view.
          */
         get: operations["list_2"];
         put?: never;
@@ -19285,7 +19285,7 @@ export interface paths {
         };
         /**
          * One sales invoice with its lines
-         * @description A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS, CANCEL; none is built yet so each says available false with a reason). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an unknown id and another tenant's id are all 404. Needs sales.invoice.view.
+         * @description A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS, CANCEL, each with a reason when it can't be done). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an unknown id and another tenant's id are all 404. Needs sales.invoice.view.
          */
         get: operations["get_9"];
         put?: never;
@@ -40814,6 +40814,7 @@ export interface components {
             /** Format: date-time */
             postedAt?: string;
             roundOff?: string;
+            saleType?: string;
             status?: string;
             tax?: string;
             taxable?: string;
@@ -88489,6 +88490,7 @@ export interface operations {
             query?: {
                 q?: string;
                 status?: string;
+                saleType?: string;
                 partyId?: string;
                 branchId?: string;
                 from?: string;
@@ -88511,7 +88513,7 @@ export interface operations {
                     "application/json": components["schemas"]["SalesInvoicePage"];
                 };
             };
-            /** @description SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID, field errors */
+            /** @description SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_TYPE_INVALID, SALES_DATE_RANGE_INVALID, field errors */
             400: {
                 headers: {
                     [name: string]: unknown;

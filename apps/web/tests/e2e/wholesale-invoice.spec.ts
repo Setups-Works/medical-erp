@@ -3,6 +3,19 @@ import { signUpThroughForm } from "./fixtures";
 
 /** Wholesale invoice (/wholesale/invoices/[id]) on the MSW mocks: the combined distributor bill, dispatch details, charges and the e-invoice. Fake data only. */
 test.describe("wholesale invoice", () => {
+  test("the menu opens the wholesale invoices, and each opens its wholesale page", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.salesinvoices", "many"));
+    await page.goto("/wholesale/invoices/");
+    await expect(page.getByRole("heading", { level: 1, name: "Wholesale invoices" })).toBeVisible();
+    const rows = page.locator('[data-testid="si-table"] tbody tr, [data-testid="si-row"]');
+    await expect(rows).toHaveCount(10);
+    await expect(rows.first()).toContainText("Example Retailers");
+    await expect(page.getByTestId("si-open").first()).toHaveAttribute("href", /\/wholesale\/invoices\/detail\/\?id=/);
+    await page.getByTestId("si-new").click();
+    await expect(page).toHaveURL(/\/wholesale\/billing\/$/);
+  });
+
   test("shows the combined bill, saves dispatch details and makes the e-invoice", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/wholesale/invoices/detail?id=00000000-0000-4000-8000-0000000000b1");

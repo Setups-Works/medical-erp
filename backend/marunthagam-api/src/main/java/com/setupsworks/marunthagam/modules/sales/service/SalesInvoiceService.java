@@ -154,8 +154,8 @@ public class SalesInvoiceService {
 
     @Schema(name = "SalesInvoiceSummary")
     public record InvoiceSummary(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName,
-            String customerName, String customerGstin, UUID partyId, String status, long lineCount, String gross,
-            String discount, String taxable, String tax, String roundOff, String net, Instant postedAt) {
+            String customerName, String customerGstin, UUID partyId, String status, String saleType, long lineCount,
+            String gross, String discount, String taxable, String tax, String roundOff, String net, Instant postedAt) {
     }
 
     @Schema(name = "SalesInvoiceTotals")
@@ -212,7 +212,8 @@ public class SalesInvoiceService {
             String taxable, String cgst, String sgst, String igst, String lineTotal) {
     }
 
-    public record Filters(String q, String status, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
+    /** {@code saleType}: RETAIL or WHOLESALE; null or blank = both. */
+    public record Filters(String q, String status, String saleType, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
     }
 
     /**
@@ -638,7 +639,7 @@ public class SalesInvoiceService {
                     "This customer doesn't exist.");
         }
         SalesInvoiceStore.Filter filter = new SalesInvoiceStore.Filter(
-                status == StatusFilter.ALL ? null : status.name(), f.partyId(), f.branchId(),
+                status == StatusFilter.ALL ? null : status.name(), saleType(f.saleType()), f.partyId(), f.branchId(),
                 search == null ? null : SalesInvoiceStore.likePattern(search), f.from(), f.to());
         SalesInvoiceStore.Summary sum = store.summary(tenantId, filter);
         long total = sum.invoiceCount();
@@ -648,6 +649,17 @@ public class SalesInvoiceService {
                         .toList();
         return new InvoicePage(rows, page, size, total, (int) ((total + size - 1) / size),
                 new Totals(total, money(sum.netTotal()), sum.cancelledCount()), actions());
+    }
+
+    private static String saleType(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        String type = value.trim().toUpperCase(java.util.Locale.ROOT);
+        if (!type.equals("RETAIL") && !type.equals("WHOLESALE")) {
+            throw bad("SALES_TYPE_INVALID", "Sale type must be RETAIL or WHOLESALE.", "saleType");
+        }
+        return type;
     }
 
     /** One invoice with its lines. A draft, an unknown id and another tenant's id are all the same 404. */
@@ -711,7 +723,7 @@ public class SalesInvoiceService {
 
     private static InvoiceSummary summary(SalesInvoiceStore.Row r) {
         return new InvoiceSummary(r.id(), r.docNo(), r.docDate(), r.branchId(), r.branchName(), r.customerName(),
-                r.customerGstin(), r.partyId(), r.status(), r.lineCount(), money(r.gross()), money(r.discount()),
+                r.customerGstin(), r.partyId(), r.status(), r.saleType(), r.lineCount(), money(r.gross()), money(r.discount()),
                 money(r.taxable()), money(r.tax()), money(r.roundOff()), money(r.net()), r.postedAt());
     }
 

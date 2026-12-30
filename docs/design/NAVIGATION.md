@@ -94,7 +94,7 @@ Rules:
 | Wholesale | Scheme Claims | /wholesale/scheme-claims | W | WHS-14 |  |  | `returns.claim.view` |
 | Wholesale | Delivery Planning | /wholesale/delivery-planning | W | WHS-12 |  |  | `sales.challan.view` |
 | Wholesale | Routes | /wholesale/routes | W | WHS-11 |  |  | `sales.challan.view` |
-| Wholesale | Wholesale Invoice | /wholesale/invoices/[id] | W | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 |  |  | `sales.invoice.view` |
+| Wholesale | Wholesale Invoices | /wholesale/invoices | W | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 |  |  | `sales.invoice.view` |
 | Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` | `sales.invoice.create` |
 | Wholesale | Distributor Pricing | /wholesale/pricing | W | PRC-02, PRC-03, PRC-11 |  |  | `pricing.rule.view` |
 | Wholesale | Price Lists | /wholesale/price-lists | W | PRC-02, PRC-03 |  |  | `pricing.pricelist.view` |

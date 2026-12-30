@@ -85,7 +85,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Wholesale","label":"Scheme Claims","route":"/wholesale/scheme-claims","edition":"W","features":["WHS-14"],"permission":"returns.claim.view","live":true},
   {"group":"Wholesale","label":"Delivery Planning","route":"/wholesale/delivery-planning","edition":"W","features":["WHS-12"],"permission":"sales.challan.view","live":true},
   {"group":"Wholesale","label":"Routes","route":"/wholesale/routes","edition":"W","features":["WHS-11"],"permission":"sales.challan.view","live":true},
-  {"group":"Wholesale","label":"Wholesale Invoice","route":"/wholesale/invoices/[id]","edition":"W","features":["WHS-03","WHS-06","WHS-15","WHS-16","DOC-06"],"permission":"sales.invoice.view","live":false},
+  {"group":"Wholesale","label":"Wholesale Invoices","route":"/wholesale/invoices","edition":"W","features":["WHS-03","WHS-06","WHS-15","WHS-16","DOC-06"],"permission":"sales.invoice.view","live":true},
   {"group":"Wholesale","label":"Bulk Billing","route":"/wholesale/billing","edition":"W","features":["WHS-03","WHS-06","WHS-07"],"shortcut":"G W","permission":"sales.invoice.create","live":true},
   {"group":"Wholesale","label":"Distributor Pricing","route":"/wholesale/pricing","edition":"W","features":["PRC-02","PRC-03","PRC-11"],"permission":"pricing.rule.view","live":true},
   {"group":"Wholesale","label":"Price Lists","route":"/wholesale/price-lists","edition":"W","features":["PRC-02","PRC-03"],"permission":"pricing.pricelist.view","live":true},

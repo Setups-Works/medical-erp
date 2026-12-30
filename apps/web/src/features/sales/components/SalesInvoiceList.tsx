@@ -4,23 +4,24 @@ import Link from "next/link";
 import type { SalesInvoiceSummary } from "@marunthagam/api-client";
 import { DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
-import { SALES_INVOICE_EMPTY, SALES_INVOICE_EMPTY_FILTERED, customerLabel, linesText, salesInvoiceHref, salesInvoiceStatus } from "../utils";
+import { SALES_INVOICE_EMPTY, SALES_INVOICE_EMPTY_FILTERED, WHOLESALE_INVOICE_EMPTY, customerLabel, linesText, salesInvoiceHref, salesInvoiceStatus, wholesaleInvoiceHref } from "../utils";
 
-type Props = { rows: SalesInvoiceSummary[]; loading: boolean; filtered: boolean; showBranch: boolean };
+type Props = { rows: SalesInvoiceSummary[]; loading: boolean; filtered: boolean; showBranch: boolean; wholesale?: boolean };
 
 /** The invoices as a table from 768 px and as cards below that. Read only: amounts are printed from the API's decimal text, the status is a word. */
-export function SalesInvoiceList({ rows, loading, filtered, showBranch }: Props) {
+export function SalesInvoiceList({ rows, loading, filtered, showBranch, wholesale = false }: Props) {
   const wide = useMediaQuery("(min-width: 768px)");
-  const empty = filtered ? SALES_INVOICE_EMPTY_FILTERED : SALES_INVOICE_EMPTY;
+  const empty = filtered ? SALES_INVOICE_EMPTY_FILTERED : wholesale ? WHOLESALE_INVOICE_EMPTY : SALES_INVOICE_EMPTY;
+  const href = wholesale ? wholesaleInvoiceHref : salesInvoiceHref;
 
   const badge = (r: SalesInvoiceSummary) => {
     const s = salesInvoiceStatus(r.status);
     return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
-  // The number opens the invoice (its own page, /sales/invoices/detail?id=); a row without an id can't be opened, so it stays plain text.
+  // The number opens the invoice (/sales/invoices/detail?id=, or the wholesale page of it); a row without an id can't be opened, so it stays plain text.
   const docNo = (r: SalesInvoiceSummary) =>
     r.id ? (
-      <Link href={salesInvoiceHref(r.id)} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2 hover:text-ink-2" aria-label={`Open invoice ${r.docNo}`} data-testid="si-open">
+      <Link href={href(r.id)} className="font-mono text-[13px] font-medium text-ink underline underline-offset-2 hover:text-ink-2" aria-label={`Open invoice ${r.docNo}`} data-testid="si-open">
         {r.docNo}
       </Link>
     ) : (
@@ -63,6 +64,6 @@ export function SalesInvoiceList({ rows, loading, filtered, showBranch }: Props)
     { key: "status", header: "Status", cell: badge },
   ];
 
-  return <DataTable label="Sales invoices" rows={rows} getKey={(r) => r.id ?? ""} columns={columns} loading={loading} emptyTitle={empty} data-testid="si-table" />;
+  return <DataTable label={wholesale ? "Wholesale invoices" : "Sales invoices"} rows={rows} getKey={(r) => r.id ?? ""} columns={columns} loading={loading} emptyTitle={empty} data-testid="si-table" />;
 }
 

@@ -63,7 +63,7 @@ class SalesInvoiceServiceTest {
     }
 
     private static Filters only(String q, String status) {
-        return new Filters(q, status, null, null, null, null);
+        return new Filters(q, status, null, null, null, null, null);
     }
 
     private static void assertCode(Supplier<?> call, String code, int httpStatus) {
@@ -90,9 +90,9 @@ class SalesInvoiceServiceTest {
         assertCode(() -> asUser(() -> service.list(only(" a ", null), 0, 25)), "SALES_SEARCH_TOO_SHORT", 400);
         assertCode(() -> asUser(() -> service.list(only(null, "DRAFT"), 0, 25)), "SALES_STATUS_INVALID", 400);
         LocalDate d = LocalDate.of(2026, 12, 3);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, d, d.minusDays(1)), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, null, d, d.minusDays(1)), 0, 25)),
                 "SALES_DATE_RANGE_INVALID", 400);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, d, d.plusDays(366)), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, null, d, d.plusDays(366)), 0, 25)),
                 "SALES_DATE_RANGE_INVALID", 400);
         verify(store, never()).summary(any(), any());
     }
@@ -102,9 +102,9 @@ class SalesInvoiceServiceTest {
         UUID id = UUID.randomUUID();
         when(store.branchExists(tenant, id)).thenReturn(false);
         when(store.customerExists(tenant, id)).thenReturn(false);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, id, null, null), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, id, null, null), 0, 25)),
                 "SALES_BRANCH_NOT_FOUND", 404);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, id, null, null, null), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, id, null, null, null), 0, 25)),
                 "SALES_CUSTOMER_NOT_FOUND", 404);
         verify(store, never()).summary(any(), any());
     }
@@ -136,7 +136,7 @@ class SalesInvoiceServiceTest {
     @Test
     void mapsRowsToMoneyTextWorksOutPagesAndReportsTheSummaryAndUnbuiltActions() {
         Row r = new Row(UUID.randomUUID(), "INV/26-27/000001", LocalDate.of(2026, 12, 1), UUID.randomUUID(), "Main",
-                null, null, null, "POSTED", 3, new BigDecimal("100"), new BigDecimal("5"), new BigDecimal("95"),
+                null, null, null, "POSTED", "RETAIL", 3, new BigDecimal("100"), new BigDecimal("5"), new BigDecimal("95"),
                 new BigDecimal("4.75"), new BigDecimal("0.25"), new BigDecimal("100"), Instant.parse("2026-12-01T05:00:00Z"));
         when(store.summary(eq(tenant), any())).thenReturn(new Summary(26, new BigDecimal("2500.5"), 2));
         when(store.page(eq(tenant), any(), eq(25), eq(25))).thenReturn(List.of(r));

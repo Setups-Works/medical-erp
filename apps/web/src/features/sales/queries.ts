@@ -54,7 +54,7 @@ export function useUpdateDocumentMaster(kind: DocumentMasterKind) {
 export const SALES_INVOICE_PAGE_SIZE = 25;
 
 /** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
-export type SalesInvoiceFilter = { q?: string; status?: string; partyId?: string; branchId?: string; from?: string; to?: string };
+export type SalesInvoiceFilter = { q?: string; status?: string; saleType?: "RETAIL" | "WHOLESALE"; partyId?: string; branchId?: string; from?: string; to?: string };
 
 /** One page of sales invoices, newest first, with the summary of the whole filtered set. The previous page stays on screen while the next loads. */
 export function useSalesInvoices(filter: SalesInvoiceFilter, page: number, enabled = true) {
