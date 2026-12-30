@@ -6,6 +6,7 @@ import { CustomFieldsCard } from "@/features/customFields/components/CustomField
 import { useEffect, useState } from "react";
 import { isApiError, type ItemDetail } from "@marunthagam/api-client";
 import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatDate } from "@marunthagam/ui";
+import { ItemRacksCard } from "@/features/inventory/components/ItemRacksCard";
 import { BatchesTab } from "@/features/inventory/components/StockItemSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -115,6 +116,7 @@ export function MedicineDetailsScreen() {
       <Profile item={item.data} />
       <ItemImages id={id} />
       <ItemDefaultsCard id={id} />
+      <ItemRacksCard itemId={id} canChange={!item.data.mergedIntoId && item.data.active !== false} />
       <CustomFieldsCard target="ITEM" recordId={id} />
       {permissions.has("inventory.stock.view") && (
         <Card className="flex flex-col gap-3" data-testid="item-stock">

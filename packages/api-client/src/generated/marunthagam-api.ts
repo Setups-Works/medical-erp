@@ -16375,7 +16375,7 @@ export interface paths {
         };
         /**
          * Racks by code or name (page envelope)
-         * @description branchId limits to one branch; q finds codes and names containing it (those starting with it first); active = true / false filters. Assigning medicines to racks is NOT built yet (it needs the per-branch medicine settings).
+         * @description branchId limits to one branch; q finds codes and names containing it (those starting with it first); active = true / false filters. itemCount is how many medicines are kept on it.
          */
         get: operations["listRacks"];
         put?: never;
@@ -16384,6 +16384,26 @@ export interface paths {
          * @description The code is stored upper-case and must be free in that branch whatever the case.
          */
         post: operations["createRack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/racks/of-item/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The rack of a medicine at each branch
+         * @description Needs catalog.rack.view.
+         */
+        get: operations["getItemRacks"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -16405,6 +16425,50 @@ export interface paths {
         put: operations["updateRack"];
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/racks/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The medicines kept on a rack, by name
+         * @description Needs catalog.rack.view.
+         */
+        get: operations["listRackItems"];
+        put?: never;
+        /**
+         * Put medicines on a rack (up to 200)
+         * @description Needs catalog.rack.manage. A medicine has one rack per branch, so one kept elsewhere in the branch moves here. All or nothing.
+         */
+        post: operations["putItemsOnRack"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/racks/{id}/items/{itemId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Take a medicine off a rack
+         * @description Needs catalog.rack.manage.
+         */
+        delete: operations["takeItemOffRack"];
         options?: never;
         head?: never;
         patch?: never;
@@ -33887,6 +33951,18 @@ export interface components {
             /** Format: int32 */
             warrantyMonths?: number;
         };
+        ItemRackPlace: {
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            rackCode?: string;
+            /** Format: uuid */
+            rackId?: string;
+            rackName?: string;
+        };
+        ItemRackPlaces: {
+            items?: components["schemas"]["ItemRackPlace"][];
+        };
         ItemSubstitutes: {
             item?: components["schemas"]["SubstituteSource"];
             items?: components["schemas"]["Substitute"][];
@@ -37114,6 +37190,7 @@ export interface components {
             pending?: string;
             pendingFree?: string;
             pendingQty?: string;
+            rack?: string;
             shortfall?: string;
         };
         PickList: {
@@ -37822,6 +37899,8 @@ export interface components {
             marginPct?: string;
             name?: string;
             packLabel?: string;
+            /** @description Rack it is kept on at this branch */
+            rack?: string;
             schedule?: string;
             unitsPerPack?: string;
         };
@@ -39139,12 +39218,35 @@ export interface components {
             code?: string;
             /** Format: uuid */
             id?: string;
+            /** Format: int64 */
+            itemCount?: number;
             name?: string;
             note?: string;
             /** Format: date-time */
             updatedAt?: string;
             /** Format: int64 */
             version?: number;
+        };
+        RackItem: {
+            active?: boolean;
+            itemCode?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+        };
+        RackItemPage: {
+            items?: components["schemas"]["RackItem"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        RackItemsRequest: {
+            itemIds: string[];
         };
         RackPage: {
             items?: components["schemas"]["Rack"][];
@@ -39156,6 +39258,11 @@ export interface components {
             totalItems?: number;
             /** Format: int32 */
             totalPages?: number;
+        };
+        RackPlaced: {
+            /** Format: int32 */
+            placed?: number;
+            rack?: components["schemas"]["Rack"];
         };
         RackUpdateRequest: {
             active: boolean;
@@ -43382,6 +43489,8 @@ export interface components {
             itemId?: string;
             itemName?: string;
             onHandQty?: string;
+            /** @description Rack it is kept on; several codes when branches differ */
+            racks?: string;
             stockValue?: string;
         };
         StockMovement: {
@@ -45875,6 +45984,7 @@ export interface components {
         TripPickLine: {
             itemName?: string;
             qty?: string;
+            rack?: string;
         };
         TrustAnswer: {
             answer?: string;
@@ -83330,6 +83440,28 @@ export interface operations {
             };
         };
     };
+    getItemRacks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Branches that have set one; empty when none has */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemRackPlaces"];
+                };
+            };
+        };
+    };
     updateRack: {
         parameters: {
             query?: never;
@@ -83383,7 +83515,7 @@ export interface operations {
                     "application/json": components["schemas"]["Rack"];
                 };
             };
-            /** @description CATALOG_RACK_CODE_TAKEN, COMMON_VERSION_CONFLICT */
+            /** @description CATALOG_RACK_CODE_TAKEN, CATALOG_RACK_NOT_EMPTY (made inactive while it holds medicines), COMMON_VERSION_CONFLICT */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -83400,6 +83532,112 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Rack"];
                 };
+            };
+        };
+    };
+    listRackItems: {
+        parameters: {
+            query?: {
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of medicines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackItemPage"];
+                };
+            };
+            /** @description CATALOG_RACK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackItemPage"];
+                };
+            };
+        };
+    };
+    putItemsOnRack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RackItemsRequest"];
+            };
+        };
+        responses: {
+            /** @description How many moved here, and the rack */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackPlaced"];
+                };
+            };
+            /** @description CATALOG_RACK_NOT_FOUND, CATALOG_ITEM_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackPlaced"];
+                };
+            };
+            /** @description CATALOG_RACK_INACTIVE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RackPlaced"];
+                };
+            };
+        };
+    };
+    takeItemOffRack: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                itemId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description It is not on this rack */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CATALOG_RACK_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

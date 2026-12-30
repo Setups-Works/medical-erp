@@ -46,4 +46,7 @@ public interface BillingItems {
 
     /** Active bundles matching the name, code or barcode (CAT-26): billing adds one line per component, so stock comes off the components. */
     List<Bundle> searchBundles(UUID tenantId, String text, int limit);
+
+    /** The code of the rack each medicine is kept on at a branch; a medicine without one is absent. */
+    java.util.Map<UUID, String> racks(UUID tenantId, UUID branchId, Collection<UUID> itemIds);
 }

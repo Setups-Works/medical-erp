@@ -359,7 +359,6 @@ export function adjustmentProblem(code: string | undefined, detail: string | und
 export const RACKS_HREF = "/inventory/racks/";
 export const RACK_VIEW = "catalog.rack.view";
 export const RACK_MANAGE = "catalog.rack.manage";
-export const RACK_NOT_BUILT = "Putting medicines on racks is not built yet. For now this list only records the places in each branch.";
 
 export type BranchChoice = { id: string; name: string };
 

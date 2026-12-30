@@ -2,6 +2,7 @@ package com.setupsworks.marunthagam.modules.catalog.repository;
 
 import java.sql.Timestamp;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -24,23 +25,35 @@ public class RackStore {
     public record Values(String code, String name, String note, boolean active) {
     }
 
-    public record Row(UUID id, UUID branchId, String branchName, Values values, Instant updatedAt, long version) {
+    public record Row(UUID id, UUID branchId, String branchName, Values values, long itemCount, Instant updatedAt, long version) {
     }
 
     public record Page(List<Row> rows, long total) {
+    }
+
+    /** A medicine kept on a rack. */
+    public record Kept(UUID itemId, String itemCode, String itemName, boolean active) {
+    }
+
+    public record KeptPage(List<Kept> rows, long total) {
+    }
+
+    /** Where one medicine is kept at one branch. */
+    public record Place(UUID branchId, String branchName, UUID rackId, String code, String name) {
     }
 
     private static final String FROM = " from rack r join branch b on b.tenant_id = r.tenant_id and b.id = r.branch_id"
             + " where r.tenant_id = :tenantId";
 
     private static final String SELECT = "select r.id, r.branch_id, b.name as branch_name, r.code, r.name, "
-            + "r.shelf_note, r.is_active, r.updated_at, r.version" + FROM;
+            + "r.shelf_note, r.is_active, r.updated_at, r.version, (select count(*) from item_rack k join item i on i.id = k.item_id "
+            + "and i.tenant_id = k.tenant_id and i.merged_into_id is null where k.tenant_id = r.tenant_id and k.rack_id = r.id) as item_count" + FROM;
 
     private static final RowMapper<Row> ROW = (rs, n) -> new Row(rs.getObject("id", UUID.class),
             rs.getObject("branch_id", UUID.class), rs.getString("branch_name"),
             new Values(rs.getString("code"), rs.getString("name"), rs.getString("shelf_note"),
                     rs.getBoolean("is_active")),
-            rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
+            rs.getLong("item_count"), rs.getTimestamp("updated_at").toInstant(), rs.getLong("version"));
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -111,6 +124,57 @@ public class RackStore {
                 update rack set code = :code, name = :name, shelf_note = :note, is_active = :active,
                        updated_at = :now, updated_by = :userId, version = version + 1
                  where tenant_id = :tenantId and id = :id""", params(tenantId, id, v, userId, now));
+    }
+
+    public KeptPage kept(UUID tenantId, UUID rackId, int offset, int limit) {
+        MapSqlParameterSource p = new MapSqlParameterSource("tenantId", tenantId).addValue("rackId", rackId)
+                .addValue("offset", offset).addValue("limit", limit);
+        String from = " from item_rack k join item i on i.id = k.item_id and i.tenant_id = k.tenant_id"
+                + " where k.tenant_id = :tenantId and k.rack_id = :rackId and i.merged_into_id is null";
+        Long total = jdbc.queryForObject("select count(*)" + from, p, Long.class);
+        return new KeptPage(jdbc.query("select i.id, i.code, i.name, i.is_active" + from
+                + " order by lower(i.name), i.id offset :offset limit :limit", p,
+                (rs, n) -> new Kept(rs.getObject(1, UUID.class), rs.getString(2), rs.getString(3), rs.getBoolean(4))),
+                total == null ? 0 : total);
+    }
+
+    /** Which of these are medicines that can be kept somewhere: this business's own, active and not merged away. */
+    public List<UUID> placeable(UUID tenantId, Collection<UUID> itemIds) {
+        return jdbc.queryForList("select id from item where tenant_id = :tenantId and id in (:ids) and is_active and merged_into_id is null",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("ids", itemIds), UUID.class);
+    }
+
+    /** Puts the medicines on the rack, taking them off any other rack of its branch. Gives how many rows changed. */
+    public int place(UUID tenantId, UUID branchId, UUID rackId, Collection<UUID> itemIds, UUID userId, Instant now) {
+        int changed = 0;
+        for (UUID item : itemIds) {
+            changed += jdbc.update("""
+                    insert into item_rack (tenant_id, branch_id, item_id, rack_id, updated_at, updated_by)
+                    values (:tenantId, :branchId, :item, :rackId, :now, :userId)
+                    on conflict (tenant_id, branch_id, item_id) do update
+                       set rack_id = excluded.rack_id, updated_at = excluded.updated_at, updated_by = excluded.updated_by
+                     where item_rack.rack_id <> excluded.rack_id""",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("branchId", branchId).addValue("item", item)
+                            .addValue("rackId", rackId).addValue("now", Timestamp.from(now)).addValue("userId", userId));
+        }
+        return changed;
+    }
+
+    public int takeOff(UUID tenantId, UUID rackId, UUID itemId) {
+        return jdbc.update("delete from item_rack where tenant_id = :tenantId and rack_id = :rackId and item_id = :itemId",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("rackId", rackId).addValue("itemId", itemId));
+    }
+
+    public List<Place> places(UUID tenantId, UUID itemId) {
+        return jdbc.query("""
+                select k.branch_id, b.name as branch_name, r.id, r.code, r.name
+                  from item_rack k
+                  join rack r on r.id = k.rack_id and r.tenant_id = k.tenant_id
+                  join branch b on b.id = k.branch_id and b.tenant_id = k.tenant_id
+                 where k.tenant_id = :tenantId and k.item_id = :itemId order by lower(b.name), b.id""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("itemId", itemId),
+                (rs, n) -> new Place(rs.getObject(1, UUID.class), rs.getString(2), rs.getObject(3, UUID.class),
+                        rs.getString(4), rs.getString(5)));
     }
 
     private static MapSqlParameterSource params(UUID tenantId, UUID id, Values v, UUID userId, Instant now) {

@@ -87,7 +87,7 @@ class RackServiceTest {
 
     @Test
     void staleVersionIsAConflictAndAnUnchangedSaveWritesAndAuditsNothing() {
-        RackStore.Row row = new RackStore.Row(id, branch, "Main", new Values("A1", "Shelf", null, true), Instant.now(), 2);
+        RackStore.Row row = new RackStore.Row(id, branch, "Main", new Values("A1", "Shelf", null, true), 0, Instant.now(), 2);
         when(store.find(tenant, id, true)).thenReturn(Optional.of(row));
         assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
                 () -> service.update(id, new RackChange("A1", "Shelf", null, true, 1)))).isInstanceOfSatisfying(MarunthagamException.class,

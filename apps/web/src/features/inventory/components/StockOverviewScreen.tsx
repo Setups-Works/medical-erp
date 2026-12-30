@@ -140,7 +140,7 @@ export const STOCK_COLUMNS: DataColumn<StockLine>[] = [
     cell: (l) => (
       <>
         <span className="block truncate text-[13.5px] font-medium text-ink">{l.itemName}</span>
-        <span className="block font-mono text-[12px] text-ink-3">{l.itemCode}</span>
+        <span className="block font-mono text-[12px] text-ink-3">{[l.itemCode, l.racks && `Rack ${l.racks}`].filter(Boolean).join(" · ")}</span>
       </>
     ),
   },
@@ -158,7 +158,7 @@ export function stockStacked(l: StockLine) {
         <span className="shrink-0 text-[13px] tabular-nums text-ink">{formatQty(l.onHandQty)} on hand</span>
       </span>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-3">
-        <span className="font-mono">{l.itemCode}</span>
+        <span className="font-mono">{[l.itemCode, l.racks && `Rack ${l.racks}`].filter(Boolean).join(" · ")}</span>
         <span>
           {formatCount(l.batchCount)} {l.batchCount === 1 ? "batch" : "batches"}
         </span>

@@ -4564,7 +4564,10 @@ const mockRacks: MockRack[] = [
   { id: "00000000-0000-4000-8000-0000000c0004", branchId: MOCK_BRANCH_ANNA, code: "B-01", name: "Back store", active: true, updatedAt: rackAt(4), version: 0 },
   { id: "00000000-0000-4000-8000-0000000c0005", branchId: MOCK_BRANCH_MAIN, code: "OLD-9", name: "Old shelf", note: "Removed in the refit", active: false, updatedAt: rackAt(5), version: 1 },
 ];
-const rackView = (r: MockRack) => ({ id: r.id, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], code: r.code, name: r.name, note: r.note, active: r.active, updatedAt: r.updatedAt, version: r.version });
+const rackView = (r: MockRack) => ({ id: r.id, branchId: r.branchId, branchName: MOCK_BRANCH_NAMES[r.branchId], code: r.code, name: r.name, note: r.note, active: r.active, itemCount: mockOnRack(r.id).length, updatedAt: r.updatedAt, version: r.version });
+/** itemId + branch → rack: one rack per branch. */
+const mockItemRacks = new Map<string, { itemId: string; rackId: string }>();
+const mockOnRack = (rackId: string) => [...mockItemRacks.values()].filter((k) => k.rackId === rackId);
 const canRack = (u: MockUser, manage = false) => permissionsOf(u).includes(manage ? "catalog.rack.manage" : "catalog.rack.view");
 /** The values to store, or the Problem answer, following RackService and RackController. */
 function checkRack(b: Json, branchId: string, exceptId?: string) {
@@ -4578,6 +4581,31 @@ function checkRack(b: Json, branchId: string, exceptId?: string) {
   return { code, name, note, active: b.active !== false };
 }
 const rackHandlers = [
+  http.get(`${API}/racks/of-item/:itemId`, withAuth(({ user, params }) => {
+    if (!canRack(user)) return denied();
+    const items = [...mockItemRacks.values()].filter((k) => k.itemId === params.itemId).map((k) => rackView(mockRacks.find((r) => r.id === k.rackId)!));
+    return HttpResponse.json({ items: items.map((r) => ({ branchId: r.branchId, branchName: r.branchName, rackId: r.id, rackCode: r.code, rackName: r.name })) });
+  })),
+  http.get(`${API}/racks/:id/items`, withAuth(({ user, params, request }) => {
+    if (!canRack(user)) return denied();
+    const names = new Map(mockItems().map((i) => [i.id, i]));
+    const all = mockOnRack(String(params.id)).map((k) => ({ itemId: k.itemId, itemCode: names.get(k.itemId)?.code, itemName: names.get(k.itemId)?.name ?? "", active: true })).sort((a, b) => a.itemName.localeCompare(b.itemName));
+    return HttpResponse.json(pageOf(all, new URL(request.url).searchParams));
+  })),
+  http.post(`${API}/racks/:id/items`, withAuth(async ({ user, params, request }) => {
+    if (!canRack(user, true)) return denied();
+    const rack = mockRacks.find((r) => r.id === params.id);
+    if (!rack) return problem(404, "CATALOG_RACK_NOT_FOUND", "This rack doesn't exist.");
+    const { itemIds } = (await request.json()) as { itemIds: string[] };
+    const placed = itemIds.filter((itemId) => mockItemRacks.get(`${rack.branchId}:${itemId}`)?.rackId !== rack.id).length;
+    for (const itemId of itemIds) mockItemRacks.set(`${rack.branchId}:${itemId}`, { itemId, rackId: rack.id });
+    return HttpResponse.json({ placed, rack: rackView(rack) });
+  })),
+  http.delete(`${API}/racks/:id/items/:itemId`, withAuth(({ user, params }) => {
+    if (!canRack(user, true)) return denied();
+    for (const [key, k] of mockItemRacks) if (k.rackId === params.id && k.itemId === params.itemId) mockItemRacks.delete(key);
+    return new HttpResponse(null, { status: 204 });
+  })),
   http.get(
     `${API}/racks`,
     withAuth(({ user, request }) => {
@@ -4619,6 +4647,8 @@ const rackHandlers = [
       if (ifMatchOf(request) !== rack.version) return conflict();
       const checked = checkRack(await body(request), rack.branchId, rack.id);
       if (checked instanceof Response) return checked;
+      const held = mockOnRack(rack.id).length;
+      if (rack.active && !checked.active && held) return problem(409, "CATALOG_RACK_NOT_EMPTY", `This rack still holds ${held} ${held === 1 ? "medicine" : "medicines"}. Move them to another rack first.`);
       const same = (["code", "name", "note", "active"] as const).every((k) => checked[k] === rack[k]);
       if (!same) Object.assign(rack, checked, { updatedAt: new Date().toISOString(), version: rack.version + 1 });
       return HttpResponse.json(rackView(rack), { headers: { ETag: `"${rack.version}"` } });
@@ -12100,7 +12130,7 @@ const salesOrderHandlers = [
       if (!permissionsOf(user).includes("sales.order.fulfil")) return denied();
       const o = mockPending.find((x) => x.id === params.id);
       if (!o) return problem(404, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
-      return HttpResponse.json({ orderId: o.id, docNo: o.docNo, customerName: o.customerName, branchName: "Main shop", complete: false, lines: o.status === "DONE" ? [] : [{ orderLineId: "00000000-0000-4000-8000-0000000000f1", lineNo: 1, itemId: "00000000-0000-4000-8000-0000000000f2", itemName: "Amoxicillin 250", ordered: "12", invoiced: "0", pendingQty: "10", pendingFree: "2", pending: "12", shortfall: "6", allocations: [{ batchId: "00000000-0000-4000-8000-0000000000f3", batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "6", take: "6" }] }] });
+      return HttpResponse.json({ orderId: o.id, docNo: o.docNo, customerName: o.customerName, branchName: "Main shop", complete: false, lines: o.status === "DONE" ? [] : [{ orderLineId: "00000000-0000-4000-8000-0000000000f1", lineNo: 1, itemId: "00000000-0000-4000-8000-0000000000f2", itemName: "Amoxicillin 250", ordered: "12", invoiced: "0", pendingQty: "10", pendingFree: "2", pending: "12", shortfall: "6", rack: "A-01", allocations: [{ batchId: "00000000-0000-4000-8000-0000000000f3", batchNo: "AMX-1", expiryDate: "2027-12-31", onHand: "6", take: "6" }] }] });
     }),
   ),
   http.post(
@@ -15070,7 +15100,7 @@ const heldReply = (b: MockHeldBill, status = 200) => HttpResponse.json(heldDetai
 
 // Counter billing (/sales/pos): two synthetic medicines, priced in whole paise, MRP including GST.
 const POS_ITEMS = [
-  { id: "a1000000-0000-4000-8000-000000000001", name: "Feverfix 500", composition: "Paracetamol 500 mg", manufacturerName: "Acme Labs", barcode: "8901234567890", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
+  { id: "a1000000-0000-4000-8000-000000000001", name: "Feverfix 500", composition: "Paracetamol 500 mg", manufacturerName: "Acme Labs", barcode: "8901234567890", packLabel: "Strip of 10", unitsPerPack: "10", hsnCode: "30049099", schedule: "OTC", gstRate: "12", rack: "A-01",
     batches: [{ id: "b1000000-0000-4000-8000-000000000001", batchNo: "EARLY", expiryDate: "2027-06-30", mrp: "112.00", rate: "112.00", onHandQty: "10" }, { id: "b1000000-0000-4000-8000-000000000002", batchNo: "LATE", expiryDate: "2028-03-31", mrp: "112.00", rate: "112.00", onHandQty: "10" }] },
   { id: "a1000000-0000-4000-8000-000000000002", name: "Coughaway Syrup", composition: "Dextromethorphan", manufacturerName: "Zenith Remedies", barcode: "8901234567906", packLabel: "Bottle 100 ml", unitsPerPack: "1", hsnCode: "30049099", schedule: "OTC", gstRate: "12",
     batches: [{ id: "b1000000-0000-4000-8000-000000000003", batchNo: "CA1", expiryDate: "2027-12-31", mrp: "84.00", rate: "84.00", onHandQty: "4" }] },
