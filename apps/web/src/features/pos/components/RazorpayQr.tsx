@@ -8,6 +8,7 @@ import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { problemMessage } from "@/lib/problem";
 import { paise, rupees } from "../payment";
+import { UpiQr } from "./UpiQr";
 import { cancelCounterPayment, useAskCounterPayment, useCounterGateway, useCounterPayment } from "../queries";
 
 /** Stops a QR nobody is waiting for. Money that arrived first is said, never dropped silently. */
@@ -142,10 +143,8 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
         >
           <div className="flex flex-col items-center gap-3 text-center" data-testid="pos-razorpay-dialog">
             {waiting && <span data-testid="pos-razorpay-qr">{asked?.image
-              // Razorpay's own picture of the QR: a data URI from our API, so next/image has nothing to do.
-              // eslint-disable-next-line @next/next/no-img-element
-              ? <img src={asked.image} alt={`UPI QR code for ${formatMoney(seen.amount)}`} className="max-h-[55dvh] w-auto max-w-full rounded-ctl" />
-              : <InvoiceQr value={seen.url!} size={220} label={`${asked?.kind === "UPI_QR" ? "UPI" : "Razorpay"} QR code for ${formatMoney(seen.amount)}`} />}</span>}
+              ? <UpiQr picture={asked.image} amount={asked.amount ?? ""} label={`UPI QR code for ${formatMoney(seen.amount)}`} />
+              : <InvoiceQr value={seen.url!} size={280} label={`${asked?.kind === "UPI_QR" ? "UPI" : "Razorpay"} QR code for ${formatMoney(seen.amount)}`} />}</span>}
             <p className="text-[13px] text-ink-2" role="status">
               {waiting ? "Waiting for the payment. The bill saves by itself when it arrives." : ask.isPending ? "Making the QR…" : status === "EXPIRED" || status === "CANCELLED" ? "This QR has ended without a payment." : ""}
             </p>
