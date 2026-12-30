@@ -287,6 +287,7 @@ export type SupplierPrice = S["SupplierPrice"];
 // purchase orders (PUR-01)
 export type PurchaseOrderSummary = S["OrderSummary"];
 export type PurchaseOrderPage = S["OrderPage"];
+export type PurchaseOrderEmails = S["OrderEmails"];
 export type PurchaseOrderDetail = S["OrderDetail"];
 export type PurchaseReturnSummary = S["ReturnSummary"];
 export type PurchaseReturnPage = S["ReturnPage"];

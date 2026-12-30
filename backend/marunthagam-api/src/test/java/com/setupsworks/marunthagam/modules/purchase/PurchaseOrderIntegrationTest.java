@@ -651,6 +651,47 @@ class PurchaseOrderIntegrationTest {
 
     // ---------------------------------------------------------------- helpers
 
+    @Test
+    void anIssuedOrderIsEmailedToTheSupplierAndEveryAttemptIsKept() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "po-mail", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "po-mail-two", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "PO");
+        UUID supplier = party(owner, "SUPPLIER", "Mail Distributors", true);
+        String id = createOrder(owner, supplier, line(item(owner, "Amoxicillin 250", true), "10", "12.5"));
+        org.mockito.Mockito.when(emailSender.enabled()).thenReturn(true);
+
+        call(post(BASE + "/" + id + "/email"), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("PURCHASE_ORDER_NOT_ISSUED"));
+        call(post(BASE + "/" + id + "/issue").header("If-Match", "\"0\""), owner).andExpect(status().isOk());
+        call(post(BASE + "/" + id + "/email"), owner).andExpect(status().isUnprocessableContent())
+                .andExpect(jsonPath("$.code").value("PURCHASE_ORDER_NO_EMAIL"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into party_contact (id, tenant_id, party_id, contact_type, person, email, mobile, created_at, updated_at)
+                values (?, ?, ?, 'PRIMARY', 'Orders desk', 'orders@supplier.test', '9876543210', now(), now())""",
+                Uuids.v7(), owner.tenantId(), supplier));
+
+        // The mail server says no: an error, and the attempt is on record.
+        call(post(BASE + "/" + id + "/email"), owner).andExpect(status().isBadGateway())
+                .andExpect(jsonPath("$.code").value("PURCHASE_ORDER_EMAIL_FAILED"));
+        org.mockito.Mockito.when(emailSender.trySend(org.mockito.ArgumentMatchers.any())).thenReturn(true);
+        call(post(BASE + "/" + id + "/email"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.supplierEmail").value("orders@supplier.test"))
+                .andExpect(jsonPath("$.sent.length()").value(2)).andExpect(jsonPath("$.sent[0].status").value("SENT"))
+                .andExpect(jsonPath("$.sent[1].status").value("FAILED"));
+        var mail = org.mockito.ArgumentCaptor.forClass(EmailSender.OutgoingEmail.class);
+        org.mockito.Mockito.verify(emailSender, org.mockito.Mockito.atLeastOnce()).trySend(mail.capture());
+        org.assertj.core.api.Assertions.assertThat(mail.getValue().to()).isEqualTo("orders@supplier.test");
+        org.assertj.core.api.Assertions.assertThat(mail.getValue().text())
+                .contains("1. Amoxicillin 250 - quantity 10, rate 12.50");
+
+        // Another business: neither the list nor the send.
+        call(get("/api/v1/purchase-orders/" + id + "/emails"), other).andExpect(status().isNotFound());
+        call(post("/api/v1/purchase-orders/" + id + "/email"), other).andExpect(status().isNotFound());
+        org.mockito.Mockito.when(emailSender.enabled()).thenReturn(false);
+        call(post(BASE + "/" + id + "/email"), owner).andExpect(jsonPath("$.code").value("PURCHASE_ORDER_EMAIL_OFF"));
+    }
+
     private ResultActions call(MockHttpServletRequestBuilder req, SignedUp who) throws Exception {
         return mvc.perform(req.header("Authorization", who.bearer()));
     }

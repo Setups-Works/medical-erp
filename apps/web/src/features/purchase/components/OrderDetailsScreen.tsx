@@ -15,6 +15,7 @@ import { useOrder, useOrderOptions } from "../queries";
 import { GRN_HREF } from "../grnUtils";
 import { ORDERS_HREF, canCancel, canEdit, canIssue, editOrderHref, formatStamp, orderReceiving, orderStatus, orderTimeline } from "../utils";
 import { CancelOrderDialog, type OrderRef } from "./CancelOrderDialog";
+import { OrderSendPanel } from "./OrderSendPanel";
 import { IssueOrderDialog } from "./IssueOrderDialog";
 
 /**
@@ -145,6 +146,7 @@ export function OrderDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="po-details">
       {header}
+      {o.status === "ISSUED" && <OrderSendPanel key={o.id} order={o} canManage={canManage} />}
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Summary order={o} />
         <Timeline order={o} />

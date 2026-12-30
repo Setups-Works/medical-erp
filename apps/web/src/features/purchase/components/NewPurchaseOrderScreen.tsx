@@ -302,7 +302,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3">An issued order can be sent on WhatsApp. Sending by email is not built yet.</p>
+        <p className="text-[12.5px] text-ink-3">An issued order can be sent by email or on WhatsApp.</p>
       </FormPage>
       <ConfirmDialog
         open={leaving}

@@ -26,6 +26,19 @@ export function useOrders(filter: OrderFilter, page: number, enabled = true) {
 export const useOrder = (id: string | null) =>
   useQuery({ queryKey: keys.purchase.order(id ?? ""), queryFn: () => api.get("/api/v1/purchase-orders/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id) });
 
+/** The supplier's email and every attempt to email this order. A 404 is an older server without order emails. */
+export const useOrderEmails = (id: string) =>
+  useQuery({ queryKey: keys.purchase.orderEmails(id), queryFn: () => api.get("/api/v1/purchase-orders/{id}/emails", { params: { id } }) });
+
+export function useEmailOrder(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post("/api/v1/purchase-orders/{id}/email", { params: { id } }),
+    // Settled: a refused email is an attempt on record too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.purchase.orderEmails(id) }),
+  });
+}
+
 /** Branches the person may order for, the limits and the statuses (needs purchase.order.manage). */
 export const useOrderOptions = (enabled = true) =>
   useQuery({ queryKey: keys.purchase.orderOptions, queryFn: () => api.get("/api/v1/purchase-orders/options"), staleTime: 5 * 60_000, enabled });
