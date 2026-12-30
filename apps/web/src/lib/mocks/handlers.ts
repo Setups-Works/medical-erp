@@ -7189,7 +7189,34 @@ const aiCard = { tool: "get_sales_summary", title: "Sales today", columns: ["Per
 let aiDocSearch = false;
 let aiDocs: { id: string; title: string; fileName: string; pages: number; pieces: number; meaningSearch: boolean; addedBy: string; addedAt: string; version: number }[] = [];
 const aiLibrary = () => ({ assistantEnabled: aiSettings.enabled, searchEnabled: aiDocSearch && aiSettings.enabled, meaningSearchReady: false, maxBytes: 1_000_000, maxDocuments: 50, items: aiDocs });
+let aiItems = false;
+let aiItemQuestions = 48;
+// `sessionStorage "meno.mock.aiItems"`: "nokey" = no provider key, "old" = a server without this feature, "down" = the provider fails.
+const aiItemsFlag = () => { try { return globalThis.sessionStorage?.getItem("meno.mock.aiItems") ?? ""; } catch { return ""; } };
+const aiItemsHome = (user: Parameters<typeof permissionsOf>[0]) => ({ assistantOn: aiSettings.enabled, enabled: aiItems && aiSettings.enabled, providerReady: aiItemsFlag() !== "nokey", mayEnable: permissionsOf(user).includes("assistant.settings.manage"), explanation: "The medicine lines of the bill are sent to the AI service provider, without batch, expiry, quantity or price columns. A person checks every medicine before it is saved.", questionsLeft: aiItemQuestions, linesPerQuestion: 2 });
 const assistantHandlers = [
+  http.get(`${API}/assistant/item-proposals`, withAuth(({ user }) => {
+    if (aiItemsFlag() === "old") return new HttpResponse(null, { status: 404 });
+    return permissionsOf(user).includes("assistant.items.propose") ? HttpResponse.json(aiItemsHome(user)) : denied();
+  })),
+  http.put(`${API}/assistant/item-proposals/setting`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("assistant.settings.manage")) return denied();
+    aiItems = ((await request.json()) as { enabled: boolean }).enabled;
+    return HttpResponse.json(aiItemsHome(user));
+  })),
+  http.post(`${API}/assistant/item-proposals`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("assistant.items.propose")) return denied();
+    if (!aiItems) return HttpResponse.json({ code: "ASSISTANT_ITEMS_OFF", detail: "Reading bills with AI isn't switched on. The business owner can switch it on." }, { status: 403 });
+    if (aiItemsFlag() === "down") return HttpResponse.json({ code: "ASSISTANT_PROVIDER_UNAVAILABLE", detail: "The AI isn't available right now. You can still add the medicines by hand." }, { status: 503 });
+    aiItemQuestions -= 1;
+    const { lines } = (await request.json()) as { lines: { row: number; cells: string[] }[] };
+    // Reads the made-up "Examplol" lines only, like a model that doesn't know every product.
+    const items = lines.flatMap((l) => {
+      const name = l.cells.find((c) => c.startsWith("Examplol"));
+      return name ? [{ row: l.row, name: `${name} Tablet`, composition: "Examplol 5 mg", manufacturer: "Example Labs", dosageForm: "Tablet", hsnCode: l.cells.find((c) => /^\d{8}$/.test(c)), guessed: ["name", "composition", "manufacturer", "dosageForm"] }] : [];
+    });
+    return HttpResponse.json({ items, questionsLeft: aiItemQuestions });
+  })),
   http.get(`${API}/admin/assistant/documents`, withAuth(({ user }) => (permissionsOf(user).includes("assistant.documents.manage") ? HttpResponse.json(aiLibrary()) : denied()))),
   http.put(`${API}/admin/assistant/documents/search-setting`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("assistant.settings.manage")) return denied();
