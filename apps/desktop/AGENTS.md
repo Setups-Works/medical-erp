@@ -36,6 +36,15 @@ tests/             Vitest for offline/sync logic; Playwright-Electron smoke (Ash
 
 Commands (repo root): `pnpm --filter web build` then `pnpm --filter desktop start`. Dev against `pnpm dev:web`: `pnpm --filter desktop dev` (`MENO_DESKTOP_DEV_URL`, ignored when packaged). Packaging copies `apps/web/out` to `resources/web`.
 
+## Speed and memory
+
+`pnpm --filter desktop measure` (after `pnpm --filter web build`) starts the real app and prints start time, memory per process and processor use; `MEASURE_ARGS` compares Chromium switches. On an M-series Mac, sign-in page, 30-12-2026: ready in 2.4-2.8 s before and 1.4-1.8 s after, once the code cache is filled (second or third start); 270-285 MB in four processes; 0.1 % processor at rest.
+
+- The `meno://` scheme has `codeCache`: Chromium keeps the compiled scripts. Files are read directly, not through a second `net.fetch`.
+- `electron-updater` loads 10 s after the window. The spell checker is off.
+- View → **Light graphics** (`lightGraphics` in `config.json`) turns graphics acceleration off for old counter PCs with weak or faulty drivers. It saves about 15 MB and halves the wake-ups; scrolling then costs processor time, so it is off by default.
+- Not done on purpose: `--in-process-gpu` saves about 55 MB, but a graphics driver crash would then close the counter.
+
 ## Web features that need the shell
 
 The web pages arrive with the static build, so a new page needs nothing here. These did (audit of 30-12-2026):
@@ -53,7 +62,7 @@ The web pages arrive with the static build, so a new page needs nothing here. Th
 
 ## Label printer (INV-15)
 
-`src/devices/hardware/label.ts`: `window.meno.hardware.printLabels({ width, height, bits, count })`. The web app (`features/catalog/labelRaster.ts`) draws one label in the printer's own dots (203 or 300 dpi), so bars are whole dots wide; the main process checks the size against the bytes and sends it as an ESC/POS raster image `count` times. Die-cut labels are fed to the next one with `GS FF`, a plain roll by lines or a cut. Set up under Devices, kept in `hardware.json`. Only ESC/POS: printers that speak only TSPL or ZPL print through the print window. Not tried on physical hardware yet.
+`src/devices/hardware/label.ts`: `window.meno.hardware.printLabels({ width, height, bits, count })`. The web app (`features/catalog/labelRaster.ts`) draws one label in the printer's own dots (203 or 300 dpi), so bars are whole dots wide; the main process checks the size against the bytes and sends it as an ESC/POS raster image `count` times. Die-cut labels are fed to the next one with `GS FF`, a plain roll by lines or a cut. Set up under Devices, kept in `hardware.json`. The printer's language is chosen there too: ESC/POS, TSPL (a 0 bit is black; size and gap are sent with every job) or ZPL (hex fields of at most 99,999 bytes). Written from the TSC and Zebra manuals; not tried on physical hardware yet.
 
 ## Cash drawer and pole display (POS-13)
 

@@ -3,7 +3,13 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button, Checkbox, Field, Input, Select } from "@marunthagam/ui";
-import type { DisplayConfig, DrawerConfig, HardwareBridge, HardwareConfig, LabelPrinterConfig } from "@/lib/desktopHardware";
+import type { DisplayConfig, DrawerConfig, HardwareBridge, HardwareConfig, LabelLanguage, LabelPrinterConfig } from "@/lib/desktopHardware";
+
+const LANGUAGES: { value: LabelLanguage; label: string }[] = [
+  { value: "escpos", label: "ESC/POS" },
+  { value: "tspl", label: "TSPL (TSC and similar)" },
+  { value: "zpl", label: "ZPL (Zebra and similar)" },
+];
 
 const OFF: HardwareConfig = { drawer: { kind: "off" }, display: { kind: "off" } };
 
@@ -13,9 +19,13 @@ const OFF: HardwareConfig = { drawer: { kind: "off" }, display: { kind: "off" } 
  */
 export function CounterHardware({ bridge }: { bridge: HardwareBridge }) {
   const [config, setConfig] = useState<HardwareConfig>(OFF);
+  const [gap, setGap] = useState("2");
   const [printers, setPrinters] = useState<string[]>([]);
   useEffect(() => {
-    void bridge.get().then(setConfig);
+    void bridge.get().then((kept) => {
+      setConfig(kept);
+      setGap(String(kept.label?.gapMm ?? 2));
+    });
     const print = (window as unknown as { meno?: { print?: { printers(): Promise<string[]> } } }).meno?.print;
     void print?.printers().then(setPrinters);
   }, [bridge]);
@@ -83,7 +93,7 @@ export function CounterHardware({ bridge }: { bridge: HardwareBridge }) {
       )}
       {canLabel && (
         <>
-          <Field label="Label printer is plugged into" hint="A thermal printer that understands ESC/POS. Labels are printed from Barcodes, Print labels.">
+          <Field label="Label printer is plugged into" hint="A thermal printer. Labels are printed from Barcodes, Print labels.">
             <Select
               value={config.label?.kind ?? "off"}
               onValueChange={(kind) => label({ kind: kind as LabelPrinterConfig["kind"] })}
@@ -104,12 +114,22 @@ export function CounterHardware({ bridge }: { bridge: HardwareBridge }) {
           )}
           {config.label && config.label.kind !== "off" && (
             <>
+              {bridge.labelLanguages && (
+                <Field label="Printer language" hint="In the printer's manual, often called command set or emulation.">
+                  <Select value={config.label.language ?? "escpos"} onValueChange={(v) => label({ language: v as LabelLanguage })} options={LANGUAGES.filter((l) => bridge.labelLanguages?.includes(l.value))} aria-label="Printer language" data-testid="label-language" />
+                </Field>
+              )}
               <Field label="Print sharpness" hint="Printed on the printer or in its manual.">
                 <Select value={String(config.label.dotsPerMm ?? 8)} onValueChange={(v) => label({ dotsPerMm: v === "12" ? 12 : 8 })} options={[{ value: "8", label: "203 dpi" }, { value: "12", label: "300 dpi" }]} aria-label="Print sharpness" />
               </Field>
               <Field label="Paper">
                 <Select value={config.label.paper ?? "gap"} onValueChange={(v) => label({ paper: v as "gap" | "roll" })} options={[{ value: "gap", label: "Labels with a gap between them" }, { value: "roll", label: "A plain roll" }]} aria-label="Paper" />
               </Field>
+              {bridge.labelLanguages && config.label.language === "tspl" && config.label.paper !== "roll" && (
+                <Field label="Gap between labels (mm)" hint="Usually 2 or 3. Measure it on the roll.">
+                  <Input inputMode="decimal" value={gap} onChange={(e) => setGap(e.target.value)} onBlur={() => { const mm = Number(gap); if (gap.trim() === "" || !(mm >= 0 && mm <= 25)) return setGap(String(config.label?.gapMm ?? 2)); label({ gapMm: mm }); }} data-testid="label-gap" />
+                </Field>
+              )}
               {config.label.paper === "roll" && (
                 <label className="flex min-h-8 items-center gap-2 text-[13.5px] text-ink pointer-coarse:min-h-10">
                   <Checkbox checked={config.label.cut ?? false} onChange={(e) => label({ cut: e.target.checked })} />

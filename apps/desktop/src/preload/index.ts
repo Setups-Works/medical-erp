@@ -30,6 +30,8 @@ contextBridge.exposeInMainWorld("meno", {
     openDrawer: (): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:drawer-open"),
     display: (first: string, second: string): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:display-show", [first, second]),
     /** One label drawn in printer dots (1 bit each, rows padded to a byte), printed `count` times on the label printer (INV-15). */
+    /** What a label printer may speak; missing in an app that knows only ESC/POS. */
+    labelLanguages: ["escpos", "tspl", "zpl"],
     printLabels: (job: { width: number; height: number; bits: Uint8Array; count: number }): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:label-print", job),
   },
   /** This computer's registration, kept encrypted by the OS keystore (DSK-05); wipe when the server retires it. */
