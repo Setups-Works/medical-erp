@@ -81,7 +81,9 @@ test.describe("purchase invoice entry", () => {
     await page.getByTestId("purchase-supplier-picker-search").fill("Test Healthcare");
     await expect(page.getByTestId("purchase-supplier-picker-results").getByRole("button")).toHaveCount(1);
     await page.getByTestId("purchase-supplier-picker-search").press("Enter");
-    await expect(page.getByTestId("purchase-supplier-name")).toHaveText("Test Healthcare Agencies");
+    await expect(page.getByTestId("purchase-supplier").getByTestId("purchase-supplier-name")).toHaveText("Test Healthcare Agencies");
+    // The screen says why GST is 0% instead of leaving it unexplained.
+    await expect(page.getByRole("dialog").getByTestId("supplier-no-gst")).toContainText("Test Healthcare Agencies has no GSTIN");
     await expect(page.getByTestId("purchase-number")).toBeFocused();
     await page.keyboard.type("SI-101");
     await page.getByTestId("purchase-start").click();
