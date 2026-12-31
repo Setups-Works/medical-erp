@@ -1,21 +1,18 @@
 package com.setupsworks.marunthagam.modules.pricing.web;
 
-import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.pricing.domain.FreeQtyRules;
-import com.setupsworks.marunthagam.modules.pricing.domain.SchemeState;
-import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeKind;
-import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.CreateTradeSchemeRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.EvaluateSchemesRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.SchemeStateFilter;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.TradeSchemeKindFilter;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.UpdateTradeSchemeRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.SchemeEvaluationResponse;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.TradeSchemePageResponse;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.TradeSchemeResponse;
 import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService;
-import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService.BillLine;
-import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService.EvaluateInput;
-import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService.SchemeEvaluation;
-import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService.SchemeInput;
-import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService.TradeScheme;
-import com.setupsworks.marunthagam.modules.pricing.service.TradeSchemeService.TradeSchemePage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -24,10 +21,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -44,13 +37,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Trade schemes (PRC-05, PRC-10, WHS-08). Permissions are checked in the service; tenant from the token only. */
+/** Trade schemes (PRC-05, PRC-10, WHS-08). Permissions are checked here; tenant from the token only. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/trade-schemes", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Trade schemes", description = "Scheme % per medicine, spend-based schemes (percentage or free goods) and "
         + "retailer-wise / item-wise overrides.")
 class TradeSchemeController {
+
+    private static final String VIEW = "pricing.scheme.view";
+    private static final String MANAGE = "pricing.scheme.manage";
 
     private static final String RULES = " RULES (the builder's, Prakalya to confirm): ITEM_PERCENT = scheme % on one "
             + "medicine; VALUE_PERCENT = spend at least minSpend (on one medicine or the whole bill) and get a %; "
@@ -73,8 +69,9 @@ class TradeSchemeController {
     @ApiResponse(responseCode = "400", description = "PRICING_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    TradeSchemePage list(@RequestParam(required = false) @Size(max = 100) String q,
-            @RequestParam(required = false) TradeSchemeKind kind, @RequestParam(required = false) SchemeState state,
+    @RequiresPermission(VIEW)
+    TradeSchemePageResponse list(@RequestParam(required = false) @Size(max = 100) String q,
+            @RequestParam(required = false) TradeSchemeKindFilter kind, @RequestParam(required = false) SchemeStateFilter state,
             @RequestParam(required = false) UUID partyId, @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.list(q, kind, state, partyId, page, size);
@@ -85,8 +82,9 @@ class TradeSchemeController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PRICING_SCHEME_NOT_FOUND (also another tenant's scheme)")
     @GetMapping("/{id}")
-    ResponseEntity<TradeScheme> get(@PathVariable UUID id) {
-        TradeScheme s = service.get(id);
+    @RequiresPermission(VIEW)
+    ResponseEntity<TradeSchemeResponse> get(@PathVariable UUID id) {
+        TradeSchemeResponse s = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(s.version())).body(s);
     }
 
@@ -101,9 +99,9 @@ class TradeSchemeController {
     @ApiResponse(responseCode = "409", description = "PRICING_SCHEME_OVERLAP")
     @ApiResponse(responseCode = "422", description = "PRICING_ITEM_INACTIVE, PRICING_PARTY_INACTIVE")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TradeScheme> create(@Valid @RequestBody TradeSchemeCreateRequest r) {
-        TradeScheme s = service.create(new SchemeInput(r.name(), r.kind(), r.itemId(), r.partyId(), r.minSpend(),
-                r.discountPct(), r.freeItemId(), r.freeQty(), r.validFrom(), r.validTo(), true, r.notes()));
+    @RequiresPermission(MANAGE)
+    ResponseEntity<TradeSchemeResponse> create(@Valid @RequestBody CreateTradeSchemeRequest r) {
+        TradeSchemeResponse s = service.create(r);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(s.version())).body(s);
     }
 
@@ -117,11 +115,11 @@ class TradeSchemeController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PRICING_SCHEME_OVERLAP")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TradeScheme> update(@PathVariable UUID id,
+    @RequiresPermission(MANAGE)
+    ResponseEntity<TradeSchemeResponse> update(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody TradeSchemeUpdateRequest r) {
-        TradeScheme s = service.update(id, ifMatch, new SchemeInput(r.name(), null, null, null, r.minSpend(),
-                r.discountPct(), r.freeItemId(), r.freeQty(), r.validFrom(), r.validTo(), r.active(), r.notes()));
+            @Valid @RequestBody UpdateTradeSchemeRequest r) {
+        TradeSchemeResponse s = service.update(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(s.version())).body(s);
     }
 
@@ -136,35 +134,8 @@ class TradeSchemeController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PRICING_PARTY_NOT_FOUND (also another tenant's retailer)")
     @PostMapping(path = "/evaluate", consumes = MediaType.APPLICATION_JSON_VALUE)
-    SchemeEvaluation evaluate(@Valid @RequestBody SchemeEvaluateRequest r) {
-        return service.evaluate(new EvaluateInput(r.partyId(), r.date(),
-                r.lines().stream().map(l -> new BillLine(l.itemId(), l.amount())).toList()));
-    }
-
-    /** Limits follow trade_scheme (V202612183400). */
-    record TradeSchemeCreateRequest(@NotBlank @Size(max = TradeSchemeRules.NAME_MAX) String name,
-            @NotNull TradeSchemeKind kind, UUID itemId, UUID partyId,
-            @Pattern(regexp = TradeSchemeRules.AMOUNT_PATTERN, message = TradeSchemeRules.AMOUNT_MESSAGE) String minSpend,
-            @Pattern(regexp = TradeSchemeRules.PCT_PATTERN, message = TradeSchemeRules.PCT_MESSAGE) String discountPct,
-            UUID freeItemId,
-            @Pattern(regexp = FreeQtyRules.QTY_PATTERN, message = FreeQtyRules.QTY_MESSAGE) String freeQty,
-            @NotNull LocalDate validFrom, LocalDate validTo,
-            @Size(max = TradeSchemeRules.NOTES_MAX) String notes) {
-    }
-
-    record TradeSchemeUpdateRequest(@NotBlank @Size(max = TradeSchemeRules.NAME_MAX) String name,
-            @Pattern(regexp = TradeSchemeRules.AMOUNT_PATTERN, message = TradeSchemeRules.AMOUNT_MESSAGE) String minSpend,
-            @Pattern(regexp = TradeSchemeRules.PCT_PATTERN, message = TradeSchemeRules.PCT_MESSAGE) String discountPct,
-            UUID freeItemId,
-            @Pattern(regexp = FreeQtyRules.QTY_PATTERN, message = FreeQtyRules.QTY_MESSAGE) String freeQty,
-            @NotNull LocalDate validFrom, LocalDate validTo, @NotNull Boolean active,
-            @Size(max = TradeSchemeRules.NOTES_MAX) String notes) {
-    }
-
-    record SchemeEvaluateLine(@NotNull UUID itemId,
-            @NotNull @Pattern(regexp = TradeSchemeRules.AMOUNT_PATTERN, message = "Enter an amount, with up to 2 decimals.") String amount) {
-    }
-
-    record SchemeEvaluateRequest(UUID partyId, LocalDate date, @NotEmpty @Size(max = 200) List<@Valid SchemeEvaluateLine> lines) {
+    @RequiresPermission(VIEW)
+    SchemeEvaluationResponse evaluate(@Valid @RequestBody EvaluateSchemesRequest r) {
+        return service.evaluate(r);
     }
 }

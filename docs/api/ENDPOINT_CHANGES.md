@@ -7,7 +7,7 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 9 of
+**Status:** all 82 catalog endpoints (30-12-2026), all 55 party endpoints and all 28 pricing endpoints (31-12-2026) have moved. In compliance, 9 of
 64 have moved (doctors and pharmacists, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
@@ -265,3 +265,57 @@ If two people link the same login to two pharmacists at the same moment, the sec
 
 Prescriptions and their billing gate, banned drugs, ceiling prices, controlled stock, customer health, patient history,
 licence register, regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+
+## pricing
+
+### Price lists, margin rules and company discounts: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/price-lists` | `pricing.pricelist.view` | same | none | same | none |
+| `POST /api/v1/price-lists` | `pricing.pricelist.manage` | same | same | same | none |
+| `PUT /api/v1/price-lists/{id}` | `pricing.pricelist.manage` | same | same | same | none |
+| `GET /api/v1/price-lists/{id}/items` | `pricing.pricelist.view` | same | same | same | none |
+| `PUT /api/v1/price-lists/{id}/items/{itemId}` | `pricing.pricelist.manage` | same | same | none (204) | none |
+| `DELETE /api/v1/price-lists/{id}/items/{itemId}` | `pricing.pricelist.manage` | same | none | none (204) | none |
+| `GET /api/v1/price-rules` | `pricing.rule.view` | same | same | same | none |
+| `POST /api/v1/price-rules` | `pricing.rule.manage` | same | same | same | none |
+| `PUT /api/v1/price-rules/{id}` | `pricing.rule.manage` | same | same | same | none |
+| `GET /api/v1/company-discounts` | `pricing.rule.view` | same | same | same | none |
+| `POST /api/v1/company-discounts` | `pricing.rule.manage` | same | same | same | none |
+| `PUT /api/v1/company-discounts/{id}` | `pricing.rule.manage` | same | same | same | none |
+
+### Free-quantity schemes, trade schemes and discount policy: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/free-qty-schemes` | `pricing.scheme.view` | same | same | same | none |
+| `GET /api/v1/free-qty-schemes/{id}` | `pricing.scheme.view` | same | none | same | none |
+| `POST /api/v1/free-qty-schemes` | `pricing.scheme.manage` | same | same | same | none |
+| `PUT /api/v1/free-qty-schemes/{id}` | `pricing.scheme.manage` | same | same | same | none |
+| `GET /api/v1/trade-schemes` | `pricing.scheme.view` | same | same | same | none |
+| `GET /api/v1/trade-schemes/{id}` | `pricing.scheme.view` | same | none | same | none |
+| `POST /api/v1/trade-schemes` | `pricing.scheme.manage` | same | same | same | none |
+| `PUT /api/v1/trade-schemes/{id}` | `pricing.scheme.manage` | same | same | same | none |
+| `POST /api/v1/trade-schemes/evaluate` | `pricing.scheme.view` | same | same | same | none |
+| `POST /api/v1/pricing/discount-policy/check` | `pricing.discount.evaluate` | same | same | same | none |
+
+### Offers and coupons: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/offers` | `pricing.offer.view` | same | same | same | none |
+| `GET /api/v1/offers/options` | `pricing.offer.view` | same | none | same | none |
+| `GET /api/v1/offers/usage` | `pricing.offer.view` | same | same | same | none |
+| `GET /api/v1/offers/{id}` | `pricing.offer.view` | same | none | same | none |
+| `POST /api/v1/offers` | `pricing.offer.manage` | same | same | same | none |
+| `PUT /api/v1/offers/{id}` | `pricing.offer.manage` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- A change without a readable `If-Match` is now refused (428 or 400) before the record is looked up and the values are
+  checked; before, an unknown id gave 404 and an invalid value 400 first.
+- Adding or changing an offer needs only `pricing.offer.manage`; before, a person without `pricing.offer.view` was refused
+  too. No built-in role has one without the other.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.

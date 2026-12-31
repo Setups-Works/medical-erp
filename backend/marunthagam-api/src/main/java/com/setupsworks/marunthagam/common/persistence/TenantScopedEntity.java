@@ -44,7 +44,12 @@ public abstract class TenantScopedEntity {
     }
 
     protected TenantScopedEntity(UUID tenantId, UUID by, Instant now) {
-        this.id = Uuids.v7();
+        this(Uuids.v7(), tenantId, by, now);
+    }
+
+    /** For a row whose id was handed out before it is saved. */
+    protected TenantScopedEntity(UUID id, UUID tenantId, UUID by, Instant now) {
+        this.id = id;
         this.tenantId = tenantId;
         this.createdAt = stored(now);
         this.createdBy = by;
