@@ -64,6 +64,7 @@ class AgentGuardsTest {
             Map.entry("tenancy.service.TenantService", "creates the tenant row at sign-up (follow-up with SignupService)"),
             Map.entry("reporting.service.PaymentReminderRunner", "reads open bills and hands them to party, which sends and records the notices; it writes nothing itself"),
             Map.entry("party.service.LicenceReminderService", "sends notices and remembers which were sent; no business record changes"),
+            Map.entry("party.service.PaymentReminderDeliveryService", "sends notices and remembers which were sent; setting the rule is audited by PaymentReminderService"),
             Map.entry("reporting.service.CustomerHistoryService", "read-only history page; its prescriptions() call is writable only because the compliance facade appends the access event and audit entry per prescription shown"),
             Map.entry("platform.service.PlatformAuthService", "Marunthagam staff realm, not tenant data"),
             Map.entry("platform.service.SupportSessionService", "staff action: a platform_change row, and the support_access_event row the owner reads is written by platform_support_open() in the same statement"),

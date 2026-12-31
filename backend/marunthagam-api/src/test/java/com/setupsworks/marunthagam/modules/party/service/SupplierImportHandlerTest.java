@@ -18,7 +18,9 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportColumn;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
-import com.setupsworks.marunthagam.modules.party.repository.SupplierStore;
+import com.setupsworks.marunthagam.modules.party.domain.PartyDetails;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -32,8 +34,8 @@ class SupplierImportHandlerTest {
 
     private static final UUID TENANT = UUID.randomUUID();
 
-    private final SupplierStore store = mock(SupplierStore.class);
-    private final SupplierCreateService creator = mock(SupplierCreateService.class);
+    private final PartyRepository store = mock(PartyRepository.class);
+    private final PartyCreateService creator = mock(PartyCreateService.class);
     private final TenantFacade tenants = mock(TenantFacade.class);
     private final SupplierImportHandler handler = new SupplierImportHandler(store, creator, tenants,
             Validation.buildDefaultValidatorFactory().getValidator());
@@ -113,8 +115,8 @@ class SupplierImportHandlerTest {
     @Test
     void existingNameGstinAndCodeAreReportedPerColumn() {
         String g = gstin("33ABCDE1234F1Z");
-        when(store.nameTaken(TENANT, "Acme")).thenReturn(true);
-        when(store.gstinTaken(TENANT, g)).thenReturn(true);
+        when(store.nameTaken(TENANT, PartyType.SUPPLIER, "Acme", null)).thenReturn(true);
+        when(store.existsByTenantIdAndTypeAndGstin(TENANT, PartyType.SUPPLIER, g)).thenReturn(true);
         when(store.codeTaken(TENANT, "S1")).thenReturn(true);
         assertThat(validate(row("name", "Acme", "gstin", g, "code", "S1"))).extracting(RowError::code)
                 .containsExactlyInAnyOrder("PARTY_SUPPLIER_NAME_TAKEN", "PARTY_SUPPLIER_GSTIN_TAKEN", "PARTY_CODE_TAKEN");
@@ -135,7 +137,7 @@ class SupplierImportHandlerTest {
         when(creator.create(any())).thenReturn(id);
         TenantContext.callAs(TENANT, null,
                 () -> assertThat(handler.create(row("name", "A", "gstin", g, "creditDays", "15"))).isEqualTo(id));
-        verify(creator).create(new SupplierStore.Values(null, "A", null, g, "33", null, 15));
+        verify(creator).create(new PartyDetails(PartyType.SUPPLIER, null, null, "A", null, null, g, "33", null, null, 15, null));
     }
 
     @Test

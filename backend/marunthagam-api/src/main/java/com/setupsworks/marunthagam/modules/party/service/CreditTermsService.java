@@ -1,29 +1,29 @@
 package com.setupsworks.marunthagam.modules.party.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditHistory;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.party.repository.CreditStore;
-import com.setupsworks.marunthagam.modules.party.repository.CreditStore.Customer;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.party.domain.CreditTerms;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.dto.request.CreditTermsRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditHistoryResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditTermsResponse;
+import com.setupsworks.marunthagam.modules.party.mapper.CreditMapper;
+import com.setupsworks.marunthagam.modules.party.mapper.TwoDecimals;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,118 +39,75 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CreditTermsService {
 
-    /** Setting the limit and the days. */
-    public static final String MANAGE = "party.credit.manage";
-    /** Seeing the credit list, its history and overrides: the same permission as the outstanding views. */
-    public static final String VIEW = "party.outstanding.view";
-
     private static final Pattern MONEY = Pattern.compile("^\\d{1,12}(\\.\\d{1,2})?$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final int HISTORY_MAX = 50;
 
-    private final CreditStore store;
+    private final PartyRepository parties;
+    private final CreditMapper mapper;
     private final CreditProperties properties;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final AuditHistory history;
     private final Clock clock;
 
-    CreditTermsService(CreditStore store, CreditProperties properties, PermissionChecker permissions,
-            AuditRecorder audit, AuditHistory history, Clock clock) {
-        this.store = store;
+    CreditTermsService(PartyRepository parties, CreditMapper mapper, CreditProperties properties, AuditRecorder audit,
+            AuditHistory history, Clock clock) {
+        this.parties = parties;
+        this.mapper = mapper;
         this.properties = properties;
-        this.permissions = permissions;
         this.audit = audit;
         this.history = history;
         this.clock = clock;
     }
 
-    @Schema(name = "CreditTerms")
-    public record CreditTerms(UUID customerId, String name, String creditLimit, Integer creditDays, long version,
-            Integer maxOpenBills, Integer maxBillAgeDays) {
-    }
-
-    /**
-     * One line of the history. {@code kind} is TERMS_CHANGED, OVERRIDE_GRANTED, OVERRIDE_REVOKED or OVERRIDE_USED;
-     * the limit / days columns fill for TERMS_CHANGED, {@code amount} for the override kinds.
-     */
-    @Schema(name = "CreditHistoryEntry")
-    public record HistoryEntry(UUID id, Instant at, String by, String kind, String summary, String oldLimit,
-            String newLimit, Integer oldDays, Integer newDays, String amount, String reason, Integer oldMaxOpenBills,
-            Integer newMaxOpenBills, Integer oldMaxBillAgeDays, Integer newMaxBillAgeDays) {
-    }
-
     @Transactional
-    public CreditTerms setTerms(UUID customerId, String limitText, Integer days, Integer maxOpenBills,
-            Integer maxBillAgeDays, String reasonText, long version) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Customer before = load(tenantId, customerId);
-        if (before.merged()) {
-            throw PartyMergeService.merged();
+    public CreditTermsResponse setTerms(UUID customerId, CreditTermsRequest in, long version) {
+        Party customer = parties.findForUpdate(TenantContext.requireTenantId(), customerId).filter(Party::isCustomer)
+                .orElseThrow(PartyErrors::customerNotFound);
+        if (customer.isMerged()) {
+            throw PartyErrors.merged();
         }
-        BigDecimal limit = limit(limitText);
+        BigDecimal limit = limit(in.creditLimit());
+        Integer days = in.creditDays();
         if (days != null && (days < 0 || days > properties.maxDays())) {
-            throw bad("PARTY_CREDIT_DAYS_INVALID", "Enter credit days from 0 to " + properties.maxDays() + ".");
+            throw PartyErrors.invalid("PARTY_CREDIT_DAYS_INVALID",
+                    "Enter credit days from 0 to " + properties.maxDays() + ".");
         }
-        if (maxOpenBills != null && (maxOpenBills < 1 || maxOpenBills > 1000)) {
-            throw bad("PARTY_CREDIT_OPEN_BILLS_INVALID", "Enter the most open bills from 1 to 1000, or leave it empty.");
+        String reason = reason(in.reason());
+        PartyAccess.requireVersion(customer, version);
+        if (same(customer.getCreditLimit(), limit) && Objects.equals(customer.getCreditDays(), days)
+                && Objects.equals(customer.getCreditMaxOpenBills(), in.maxOpenBills())
+                && Objects.equals(customer.getCreditMaxBillAgeDays(), in.maxBillAgeDays())) {
+            return mapper.toTerms(customer);
         }
-        if (maxBillAgeDays != null && (maxBillAgeDays < 1 || maxBillAgeDays > 3660)) {
-            throw bad("PARTY_CREDIT_BILL_AGE_INVALID", "Enter the oldest bill age from 1 to 3660 days, or leave it empty.");
-        }
-        String reason = reason(reasonText);
-        boolean same = same(before.creditLimit(), limit) && java.util.Objects.equals(before.creditDays(), days)
-                && java.util.Objects.equals(before.maxOpenBills(), maxOpenBills)
-                && java.util.Objects.equals(before.maxBillAgeDays(), maxBillAgeDays);
-        if (same) {
-            // Nothing to change: no new version, no audit entry (but a stale version is still a conflict).
-            if (before.version() != version) {
-                throw CustomerGroupService.conflict();
-            }
-            return view(before);
-        }
-        if (!store.setTerms(tenantId, customerId, limit, days, maxOpenBills, maxBillAgeDays, version, TenantContext.userId().orElse(null),
-                clock.instant())) {
-            throw CustomerGroupService.conflict();
-        }
-        Customer after = load(tenantId, customerId);
-        Map<String, Object> was = terms(before);
-        Map<String, Object> now = terms(after);
+        Map<String, Object> was = terms(customer);
+        customer.changeCredit(new CreditTerms(limit, days, in.maxOpenBills(), in.maxBillAgeDays()),
+                TenantContext.userId().orElse(null), clock.instant());
+        parties.saveAndFlush(customer);
+        Map<String, Object> now = terms(customer);
         now.put("kind", "TERMS_CHANGED");
         now.put("reason", reason);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.CUSTOMER_CREDIT, customerId,
-                "Changed the credit terms of " + after.name()).before(was).after(now));
-        return view(after);
+                "Changed the credit terms of " + customer.getName()).before(was).after(now));
+        return mapper.toTerms(customer);
     }
 
     /** The newest changes of this customer's credit terms and overrides, newest first. */
     @Transactional(readOnly = true)
-    public List<HistoryEntry> history(UUID customerId) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        load(tenantId, customerId);
-        return history.recent(AuditEntity.CUSTOMER_CREDIT, customerId, HISTORY_MAX).stream().map(e -> {
-            Map<String, Object> was = e.before() == null ? Map.of() : e.before();
-            Map<String, Object> now = e.after() == null ? Map.of() : e.after();
-            String kind = now.get("kind") == null ? "TERMS_CHANGED" : String.valueOf(now.get("kind"));
-            return new HistoryEntry(e.id(), e.at(), e.userName(), kind, e.summary(), text(was.get("creditLimit")),
-                    text(now.get("creditLimit")), days(was.get("creditDays")), days(now.get("creditDays")),
-                    text(now.get("amount")), text(now.get("reason")), days(was.get("maxOpenBills")),
-                    days(now.get("maxOpenBills")), days(was.get("maxBillAgeDays")), days(now.get("maxBillAgeDays")));
-        }).toList();
+    public List<CreditHistoryResponse> history(UUID customerId) {
+        parties.findCustomer(TenantContext.requireTenantId(), customerId).orElseThrow(PartyErrors::customerNotFound);
+        return history.recent(AuditEntity.CUSTOMER_CREDIT, customerId, HISTORY_MAX).stream().map(mapper::toHistory)
+                .toList();
     }
 
-    // ---------------------------------------------------------------- rules
-
-    BigDecimal limit(String text) {
+    private BigDecimal limit(String text) {
         String raw = text == null ? "" : text.trim();
         if (raw.isEmpty()) {
             return null;
         }
         if (!MONEY.matcher(raw).matches() || new BigDecimal(raw).compareTo(properties.maxLimit()) > 0) {
-            throw bad("PARTY_CREDIT_LIMIT_INVALID", "Enter a credit limit from 0 to " + properties.maxLimit()
-                    .setScale(2, RoundingMode.HALF_UP).toPlainString() + ", with up to 2 decimals, or leave it empty.");
+            throw PartyErrors.invalid("PARTY_CREDIT_LIMIT_INVALID", "Enter a credit limit from 0 to "
+                    + TwoDecimals.text(properties.maxLimit()) + ", with up to 2 decimals, or leave it empty.");
         }
         return new BigDecimal(raw);
     }
@@ -158,7 +115,7 @@ public class CreditTermsService {
     static String reason(String text) {
         String r = text == null ? "" : text.trim();
         if (r.length() < 3 || r.length() > 200 || CONTROL.matcher(r).find()) {
-            throw bad("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
+            throw PartyErrors.invalid("PARTY_CREDIT_REASON_INVALID", "Give a reason of 3 to 200 characters.");
         }
         return r;
     }
@@ -167,41 +124,12 @@ public class CreditTermsService {
         return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 
-    private Customer load(UUID tenantId, UUID customerId) {
-        return store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
-    }
-
-    static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
-    }
-
-    static MarunthagamException bad(String code, String message) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
-    }
-
-    private static CreditTerms view(Customer c) {
-        return new CreditTerms(c.id(), c.name(), text(c.creditLimit()), c.creditDays(), c.version(), c.maxOpenBills(),
-                c.maxBillAgeDays());
-    }
-
-    private static Map<String, Object> terms(Customer c) {
+    private static Map<String, Object> terms(Party c) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("creditLimit", text(c.creditLimit()));
-        m.put("creditDays", c.creditDays());
-        m.put("maxOpenBills", c.maxOpenBills());
-        m.put("maxBillAgeDays", c.maxBillAgeDays());
+        m.put("creditLimit", TwoDecimals.text(c.getCreditLimit()));
+        m.put("creditDays", c.getCreditDays());
+        m.put("maxOpenBills", c.getCreditMaxOpenBills());
+        m.put("maxBillAgeDays", c.getCreditMaxBillAgeDays());
         return m;
-    }
-
-    static String text(BigDecimal v) {
-        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static String text(Object v) {
-        return v == null ? null : String.valueOf(v);
-    }
-
-    private static Integer days(Object v) {
-        return v instanceof Number n ? Integer.valueOf(n.intValue()) : null;
     }
 }

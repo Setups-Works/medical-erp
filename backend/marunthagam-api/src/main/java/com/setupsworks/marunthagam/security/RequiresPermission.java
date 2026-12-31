@@ -16,5 +16,6 @@ import java.lang.annotation.Target;
 @Retention(RetentionPolicy.RUNTIME)
 public @interface RequiresPermission {
 
-    String value();
+    /** One code, or several when any one of them opens the endpoint. */
+    String[] value();
 }

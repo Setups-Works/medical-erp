@@ -1,7 +1,8 @@
 package com.setupsworks.marunthagam.modules.party.web;
 
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyOptionsResponse;
 import com.setupsworks.marunthagam.modules.party.service.PartyOptionsService;
-import com.setupsworks.marunthagam.modules.party.service.PartyOptionsService.PartyOptions;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -30,7 +31,8 @@ class PartyOptionsController {
     @ApiResponse(responseCode = "200", description = "The lists")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    PartyOptions options() {
+    @RequiresPermission({ "party.supplier.create", "party.customer.create", "party.supplier.view", "party.customer.view" })
+    PartyOptionsResponse options() {
         return service.options();
     }
 }

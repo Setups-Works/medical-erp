@@ -7,7 +7,7 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints have moved, and the catalog's unit and integration tests pass (30-12-2026).
+**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -140,3 +140,103 @@ other person had just added.
 ### Not moved yet
 
 Nothing: all 82 catalog endpoints have moved.
+
+## party
+
+Where the table has several permissions, any one of them gets past the controller. On `/api/v1/parties/{id}` paths the
+service then checks the one that fits the party (a supplier needs the supplier permission).
+
+### Suppliers, customers, options and GSTIN look-up: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/suppliers` | `party.supplier.view` | same | same | same | none |
+| `GET /api/v1/suppliers/{id}` | `party.supplier.view` | same | none | same | none |
+| `POST /api/v1/suppliers` | `party.supplier.create` | same | same | same | none |
+| `GET /api/v1/customers` | `party.customer.view` | same | same | same | none |
+| `GET /api/v1/customers/{id}` | `party.customer.view` | same | none | same | none |
+| `GET /api/v1/customers/{id}/sale-check` | `party.customer.view` or `sales.invoice.view` | same | none | same | none |
+| `POST /api/v1/customers` | `party.customer.create` | same | same | same | none |
+| `PUT /api/v1/customers/{id}/contact` | `party.customer.create` | same | same | same | none |
+| `GET /api/v1/party-options` | `party.supplier.create` or `party.customer.create` or `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `GET /api/v1/gstin-verifications/{gstin}` | `party.supplier.create` or `party.customer.create` or `tenancy.onboarding.manage` | same | none | same | none |
+
+### Customer groups, terms, interest and transport: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customer-groups` | `party.group.view` | same | none | same | none |
+| `GET /api/v1/customer-groups/options` | `party.group.view` | same | none | same | none |
+| `POST /api/v1/customer-groups` | `party.group.manage` | same | same | same | none |
+| `PUT /api/v1/customer-groups/{id}` | `party.group.manage` | same | same | same | none |
+| `GET /api/v1/parties/{id}/terms` | `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `PUT /api/v1/parties/{id}/opening-balance` | `party.opening.manage` | same | same | same | none |
+| `PUT /api/v1/parties/{id}/group` | `party.group.manage` | same | same | same | none |
+| `PUT /api/v1/parties/{id}/discounts` | `party.discount.manage` | same | same | same | none |
+| `GET /api/v1/parties/{id}/interest` | `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `PUT /api/v1/parties/{id}/interest` | `party.interest.manage` | same | same | same | none |
+| `GET /api/v1/parties/{id}/transport-defaults` | `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `PUT /api/v1/parties/{id}/transport-defaults` | `party.transport.manage` | same | same | same | none |
+
+### Tax details, reminders, WhatsApp consent and licence scans: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/parties/{id}/tax` | `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `PUT /api/v1/parties/{id}/tax` | `party.tax.manage` | same | same | same | none |
+| `PUT /api/v1/parties/{id}/udyam-certificate` | `party.tax.manage` | same | same (file) | same | none |
+| `GET /api/v1/parties/{id}/udyam-certificate` | `party.supplier.view` or `party.customer.view` | same | none | same (file) | none |
+| `DELETE /api/v1/parties/{id}/udyam-certificate` | `party.tax.manage` | same | none | same | none |
+| `GET /api/v1/parties/{id}/reminders` | `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `PUT /api/v1/parties/{id}/reminders` | `party.reminder.manage` | same | same | same | none |
+| `DELETE /api/v1/parties/{id}/reminders` | `party.reminder.manage` | same | none | same | none |
+| `PUT /api/v1/parties/{id}/whatsapp-consent` | `party.reminder.manage` or `party.customer.create` | same | same | same | none |
+| `PUT /api/v1/parties/{partyId}/licences/{licenceId}/scan` | `party.supplier.create` or `party.customer.create` | same | same (file) | same | none |
+| `GET /api/v1/parties/{partyId}/licences/{licenceId}/scan` | `party.supplier.view` or `party.customer.view` | same | none | same (file) | none |
+
+### Role links and merge: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/parties/{id}/role-link` | `party.supplier.view` or `party.customer.view` | same | none | same | none |
+| `POST /api/v1/party-role-links` | `party.rolelink.manage` | same | same | same | none |
+| `DELETE /api/v1/party-role-links/{id}` | `party.rolelink.manage` | same | none | same | none |
+| `GET /api/v1/parties/merge/candidates` | `party.record.merge` | same | same | same | none |
+| `GET /api/v1/parties/merge/preview` | `party.record.merge` | same | same | same | none |
+| `POST /api/v1/parties/merge` | `party.record.merge` | same | same | same | none |
+
+### Credit terms and overrides: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `PUT /api/v1/credit/customers/{id}/terms` | `party.credit.manage` | same | same | same | none |
+| `GET /api/v1/credit/customers/{id}/standing` | `party.outstanding.view` or `sales.order.manage` or `sales.invoice.create` | same | none | same | none |
+| `GET /api/v1/credit/customers/{id}/history` | `party.outstanding.view` | same | none | same | none |
+| `POST /api/v1/credit/customers/{id}/overrides` | `credit.override.grant` | same | same | same | none |
+| `POST /api/v1/credit/customers/{id}/override-requests` | `approval.credit.request` | same | same | same | none |
+| `GET /api/v1/credit/customers/{id}/overrides` | `party.outstanding.view` | same | none | same | none |
+| `POST /api/v1/credit/customers/{id}/overrides/{overrideId}/revoke` | `credit.override.grant` | same | none | same | none |
+
+### Registration links: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/party-registrations/options` | `party.registration.view` | same | none | same | none |
+| `GET /api/v1/party-registrations` | `party.registration.view` | same | same | same | none |
+| `GET /api/v1/party-registrations/{id}` | `party.registration.view` | same | none | same | none |
+| `POST /api/v1/party-registrations` | `party.registration.manage` | same | same | same | none |
+| `POST /api/v1/party-registrations/{id}/revoke` | `party.registration.manage` | same | none | same | none |
+| `POST /api/v1/party-registrations/{id}/approve` | `party.registration.manage` | same | none | same | none |
+| `POST /api/v1/party-registrations/{id}/reject` | `party.registration.manage` | same | same | same | none |
+| `GET /api/v1/public/party-registration/{token}` | none (link token) | same | none | same | none |
+| `POST /api/v1/public/party-registration/{token}` | none (link token) | same | same | same | none |
+
+What a caller can notice in this module:
+
+- A person with neither the supplier nor the customer view permission now gets 403 for an unknown party id; before, 404.
+- `GET /api/v1/parties/{id}/role-link` with no link is still 404, now with the usual problem body
+  (`PARTY_ROLE_LINK_NOT_FOUND`); before, the body was empty.
+- `POST /api/v1/party-registrations/{id}/approve` also needs `party.customer.create`, as before.
+- Clearing a party's reminders no longer sets their version back to 0.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.

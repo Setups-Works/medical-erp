@@ -3,6 +3,7 @@ package com.setupsworks.marunthagam.modules.party.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
@@ -25,8 +26,11 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportHandler;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
-import com.setupsworks.marunthagam.modules.party.repository.OpeningBillStore;
-import com.setupsworks.marunthagam.modules.party.repository.PartyGroupStore;
+import com.setupsworks.marunthagam.modules.party.domain.OpeningBill;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.OpeningBillRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Component;
@@ -56,12 +60,12 @@ class OpeningBillImportHandler implements ImportHandler {
     private static final Map<String, String> TYPES = Map.of("supplier", "SUPPLIER", "customer", "CUSTOMER",
             "retailer", "RETAILER");
 
-    private final PartyGroupStore parties;
-    private final OpeningBillStore bills;
+    private final PartyRepository parties;
+    private final OpeningBillRepository bills;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    OpeningBillImportHandler(PartyGroupStore parties, OpeningBillStore bills, AuditRecorder audit, Clock clock) {
+    OpeningBillImportHandler(PartyRepository parties, OpeningBillRepository bills, AuditRecorder audit, Clock clock) {
         this.parties = parties;
         this.bills = bills;
         this.audit = audit;
@@ -165,7 +169,7 @@ class OpeningBillImportHandler implements ImportHandler {
                 errors.add(new RowError(field, "PARTY_OPENING_PARTY_UNKNOWN", "No "
                         + row.text("partyType").toLowerCase(Locale.ROOT)
                         + " matches this. Add the party first, or check the spelling."));
-            } else if (handBalance(tenantId, id)) {
+            } else if (parties.findByTenantIdAndId(tenantId, id).filter(this::handBalance).isPresent()) {
                 errors.add(new RowError(field, "PARTY_OPENING_EXISTS_NO_BILLS",
                         "This party already has an opening balance that is not made of bills. Clear it first."));
             } else if (billNo != null && bills.billExists(tenantId, id, billNo)) {
@@ -181,11 +185,12 @@ class OpeningBillImportHandler implements ImportHandler {
         UUID tenantId = TenantContext.requireTenantId();
         String type = TYPES.get(lower(row.text("partyType")));
         UUID id = party(row, type);
-        if (id == null) {
+        Party party = id == null ? null : parties.findForUpdate(tenantId, id).orElse(null);
+        if (party == null) {
             throw new ImportRowRejected(List.of(new RowError("code", "PARTY_OPENING_PARTY_UNKNOWN",
                     "This party no longer exists.")));
         }
-        if (handBalance(tenantId, id)) {
+        if (handBalance(party)) {
             throw new ImportRowRejected(List.of(new RowError("code", "PARTY_OPENING_EXISTS_NO_BILLS",
                     "This party already has an opening balance that is not made of bills. Clear it first.")));
         }
@@ -196,11 +201,16 @@ class OpeningBillImportHandler implements ImportHandler {
         LocalDate billDate = date(row.text("billDate"));
         BigDecimal amount = new BigDecimal(row.text("amount"));
         String side = SIDES.get(type);
-        if (!bills.add(tenantId, id, row.text("billNo"), billDate, dueDate(row, billDate), amount, side,
-                TenantContext.userId().orElse(null), clock.instant())) {
+        if (party.getOpeningSide() != null && !side.equals(party.getOpeningSide())) {
             throw new ImportRowRejected(List.of(new RowError("code", "PARTY_OPENING_EXISTS_NO_BILLS",
                     "This party's opening balance is on the other side. Clear it first.")));
         }
+        UUID by = TenantContext.userId().orElse(null);
+        Instant now = clock.instant();
+        party.addOpeningBill(amount, side, by, now);
+        parties.saveAndFlush(party);
+        bills.saveAndFlush(new OpeningBill(party, row.text("billNo"), billDate, dueDate(row, billDate), amount, side,
+                by, now));
         audit.record(AuditEvent.of(AuditAction.UPDATE,
                 "SUPPLIER".equals(type) ? AuditEntity.SUPPLIER : AuditEntity.CUSTOMER, id,
                 "Added an outstanding bill from an import")
@@ -210,13 +220,14 @@ class OpeningBillImportHandler implements ImportHandler {
     }
 
     /** An opening balance that was typed or imported as a total: bills cannot be added on top of it. */
-    private boolean handBalance(UUID tenantId, UUID partyId) {
-        var terms = parties.terms(tenantId, partyId).orElse(null);
-        return terms != null && terms.openingBalance() != null && !bills.hasBills(tenantId, partyId);
+    private boolean handBalance(Party party) {
+        return party.getOpeningBalance() != null
+                && !bills.existsByTenantIdAndPartyId(party.getTenantId(), party.getId());
     }
 
     private UUID party(ImportRow row, String type) {
-        return parties.findParty(TenantContext.requireTenantId(), type, row.text("code"), row.text("name"));
+        return parties.findIdByCodeOrName(TenantContext.requireTenantId(), PartyType.valueOf(type), row.text("code"),
+                row.text("name")).orElse(null);
     }
 
     private static LocalDate dueDate(ImportRow row, LocalDate billDate) {

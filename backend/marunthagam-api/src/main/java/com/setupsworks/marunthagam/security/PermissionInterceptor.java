@@ -1,5 +1,7 @@
 package com.setupsworks.marunthagam.security;
 
+import java.util.Arrays;
+
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 
@@ -32,8 +34,8 @@ class PermissionInterceptor implements HandlerInterceptor, WebMvcConfigurer {
             if (needed == null) {
                 needed = AnnotatedElementUtils.findMergedAnnotation(method.getBeanType(), RequiresPermission.class);
             }
-            if (needed != null) {
-                permissions.require(needed.value());
+            if (needed != null && Arrays.stream(needed.value()).noneMatch(permissions::has)) {
+                permissions.require(needed.value()[0]);
             }
         }
         return true;

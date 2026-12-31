@@ -10,7 +10,9 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.identity.api.PermissionHolders;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier;
-import com.setupsworks.marunthagam.modules.party.repository.PartyLicenceStore;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.PartyLicence;
+import com.setupsworks.marunthagam.modules.party.repository.PartyLicenceRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -29,15 +31,15 @@ public class LicenceReminderService {
     private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
-    private final PartyLicenceStore store;
+    private final PartyLicenceRepository licences;
     private final PermissionHolders holders;
     private final InAppNotifier notifier;
     private final LicenceReminderProperties properties;
     private final Clock clock;
 
-    LicenceReminderService(PartyLicenceStore store, PermissionHolders holders, InAppNotifier notifier,
+    LicenceReminderService(PartyLicenceRepository licences, PermissionHolders holders, InAppNotifier notifier,
             LicenceReminderProperties properties, Clock clock) {
-        this.store = store;
+        this.licences = licences;
         this.holders = holders;
         this.notifier = notifier;
         this.properties = properties;
@@ -54,18 +56,19 @@ public class LicenceReminderService {
             return 0;
         }
         int sent = 0;
-        for (PartyLicenceStore.Expiring l : store.expiring(tenantId, today, today.plusDays(days.getLast()))) {
-            long left = ChronoUnit.DAYS.between(today, l.validTo());
+        for (PartyLicence l : licences.findExpiring(tenantId, today, today.plusDays(days.getLast()))) {
+            long left = ChronoUnit.DAYS.between(today, l.getValidTo());
             int due = days.stream().filter(d -> d >= left).findFirst().orElseThrow();
-            if (!store.claimReminder(tenantId, l.licenceId(), l.validTo(), due, clock.instant())) {
+            if (licences.claimReminder(tenantId, l.getId(), l.getValidTo(), due, clock.instant()) == 0) {
                 continue;
             }
-            boolean supplier = "SUPPLIER".equals(l.partyType());
-            String title = cut("Licence expiring: " + l.partyName(), 120);
+            Party party = l.getParty();
+            boolean supplier = party.isSupplier();
+            String title = cut("Licence expiring: " + party.getName(), 120);
             var notice = new InAppNotifier.Notice("LICENCE_EXPIRY", InAppNotifier.Severity.WARNING, title,
-                    cut("Licence " + l.number() + " is valid until " + DATE.format(l.validTo()) + ".", 500),
-                    "/masters/" + (supplier ? "suppliers" : "customers") + "/detail?id=" + l.partyId());
-            holders.activeUserIds(tenantId, supplier ? PartyAddService.SUPPLIER_CREATE : PartyAddService.CUSTOMER_CREATE)
+                    cut("Licence " + l.getNumber() + " is valid until " + DATE.format(l.getValidTo()) + ".", 500),
+                    "/masters/" + (supplier ? "suppliers" : "customers") + "/detail?id=" + party.getId());
+            holders.activeUserIds(tenantId, supplier ? PartyPermissions.SUPPLIER_CREATE : PartyPermissions.CUSTOMER_CREATE)
                     .forEach(user -> notifier.notify(user, notice));
             sent++;
         }

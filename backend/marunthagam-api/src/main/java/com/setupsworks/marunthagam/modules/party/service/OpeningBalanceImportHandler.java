@@ -19,7 +19,9 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportHandler;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
-import com.setupsworks.marunthagam.modules.party.repository.PartyGroupStore;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Component;
@@ -41,12 +43,12 @@ class OpeningBalanceImportHandler implements ImportHandler {
     private static final Map<String, String> TYPES = Map.of("supplier", "SUPPLIER", "customer", "CUSTOMER",
             "retailer", "RETAILER");
 
-    private final PartyGroupStore store;
+    private final PartyRepository parties;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    OpeningBalanceImportHandler(PartyGroupStore store, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    OpeningBalanceImportHandler(PartyRepository parties, AuditRecorder audit, Clock clock) {
+        this.parties = parties;
         this.audit = audit;
         this.clock = clock;
     }
@@ -114,8 +116,8 @@ class OpeningBalanceImportHandler implements ImportHandler {
                 errors.add(new RowError(row.text("code") != null ? "code" : "name", "PARTY_OPENING_PARTY_UNKNOWN",
                         "No " + row.text("partyType").toLowerCase(Locale.ROOT)
                                 + " matches this. Add the party first, or check the spelling."));
-            } else if (store.terms(TenantContext.requireTenantId(), id)
-                    .filter(t -> t.openingBalance() != null).isPresent()) {
+            } else if (parties.findByTenantIdAndId(TenantContext.requireTenantId(), id)
+                    .filter(p -> p.getOpeningBalance() != null).isPresent()) {
                 errors.add(new RowError(row.text("code") != null ? "code" : "name", "PARTY_OPENING_EXISTS",
                         "This party already has an opening balance. Change it on the party's page."));
             }
@@ -125,20 +127,17 @@ class OpeningBalanceImportHandler implements ImportHandler {
 
     @Override
     public UUID create(ImportRow row) {
-        UUID tenantId = TenantContext.requireTenantId();
         String type = TYPES.get(lower(row.text("partyType")));
         UUID id = party(row, type);
-        var terms = id == null ? null : store.terms(tenantId, id).orElse(null);
-        if (terms == null) {
+        Party party = id == null ? null
+                : parties.findForUpdate(TenantContext.requireTenantId(), id).orElse(null);
+        if (party == null) {
             throw new ImportRowRejected(List.of(new RowError("code", "PARTY_OPENING_PARTY_UNKNOWN",
                     "This party no longer exists.")));
         }
         BigDecimal amount = new BigDecimal(row.text("amount"));
-        if (!store.setOpening(tenantId, id, amount, side(row), terms.version(),
-                TenantContext.userId().orElse(null), clock.instant())) {
-            throw new ImportRowRejected(List.of(new RowError("code", "COMMON_VERSION_CONFLICT",
-                    "This party was changed meanwhile. Upload the row again.")));
-        }
+        party.changeOpening(amount, side(row), TenantContext.userId().orElse(null), clock.instant());
+        parties.saveAndFlush(party);
         audit.record(AuditEvent.of(AuditAction.UPDATE,
                 "SUPPLIER".equals(type) ? AuditEntity.SUPPLIER : AuditEntity.CUSTOMER, id,
                 "Set the opening balance from an import")
@@ -148,7 +147,8 @@ class OpeningBalanceImportHandler implements ImportHandler {
     }
 
     private UUID party(ImportRow row, String type) {
-        return store.findParty(TenantContext.requireTenantId(), type, row.text("code"), row.text("name"));
+        return parties.findIdByCodeOrName(TenantContext.requireTenantId(), PartyType.valueOf(type), row.text("code"),
+                row.text("name")).orElse(null);
     }
 
     private static String side(ImportRow row) {

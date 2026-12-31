@@ -3,52 +3,58 @@ package com.setupsworks.marunthagam.modules.party.service;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.party.api.CreditCustomers;
-import com.setupsworks.marunthagam.modules.party.repository.CreditStore;
+import com.setupsworks.marunthagam.modules.party.domain.CreditOverride;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.mapper.CreditMapper;
+import com.setupsworks.marunthagam.modules.party.repository.CreditOverrideRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link CreditCustomers} over {@link CreditStore}. No permission check: reporting does that. */
+/** {@link CreditCustomers}. No permission check: reporting does that. */
 @Service
 class CreditCustomerSource implements CreditCustomers {
 
-    private final CreditStore store;
+    private final PartyRepository parties;
+    private final CreditOverrideRepository overrides;
+    private final CreditMapper mapper;
     private final CreditProperties properties;
 
-    CreditCustomerSource(CreditStore store, CreditProperties properties) {
-        this.store = store;
+    CreditCustomerSource(PartyRepository parties, CreditOverrideRepository overrides, CreditMapper mapper,
+            CreditProperties properties) {
+        this.parties = parties;
+        this.overrides = overrides;
+        this.mapper = mapper;
         this.properties = properties;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Customer> search(UUID tenantId, String search) {
-        return store.customers(tenantId, search).stream().map(CreditCustomerSource::view).toList();
+        return parties.findCreditCustomers(tenantId, Set.of(PartyType.CUSTOMER, PartyType.RETAILER),
+                search == null ? "%" : SearchText.contains(search)).stream().map(mapper::toCreditCustomer).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public java.util.Optional<Customer> find(UUID tenantId, UUID customerId) {
-        return store.customer(tenantId, customerId).map(CreditCustomerSource::view);
-    }
-
-    private static Customer view(CreditStore.Customer c) {
-        var e = c.effective();
-        return new Customer(c.id(), c.code(), c.name(), c.type(), e.limit(), e.days(), c.version(),
-                c.openingBalance(), c.openingSide(), c.creditLimit(), c.creditDays(), e.limitSource(),
-                e.daysSource(), c.groupName(), c.maxOpenBills(), c.maxBillAgeDays());
+    public Optional<Customer> find(UUID tenantId, UUID customerId) {
+        return parties.findCustomer(tenantId, customerId).map(mapper::toCreditCustomer);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Map<UUID, LiveOverride> activeOverrides(UUID tenantId, Collection<UUID> customerIds) {
-        return store.live(tenantId, customerIds).entrySet().stream().collect(Collectors.toMap(Map.Entry::getKey,
-                e -> new LiveOverride(e.getValue().id(), e.getValue().amount(), e.getValue().validUntil(),
-                        e.getValue().reason(), e.getValue().grantedAt())));
+        return customerIds.isEmpty() ? Map.of()
+                : overrides.findLive(tenantId, customerIds, overrides.databaseNow()).stream()
+                        .collect(Collectors.toMap(CreditOverride::getPartyId, mapper::toLive));
     }
 
     @Override

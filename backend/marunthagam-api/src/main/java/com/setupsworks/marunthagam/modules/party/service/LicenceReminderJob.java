@@ -2,7 +2,7 @@ package com.setupsworks.marunthagam.modules.party.service;
 
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.party.repository.PartyLicenceStore;
+import com.setupsworks.marunthagam.modules.party.repository.PartyLicenceRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.slf4j.Logger;
@@ -16,12 +16,12 @@ class LicenceReminderJob {
 
     private static final Logger log = LoggerFactory.getLogger(LicenceReminderJob.class);
 
-    private final PartyLicenceStore store;
+    private final PartyLicenceRepository licences;
     private final LicenceReminderService service;
     private final LicenceReminderProperties properties;
 
-    LicenceReminderJob(PartyLicenceStore store, LicenceReminderService service, LicenceReminderProperties properties) {
-        this.store = store;
+    LicenceReminderJob(PartyLicenceRepository licences, LicenceReminderService service, LicenceReminderProperties properties) {
+        this.licences = licences;
         this.service = service;
         this.properties = properties;
     }
@@ -31,7 +31,7 @@ class LicenceReminderJob {
         if (!properties.enabled()) {
             return;
         }
-        for (UUID tenantId : TenantContext.callAsSystem(store::activeTenantIds)) {
+        for (UUID tenantId : TenantContext.callAsSystem(licences::activeTenantIds)) {
             try {
                 TenantContext.callAs(tenantId, null, service::remind);
             } catch (RuntimeException e) {

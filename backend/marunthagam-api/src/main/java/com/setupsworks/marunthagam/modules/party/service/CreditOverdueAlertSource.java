@@ -6,13 +6,16 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.notification.api.AlertRecipients;
 import com.setupsworks.marunthagam.modules.notification.api.AlertSource;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier.Notice;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier.Severity;
-import com.setupsworks.marunthagam.modules.party.repository.CreditAlertStore;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.OpeningBillRepository;
+import com.setupsworks.marunthagam.modules.party.repository.OpeningBillRepository.OverdueBill;
 
 import org.springframework.stereotype.Service;
 
@@ -32,11 +35,13 @@ class CreditOverdueAlertSource implements AlertSource {
     static final String RECIPIENT_PERMISSION = "party.outstanding.view";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
-    private final CreditAlertStore store;
+    private static final Set<PartyType> CUSTOMERS = Set.of(PartyType.CUSTOMER, PartyType.RETAILER);
+
+    private final OpeningBillRepository bills;
     private final AlertRecipients recipients;
 
-    CreditOverdueAlertSource(CreditAlertStore store, AlertRecipients recipients) {
-        this.store = store;
+    CreditOverdueAlertSource(OpeningBillRepository bills, AlertRecipients recipients) {
+        this.bills = bills;
         this.recipients = recipients;
     }
 
@@ -50,21 +55,21 @@ class CreditOverdueAlertSource implements AlertSource {
         if (threshold == null) {
             return List.of();
         }
-        List<CreditAlertStore.OverdueBill> bills = store.overdue(tenantId, today.minusDays(threshold));
-        if (bills.isEmpty()) {
+        List<OverdueBill> overdue = bills.findOverdue(tenantId, CUSTOMERS, today.minusDays(threshold));
+        if (overdue.isEmpty()) {
             return List.of();
         }
         List<UUID> people = recipients.holdersOf(tenantId, RECIPIENT_PERMISSION);
         String week = AlertSource.week(today);
-        return bills.stream().map(b -> {
-            long late = ChronoUnit.DAYS.between(b.dueDate(), today);
-            String amount = b.amount().setScale(2, RoundingMode.HALF_UP).toPlainString();
-            return new Finding(b.billId() + ":" + week, people,
-                    new Notice(CODE, Severity.WARNING, AlertSource.cut("Credit overdue: " + b.partyName(), 120),
-                            AlertSource.cut("Bill " + b.billNo() + " of Rs " + amount + " was due on "
-                                    + DATE.format(b.dueDate()) + " (" + late + (late == 1 ? " day" : " days")
+        return overdue.stream().map(b -> {
+            long late = ChronoUnit.DAYS.between(b.getDueDate(), today);
+            String amount = b.getAmount().setScale(2, RoundingMode.HALF_UP).toPlainString();
+            return new Finding(b.getBillId() + ":" + week, people,
+                    new Notice(CODE, Severity.WARNING, AlertSource.cut("Credit overdue: " + b.getPartyName(), 120),
+                            AlertSource.cut("Bill " + b.getBillNo() + " of Rs " + amount + " was due on "
+                                    + DATE.format(b.getDueDate()) + " (" + late + (late == 1 ? " day" : " days")
                                     + " overdue).", 500),
-                            "/masters/customers/detail?id=" + b.partyId()));
+                            "/masters/customers/detail?id=" + b.getPartyId()));
         }).toList();
     }
 }

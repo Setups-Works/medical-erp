@@ -6,7 +6,6 @@ import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalHandler;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
@@ -14,12 +13,11 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
+import com.setupsworks.marunthagam.modules.party.dto.request.CreditOverrideAskRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditOverrideAskResponse;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,13 +30,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class CreditOverrideRequestService implements ApprovalHandler {
 
     public static final String TYPE = "CREDIT_OVERRIDE";
-    static final String REQUEST = "approval.credit.request";
+    private static final String GRANT = "credit.override.grant";
     private static final Pattern MONEY = Pattern.compile("^\\d{1,12}(\\.\\d{1,2})?$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
-
-    @Schema(name = "CreditOverrideAsk")
-    public record Asked(UUID requestId) {
-    }
 
     private final ApprovalGate gate;
     private final CustomerLookup customers;
@@ -59,30 +53,29 @@ public class CreditOverrideRequestService implements ApprovalHandler {
     }
 
     @Transactional
-    public Asked ask(UUID customerId, String amountText, String noteText) {
-        permissions.require(REQUEST);
+    public CreditOverrideAskResponse ask(UUID customerId, CreditOverrideAskRequest in) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElseThrow();
-        var customer = customers.find(tenantId, customerId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
+        var customer = customers.find(tenantId, customerId).orElseThrow(PartyErrors::customerNotFound);
         if (!customer.active() || customer.merged()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_MERGED", "This customer is inactive or merged.");
+            throw PartyErrors.conflict("PARTY_MERGED", "This customer is inactive or merged.");
         }
-        String amountClean = amountText == null ? "" : amountText.strip();
+        String amountClean = in.amount() == null ? "" : in.amount().strip();
         if (!MONEY.matcher(amountClean).matches() || new BigDecimal(amountClean).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill amount you need, above 0, with up to 2 decimals.").setProperty("field", "amount");
+            throw PartyErrors.invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID", "Enter the bill amount you need, above 0, with up to 2 decimals.").setProperty("field", "amount");
         }
-        String note = noteText == null || noteText.isBlank() ? null : noteText.strip().replaceAll("\\s+", " ");
+        String note = in.note() == null || in.note().isBlank() ? null : in.note().strip().replaceAll("\\s+", " ");
         if (note == null || note.length() < 3 || note.length() > 100 || CONTROL.matcher(note).find()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PARTY_CREDIT_REASON_INVALID", "Say why, in 3 to 100 characters.").setProperty("field", "note");
+            throw PartyErrors.invalid("PARTY_CREDIT_REASON_INVALID", "Say why, in 3 to 100 characters.").setProperty("field", "note");
         }
         if (gate.pendingFor(TYPE, customerId)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_CREDIT_OVERRIDE_REQUESTED", "A request for this customer is already waiting for a manager.");
+            throw PartyErrors.conflict("PARTY_CREDIT_OVERRIDE_REQUESTED", "A request for this customer is already waiting for a manager.");
         }
         BigDecimal amount = new BigDecimal(amountClean);
         var result = gate.requestFor(TYPE, UUID.randomUUID(), customerId, customer.name(), null, amount, "Credit override of " + amountClean + " for " + customer.name() + ": " + note, userId);
         // After the request: it is made in its own transaction and the audit log is a chain (see ApprovalGate), so no audit entry may come first.
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.CUSTOMER_CREDIT, customerId, "Asked for a credit override of " + amountClean + " for " + customer.name()));
-        return new Asked(result.requestId());
+        return new CreditOverrideAskResponse(result.requestId());
     }
 
     @Override
@@ -92,6 +85,7 @@ public class CreditOverrideRequestService implements ApprovalHandler {
 
     @Override
     public void approved(Request r) {
+        permissions.require(GRANT); // the approver, who came in through the approval inbox
         int hours = Math.min(properties.hours(), credit.overrideMaxHours());
         // The database clock is the override rules' clock; a little inside the window keeps the grant under its maximum.
         Instant until = Instant.now().plus(Math.max(1, hours) * 60L - 1, ChronoUnit.MINUTES);
