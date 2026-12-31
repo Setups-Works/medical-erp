@@ -78,7 +78,7 @@ export function DocumentMasterForm({ kind, master, onDone }: { kind: DocumentMas
       {formError && <Callout tone="critical">{formError}</Callout>}
       <div className="grid gap-3 md:grid-cols-2">
         {carries.includes("code") && (
-          <Field label="Code" error={errors.code?.message} hint="1 to 10 letters or digits, for example RV1." required>
+          <Field label="Code" error={errors.code?.message} hint={kind === "payment-modes" ? "1 to 10 letters or digits. Use CASH for cash: only that code goes to your cash ledger, the rest go to the bank." : "1 to 10 letters or digits, for example RV1."} required>
             <Input autoComplete="off" autoFocus maxLength={10} className="font-mono uppercase" data-testid="master-code" {...form.register("code")} />
           </Field>
         )}
