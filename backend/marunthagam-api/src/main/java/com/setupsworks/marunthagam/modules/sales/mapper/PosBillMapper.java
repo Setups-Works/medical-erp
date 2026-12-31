@@ -36,8 +36,6 @@ import org.mapstruct.Mapping;
 public interface PosBillMapper {
 
     @Mapping(target = "withOffers", constant = "true")
-    @Mapping(target = "withLines", ignore = true)
-    @Mapping(target = "withSafetyConfirmed", ignore = true)
     CounterBill toBill(PosBillRequest request);
 
     @Mapping(target = "grandTotal", source = "bill.totals.grandTotal", qualifiedByName = "amount")
