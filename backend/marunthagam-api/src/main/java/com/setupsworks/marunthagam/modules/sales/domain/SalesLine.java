@@ -51,6 +51,19 @@ public class SalesLine extends TenantScopedEntity {
             @Column(name = "converted_from_name") String convertedFromName) {
     }
 
+    /**
+     * What only an office invoice sets. {@code replacement}: the line replaces returned goods (RET-07). {@code orderLineId}: the line of
+     * the sales order it delivers, {@code orderFree} when these are that line's free goods.
+     */
+    @Embeddable
+    public record Terms(
+            @Column(name = "free_qty") BigDecimal freeQty, @Column(name = "cash_discount_pct") BigDecimal cashDiscountPct,
+            @Column(name = "special_discount_pct") BigDecimal specialDiscountPct, boolean replacement,
+            @Column(name = "order_line_id") UUID orderLineId, @Column(name = "order_free") boolean orderFree) {
+
+        static final Terms NONE = new Terms(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, false, null, false);
+    }
+
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "invoice_id", nullable = false, updatable = false)
     private SalesInvoice invoice;
@@ -73,10 +86,14 @@ public class SalesLine extends TenantScopedEntity {
     @Embedded
     private Switched switched;
 
+    @Embedded
+    private Terms terms;
+
     protected SalesLine() {
     }
 
-    SalesLine(SalesInvoice invoice, UUID id, int lineNo, Goods goods, Quantity quantity, Amounts amounts, Switched switched) {
+    SalesLine(SalesInvoice invoice, UUID id, int lineNo, Goods goods, Quantity quantity, Amounts amounts, Switched switched,
+            Terms terms) {
         super(id, invoice.getTenantId(), invoice.getCreatedBy(), invoice.getCreatedAt());
         this.invoice = invoice;
         this.branchId = invoice.getBranchId();
@@ -85,11 +102,16 @@ public class SalesLine extends TenantScopedEntity {
         this.quantity = quantity;
         this.amounts = amounts;
         this.switched = switched;
+        this.terms = terms;
     }
 
     /** Null on a line that is as it was asked for. */
     public Switched getSwitched() {
         return switched;
+    }
+
+    public Terms getTerms() {
+        return terms;
     }
 
     public SalesInvoice getInvoice() {

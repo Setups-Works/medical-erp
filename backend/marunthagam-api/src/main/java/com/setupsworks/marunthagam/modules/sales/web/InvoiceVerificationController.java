@@ -1,7 +1,7 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceVerificationResponse;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoicePrintService;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoicePrintService.Verification;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirements;
@@ -33,7 +33,7 @@ class InvoiceVerificationController {
     @SecurityRequirements
     @Operation(summary = "Check a printed invoice from its QR code",
             description = "404 SALES_VERIFICATION_NOT_FOUND for an unknown, malformed or draft token: one answer, so tokens can't be probed.")
-    Verification verify(@PathVariable String token) {
+    SalesInvoiceVerificationResponse verify(@PathVariable String token) {
         return service.verify(token);
     }
 }

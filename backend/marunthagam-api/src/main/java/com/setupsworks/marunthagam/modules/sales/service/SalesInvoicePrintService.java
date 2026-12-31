@@ -3,37 +3,43 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.sales.dto.response.PrintDesignResponse;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Letterhead;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.PrintRow;
-import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.PrintTemplateOption;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceCharge;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesPrintLog;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesLabelPrintRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesPrintRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceVerificationResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintCopyResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintEInvoiceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintLetterheadResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintResultResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTaxRowResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintViewResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintWordingResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesPrintMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReferenceRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintLogRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.PracticeCompanies;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -57,49 +63,15 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SalesInvoicePrintService {
 
-    public static final String PRINT = "sales.invoice.print";
     static final int HISTORY_LIMIT = 20;
     private static final Pattern TOKEN = Pattern.compile("^[0-9a-f]{32}$");
 
-    @Schema(name = "SalesPrintCopy")
-    public record PrintCopy(int copyNo, boolean duplicate, String template, UUID printedBy, String printedByName,
-            Instant printedAt) {}
-
-    @Schema(name = "SalesPrintLetterhead")
-    /** {@code billStatement}: what the law makes a composition dealer print on a bill of supply; null on any other bill. */
-    public record PrintLetterhead(String companyName, String tradeName, String gstin, String companyAddress,
-            String companyPhone, String companyEmail, String branchAddress, String branchPhone, String billStatement) {}
-
-    /** One row of the GST summary a printed bill carries: the lines of one rate added up (exact decimals, in Java). */
-    @Schema(name = "SalesPrintTaxRow")
-    public record TaxRow(String gstRate, String taxable, String cgst, String sgst, String igst) {}
-
-    /** The wording the business set in Settings (group Printing): header lines, terms, bank details, declaration. */
-    @Schema(name = "SalesPrintWording")
-    public record PrintWording(String headerLines, String terms, String bankDetails, String declaration) {}
-
-    /** What the government's invoice portal returned (WHS-06). Null until the invoice has an IRN. */
-    @Schema(name = "SalesPrintEInvoice")
-    public record PrintEInvoice(String irn, String ackNo, Instant ackAt, String signedQr) {}
-
-    /** {@code trade}: what the wholesale paper adds (DOC-07); null on a retail bill. */
-    @Schema(name = "SalesPrintView")
-    public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, PrintWording wording, String upiUri,
-            PrintEInvoice einvoice, PrintDesignResponse design, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
-            int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history, boolean practice,
-            TradeInvoiceFacts.Trade trade) {}
-
-    @Schema(name = "SalesPrintResult")
-    public record PrintResult(PrintCopy copy, String verifyToken, int printCount, boolean replayed) {}
-
-    @Schema(name = "SalesInvoiceVerification")
-    public record Verification(String docNo, LocalDate docDate, String status, String net, String branchName,
-            String companyName) {}
-
     private final SalesInvoiceService invoices;
-    private final SalesInvoiceStore invoiceStore;
-    private final SalesPrintStore store;
-    private final PermissionChecker permissions;
+    private final SalesInvoiceRepository invoiceRows;
+    private final InvoiceReadRepository reads;
+    private final InvoiceReferenceRepository references;
+    private final SalesPrintLogRepository prints;
+    private final SalesPrintMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
     private final SettingsFacade settings;
@@ -107,54 +79,62 @@ public class SalesInvoicePrintService {
     private final PracticeCompanies practice;
     private final TradeInvoiceFacts trade;
 
-    SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceStore invoiceStore, SalesPrintStore store,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs,
+    SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceRepository invoiceRows, InvoiceReadRepository reads,
+            InvoiceReferenceRepository references, SalesPrintLogRepository prints, SalesPrintMapper mapper,
+            AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs,
             PracticeCompanies practice, TradeInvoiceFacts trade) {
         this.trade = trade;
         this.practice = practice;
         this.designs = designs;
         this.invoices = invoices;
-        this.invoiceStore = invoiceStore;
-        this.store = store;
-        this.permissions = permissions;
+        this.invoiceRows = invoiceRows;
+        this.reads = reads;
+        this.references = references;
+        this.prints = prints;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
         this.settings = settings;
     }
 
     @Transactional(readOnly = true)
-    public PrintView view(UUID id) {
-        permissions.require(PRINT);
+    public SalesPrintViewResponse view(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        InvoiceDetail inv = invoices.load(id);
+        SalesInvoiceDetailResponse inv = invoices.load(id);
         if (!"POSTED".equals(inv.status())) {
             throw notPosted();
         }
-        Letterhead l = store.letterhead(tenantId, id).orElseThrow(SalesInvoicePrintService::notFound);
-        List<PrintCopy> history = store.history(tenantId, id, HISTORY_LIMIT).stream()
-                .map(SalesInvoicePrintService::copy).toList();
-        int last = store.lastCopyNo(tenantId, id);
-        String token = store.token(tenantId, id);
-        PrintWording wording = new PrintWording(settings.text("invoice.header_lines"), settings.text("invoice.terms"),
+        SalesPrintLetterheadResponse l = letterhead(tenantId, id);
+        SalesInvoice invoice = invoiceRows.findByTenantIdAndIdAndStatusNot(tenantId, id, SalesInvoiceStatus.DRAFT).orElseThrow(SalesInvoicePrintService::notFound);
+        List<SalesPrintCopyResponse> history = prints.findLatest(tenantId, id, HISTORY_LIMIT).stream().map(mapper::toCopy).toList();
+        int last = prints.findLastCopyNo(tenantId, id);
+        SalesPrintWordingResponse wording = new SalesPrintWordingResponse(settings.text("invoice.header_lines"), settings.text("invoice.terms"),
                 settings.text("invoice.bank_details"), settings.text("invoice.declaration"));
-        PrintEInvoice einv = store.einvoice(tenantId, id)
-                .map(e -> new PrintEInvoice(e.irn(), e.ackNo(), e.ackAt(), e.signedQr())).orElse(null);
-        return new PrintView(inv, letterhead(l), wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv),
-                einv, designs.effective("SALES_INVOICE"), templates(tenantId), inv.printTemplate(), token, last, last + 1,
+        return new SalesPrintViewResponse(inv, l, wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv), einvoice(tenantId, id),
+                designs.effective("SALES_INVOICE"), invoices.printTemplates(), inv.printTemplate(), invoice.getVerifyToken(), last, last + 1,
                 taxSummary(inv, trade.taxedCharges(tenantId, inv)), history, practice.isPractice(tenantId), trade.of(tenantId, inv));
+    }
+
+    SalesPrintLetterheadResponse letterhead(UUID tenantId, UUID id) {
+        return reads.findLetterhead(tenantId, id).map(mapper::toLetterhead).orElseThrow(SalesInvoicePrintService::notFound);
+    }
+
+    /** What the portal answered; null until the invoice has an IRN, and after it was cancelled. */
+    SalesPrintEInvoiceResponse einvoice(UUID tenantId, UUID id) {
+        return reads.findFacts(tenantId, id).filter(f -> f.getIrn() != null && f.getCancelledAt() == null).map(mapper::toEInvoice).orElse(null);
     }
 
     /** Dosage labels (INV-21): an audit entry only, so no health information about a patient is kept. */
     @Transactional
-    public void labelsPrinted(UUID id, List<Integer> lineNos) {
-        permissions.require(PRINT);
-        InvoiceDetail inv = invoices.load(id);
+    public void labelsPrinted(UUID id, SalesLabelPrintRequest in) {
+        List<Integer> lineNos = in.lineNos();
+        SalesInvoiceDetailResponse inv = invoices.load(id);
         if (!"POSTED".equals(inv.status())) {
             throw notPosted();
         }
-        List<Integer> known = inv.lines().stream().map(SalesInvoiceService.DetailLine::lineNo).toList();
+        List<Integer> known = inv.lines().stream().map(SalesInvoiceLineResponse::lineNo).toList();
         if (!known.containsAll(lineNos)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_LABEL_LINE_UNKNOWN",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_LABEL_LINE_UNKNOWN",
                     "That medicine is not on this bill.");
         }
         audit.record(AuditEvent.of(AuditAction.PRINT, AuditEntity.SALES_INVOICE, id,
@@ -162,56 +142,46 @@ public class SalesInvoicePrintService {
     }
 
     @Transactional
-    public PrintResult print(UUID id, String template, UUID idempotencyKey) {
-        permissions.require(PRINT);
+    public SalesPrintResultResponse print(UUID id, SalesPrintRequest in, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null && userId != null) {
-            Optional<PrintRow> done = store.findByKey(tenantId, userId, idempotencyKey);
+            var done = prints.findByKey(tenantId, userId, idempotencyKey);
             if (done.isPresent()) {
-                String token = store.token(tenantId, id);
-                return new PrintResult(copy(done.get()), token, store.lastCopyNo(tenantId, id), true);
+                String token = invoiceRows.findByTenantIdAndIdAndStatusNot(tenantId, id, SalesInvoiceStatus.DRAFT).map(SalesInvoice::getVerifyToken).orElse(null);
+                return new SalesPrintResultResponse(mapper.toCopy(done.get()), token, prints.findLastCopyNo(tenantId, id), true);
             }
         }
-        var inv = store.lockInvoice(tenantId, id).orElseThrow(SalesInvoicePrintService::notFound);
-        if (!"POSTED".equals(inv.status())) {
+        // Locked, so two prints of one bill take copy numbers one after the other.
+        SalesInvoice invoice = invoiceRows.findForUpdate(tenantId, id).filter(i -> i.getStatus() != SalesInvoiceStatus.DRAFT)
+                .orElseThrow(SalesInvoicePrintService::notFound);
+        if (invoice.getStatus() != SalesInvoiceStatus.POSTED) {
             throw notPosted();
         }
-        String code = template == null ? "" : template.trim().toUpperCase(java.util.Locale.ROOT);
-        if (!invoiceStore.templateExists(tenantId, code)) {
-            MarunthagamException e = new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PRINT_TEMPLATE_INVALID",
-                    "Choose one of the print layouts shown.");
-            e.setProperty("field", "template");
-            throw e;
+        String code = in.template().trim().toUpperCase(Locale.ROOT);
+        if (!references.existsByTenantIdAndCodeAndActiveTrue(tenantId, code)) {
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_PRINT_TEMPLATE_INVALID", "Choose one of the print layouts shown.")
+                    .setProperty("field", "template");
         }
-        String token = inv.verifyToken();
-        if (token == null) {
-            token = UUID.randomUUID().toString().replace("-", "");
-            store.setToken(tenantId, id, token);
-        }
-        int copyNo = store.lastCopyNo(tenantId, id) + 1;
-        Instant now = clock.instant();
-        store.insert(tenantId, Uuids.v7(), inv.branchId(), id, copyNo, code, userId, idempotencyKey, now);
-        String docNo = invoices.load(id).docNo();
+        String token = invoice.verifyToken(UUID.randomUUID().toString().replace("-", ""));
+        int copyNo = prints.findLastCopyNo(tenantId, id) + 1;
+        prints.saveAndFlush(new SalesPrintLog(invoice, copyNo, code, idempotencyKey, userId, clock.instant()));
         audit.record(AuditEvent.of(AuditAction.PRINT, AuditEntity.SALES_INVOICE, id,
-                copyNo == 1 ? "Printed sales invoice " + docNo + " (original, " + code + ")"
-                        : "Reprinted sales invoice " + docNo + " (duplicate copy " + copyNo + ", " + code + ")"));
-        PrintCopy c = copy(store.copy(tenantId, id, copyNo).orElseThrow());
-        return new PrintResult(c, token, copyNo, false);
+                copyNo == 1 ? "Printed sales invoice " + invoice.getDocNo() + " (original, " + code + ")"
+                        : "Reprinted sales invoice " + invoice.getDocNo() + " (duplicate copy " + copyNo + ", " + code + ")"));
+        return new SalesPrintResultResponse(mapper.toCopy(prints.findLatest(tenantId, id, 1).getFirst()), token, copyNo, false);
     }
 
     /**
      * Public, no sign-in: the QR's token decides which invoice. Same answer for unknown, malformed and draft. Not
      * transactional on purpose: the connection must be taken inside the system scope (RLS bypass), not before it.
      */
-    public Verification verify(String token) {
+    public SalesInvoiceVerificationResponse verify(String token) {
         if (token == null || !TOKEN.matcher(token).matches()) {
             throw verifyNotFound();
         }
-        return TenantContext.callAsSystem(() -> store.verify(token)
-                .map(v -> new Verification(v.docNo(), v.docDate(), v.status(), v.net().setScale(4, java.math.RoundingMode.HALF_UP).toPlainString(),
-                        v.branchName(), v.companyName()))
-                .orElseThrow(SalesInvoicePrintService::verifyNotFound));
+        return TenantContext.callAsSystem(() -> reads.findVerified(token)).map(mapper::toVerification)
+                .orElseThrow(SalesInvoicePrintService::verifyNotFound);
     }
 
     private static final int SCALE = 4;
@@ -221,16 +191,16 @@ public class SalesInvoicePrintService {
      * (NPCI's UPI linking specification). Empty setting or a total of zero: no QR. The total is the bill's exact
      * rounded net, written with two decimals.
      */
-    static String upiUri(String upiId, String payee, InvoiceDetail inv) {
+    static String upiUri(String upiId, String payee, SalesInvoiceDetailResponse inv) {
         if (upiId == null || upiId.isBlank() || inv.totals() == null) {
             return null;
         }
-        java.math.BigDecimal net = new java.math.BigDecimal(inv.totals().net());
+        BigDecimal net = new BigDecimal(inv.totals().net());
         if (net.signum() <= 0) {
             return null;
         }
         return "upi://pay?pa=" + enc(upiId.trim()) + "&pn=" + enc(payee) + "&am="
-                + net.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString() + "&cu=INR&tr=" + enc(inv.docNo())
+                + net.setScale(2, RoundingMode.HALF_UP).toPlainString() + "&cu=INR&tr=" + enc(inv.docNo())
                 + "&tn=" + enc(inv.docNo());
     }
 
@@ -242,8 +212,8 @@ public class SalesInvoicePrintService {
      * Lines and taxed charges (freight and the like) grouped by GST rate, lowest rate first, so the table adds up to the
      * invoice's tax. Amounts are added as BigDecimal, never as doubles.
      */
-    static List<TaxRow> taxSummary(InvoiceDetail inv, List<WholesaleInvoiceStore.Charge> taxedCharges) {
-        java.util.Map<java.math.BigDecimal, java.math.BigDecimal[]> byRate = new java.util.TreeMap<>();
+    static List<SalesPrintTaxRowResponse> taxSummary(SalesInvoiceDetailResponse inv, List<InvoiceCharge.Billed> taxedCharges) {
+        Map<BigDecimal, BigDecimal[]> byRate = new java.util.TreeMap<>();
         for (var l : inv.lines()) {
             addTax(byRate, l.gstRate(), l.taxable(), l.cgst(), l.sgst(), l.igst());
         }
@@ -252,57 +222,43 @@ public class SalesInvoicePrintService {
                 addTax(byRate, service.gstRate(), service.taxable(), service.cgst(), service.sgst(), service.igst());
             }
         }
-        boolean interState = new java.math.BigDecimal(inv.totals().igst()).signum() != 0;
+        boolean interState = new BigDecimal(inv.totals().igst()).signum() != 0;
         for (var c : taxedCharges) {
             // The same halves as when the invoice was made.
-            java.math.BigDecimal half = interState ? java.math.BigDecimal.ZERO
-                    : c.gstAmount().divide(new java.math.BigDecimal("2"), SCALE, java.math.RoundingMode.HALF_UP);
+            BigDecimal half = interState ? BigDecimal.ZERO
+                    : c.gstAmount().divide(new BigDecimal("2"), SCALE, RoundingMode.HALF_UP);
             addTax(byRate, c.gstRate().toPlainString(), c.amount().toPlainString(), half.toPlainString(),
                     interState ? "0" : c.gstAmount().subtract(half).toPlainString(), interState ? c.gstAmount().toPlainString() : "0");
         }
-        return byRate.entrySet().stream().map(e -> new TaxRow(
-                e.getKey().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
-                e.getValue()[0].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString(),
-                e.getValue()[1].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString(),
-                e.getValue()[2].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString(),
-                e.getValue()[3].setScale(SCALE, java.math.RoundingMode.HALF_UP).toPlainString())).toList();
+        return byRate.entrySet().stream().map(e -> new SalesPrintTaxRowResponse(
+                e.getKey().setScale(2, RoundingMode.HALF_UP).toPlainString(),
+                e.getValue()[0].setScale(SCALE, RoundingMode.HALF_UP).toPlainString(),
+                e.getValue()[1].setScale(SCALE, RoundingMode.HALF_UP).toPlainString(),
+                e.getValue()[2].setScale(SCALE, RoundingMode.HALF_UP).toPlainString(),
+                e.getValue()[3].setScale(SCALE, RoundingMode.HALF_UP).toPlainString())).toList();
     }
 
-    private static void addTax(java.util.Map<java.math.BigDecimal, java.math.BigDecimal[]> byRate, String rate,
+    private static void addTax(Map<BigDecimal, BigDecimal[]> byRate, String rate,
             String... amounts) {
-        java.math.BigDecimal[] sums = byRate.computeIfAbsent(new java.math.BigDecimal(rate),
-                r -> new java.math.BigDecimal[] { java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO,
-                        java.math.BigDecimal.ZERO, java.math.BigDecimal.ZERO });
+        BigDecimal[] sums = byRate.computeIfAbsent(new BigDecimal(rate),
+                r -> new BigDecimal[] { BigDecimal.ZERO, BigDecimal.ZERO,
+                        BigDecimal.ZERO, BigDecimal.ZERO });
         for (int i = 0; i < amounts.length; i++) {
-            sums[i] = sums[i].add(new java.math.BigDecimal(amounts[i]));
+            sums[i] = sums[i].add(new BigDecimal(amounts[i]));
         }
     }
 
-    private List<PrintTemplateOption> templates(UUID tenantId) {
-        return invoiceStore.printTemplates(tenantId).stream()
-                .map(t -> new PrintTemplateOption(t.code(), t.name(), t.paperSize())).toList();
-    }
-
-    private static PrintLetterhead letterhead(Letterhead l) {
-        return new PrintLetterhead(l.companyName(), l.tradeName(), l.gstin(), l.companyAddress(), l.companyPhone(),
-                l.companyEmail(), l.branchAddress(), l.branchPhone(), l.billStatement());
-    }
-
-    private static PrintCopy copy(PrintRow r) {
-        return new PrintCopy(r.copyNo(), r.copyNo() > 1, r.template(), r.printedBy(), r.printedByName(), r.printedAt());
-    }
-
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
     }
 
     private static MarunthagamException notPosted() {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_PRINT_NOT_POSTED",
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_PRINT_NOT_POSTED",
                 "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
     }
 
     private static MarunthagamException verifyNotFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_VERIFICATION_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_VERIFICATION_NOT_FOUND",
                 "We could not find an invoice for this code.");
     }
 }

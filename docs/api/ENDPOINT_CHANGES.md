@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 168 of 182 have moved.
+60 have moved (31-12-2026). In sales, all 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -1078,6 +1078,27 @@ Holding or discarding a bill for an online order still needs `sales.held.view` a
 `POST /pos/conversions` also needs `sales.bill.create`, and `POST /pos/offline-bills/{id}/retry` the permission of the document, as before.
 Two requests with one `Idempotency-Key` at the same moment: the second now waits and gets the first one's bill (200) instead of 409 `COMMON_IDEMPOTENCY_IN_PROGRESS`.
 
-### Sales: not moved yet
+### Sales invoices, printing and wholesale invoices: moved
 
-The other sales endpoints (14).
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales/invoices/print-options` | `sales.invoice.view` | same | none | same | none |
+| `POST /api/v1/sales/invoices` | `sales.invoice.create` | same | same | same | none |
+| `POST /api/v1/sales/invoices/{id}/post` | `sales.invoice.post` | same | none | same | none |
+| `GET /api/v1/sales/invoices` | `sales.invoice.view` | same | none | same | none |
+| `GET /api/v1/sales/invoices/{id}` | `sales.invoice.view` | same | none | same | none |
+| `POST /api/v1/sales/invoices/{id}/label-prints` | `sales.invoice.print` | same | same | same | none |
+| `GET /api/v1/sales/invoices/{id}/print` | `sales.invoice.print` | same | none | same | none |
+| `POST /api/v1/sales/invoices/{id}/prints` | `sales.invoice.print` | same | same | same | none |
+| `GET /api/v1/public/invoice-verification/{token}` | none, the token is the key | same | none | same | none |
+| `GET /api/v1/wholesale/invoices/options` | `sales.invoice.view` | same | none | same | none |
+| `GET /api/v1/wholesale/invoices/{id}` | `sales.invoice.view` | same | none | same | none |
+| `PUT /api/v1/wholesale/invoices/{id}/dispatch` | `sales.invoice.dispatch` | same | same | same | none |
+| `POST /api/v1/wholesale/invoices/{id}/einvoice` | `sales.invoice.einvoice` | same | none | same | none |
+| `POST /api/v1/wholesale/invoices/{id}/einvoice/cancel` | `sales.invoice.einvoice` | same | same | same | none |
+
+`PUT /wholesale/invoices/{id}/dispatch` and the two e-invoice actions also need `sales.invoice.view`, as before.
+The first save of the dispatch details still needs no `If-Match`; one that is sent but unreadable is now 400 `COMMON_IF_MATCH_INVALID` instead of ignored.
+Two `POST /sales/invoices` with one `Idempotency-Key` at the same moment: the second now waits and gets the first one's invoice (200).
+
+Nothing is left to move in sales.
