@@ -41,6 +41,8 @@ class RequestFlowTest {
             "party.PartyInterest", "party.PartyMerge", "party.PartyOptions", "party.PartyRegistration",
             "party.PartyRoleLink", "party.PartyTax", "party.PartyTerms", "party.PartyTransport",
             "party.PartyWhatsappConsent", "party.PaymentReminder", "party.Supplier",
+            "pricing.DiscountPolicy", "pricing.FreeQtyScheme", "pricing.Offer", "pricing.PriceList",
+            "pricing.PricingRule", "pricing.TradeScheme",
             "payment.BankAccount", "payment.Cheque", "payment.ChequeBounce", "payment.CollectionSheet",
             "payment.CounterPayment", "payment.CustomerReceipt", "payment.GatewayPayment", "payment.PaymentGateway",
             "payment.SupplierBank", "payment.SupplierPayment",
