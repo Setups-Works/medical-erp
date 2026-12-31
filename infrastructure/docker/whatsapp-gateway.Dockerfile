@@ -1,9 +1,10 @@
 # Linked-phone WhatsApp gateway (ADR-0032). Build from the repo root:
 #   docker build -f infrastructure/docker/whatsapp-gateway.Dockerfile -t meno-whatsapp-gateway .
-FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e AS build
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS build
 WORKDIR /src
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
-RUN corepack enable
+# Node 25 and later no longer include corepack.
+RUN npm install -g corepack@0.37.0 && corepack enable
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/whatsapp-gateway/package.json apps/whatsapp-gateway/
 RUN pnpm install --frozen-lockfile --ignore-scripts --filter @marunthagam/whatsapp-gateway
@@ -12,7 +13,7 @@ RUN pnpm --filter @marunthagam/whatsapp-gateway build \
  && rm -rf node_modules apps/whatsapp-gateway/node_modules \
  && pnpm install --frozen-lockfile --ignore-scripts --prod --filter @marunthagam/whatsapp-gateway
 
-FROM node:22-bookworm-slim@sha256:c88745c2d38bc82ba20d2bdfdb18423b1d2b8968dbcfc6dbae140044ed14b31e
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 WORKDIR /app
 COPY --from=build /src/node_modules node_modules
 COPY --from=build /src/apps/whatsapp-gateway apps/whatsapp-gateway
