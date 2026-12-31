@@ -7,7 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved.
+**Status:** all 82 catalog endpoints (30-12-2026), all 55 party endpoints and all 68 payment endpoints (31-12-2026) have
+moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -238,5 +239,117 @@ What a caller can notice in this module:
   (`PARTY_ROLE_LINK_NOT_FOUND`); before, the body was empty.
 - `POST /api/v1/party-registrations/{id}/approve` also needs `party.customer.create`, as before.
 - Clearing a party's reminders no longer sets their version back to 0.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+## payment
+
+Where the table has several permissions, any one of them gets past the controller; the service then decides what that
+person may see or do (a field collector sees only their own receipts).
+
+### Bank accounts and supplier bank details: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/bank-accounts` | `payment.bank.view` | same | same | same | none |
+| `POST /api/v1/bank-accounts` | `payment.bank.manage` | same | same | same | none |
+| `PUT /api/v1/bank-accounts/{id}` | `payment.bank.manage` | same | same | same | none |
+| `GET /api/v1/suppliers/{supplierId}/bank-account` | `party.supplier.view` | same | none | same | none |
+| `PUT /api/v1/suppliers/{supplierId}/bank-account` | `party.bank.manage` | same | same | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/accounts` | `party.bank.manage` | same | same | same | none |
+| `DELETE /api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}` | `party.bank.manage` | same | none | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}/make-primary` | `party.bank.manage` or `party.bank.approve` | same | none | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/approve` | `party.bank.approve` | same | none | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/reject` | `party.bank.approve` | same | same | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw` | `party.bank.manage` | same | none | same | none |
+
+### Supplier payments: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/supplier-payments/options` | `payment.supplier.view` or `payment.supplier.manage` | same | none | same | none |
+| `GET /api/v1/supplier-payments` | `payment.supplier.view` or `payment.supplier.manage` | same | same | same | none |
+| `GET /api/v1/supplier-payments/{id}` | `payment.supplier.view` or `payment.supplier.manage` | same | none | same | none |
+| `POST /api/v1/supplier-payments` | `payment.supplier.manage` | same | same | same | none |
+| `POST /api/v1/supplier-payments/{id}/clear` | `payment.supplier.manage` | same | none | same | none |
+| `POST /api/v1/supplier-payments/{id}/reverse` | `payment.supplier.manage` | same | same | same | none |
+
+### Customer receipts and cheque bounces: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customer-receipts/options` | `payment.customer.view` or `payment.customer.manage` or `payment.collection.record` | same | none | same | none |
+| `GET /api/v1/customer-receipts/collect/customers` | `payment.collection.record` or `payment.customer.manage` | same | none | same | none |
+| `GET /api/v1/customer-receipts/collect/customers/{customerId}/invoices` | `payment.collection.record` or `payment.customer.manage` | same | same | same | none |
+| `GET /api/v1/customer-receipts` | `payment.customer.view` or `payment.customer.manage` or `payment.collection.record` | same | same | same | none |
+| `GET /api/v1/customer-receipts/{id}` | `payment.customer.view` or `payment.customer.manage` or `payment.collection.record` | same | none | same | none |
+| `POST /api/v1/customer-receipts` | `payment.customer.manage` or `payment.collection.record` | same | same | same | none |
+| `POST /api/v1/customer-receipts/{id}/clear` | `payment.customer.manage` | same | none | same | none |
+| `POST /api/v1/customer-receipts/{id}/reverse` | `payment.customer.manage` | same | same | same | none |
+| `GET /api/v1/cheque-bounces/options` | `payment.customer.view` or `payment.customer.manage` | same | none | same | none |
+| `GET /api/v1/cheque-bounces` | `payment.customer.view` or `payment.customer.manage` | same | same | same | none |
+| `GET /api/v1/customer-receipts/{id}/bounce` | `payment.customer.view` or `payment.customer.manage` | same | none | same | none |
+| `POST /api/v1/customer-receipts/{id}/bounce` | `payment.customer.manage` | same | same | same | none |
+
+### Cheque formats, books and leaves: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/cheque-options` | `payment.cheque.view` | same | none | same | none |
+| `GET /api/v1/cheque-formats` | `payment.cheque.view` | same | none | same | none |
+| `POST /api/v1/cheque-formats` | `payment.cheque.manage` | same | same | same | none |
+| `PUT /api/v1/cheque-formats/{id}` | `payment.cheque.manage` | same | same | same | none |
+| `GET /api/v1/cheque-books` | `payment.cheque.view` | same | same | same | none |
+| `POST /api/v1/cheque-books` | `payment.cheque.manage` | same | same | same | none |
+| `GET /api/v1/cheque-books/{id}` | `payment.cheque.view` | same | none | same | none |
+| `POST /api/v1/cheque-books/{id}/close` | `payment.cheque.manage` | same | none | same | none |
+| `POST /api/v1/cheque-books/{id}/issue` | `payment.cheque.manage` | same | same | same | none |
+| `POST /api/v1/cheque-leaves/{id}/clear` | `payment.cheque.manage` | same | none | same | none |
+| `POST /api/v1/cheque-leaves/{id}/cancel` | `payment.cheque.manage` | same | same | same | none |
+| `POST /api/v1/cheque-leaves/{id}/void` | `payment.cheque.manage` | same | same | same | none |
+| `GET /api/v1/cheque-leaves/{id}/print` | `payment.cheque.view` | same | none | same | none |
+| `GET /api/v1/cheques` | `payment.cheque.view` | same | same | same | none |
+
+### Collection sheets: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/collection-sheets/options` | `payment.collection.view` | same | none | same | none |
+| `GET /api/v1/collection-sheets` | `payment.collection.view` | same | same | same | none |
+| `GET /api/v1/collection-sheets/report` | `payment.collection.view` | same | same | same | none |
+| `GET /api/v1/collection-sheets/open-invoices` | `payment.collection.view` | same | same | same | none |
+| `GET /api/v1/collection-sheets/{id}` | `payment.collection.view` | same | none | same | none |
+| `POST /api/v1/collection-sheets` | `payment.collection.manage` | same | same | same | none |
+| `POST /api/v1/collection-sheets/{id}/bills` | `payment.collection.manage` | same | same | same | none |
+| `DELETE /api/v1/collection-sheets/{id}/bills/{lineId}` | `payment.collection.manage` | same | none | same | none |
+| `POST /api/v1/collection-sheets/{id}/entries` | `payment.collection.manage` | same | same | same | none |
+| `DELETE /api/v1/collection-sheets/{id}/entries/{entryId}` | `payment.collection.manage` | same | none | same | none |
+| `POST /api/v1/collection-sheets/{id}/close` | `payment.collection.manage` | same | none | same | none |
+| `POST /api/v1/collection-sheets/{id}/cancel` | `payment.collection.manage` | same | same | same | none |
+
+### Payment provider, counter payments and online payments: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/payment-gateway` | `payment.gateway.manage` | same | none | same | none |
+| `PUT /api/v1/payment-gateway` | `payment.gateway.manage` | same | same | same | none |
+| `POST /api/v1/payment-gateway/webhook` | `payment.gateway.manage` | same | none | same | none |
+| `POST /api/v1/payment-gateway/test` | `payment.gateway.manage` | same | none | same | none |
+| `GET /api/v1/counter-payments/gateway` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/counter-payments` | `sales.bill.create` | same | same | same | none |
+| `POST /api/v1/counter-payments/{id}/check` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/counter-payments/{id}/cancel` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/online-payments` | `payment.online.view` | same | same | same | none |
+| `GET /api/v1/online-payments/{id}` | `payment.online.view` | same | none | same | none |
+| `POST /api/v1/online-payments/{id}/check` | `payment.online.view` | same | none | same | none |
+| `POST /api/v1/online-payments/{id}/refunds` | `payment.online.refund` | same | same | same | none |
+| `POST /api/v1/public/payment-gateway/{hookId}/webhook` | none (signature) | same | same | none | none |
+
+What a caller can notice in this module:
+
+- The permission is checked first on every path, so a person without it gets 403 where an unknown id, a bad key or a
+  missing `If-Match` used to answer 404, 400 or 428.
+- A missing `If-Match` now answers 428 before the record is looked for, so an unknown id without it is 428, not 404.
+- The provider's webhook, its signature check and its answers (204, 401, 400) are unchanged; it moved to a controller of
+  its own because nobody is signed in there.
 
 The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
