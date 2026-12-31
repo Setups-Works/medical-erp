@@ -1,37 +1,40 @@
 package com.setupsworks.marunthagam.modules.accounting.service;
 
-import java.math.RoundingMode;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
-import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
+import java.util.function.Function;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Optional;
 import java.util.stream.Collectors;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.PlatformTransactionManager;
-import org.springframework.transaction.support.TransactionTemplate;
+import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.crypto.SensitiveFieldCipher;
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherExportQueries;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherExportQueries.Ledger;
+import com.setupsworks.marunthagam.modules.accounting.domain.Voucher;
+import com.setupsworks.marunthagam.modules.accounting.domain.ZohoConnection;
+import com.setupsworks.marunthagam.modules.accounting.dto.request.ZohoConnectionRequest;
+import com.setupsworks.marunthagam.modules.accounting.dto.request.ZohoSyncRequest;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.ZohoStatusResponse;
+import com.setupsworks.marunthagam.modules.accounting.mapper.AmountText;
+import com.setupsworks.marunthagam.modules.accounting.mapper.ZohoMapper;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountRepository.Exported;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.VoucherRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.ZohoConnectionRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.ZohoSyncedVoucherRepository;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import org.springframework.data.domain.Limit;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 
 /**
  * INT-15: sends each voucher to Zoho Books as a journal, once. Off until the business connects and switches it on.
@@ -40,133 +43,93 @@ import jakarta.validation.constraints.Size;
 @Service
 public class ZohoSyncService {
 
-    public static final String MANAGE = "accounting.integration.manage";
-    private static final int BATCH = 100;
+    private static final Limit BATCH = Limit.of(100);
 
-    @Schema(name = "ZohoStatus")
-    public record Status(boolean connected, boolean enabled, String organisationId, String clientId, Instant lastOkAt,
-            String lastError, long synced) {
+    /** The connection with its secrets opened, for one sync. */
+    private record SignIn(String organisation, String clientId, String secret, String refresh) {
     }
 
-    @Schema(name = "ZohoConnectionRequest")
-    public record Connect(@NotBlank @Pattern(regexp = "[0-9]{1,40}") String organisationId,
-            @NotBlank @Size(max = 120) String clientId, @NotBlank @Size(max = 200) String clientSecret,
-            @NotBlank @Size(max = 200) String refreshToken, boolean enabled) {
+    private record Line(UUID ledgerId, String side, BigDecimal amount) {
     }
 
-    @Schema(name = "ZohoSyncRequest")
-    public record Period(@NotNull LocalDate from, @NotNull LocalDate to) {
+    /** A voucher read in full, because it is sent after the transaction. */
+    private record Unsent(UUID id, LocalDate date, String narration, List<Line> lines) {
     }
 
-    private record Connection(String organisation, String clientId, String secret, String refresh, boolean enabled) {
-    }
-
-    private final JdbcTemplate jdbc;
-    private final VoucherExportQueries queries;
+    private final ZohoConnectionRepository connections;
+    private final ZohoSyncedVoucherRepository synced;
+    private final VoucherRepository vouchers;
+    private final LedgerAccountRepository ledgers;
     private final ZohoBooksClient zoho;
     private final SensitiveFieldCipher cipher;
-    private final PermissionChecker permissions;
+    private final ZohoMapper mapper;
     private final AuditRecorder audit;
     private final TransactionTemplate tx;
     private final Clock clock;
 
-    ZohoSyncService(JdbcTemplate jdbc, VoucherExportQueries queries, ZohoBooksClient zoho,
-            SensitiveFieldCipher cipher, PermissionChecker permissions, AuditRecorder audit,
-            PlatformTransactionManager manager, Clock clock) {
-        this.jdbc = jdbc;
-        this.queries = queries;
+    ZohoSyncService(ZohoConnectionRepository connections, ZohoSyncedVoucherRepository synced,
+            VoucherRepository vouchers, LedgerAccountRepository ledgers, ZohoBooksClient zoho,
+            SensitiveFieldCipher cipher, ZohoMapper mapper, AuditRecorder audit, PlatformTransactionManager manager,
+            Clock clock) {
+        this.connections = connections;
+        this.synced = synced;
+        this.vouchers = vouchers;
+        this.ledgers = ledgers;
         this.zoho = zoho;
         this.cipher = cipher;
-        this.permissions = permissions;
+        this.mapper = mapper;
         this.audit = audit;
         this.tx = new TransactionTemplate(manager);
         this.clock = clock;
     }
 
-    public Status status() {
-        permissions.require(MANAGE);
+    public ZohoStatusResponse status() {
         return read(TenantContext.requireTenantId());
     }
 
-    private Status read(UUID tenantId) {
+    private ZohoStatusResponse read(UUID tenantId) {
         return tx.execute(s -> {
-            long synced = jdbc.queryForObject("select count(*) from zoho_synced_voucher where tenant_id = ?",
-                    Long.class, tenantId);
-            return jdbc.query("select * from zoho_connection where tenant_id = ?", (rs, i) -> {
-                Timestamp ok = rs.getTimestamp("last_ok_at");
-                return new Status(true, rs.getBoolean("enabled"), rs.getString("organisation_id"),
-                        rs.getString("client_id"), ok == null ? null : ok.toInstant(), rs.getString("last_error"),
-                        synced);
-            }, tenantId).stream().findFirst().orElse(new Status(false, false, null, null, null, null, synced));
+            long sent = synced.countByKeyTenantId(tenantId);
+            return connections.findByTenantId(tenantId).map(c -> mapper.toStatus(c, sent))
+                    .orElseGet(() -> new ZohoStatusResponse(false, false, null, null, null, null, sent));
         });
     }
 
     /** Secrets are stored encrypted and never sent back. */
-    public Status connect(Connect in) {
-        permissions.require(MANAGE);
+    public ZohoStatusResponse connect(ZohoConnectionRequest r) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID id = UUID.nameUUIDFromBytes(("zoho:" + tenantId).getBytes(StandardCharsets.UTF_8));
         tx.executeWithoutResult(s -> {
-            var sealed = cipher.seal(tenantId, id, in.clientSecret().strip() + "\n" + in.refreshToken().strip());
-            jdbc.update("""
-                    insert into zoho_connection (id, tenant_id, organisation_id, client_id, secret_ciphertext,
-                        secret_nonce, wrapped_data_key, wrapping_key_id, enabled, updated_at, updated_by)
-                    values (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    on conflict (tenant_id) do update set organisation_id = excluded.organisation_id,
-                        client_id = excluded.client_id, secret_ciphertext = excluded.secret_ciphertext,
-                        secret_nonce = excluded.secret_nonce, wrapped_data_key = excluded.wrapped_data_key,
-                        wrapping_key_id = excluded.wrapping_key_id, enabled = excluded.enabled, last_error = null,
-                        updated_at = excluded.updated_at, updated_by = excluded.updated_by""",
-                    id, tenantId, in.organisationId(), in.clientId().strip(), sealed.ciphertext(), sealed.nonce(),
-                    sealed.wrappedKey(), sealed.keyId(), in.enabled(), Timestamp.from(clock.instant()),
-                    TenantContext.userId().orElse(null));
-            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SETTINGS, id,
+            ledgers.lock("zoho:" + tenantId);
+            ZohoConnection connection = connections.findByTenantId(tenantId)
+                    .orElseGet(() -> new ZohoConnection(id, tenantId));
+            connection.connect(r.organisationId(), r.clientId().strip(), cipher.seal(tenantId, connection.getId(),
+                    r.clientSecret().strip() + "\n" + r.refreshToken().strip()), r.enabled(),
+                    TenantContext.userId().orElse(null), clock.instant());
+            connections.saveAndFlush(connection);
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SETTINGS, connection.getId(),
                     "Changed the Zoho Books connection"));
         });
         return read(tenantId);
     }
 
-    private Connection connection(UUID tenantId) {
-        return tx.execute(s -> jdbc.query("select * from zoho_connection where tenant_id = ?", (rs, i) -> {
-            String[] secrets = cipher.open(tenantId, rs.getObject("id", UUID.class),
-                    rs.getBytes("secret_ciphertext"), rs.getBytes("secret_nonce"), rs.getBytes("wrapped_data_key"),
-                    rs.getString("wrapping_key_id")).split("\n", 2);
-            return new Connection(rs.getString("organisation_id"), rs.getString("client_id"), secrets[0], secrets[1],
-                    rs.getBoolean("enabled"));
-        }, tenantId).stream().findFirst().orElse(null));
-    }
-
-    /** Sends up to {@value #BATCH} vouchers not sent before; press again for the rest. */
-    public Status sync(Period period) {
-        permissions.require(MANAGE);
+    /** Sends up to 100 vouchers not sent before; press again for the rest. */
+    public ZohoStatusResponse sync(ZohoSyncRequest period) {
         UUID tenantId = TenantContext.requireTenantId();
         TallyExportService.requirePeriod(period.from(), period.to());
-        Connection c = connection(tenantId);
-        if (c == null || !c.enabled()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "ACCOUNTING_ZOHO_OFF",
-                    "Connect Zoho Books and switch the sync on first.");
-        }
-        var vouchers = tx.execute(s -> queries.vouchers(tenantId, period.from(), period.to(), true, BATCH));
-        Map<UUID, Ledger> ledgers = tx.execute(s -> queries.ledgers(tenantId)).stream()
-                .collect(Collectors.toMap(Ledger::id, l -> l));
+        SignIn signIn = signIn(tenantId).orElseThrow(() -> AccountingErrors.conflict("ACCOUNTING_ZOHO_OFF",
+                "Connect Zoho Books and switch the sync on first."));
+        List<Unsent> unsent = tx.execute(s -> vouchers.findUnsynced(tenantId, period.from(), period.to(), BATCH)
+                .stream().map(ZohoSyncService::unsent).toList());
+        Map<UUID, Exported> chart = tx.execute(s -> ledgers.findForExport(tenantId)).stream()
+                .collect(Collectors.toMap(Exported::getId, Function.identity()));
         int sent = 0;
         try {
-            String token = zoho.accessToken(c.clientId(), c.secret(), c.refresh());
-            Map<String, String> chart = zoho.chart(token, c.organisation());
-            for (var v : vouchers) {
-                var lines = v.lines().stream().map(line -> {
-                    Ledger ledger = ledgers.get(line.ledgerId());
-                    String id = chart.computeIfAbsent(ledger.name().toLowerCase(java.util.Locale.ROOT),
-                            name -> zoho.createAccount(token, c.organisation(), ledger.name(), accountType(ledger)));
-                    return new ZohoBooksClient.Line(id, "DR".equals(line.side()) ? "debit" : "credit",
-                            line.amount().setScale(2, RoundingMode.HALF_UP).toPlainString());
-                }).toList();
-                String journal = zoho.createJournal(token, c.organisation(), v.date().toString(), v.id().toString(),
-                        v.narration() == null ? "" : v.narration(), lines);
-                tx.executeWithoutResult(s -> jdbc.update("""
-                        insert into zoho_synced_voucher (tenant_id, voucher_id, zoho_journal_id, synced_at)
-                        values (?, ?, ?, ?) on conflict do nothing""",
-                        tenantId, v.id(), journal, Timestamp.from(clock.instant())));
+            String token = zoho.accessToken(signIn.clientId(), signIn.secret(), signIn.refresh());
+            Map<String, String> accounts = zoho.chart(token, signIn.organisation());
+            for (Unsent v : unsent) {
+                String journal = send(token, signIn.organisation(), v, chart, accounts);
+                tx.executeWithoutResult(s -> synced.add(tenantId, v.id(), journal, clock.instant()));
                 sent++;
             }
             outcome(tenantId, null, sent);
@@ -177,19 +140,50 @@ public class ZohoSyncService {
         return read(tenantId);
     }
 
+    private Optional<SignIn> signIn(UUID tenantId) {
+        return tx.execute(s -> connections.findByTenantId(tenantId).filter(ZohoConnection::isEnabled).map(c -> {
+            String[] secrets = cipher.open(tenantId, c.getId(), c.getCiphertext(), c.getNonce(), c.getWrappedKey(),
+                    c.getKeyId()).split("\n", 2);
+            return new SignIn(c.getOrganisationId(), c.getClientId(), secrets[0], secrets[1]);
+        }));
+    }
+
+    private static Unsent unsent(Voucher v) {
+        return new Unsent(v.getId(), v.getDate(), v.getNarration(), v.getEntries().stream()
+                .map(e -> new Line(e.getLedgerId(), e.getSide(), e.getAmount())).toList());
+    }
+
+    /** Sends one voucher, making the accounts it needs that Zoho doesn't have; {@code accounts}: lower-case name to id. */
+    private String send(String token, String organisation, Unsent v, Map<UUID, Exported> chart,
+            Map<String, String> accounts) {
+        List<ZohoBooksClient.Line> lines = v.lines().stream().map(line -> {
+            Exported ledger = chart.get(line.ledgerId());
+            String account = accounts.computeIfAbsent(ledger.getName().toLowerCase(Locale.ROOT),
+                    name -> zoho.createAccount(token, organisation, ledger.getName(), accountType(ledger)));
+            return new ZohoBooksClient.Line(account, "DR".equals(line.side()) ? "debit" : "credit",
+                    AmountText.two(line.amount()));
+        }).toList();
+        return zoho.createJournal(token, organisation, v.date().toString(), v.id().toString(),
+                v.narration() == null ? "" : v.narration(), lines);
+    }
+
     private void outcome(UUID tenantId, String error, int sent) {
-        Timestamp now = Timestamp.from(clock.instant());
         tx.executeWithoutResult(s -> {
-            jdbc.update("""
-                    update zoho_connection set last_error = ?, last_ok_at = coalesce(?, last_ok_at)
-                     where tenant_id = ?""", error, error == null ? now : null, tenantId);
+            connections.findByTenantId(tenantId).ifPresent(c -> {
+                if (error == null) {
+                    c.succeeded(clock.instant());
+                } else {
+                    c.failed(error);
+                }
+            });
+            connections.flush();
             audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.SETTINGS, tenantId,
                     "Sent " + sent + " vouchers to Zoho Books"));
         });
     }
 
-    private static String accountType(Ledger l) {
-        return switch (TallyExportService.group(l)) {
+    private static String accountType(Exported ledger) {
+        return switch (TallyGroups.of(ledger)) {
             case "Cash-in-Hand" -> "cash";
             case "Bank Accounts" -> "bank";
             case "Sales Accounts", "Direct Incomes", "Indirect Incomes" -> "income";

@@ -12,8 +12,6 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.accounting.api.CashPosition;
 import com.setupsworks.marunthagam.modules.accounting.api.SaleOwed;
-import com.setupsworks.marunthagam.modules.accounting.repository.CashEntryStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -39,18 +37,16 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
     private static final String EVENT = "SALE";
 
     private final SalesBookSource sales;
-    private final VoucherStore vouchers;
-    private final CashEntryStore books;
+    private final VoucherBook vouchers;
     private final AuditRecorder audit;
     private final Clock clock;
     private final PostingRuleService rules;
 
-    SalesVoucherPoster(SalesBookSource sales, VoucherStore vouchers, CashEntryStore books, AuditRecorder audit,
-            Clock clock, PostingRuleService rules) {
+    SalesVoucherPoster(SalesBookSource sales, VoucherBook vouchers, AuditRecorder audit, Clock clock,
+            PostingRuleService rules) {
         this.rules = rules;
         this.sales = sales;
         this.vouchers = vouchers;
-        this.books = books;
         this.audit = audit;
         this.clock = clock;
     }
@@ -66,11 +62,11 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public Balances balances(UUID tenantId, LocalDate asOn) {
         // Sales saved before posting existed; a tenant with none left costs one query.
-        for (UUID id : books.unposted(tenantId, sales.postedIds(tenantId), SOURCE)) {
+        for (UUID id : vouchers.unposted(tenantId, sales.postedIds(tenantId), SOURCE)) {
             post(tenantId, id);
         }
-        return new Balances(books.balance(tenantId, "CASH_IN_HAND", asOn),
-                books.balance(tenantId, "BANK_ACCOUNTS", asOn));
+        return new Balances(vouchers.balance(tenantId, SystemGroups.CASH, asOn),
+                vouchers.balance(tenantId, SystemGroups.BANK, asOn));
     }
 
     /** Its own transaction for the same reason as {@link #balances}. */
@@ -80,7 +76,7 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
         if (invoiceIds.isEmpty()) {
             return Map.of();
         }
-        for (UUID id : books.unposted(tenantId, List.copyOf(invoiceIds), SOURCE)) {
+        for (UUID id : vouchers.unposted(tenantId, List.copyOf(invoiceIds), SOURCE)) {
             post(tenantId, id);
         }
         return vouchers.partyDebits(tenantId, SOURCE, TYPE, invoiceIds);
@@ -114,10 +110,10 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
         credit(lines, tenantId, rules.code(tenantId, EVENT, "TDS_PAYABLE", sale.docDate()), sale.tds(), userId);
         BigDecimal rest = lines.values().stream().reduce(BigDecimal.ZERO, BigDecimal::add);
         credit(lines, tenantId, rules.code(tenantId, EVENT, "ROUND_OFF", sale.docDate()), rest, userId);
-        List<VoucherStore.Entry> entries = new ArrayList<>();
+        List<VoucherBook.Entry> entries = new ArrayList<>();
         lines.forEach((ledger, amount) -> {
             if (amount.signum() != 0) {
-                entries.add(new VoucherStore.Entry(ledger, amount.signum() > 0 ? "DR" : "CR", amount.abs()));
+                entries.add(new VoucherBook.Entry(ledger, amount.signum() > 0 ? "DR" : "CR", amount.abs()));
             }
         });
         vouchers.insert(tenantId, sale.branchId(), TYPE, sale.docDate(), SOURCE, invoiceId, "Sale " + sale.docNo(),
@@ -135,10 +131,8 @@ class SalesVoucherPoster implements CashPosition, SaleOwed, TenderAccounts {
         if (sale.partyId() == null) {
             return vouchers.systemLedger(tenantId, rules.code(tenantId, EVENT, "CASH", sale.docDate()), userId, clock.instant());
         }
-        String id = sale.partyId().toString().replace("-", "");
-        String name = sale.partyName() == null ? "Customer " + id.substring(20) : sale.partyName();
-        return vouchers.partyLedger(tenantId, sale.partyId(), "CUS-" + id.substring(20),
-                name.length() > 120 ? name.substring(0, 120) : name, "ASSET", userId, clock.instant());
+        return vouchers.customerLedger(tenantId, sale.partyId(), sale.partyName(), userId, clock.instant());
+
     }
 
     @Override

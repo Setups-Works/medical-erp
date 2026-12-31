@@ -65,7 +65,7 @@ class ValuationIntegrationTest {
     JdbcTemplate jdbc;
 
     @Autowired
-    com.setupsworks.marunthagam.modules.accounting.repository.FinalAccountsQueries accounts;
+    com.setupsworks.marunthagam.modules.accounting.repository.StockValueRepository accounts;
 
     @Autowired
     AppUserRepository users;
@@ -300,7 +300,7 @@ class ValuationIntegrationTest {
                         .isCloseTo(expected, within(new BigDecimal("0.0005")));
                 total = total.add(expected);
             }
-            BigDecimal books = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> accounts.stockValue(owner.tenantId(), Instant.now()));
+            BigDecimal books = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> accounts.valueBefore(owner.tenantId(), Instant.now()));
             assertThat(books).isCloseTo(total, within(new BigDecimal("0.005")));
         }
         // Another business keeps the default.

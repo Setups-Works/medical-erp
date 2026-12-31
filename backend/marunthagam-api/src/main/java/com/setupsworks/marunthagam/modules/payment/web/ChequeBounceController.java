@@ -1,24 +1,20 @@
 package com.setupsworks.marunthagam.modules.payment.web;
 
-import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.payment.dto.request.ChequeBounceRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.response.ChequeBounceOptionsResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.ChequeBounceResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CustomerBouncesResponse;
 import com.setupsworks.marunthagam.modules.payment.service.ChequeBounceService;
-import com.setupsworks.marunthagam.modules.payment.service.ChequeBounceService.BounceCommand;
-import com.setupsworks.marunthagam.modules.payment.service.ChequeBounceService.BounceView;
-import com.setupsworks.marunthagam.modules.payment.service.ChequeBounceService.CustomerBounces;
-import com.setupsworks.marunthagam.modules.payment.service.ChequeBounceService.Options;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -33,21 +29,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Cheque bounce (ACC-14). Permissions in the service; the tenant comes from the token only. */
+/** Cheque bounce (ACC-14). Permissions are checked here; the tenant comes from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Cheque bounce", description = "Mark a customer's cheque as bounced: reverse the receipt, record the bank's reason and charge, flag the customer.")
 class ChequeBounceController {
 
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
-    private static final String MONEY = "[0-9]{1,8}(\\.[0-9]{1,2})?";
-
-    record BounceRequest(
-            @NotNull(message = "Choose the day the cheque came back.") LocalDate bouncedOn,
-            @NotBlank(message = "Choose the reason the bank gave.") @Size(max = 30) String reasonCode,
-            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String note,
-            @Pattern(regexp = MONEY, message = "Use an amount with up to 2 decimals, like 250.00.") String charge) {
-    }
+    private static final String VIEW = "payment.customer.view";
+    private static final String MANAGE = "payment.customer.manage";
 
     private final ChequeBounceService service;
 
@@ -59,7 +48,8 @@ class ChequeBounceController {
             description = "Needs payment.customer.view or payment.customer.manage.")
     @ApiResponse(responseCode = "200", description = "Reasons, whether the charge may be billed, the flag limit")
     @GetMapping("/cheque-bounces/options")
-    Options options() {
+    @RequiresPermission({VIEW, MANAGE})
+    ChequeBounceOptionsResponse options() {
         return service.options();
     }
 
@@ -68,7 +58,8 @@ class ChequeBounceController {
     @ApiResponse(responseCode = "200", description = "Newest first, up to 200")
     @ApiResponse(responseCode = "404", description = "BOUNCE_CUSTOMER_NOT_FOUND (also another business's)")
     @GetMapping("/cheque-bounces")
-    CustomerBounces list(@RequestParam(required = false) UUID customerId) {
+    @RequiresPermission({VIEW, MANAGE})
+    CustomerBouncesResponse list(@RequestParam(required = false) UUID customerId) {
         return service.list(customerId);
     }
 
@@ -76,7 +67,8 @@ class ChequeBounceController {
     @ApiResponse(responseCode = "200", description = "The bounce")
     @ApiResponse(responseCode = "404", description = "RECEIPT_NOT_FOUND (also another business's), BOUNCE_NOT_FOUND")
     @GetMapping("/customer-receipts/{id}/bounce")
-    BounceView get(@PathVariable UUID id) {
+    @RequiresPermission({VIEW, MANAGE})
+    ChequeBounceResponse get(@PathVariable UUID id) {
         return service.get(id);
     }
 
@@ -89,9 +81,9 @@ class ChequeBounceController {
     @ApiResponse(responseCode = "422", description = "BOUNCE_NOT_A_CHEQUE, BOUNCE_CHARGE_OFF")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PostMapping(path = "/customer-receipts/{id}/bounce", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<BounceView> bounce(@PathVariable UUID id,
-            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch, @Valid @RequestBody BounceRequest r) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(service.bounce(id, Versions.fromIfMatch(ifMatch), new BounceCommand(r.bouncedOn(), r.reasonCode(), r.note(), r.charge())));
+    @RequiresPermission(MANAGE)
+    ResponseEntity<ChequeBounceResponse> bounce(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch, @Valid @RequestBody ChequeBounceRequest r) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.bounce(id, Versions.fromIfMatch(ifMatch), r));
     }
 }

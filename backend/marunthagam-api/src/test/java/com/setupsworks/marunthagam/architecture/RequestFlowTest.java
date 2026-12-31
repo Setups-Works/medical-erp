@@ -30,13 +30,20 @@ class RequestFlowTest {
             "catalog.ItemExport", "catalog.ItemHistory", "catalog.ItemImage", "catalog.ItemList", "catalog.ItemMerge",
             "catalog.ItemProfile", "catalog.ItemSearch", "catalog.ItemSubstitute", "catalog.Manufacturer",
             "catalog.MedicineReference", "catalog.Rack", "catalog.Salt", "catalog.StorageCondition", "catalog.Unit",
-            "catalog.UnitConversion", "compliance.Doctor", "compliance.Pharmacist",
+            "catalog.UnitConversion", "compliance.BannedDrug", "compliance.CeilingPrice", "compliance.Doctor", "compliance.Pharmacist",
             "party.Credit", "party.Customer", "party.CustomerGroup", "party.GstinVerification", "party.LicenceScan",
             "party.PartyInterest", "party.PartyMerge", "party.PartyOptions", "party.PartyRegistration",
             "party.PartyRoleLink", "party.PartyTax", "party.PartyTerms", "party.PartyTransport",
             "party.PartyWhatsappConsent", "party.PaymentReminder", "party.Supplier",
             "pricing.DiscountPolicy", "pricing.FreeQtyScheme", "pricing.Offer", "pricing.PriceList",
-            "pricing.PricingRule", "pricing.TradeScheme");
+            "pricing.PricingRule", "pricing.TradeScheme",
+            "payment.BankAccount", "payment.Cheque", "payment.ChequeBounce", "payment.CollectionSheet",
+            "payment.CounterPayment", "payment.CustomerReceipt", "payment.GatewayPayment", "payment.PaymentGateway",
+            "payment.SupplierBank", "payment.SupplierPayment",
+            "accounting.AccountingIntegration", "accounting.BankDashboard", "accounting.Books",
+            "accounting.BooksReport", "accounting.CashEntry", "accounting.Chart", "accounting.CommissionVoucher",
+            "accounting.FinanceRegisters", "accounting.IncomeTax", "accounting.Journal", "accounting.OpeningCheck",
+            "accounting.PartyAdjustment", "accounting.PostingRule", "accounting.YearClosing");
 
     private static final String ROOT = "com.setupsworks.marunthagam.modules.";
 

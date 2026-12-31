@@ -7,8 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026), all 55 party endpoints and all 28 pricing endpoints (31-12-2026) have moved. In compliance, 9 of
-64 have moved (doctors and pharmacists, 31-12-2026).
+**Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting and 28 pricing endpoints (31-12-2026)
+have moved. In compliance, 23 of 64 have moved (doctors, pharmacists, banned drugs and ceiling prices, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -241,6 +241,241 @@ What a caller can notice in this module:
 - Clearing a party's reminders no longer sets their version back to 0.
 
 The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+## payment
+
+Where the table has several permissions, any one of them gets past the controller; the service then decides what that
+person may see or do (a field collector sees only their own receipts).
+
+### Bank accounts and supplier bank details: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/bank-accounts` | `payment.bank.view` | same | same | same | none |
+| `POST /api/v1/bank-accounts` | `payment.bank.manage` | same | same | same | none |
+| `PUT /api/v1/bank-accounts/{id}` | `payment.bank.manage` | same | same | same | none |
+| `GET /api/v1/suppliers/{supplierId}/bank-account` | `party.supplier.view` | same | none | same | none |
+| `PUT /api/v1/suppliers/{supplierId}/bank-account` | `party.bank.manage` | same | same | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/accounts` | `party.bank.manage` | same | same | same | none |
+| `DELETE /api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}` | `party.bank.manage` | same | none | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/accounts/{accountId}/make-primary` | `party.bank.manage` or `party.bank.approve` | same | none | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/approve` | `party.bank.approve` | same | none | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/reject` | `party.bank.approve` | same | same | same | none |
+| `POST /api/v1/suppliers/{supplierId}/bank-account/changes/{changeId}/withdraw` | `party.bank.manage` | same | none | same | none |
+
+### Supplier payments: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/supplier-payments/options` | `payment.supplier.view` or `payment.supplier.manage` | same | none | same | none |
+| `GET /api/v1/supplier-payments` | `payment.supplier.view` or `payment.supplier.manage` | same | same | same | none |
+| `GET /api/v1/supplier-payments/{id}` | `payment.supplier.view` or `payment.supplier.manage` | same | none | same | none |
+| `POST /api/v1/supplier-payments` | `payment.supplier.manage` | same | same | same | none |
+| `POST /api/v1/supplier-payments/{id}/clear` | `payment.supplier.manage` | same | none | same | none |
+| `POST /api/v1/supplier-payments/{id}/reverse` | `payment.supplier.manage` | same | same | same | none |
+
+### Customer receipts and cheque bounces: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customer-receipts/options` | `payment.customer.view` or `payment.customer.manage` or `payment.collection.record` | same | none | same | none |
+| `GET /api/v1/customer-receipts/collect/customers` | `payment.collection.record` or `payment.customer.manage` | same | none | same | none |
+| `GET /api/v1/customer-receipts/collect/customers/{customerId}/invoices` | `payment.collection.record` or `payment.customer.manage` | same | same | same | none |
+| `GET /api/v1/customer-receipts` | `payment.customer.view` or `payment.customer.manage` or `payment.collection.record` | same | same | same | none |
+| `GET /api/v1/customer-receipts/{id}` | `payment.customer.view` or `payment.customer.manage` or `payment.collection.record` | same | none | same | none |
+| `POST /api/v1/customer-receipts` | `payment.customer.manage` or `payment.collection.record` | same | same | same | none |
+| `POST /api/v1/customer-receipts/{id}/clear` | `payment.customer.manage` | same | none | same | none |
+| `POST /api/v1/customer-receipts/{id}/reverse` | `payment.customer.manage` | same | same | same | none |
+| `GET /api/v1/cheque-bounces/options` | `payment.customer.view` or `payment.customer.manage` | same | none | same | none |
+| `GET /api/v1/cheque-bounces` | `payment.customer.view` or `payment.customer.manage` | same | same | same | none |
+| `GET /api/v1/customer-receipts/{id}/bounce` | `payment.customer.view` or `payment.customer.manage` | same | none | same | none |
+| `POST /api/v1/customer-receipts/{id}/bounce` | `payment.customer.manage` | same | same | same | none |
+
+### Cheque formats, books and leaves: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/cheque-options` | `payment.cheque.view` | same | none | same | none |
+| `GET /api/v1/cheque-formats` | `payment.cheque.view` | same | none | same | none |
+| `POST /api/v1/cheque-formats` | `payment.cheque.manage` | same | same | same | none |
+| `PUT /api/v1/cheque-formats/{id}` | `payment.cheque.manage` | same | same | same | none |
+| `GET /api/v1/cheque-books` | `payment.cheque.view` | same | same | same | none |
+| `POST /api/v1/cheque-books` | `payment.cheque.manage` | same | same | same | none |
+| `GET /api/v1/cheque-books/{id}` | `payment.cheque.view` | same | none | same | none |
+| `POST /api/v1/cheque-books/{id}/close` | `payment.cheque.manage` | same | none | same | none |
+| `POST /api/v1/cheque-books/{id}/issue` | `payment.cheque.manage` | same | same | same | none |
+| `POST /api/v1/cheque-leaves/{id}/clear` | `payment.cheque.manage` | same | none | same | none |
+| `POST /api/v1/cheque-leaves/{id}/cancel` | `payment.cheque.manage` | same | same | same | none |
+| `POST /api/v1/cheque-leaves/{id}/void` | `payment.cheque.manage` | same | same | same | none |
+| `GET /api/v1/cheque-leaves/{id}/print` | `payment.cheque.view` | same | none | same | none |
+| `GET /api/v1/cheques` | `payment.cheque.view` | same | same | same | none |
+
+### Collection sheets: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/collection-sheets/options` | `payment.collection.view` | same | none | same | none |
+| `GET /api/v1/collection-sheets` | `payment.collection.view` | same | same | same | none |
+| `GET /api/v1/collection-sheets/report` | `payment.collection.view` | same | same | same | none |
+| `GET /api/v1/collection-sheets/open-invoices` | `payment.collection.view` | same | same | same | none |
+| `GET /api/v1/collection-sheets/{id}` | `payment.collection.view` | same | none | same | none |
+| `POST /api/v1/collection-sheets` | `payment.collection.manage` | same | same | same | none |
+| `POST /api/v1/collection-sheets/{id}/bills` | `payment.collection.manage` | same | same | same | none |
+| `DELETE /api/v1/collection-sheets/{id}/bills/{lineId}` | `payment.collection.manage` | same | none | same | none |
+| `POST /api/v1/collection-sheets/{id}/entries` | `payment.collection.manage` | same | same | same | none |
+| `DELETE /api/v1/collection-sheets/{id}/entries/{entryId}` | `payment.collection.manage` | same | none | same | none |
+| `POST /api/v1/collection-sheets/{id}/close` | `payment.collection.manage` | same | none | same | none |
+| `POST /api/v1/collection-sheets/{id}/cancel` | `payment.collection.manage` | same | same | same | none |
+
+### Payment provider, counter payments and online payments: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/payment-gateway` | `payment.gateway.manage` | same | none | same | none |
+| `PUT /api/v1/payment-gateway` | `payment.gateway.manage` | same | same | same | none |
+| `POST /api/v1/payment-gateway/webhook` | `payment.gateway.manage` | same | none | same | none |
+| `POST /api/v1/payment-gateway/test` | `payment.gateway.manage` | same | none | same | none |
+| `GET /api/v1/counter-payments/gateway` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/counter-payments` | `sales.bill.create` | same | same | same | none |
+| `POST /api/v1/counter-payments/{id}/check` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/counter-payments/{id}/cancel` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/online-payments` | `payment.online.view` | same | same | same | none |
+| `GET /api/v1/online-payments/{id}` | `payment.online.view` | same | none | same | none |
+| `POST /api/v1/online-payments/{id}/check` | `payment.online.view` | same | none | same | none |
+| `POST /api/v1/online-payments/{id}/refunds` | `payment.online.refund` | same | same | same | none |
+| `POST /api/v1/public/payment-gateway/{hookId}/webhook` | none (signature) | same | same | none | none |
+
+What a caller can notice in this module:
+
+- The permission is checked first on every path, so a person without it gets 403 where an unknown id, a bad key or a
+  missing `If-Match` used to answer 404, 400 or 428.
+- A missing `If-Match` now answers 428 before the record is looked for, so an unknown id without it is 428, not 404.
+- The provider's webhook, its signature check and its answers (204, 401, 400) are unchanged; it moved to a controller of
+  its own because nobody is signed in there.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+
+## accounting
+
+Where the table joins two permissions with "and", both are needed, as before: the answer shows more than the first one
+alone allows to see.
+
+### Chart of accounts and posting rules: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/chart` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/ledger-groups` | `accounting.ledger.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledgers/{id}/opening` | `accounting.opening.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledgers/{id}` | `accounting.ledger.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledger-groups/{id}` | `accounting.ledger.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledger-groups/{id}/parent` | `accounting.ledger.manage` | same | same | same | none |
+| `DELETE /api/v1/accounting/ledger-groups/{id}` | `accounting.ledger.manage` | same | none | same | none |
+| `GET /api/v1/accounting/posting-rules` | `accounting.posting.view` | same | none | same | none |
+| `POST /api/v1/accounting/posting-rules` | `accounting.posting.manage` and `accounting.posting.view` | same | same | same | none |
+| `DELETE /api/v1/accounting/posting-rules/{id}` | `accounting.posting.manage` and `accounting.posting.view` | same | none | same | none |
+
+### Books, final accounts and opening check: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/ledgers` | `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/ledgers` | `accounting.ledger.manage` | same | same | same | none |
+| `GET /api/v1/accounting/ledgers/{id}/entries` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/vouchers/{id}` | `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/trial-balance` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/cash-book` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/bank-book` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/day-book` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/final-accounts` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/opening-balance-check` | `accounting.opening.view` | same | none | same | none |
+
+### Expenses, other income and the bank dashboard: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/cash-entries` | `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/cash-entries` | `accounting.ledger.manage` | same | same | same | none |
+| `POST /api/v1/accounting/cash-entries/{id}/reverse` | `accounting.ledger.manage` | same | same | same | none |
+| `GET /api/v1/accounting/bank-dashboard` | `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/bank-entries` | `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/bank-entries/clear` | `accounting.bankclear.manage` and `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/bank-entries/unclear` | `accounting.bankclear.manage` and `accounting.books.view` | same | same | same | none |
+
+### Manual vouchers and year closing: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/journal/options` | `accounting.journal.view` | same | none | same | none |
+| `GET /api/v1/accounting/journal` | `accounting.journal.view` | same | same | same | none |
+| `POST /api/v1/accounting/journal` | `accounting.journal.manage` | same | same | same | none |
+| `GET /api/v1/accounting/journal/{id}` | `accounting.journal.view` | same | none | same | none |
+| `POST /api/v1/accounting/journal/{id}/reverse` | `accounting.journal.manage` | same | same | same | none |
+| `GET /api/v1/accounting/journal/templates` | `accounting.journal.view` | same | none | same | none |
+| `POST /api/v1/accounting/journal/templates` | `accounting.journal.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/journal/templates/{id}` | `accounting.journal.manage` | same | same | same | none |
+| `GET /api/v1/year-closing/years` | `accounting.yearclose.view` | same | none | same | none |
+| `POST /api/v1/year-closing/years` | `accounting.yearclose.manage` | same | same | same | none |
+| `GET /api/v1/year-closing/years/{id}/closing` | `accounting.yearclose.view` | same | none | same | none |
+| `POST /api/v1/year-closing/years/{id}/close` | `accounting.yearclose.manage` and `accounting.yearclose.view` | same | same | same | none |
+| `POST /api/v1/year-closing/years/{id}/reopen` | `accounting.yearclose.reopen` and `accounting.yearclose.view` | same | same | same | none |
+
+### Party adjustments and commission: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/party-adjustments` | `accounting.adjustment.view` | same | same | same | none |
+| `GET /api/v1/accounting/party-adjustments/{id}` | `accounting.adjustment.view` | same | none | same | none |
+| `GET /api/v1/accounting/party-adjustments/contra-available` | `accounting.adjustment.view` | same | same | same | none |
+| `POST /api/v1/accounting/party-adjustments/contra` | `accounting.adjustment.manage` | same | same | same | none |
+| `POST /api/v1/accounting/party-adjustments/interest-notes` | `accounting.adjustment.manage` | same | same | same | none |
+| `POST /api/v1/accounting/party-adjustments/{id}/reverse` | `accounting.adjustment.manage` | same | same | same | none |
+| `GET /api/v1/accounting/commission-vouchers` | `reporting.commission.view` | same | none | same | none |
+| `POST /api/v1/accounting/commission-vouchers` | `accounting.commission.post` | same | same | same | none |
+| `POST /api/v1/accounting/commission-vouchers/{id}/cancel` | `accounting.commission.post` | same | same | same | none |
+
+### Fixed assets, loans, TDS and TCS, income tax: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/tax-sections` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/tax-sections` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/tax-deductions` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/tax-deductions` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/assets` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/assets` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/assets/{id}/depreciation/{fyYear}` | `accounting.journal.manage` and `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/loans` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/loans` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/loans/{id}/instalments/{number}` | `accounting.journal.manage` and `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/income-tax` | `accounting.incometax.view` | same | same | same | none |
+| `PUT /api/v1/accounting/income-tax/estimate` | `accounting.incometax.manage` | same | same | same | none |
+| `POST /api/v1/accounting/income-tax/payments` | `accounting.incometax.manage` | same | same | same | none |
+| `DELETE /api/v1/accounting/income-tax/payments/{id}` | `accounting.incometax.manage` | same | none | same | none |
+
+### Tally and Zoho Books: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/integrations/tally/masters` | `accounting.integration.export` | same | none | same | none |
+| `GET /api/v1/accounting/integrations/tally/vouchers` | `accounting.integration.export` | same | same | same | none |
+| `GET /api/v1/accounting/integrations/zoho` | `accounting.integration.manage` | same | none | same | none |
+| `PUT /api/v1/accounting/integrations/zoho` | `accounting.integration.manage` | same | same | same | none |
+| `POST /api/v1/accounting/integrations/zoho/sync` | `accounting.integration.manage` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- The permission is checked first on every path, so a person without it gets 403 where an unknown id, a wrong value or a
+  missing `If-Match` used to answer 404, 400 or 428.
+- A missing `If-Match` now answers 428 before the record is looked for. The income-tax estimate still asks for it only
+  when an estimate exists.
+- A business that gave one of its own ledgers the code of a system ledger gets the system ledger under that code with
+  `.S` added when it is first needed. It was a 500 before.
+- A ledger beyond the first 1,000 of the list can be opened.
+- `%` and `_` typed in a search are looked for as they are.
+- Two first postings at once wait for each other instead of one of them failing.
+- Placing a ledger in a group when the chart is first opened raises that ledger's version.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
 
 ## compliance
 
@@ -261,10 +496,33 @@ The OpenAPI schema names and operation ids are kept, so `packages/api-client` sh
 If two people link the same login to two pharmacists at the same moment, the second save now gets
 `COMPLIANCE_PHARMACIST_LOGIN_TAKEN` (409); before, it was reported as `COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN` (409).
 
+### Banned drugs and ceiling prices: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/compliance/banned-drugs` | `compliance.banned.view` | same | same | same | none |
+| `GET /api/v1/compliance/banned-drugs/options` | `compliance.banned.view` | same | none | same | none |
+| `GET /api/v1/compliance/banned-drugs/check` | `compliance.banned.view` | same | same | same | none |
+| `GET /api/v1/compliance/banned-drugs/matches` | `compliance.banned.view` | same | none | same | none |
+| `POST /api/v1/compliance/banned-drugs/matches/dismiss` | `compliance.banned.manage` | same | same | none | none |
+| `GET /api/v1/compliance/banned-drugs/{id}` | `compliance.banned.view` | same | none | same | none |
+| `POST /api/v1/compliance/banned-drugs` | `compliance.banned.manage` | same | same | same | none |
+| `POST /api/v1/compliance/banned-drugs/{id}/lift` | `compliance.banned.manage` | same | same | same | none |
+| `GET /api/v1/compliance/ceiling-prices` | `compliance.ceiling.view` | same | same | same | none |
+| `GET /api/v1/compliance/ceiling-prices/options` | `compliance.ceiling.view` | same | none | same | none |
+| `GET /api/v1/compliance/ceiling-prices/check` | `compliance.ceiling.view` | same | same | same | none |
+| `GET /api/v1/compliance/ceiling-prices/mrp-check` | `compliance.ceiling.view` | same | same | same | none |
+| `POST /api/v1/compliance/ceiling-prices` | `compliance.ceiling.manage` | same | same | same | none |
+| `POST /api/v1/compliance/ceiling-prices/{id}/end` | `compliance.ceiling.manage` | same | same | same | none |
+
+If the same `Idempotency-Key` arrives twice at the same moment, the second request now waits and gets the first entry back
+(200, `Idempotent-Replayed: true`). A lift or an end without `If-Match` answers 428 before the entry is looked for, as
+before. An invalid price (422) is reported only to someone who may record prices; anyone else gets 403.
+
 ### Not moved yet
 
-Prescriptions and their billing gate, banned drugs, ceiling prices, controlled stock, customer health, patient history,
-licence register, regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+Prescriptions and their billing gate, controlled stock, customer health, patient history, licence register,
+regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
 
 ## pricing
 

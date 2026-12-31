@@ -153,6 +153,14 @@ public class Company extends TenantAudited {
         return primary;
     }
 
+    public String getLegalName() {
+        return legalName;
+    }
+
+    public String getTradeName() {
+        return tradeName;
+    }
+
     public String getStateCode() {
         return stateCode;
     }
