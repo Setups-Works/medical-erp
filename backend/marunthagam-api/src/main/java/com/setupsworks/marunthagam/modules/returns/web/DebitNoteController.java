@@ -4,16 +4,16 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.returns.dto.response.DebitNoteDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.DebitNoteOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.DebitNotePageResponse;
 import com.setupsworks.marunthagam.modules.returns.service.DebitNoteService;
-import com.setupsworks.marunthagam.modules.returns.service.DebitNoteService.DebitNoteDetail;
-import com.setupsworks.marunthagam.modules.returns.service.DebitNoteService.DebitNoteOptions;
-import com.setupsworks.marunthagam.modules.returns.service.DebitNoteService.DebitNotePage;
 import com.setupsworks.marunthagam.modules.returns.service.DebitNoteService.Filters;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -35,6 +35,7 @@ import org.springframework.web.bind.annotation.RestController;
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/purchase-debit-notes", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("returns.debitnote.view")
 @Tag(name = "Purchase debit notes", description = "Debit notes raised on suppliers. Status: DRAFT, POSTED, "
         + "CANCELLED. Money is decimal text with 4 decimals. Reading only: raising a debit note is not built yet.")
 class DebitNoteController {
@@ -54,7 +55,7 @@ class DebitNoteController {
             + "RETURNS_DATE_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    DebitNotePage list(@RequestParam(required = false) @Size(max = 20) String status,
+    DebitNotePageResponse list(@RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -69,7 +70,7 @@ class DebitNoteController {
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    DebitNoteOptions options() {
+    DebitNoteOptionsResponse options() {
         return service.options();
     }
 
@@ -78,8 +79,8 @@ class DebitNoteController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_DEBIT_NOTE_NOT_FOUND (also another tenant's)")
     @GetMapping("/{id}")
-    ResponseEntity<DebitNoteDetail> get(@PathVariable UUID id) {
-        DebitNoteDetail note = service.get(id);
+    ResponseEntity<DebitNoteDetailResponse> get(@PathVariable UUID id) {
+        DebitNoteDetailResponse note = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(note.version())).body(note);
     }
 }

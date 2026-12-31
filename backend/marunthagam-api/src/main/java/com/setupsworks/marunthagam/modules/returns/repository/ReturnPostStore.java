@@ -20,11 +20,6 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class ReturnPostStore {
 
-    /** A purchase return line with what the supplier charged for its batch; {@code gstRate} null when never bought. */
-    public record PurchaseLine(UUID id, UUID batchId, String itemName, BigDecimal qty, BigDecimal taxable,
-            BigDecimal gstRate, boolean interState, boolean taxed) {
-    }
-
     /** A sales return line with its share of the sold line's cess. */
     public record SaleLine(UUID id, UUID batchId, String itemName, BigDecimal qty, String restockState,
             BigDecimal cess) {
@@ -42,67 +37,6 @@ public class ReturnPostStore {
 
     ReturnPostStore(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
-    }
-
-    public List<PurchaseLine> purchaseLines(UUID tenantId, UUID returnId, UUID supplierId) {
-        return jdbc.query("""
-                select l.id, l.batch_id, i.name as item_name, l.qty, l.taxable, bought.gst_rate,
-                       coalesce(bought.igst, 0) > 0 as inter_state,
-                       coalesce(bought.cgst + bought.sgst + bought.igst, 0) > 0 as taxed
-                  from purchase_return_line l
-                  join item i on i.id = l.item_id
-                  left join lateral (
-                       select pl.gst_rate, pl.cgst, pl.sgst, pl.igst
-                         from purchase_line pl
-                         join purchase_invoice pi on pi.id = pl.invoice_id and pi.tenant_id = pl.tenant_id
-                        where pl.tenant_id = l.tenant_id and pl.batch_id = l.batch_id
-                          and pi.party_id = :supplier and pi.status = 'POSTED'
-                        order by pi.posted_at desc
-                        limit 1) bought on true
-                 where l.tenant_id = :tenantId and l.return_id = :id order by l.line_no""",
-                p(tenantId, returnId).addValue("supplier", supplierId),
-                (rs, n) -> new PurchaseLine(rs.getObject("id", UUID.class), rs.getObject("batch_id", UUID.class),
-                        rs.getString("item_name"), rs.getBigDecimal("qty"), rs.getBigDecimal("taxable"),
-                        rs.getBigDecimal("gst_rate"), rs.getBoolean("inter_state"), rs.getBoolean("taxed")));
-    }
-
-    public void setPurchaseLineTax(UUID tenantId, UUID lineId, BigDecimal gstRate, BigDecimal cgst, BigDecimal sgst,
-            BigDecimal igst, BigDecimal total, UUID userId, Instant now) {
-        jdbc.update("""
-                update purchase_return_line set gst_rate = :rate, cgst = :c, sgst = :s, igst = :i, line_total = :total,
-                       updated_at = :now, updated_by = :by, version = version + 1
-                 where tenant_id = :tenantId and id = :id""",
-                p(tenantId, lineId).addValue("rate", gstRate).addValue("c", cgst).addValue("s", sgst)
-                        .addValue("i", igst).addValue("total", total).addValue("now", Timestamp.from(now))
-                        .addValue("by", userId, Types.OTHER));
-    }
-
-    public void markPurchaseReturnPosted(UUID tenantId, UUID id, BigDecimal cgst, BigDecimal sgst, BigDecimal igst,
-            BigDecimal grandTotal, UUID userId, Instant now) {
-        jdbc.update("""
-                update purchase_return set status = 'POSTED', posted_at = :now, cgst_total = :c, sgst_total = :s,
-                       igst_total = :i, grand_total = :g, updated_at = :now, updated_by = :by, version = version + 1
-                 where tenant_id = :tenantId and id = :id and status = 'DRAFT'""",
-                p(tenantId, id).addValue("c", cgst).addValue("s", sgst).addValue("i", igst).addValue("g", grandTotal)
-                        .addValue("now", Timestamp.from(now)).addValue("by", userId, Types.OTHER));
-    }
-
-    public UUID insertDebitNote(Note n) {
-        MapSqlParameterSource p = note(n);
-        jdbc.update("""
-                insert into purchase_debit_note (id, tenant_id, branch_id, fy_id, doc_no, doc_date, party_id, return_id,
-                       status, taxable_total, cgst_total, sgst_total, igst_total, round_off, grand_total,
-                       idempotency_key, posted_at, created_at, created_by, updated_at, updated_by)
-                values (:id, :tenantId, :branch, :fy, :no, :date, :party, :returnId, 'POSTED', :tx, :c, :s, :i, :round,
-                        :g, :key, :now, :now, :by, :now, :by)""", p);
-        return (UUID) p.getValue("id");
-    }
-
-    public Optional<UUID> debitNoteKey(UUID tenantId, UUID returnId) {
-        return jdbc.queryForList("""
-                select idempotency_key from purchase_debit_note
-                 where tenant_id = :tenantId and return_id = :id and idempotency_key is not null""",
-                p(tenantId, returnId), UUID.class).stream().findFirst();
     }
 
     public List<SaleLine> saleLines(UUID tenantId, UUID returnId) {
