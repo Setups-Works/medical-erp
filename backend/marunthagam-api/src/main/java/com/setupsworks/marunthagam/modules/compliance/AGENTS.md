@@ -18,7 +18,7 @@ ComplianceGuard.checkSale(lines, rx)
 audit::api, catalog::api (`findItem`, `scheduleRetention`, `drugSchedules`), identity::api, tenancy::api (package-info.java). The MRP check also reads item, batch, stock_balance, branch, hsn_tax and tax_rate by native SQL
 
 ## Request flow
-Everything except prescriptions, customer health, patient history and stock destruction has moved to request DTO, controller, service, mapper, entity, repository (backend `AGENTS.md`,
+Everything except prescriptions, customer health and patient history has moved to request DTO, controller, service, mapper, entity, repository (backend `AGENTS.md`,
 `docs/api/ENDPOINT_CHANGES.md`): the controller names the permission, and what a row holds is one embedded record
 (`DoctorDetails`, `PharmacistDetails`). `ComplianceMedicine` is a read-only view of `item` for the medicine's name; never
 write through it. A sealed patient text is a `SealedText`; only a service opens it (`PatientVaultCipher.openText`). The other resources here still use the JDBC stores and check in the service.

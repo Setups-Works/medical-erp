@@ -8,8 +8,8 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved. In compliance, 41 of
-64 have moved (all but prescriptions, customer health, patient history and stock destruction, 31-12-2026).
+have moved. In compliance, 47 of
+64 have moved (all but prescriptions, customer health and patient history, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -555,6 +555,19 @@ logged as opened for `LEGAL_INSPECTION`.
 Without the permission, an invalid body or filter now gets 403 instead of 400. Two deletion requests for one customer at
 the same moment: the second gets 409 `COMPLIANCE_DELETION_ALREADY_OPEN` instead of a general error.
 
+### Stock destruction: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock-destructions/options` | `compliance.destruction.view` | same | none | same | none |
+| `GET /api/v1/stock-destructions/candidates` | `compliance.destruction.manage` | same | same | same | none |
+| `GET /api/v1/stock-destructions` | `compliance.destruction.view` | same | same | same | none |
+| `GET /api/v1/stock-destructions/{id}` | `compliance.destruction.view` | same | none | same | none |
+| `POST /api/v1/stock-destructions` | `compliance.destruction.manage` | same | same | same | none |
+| `POST /api/v1/stock-destructions/{id}/cancel` | `compliance.destruction.manage` | same | same | same | none |
+
+A cancel without `If-Match` answers 428 before the record is looked for.
+
 ### Not moved yet
 
-Prescriptions and their billing gate, customer health, patient history and stock destruction.
+Prescriptions and their billing gate, customer health and patient history.
