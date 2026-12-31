@@ -18,7 +18,7 @@ InvoicePosted, InvoiceCancelled, OrderConfirmed
 catalog::api, party::api, pricing::api, taxation::api, inventory::api, compliance::api, tenancy::api
 
 ## Request flow (being moved, `docs/api/ENDPOINT_CHANGES.md`)
-Controller (`@RequiresPermission`, `If-Match` read here) -> service (takes the request DTO, throws `ErrorKind`) -> `mapper/*Mapper` -> entity -> repository. `SalesText` writes amounts.
+Controller (`@RequiresPermission`, `If-Match` read here) -> service (takes the request DTO, throws `ErrorKind`) -> `mapper/*Mapper` -> entity -> repository. `SalesText` writes amounts. `SaleParty`, `SaleItem`, `SaleBranch` and `SaleManufacturer` are read-only links to rows other modules keep (`SaleReferences`).
 - **Document masters:** one entity per `MasterKind` (`Salesman`, `Transporter`, `TermsCondition`, `Narration`, `PaymentMode`, `SalesRoute`, `SalesAgent`) over `DocumentMaster`; `DocumentMasterRepository` serves them all. A new kind needs a table, an entity and a line in `MasterKind`.
 
 ## Built so far (Retail dashboard figures, DSH-02, Hub #986)
@@ -245,12 +245,12 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 ## Sales targets and incentives (WHS-22, `/wholesale/targets`, Hub BE #1666 / FE #1667, `V202612300200`)
 - `SalesTargetController` (`/api/v1/sales-targets`): list, `/leaderboard`, `/options`, get, create, update and delete (If-Match). `sales.target.view` / `sales.target.manage`. Errors `SALES_TARGET_*`. Audited as `SALES_TARGET`. `meno.sales.target.max-days` (732).
 - What a target is about (scope, salesman, branch, measure) is fixed once saved. An incentive needs a salesman.
-- Achievement (`SalesTargetStore.achieved`) is worked out on read, WHOLESALE bills only, less posted returns, before GST. Salesman and area targets use document totals (as the Salesman report); company and medicine targets use lines. A bill counts for the salesman set on its customer now; an area is the city of the customer's first address. A return without an invoice counts when the customer is a retailer.
+- Achievement (`SalesTargetRepository.findAchieved`) is worked out on read, WHOLESALE bills only, less posted returns, before GST. Salesman and area targets use document totals (as the Salesman report); company and medicine targets use lines. A bill counts for the salesman set on its customer now; an area is the city of the customer's first address. A return without an invoice counts when the customer is a retailer.
 - `SalesTargetRules.incentive`: slabs are compared exactly, the shown percent is cut down (99.99, never 100), the result is rounded once. The figure posts nothing.
 - A merged medicine's targets move to the one that stays (`SalesTargetMergeListener`).
 
 ## Built so far (sub-stockists, WHS-18, Hub BE #1678)
-- `/api/v1/sub-stockists` (V202612300400): `SubStockistController` / `Service` / `Store` / `Rules`. Permissions `sales.substockist.view|manage` (OWNER, BRANCH_MANAGER, ACCOUNTANT). Audit `SUB_STOCKIST*`. Party merge re-points `sub_stockist`.
+- `/api/v1/sub-stockists` (V202612300400): `SubStockistController` / `Service` / `Mapper` / `Repository` / `Rules`. Permissions `sales.substockist.view|manage` (OWNER, BRANCH_MANAGER, ACCOUNTANT). Audit `SUB_STOCKIST*`. Party merge re-points `sub_stockist`.
 - Stock sent is the ordinary posted WHOLESALE bill; claims are read from `customer_claim` (returns). Held = bills − their returns − secondary sales, never stored.
 - Rules chosen by the builder (not from a source; BA to confirm): a sub-stockist must be a RETAILER party; secondary sales cannot exceed what is held per medicine (batch is free text); free goods have no value; settlement commission = percent × the period's secondary sales value; open claims block a settlement; periods don't overlap; a settled period's sales are frozen; the settlement records a credit note number and posts nothing (no GST or voucher rule was assumed).
 

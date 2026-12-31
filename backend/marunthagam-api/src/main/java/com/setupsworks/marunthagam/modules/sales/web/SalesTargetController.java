@@ -1,22 +1,18 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.sales.domain.IncentiveType;
-import com.setupsworks.marunthagam.modules.sales.domain.SalesTargetRules;
-import com.setupsworks.marunthagam.modules.sales.domain.TargetMeasure;
-import com.setupsworks.marunthagam.modules.sales.domain.TargetScope;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetScopeFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetUpdateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetLeaderboardResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetOptionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetResponse;
 import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.Leaderboard;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.Options;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.SlabInput;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.SubjectInput;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.TargetPage;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.TermsInput;
-import com.setupsworks.marunthagam.modules.sales.service.SalesTargetService.View;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -24,8 +20,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -44,9 +38,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Sales targets and incentives (WHS-22). Permissions are checked in the service; the tenant comes from the token only. */
+/** Sales targets and incentives (WHS-22). The permission is checked here; the tenant comes from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/sales-targets", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.target.view")
 @Tag(name = "Sales targets", description = "Targets by salesman, area, company or medicine, achievement, incentive slabs and the leaderboard.")
 class SalesTargetController {
 
@@ -64,8 +59,8 @@ class SalesTargetController {
     @ApiResponse(responseCode = "200", description = "One page of targets")
     @ApiResponse(responseCode = "400", description = "SALES_TARGET_RANGE_INVALID, SALES_TARGET_SEARCH_TOO_SHORT")
     @GetMapping
-    TargetPage list(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
-            @RequestParam(required = false) TargetScope scope, @RequestParam(required = false) UUID salesmanId,
+    SalesTargetPageResponse list(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to,
+            @RequestParam(required = false) SalesTargetScopeFilter scope, @RequestParam(required = false) UUID salesmanId,
             @RequestParam(required = false) @Size(max = 100) String q, @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.list(from, to, scope, salesmanId, q, page, size);
@@ -76,13 +71,13 @@ class SalesTargetController {
     @ApiResponse(responseCode = "200", description = "Best first")
     @ApiResponse(responseCode = "400", description = "SALES_TARGET_RANGE_INVALID")
     @GetMapping("/leaderboard")
-    Leaderboard leaderboard(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to) {
+    SalesTargetLeaderboardResponse leaderboard(@RequestParam(required = false) LocalDate from, @RequestParam(required = false) LocalDate to) {
         return service.leaderboard(from, to);
     }
 
     @Operation(operationId = "getSalesTargetOptions", summary = "Active salesmen, branches and customer areas to choose from", description = "Needs sales.target.view.")
     @GetMapping("/options")
-    Options options() {
+    SalesTargetOptionsResponse options() {
         return service.options();
     }
 
@@ -90,7 +85,7 @@ class SalesTargetController {
     @ApiResponse(responseCode = "200", description = "The target; ETag = the version")
     @ApiResponse(responseCode = "404", description = "SALES_TARGET_NOT_FOUND (also another tenant's)")
     @GetMapping("/{id}")
-    ResponseEntity<View> get(@PathVariable UUID id) {
+    ResponseEntity<SalesTargetResponse> get(@PathVariable UUID id) {
         return tagged(HttpStatus.OK, service.get(id));
     }
 
@@ -100,10 +95,10 @@ class SalesTargetController {
     @ApiResponse(responseCode = "201", description = "Saved; ETag = the version")
     @ApiResponse(responseCode = "400", description = "SALES_TARGET_*_INVALID, field errors")
     @ApiResponse(responseCode = "409", description = "SALES_TARGET_DUPLICATE")
+    @RequiresPermission("sales.target.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<View> create(@Valid @RequestBody SalesTargetCreateRequest r) {
-        return tagged(HttpStatus.CREATED, service.create(new SubjectInput(r.scope(), r.salesmanId(), r.area(), r.manufacturerId(), r.itemId(), r.branchId(), r.measure()),
-                new TermsInput(r.target(), r.from(), r.to(), r.incentiveType(), slabs(r.slabs()), r.notes())));
+    ResponseEntity<SalesTargetResponse> create(@Valid @RequestBody SalesTargetCreateRequest r) {
+        return tagged(HttpStatus.CREATED, service.create(r));
     }
 
     @Operation(operationId = "updateSalesTarget", summary = "Change a target's number, dates, incentive or notes",
@@ -112,44 +107,25 @@ class SalesTargetController {
     @ApiResponse(responseCode = "400", description = "SALES_TARGET_*_INVALID, field errors")
     @ApiResponse(responseCode = "404", description = "SALES_TARGET_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_TARGET_DUPLICATE")
+    @RequiresPermission("sales.target.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<View> update(@PathVariable UUID id, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+    ResponseEntity<SalesTargetResponse> update(@PathVariable UUID id, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody SalesTargetUpdateRequest r) {
-        return tagged(HttpStatus.OK, service.update(id, ifMatch, new TermsInput(r.target(), r.from(), r.to(), r.incentiveType(), slabs(r.slabs()), r.notes())));
+        return tagged(HttpStatus.OK, service.update(id, r, Versions.fromIfMatch(ifMatch)));
     }
 
     @Operation(operationId = "deleteSalesTarget", summary = "Remove a target", description = "Needs sales.target.manage. If-Match = its version. The sales are not touched.")
     @ApiResponse(responseCode = "204", description = "Removed")
     @ApiResponse(responseCode = "404", description = "SALES_TARGET_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
+    @RequiresPermission("sales.target.manage")
     @DeleteMapping("/{id}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void delete(@PathVariable UUID id, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        service.delete(id, ifMatch);
+        service.delete(id, Versions.fromIfMatch(ifMatch));
     }
 
-    private static ResponseEntity<View> tagged(HttpStatus status, View v) {
+    private static ResponseEntity<SalesTargetResponse> tagged(HttpStatus status, SalesTargetResponse v) {
         return ResponseEntity.status(status).header(HttpHeaders.ETAG, Versions.etag(v.version())).body(v);
-    }
-
-    private static List<SlabInput> slabs(List<SalesTargetSlabRequest> slabs) {
-        return slabs == null ? List.of() : slabs.stream().map(s -> new SlabInput(s.fromPercent(), s.reward())).toList();
-    }
-
-    record SalesTargetSlabRequest(@NotNull @Pattern(regexp = SalesTargetRules.FROM_PATTERN, message = SalesTargetRules.FROM_MESSAGE) String fromPercent,
-            @NotNull @Pattern(regexp = SalesTargetRules.AMOUNT_PATTERN, message = SalesTargetRules.AMOUNT_MESSAGE) String reward) {
-    }
-
-    /** Limits follow sales_target (V202612300200). */
-    record SalesTargetCreateRequest(@NotNull TargetScope scope, UUID salesmanId, @Size(max = SalesTargetRules.AREA_MAX) String area, UUID manufacturerId, UUID itemId,
-            UUID branchId, @NotNull TargetMeasure measure,
-            @NotNull @Pattern(regexp = SalesTargetRules.AMOUNT_PATTERN, message = SalesTargetRules.AMOUNT_MESSAGE) String target,
-            @NotNull LocalDate from, @NotNull LocalDate to, IncentiveType incentiveType,
-            @Size(max = SalesTargetRules.MAX_SLABS) List<@Valid @NotNull SalesTargetSlabRequest> slabs, @Size(max = SalesTargetRules.NOTES_MAX) String notes) {
-    }
-
-    record SalesTargetUpdateRequest(@NotNull @Pattern(regexp = SalesTargetRules.AMOUNT_PATTERN, message = SalesTargetRules.AMOUNT_MESSAGE) String target,
-            @NotNull LocalDate from, @NotNull LocalDate to, IncentiveType incentiveType,
-            @Size(max = SalesTargetRules.MAX_SLABS) List<@Valid @NotNull SalesTargetSlabRequest> slabs, @Size(max = SalesTargetRules.NOTES_MAX) String notes) {
     }
 }
