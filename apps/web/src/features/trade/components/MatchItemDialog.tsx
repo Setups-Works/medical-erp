@@ -67,7 +67,7 @@ function MatchForm({ connectionId, item, onClose, onMatched }: Props & { item: T
           searching={hits.isFetching}
           active={Boolean(q)}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search your medicines.") : null}
-          emptyText="None of your medicines match."
+          emptyText="None of your medicines match." emptyAdd="medicine"
           disabled={match.isPending}
           onPick={(id) => save(id)}
         />

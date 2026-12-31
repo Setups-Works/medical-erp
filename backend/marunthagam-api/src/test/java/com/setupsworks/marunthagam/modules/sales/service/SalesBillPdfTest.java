@@ -8,16 +8,16 @@ import java.util.List;
 import java.util.UUID;
 import java.util.stream.IntStream;
 
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceCustomerResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailTotalsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintLetterheadResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTaxRowResponse;
+
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.junit.jupiter.api.Test;
-
-import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Letterhead;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoicePrintService.TaxRow;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.DetailCustomer;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.DetailLine;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.DetailTotals;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
 
 class SalesBillPdfTest {
 
@@ -31,30 +31,30 @@ class SalesBillPdfTest {
     }
 
     private static SalesBillPdf.Data untaxed(String gstin, boolean composition, String statement) {
-        var totals = new DetailTotals("100.00", "0.00", "100.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "100.00");
-        var invoice = new InvoiceDetail(UUID.randomUUID(), "INV/26-27/000002", LocalDate.of(2026, 12, 24), UUID.randomUUID(),
+        var totals = new SalesInvoiceDetailTotalsResponse("100.00", "0.00", "100.00", "0.00", "0.00", "0.00", "0.00", "0.00", "0.00", "100.00");
+        var invoice = new SalesInvoiceDetailResponse(UUID.randomUUID(), "INV/26-27/000002", LocalDate.of(2026, 12, 24), UUID.randomUUID(),
                 "Main", UUID.randomUUID(), "Care", "POSTED", "RETAIL", null, "Cash", "A4", composition, true, "0.00", "0.00",
                 "0.00", "0.00", null, null, null, null, null, null, List.of(), totals, null, null, null, null, 0, List.of(), null);
         return new SalesBillPdf.Data(invoice,
-                new Letterhead("Care Medicals", "Care Medicals", gstin, "1 Main Road", null, null, null, null, statement),
+                new SalesPrintLetterheadResponse("Care Medicals", "Care Medicals", gstin, "1 Main Road", null, null, null, null, statement),
                 List.of("MRP"), null, null, null, null, List.of(), null, false, null, null);
     }
 
     @Test
     void showsTheStoredFiguresAndRunsOnToAnotherPage() throws IOException {
-        var lines = IntStream.rangeClosed(1, 60).mapToObj(n -> new DetailLine(UUID.randomUUID(), n, UUID.randomUUID(),
+        var lines = IntStream.rangeClosed(1, 60).mapToObj(n -> new SalesInvoiceLineResponse(UUID.randomUUID(), n, UUID.randomUUID(),
                 "Paracetamol 500 " + n, "B" + n, LocalDate.of(2028, 1, 31), "2.00", "0.00", "25.00", "22.50", "0.00",
                 "0.00", "12.00", "40.18", "2.41", "2.41", "0.00", "45.00", "3004")).toList();
-        var totals = new DetailTotals("2700.00", "0.00", "2410.80", "144.60", "144.60", "0.00", "0.00", "289.20", "0.00",
+        var totals = new SalesInvoiceDetailTotalsResponse("2700.00", "0.00", "2410.80", "144.60", "144.60", "0.00", "0.00", "289.20", "0.00",
                 "2700.00");
-        var invoice = new InvoiceDetail(UUID.randomUUID(), "INV/26-27/000001", LocalDate.of(2026, 12, 24), UUID.randomUUID(),
-                "Main", UUID.randomUUID(), "Care", "POSTED", "RETAIL", new DetailCustomer(null, "Asha \u0BA4", null), "Cash",
+        var invoice = new SalesInvoiceDetailResponse(UUID.randomUUID(), "INV/26-27/000001", LocalDate.of(2026, 12, 24), UUID.randomUUID(),
+                "Main", UUID.randomUUID(), "Care", "POSTED", "RETAIL", new SalesInvoiceCustomerResponse(null, "Asha \u0BA4", null), "Cash",
                 "A4", false, false, "0.00", "0.00", "0.00", "0.00", null, null, null, null, null, null, lines, totals, null,
                 null, null, null, 0, List.of(), null);
         var data = new SalesBillPdf.Data(invoice,
-                new Letterhead("Care Medicals Pvt Ltd", "Care Medicals", "33ABCDE1234F1Z5", "1 Main Road", null, null, null, null, null),
+                new SalesPrintLetterheadResponse("Care Medicals Pvt Ltd", "Care Medicals", "33ABCDE1234F1Z5", "1 Main Road", null, null, null, null, null),
                 List.of("MRP", "BATCH_EXPIRY", "TAX_SUMMARY", "TERMS"), null, "Goods once sold are not returned.", null, null,
-                List.of(new TaxRow("12.00", "2410.8000", "144.6000", "144.6000", "0.0000")), null, false, null, null);
+                List.of(new SalesPrintTaxRowResponse("12.00", "2410.8000", "144.6000", "144.6000", "0.0000")), null, false, null, null);
 
         try (var pdf = Loader.loadPDF(SalesBillPdf.render(data))) {
             String text = new PDFTextStripper().getText(pdf);

@@ -33,7 +33,7 @@ test.describe("E-way bills", () => {
     await page.getByTestId("ew-record").first().click();
     await page.getByTestId("ew-number").fill("12");
     await page.getByTestId("ew-submit").click();
-    await expect(page.getByText("The e-way bill number has 12 digits.")).toBeVisible();
+    await expect(page.getByText("The e-way bill number has 12 or 14 digits.")).toBeVisible();
     await page.getByTestId("ew-number").fill("123456789012");
     await page.getByTestId("ew-submit").click();
     await expect(page.getByText(/Pick the valid-until date/)).toBeVisible();

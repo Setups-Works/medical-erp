@@ -1,22 +1,18 @@
 package com.setupsworks.marunthagam.modules.party.web;
 
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.party.dto.request.PaymentReminderRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PaymentReminderResponse;
 import com.setupsworks.marunthagam.modules.party.service.PaymentReminderService;
-import com.setupsworks.marunthagam.modules.party.service.PaymentReminderService.ReminderView;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -30,17 +26,13 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Payment reminders of one supplier or customer (PTY-21). Permissions in the service; tenant from the token. */
+/** Payment reminders of one supplier or customer (PTY-21). Permissions checked here; tenant from the token. */
 @RestController
 @RequestMapping(path = "/api/v1/parties/{id}/reminders", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Payment reminders", description = "When to remind about a party's bills.")
 class PaymentReminderController {
 
-    @Schema(name = "PartyReminderRequest")
-    record PartyReminderRequest(@NotNull @Size(min = 1, max = 5) List<@NotNull @Min(0) @Max(60) Integer> daysBefore,
-            boolean viaInApp, boolean viaSms, boolean viaEmail, boolean viaWhatsapp, boolean whatsappOptIn,
-            @Min(1) @Max(90) Integer overdueEveryDays) {
-    }
+    private static final String MANAGE = "party.reminder.manage";
 
     private final PaymentReminderService service;
 
@@ -52,7 +44,8 @@ class PaymentReminderController {
     @ApiResponse(responseCode = "200", description = "The rule, or none")
     @ApiResponse(responseCode = "404", description = "PARTY_NOT_FOUND")
     @GetMapping
-    ResponseEntity<ReminderView> getPartyReminders(@PathVariable UUID id) {
+    @RequiresPermission({ "party.supplier.view", "party.customer.view" })
+    ResponseEntity<PaymentReminderResponse> getPartyReminders(@PathVariable UUID id) {
         return tagged(service.get(id));
     }
 
@@ -61,25 +54,26 @@ class PaymentReminderController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PARTY_MERGED")
     @ApiResponse(responseCode = "422", description = "PARTY_REMINDERS_OFF, PARTY_REMINDER_*")
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReminderView> setPartyReminders(@PathVariable UUID id,
+    @RequiresPermission(MANAGE)
+    ResponseEntity<PaymentReminderResponse> setPartyReminders(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody PartyReminderRequest r) {
+            @Valid @RequestBody PaymentReminderRequest r) {
         Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
-        return tagged(service.set(id, new PaymentReminderService.RuleInput(r.daysBefore(), r.viaInApp(), r.viaSms(),
-                r.viaEmail(), r.viaWhatsapp(), r.whatsappOptIn(), r.overdueEveryDays()), version));
+        return tagged(service.set(id, r, version));
     }
 
     @Operation(operationId = "clearPartyReminders", summary = "Remove the payment reminders", description = "If-Match: the rule's version.")
     @ApiResponse(responseCode = "204", description = "Removed")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PARTY_MERGED")
     @DeleteMapping
+    @RequiresPermission(MANAGE)
     ResponseEntity<Void> clearPartyReminders(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         service.clear(id, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.noContent().build();
     }
 
-    private static ResponseEntity<ReminderView> tagged(ReminderView v) {
+    private static ResponseEntity<PaymentReminderResponse> tagged(PaymentReminderResponse v) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(v.version())).body(v);
     }
 }

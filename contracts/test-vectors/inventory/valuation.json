@@ -1,0 +1,322 @@
+[
+  {
+    "name": "weighted average: two purchases and a sale",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: avg (240 + 240.0002) / 21 = 22.8572; 15 x 22.8572. FIFO: 11 x 21.8182 + 4 x 24. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "WEIGHTED_AVERAGE",
+      "movements": [
+        {
+          "qty": "10",
+          "cost": "24.0000"
+        },
+        {
+          "qty": "11",
+          "cost": "21.8182"
+        },
+        {
+          "qty": "-6"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "15.0000",
+      "value": "342.8580"
+    }
+  },
+  {
+    "name": "FIFO: two purchases and a sale",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: avg (240 + 240.0002) / 21 = 22.8572; 15 x 22.8572. FIFO: 11 x 21.8182 + 4 x 24. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "FIFO",
+      "movements": [
+        {
+          "qty": "10",
+          "cost": "24.0000"
+        },
+        {
+          "qty": "11",
+          "cost": "21.8182"
+        },
+        {
+          "qty": "-6"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "15.0000",
+      "value": "336.0002"
+    }
+  },
+  {
+    "name": "weighted average: the average moves only when goods come in",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: avg 10, then (50 + 100) / 10 = 15; 6 x 15. FIFO: 5 x 20 + 1 x 10. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "WEIGHTED_AVERAGE",
+      "movements": [
+        {
+          "qty": "10",
+          "cost": "10"
+        },
+        {
+          "qty": "-5"
+        },
+        {
+          "qty": "5",
+          "cost": "20"
+        },
+        {
+          "qty": "-4"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "6.0000",
+      "value": "90.0000"
+    }
+  },
+  {
+    "name": "FIFO: the average moves only when goods come in",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: avg 10, then (50 + 100) / 10 = 15; 6 x 15. FIFO: 5 x 20 + 1 x 10. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "FIFO",
+      "movements": [
+        {
+          "qty": "10",
+          "cost": "10"
+        },
+        {
+          "qty": "-5"
+        },
+        {
+          "qty": "5",
+          "cost": "20"
+        },
+        {
+          "qty": "-4"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "6.0000",
+      "value": "110.0000"
+    }
+  },
+  {
+    "name": "weighted average: a customer return comes back at the average",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: avg 11; 15 x 11. FIFO: 10 x 12 + 5 x 10. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "WEIGHTED_AVERAGE",
+      "movements": [
+        {
+          "qty": "10",
+          "cost": "10"
+        },
+        {
+          "qty": "10",
+          "cost": "12"
+        },
+        {
+          "qty": "-8"
+        },
+        {
+          "qty": "3"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "15.0000",
+      "value": "165.0000"
+    }
+  },
+  {
+    "name": "FIFO: a customer return comes back at the average",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: avg 11; 15 x 11. FIFO: 10 x 12 + 5 x 10. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "FIFO",
+      "movements": [
+        {
+          "qty": "10",
+          "cost": "10"
+        },
+        {
+          "qty": "10",
+          "cost": "12"
+        },
+        {
+          "qty": "-8"
+        },
+        {
+          "qty": "3"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "15.0000",
+      "value": "170.0000"
+    }
+  },
+  {
+    "name": "weighted average: sold out, then bought at a new cost",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: the old cost no longer counts. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "WEIGHTED_AVERAGE",
+      "movements": [
+        {
+          "qty": "4",
+          "cost": "50"
+        },
+        {
+          "qty": "-4"
+        },
+        {
+          "qty": "3",
+          "cost": "60"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "3.0000",
+      "value": "180.0000"
+    }
+  },
+  {
+    "name": "FIFO: sold out, then bought at a new cost",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: the old cost no longer counts. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "FIFO",
+      "movements": [
+        {
+          "qty": "4",
+          "cost": "50"
+        },
+        {
+          "qty": "-4"
+        },
+        {
+          "qty": "3",
+          "cost": "60"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "3.0000",
+      "value": "180.0000"
+    }
+  },
+  {
+    "name": "weighted average: free goods inside the landed cost",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: 10 paid + 1 free at 10.00 each: 100 / 11 = 9.0909. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "WEIGHTED_AVERAGE",
+      "movements": [
+        {
+          "qty": "11",
+          "cost": "9.0909"
+        },
+        {
+          "qty": "-1"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "10.0000",
+      "value": "90.9090"
+    }
+  },
+  {
+    "name": "FIFO: free goods inside the landed cost",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: 10 paid + 1 free at 10.00 each: 100 / 11 = 9.0909. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "FIFO",
+      "movements": [
+        {
+          "qty": "11",
+          "cost": "9.0909"
+        },
+        {
+          "qty": "-1"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "10.0000",
+      "value": "90.9090"
+    }
+  },
+  {
+    "name": "weighted average: nothing left",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: no stock, no value. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "WEIGHTED_AVERAGE",
+      "movements": [
+        {
+          "qty": "5",
+          "cost": "7"
+        },
+        {
+          "qty": "-5"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "0.0000",
+      "value": "0.0000"
+    }
+  },
+  {
+    "name": "FIFO: nothing left",
+    "featureId": "INV-10",
+    "status": "draft",
+    "source": "Worked by hand from CALCULATIONS.md section 11, 2026-12-30: no stock, no value. NOT yet confirmed by Prakalya / CA.",
+    "input": {
+      "fn": "stockValuation",
+      "method": "FIFO",
+      "movements": [
+        {
+          "qty": "5",
+          "cost": "7"
+        },
+        {
+          "qty": "-5"
+        }
+      ]
+    },
+    "expected": {
+      "qty": "0.0000",
+      "value": "0.0000"
+    }
+  }
+]

@@ -1,5 +1,6 @@
 package com.setupsworks.marunthagam.modules.inventory;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -116,6 +117,17 @@ class DamagedStockIntegrationTest {
                           from batch b where b.id = ?""", Uuids.v7(), who.tenantId(), branch, id, i / 2 + 1, meta[0],
                         meta[1], qty, batch);
             }
+            if ("DAMAGE".equals(reason) && "APPROVED".equals(status)) {
+                // What approving through the API writes (see approvingADamageAdjustment...).
+                jdbc.update("""
+                        insert into damaged_stock_movement (id, tenant_id, branch_id, batch_id, qty_change, kind, source_id, source_line_id, occurred_at)
+                        select gen_random_uuid(), tenant_id, branch_id, batch_id, -qty_change, 'WRITTEN_OFF', adjustment_id, id, now()
+                          from stock_adjustment_line where adjustment_id = ?""", id);
+                jdbc.update("""
+                        insert into damaged_stock_balance as d (batch_id, tenant_id, branch_id, qty, updated_at)
+                        select batch_id, tenant_id, branch_id, -qty_change, now() from stock_adjustment_line where adjustment_id = ?
+                        on conflict (batch_id) do update set qty = d.qty + excluded.qty""", id);
+            }
             return null;
         });
         return id;
@@ -227,5 +239,53 @@ class DamagedStockIntegrationTest {
         call(get(BASE), b).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0))
                 .andExpect(jsonPath("$.totals.damagedQty").value("0.0000"));
         call(get(BASE + "?branchId=" + w.br().main()), b).andExpect(status().isNotFound());
+    }
+
+    private static MockHttpServletRequestBuilder move(UUID batch, String action, String qty, String key) {
+        return org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/stock/damaged/{batchId}/moves", batch)
+                .contentType("application/json").header("Idempotency-Key", key)
+                .content("{\"action\":\"%s\",\"qty\":\"%s\",\"note\":\"Checked again\"}".formatted(action, qty));
+    }
+
+    private String text(SignedUp who, String sql, UUID id) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, String.class, id));
+    }
+
+    @Test
+    void damagedGoodsGoBackOnTheShelfOrAreThrownAwayOnceAndNeverMoreThanThereAre() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "dm-move", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "dm-move-b", "items-terms");
+        World w = world(owner);
+        adjustment(owner, w, w.br().main(), "DAMAGE", "APPROVED", "ADJ-1", w.amox(), "4");
+        String key = UUID.randomUUID().toString();
+        for (int i = 0; i < 2; i++) { // the same request twice moves the goods once
+            call(move(w.amox(), "PUT_BACK", "1", key), owner).andExpect(status().isOk()).andExpect(jsonPath("$.damagedQty").value("3.0000"));
+        }
+        assertThat(text(owner, "select qty::text from stock_balance where batch_id = ?", w.amox())).isEqualTo("11.0000");
+        assertThat(text(owner, "select sum(qty_change)::text from inventory_movement where batch_id = ?", w.amox())).isEqualTo("11.0000");
+        call(move(w.amox(), "THROWN_AWAY", "2.5", UUID.randomUUID().toString()), owner).andExpect(jsonPath("$.damagedQty").value("0.5000"));
+        call(get(BASE), owner).andExpect(jsonPath("$.items[0].damagedQty").value("0.5000"));
+        call(move(w.amox(), "THROWN_AWAY", "1", UUID.randomUUID().toString()), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("INVENTORY_DAMAGED_NOT_ENOUGH"));
+        call(move(w.amox(), "THROWN_AWAY", "0", UUID.randomUUID().toString()), owner).andExpect(status().isBadRequest());
+        // An expired batch can't go back on the shelf, and the refusal moves nothing.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update batch set expiry_date = ?, mfg_date = null where id = ?", TODAY.minusDays(1), w.amox()));
+        call(move(w.amox(), "PUT_BACK", "0.5", UUID.randomUUID().toString()), owner).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("INVENTORY_DAMAGED_PUT_BACK_REFUSED"));
+        assertThat(text(owner, "select qty::text from damaged_stock_balance where batch_id = ?", w.amox())).isEqualTo("0.5000");
+        assertThat(text(owner, "select count(*)::text from audit_log where entity_type = 'BATCH' and entity_id = ?::text", w.amox())).isEqualTo("2");
+
+        call(move(w.amox(), "THROWN_AWAY", "0.5", UUID.randomUUID().toString()), other).andExpect(status().isNotFound());
+        mvc.perform(move(w.amox(), "THROWN_AWAY", "0.5", UUID.randomUUID().toString()).header("Authorization", fx().staffBearer(owner, "PHARMACIST")))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void theLedgerIsInsertOnly() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "dm-ledger", "items-terms");
+        World w = world(owner);
+        adjustment(owner, w, w.br().main(), "DAMAGE", "APPROVED", "ADJ-1", w.amox(), "4");
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update damaged_stock_movement set qty_change = 9 where batch_id = ?", w.amox()))).hasMessageContaining("insert-only");
     }
 }

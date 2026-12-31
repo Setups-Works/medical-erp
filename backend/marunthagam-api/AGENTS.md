@@ -55,6 +55,12 @@ package com.setupsworks.marunthagam.modules.inventory;
 - Repository: interfaces only; custom queries via `@Query` with named params or Specifications. **Never** string-concatenated SQL.
 - Mapper: MapStruct; entities never leave the module.
 
+**Moving to one request flow** (request DTO, controller, service, mapper, entity, repository; `docs/api/ENDPOINT_CHANGES.md` lists
+what has moved). In a moved resource: DTOs are their own files in `dto/request` and `dto/response`; the permission is
+`@RequiresPermission` on the controller, not in the service; services throw `MarunthagamException` with an `ErrorKind`, no HTTP
+class; SQL lives in JPA repositories. Copy `catalog` Brand, and add the resource to `RequestFlowTest.MOVED`. Resources not
+moved yet keep the rules above.
+
 ## Must-follow rules
 
 1. Other modules only via `<module>.api`. `ModulithTest` enforces it.

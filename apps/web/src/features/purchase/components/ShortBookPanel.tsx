@@ -61,7 +61,7 @@ function AddForm({ branchId }: { branchId: string }) {
           searching={found.isFetching}
           active={Boolean(q)}
           error={found.isError ? problemMessage(found.error, "Couldn't search the medicines.") : null}
-          emptyText="No active medicine matches."
+          emptyText="No active medicine matches." emptyAdd="medicine"
           fieldError={errors.itemId?.message}
           onPick={(id) => {
             const item = found.data?.items?.find((i) => i.id === id);

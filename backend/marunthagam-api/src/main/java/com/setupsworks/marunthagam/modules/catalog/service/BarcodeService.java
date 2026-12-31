@@ -1,5 +1,6 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -7,205 +8,164 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.ItemsMerged;
+import com.setupsworks.marunthagam.modules.catalog.domain.Barcode;
 import com.setupsworks.marunthagam.modules.catalog.domain.BarcodeRules;
-import com.setupsworks.marunthagam.modules.catalog.repository.BarcodeStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.CreateBarcodeRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BarcodeKindResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BarcodePageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BarcodeResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemBarcodesResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.LabelOptionsResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.BarcodeMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.BarcodeRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.BarcodeSpecifications;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.event.TransactionPhase;
 import org.springframework.transaction.event.TransactionalEventListener;
 
 /**
  * Barcodes of a medicine (CAT-04): several per medicine, each one unique in the business, checked against GS1 (EAN-8,
- * UPC-A, EAN-13, GTIN-14) and generated for the pharmacy's own labels. Reading needs {@code catalog.item.view}, changing
- * needs {@code catalog.item.manage}. A barcode is removed for real (it is plain master data); every add and remove is
- * audited on the medicine, so it shows in the medicine's history.
+ * UPC-A, EAN-13, GTIN-14) and generated for the pharmacy's own labels. The controllers check the permission. A barcode is
+ * removed for real (it is plain master data); every add and remove is audited on the medicine, so it shows in the
+ * medicine's history.
  */
 @Service
 public class BarcodeService {
 
-    public static final String MANAGE = ItemEditService.MANAGE;
-    public static final String PRINT = "catalog.barcode.print";
     private static final int MIN_SEARCH = 2;
     private static final int GENERATE_ATTEMPTS = 5;
-    private static final Map<String, String> KIND_LABELS = Map.of(
-            BarcodeRules.EAN13, "EAN-13", BarcodeRules.EAN8, "EAN-8", BarcodeRules.UPCA, "UPC-A",
-            BarcodeRules.GTIN14, "GTIN-14", BarcodeRules.INTERNAL, "Own label", BarcodeRules.OTHER, "Other");
+    private static final String CODE_INDEX = "ux_barcode_tenant_code";
+    /** In the API's order. */
+    private static final List<BarcodeKindResponse> KINDS = List.of(
+            new BarcodeKindResponse(BarcodeRules.EAN13, "EAN-13"), new BarcodeKindResponse(BarcodeRules.EAN8, "EAN-8"),
+            new BarcodeKindResponse(BarcodeRules.UPCA, "UPC-A"), new BarcodeKindResponse(BarcodeRules.GTIN14, "GTIN-14"),
+            new BarcodeKindResponse(BarcodeRules.INTERNAL, "Own label"),
+            new BarcodeKindResponse(BarcodeRules.OTHER, "Other"));
 
-    private final BarcodeStore barcodes;
-    private final ItemStore items;
+    private final BarcodeRepository barcodes;
+    private final ItemRepository items;
     private final BarcodeProperties properties;
     private final LabelProperties labels;
-    private final PermissionChecker permissions;
+    private final BarcodeMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    BarcodeService(BarcodeStore barcodes, ItemStore items, BarcodeProperties properties, LabelProperties labels,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    BarcodeService(BarcodeRepository barcodes, ItemRepository items, BarcodeProperties properties,
+            LabelProperties labels, BarcodeMapper mapper, AuditRecorder audit, Clock clock) {
         this.barcodes = barcodes;
         this.items = items;
         this.properties = properties;
         this.labels = labels;
-        this.permissions = permissions;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** A barcode and the medicine it finds. */
-    public record BarcodeView(UUID id, String code, String kind, String kindLabel, UUID itemId, String itemName,
-            String itemCode, boolean itemActive, Instant createdAt) {
-    }
-
-    public record BarcodePage(List<BarcodeView> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    /** One medicine's barcodes with the most it may carry. */
-    public record ItemBarcodes(UUID itemId, String itemName, int max, List<BarcodeView> items) {
-    }
-
-    /** The kinds in the API order, for the filter on the Barcodes page. */
-    public record KindOption(String code, String label) {
-    }
-
-    /** A label size the print screen offers, in millimetres. */
-    public record LabelSize(String code, String label, String widthMm, String heightMm) {
-    }
-
-    /** A field a label can show. */
-    public record LabelField(String code, String label, boolean defaultOn) {
-    }
-
-    /** What the label print screen offers: sizes, fields and the most labels in one job (all from configuration). */
-    public record LabelOptions(List<LabelSize> sizes, List<LabelField> fields, int maxPerJob) {
-    }
-
     /** The label print screen's options. Printing is only a read of data already on screen, so nothing is recorded. */
-    public LabelOptions labelOptions() {
-        permissions.require(PRINT);
-        return new LabelOptions(
-                labels.sizes().stream().map(s -> new LabelSize(s.code(), s.label(), s.widthMm().stripTrailingZeros().toPlainString(),
-                        s.heightMm().stripTrailingZeros().toPlainString())).toList(),
-                labels.fields().stream().map(f -> new LabelField(f.code(), f.label(), f.defaultOn())).toList(),
+    public LabelOptionsResponse labelOptions() {
+        return new LabelOptionsResponse(
+                labels.sizes().stream().map(s -> new LabelOptionsResponse.LabelSize(s.code(), s.label(),
+                        plain(s.widthMm()), plain(s.heightMm()))).toList(),
+                labels.fields().stream().map(f -> new LabelOptionsResponse.LabelField(f.code(), f.label(), f.defaultOn()))
+                        .toList(),
                 labels.maxPerJob());
     }
 
-    public List<KindOption> kinds() {
-        return List.of(BarcodeRules.EAN13, BarcodeRules.EAN8, BarcodeRules.UPCA, BarcodeRules.GTIN14,
-                BarcodeRules.INTERNAL, BarcodeRules.OTHER).stream()
-                .map(k -> new KindOption(k, KIND_LABELS.get(k))).toList();
+    public List<BarcodeKindResponse> kinds() {
+        return KINDS;
     }
 
     @Transactional(readOnly = true)
-    public ItemBarcodes forItem(UUID itemId) {
-        permissions.require(ItemListService.VIEW);
+    public ItemBarcodesResponse forItem(UUID itemId) {
         UUID tenantId = TenantContext.requireTenantId();
-        ItemStore.Detail item = items.find(tenantId, itemId, false).orElseThrow(ItemEditService::notFound);
-        return new ItemBarcodes(itemId, item.values().name(), properties.maxPerItem(),
-                barcodes.forItem(tenantId, itemId).stream().map(BarcodeService::view).toList());
+        Item item = items.findByTenantIdAndId(tenantId, itemId).orElseThrow(BarcodeService::itemNotFound);
+        return new ItemBarcodesResponse(itemId, item.getName(), properties.maxPerItem(), listOf(itemId));
+    }
+
+    /** One medicine's barcodes, oldest first; none for a medicine that doesn't exist. */
+    @Transactional(readOnly = true)
+    public List<BarcodeResponse> listOf(UUID itemId) {
+        return barcodes.findOfItem(TenantContext.requireTenantId(), itemId).stream().map(this::view).toList();
     }
 
     @Transactional(readOnly = true)
-    public BarcodePage search(String q, String kind, int page, int size) {
-        permissions.require(ItemListService.VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        String text = q == null ? null : q.trim().replaceAll("\\s+", " ").toLowerCase(Locale.ROOT);
-        if (text != null && text.isEmpty()) {
-            text = null;
-        }
-        if (text != null && text.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
+    public BarcodePageResponse search(String q, String kind, int page, int size) {
+        String term = q == null || q.isBlank() ? null : SearchText.tidy(q);
+        if (term != null && term.length() < MIN_SEARCH) {
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
         String kindCode = kind == null || kind.isBlank() ? null : kind.trim().toUpperCase(Locale.ROOT);
-        if (kindCode != null && !KIND_LABELS.containsKey(kindCode)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_BARCODE_KIND_UNKNOWN",
+        if (kindCode != null && KINDS.stream().noneMatch(k -> k.code().equals(kindCode))) {
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_BARCODE_KIND_UNKNOWN",
                     "Choose a barcode type from the list.");
         }
-        BarcodeStore.Page rows = barcodes.page(tenantId, text, kindCode, (int) Math.min((long) page * size, Integer.MAX_VALUE), size);
-        return new BarcodePage(rows.rows().stream().map(BarcodeService::view).toList(), page, size, rows.total(),
-                (int) Math.ceil(rows.total() / (double) size));
+        Page<Barcode> found = barcodes.findAll(
+                BarcodeSpecifications.matching(TenantContext.requireTenantId(), term, kindCode), Paging.at(page, size));
+        return new BarcodePageResponse(found.getContent().stream().map(this::view).toList(), page, size,
+                found.getTotalElements(), found.getTotalPages());
     }
 
-    /** What a scan finds: the barcode and its medicine, or 404 CATALOG_BARCODE_NOT_FOUND. */
+    /** What a scan finds: the barcode and its medicine. */
     @Transactional(readOnly = true)
-    public BarcodeView lookup(String code) {
-        permissions.require(ItemListService.VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        String text = code == null ? "" : code.trim();
-        return barcodes.byCode(tenantId, text).map(BarcodeService::view).orElseThrow(
-                () -> new MarunthagamException(HttpStatus.NOT_FOUND, "CATALOG_BARCODE_NOT_FOUND",
-                        "No medicine has this barcode."));
+    public BarcodeResponse lookup(String code) {
+        return barcodes.findByCode(TenantContext.requireTenantId(), code.trim()).map(this::view)
+                .orElseThrow(() -> notFound("No medicine has this barcode."));
     }
 
     @Transactional
-    public BarcodeView add(UUID itemId, String rawCode) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        ItemStore.Detail item = items.find(tenantId, itemId, true).orElseThrow(ItemEditService::notFound);
-        if (item.mergedIntoId() != null) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_ITEM_MERGED", ItemMergeService.MERGED_MESSAGE);
-        }
-        return addTo(tenantId, itemId, item.values().name(), rawCode);
-    }
-
-    /** Adds a code to a medicine the caller already checked and locked (Add medicine uses it inside its own transaction). */
-    BarcodeView addTo(UUID tenantId, UUID itemId, String itemName, String rawCode) {
-        BarcodeRules.Parsed parsed = parse(rawCode);
-        checkRoom(tenantId, itemId);
-        if (barcodes.byCode(tenantId, parsed.code()).isPresent()) {
-            throw taken(barcodes.byCode(tenantId, parsed.code()).get().itemName());
-        }
-        return insert(tenantId, itemId, itemName, parsed.code(), parsed.kind());
+    public BarcodeResponse add(UUID itemId, CreateBarcodeRequest request) {
+        return addTo(changeable(itemId), request.code());
     }
 
     /** A new own-label EAN-13 (prefix 2) for the medicine, from the business's counter. */
     @Transactional
-    public BarcodeView generate(UUID itemId) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        ItemStore.Detail item = items.find(tenantId, itemId, true).orElseThrow(ItemEditService::notFound);
-        if (item.mergedIntoId() != null) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_ITEM_MERGED", ItemMergeService.MERGED_MESSAGE);
-        }
-        return generateFor(tenantId, itemId, item.values().name());
+    public BarcodeResponse generate(UUID itemId) {
+        return generateFor(changeable(itemId));
     }
 
-    BarcodeView generateFor(UUID tenantId, UUID itemId, String itemName) {
-        checkRoom(tenantId, itemId);
-        for (int attempt = 0; attempt < GENERATE_ATTEMPTS; attempt++) {
-            String code = BarcodeRules.internalCode(barcodes.nextInternalNumber(tenantId, clock.instant()));
-            // Someone may have typed a 2… code by hand: skip to the next number instead of failing.
-            if (barcodes.byCode(tenantId, code).isEmpty()) {
-                return insert(tenantId, itemId, itemName, code, BarcodeRules.INTERNAL);
-            }
+    /** The barcodes of a medicine that is being added, inside that medicine's transaction. */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void addToNewItem(UUID itemId, List<String> codes, boolean generate) {
+        if (codes.isEmpty() && !generate) {
+            return;
         }
-        throw new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_BARCODE_GENERATE_FAILED",
-                "Couldn't make a new barcode just now. Try again.");
+        Item item = items.findByTenantIdAndId(TenantContext.requireTenantId(), itemId)
+                .orElseThrow(BarcodeService::itemNotFound);
+        codes.forEach(code -> addTo(item, code));
+        if (generate) {
+            generateFor(item);
+        }
     }
 
     @Transactional
     public void remove(UUID itemId, UUID barcodeId) {
-        permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        ItemStore.Detail item = items.find(tenantId, itemId, true).orElseThrow(ItemEditService::notFound);
-        BarcodeStore.Row row = barcodes.find(tenantId, barcodeId).filter(b -> b.itemId().equals(itemId)).orElseThrow(
-                () -> new MarunthagamException(HttpStatus.NOT_FOUND, "CATALOG_BARCODE_NOT_FOUND",
-                        "This barcode doesn't exist."));
-        barcodes.delete(tenantId, barcodeId);
+        Item item = items.findForUpdate(tenantId, itemId).orElseThrow(BarcodeService::itemNotFound);
+        Barcode barcode = barcodes.findOfItem(tenantId, itemId, barcodeId)
+                .orElseThrow(() -> notFound("This barcode doesn't exist."));
+        barcodes.delete(barcode);
+        barcodes.flush();
         audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.ITEM, itemId,
-                "Removed barcode " + row.code() + " from " + item.values().name()).before(Map.of("barcode", row.code())));
+                "Removed barcode " + barcode.getCode() + " from " + item.getName())
+                .before(Map.of("barcode", barcode.getCode())));
     }
 
     /**
@@ -214,55 +174,107 @@ public class BarcodeService {
      */
     @TransactionalEventListener(phase = TransactionPhase.BEFORE_COMMIT)
     void onItemsMerged(ItemsMerged merged) {
-        int moved = barcodes.moveAll(merged.tenantId(), merged.mergedId(), merged.keepId(),
-                TenantContext.userId().orElse(null), clock.instant());
-        if (moved > 0) {
-            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, merged.keepId(),
-                    "Took over " + moved + " barcode" + (moved == 1 ? "" : "s") + " from a merged medicine")
-                    .after(Map.of("barcodesMoved", moved)));
+        List<Barcode> moved = barcodes.findOfItem(merged.tenantId(), merged.mergedId());
+        if (moved.isEmpty()) {
+            return;
         }
-    }
-
-    private BarcodeView insert(UUID tenantId, UUID itemId, String itemName, String code, String kind) {
-        UUID id = Uuids.v7();
+        Item survivor = items.findByTenantIdAndId(merged.tenantId(), merged.keepId())
+                .orElseThrow(BarcodeService::itemNotFound);
         Instant now = clock.instant();
-        try {
-            barcodes.insert(tenantId, id, itemId, code, kind, TenantContext.userId().orElse(null), now);
-        } catch (DuplicateKeyException e) {
-            // Another save took the code between the check and the insert (the transaction is spoilt, so no lookup here).
-            throw taken("another medicine");
-        }
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, itemId,
-                "Added barcode " + code + " to " + itemName).after(Map.of("barcode", code)));
-        return new BarcodeView(id, code, kind, KIND_LABELS.get(kind), itemId, itemName, null, true, now);
+        moved.forEach(b -> b.moveTo(survivor, userId(), now));
+        barcodes.saveAllAndFlush(moved);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, merged.keepId(),
+                "Took over " + moved.size() + " barcode" + (moved.size() == 1 ? "" : "s") + " from a merged medicine")
+                .after(Map.of("barcodesMoved", moved.size())));
     }
 
-    private void checkRoom(UUID tenantId, UUID itemId) {
-        if (barcodes.countForItem(tenantId, itemId) >= properties.maxPerItem()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_BARCODE_LIMIT",
-                    "A medicine can have up to " + properties.maxPerItem() + " barcodes. Remove one first.");
-        }
-    }
-
+    /** The code tidied and its kind, or 400 with what is wrong with it. */
     static BarcodeRules.Parsed parse(String raw) {
         try {
             return BarcodeRules.parse(raw);
         } catch (BarcodeRules.Invalid e) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_BARCODE_INVALID", e.getMessage());
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_BARCODE_INVALID", e.getMessage());
         }
     }
 
+    /** The medicine, locked, unless it was merged away. */
+    private Item changeable(UUID itemId) {
+        Item item = items.findForUpdate(TenantContext.requireTenantId(), itemId)
+                .orElseThrow(BarcodeService::itemNotFound);
+        if (item.getMergedIntoId() != null) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_ITEM_MERGED", ItemMergeService.MERGED_MESSAGE);
+        }
+        return item;
+    }
+
+    private BarcodeResponse addTo(Item item, String rawCode) {
+        BarcodeRules.Parsed parsed = parse(rawCode);
+        checkRoom(item);
+        barcodes.findByCode(item.getTenantId(), parsed.code()).ifPresent(b -> {
+            throw taken(b.getItem().getName());
+        });
+        return save(item, parsed.code(), parsed.kind());
+    }
+
+    private BarcodeResponse generateFor(Item item) {
+        checkRoom(item);
+        for (int attempt = 0; attempt < GENERATE_ATTEMPTS; attempt++) {
+            String code = BarcodeRules.internalCode(barcodes.nextInternalNumber(item.getTenantId(), clock.instant()));
+            // Someone may have typed a 2... code by hand: skip to the next number instead of failing.
+            if (!barcodes.codeInUse(item.getTenantId(), code)) {
+                return save(item, code, BarcodeRules.INTERNAL);
+            }
+        }
+        throw new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_BARCODE_GENERATE_FAILED",
+                "Couldn't make a new barcode just now. Try again.");
+    }
+
+    private BarcodeResponse save(Item item, String code, String kind) {
+        Barcode barcode = new Barcode(item, code, kind, userId(), clock.instant());
+        try {
+            barcodes.saveAndFlush(barcode);
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains(CODE_INDEX)) {
+                // Another save took the code since the check (the transaction is spoilt, so no lookup here).
+                throw taken("another medicine");
+            }
+            throw e;
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, item.getId(),
+                "Added barcode " + code + " to " + item.getName()).after(Map.of("barcode", code)));
+        return view(barcode);
+    }
+
+    private void checkRoom(Item item) {
+        if (barcodes.countOfItem(item.getTenantId(), item.getId()) >= properties.maxPerItem()) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "CATALOG_BARCODE_LIMIT",
+                    "A medicine can have up to " + properties.maxPerItem() + " barcodes. Remove one first.");
+        }
+    }
+
+    private BarcodeResponse view(Barcode barcode) {
+        return mapper.toResponse(barcode, KINDS.stream().filter(k -> k.code().equals(barcode.getKind()))
+                .map(BarcodeKindResponse::label).findFirst().orElse(barcode.getKind()));
+    }
+
+    private static String plain(BigDecimal mm) {
+        return mm.stripTrailingZeros().toPlainString();
+    }
+
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
+    }
+
+    private static MarunthagamException itemNotFound() {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist.");
+    }
+
+    private static MarunthagamException notFound(String message) {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "CATALOG_BARCODE_NOT_FOUND", message);
+    }
+
     private static MarunthagamException taken(String itemName) {
-        return new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_DUPLICATE_BARCODE",
+        return new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_DUPLICATE_BARCODE",
                 "This barcode is already on " + itemName + ".");
-    }
-
-    static String kindLabel(String kind) {
-        return KIND_LABELS.getOrDefault(kind, kind);
-    }
-
-    private static BarcodeView view(BarcodeStore.Row r) {
-        return new BarcodeView(r.id(), r.code(), r.kind(), KIND_LABELS.get(r.kind()), r.itemId(), r.itemName(),
-                r.itemCode(), r.itemActive(), r.createdAt());
     }
 }

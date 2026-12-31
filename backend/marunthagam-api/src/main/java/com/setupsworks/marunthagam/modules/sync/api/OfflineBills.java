@@ -9,8 +9,15 @@ import java.util.UUID;
 public interface OfflineBills {
 
     /** What a device sent: {@code payload} is the exact JSON text that was signed. */
-    record Envelope(UUID deviceId, UUID key, Instant issuedAt, String payload, String signature) {
+    record Envelope(UUID deviceId, UUID key, Instant issuedAt, String payload, String signature, String kind) {
+
+        public Envelope(UUID deviceId, UUID key, Instant issuedAt, String payload, String signature) {
+            this(deviceId, key, issuedAt, payload, signature, BILL);
+        }
     }
+
+    /** What the document is; anything but a bill is posted by an {@link OfflineDocumentPoster}. */
+    String BILL = "BILL";
 
     /** @param refusal null when the signature is good and the device may still bill */
     record Check(boolean signatureOk, UUID branchId, String refusal, String refusalText) {
@@ -18,7 +25,7 @@ public interface OfflineBills {
 
     record Received(UUID id, UUID deviceId, UUID branchId, Instant issuedAt, String payload, boolean signatureOk,
             String status, String reasonCode, String reasonText, UUID invoiceId, String docNo, String resolution,
-            Instant receivedAt) {
+            Instant receivedAt, String kind) {
     }
 
     Check check(Envelope envelope);

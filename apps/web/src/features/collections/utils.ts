@@ -4,7 +4,6 @@ import { problemMessage } from "@/lib/problem";
 
 export const COLLECTION_VIEW = "payment.collection.view";
 export const COLLECTION_MANAGE = "payment.collection.manage";
-export const NUMBER_SERIES_HREF = "/admin/number-series/";
 export const STATUSES = ["OPEN", "CLOSED", "CANCELLED"];
 
 /** The honest list of what this page does not do (the screen shows it as a note). */

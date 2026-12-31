@@ -93,6 +93,11 @@ export type ApiClientConfig = {
    */
   refreshOnUnauthorized?: boolean;
   onUnauthorized?: () => void;
+  /**
+   * Someone is signed in although there is no access token yet (the desktop app opens before the server has answered). A call made
+   * while the session is being renewed then waits for its token, instead of going out without one and being refused.
+   */
+  isSignedIn?: () => boolean;
   /** Runs on every renewed session before it is used: practice mode swaps it for the practice company's token. Throwing ends the session. */
   afterRefresh?: (tokens: TokenResponse) => Promise<TokenResponse>;
 };
@@ -132,6 +137,7 @@ export function createApiClient(config: ApiClientConfig) {
   }
 
   async function send(method: Method, path: string, opts: RequestOptions<unknown>, retried: boolean): Promise<unknown> {
+    if (refreshing && !NO_REFRESH.has(path) && !config.getAccessToken() && config.isSignedIn?.()) await refreshing;
     const headers = new Headers({ Accept: opts.accept ?? "application/json, application/problem+json" });
     const token = config.getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
@@ -166,9 +172,10 @@ export function createApiClient(config: ApiClientConfig) {
 
     if (res.status === 401 && token && config.refreshOnUnauthorized === false) {
       config.onUnauthorized?.();
-    } else if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
-      const renewed = await refresh();
-      if (renewed) return send(method, path, opts, true);
+    } else if (res.status === 401 && !retried && !NO_REFRESH.has(path) && config.refreshOnUnauthorized !== false && (token || config.isSignedIn?.())) {
+      // Signed in without a token yet (restarted with no connection): the first calls after it returns go out without one. If
+      // another call has renewed the session meanwhile, its token is used.
+      if ((!token && config.getAccessToken()) || (await refresh())) return send(method, path, opts, true);
     }
     if (res.status === 204 || (res.status === 202 && res.headers.get("content-length") === "0")) return undefined;
     // A file keeps its bytes (and the server's file name) instead of becoming a string.

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.party.api.PartyLinkCounter;
-import com.setupsworks.marunthagam.modules.payment.repository.SupplierBankStore;
+import com.setupsworks.marunthagam.modules.payment.repository.SupplierBankAccountRepository;
 
 import org.springframework.stereotype.Component;
 
@@ -16,15 +16,15 @@ import org.springframework.stereotype.Component;
 @Component
 class PaymentPartyMergeListener implements PartyLinkCounter {
 
-    private final SupplierBankStore store;
+    private final SupplierBankAccountRepository accounts;
 
-    PaymentPartyMergeListener(SupplierBankStore store) {
-        this.store = store;
+    PaymentPartyMergeListener(SupplierBankAccountRepository accounts) {
+        this.accounts = accounts;
     }
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
         return List.of(new Link("party_bank_account", "Bank account (stays on the merged record)",
-                store.countAccounts(tenantId, partyId), false));
+                accounts.countByTenantIdAndSupplierId(tenantId, partyId), false));
     }
 }

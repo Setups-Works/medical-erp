@@ -1,20 +1,19 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.sales.dto.request.ChallanParcelsRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanParcelsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PodPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ShipmentPageResponse;
 import com.setupsworks.marunthagam.modules.sales.service.ChallanParcelService;
-import com.setupsworks.marunthagam.modules.sales.service.ChallanParcelService.CaseInput;
-import com.setupsworks.marunthagam.modules.sales.service.ChallanParcelService.Parcels;
-import com.setupsworks.marunthagam.modules.sales.service.ChallanParcelService.PodPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
@@ -31,15 +30,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Parcels and packing slips of a delivery challan and the POD register (WHS-20). Permissions are checked in the service. */
+/** Parcels and packing slips of a delivery challan and the POD register (WHS-20). The permission is checked here. */
 @RestController
 @RequestMapping(path = "/api/v1/delivery-challans", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.challan.view")
 @Tag(name = "Challan parcels", description = "Which medicine goes in which case of a challan (packing slip per case) and the delivery acknowledgement register.")
 class ChallanParcelController {
-
-    @Schema(name = "ChallanParcelsRequest")
-    record SetRequest(List<CaseInput> cases) {
-    }
 
     private final ChallanParcelService service;
 
@@ -52,8 +48,8 @@ class ChallanParcelController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND (also another tenant's challan)")
     @GetMapping("/{id}/parcels")
-    ResponseEntity<Parcels> get(@PathVariable UUID id) {
-        Parcels p = service.get(id);
+    ResponseEntity<ChallanParcelsResponse> get(@PathVariable UUID id) {
+        ChallanParcelsResponse p = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(p.version())).body(p);
     }
 
@@ -65,9 +61,10 @@ class ChallanParcelController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED")
     @ApiResponse(responseCode = "422", description = "SALES_PARCEL_QTY_EXCEEDED")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.challan.manage")
     @PutMapping(path = "/{id}/parcels", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Parcels> set(@PathVariable UUID id, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch, @RequestBody SetRequest body) {
-        Parcels p = service.replace(id, body.cases(), ifMatch);
+    ResponseEntity<ChallanParcelsResponse> set(@PathVariable UUID id, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch, @RequestBody ChallanParcelsRequest body) {
+        ChallanParcelsResponse p = service.replace(id, body, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(p.version())).body(p);
     }
 
@@ -77,7 +74,7 @@ class ChallanParcelController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "SALES_TRACK_STAGE_INVALID, SALES_TRACK_SEARCH_TOO_SHORT")
     @GetMapping("/tracking")
-    ChallanParcelService.ShipmentPage track(@RequestParam(required = false) String stage, @RequestParam(defaultValue = "false") boolean lateOnly, @RequestParam(required = false) String q,
+    ShipmentPageResponse track(@RequestParam(required = false) String stage, @RequestParam(defaultValue = "false") boolean lateOnly, @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.track(stage, lateOnly, q, page, size);
     }
@@ -88,7 +85,7 @@ class ChallanParcelController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "400", description = "SALES_POD_STATE_INVALID, SALES_POD_DATE_RANGE_INVALID")
     @GetMapping("/pod-report")
-    PodPage pod(@RequestParam(required = false) String state, @RequestParam(required = false) UUID customerId, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    PodPageResponse pod(@RequestParam(required = false) String state, @RequestParam(required = false) UUID customerId, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to, @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.pod(state, customerId, from, to, page, size);
     }

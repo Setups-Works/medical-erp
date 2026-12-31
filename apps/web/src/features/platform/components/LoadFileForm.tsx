@@ -51,7 +51,7 @@ export function LoadFileForm({ dataset, onDone, onCancel }: { dataset: Reference
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 border-t border-line pt-4" data-testid={`load-form-${code}`}>
       <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
-        <Field label="CSV file" error={errors.file?.message} hint={`As ${dataset.sourceName} publishes it, saved as CSV. Up to 100 MB.`} required>
+        <Field label="CSV file" error={errors.file?.message} hint={code === "BANNED_DRUG" ? "Columns: Composition (salts joined by +), Notification No, Notification Date, and Name if you want one. A load replaces the whole list: add new notices to contracts/reference-data/section-26a-notices.csv and load that file." : `As ${dataset.sourceName} publishes it, saved as CSV. Up to 100 MB.`} required>
           <Controller
             control={form.control}
             name="file"

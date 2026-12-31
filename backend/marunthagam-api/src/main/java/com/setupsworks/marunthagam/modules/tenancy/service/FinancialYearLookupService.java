@@ -26,4 +26,10 @@ class FinancialYearLookupService implements FinancialYearLookup {
         return years.findForBranchOn(TenantContext.requireTenantId(), branchId, date)
                 .map(y -> new FinancialYearRef(y.getId(), y.getStartDate(), y.getEndDate()));
     }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<LocalDate> latestStart(UUID tenantId, LocalDate day) {
+        return years.findLatestStart(tenantId, day);
+    }
 }

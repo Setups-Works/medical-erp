@@ -16,6 +16,7 @@ Public and first-run pages.
 | Page | Route | What it does | Feature IDs | Phase | Backend | Frontend | Roles | QA |
 |---|---|---|---|---|---|---|---|---|
 | Login | `/login` | Email or mobile, password, MFA for admins | AUT-01, PLT-08, PLT-09 | P5 | Nitheesh | Meyyarivu | All | Ashok |
+| Passkey for the desktop app | `/passkey` | Opened by the desktop app in the computer's browser to use a passkey; not in any menu | SEC-13 | P5 | Nitheesh | Meyyarivu | All | Ashok |
 | Forgot password | `/forgot-password` | Request a reset link | AUT-01 | P1 | Nitheesh | Meyyarivu | All | Ashok |
 | Reset password | `/reset-password` | Single-use token, strong password rules | AUT-01 | P1 | Nitheesh | Meyyarivu | All | Ashok |
 | Accept invitation | `/invite?token=…` | Join a company with an invited role | PLT-06 | P1 | Nitheesh | Nitheesh | All | Ashok |
@@ -56,6 +57,7 @@ Each role lands on its own dashboard (ROLES_AND_DASHBOARDS.md). Widgets come fro
 | Plan catalogue | `/platform/plans` | Plans, editions, limits and prices as data | LIC-01 | P5 | Nitheesh | Nitheesh | SA | Ashok |
 | Reference data | `/platform/reference-data` | PIN, IFSC, HSN, ceiling-price and banned-drug lists with refresh status | PLT-22 | P2 | Nitheesh | Nitheesh | SA | Ashok |
 | Feature flags & releases | `/platform/releases` | Per-tenant flags, channels, staged desktop rollout | PLT-39 | P4 | Nitheesh | Nitheesh | SA | Ashok |
+| Email templates | `/platform/email-templates` | Wording of every email Marunthagam sends, with preview, test email and shared footer | NTF-09 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Reliability | `/platform/reliability` | SLOs, error budgets, performance budgets, backups and restore drills | PLT-41, PLT-43, SEC-15 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Security assurance | `/platform/security` | VAPT findings, scan results, incident register, certification status | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Onboarding pipeline | `/platform/onboarding` | Tenants by set-up step, stuck owners, trial days left, funnel | PLT-28 | P5 | Nitheesh | Nitheesh | SA | Ashok |
@@ -80,11 +82,11 @@ Masters that every other module depends on.
 | Drug classification | `/masters/schedules` | Prescription and schedule categories (rules are data) | CAT-03 | P2 | Kamesh | Ashok | OW PH | Prakalya |
 | Unit master | `/masters/units` | Tablet, strip, box, bottle | CAT-17 | P2 | Kamesh | Ashok | OW IM | Prakalya |
 | Unit conversion | `/masters/units/conversions` | Box → strip → tablet | CAT-17, CAT-05 | P4 | Kamesh | Ashok | OW IM | Prakalya |
-| Barcode management | `/masters/barcodes` | Barcodes and QR, label printing | CAT-04, INV-15 | P5 | Kamesh | Ashok | OW IM | Prakalya |
+| Barcode management | `/masters/barcodes` | Barcodes and QR, label printing (browser, or straight to an ESC/POS, TSPL or ZPL label printer from the desktop app) | CAT-04, INV-15 | P5 | Kamesh | Ashok | OW IM | Prakalya |
 | Medicine import | `/admin/imports?type=items` | Excel/CSV import with row errors | PLT-16, ADM-06 | P3 | Nitheesh | Nitheesh | OW IM | Ashok |
 | Medicine export | `/masters/items/export` | Excel/CSV export | CAT-18 | P3 | Kamesh | Ashok | OW IM | Prakalya |
 | Item merge | `/masters/items/merge` | Merge duplicate medicines, history kept | CAT-11 | P3 | Kamesh | Ashok | OW IM | Prakalya |
-| AI item onboarding | `/masters/items/ai-onboard` | Create items and a draft purchase from a bill photo or PDF; missing masters created on review | MKT-09, CAT-29 | P7 | Kamesh | Meyyarivu | OW IM | Ashok |
+| AI item onboarding | `/masters/items/ai-onboard` | Create items and a draft purchase from a bill photo, PDF or CSV; the AI proposes, a person adds each medicine; a missing manufacturer is added with it | MKT-09, CAT-29 | P7 | Kamesh | Meyyarivu | OW IM | Ashok |
 | Batch categories | `/masters/batch-categories` | Cold chain, high value and other batch groups | IJX-03 | P5 | Kamesh | Meyyarivu | OW IM | Ashok |
 | Discontinued items | `/masters/items/discontinued` | Discontinued medicines, reasons, replacements | CAT-28 | P3 | Kamesh | Ashok | OW IM PH | Prakalya |
 | Master bulk update | `/masters/bulk-update` | Change fields on many items or parties with preview and approval | PLT-25 | P3 | Nitheesh | Nitheesh | OW IM | Ashok |
@@ -148,7 +150,7 @@ Medicine fields (required unless noted): product name, generic name, brand, manu
 | Purchase verification | `/purchase/verification` | Verify quantity and batch against PO/GRN | PUR-14 | P3 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Purchase return | `/purchase/returns` | Return to supplier | RET-03 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
 | Purchase debit note | `/purchase/debit-notes` | Supplier adjustment | RET-03 | P4 | Kamesh | Ashok | OW AC | Prakalya |
-| Purchase payment | `/finance/payments/new?type=supplier` | Supplier payment | ACC-02 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
+| Purchase payment | `/finance/payments/new?type=supplier` | Supplier payment; `type=customer` records a customer receipt | ACC-02 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Pending purchases | `/purchase/pending` | Unreceived / partially received orders | PUR-13 | P3 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Purchase history | `/reports/purchase` | Historical transactions | RPT-03 | P3 | Nitheesh | Gokul | OW BM IM AC AU | Meyyarivu |
 | Purchase price analysis | `/purchase/price-analysis` | Compare supplier prices | PUR-09, PUR-15 | P5 | Kamesh | Meyyarivu | OW IM | Ashok |
@@ -220,7 +222,7 @@ POS must support: barcode scanner, search by name / generic or salt / manufactur
 | Distributor orders | `/wholesale/distributor-orders` | Orders placed to distributors on Marunthagam (ERP-to-ERP) | MKT-03 | P6 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Retailer orders | `/wholesale/retailer-orders` | Incoming retailer orders | WHS-01, MKT-03 | P6 | Kamesh | Meyyarivu | OW WM SR | Ashok |
 | Sales order processing | `/wholesale/orders/processing` | Process orders, pick lists | WHS-02 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
-| Bulk billing | `/wholesale/billing` | Bulk invoice generation | WHS-03 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
+| Bulk billing | `/wholesale/billing` | New wholesale invoice: distributor to retailer, free goods, the retailer's due and overdue bills | WHS-03 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
 | Wholesale invoice | `/wholesale/invoices/[id]` | B2B billing with dispatch details, return and replacement sections, charges, e-invoice | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 | P5 | Kamesh | Meyyarivu | OW WM AC | Ashok |
 | Distributor pricing | `/wholesale/pricing` | Customer-specific rates | PRC-02, PRC-03, PRC-11 | P5 | Kamesh | Gokul | OW WM | Ashok |
 | Price list management | `/wholesale/price-lists` | Multiple price lists | PRC-02 | P5 | Kamesh | Gokul | OW WM | Ashok |
@@ -252,7 +254,7 @@ Wholesale must support: PTR / PTS / MRP pricing, customer-specific price, compan
 | Page | Route | What it does | Feature IDs | Phase | Backend | Frontend | Roles | QA |
 |---|---|---|---|---|---|---|---|---|
 | Sales return list | `/sales/returns` | Retail and wholesale returns | RET-01 | P4 | Kamesh | Ashok | OW BM PH BO WM | Prakalya |
-| Create sales return | `/sales/returns/new` | Return entry against invoice | RET-01, POS-12, RET-09 | P4 | Kamesh | Ashok | OW BM PH BO WM | Prakalya |
+| Create sales return | `/sales/returns/new` | Return entry against invoice, also to change a draft (`?edit=`) or without the bill when the shop allows it (`?nobill=1`) | RET-01, POS-12, RET-09 | P4 | Kamesh | Ashok | OW BM PH BO WM | Prakalya |
 | Purchase return list | `/purchase/returns` | Supplier returns | RET-03 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
 | Create purchase return | `/purchase/returns/new` | Purchase return entry | RET-03 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
 | Expiry return | `/purchase/returns/new?type=expiry` | Expired batch return | RET-04 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
@@ -285,6 +287,7 @@ Double-entry ledger: sales, purchases, payments, returns and taxes post controll
 | Receipts | `/finance/receipts` | Money received with allocation | ACC-01, ACC-11, ACC-12, ACC-13 | P7 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Income-tax overview | `/dashboard/income-tax` | Turnover, profit, advance-tax reminders for the owner | ACX-10 | P7 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Cash-flow forecast | `/finance/cash-forecast` | Expected receipts and payments by week | ACX-18 | P6 | Nitheesh | Nitheesh | OW AC | Ashok |
+| Online payments | `/finance/online-payments` | Payments taken through Razorpay: the bill each one is on, money on no bill, ask again, refunds | POS-08 | P5 | Nitheesh | Nitheesh | OW BM AC | Ashok |
 | Cheque management | `/finance/cheques` | Cheque books, leaf printing, issued-cheque register | ACC-16 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Cheque bounce | `/finance/receipts/[id]/bounce` | Reverse a bounced cheque, re-open invoices, charges | ACC-14 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Rate-difference notes | `/finance/notes` | Financial credit / debit notes without stock | ACC-15 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |

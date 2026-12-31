@@ -20,6 +20,14 @@ async function pickCustomer(page: Page, name = "Example Medicals") {
 async function chooseSource(page: Page, label = "Phone") {
   await page.getByRole("combobox", { name: /Came in by/ }).click();
   await page.getByRole("option", { name: label }).click();
+  // The closing list hands the focus back to its box; typing before that would lose the focus halfway.
+  await expect(page.getByRole("combobox", { name: /Came in by/ })).toBeFocused();
+}
+
+/** Leaves the first dialog (who the order is for) for the billing screen. */
+async function start(page: Page) {
+  await page.getByTestId("so-start").click();
+  await expect(page.getByTestId("so-details")).toBeHidden();
 }
 
 async function addMedicine(page: Page, search: string, name: RegExp) {
@@ -37,11 +45,12 @@ async function createDraft(page: Page, customer = "Example Medicals", quantity =
   await page.getByTestId("so-new").click();
   await pickCustomer(page, customer);
   await chooseSource(page);
+  await start(page);
   await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
   await qty(page).fill(quantity);
   await rate(page).fill("100");
   await discount(page).fill("");
-  await page.getByRole("button", { name: "Create order" }).click();
+  await page.getByRole("button", { name: "Save order" }).click();
   await expect(page).toHaveURL(/\/sales\/orders\/$/);
 }
 
@@ -51,7 +60,7 @@ test.describe("sales orders", () => {
     await page.goto("/sales/orders/");
     await expect(page.getByRole("heading", { level: 1, name: "Sales orders" })).toBeVisible();
     await expect(page.getByText("No sales orders yet.")).toBeVisible();
-    await expect(page.getByTestId("so-not-built")).toContainText("not built yet");
+    await expect(page.getByTestId("so-how")).toContainText("Open a draft to change it");
     await page.getByTestId("so-new").click();
     await expect(page).toHaveURL(/\/sales\/orders\/new\/$/);
     await expect(page.getByTestId("so-form")).toBeVisible();
@@ -64,8 +73,9 @@ test.describe("sales orders", () => {
     await pickCustomer(page);
     // The customer's credit position and discount cap show at once.
     await expect(page.getByTestId("so-terms")).toContainText("Credit limit");
-    await expect(page.getByTestId("so-terms")).toContainText("Discount up to 10.00 %");
+    await expect(page.getByTestId("so-terms")).toContainText("10.00 %");
     await chooseSource(page, "WhatsApp");
+    await start(page);
 
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     // The discount starts at the customer's own default (5 %); the rate is typed.
@@ -87,7 +97,7 @@ test.describe("sales orders", () => {
     await expect(page.getByTestId("so-line")).toHaveCount(2);
 
     await page.getByTestId("so-notes").fill("Deliver before noon");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByRole("button", { name: "Save order" }).click();
     await expect(page).toHaveURL(/\/sales\/orders\/$/);
     await expect(page.getByText(/Sales order SO\/\d\d-\d\d\/00001 created as a draft\./)).toBeVisible();
 
@@ -109,6 +119,44 @@ test.describe("sales orders", () => {
     await page.getByTestId("confirm-action").click();
     await expect(list(page).getByText("Confirmed", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Confirm SO\// })).toHaveCount(0);
+  });
+
+  test("a draft is changed from its drawer; a stale one and a confirmed one are refused", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/sales/orders/");
+    await createDraft(page);
+    await page.getByRole("button", { name: /Open SO\// }).click();
+    await page.getByTestId("so-drawer-edit").click();
+    await expect(page).toHaveURL(/\/sales\/orders\/edit\/\?id=/);
+    await expect(page.getByRole("heading", { level: 1 })).toContainText("Change SO/");
+    await expect(page.getByTestId("so-party-name")).toHaveText("Example Medicals");
+    await expect(qty(page)).toHaveValue("4");
+    await expect(rate(page)).toHaveValue("100");
+    await qty(page).fill("6");
+    await page.getByTestId("so-notes").fill("Two more strips");
+    await expect(page.getByTestId("so-subtotal")).toContainText("600.00");
+    await setFlag(page, "conflict");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByTestId("so-form")).toContainText("Someone else changed this order just now, so your changes were not saved.");
+    await expect(qty(page)).toHaveValue("6");
+    await setFlag(page, null);
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page).toHaveURL(/\/sales\/orders\/$/);
+    await page.getByRole("button", { name: /Open SO\// }).click();
+    await expect(page.getByTestId("so-drawer-subtotal")).toContainText("600.00");
+    await expect(page.getByTestId("so-drawer")).toContainText("Two more strips");
+    // Once it is confirmed there is no Change button, and the address says why.
+    await page.getByTestId("so-drawer-edit").click();
+    await expect(page.getByTestId("so-form")).toBeVisible();
+    const url = page.url();
+    await page.goto("/sales/orders/");
+    await page.getByRole("button", { name: /^Confirm SO\// }).click();
+    await page.getByTestId("confirm-action").click();
+    await expect(list(page).getByText("Confirmed", { exact: true })).toBeVisible();
+    await page.goto(url);
+    await expect(page.getByTestId("so-edit-closed")).toContainText("Only a draft order can be changed.");
+    await page.goto("/sales/orders/edit/?id=00000000-0000-4000-8000-0000000000ff");
+    await expect(page.getByTestId("so-edit-missing")).toBeVisible();
   });
 
   test("the credit limit refuses a second confirm, and cancelling gives the credit back", async ({ page }) => {
@@ -144,11 +192,12 @@ test.describe("sales orders", () => {
     await page.goto("/sales/orders/new/");
     await pickCustomer(page);
     await chooseSource(page);
+    await start(page);
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     await qty(page).fill("1");
     await rate(page).fill("100");
     await discount(page).fill("12");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByRole("button", { name: "Save order" }).click();
     await expect(page.getByTestId("so-line-error")).toContainText("can't go above 10.00 %");
     await expect(page).toHaveURL(/\/sales\/orders\/new\/$/);
   });
@@ -179,6 +228,9 @@ test.describe("sales orders", () => {
     await signUpThroughForm(page);
     await page.goto("/sales/orders/new/");
     await pickCustomer(page);
+    await chooseSource(page);
+    await start(page);
+    await expect(page.getByTestId("so-medicine-picker-search")).toBeFocused();
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     await expect(qty(page)).toBeFocused();
     await page.keyboard.type("10");
@@ -196,22 +248,26 @@ test.describe("sales orders", () => {
     await page.keyboard.press("Control+Delete");
     await expect(page.getByTestId("so-line")).toHaveCount(0);
     await page.keyboard.press("F3");
+    await expect(page.getByTestId("so-details")).toBeVisible();
+    await page.getByTestId("so-customer-change").click();
     await expect(page.getByTestId("so-customer-picker-search")).toBeFocused();
   });
 
   test("an empty order, a bad quantity and a missing source say what is wrong", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/orders/new/");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByTestId("so-start").click();
     await expect(page.getByText("Choose a customer.")).toBeVisible();
     await expect(page.getByText("Choose how the order came in.")).toBeVisible();
-    await expect(page.getByTestId("so-lines-error")).toContainText("Add at least one medicine");
     await pickCustomer(page, "Demo Regular Customer");
     await chooseSource(page);
+    await start(page);
+    await page.getByRole("button", { name: "Save order" }).click();
+    await expect(page.getByTestId("so-lines-error")).toContainText("Add at least one medicine");
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     await qty(page).fill("0");
     await rate(page).fill("10");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByRole("button", { name: "Save order" }).click();
     await expect(page.getByTestId("so-line-error")).toContainText("Enter a quantity above 0");
   });
 
@@ -221,14 +277,15 @@ test.describe("sales orders", () => {
     await page.goto("/sales/orders/new/");
     await pickCustomer(page, "Demo Regular Customer");
     await chooseSource(page);
-    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
-    await qty(page).fill("1");
-    await rate(page).fill("98.5");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByTestId("so-start").click();
     await expect(page.getByText("Choose the branch this order is for.")).toBeVisible();
     await page.getByRole("combobox", { name: /Branch/ }).click();
     await page.getByRole("option", { name: /City branch/ }).click();
-    await page.getByRole("button", { name: "Create order" }).click();
+    await start(page);
+    await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
+    await qty(page).fill("1");
+    await rate(page).fill("98.5");
+    await page.getByRole("button", { name: "Save order" }).click();
     await expect(page).toHaveURL(/\/sales\/orders\/$/);
     await expect(page.getByRole("button", { name: /Open SO\// })).toBeVisible();
   });
@@ -249,10 +306,11 @@ test.describe("sales orders", () => {
     await page.goto("/sales/orders/new/");
     await pickCustomer(page, "Demo Regular Customer");
     await chooseSource(page);
+    await start(page);
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     await qty(page).fill("1");
     await rate(page).fill("98.5");
-    await page.getByRole("button", { name: "Create order" }).click();
+    await page.getByRole("button", { name: "Save order" }).click();
     await expect(page.getByTestId("so-series-error")).toContainText("Numbering for sales orders isn't set up for this branch and year.");
     await expect(page).toHaveURL(/\/sales\/orders\/new\/$/);
   });

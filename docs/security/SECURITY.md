@@ -35,6 +35,7 @@ See [MULTI_TENANCY.md](../architecture/MULTI_TENANCY.md). Any cross-tenant read 
 - Input validation (Bean Validation + Zod), parameterised queries only (JPA/Criteria; no string SQL), output encoding by React.
 - Security headers via Nginx: HSTS, CSP (`default-src 'self'`), X-Content-Type-Options, Referrer-Policy, frame-ancestors none.
 - File uploads: type sniffing, size limits, virus scan (ClamAV container, P5), never served from the API domain path directly.
+- Desktop start (ADR-0035): the frame opens from the encrypted session kept on the computer; no call leaves without a token from the server, and a refusal ends the session. No local web server.
 - Electron: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, narrow preload API, signed installers, update feed over HTTPS with signature check.
 - Dependencies: Dependabot + `mvn dependency-check`/Trivy + `pnpm audit` in CI; CodeQL.
 - Secrets: GitHub Environments + VM `.env` (root-only, 600); on App Service (ADR-0018) App settings, preferably Key Vault references, and only the deploy credentials in GitHub Environments; rotation runbook. Never in git, never in logs.

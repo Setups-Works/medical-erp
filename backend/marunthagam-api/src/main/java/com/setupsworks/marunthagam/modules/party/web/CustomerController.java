@@ -4,15 +4,15 @@ import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.party.domain.PartyInput;
+import com.setupsworks.marunthagam.modules.party.dto.request.CustomerContactRequest;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyCreateRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.CustomerDetailResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CustomerPageResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CustomerSaleCheckResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyCreatedResponse;
+import com.setupsworks.marunthagam.modules.party.service.CustomerService;
 import com.setupsworks.marunthagam.modules.party.service.PartyAddService;
-import com.setupsworks.marunthagam.modules.party.service.PartyAddService.Created;
-import com.setupsworks.marunthagam.modules.party.service.CustomerContactService;
-import com.setupsworks.marunthagam.modules.party.service.CustomerDetailService;
-import com.setupsworks.marunthagam.modules.party.service.CustomerDetailService.CustomerDetail;
-import com.setupsworks.marunthagam.modules.party.service.CustomerListService;
-import com.setupsworks.marunthagam.modules.party.service.CustomerSaleCheckService;
-import com.setupsworks.marunthagam.modules.party.service.CustomerListService.CustomerPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -21,8 +21,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -38,39 +36,22 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Customer list (PTY-02 / PTY-03, {@code party.customer.view}). Permission is checked in the service; tenant from
- * the token only. Creating and editing customers come with the Add customer and Customer details pages.
- */
+/** Customers and retailers (PTY-02 / PTY-03). Permissions are checked here; tenant from the token only. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/customers", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Customers", description = "The customer and retailer master: list and search.")
 class CustomerController {
 
-    private final CustomerListService service;
+    private static final String VIEW = "party.customer.view";
+    private static final String CREATE = "party.customer.create";
 
-    private final CustomerDetailService details;
+    private final CustomerService service;
     private final PartyAddService adder;
-    private final CustomerSaleCheckService saleCheck;
-    private final CustomerContactService contacts;
 
-    @io.swagger.v3.oas.annotations.media.Schema(name = "CustomerContactRequest")
-    record ContactRequest(
-            @NotBlank(message = "Name is required.") @Size(max = 200, message = "Name can be up to 200 characters.")
-            @Pattern(regexp = PartyInput.NAME_PATTERN, message = PartyInput.NAME_MESSAGE) String name,
-            @NotBlank(message = PartyInput.MOBILE_MESSAGE)
-            @Pattern(regexp = PartyInput.MOBILE_PATTERN, message = PartyInput.MOBILE_MESSAGE) String mobile,
-            @Valid PartyInput.Address address) {
-    }
-
-    CustomerController(CustomerListService service, CustomerDetailService details, PartyAddService adder,
-            CustomerSaleCheckService saleCheck, CustomerContactService contacts) {
+    CustomerController(CustomerService service, PartyAddService adder) {
         this.service = service;
-        this.details = details;
         this.adder = adder;
-        this.saleCheck = saleCheck;
-        this.contacts = contacts;
     }
 
     @Operation(summary = "Customers and retailers by name (page envelope)",
@@ -81,7 +62,8 @@ class CustomerController {
     @ApiResponse(responseCode = "400", description = "PARTY_SEARCH_TOO_SHORT, PARTY_TYPE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    CustomerPage listCustomers(@RequestParam(required = false) @Size(max = 100) String q,
+    @RequiresPermission(VIEW)
+    CustomerPageResponse listCustomers(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 20) String type,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -95,8 +77,9 @@ class CustomerController {
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND (also a supplier or doctor, or "
             + "another tenant's customer)")
     @GetMapping("/{id}")
-    ResponseEntity<CustomerDetail> getCustomer(@PathVariable UUID id) {
-        CustomerDetail customer = details.get(id);
+    @RequiresPermission(VIEW)
+    ResponseEntity<CustomerDetailResponse> getCustomer(@PathVariable UUID id) {
+        CustomerDetailResponse customer = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(customer.version())).body(customer);
     }
 
@@ -107,8 +90,9 @@ class CustomerController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND (also another tenant's customer)")
     @GetMapping("/{id}/sale-check")
-    CustomerSaleCheckService.SaleCheck saleCheck(@PathVariable UUID id) {
-        return saleCheck.check(id);
+    @RequiresPermission({ VIEW, "sales.invoice.view" })
+    CustomerSaleCheckResponse saleCheck(@PathVariable UUID id) {
+        return service.saleCheck(id);
     }
 
     @Operation(summary = "Add a customer or retailer",
@@ -127,8 +111,9 @@ class CustomerController {
             + "PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, "
             + "PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Created> addCustomer(@Valid @RequestBody PartyInput.Create body) {
-        Created created = adder.addCustomer(body);
+    @RequiresPermission(CREATE)
+    ResponseEntity<PartyCreatedResponse> addCustomer(@Valid @RequestBody PartyCreateRequest body) {
+        PartyCreatedResponse created = adder.addCustomer(body);
         return ResponseEntity.created(URI.create("/api/v1/customers/" + created.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.version())).body(created);
     }
@@ -139,10 +124,11 @@ class CustomerController {
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PARTY_CUSTOMER_NAME_TAKEN, PARTY_MERGED")
     @PutMapping(path = "/{id}/contact", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CustomerDetail> changeCustomerContact(@PathVariable UUID id,
+    @RequiresPermission(CREATE)
+    ResponseEntity<CustomerDetailResponse> changeCustomerContact(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ContactRequest r) {
-        CustomerDetail d = contacts.change(id, r.name(), r.mobile(), r.address(), Versions.fromIfMatch(ifMatch));
+            @Valid @RequestBody CustomerContactRequest r) {
+        CustomerDetailResponse d = service.changeContact(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().eTag("\"" + d.version() + "\"").body(d);
     }
 }

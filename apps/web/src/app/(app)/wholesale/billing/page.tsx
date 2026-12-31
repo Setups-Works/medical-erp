@@ -1,9 +1,14 @@
 import type { Metadata } from "next";
-import { NewSalesInvoiceScreen } from "@/features/sales/components/NewSalesInvoiceScreen";
+import { Suspense } from "react";
+import { InvoiceFormRoute } from "@/features/sales/components/InvoiceFormRoute";
 
-export const metadata: Metadata = { title: "Bulk billing" };
+export const metadata: Metadata = { title: "New wholesale invoice" };
 
-// WHS-03: the sales invoice form opened as a wholesale invoice (same API, `saleType` WHOLESALE, A4).
+// WHS-03: a distributor's invoice to a retailer. ?draft= opens a saved draft.
 export default function Page() {
-  return <NewSalesInvoiceScreen wholesale />;
+  return (
+    <Suspense>
+      <InvoiceFormRoute wholesale />
+    </Suspense>
+  );
 }

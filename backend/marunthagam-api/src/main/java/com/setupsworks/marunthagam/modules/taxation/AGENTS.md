@@ -5,6 +5,17 @@
 ## Purpose
 GST calculation, HSN rates, e-invoice/e-way bill via GSP, GSTR exports.
 
+## Request flow (31-12-2026)
+All 40 endpoints use the DTO, mapper and JPA flow (`docs/api/ENDPOINT_CHANGES.md`); `RequestFlowTest.MOVED` holds the nine
+controllers to it. The permission is `@RequiresPermission` on the controller, so services check none (`TransferInvoiceService`
+only asks whether to offer cancelling).
+- The GST return, register and HSN summary figures come from posted documents of sales, purchase and inventory: native, read-only
+  queries in `GstReturnRepository` and `HsnSummaryRepository`. `GstReturnReader` hands them on as `domain.Outward` / `Inward`.
+- `gst_itc_block`, `gst_ims_action` and `gst_filing_status` are written with one `insert ... on conflict` in their repositories,
+  so two people answering at once don't clash. Null is passed as empty text there.
+- Only the end date of a `TaxRate` or `HsnTax` can change: every other column is `updatable = false`, and a trigger repeats it.
+- `PracticeTaxSeeder` still uses JDBC, like the other modules' practice seeders.
+
 ## Owns tables
 tax_rate, hsn_tax, hsn_rate_change, hsn_rate_change_line (built); einvoice_request, gstr_export (planned)
 
@@ -45,7 +56,7 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
   the HSN mapping start EMPTY and the accountant records what applies (same stance as the drug-schedule rules page in catalog).
   Tests use arbitrary placeholder numbers.
 - Endpoints (`TaxRateController`, `HsnRateController`, `GstRegistrationController`; services `TaxRateService`, `HsnRateService`,
-  `GstRegistrationService`; JDBC stores `TaxRateStore`, `HsnRateStore`; pure shape rules in `domain/TaxRules`):
+  `GstRegistrationService`; repositories `TaxRateRepository`, `HsnTaxRepository`; pure shape rules in `domain/TaxRules`):
   - `GET /api/v1/gst/registrations` -> `{ items: [{ id, legalName, tradeName, gstin, registrationType, registrationTypeLabel, stateCode,
     stateName, pan, primary }] }`. Read-only list of the tenant's companies through `tenancy.api.CompanyDirectory` (primary first). Editing
     stays in onboarding / company admin. Composition shows only as the registration type.
@@ -81,7 +92,7 @@ marked "mine" is this task's own choice; Prakalya to confirm (open questions go 
 `common/gst/GstCalculator` (pure static, BigDecimal, no Spring): `line` and `invoice`, CALCULATIONS.md sections 2-4, twin of `calcLine` / `calcInvoice`. Rates, the CGST/SGST odd-paisa head and grand-total rounding are parameters. Passes `gst/`, `pricing/exclusive.json` and `schemes/free-and-scheme.json` via `TestVectorsTest`. Other engine functions: `docs/architecture/BACKEND_IMPLEMENTATION.md` section 4.
 
 ## Implements `catalog.api.TaxRateDirectory` (Add medicine, Hub BE #1176)
-`service/TaxRateDirectoryService` (read only) answers catalog's questions "which GST does this HSN carry on this date", "this rate id" and "rates in force" from `HsnRateStore` / `TaxRateStore`. catalog depends on its own interface, not on taxation (taxation already depends on `catalog::api`), so the module graph stays acyclic.
+`service/TaxRateDirectoryService` (read only) answers catalog's questions "which GST does this HSN carry on this date", "this rate id" and "rates in force" from `HsnTaxRepository` / `TaxRateRepository`. catalog depends on its own interface, not on taxation (taxation already depends on `catalog::api`), so the module graph stays acyclic.
 
 ## Built: GST rate changes (P3, GST-15, Hub BE #1128, 05-12-2026)
 **R-50 ("rolling out a GST rate change") is "CA to confirm". The developer chose to build the mechanics now; questions
@@ -92,7 +103,7 @@ for Prakalya are on Hub #1128.** Builder's rules, in `domain/RateChangeRules` an
 - `RateChangeController` → `/api/v1/gst/rate-changes`: `GET` (history, newest change date first, `hsn` = 2 to 8 digits found in a
   line's HSN, paging), `GET /{id}` (the change with its lines and totals), `POST /preview` (saves nothing), `POST` (apply, 201).
   Body `{ hsns[1..200], taxRateId, effectiveFrom, notes? }`. `RateChangeService` (permission `taxation.settings.manage`, audit
-  `GST_RATE_CHANGE` + `HSN_TAX` per row ended / added), `RateChangeStore` (JDBC; `pg_advisory_xact_lock` per tenant + HSN, taken in
+  `GST_RATE_CHANGE` + `HSN_TAX` per row ended / added), `RateChangeRepository` (`pg_advisory_xact_lock` per tenant + HSN, taken in
   sorted order).
 - Rules (mine, to confirm): the change date is today (Asia/Kolkata) or later; each HSN once; the new rate is one of the tenant's
   own and valid on that date (409 TAX_RATE_PERIOD_MISMATCH). Per HSN: CHANGE (its row in force ends the day before), NEW (no row
@@ -143,12 +154,12 @@ the builder's own (Prakalya / CA to confirm; RESEARCHED_ANSWERS R-04 on 4 / 6 di
   ACCOUNTANT (PAGES roles OW AC). No schema change, no audit entry (nothing is written).
 - `HsnSummaryController` -> `GET /api/v1/gst/hsn-summary?from&to&companyId&branchId` (from / to required ISO dates) and
   `GET /api/v1/gst/hsn-summary/options` -> `{ maxDays, companies:[{ id, name, gstin, primary }], branches:[{ id, companyId, name,
-  code, headOffice }] }` (companies through `tenancy.api.CompanyDirectory`, branches by JDBC because the directory has no company).
+  code, headOffice }] }` (companies through `tenancy.api.CompanyDirectory`, branches by a native query because the directory has no company).
   Not paged: the window is capped by `meno.taxation.hsn-summary.max-days` (default 366, `HsnSummaryProperties`) and a row is one
   HSN + unit + rate. Response `{ from, to, companyId, branchId, items:[{ hsn, missing, description, itemCount, unitCode, unitLabel,
   rate, lineCount, totalQty, totalValue, taxable, cgst, sgst, igst, cess }], totals:{ totalValue, taxable, cgst, sgst, igst, cess,
   totalTax, invoiceCount, lineCount, missingHsnLines } }`. Money and quantities are 4 dp decimal strings, `rate` text (2 dp).
-- `HsnSummaryService` (permission `taxation.report.view`), `HsnSummaryStore` (JDBC, read-only SQL over `sales_invoice`, `sales_line`,
+- `HsnSummaryService` (permission `taxation.report.view`), `HsnSummaryRepository` (native, read-only SQL over `sales_invoice`, `sales_line`,
   `item`, `unit`, `branch`, `company`: there is **no facade for these yet**, like the other report read-sides), `domain/HsnSummaryRules`
   (pure grouping with `BigDecimal`, unit-tested).
 - Rules (mine):
@@ -175,3 +186,10 @@ Also follow `backend/marunthagam-api/AGENTS.md` (module template) and root `AGEN
 - `/api/v1/gst/returns/*` (ACX-09, RPT-08, GST-03/04/05/10): summary, GSTR-1, GSTR-3B, ITC register, 2B reconciliation from posted documents. Prepare and export only. B2CL limit `meno.gst.b2cl-threshold`, matching tolerance `meno.gst.2b-tolerance`.
 - GST-12 `/api/v1/gst/rcm` (self-invoices; `taxation.api.RcmPosted` makes accounting book Dr input, Cr output), GST-13 `/gst/gstr9`, GST-14 `/gst/ims` (records actions on imported 2B invoices; nothing is sent to GSTN).
 - GST-09 presets: `GET /api/v1/tax-rates/presets` reads `tax_rate_preset` (reference data, changed by migration). They fill the add form; a tenant's rates are only what it saves.
+
+## Tax invoice of a transfer between two GSTINs (INV-08, V202612313300)
+- `GET|POST /api/v1/stock-transfers/{id}/tax-invoice` and `POST …/cancel` (`TransferInvoiceService`). inventory.transfer.view to read; .manage at the sending branch to make or cancel. Tables `transfer_invoice`, `transfer_invoice_line`; document type `TTI`, its own series; one live invoice per transfer, and asking again returns it.
+- Value = quantity x the batch's purchase rate (Rule 28: accepted where the receiver takes full credit). So a composition or unregistered receiver is refused (raise a sales invoice), and so is a sender that can't charge GST. Rate = the HSN's rate today; IGST across state codes, else CGST and SGST halves (`TransferTax`). A missing HSN, a missing rate or cess is refused with the medicine's name.
+- Cancel only while the goods are in transit and in the invoice's own month; afterwards they go back on a new transfer.
+- Returns: GSTR-1 B2B, HSN summary and document series of the sender; input tax credit of the receiver only once the transfer is RECEIVED (s.16(2)(b)), in the month of the later of the two dates.
+- `TransferInvoicePosted` makes the books entries (accounting). Not built: cess on a transfer, e-invoice and e-way bill for it.

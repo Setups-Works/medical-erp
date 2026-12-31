@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -140,6 +141,58 @@ class SalesOrderIntegrationTest {
 
         assertThat(auditCount(owner)).isEqualTo(2);
         assertThat(firstId).isNotBlank();
+    }
+
+    @Test
+    void aDraftIsRewrittenUnderIfMatchAndNothingElseCanBe() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "so-edit", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "SO");
+        UUID alpha = party(owner, "CUSTOMER", "Alpha Retail", true);
+        UUID beta = party(owner, "RETAILER", "Beta Medicals", true);
+        UUID amox = item(owner, "Amoxicillin 250", true);
+        UUID cetri = item(owner, "Cetirizine 10", true);
+        partyTerms(owner, beta, null, "10");
+        String id = createOrder(owner, alpha, line(amox, "10", "12.5"));
+        String url = BASE + "/" + id;
+        String docNo = JsonPath.read(call(get(url), owner).andReturn().getResponse().getContentAsString(), "$.docNo");
+        String changed = body(beta, null, null, "Changed on the phone", line(cetri, "3", "1", "20", "10"), line(amox, "1", "5"));
+
+        call(put(url).contentType(JSON).content(changed), owner).andExpect(status().isPreconditionRequired());
+        call(put(url).contentType(JSON).header("If-Match", "\"7\"").content(changed), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        // Amounts are worked out again on the server: 3 x 20 less 10% = 54, plus 5.
+        call(put(url).contentType(JSON).header("If-Match", "\"0\"").content(changed), owner).andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"1\"")).andExpect(jsonPath("$.docNo").value(docNo))
+                .andExpect(jsonPath("$.customer.name").value("Beta Medicals")).andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].itemName").value("Cetirizine 10")).andExpect(jsonPath("$.lines[0].freeQty").value("1.000"))
+                .andExpect(jsonPath("$.subtotal").value("59.0000")).andExpect(jsonPath("$.notes").value("Changed on the phone"));
+        // The rules of a new order hold: the discount cap, one line per medicine, an expected date, a typed source.
+        call(put(url).contentType(JSON).header("If-Match", "\"1\"").content(body(beta, null, null, null, line(amox, "1", "0", "5", "11"))), owner)
+                .andExpect(status().is(422)).andExpect(jsonPath("$.code").value("SALES_ORDER_DISCOUNT_ABOVE_CAP"));
+        call(put(url).contentType(JSON).header("If-Match", "\"1\"").content(body(beta, null, null, null, line(amox, "1", "5"), line(amox, "2", "5"))), owner)
+                .andExpect(status().is(422));
+        call(put(url).contentType(JSON).header("If-Match", "\"1\"").content(body(beta, null, LocalDate.now(clock).minusDays(1).toString(), null, line(amox, "1", "5"))), owner)
+                .andExpect(status().isBadRequest());
+        call(put(url).contentType(JSON).header("If-Match", "\"1\"").content(changed.replace("\"PHONE\"", "\"PORTAL\"")), owner)
+                .andExpect(status().isBadRequest());
+
+        // Another business can't reach it; a biller may not change it; an order a retailer sent is not ours to rewrite.
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "so-edit-b", "items-terms");
+        books(stranger);
+        call(put(url).contentType(JSON).header("If-Match", "\"1\"").content(changed), stranger).andExpect(status().isNotFound());
+        String biller = staff(owner, "BILLING_OPERATOR", books.branch());
+        mvc.perform(put(url).header("Authorization", biller).contentType(JSON).header("If-Match", "\"1\"").content(changed))
+                .andExpect(status().isForbidden());
+        String sent = createOrder(owner, beta, line(amox, "1", "5"));
+        com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update sales_order set source = 'PORTAL' where id = ?::uuid", sent));
+        call(put(BASE + "/" + sent).contentType(JSON).header("If-Match", "\"0\"").content(changed), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_ORDER_FROM_RETAILER"));
+
+        confirm(owner, id, 1).andExpect(status().isOk());
+        call(put(url).contentType(JSON).header("If-Match", "\"2\"").content(changed), owner).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SALES_ORDER_NOT_DRAFT"));
     }
 
     @Test

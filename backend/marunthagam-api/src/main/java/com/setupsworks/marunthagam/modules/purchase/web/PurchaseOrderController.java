@@ -7,6 +7,8 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseOrderRules;
+import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderEmailService;
+import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderEmailService.OrderEmails;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.Created;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderDetail;
@@ -56,9 +58,11 @@ import org.springframework.web.bind.annotation.RestController;
 class PurchaseOrderController {
 
     private final PurchaseOrderService service;
+    private final PurchaseOrderEmailService emails;
 
-    PurchaseOrderController(PurchaseOrderService service) {
+    PurchaseOrderController(PurchaseOrderService service, PurchaseOrderEmailService emails) {
         this.service = service;
+        this.emails = emails;
     }
 
     @Operation(summary = "Purchase orders (page envelope)",
@@ -162,9 +166,35 @@ class PurchaseOrderController {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
+    @Operation(summary = "Emails sent for an order",
+            description = "The supplier's email (null when there is none), whether this server can send email, and the "
+                    + "last 20 attempts, newest first: SENT = the mail server took it, FAILED = it did not. Needs "
+                    + "purchase.order.view.")
+    @ApiResponse(responseCode = "200", description = "The supplier's email and the attempts")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND")
+    @GetMapping("/{id}/emails")
+    OrderEmails listOrderEmails(@PathVariable UUID id) {
+        return emails.emails(id);
+    }
+
+    @Operation(summary = "Email an issued order to the supplier",
+            description = "To the email of the supplier's primary contact, never to an address in the request. Every "
+                    + "attempt is recorded. Sending again is allowed. Needs purchase.order.manage.")
+    @ApiResponse(responseCode = "200", description = "Sent; the updated list of attempts")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND")
+    @ApiResponse(responseCode = "409", description = "PURCHASE_ORDER_NOT_ISSUED")
+    @ApiResponse(responseCode = "422", description = "PURCHASE_ORDER_NO_EMAIL, PURCHASE_ORDER_EMAIL_OFF")
+    @ApiResponse(responseCode = "502", description = "PURCHASE_ORDER_EMAIL_FAILED (recorded as FAILED)")
+    @PostMapping("/{id}/email")
+    OrderEmails emailOrder(@PathVariable UUID id) {
+        return emails.send(id);
+    }
+
     @Operation(summary = "Issue a draft order",
             description = "DRAFT to ISSUED (the order is ready to send to the supplier). If-Match = the version. "
-                    + "Needs purchase.order.manage. Sending it by email / WhatsApp is not built.")
+                    + "Needs purchase.order.manage.")
     @ApiResponse(responseCode = "200", description = "Issued; ETag = the new version")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND")

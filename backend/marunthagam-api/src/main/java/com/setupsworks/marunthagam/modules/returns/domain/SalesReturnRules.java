@@ -7,9 +7,8 @@ import java.util.Locale;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * Pure rules of the sales returns history (RET-01). No Spring, no database, so they are easy to unit test.
@@ -34,6 +33,7 @@ public final class SalesReturnRules {
     /** Same as the column lengths of sales_return. */
     public static final int NOTES_MAX = 500;
     public static final int CANCEL_REASON_MAX = 200;
+    public static final int CUSTOMER_NAME_MAX = 200;
     /** Money and quantities are stored as numeric(18,4). */
     public static final int SCALE = 4;
 
@@ -45,7 +45,7 @@ public final class SalesReturnRules {
     /** The quantity text as a 4-decimal number above 0; a 400 RETURNS_SALES_QTY_INVALID Problem when it is not. */
     public static BigDecimal qty(String text, String field) {
         if (text == null || !QTY.matcher(text).matches() || new BigDecimal(text).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_SALES_QTY_INVALID", QTY_MESSAGE)
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_SALES_QTY_INVALID", QTY_MESSAGE)
                     .setProperty("field", field);
         }
         return new BigDecimal(text).setScale(SCALE, RoundingMode.UNNECESSARY);
@@ -111,10 +111,5 @@ public final class SalesReturnRules {
     /** A blank status or reason from the query string means "no filter". */
     public static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.trim();
-    }
-
-    /** The LIKE pattern for a typed search: case-insensitive "contains", with the wildcards escaped. */
-    public static String likePattern(String search) {
-        return "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 }

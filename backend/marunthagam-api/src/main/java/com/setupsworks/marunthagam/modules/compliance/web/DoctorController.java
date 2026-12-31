@@ -3,12 +3,12 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.compliance.domain.DoctorRules;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.DoctorRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.DoctorOptionsResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.DoctorPageResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.DoctorResponse;
 import com.setupsworks.marunthagam.modules.compliance.service.DoctorService;
-import com.setupsworks.marunthagam.modules.compliance.service.DoctorService.Doctor;
-import com.setupsworks.marunthagam.modules.compliance.service.DoctorService.DoctorChange;
-import com.setupsworks.marunthagam.modules.compliance.service.DoctorService.DoctorOptions;
-import com.setupsworks.marunthagam.modules.compliance.service.DoctorService.DoctorPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -17,8 +17,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -35,9 +33,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Doctor master (/masters/doctors, PTY-05, PTY-32). Permission is checked in the service; tenant from the token. */
+/** Doctor master (/masters/doctors, PTY-05, PTY-32). Permission checked here; tenant from the token. */
 @RestController
 @RequestMapping(path = "/api/v1/doctors", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("compliance.doctor.view")
 @Tag(name = "Doctors", description = "The prescribing doctors a pharmacy records.")
 class DoctorController {
 
@@ -53,7 +52,7 @@ class DoctorController {
     @ApiResponse(responseCode = "400", description = "COMPLIANCE_SEARCH_TOO_SHORT, COMMON_VALIDATION_FAILED")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    DoctorPage listDoctors(@RequestParam(required = false) @Size(max = 100) String q,
+    DoctorPageResponse listDoctors(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
@@ -64,7 +63,7 @@ class DoctorController {
     @ApiResponse(responseCode = "200", description = "The choices")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    DoctorOptions getDoctorOptions() {
+    DoctorOptionsResponse getDoctorOptions() {
         return service.options();
     }
 
@@ -76,9 +75,10 @@ class DoctorController {
     @ApiResponse(responseCode = "409", description = "COMPLIANCE_DOCTOR_REGISTRATION_TAKEN")
     @ApiResponse(responseCode = "422", description = "COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, "
             + "COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE, COMPLIANCE_STATE_UNKNOWN")
+    @RequiresPermission("compliance.doctor.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Doctor> createDoctor(@Valid @RequestBody DoctorRequest r) {
-        Doctor d = service.create(r.change(true, 0));
+    ResponseEntity<DoctorResponse> createDoctor(@Valid @RequestBody DoctorRequest request) {
+        DoctorResponse d = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
 
@@ -92,45 +92,12 @@ class DoctorController {
     @ApiResponse(responseCode = "422", description = "COMPLIANCE_DOCTOR_REGISTRATION_INCOMPLETE, "
             + "COMPLIANCE_DOCTOR_ADDRESS_INCOMPLETE, COMPLIANCE_STATE_UNKNOWN")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("compliance.doctor.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Doctor> updateDoctor(@PathVariable UUID id,
+    ResponseEntity<DoctorResponse> updateDoctor(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody DoctorRequest r) {
-        long version = Versions.fromIfMatch(ifMatch);
-        Doctor d = service.update(id, r.change(r.active() == null || r.active(), version));
+            @Valid @RequestBody DoctorRequest request) {
+        DoctorResponse d = service.update(id, request, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
-    }
-
-    /** Limits follow the doctor table (V202612081200). {@code active} is read on change only. */
-    record DoctorRequest(
-            @NotBlank(message = "Enter the doctor's name.")
-            @Size(max = 200, message = "Keep the name under 200 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String name,
-            @Size(max = 100, message = "Keep the qualification under 100 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String qualification,
-            @Size(max = 40, message = "Keep the registration number under 40 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String regNo,
-            @Size(max = 2) String councilState,
-            @Size(max = 100, message = "Keep the specialisation under 100 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String specialisation,
-            @Size(max = 200, message = "Keep the clinic name under 200 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String clinic,
-            @Pattern(regexp = DoctorRules.PHONE_PATTERN, message = DoctorRules.PHONE_MESSAGE) String phone,
-            @Size(max = 200, message = "Keep the address line under 200 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String line1,
-            @Size(max = 200, message = "Keep the address line under 200 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String line2,
-            @Pattern(regexp = DoctorRules.PIN_PATTERN, message = DoctorRules.PIN_MESSAGE) String pincode,
-            @Size(max = 2) String stateCode,
-            @Size(max = 100, message = "Keep the district under 100 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String district,
-            @Size(max = 100, message = "Keep the city under 100 characters.")
-            @Pattern(regexp = DoctorRules.TEXT_PATTERN, message = DoctorRules.TEXT_MESSAGE) String city,
-            Boolean active) {
-
-        DoctorChange change(boolean isActive, long version) {
-            return new DoctorChange(name, qualification, regNo, councilState, specialisation, clinic, phone, line1,
-                    line2, pincode, stateCode, district, city, isActive, version);
-        }
     }
 }

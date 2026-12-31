@@ -3,24 +3,26 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemStore;
-import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemStore.Row;
-import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemStore.Values;
+import com.setupsworks.marunthagam.modules.sales.domain.ServiceItem;
+import com.setupsworks.marunthagam.modules.sales.dto.request.ServiceItemRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ServiceItemListResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ServiceItemResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
+import com.setupsworks.marunthagam.modules.sales.mapper.ServiceItemMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,75 +35,71 @@ public class ServiceItemService {
 
     public static final String MANAGE = "sales.service.manage";
 
-    private final ServiceItemStore store;
+    private final ServiceItemRepository items;
+    private final ServiceItemMapper mapper;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ServiceItemService(ServiceItemStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    ServiceItemService(ServiceItemRepository items, ServiceItemMapper mapper, PermissionChecker permissions,
+            AuditRecorder audit, Clock clock) {
+        this.items = items;
+        this.mapper = mapper;
         this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** Amounts and rates as text. */
-    public record ServiceItemView(UUID id, String name, String sacCode, String rate, String gstRate, boolean gstExempt,
-            boolean active, long version) {
-    }
-
-    public record ServiceItemList(List<ServiceItemView> items) {
-    }
-
-    public record ServiceItemInput(String name, String sacCode, String rate, String gstRate, boolean gstExempt,
-            boolean active) {
-    }
-
+    /** Whoever bills sees the ones in use; the whole list is for whoever keeps it. */
     @Transactional(readOnly = true)
-    public ServiceItemList list(boolean activeOnly) {
+    public ServiceItemListResponse list(boolean activeOnly) {
         permissions.require(activeOnly ? PosBillService.CREATE : MANAGE);
-        return new ServiceItemList(store.all(TenantContext.requireTenantId(), activeOnly).stream()
-                .map(ServiceItemService::view).toList());
+        return new ServiceItemListResponse(items.findByName(TenantContext.requireTenantId(), activeOnly).stream()
+                .map(mapper::toResponse).toList());
     }
 
     @Transactional
-    public ServiceItemView create(ServiceItemInput in) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Values v = values(in);
-        UUID id = Uuids.v7();
-        try {
-            store.insert(tenantId, id, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw nameTaken();
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SERVICE_ITEM, id, "Added service " + v.name())
-                .after(snapshot(v)));
-        return view(new Row(id, v, 0));
+    public ServiceItemResponse create(ServiceItemRequest in) {
+        ServiceItem item = new ServiceItem(TenantContext.requireTenantId(), details(in),
+                TenantContext.userId().orElse(null), clock.instant());
+        save(item);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SERVICE_ITEM, item.getId(),
+                "Added service " + item.getName()).after(snapshot(item)));
+        return mapper.toResponse(item);
     }
 
     @Transactional
-    public ServiceItemView update(UUID id, ServiceItemInput in, long version) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Row now = store.lock(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "SALES_SERVICE_NOT_FOUND", "This service doesn't exist."));
-        if (now.version() != version) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+    public ServiceItemResponse update(UUID id, ServiceItemRequest in, long version) {
+        ServiceItem item = items.findForUpdate(TenantContext.requireTenantId(), id)
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_SERVICE_NOT_FOUND",
+                        "This service doesn't exist."));
+        if (item.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Values v = values(in);
-        try {
-            store.update(tenantId, id, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw nameTaken();
-        }
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SERVICE_ITEM, id, "Changed service " + v.name())
-                .before(snapshot(now.values())).after(snapshot(v)));
-        return view(new Row(id, v, version + 1));
+        Map<String, Object> before = snapshot(item);
+        item.change(details(in), TenantContext.userId().orElse(null), clock.instant());
+        save(item);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SERVICE_ITEM, id, "Changed service " + item.getName())
+                .before(before).after(snapshot(item)));
+        return mapper.toResponse(item);
     }
 
-    private static Values values(ServiceItemInput in) {
+    private void save(ServiceItem item) {
+        try {
+            if (item.isNew()) {
+                items.save(item);
+            }
+            items.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("ux_service_item_name")) {
+                throw nameTaken();
+            }
+            throw e;
+        }
+    }
+
+    private static ServiceItem.Details details(ServiceItemRequest in) {
         String name = in.name() == null ? "" : in.name().strip();
         if (name.isEmpty() || name.length() > 100 || name.chars().anyMatch(Character::isISOControl)) {
             throw bad("name", "Enter a name of up to 100 characters.");
@@ -119,7 +117,7 @@ public class ServiceItemService {
         if (gst.compareTo(BigDecimal.valueOf(100)) > 0) {
             throw bad("gstRate", "Enter the GST rate from 0 to 100.");
         }
-        return new Values(name, sac, rate, gst, in.gstExempt(), in.active());
+        return new ServiceItem.Details(name, sac, rate, gst, in.gstExempt(), in.active());
     }
 
     private static BigDecimal number(String text, String field, String message) {
@@ -130,28 +128,22 @@ public class ServiceItemService {
     }
 
     private static MarunthagamException bad(String field, String message) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_SERVICE_INVALID", message).setProperty("field", field);
+        return new MarunthagamException(ErrorKind.INVALID, "SALES_SERVICE_INVALID", message).setProperty("field", field);
     }
 
     private static MarunthagamException nameTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "SALES_SERVICE_NAME_TAKEN",
+        return new MarunthagamException(ErrorKind.CONFLICT, "SALES_SERVICE_NAME_TAKEN",
                 "You already have a service with this name.").setProperty("field", "name");
     }
 
-    private static ServiceItemView view(Row r) {
-        Values v = r.values();
-        return new ServiceItemView(r.id(), v.name(), v.sacCode(), PosBillService.amount(v.rate()),
-                PosBillService.plain(v.gstRate()), v.gstExempt(), v.active(), r.version());
-    }
-
-    private static Map<String, Object> snapshot(Values v) {
+    private static Map<String, Object> snapshot(ServiceItem v) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", v.name());
-        m.put("sacCode", v.sacCode());
-        m.put("rate", PosBillService.amount(v.rate()));
-        m.put("gstRate", PosBillService.plain(v.gstRate()));
-        m.put("gstExempt", v.gstExempt());
-        m.put("active", v.active());
+        m.put("name", v.getName());
+        m.put("sacCode", v.getSacCode());
+        m.put("rate", SalesText.amount(v.getRate()));
+        m.put("gstRate", SalesText.plain(v.getGstRate()));
+        m.put("gstExempt", v.isGstExempt());
+        m.put("active", v.isActive());
         return m;
     }
 }

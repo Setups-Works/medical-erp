@@ -3,17 +3,18 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionAccessPurpose;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.HealthRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.HealthViewRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.HealthResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.HealthSavedResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.HealthStatusResponse;
 import com.setupsworks.marunthagam.modules.compliance.service.CustomerHealthService;
-import com.setupsworks.marunthagam.modules.compliance.service.CustomerHealthService.Health;
-import com.setupsworks.marunthagam.modules.compliance.service.CustomerHealthService.HealthStatus;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Purpose-logged health notes of a retail customer (PTY-02). Tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/customers/{customerId}/health", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("compliance.patient.read")
 @Tag(name = "Customer health notes", description = "Restricted: encrypted, every read needs a purpose.")
 class CustomerHealthController {
 
@@ -40,29 +42,12 @@ class CustomerHealthController {
         this.service = service;
     }
 
-    record HealthViewRequest(@NotNull(message = "Choose why you are viewing this.") PrescriptionAccessPurpose purpose) {
-    }
-
-    record HealthRequest(@Size(max = 50) String gender, Integer birthYear, java.time.LocalDate birthDate,
-            @Size(max = 500, message = "Keep the allergy note under 500 characters.") String allergies,
-            @Size(max = 500, message = "Keep the long-term conditions under 500 characters.") String chronicConditions,
-            @Size(max = 120, message = "Keep the doctor's name under 120 characters.") String regularDoctor,
-            @Size(max = 20, message = "An ABHA number has 14 digits.") String abhaNumber, Boolean consent) {
-        @Override
-        public String toString() {
-            return "HealthRequest";
-        }
-    }
-
-    record HealthSaved(long version) {
-    }
-
     @Operation(summary = "Whether health notes are recorded, and the gender choices (no values)")
     @ApiResponse(responseCode = "200", description = "Status")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "COMPLIANCE_CUSTOMER_NOT_FOUND")
     @GetMapping
-    HealthStatus customerHealthStatus(@PathVariable UUID customerId) {
+    HealthStatusResponse customerHealthStatus(@PathVariable UUID customerId) {
         return service.status(customerId);
     }
 
@@ -71,13 +56,14 @@ class CustomerHealthController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "COMPLIANCE_CUSTOMER_NOT_FOUND")
     @PostMapping(path = "/view", consumes = MediaType.APPLICATION_JSON_VALUE)
-    Health viewCustomerHealth(@PathVariable UUID customerId, @Valid @RequestBody HealthViewRequest r) {
+    HealthResponse viewCustomerHealth(@PathVariable UUID customerId, @Valid @RequestBody HealthViewRequest r) {
         return service.read(customerId, r.purpose());
     }
 
     @Operation(summary = "The customer withdraws consent: the health notes are erased")
     @ApiResponse(responseCode = "204", description = "Erased")
     @ApiResponse(responseCode = "404", description = "COMPLIANCE_HEALTH_NOT_FOUND")
+    @RequiresPermission("compliance.patient.manage")
     @DeleteMapping
     ResponseEntity<Void> withdrawCustomerHealthConsent(@PathVariable UUID customerId) {
         service.withdrawConsent(customerId);
@@ -91,12 +77,12 @@ class CustomerHealthController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "503", description = "COMPLIANCE_VAULT_NOT_CONFIGURED")
+    @RequiresPermission("compliance.patient.manage")
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    HealthSaved saveCustomerHealth(@PathVariable UUID customerId,
+    HealthSavedResponse saveCustomerHealth(@PathVariable UUID customerId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody HealthRequest r) {
         Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
-        return new HealthSaved(service.save(customerId, new CustomerHealthService.HealthInput(r.gender(), r.birthYear(),
-                r.birthDate(), r.allergies(), r.chronicConditions(), r.regularDoctor(), r.abhaNumber(), Boolean.TRUE.equals(r.consent())), version));
+        return new HealthSavedResponse(service.save(customerId, r, version));
     }
 }

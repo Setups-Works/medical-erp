@@ -76,6 +76,8 @@ class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/invoice-verification/*").permitAll()
                         // Marunthagam's payment gateway (ADM-10): the signature over the body is checked in the service.
                         .requestMatchers(HttpMethod.POST, "/api/v1/public/billing-gateway/webhook").permitAll()
+                        // A business's own Razorpay (POS-08): the signature over the body is checked in the service.
+                        .requestMatchers(HttpMethod.POST, "/api/v1/public/payment-gateway/*/webhook").permitAll()
                         // Meta's delivery reports: verified by verify token and request signature in the service.
                         .requestMatchers("/api/v1/public/whatsapp/*").permitAll()
                         .requestMatchers("/api/v1/public/whatsapp-gateway/*").permitAll()

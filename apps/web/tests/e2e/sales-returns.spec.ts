@@ -13,16 +13,15 @@ const setFlag = (page: Page, value: string | null) =>
 const figures = (page: Page) => page.getByTestId("report-figures");
 
 test.describe("sales returns", () => {
-  test("an empty list says no returns yet, shows zero figures and the disabled actions", async ({ page }) => {
+  test("an empty list says no returns yet, shows zero figures and offers both actions", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/returns/");
     await expect(page.getByRole("heading", { level: 1, name: "Sales returns" })).toBeVisible();
     await expect(page.getByText("No sales returns yet. Returns appear here once counter billing and returns are in.")).toBeVisible();
     await expect(figures(page)).toContainText("Returns");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("sr-not-built")).toContainText("Exchange is not built yet");
     await expect(page.getByTestId("sr-header-actions").getByRole("link", { name: "New sales return" })).toHaveAttribute("href", "/sales/returns/new/");
-    await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeDisabled();
+    await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeEnabled();
   });
 
   test("returns show words for status, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {
@@ -125,16 +124,14 @@ test.describe("sales returns", () => {
     await expect(drawer).toBeHidden();
   });
 
-  test("New sales return is a link to the form and Exchange is disabled and says Not built yet with the API's reason", async ({ page }) => {
+  test("New sales return and Exchange both open the form", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/returns/");
-    const actions = page.getByTestId("sr-actions");
     await expect(page.getByTestId("sr-header-actions").getByRole("link", { name: "New sales return" })).toHaveAttribute("href", "/sales/returns/new/");
-    await expect(page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" })).toBeDisabled();
-    await expect(actions).toContainText("Not built yet");
-    await expect(actions.getByTestId("sr-action-new_return")).toHaveCount(0);
-    await expect(actions.getByTestId("sr-action-exchange")).toContainText("An exchange is not built yet");
+    await expect(page.getByTestId("sr-how")).toContainText("pays for the customer’s next bill");
+    await page.getByTestId("sr-header-actions").getByRole("button", { name: "Exchange" }).click();
+    await expect(page.getByRole("heading", { level: 1, name: "Exchange goods" })).toBeVisible();
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

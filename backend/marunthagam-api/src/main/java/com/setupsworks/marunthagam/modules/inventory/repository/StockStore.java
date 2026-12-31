@@ -32,7 +32,8 @@ public class StockStore {
     }
 
     public record StockRow(UUID itemId, String itemCode, String itemName, BigDecimal onHand, long batchCount,
-            BigDecimal stockValue, LocalDate earliestExpiry, long expiredBatches, long nearExpiryBatches) {
+            BigDecimal stockValue, LocalDate earliestExpiry, long expiredBatches, long nearExpiryBatches,
+            String racks) {
     }
 
     public record Totals(BigDecimal value, BigDecimal qty, long itemCount) {
@@ -123,12 +124,14 @@ public class StockStore {
             LocalDate nearLimit, int offset, int limit) {
         MapSqlParameterSource p = scope(tenantId, branchId, search, today, nearLimit).addValue("offset", offset)
                 .addValue("limit", limit);
-        return jdbc.query("select * from (" + perItem(branchId, search, view)
+        return jdbc.query("select g.*, (select string_agg(distinct r.code, ', ') from item_rack k join rack r on r.id = k.rack_id "
+                + "and r.tenant_id = k.tenant_id where k.tenant_id = :tenantId and k.item_id = g.id"
+                + (branchId == null ? "" : " and k.branch_id = :branchId") + ") as racks from (" + perItem(branchId, search, view)
                 + ") g order by lower(g.name), g.id offset :offset limit :limit", p,
                 (rs, n) -> new StockRow(rs.getObject("id", UUID.class), rs.getString("code"), rs.getString("name"),
                         rs.getBigDecimal("on_hand"), rs.getLong("batch_count"), rs.getBigDecimal("stock_value"),
                         rs.getObject("earliest_expiry", LocalDate.class), rs.getLong("expired_batches"),
-                        rs.getLong("near_batches")));
+                        rs.getLong("near_batches"), rs.getString("racks")));
     }
 
     /** Batches of one medicine, earliest expiry first (the order stock should be used in). */

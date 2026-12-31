@@ -22,6 +22,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.domain.AdjustmentRules;
 import com.setupsworks.marunthagam.modules.inventory.domain.AdjustmentStatus;
 import com.setupsworks.marunthagam.modules.inventory.domain.StockRules;
@@ -79,9 +80,12 @@ public class StockAdjustmentService {
     private final Clock clock;
     private final ApprovalGate approvals;
 
+    private final DamagedStockLedger damaged;
+
     StockAdjustmentService(StockAdjustmentStore store, InventoryLimitsProperties limits,
             NumberSeriesFacade numberSeries, PermissionChecker permissions, AuditRecorder audit, AuditPeople people,
-            Clock clock, ApprovalGate approvals) {
+            Clock clock, ApprovalGate approvals, DamagedStockLedger damaged) {
+        this.damaged = damaged;
         this.approvals = approvals;
         this.store = store;
         this.limits = limits;
@@ -301,6 +305,10 @@ public class StockAdjustmentService {
             store.applyLine(tenantId, l.id(), b.qty(), after, userId, now);
             applied.add(Map.of("batchId", l.batchId(), "before", StockRules.text(b.qty()),
                     "change", StockRules.text(l.qtyChange()), "after", StockRules.text(after)));
+        }
+        if (DamagedStockService.DAMAGE_REASON.equals(h.reasonCode())) {
+            damaged.writtenOff(tenantId, h.branchId(), id, lines.stream().filter(l -> l.qtyChange().signum() < 0)
+                    .map(l -> new DamagedStock.Line(l.id(), l.batchId(), l.qtyChange().negate())).toList(), userId);
         }
         store.decide(tenantId, id, AdjustmentStatus.APPROVED.name(), userId, note, now);
         Map<String, Object> before = Map.of("status", AdjustmentStatus.PENDING_APPROVAL.name());

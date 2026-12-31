@@ -126,6 +126,28 @@ public class GoodsReceiptStore {
                         .addValue("supplierId", r.supplierId()).addValue("challanNo", r.challanNo())
                         .addValue("challanDate", r.challanDate()).addValue("notes", r.notes())
                         .addValue("key", r.idempotencyKey()).addValue("now", now).addValue("userId", r.userId()));
+        insertLines(r.tenantId(), id, lines, now, r.userId());
+        return id;
+    }
+
+    /** The new content of a draft note; its lines are replaced (free their order shares first). */
+    public void update(UUID tenantId, UUID id, UUID supplierId, String challanNo, LocalDate challanDate, String notes,
+            List<NewLine> lines, UUID userId, Instant at) {
+        Timestamp now = Timestamp.from(at);
+        jdbc.update("""
+                update goods_receipt set party_id = :partyId, supplier_challan_no = :challanNo,
+                       supplier_challan_date = :challanDate, notes = :notes, updated_at = :now, updated_by = :userId,
+                       version = version + 1
+                 where tenant_id = :tenantId and id = :id""",
+                tenant(tenantId).addValue("id", id).addValue("partyId", supplierId).addValue("challanNo", challanNo)
+                        .addValue("challanDate", challanDate).addValue("notes", notes).addValue("now", now)
+                        .addValue("userId", userId));
+        jdbc.update("delete from goods_receipt_line where tenant_id = :tenantId and receipt_id = :id",
+                tenant(tenantId).addValue("id", id));
+        insertLines(tenantId, id, lines, now, userId);
+    }
+
+    private void insertLines(UUID tenantId, UUID id, List<NewLine> lines, Timestamp now, UUID userId) {
         int lineNo = 1;
         for (NewLine l : lines) {
             jdbc.update("""
@@ -134,16 +156,15 @@ public class GoodsReceiptStore {
                                                     damaged_qty, notes, created_at, created_by, updated_at, updated_by)
                     values (:id, :tenantId, :receiptId, :lineNo, :itemId, :batchNo, :mfgDate, :expiryDate, :mrp,
                             :received, :free, :short, :excess, :damaged, :notes, :now, :userId, :now, :userId)""",
-                    tenant(r.tenantId()).addValue("id", Uuids.v7()).addValue("receiptId", id)
+                    tenant(tenantId).addValue("id", Uuids.v7()).addValue("receiptId", id)
                             .addValue("lineNo", lineNo++).addValue("itemId", l.itemId())
                             .addValue("batchNo", l.batchNo()).addValue("mfgDate", l.mfgDate())
                             .addValue("expiryDate", l.expiryDate()).addValue("mrp", l.mrp())
                             .addValue("received", l.receivedQty()).addValue("free", l.freeQty())
                             .addValue("short", l.shortQty()).addValue("excess", l.excessQty())
                             .addValue("damaged", l.damagedQty()).addValue("notes", l.notes())
-                            .addValue("now", now).addValue("userId", r.userId()));
+                            .addValue("now", now).addValue("userId", userId));
         }
-        return id;
     }
 
     public void markCancelled(UUID tenantId, UUID id, String reason, UUID userId, Instant now) {

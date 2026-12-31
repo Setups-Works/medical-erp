@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { HeldBillHoldRequest, PosBillRequest, PosConvertRequest, PosItem, ServiceItemRequest } from "@marunthagam/api-client";
+import type { CounterPayment, HeldBillHoldRequest, PosBillRequest, PosConvertRequest, PosItem, ServiceItemRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { syncNow } from "@/features/offline/sync";
 import { keys } from "@/lib/query/keys";
@@ -51,6 +51,26 @@ export function useAskDiscountApproval() {
 /** NTF-03: the saved bill goes to its customer on WhatsApp. The API checks consent, the number and the connection. */
 export const useShareBill = () =>
   useMutation({ mutationFn: (invoiceId: string) => api.post("/api/v1/crm/invoice-shares", { body: { invoiceId } }) });
+
+/** POS-08: whether the business's own Razorpay account can take this counter's payments. */
+export const useCounterGateway = (enabled: boolean) =>
+  useQuery({ queryKey: keys.pos.gateway, queryFn: () => api.get("/api/v1/counter-payments/gateway"), enabled, retry: false });
+
+export const useAskCounterPayment = () =>
+  useMutation({ mutationFn: ({ branchId, amount, key }: { branchId: string; amount: string; key: string }) => api.post("/api/v1/counter-payments", { body: { branchId, amount }, idempotencyKey: key }) });
+
+/** Reads the payment back from Razorpay every few seconds until it is paid or ended. */
+export const useCounterPayment = (asked: CounterPayment | null) =>
+  useQuery({
+    queryKey: keys.pos.payment(asked?.id ?? ""),
+    queryFn: () => api.post("/api/v1/counter-payments/{id}/check", { params: { id: asked!.id! } }),
+    enabled: asked?.status === "WAITING",
+    refetchInterval: (q) => ((q.state.data?.status ?? "WAITING") === "WAITING" ? 3000 : false),
+    refetchOnWindowFocus: (q) => (q.state.data?.status ?? "WAITING") === "WAITING",
+    retry: false,
+  });
+
+export const cancelCounterPayment = (id: string) => api.post("/api/v1/counter-payments/{id}/cancel", { params: { id } });
 
 export function usePostBill() {
   const qc = useQueryClient();

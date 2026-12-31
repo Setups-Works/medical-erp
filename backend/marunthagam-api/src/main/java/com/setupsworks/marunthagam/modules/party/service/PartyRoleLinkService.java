@@ -5,21 +5,23 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.PartyRoleLinks;
-import com.setupsworks.marunthagam.modules.party.repository.PartyRoleLinkStore;
-import com.setupsworks.marunthagam.modules.party.repository.PartyRoleLinkStore.Link;
-import com.setupsworks.marunthagam.modules.party.repository.PartyRoleLinkStore.PartyFacts;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.PartyRoleLink;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyRoleLinkRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyRoleLinkResponse;
+import com.setupsworks.marunthagam.modules.party.mapper.PartyRoleLinkMapper;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRoleLinkRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,91 +35,83 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PartyRoleLinkService implements PartyRoleLinks {
 
-    public static final String MANAGE = "party.rolelink.manage";
-
-    private final PartyRoleLinkStore store;
-    private final PermissionChecker permissions;
+    private final PartyAccess access;
+    private final PartyRepository parties;
+    private final PartyRoleLinkRepository links;
+    private final PartyRoleLinkMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    PartyRoleLinkService(PartyRoleLinkStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
-        this.permissions = permissions;
+    PartyRoleLinkService(PartyAccess access, PartyRepository parties, PartyRoleLinkRepository links,
+            PartyRoleLinkMapper mapper, AuditRecorder audit, Clock clock) {
+        this.access = access;
+        this.parties = parties;
+        this.links = links;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
     }
 
-    @io.swagger.v3.oas.annotations.media.Schema(name = "PartyRoleLinkView")
-    public record LinkView(UUID id, UUID supplierId, String supplierName, UUID customerId, String customerName,
-            long version) {
-    }
-
-    /** The link a party is in, or null (the API answers 200 with an empty body's absence as 404, so the controller asks). */
+    /** The link a supplier or customer is in; 404 when it is in none. */
     @Transactional(readOnly = true)
-    public Optional<LinkView> of(UUID partyId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        PartyFacts p = store.party(tenantId, partyId).filter(x -> !"DOCTOR".equals(x.partyType())).orElseThrow(
-                () -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_NOT_FOUND", "This supplier or customer doesn't exist."));
-        permissions.require("SUPPLIER".equals(p.partyType()) ? SupplierListService.VIEW : CustomerListService.VIEW);
-        return store.ofParty(tenantId, partyId).map(PartyRoleLinkService::view);
+    public PartyRoleLinkResponse of(UUID partyId) {
+        Party party = access.read(partyId);
+        return links.findOfParty(party.getTenantId(), partyId).map(mapper::toResponse)
+                .orElseThrow(() -> notFound("This supplier or customer has no link."));
     }
 
     @Transactional
-    public LinkView create(UUID supplierId, UUID customerId) {
-        permissions.require(MANAGE);
+    public PartyRoleLinkResponse create(PartyRoleLinkRequest in) {
         UUID tenantId = TenantContext.requireTenantId();
-        PartyFacts s = store.party(tenantId, supplierId).filter(x -> "SUPPLIER".equals(x.partyType())).orElseThrow(
-                () -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
-        PartyFacts c = store.party(tenantId, customerId).filter(x -> "CUSTOMER".equals(x.partyType()) || "RETAILER".equals(x.partyType()))
-                .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND",
-                        "This customer doesn't exist."));
-        if (s.merged() || c.merged()) {
-            throw PartyMergeService.merged();
+        Party supplier = parties.findSupplier(tenantId, in.supplierId()).orElseThrow(PartyErrors::supplierNotFound);
+        Party customer = parties.findCustomer(tenantId, in.customerId()).orElseThrow(PartyErrors::customerNotFound);
+        if (supplier.isMerged() || customer.isMerged()) {
+            throw PartyErrors.merged();
         }
-        if (!s.active() || !c.active()) {
-            throw unprocessable("PARTY_ROLE_LINK_INACTIVE", "Both the supplier and the customer must be active.");
+        if (!supplier.isActive() || !customer.isActive()) {
+            throw PartyErrors.refused("PARTY_ROLE_LINK_INACTIVE", "Both the supplier and the customer must be active.");
         }
-        if (s.gstin() != null && c.gstin() != null && !s.gstin().equalsIgnoreCase(c.gstin())) {
-            throw unprocessable("PARTY_ROLE_LINK_GSTIN_DIFFERS",
+        if (supplier.getGstin() != null && customer.getGstin() != null
+                && !supplier.getGstin().equalsIgnoreCase(customer.getGstin())) {
+            throw PartyErrors.refused("PARTY_ROLE_LINK_GSTIN_DIFFERS",
                     "These two have different GSTINs, so they are not the same business.");
         }
-        UUID id = Uuids.v7();
+        PartyRoleLink link;
         try {
-            store.insert(tenantId, id, supplierId, customerId, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_ROLE_LINK_EXISTS",
-                    "One of them is already linked to another record.");
+            link = links.saveAndFlush(new PartyRoleLink(supplier, customer, TenantContext.userId().orElse(null),
+                    clock.instant()));
+        } catch (DataIntegrityViolationException e) {
+            throw PartyErrors.conflict("PARTY_ROLE_LINK_EXISTS", "One of them is already linked to another record.");
         }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.CUSTOMER, customerId,
-                "Linked customer " + c.name() + " with supplier " + s.name())
-                .after(Map.of("supplierId", supplierId.toString(), "customerId", customerId.toString())));
-        return store.find(tenantId, id).map(PartyRoleLinkService::view).orElseThrow();
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.CUSTOMER, customer.getId(),
+                "Linked customer " + customer.getName() + " with supplier " + supplier.getName()).after(ids(link)));
+        return mapper.toResponse(link);
     }
 
     @Transactional
     public void remove(UUID id) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Link l = store.find(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PARTY_ROLE_LINK_NOT_FOUND", "This link doesn't exist."));
-        store.delete(tenantId, id);
-        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.CUSTOMER, l.customerId(),
-                "Unlinked customer " + l.customerName() + " from supplier " + l.supplierName())
-                .before(Map.of("supplierId", l.supplierId().toString(), "customerId", l.customerId().toString())));
+        PartyRoleLink link = links.findOne(TenantContext.requireTenantId(), id)
+                .orElseThrow(() -> notFound("This link doesn't exist."));
+        links.delete(link);
+        links.flush();
+        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.CUSTOMER, link.getCustomer().getId(),
+                "Unlinked customer " + link.getCustomer().getName() + " from supplier " + link.getSupplier().getName())
+                .before(ids(link)));
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Pair> pairOf(UUID tenantId, UUID partyId) {
-        return store.ofParty(tenantId, partyId)
-                .map(l -> new Pair(l.supplierId(), l.supplierName(), l.customerId(), l.customerName()));
+        return links.findOfParty(tenantId, partyId).map(l -> new Pair(l.getSupplier().getId(),
+                l.getSupplier().getName(), l.getCustomer().getId(), l.getCustomer().getName()));
     }
 
-    private static LinkView view(Link l) {
-        return new LinkView(l.id(), l.supplierId(), l.supplierName(), l.customerId(), l.customerName(), l.version());
+    private static Map<String, Object> ids(PartyRoleLink link) {
+        return Map.of("supplierId", link.getSupplier().getId().toString(),
+                "customerId", link.getCustomer().getId().toString());
     }
 
-    private static MarunthagamException unprocessable(String code, String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
+    private static MarunthagamException notFound(String message) {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_ROLE_LINK_NOT_FOUND", message);
     }
 }

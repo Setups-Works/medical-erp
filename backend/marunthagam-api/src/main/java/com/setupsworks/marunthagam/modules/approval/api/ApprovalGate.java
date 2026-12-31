@@ -10,6 +10,9 @@ import java.util.UUID;
  */
 public interface ApprovalGate {
 
+    /** The value above which a document of this type needs a second person; empty when the rule is off. For a counter that is cut off. */
+    java.util.Optional<BigDecimal> approvalAbove(String type);
+
     enum Outcome { NOT_REQUIRED, APPROVED, PENDING }
 
     /** {@code requestId} is null when nothing was required. */

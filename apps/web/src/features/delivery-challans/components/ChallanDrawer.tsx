@@ -7,16 +7,16 @@ import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, form
 import { problemMessage } from "@/lib/problem";
 import { useChallan } from "../queries";
 import { ChallanCasesSection } from "./ChallanCasesSection";
-import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanStatus } from "../utils";
+import { canCancelChallan, canDeliver, canDispatch, canInvoiceChallan, canUpdateLr, challanStatus } from "../utils";
 
-type Props = { id: string | null; onClose: () => void; canManage: boolean; onDispatch: (c: DeliveryChallanDetail) => void; onLr: (c: DeliveryChallanDetail) => void; onDeliver: (c: DeliveryChallanDetail) => void; onCancel: (c: DeliveryChallanDetail) => void };
+type Props = { id: string | null; onClose: () => void; canManage: boolean; onDispatch: (c: DeliveryChallanDetail) => void; onLr: (c: DeliveryChallanDetail) => void; onDeliver: (c: DeliveryChallanDetail) => void; onCancel: (c: DeliveryChallanDetail) => void; /** Given to people who may invoice orders. */ onInvoice?: (c: DeliveryChallanDetail) => void };
 
 /**
  * One challan in the side drawer, which doubles as its packing slip: customer, order, parcels, every medicine with the
  * quantity packed, the transport details and the delivery acknowledgement. "Print" uses the browser's print of this
  * page. People with sales.challan.manage get the actions their status allows. Fetched only while open.
  */
-export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeliver, onCancel }: Props) {
+export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeliver, onCancel, onInvoice }: Props) {
   const query = useChallan(id);
   const c = query.data;
   const status = challanStatus(c?.status);
@@ -58,6 +58,11 @@ export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeli
                   Mark delivered
                 </Button>
               )}
+              {onInvoice && canInvoiceChallan(c) && (
+                <Button size="sm" variant={canDeliver(c.status) ? "outline" : "default"} onClick={() => onInvoice(c)} data-testid="dc-drawer-invoice">
+                  Raise invoice
+                </Button>
+              )}
               {canManage && canCancelChallan(c.status) && (
                 <Button size="sm" variant="outline" onClick={() => onCancel(c)} data-testid="dc-drawer-cancel">
                   Cancel challan
@@ -68,6 +73,7 @@ export function ChallanDrawer({ id, onClose, canManage, onDispatch, onLr, onDeli
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Customer" value={[c.customer?.name, c.customer?.code].filter(Boolean).join(" · ")} />
             <Row label="Order" value={c.orderNo} />
+            {c.invoiceNo && <Row label="Invoice" value={c.invoiceNo} />}
             <Row label="Branch" value={c.branchName} />
             <Row label="Challan date" value={formatDate(c.docDate)} />
             <Row label="Parcels" value={String(c.parcels ?? "")} />

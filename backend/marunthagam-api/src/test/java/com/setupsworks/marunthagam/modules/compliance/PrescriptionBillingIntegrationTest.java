@@ -2,14 +2,19 @@ package com.setupsworks.marunthagam.modules.compliance;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Executors;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
@@ -27,6 +32,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -162,6 +168,112 @@ class PrescriptionBillingIntegrationTest {
                 .andExpect(jsonPath("$.canLink").value(true));
         mvc.perform(link(rx, cashierBearer, invoice, "\"1\"")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.linkedInvoice.docNo").value("INV/26-27/000201"));
+    }
+
+    private org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder unlink(UUID rx, String bearer, String reason, String ifMatch) {
+        return post("/api/v1/prescriptions/{id}/invoice-unlink", rx).header("Authorization", bearer).header("If-Match", ifMatch)
+                .contentType(JSON).content("{\"reason\":\"" + reason + "\"}");
+    }
+
+    @Test
+    void aWrongLinkIsTakenOffWithAReasonAndStaysInTheHistory() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rxb-unlink", "prescription-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rxb-unlink-b", "prescription-terms");
+        UUID branch = branch(owner);
+        UUID rx = capture(owner, branch, false);
+        UUID wrong = invoice(owner, branch, "INV/26-27/000301", "POSTED");
+        UUID right = invoice(owner, branch, "INV/26-27/000302", "POSTED");
+        mvc.perform(unlink(rx, owner.bearer(), "Wrong bill", "\"1\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_PRESCRIPTION_NOT_LINKED"));
+        mvc.perform(link(rx, owner, wrong, "\"1\"")).andExpect(status().isOk()).andExpect(jsonPath("$.canUnlink").value(true));
+
+        mvc.perform(unlink(rx, owner.bearer(), "  x ", "\"2\"")).andExpect(status().isBadRequest());
+        mvc.perform(unlink(rx, owner.bearer(), "Wrong bill", "\"1\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        mvc.perform(unlink(rx, other.bearer(), "Wrong bill", "\"2\"")).andExpect(status().isNotFound());
+        AppUser cashier = staff(owner, "BILLING_OPERATOR");
+        assign(owner, cashier, branch);
+        mvc.perform(unlink(rx, bearerFor(cashier), "Wrong bill", "\"2\"")).andExpect(status().isForbidden());
+
+        mvc.perform(unlink(rx, owner.bearer(), " Picked the  wrong bill ", "\"2\"")).andExpect(status().isOk())
+                .andExpect(header().string("ETag", "\"3\"")).andExpect(jsonPath("$.linkedInvoice").doesNotExist())
+                .andExpect(jsonPath("$.canLink").value(true)).andExpect(jsonPath("$.canUnlink").value(false))
+                .andExpect(jsonPath("$.removedLinks[0].docNo").value("INV/26-27/000301"))
+                .andExpect(jsonPath("$.removedLinks[0].reason").value("Picked the wrong bill"))
+                .andExpect(jsonPath("$.removedLinks[0].removedByName").isNotEmpty());
+        assertThat(audits(owner, rx, "Took a prescription off a sale")).isEqualTo(1);
+        mvc.perform(link(rx, owner, right, "\"3\"")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.linkedInvoice.docNo").value("INV/26-27/000302")).andExpect(jsonPath("$.removedLinks.length()").value(1));
+
+        // A register entry the sale wrote itself has no link time: it stays with its sale.
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update prescription set linked_at = null where id = ?", rx));
+        mvc.perform(get(BASE + "/" + rx + "/billing").header("Authorization", owner.bearer())).andExpect(jsonPath("$.canUnlink").value(false));
+        mvc.perform(unlink(rx, owner.bearer(), "Wrong bill", "\"4\"")).andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_PRESCRIPTION_LINK_PERMANENT"));
+    }
+
+    @Test
+    void twoSalesAtOnceLinkOnlyOne() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rxb-race", "prescription-terms");
+        UUID branch = branch(owner);
+        UUID rx = capture(owner, branch, false);
+        UUID first = invoice(owner, branch, "INV/26-27/000401", "POSTED");
+        UUID second = invoice(owner, branch, "INV/26-27/000402", "POSTED");
+        Callable<Integer> a = () -> mvc.perform(link(rx, owner, first, "\"1\"")).andReturn().getResponse().getStatus();
+        Callable<Integer> b = () -> mvc.perform(link(rx, owner, second, "\"1\"")).andReturn().getResponse().getStatus();
+        List<Integer> answers = new java.util.ArrayList<>();
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            for (var answer : pool.invokeAll(List.of(a, b))) {
+                answers.add(answer.get());
+            }
+        }
+        assertThat(answers).containsExactlyInAnyOrder(200, 409);
+        assertThat(audits(owner, rx, "Linked a prescription to a sale")).isEqualTo(1);
+        mvc.perform(get(BASE + "/" + rx + "/billing").header("Authorization", owner.bearer())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(2));
+    }
+
+    @Test
+    void theListFiltersCountsFilesAndShowsTheLegalHold() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "rxb-list", "prescription-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "rxb-list-b", "prescription-terms");
+        UUID branch = branch(owner);
+        UUID linked = capture(owner, branch, true);
+        UUID plain = capture(owner, branch, false);
+        mvc.perform(link(linked, owner, invoice(owner, branch, "INV/26-27/000501", "POSTED"), "\"1\"")).andExpect(status().isOk());
+        byte[] pdf = "%PDF-1.7 synthetic".getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+        for (int i = 0; i < 2; i++) {
+            mvc.perform(multipart(BASE + "/" + linked + "/attachments").file(new MockMultipartFile("file", "x.pdf", "application/pdf", pdf))
+                    .header("Authorization", owner.bearer())).andExpect(status().isCreated());
+        }
+
+        mvc.perform(list(owner)).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(2))
+                .andExpect(jsonPath("$.legalHold").value(false));
+        mvc.perform(list(owner).param("q", "rx-syn").param("schedule", "h")).andExpect(jsonPath("$.totalItems").value(2));
+        mvc.perform(list(owner).param("q", "000501")).andExpect(jsonPath("$.totalItems").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(linked.toString())).andExpect(jsonPath("$.items[0].attachments").value(2));
+        mvc.perform(list(owner).param("q", "%%")).andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(list(owner).param("schedule", "X")).andExpect(jsonPath("$.totalItems").value(0));
+        // Neither has a prescription date, so a date filter leaves both out.
+        mvc.perform(list(owner).param("from", "2020-01-01")).andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(list(owner).param("size", "1").param("page", "1")).andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.totalPages").value(2));
+        mvc.perform(list(other)).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        mvc.perform(get(BASE + "/" + plain).param("purpose", "DISPENSING").header("Authorization", owner.bearer()))
+                .andExpect(jsonPath("$.patientName").value("Synthetic Patient")).andExpect(jsonPath("$.attachments.length()").value(0));
+
+        for (boolean hold : new boolean[] {true, true, false}) {
+            mvc.perform(put(BASE + "/policy/legal-hold").header("Authorization", owner.bearer()).contentType(JSON)
+                    .content("{\"legalHold\":" + hold + "}")).andExpect(status().isOk()).andExpect(jsonPath("$.legalHold").value(hold));
+            mvc.perform(list(owner)).andExpect(jsonPath("$.legalHold").value(hold));
+        }
+        // Setting it to what it already is changes nothing.
+        assertThat(audits(owner, owner.tenantId(), "Changed the tenant prescription legal hold")).isEqualTo(2);
+        mvc.perform(get(BASE + "/policy").header("Authorization", other.bearer())).andExpect(jsonPath("$.legalHold").value(false));
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder list(SignedUp who) {
+        return get(BASE).param("purpose", "DISPENSING").header("Authorization", who.bearer());
     }
 
     private int audits(SignedUp owner, UUID rx, String summary) {

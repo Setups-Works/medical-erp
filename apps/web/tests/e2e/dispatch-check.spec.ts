@@ -11,12 +11,13 @@ async function packedChallan(page: Page) {
   await page.getByTestId("so-customer-picker-results").getByRole("button", { name: /Example Medicals/ }).click();
   await page.getByRole("combobox", { name: /Came in by/ }).click();
   await page.getByRole("option", { name: "Phone" }).click();
+  await page.getByTestId("so-start").click();
   await page.getByTestId("so-medicine-picker-search").fill("amox");
   await page.getByTestId("so-medicine-picker-results").getByRole("button", { name: /Amoxycillin 500 Capsule/ }).click();
   await page.getByTestId("so-qty").first().fill("4");
   await page.getByTestId("so-rate").first().fill("10");
   await page.getByTestId("so-discount").first().fill("");
-  await page.getByRole("button", { name: "Create order" }).click();
+  await page.getByRole("button", { name: "Save order" }).click();
   await expect(page).toHaveURL(/\/sales\/orders\/$/);
   await page.getByTestId("so-confirm").first().click();
   await page.getByRole("button", { name: "Confirm order" }).click();
@@ -24,8 +25,9 @@ async function packedChallan(page: Page) {
   await page.goto("/sales/challans/new/");
   await page.getByRole("combobox", { name: /Sales order/ }).click();
   await page.getByRole("option").first().click();
+  await page.getByTestId("dc-start").click();
   await page.getByTestId("dc-qty-0").fill("4");
-  await page.getByRole("button", { name: "Create challan" }).click();
+  await page.getByRole("button", { name: "Save challan" }).click();
   await expect(page).toHaveURL(/\/sales\/challans\/$/);
 }
 

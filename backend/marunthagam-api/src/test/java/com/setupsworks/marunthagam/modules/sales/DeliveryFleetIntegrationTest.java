@@ -73,6 +73,16 @@ class DeliveryFleetIntegrationTest {
         call(get(FLEET + "/performance").param("branchId", branch).param("from", today).param("to", today), a, null).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].delivered").value(1)).andExpect(jsonPath("$[0].failed").value(1)).andExpect(jsonPath("$[0].cashHeld").value("250.0000"));
 
+        // Changes raise the version; an area may keep its own PIN code.
+        call(put("/api/v1/sales/fleet/zones/{id}", zone).header("If-Match", "\"0\""), a, "{\"name\":\"Nearby\",\"pincodes\":[\"600001\",\"600003\"],\"charge\":\"25\",\"freeFrom\":\"0\"}").andExpect(status().isNoContent());
+        call(put("/api/v1/sales/fleet/shifts/{id}", shift).header("If-Match", "\"0\""), a, "{\"name\":\"Night\",\"startsAt\":\"21:30\",\"endsAt\":\"02:00\",\"days\":[7,1,1],\"active\":false}").andExpect(status().isNoContent());
+        call(post(FLEET + "/riders").param("branchId", branch), a, "{\"name\":\"Twin\",\"phone\":\"9876543210\"}").andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("SALES_FLEET_TAKEN"));
+        call(get(FLEET).param("branchId", branch), a, null).andExpect(jsonPath("$.zones[0].name").value("Nearby")).andExpect(jsonPath("$.zones[0].version").value(1))
+                .andExpect(jsonPath("$.zones[0].pincodes.length()").value(2)).andExpect(jsonPath("$.zones[0].freeFrom").doesNotExist())
+                .andExpect(jsonPath("$.shifts[0].startsAt").value("21:30")).andExpect(jsonPath("$.shifts[0].days.length()").value(2))
+                .andExpect(jsonPath("$.shifts[0].active").value(false)).andExpect(jsonPath("$.riders[0].onShift").doesNotExist());
+
         // The other business finds nothing.
         call(get(FLEET).param("branchId", branch), b, null).andExpect(status().isNotFound());
         call(get(FLEET + "/performance").param("branchId", branch).param("from", today).param("to", today), b, null).andExpect(status().isNotFound());

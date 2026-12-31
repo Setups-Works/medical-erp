@@ -3,7 +3,7 @@ import type { PosConversion, PosItem } from "@marunthagam/api-client";
 import { customerContactForm, serviceItemForm, toCustomerContact } from "@marunthagam/validation";
 import { applyConversions, billBody, type CartLine } from "@/features/pos/cart";
 import { notesBody, notesProblem, NO_NOTES } from "@/features/pos/patient";
-import { upiLink } from "@/features/pos/payment";
+import { tenderPayments, upiLink } from "@/features/pos/payment";
 
 const item = (id: string, name: string): PosItem => ({ id, name, unitsPerPack: "10", batches: [{ id: `${id}-b`, batchNo: "B1", expiryDate: "2028-01-31", mrp: "100.00", rate: "100.00", onHandQty: "5" }] });
 const line = (id: string, extra: Partial<CartLine> = {}): CartLine => {
@@ -47,6 +47,14 @@ describe("UPI link (POS-08)", () => {
     expect(upiLink("", "Shop", "10.00")).toBeNull();
     expect(upiLink("shop@okbank", "Shop", undefined)).toBeNull();
     expect(upiLink("shop@okbank", "Shop", "0.00")).toBeNull();
+  });
+});
+
+describe("a bill paid online (POS-08)", () => {
+  const paid = { code: "UPI", received: "", reference: "pay_1", paid: "84.00" };
+  it("carries the payment id, and stops when the bill no longer matches the money", () => {
+    expect(tenderPayments(paid, "84.0000", false)).toEqual({ payments: [{ tender: "UPI", amount: "84.00", reference: "pay_1" }], change: "0.00" });
+    expect(tenderPayments(paid, "90.00", false)).toHaveProperty("problem");
   });
 });
 

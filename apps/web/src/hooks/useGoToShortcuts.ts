@@ -4,9 +4,10 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { canOpen, goToKeys, locate } from "@/config/nav";
-import { ALL_SHORTCUTS, combosOf, isSequence, matchesCombo, shortcutById } from "@/config/shortcuts";
+import { ALL_SHORTCUTS, combosOf, isSequence, matchesCombo, shortcutById, shortcutsIn } from "@/config/shortcuts";
 import { useNavItems } from "@/features/edition/queries";
 import { usePermissions } from "./usePermissions";
+import { setBranchPickerOpen } from "@/stores/branchPicker";
 import { counterLock } from "@/stores/counterLock";
 
 const WINDOW_MS = 1000; // "press G, then the key, within 1 second" (KEYBOARD_SHORTCUTS.md)
@@ -16,6 +17,17 @@ export function isTyping(target: EventTarget | null): boolean {
   const el = target as { tagName?: unknown; isContentEditable?: unknown; getAttribute?: (name: string) => string | null } | null;
   if (!el || typeof el.tagName !== "string") return false;
   return el.isContentEditable === true || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName) || el.getAttribute?.("role") === "combobox";
+}
+
+const TALLY_LEAVE = "tally.leave-this-screen";
+const TALLY_COMPANY = "tally.switch-company-or";
+const isDesktopApp = () => "meno" in window;
+
+/** Something is being typed in or decided here: the POS, a new or edited document, an open dialog. Leaving it could lose work. */
+export function isEntering(pathname: string): boolean {
+  if (/\/(new|edit|pos|quick-bill|go-live)(\/|$)/.test(pathname) || document.querySelector('[data-full-bleed], [role="dialog"], [role="alertdialog"]')) return true;
+  // Some lists have their entry form on the same page: a filled or focused field counts, a search box doesn't.
+  return [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('main input:not([type="search"], [type="checkbox"], [type="radio"], [type="hidden"]), main textarea')].some((f) => f.value.trim() !== "" || f === document.activeElement);
 }
 
 type Handler = (combo: string) => void;
@@ -38,6 +50,15 @@ export function useShortcut(id: string, handler: Handler, enabled = true, fallba
       handlers.set(id, (handlers.get(id) ?? []).filter((x) => x !== h));
     };
   }, [id, enabled, fallback]);
+}
+
+/** Does what the shortcut's key would do now (the desktop menu's items). False when nothing on this screen answers it. */
+export function runShortcut(id: string): boolean {
+  const spec = shortcutById(id);
+  const handler = handlers.get(id)?.at(-1);
+  if (!spec || !handler || counterLock.isLocked()) return false;
+  handler(combosOf(spec.keys)[0] ?? spec.keys);
+  return true;
 }
 
 /** Modifier and F-keys work everywhere; single keys are ignored while typing (rule 3). */
@@ -66,6 +87,7 @@ export function useGoToShortcuts() {
       else if (!route || !live) toast(`${label} isn’t available yet.`, { id: "goto" });
       else toast("You don’t have access to that page.", { id: "goto" });
     };
+    const tally = isDesktopApp() ? shortcutsIn("tally") : [];
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || counterLock.isLocked()) return;
       const typing = isTyping(e.target);
@@ -108,6 +130,13 @@ export function useGoToShortcuts() {
           }
         }
       }
+      // Tally's keys come last: whatever the screen does with a key wins.
+      const voucher = tally.find((s) => matchesCombo(e, s.keys));
+      if (!voucher || isEntering(window.location.pathname)) return;
+      e.preventDefault();
+      if (voucher.route) open(voucher.action, voucher.route, voucher.live === true, locate(voucher.route)?.permission ?? "all");
+      else if (voucher.id === TALLY_LEAVE) window.history.back();
+      else if (voucher.id === TALLY_COMPANY) setBranchPickerOpen(true);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

@@ -15,7 +15,7 @@ class SalesInvoiceRulesTest {
         assertThat(StatusFilter.parse("posted")).contains(StatusFilter.POSTED);
         assertThat(StatusFilter.parse(" Cancelled ")).contains(StatusFilter.CANCELLED);
         assertThat(StatusFilter.parse("ALL")).contains(StatusFilter.ALL);
-        assertThat(StatusFilter.parse("DRAFT")).isEmpty();
+        assertThat(StatusFilter.parse("DRAFT")).contains(StatusFilter.DRAFT);
         assertThat(StatusFilter.parse("nonsense")).isEmpty();
         assertThat(StatusFilter.parse(null)).isEmpty();
     }

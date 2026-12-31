@@ -2,16 +2,24 @@ package com.setupsworks.marunthagam.modules.inventory;
 
 import static com.setupsworks.marunthagam.modules.inventory.LedgerFixture.TODAY;
 import static com.setupsworks.marunthagam.modules.inventory.LedgerFixture.at;
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.within;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
+import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.modules.identity.repository.AppUserRepository;
 import com.setupsworks.marunthagam.modules.inventory.LedgerFixture.Branches;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
+import com.setupsworks.marunthagam.security.TenantContext;
 import com.setupsworks.marunthagam.support.CrossTenantSupport;
 import com.setupsworks.marunthagam.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.marunthagam.support.TestcontainersConfiguration;
@@ -27,6 +35,9 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
+
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 /**
@@ -52,6 +63,9 @@ class ValuationIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    com.setupsworks.marunthagam.modules.accounting.repository.StockValueRepository accounts;
 
     @Autowired
     AppUserRepository users;
@@ -231,5 +245,65 @@ class ValuationIntegrationTest {
                 .andExpect(jsonPath("$.code").value("INVENTORY_BRANCH_NOT_FOUND"));
         call(get(URL + "?groupBy=MEDICINE&q=item x"), b).andExpect(jsonPath("$.totalItems").value(0));
         call(get(URL), a).andExpect(jsonPath("$.totals.qty").value("127.0000"));
+    }
+
+    /**
+     * Every case of contracts/test-vectors/inventory/valuation.json on the real ledger: one medicine per case, a batch per
+     * purchase. A move between two stores of the branch changes nothing. The accounts read the same value.
+     */
+    @Test
+    void theDatabaseValuesStockByTheChosenMethodLikeTheTestVectors() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "valmethod", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "valmethod-b", "items-terms");
+        LedgerFixture fx = fx();
+        Branches br = fx.branches(owner);
+        JsonNode cases = JsonMapper.builder().build().readTree(Files.readString(Path.of("../../contracts/test-vectors/inventory/valuation.json")));
+        int n = 0;
+        for (JsonNode c : cases) {
+            if (!"FIFO".equals(c.path("input").path("method").asString())) {
+                continue; // the same movements appear once per method
+            }
+            String name = "Case " + (char) ('A' + n);
+            UUID item = fx.item(owner, name, "CASE" + n);
+            UUID batch = null;
+            int i = 0;
+            for (JsonNode m : c.path("input").path("movements")) {
+                boolean comesIn = m.has("cost");
+                if (comesIn) {
+                    batch = fx.batch(owner, br.main(), item, name + i, m.path("cost").asString(), null);
+                }
+                String qty = m.path("qty").asString();
+                fx.movement(owner, br.main(), batch, qty, at(TODAY.minusDays(20), 10, i++, 0),
+                        comesIn ? "PURCHASE" : qty.startsWith("-") ? "SALE" : "SALES_RETURN", null, null);
+            }
+            UUID move = UUID.randomUUID();
+            fx.movement(owner, br.main(), batch, "-1", at(TODAY.minusDays(19), 10, 0, 0), "TRANSFER_OUT", "LOCATION_MOVE", move);
+            fx.movement(owner, br.main(), batch, "1", at(TODAY.minusDays(19), 10, 0, 0), "TRANSFER_IN", "LOCATION_MOVE", move);
+            n++;
+        }
+        for (String method : new String[] { "FIFO", "WEIGHTED_AVERAGE" }) {
+            TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                    insert into tenant_setting (tenant_id, key, value, updated_at) values (?, 'stock.valuation_method', ?, now())
+                    on conflict (tenant_id, key) do update set value = excluded.value""", owner.tenantId(), method));
+            String page = call(get(URL + "?groupBy=MEDICINE"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.method").value(method))
+                    .andReturn().getResponse().getContentAsString();
+            BigDecimal total = BigDecimal.ZERO;
+            int k = 0;
+            for (JsonNode c : cases) {
+                if (!method.equals(c.path("input").path("method").asString())) {
+                    continue;
+                }
+                List<String> value = JsonPath.read(page, "$.groups[?(@.label == 'Case " + (char) ('A' + k++) + "')].value");
+                BigDecimal expected = new BigDecimal(c.path("expected").path("value").asString());
+                // A FIFO value is spread over the batches, each rounded to 4 decimals.
+                assertThat(value.stream().map(BigDecimal::new).reduce(BigDecimal.ZERO, BigDecimal::add)).as(c.path("name").asString())
+                        .isCloseTo(expected, within(new BigDecimal("0.0005")));
+                total = total.add(expected);
+            }
+            BigDecimal books = TenantContext.callAs(owner.tenantId(), owner.userId(), () -> accounts.valueBefore(owner.tenantId(), Instant.now()));
+            assertThat(books).isCloseTo(total, within(new BigDecimal("0.005")));
+        }
+        // Another business keeps the default.
+        call(get(URL), other).andExpect(jsonPath("$.method").value("BATCH_COST")).andExpect(jsonPath("$.totals.value").value("0.0000"));
     }
 }

@@ -41,8 +41,9 @@ import org.springframework.transaction.annotation.Transactional;
  * Stock transfers between branches (INV-08 core, used by chain indents PUR-20). Dispatch takes stock out of the sending
  * branch batch by batch, earliest expiry first (TRANSFER_OUT); the transfer is IN_TRANSIT until the receiving branch
  * confirms (TRANSFER_IN, same batch identity) or the sender cancels it (the stock goes back to its own batches). Needs
- * inventory.transfer.view / .manage; the person must work at the branch they send from, receive at or cancel from. GST
- * delivery challan or inter-state invoice for transfers between registrations is not built (INV-08's own page).
+ * inventory.transfer.view / .manage; the person must work at the branch they send from, receive at or cancel from. A
+ * transfer between two GSTINs needs a tax invoice, which the taxation module makes; while one is live the transfer can't
+ * be cancelled.
  * Rules (builder's, confidence C): expired, blocked or recalled batches are never sent; the whole quantity must be there.
  */
 @Service
@@ -84,7 +85,7 @@ public class StockTransferService implements StockTransfers {
     public record Detail(UUID id, UUID fromBranchId, String fromBranchName, UUID toBranchId, String toBranchName,
             String docNo, LocalDate docDate, String status, String notes, UUID indentId, Instant dispatchedAt,
             Instant receivedAt, Instant cancelledAt, String cancelReason, long version, List<LineView> lines,
-            SiteView from, SiteView to, String totalValue, String supply, boolean taxInvoiceNeeded) {
+            SiteView from, SiteView to, String totalValue, String supply, boolean taxInvoiceNeeded, String taxInvoiceNo) {
     }
 
     @Schema(name = "StockTransferNewLine")
@@ -206,6 +207,10 @@ public class StockTransferService implements StockTransfers {
             throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_TRANSFER_REASON_INVALID",
                     "Give a reason of 3 to 200 characters.").setProperty("field", "reason");
         }
+        store.taxInvoiceNo(tenantId, id).ifPresent(no -> {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "INVENTORY_TRANSFER_INVOICED",
+                    "Tax invoice " + no + " was made for this transfer. Cancel the invoice first.");
+        });
         Instant now = clock.instant();
         for (StockTransferStore.Line l : store.lines(tenantId, id)) {
             Source s = new Source(l.batchId(), l.batchNo(), l.expiry(), l.mrp(), l.ptr(), l.pts(), l.sellingRate(),
@@ -246,6 +251,10 @@ public class StockTransferService implements StockTransfers {
         if (!known.contains(from) || !known.contains(to)) {
             throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_TRANSFER_BRANCHES_INVALID",
                     "Choose branches of this business.").setProperty("field", "toBranchId");
+        }
+        if (branches.open(tenantId).stream().noneMatch(b -> b.id().equals(to))) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "TENANCY_BRANCH_SWITCHED_OFF",
+                    "The receiving branch is switched off.").setProperty("field", "toBranchId");
         }
         Set<UUID> seen = new HashSet<>();
         for (Request r : requests) {
@@ -345,7 +354,7 @@ public class StockTransferService implements StockTransfers {
      * The challan facts. The value of a line is its quantity at the batch's purchase rate (2 decimals, half up), the value
      * the goods are carried at; no tax is charged on a transfer within one registration. A transfer between two GSTINs is a
      * supply (CGST Act s. 25(4), Schedule I): {@code supply} says so and {@code taxInvoiceNeeded} is true, because a challan
-     * alone does not cover it (the tax invoice for it is not built here).
+     * alone does not cover it; {@code taxInvoiceNo} is its live tax invoice, made by the taxation module.
      */
     private Detail detail(UUID tenantId, Header h) {
         List<LineView> lines = store.lines(tenantId, h.id()).stream().map(l -> new LineView(l.lineNo(), l.itemId(),
@@ -359,7 +368,8 @@ public class StockTransferService implements StockTransfers {
         return new Detail(h.id(), h.fromBranchId(), h.fromBranchName(), h.toBranchId(), h.toBranchName(), h.docNo(),
                 h.docDate(), h.status(), h.notes(), h.indentId(), h.dispatchedAt(), h.receivedAt(), h.cancelledAt(),
                 h.cancelReason(), h.version(), lines, from, to, total.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(),
-                between ? "BETWEEN_REGISTRATIONS" : "SAME_REGISTRATION", between);
+                between ? "BETWEEN_REGISTRATIONS" : "SAME_REGISTRATION", between,
+                store.taxInvoiceNo(tenantId, h.id()).orElse(null));
     }
 
     private static SiteView site(StockTransferStore.Site s) {
@@ -374,6 +384,6 @@ public class StockTransferService implements StockTransfers {
         var all = branches.branches(tenantId);
         var mine = branchAccess.usable(tenantId, TenantContext.userId().orElse(null), all.stream().map(BranchDirectory.BranchSummary::id).toList());
         return new Options(all.stream().filter(b -> mine.contains(b.id())).map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(),
-                all.stream().map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(), 200, permissions.has(MANAGE));
+                all.stream().filter(BranchDirectory.BranchSummary::active).map(b -> new BranchOption(b.id(), b.name(), b.code())).toList(), 200, permissions.has(MANAGE));
     }
 }

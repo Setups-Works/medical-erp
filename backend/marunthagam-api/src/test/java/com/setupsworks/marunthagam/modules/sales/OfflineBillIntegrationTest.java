@@ -168,6 +168,27 @@ class OfflineBillIntegrationTest {
         get(other.bearer(), CATALOGUE + "?deviceId=" + device).andExpect(status().isNotFound());
         get(staff(owner, "ACCOUNTANT"), CATALOGUE + "?branchId=" + shop.branch()).andExpect(status().isForbidden());
 
+        // The same copy in parts: whole the first time, nothing when the computer has it all, and only what changed after.
+        String none = "{\"deviceId\":\"" + device + "\",\"parts\":[]}";
+        String first = send(owner.bearer(), CATALOGUE + "/changes", none, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.catalogue.branchId").value(shop.branch().toString()))
+                .andExpect(jsonPath("$.catalogue.items.length()").value(0))
+                .andExpect(jsonPath("$.parts.length()").value(1))
+                .andExpect(jsonPath("$.parts[0].items[0].name").value("Feverfix 500"))
+                .andReturn().getResponse().getContentAsString();
+        int no = com.jayway.jsonpath.JsonPath.read(first, "$.parts[0].no");
+        String hash = com.jayway.jsonpath.JsonPath.read(first, "$.parts[0].hash");
+        String held = "{\"deviceId\":\"" + device + "\",\"parts\":[{\"no\":" + no + ",\"hash\":\"" + hash + "\"},{\"no\":" + ((no + 1) % 256) + ",\"hash\":\"old\"}]}";
+        send(owner.bearer(), CATALOGUE + "/changes", held, null).andExpect(jsonPath("$.parts.length()").value(1))
+                .andExpect(jsonPath("$.parts[0].no").value((no + 1) % 256)).andExpect(jsonPath("$.parts[0].items.length()").value(0));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update item set rx_required = true where id = ?", shop.item()));
+        send(owner.bearer(), CATALOGUE + "/changes", held, null).andExpect(jsonPath("$.parts[0].no").value(no))
+                .andExpect(jsonPath("$.parts[0].items[0].blockReason").value("PRESCRIPTION"));
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("update item set rx_required = false where id = ?", shop.item()));
+        send(other.bearer(), CATALOGUE + "/changes", none, null).andExpect(status().isNotFound());
+        send(staff(owner, "ACCOUNTANT"), CATALOGUE + "/changes", "{\"branchId\":\"" + shop.branch() + "\",\"parts\":[]}", null).andExpect(status().isForbidden());
+        send(owner.bearer(), CATALOGUE + "/changes", "{\"parts\":[{\"no\":9999,\"hash\":\"x\"}]}", null).andExpect(status().isBadRequest());
+
         // A medicine that needs a prescription is named, so the counter refuses it offline.
         TenantContext.callAs(owner.tenantId(), owner.userId(),
                 () -> jdbc.update("update item set rx_required = true where id = ?", shop.item()));
@@ -184,15 +205,148 @@ class OfflineBillIntegrationTest {
 
         // The counter took less than the server now comes to (a price or rate changed): kept, nothing moves.
         String stale = "{" + lines + ",\"offline\":{\"priced\":true,\"total\":\"100.00\"}}";
-        UUID held = UUID.randomUUID();
-        send(owner.bearer(), OFFLINE, envelope(keys, device, held, stale, stale), null)
+        UUID heldBill = UUID.randomUUID();
+        send(owner.bearer(), OFFLINE, envelope(keys, device, heldBill, stale, stale), null)
                 .andExpect(jsonPath("$.status").value("QUARANTINED"))
                 .andExpect(jsonPath("$.reasonCode").value("SALES_POS_OFFLINE_TOTAL_MISMATCH"));
         assertThat(onHand(owner, shop.early())).isEqualByComparingTo("9");
-        send(owner.bearer(), OFFLINE + "/" + held + "/retry", "{}", null).andExpect(jsonPath("$.status").value("POSTED"));
+        send(owner.bearer(), OFFLINE + "/" + heldBill + "/retry", "{}", null).andExpect(jsonPath("$.status").value("POSTED"));
         assertThat(onHand(owner, shop.early())).isEqualByComparingTo("8");
     }
 
+
+    /** POS-15, ADR-0034: a computer's own numbers, credit to saved customers and goods taken back, all without a connection. */
+    @Test
+    void aComputerNumbersSellsOnCreditAndTakesGoodsBackOffline() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "offe", "pos-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "offf", "pos-terms");
+        Shop shop = shop(owner);
+        for (String type : new String[] { "SR", "CN" }) {
+            send(owner.bearer(), "/api/v1/number-series", "{\"branchId\":\"" + shop.branch() + "\",\"docType\":\"" + type + "\",\"fyId\":\""
+                    + shop.fy() + "\",\"prefix\":\"" + type + "\",\"padding\":5}", null).andExpect(status().isCreated());
+        }
+        UUID customer = customer(owner, "Asha Synthetic", new BigDecimal("200"));
+        UUID patient = customer(owner, "Bala Synthetic", null);
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into customer_health (id, tenant_id, party_id, payload_ciphertext, payload_nonce, wrapped_data_key, wrapping_key_id,
+                                             created_at, updated_at)
+                values (?, ?, ?, ?, ?, ?, 'test', now(), now())""", Uuids.v7(), owner.tenantId(), patient, new byte[] { 1 }, new byte[12],
+                new byte[] { 1 }));
+        KeyPair keys = KeyPairGenerator.getInstance("Ed25519").generateKeyPair();
+        String device = device(owner, shop, keys, "Counter 3");
+        String second = device(owner, shop, KeyPairGenerator.getInstance("Ed25519").generateKeyPair(), "Counter 4");
+
+        // An app that doesn't ask gets nothing new; one that does gets its series, the customers and no patient.
+        String old = "{\"deviceId\":\"" + device + "\",\"parts\":[]}";
+        send(owner.bearer(), CATALOGUE + "/changes", old, null).andExpect(jsonPath("$.extras").value(org.hamcrest.Matchers.nullValue()));
+        String extras = send(owner.bearer(), CATALOGUE + "/changes", asking(device, "", ""), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.extras.series.length()").value(2))
+                .andExpect(jsonPath("$.extras.series[?(@.docType == 'INV')].nextValue").value(1))
+                .andExpect(jsonPath("$.extras.customers.length()").value(1))
+                .andExpect(jsonPath("$.extras.customers[0].name").value("Asha Synthetic"))
+                .andExpect(jsonPath("$.extras.customers[0].creditLeft").value("200"))
+                .andExpect(jsonPath("$.extras.credit.code").value("CREDIT"))
+                .andExpect(jsonPath("$.extras.returns.bills.length()").value(0))
+                .andExpect(jsonPath("$.extras.returns.reasons").isNotEmpty())
+                .andReturn().getResponse().getContentAsString();
+        String start = JsonPath.<java.util.List<String>>read(extras, "$.extras.series[?(@.docType == 'INV')].start").getFirst();
+        String credits = JsonPath.<java.util.List<String>>read(extras, "$.extras.series[?(@.docType == 'CN')].start").getFirst();
+        assertThat(start).startsWith("D1/");
+        assertThat(credits).startsWith("R1/");
+        send(owner.bearer(), CATALOGUE + "/changes", asking(second, "", ""), null)
+                .andExpect(jsonPath("$.extras.series[?(@.docType == 'INV')].start").value(start.replace("D1/", "D2/")));
+        send(owner.bearer(), CATALOGUE + "/changes", asking(device, JsonPath.read(extras, "$.extras.customersHash"),
+                JsonPath.read(extras, "$.extras.returnsHash")), null)
+                .andExpect(jsonPath("$.extras.customers").value(org.hamcrest.Matchers.nullValue()))
+                .andExpect(jsonPath("$.extras.returns").value(org.hamcrest.Matchers.nullValue()));
+        send(other.bearer(), CATALOGUE + "/changes", asking(device, "", ""), null).andExpect(status().isNotFound());
+
+        // The printed number is the bill's number; the same one on another bill waits for a manager, who posts it with the branch's.
+        String first = bill(shop, "", "CASH", start + "00001");
+        UUID key = UUID.randomUUID();
+        send(owner.bearer(), OFFLINE, envelope(keys, device, key, first, first), null)
+                .andExpect(jsonPath("$.status").value("POSTED")).andExpect(jsonPath("$.docNo").value(start + "00001"));
+        UUID twice = UUID.randomUUID();
+        send(owner.bearer(), OFFLINE, envelope(keys, device, twice, first, first), null)
+                .andExpect(jsonPath("$.reasonCode").value("SALES_POS_OFFLINE_NUMBER_USED"));
+        String foreign = bill(shop, "", "CASH", start.replace("D1/", "D2/") + "00001");
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), foreign, foreign), null)
+                .andExpect(jsonPath("$.reasonCode").value("TENANCY_DEVICE_NUMBER_INVALID"));
+        send(owner.bearer(), OFFLINE + "/" + twice + "/retry", "{}", null).andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.docNo").value(org.hamcrest.Matchers.startsWith("INV/")));
+        send(owner.bearer(), CATALOGUE + "/changes", asking(device, "", ""), null)
+                .andExpect(jsonPath("$.extras.series[?(@.docType == 'INV')].nextValue").value(2))
+                .andExpect(jsonPath("$.extras.returns.bills.length()").value(2))
+                .andExpect(jsonPath("$.extras.returns.bills[?(@.docNo == '" + start + "00001')].key").value(key.toString()))
+                .andExpect(jsonPath("$.extras.returns.bills[0].lines[0].total").value("112"));
+
+        // The second credit bill goes past the limit: the goods are gone, so it posts and the people who manage credit are told.
+        String credit = bill(shop, "\"partyId\":\"" + customer + "\",", "CREDIT", null);
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), credit, credit), null).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(one(owner, "select count(*) from notification where kind = 'OFFLINE_CREDIT'", Long.class)).isZero();
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), credit, credit), null).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(one(owner, "select count(*) from notification where kind = 'OFFLINE_CREDIT'", Long.class)).isPositive();
+        send(owner.bearer(), CATALOGUE + "/changes", asking(device, "", ""), null)
+                .andExpect(jsonPath("$.extras.customers[0].creditLeft").value("0"))
+                .andExpect(jsonPath("$.extras.returns.bills.length()").value(2));
+
+        // Goods back against the bill by the key the computer knows: stock, credit note number, once.
+        BigDecimal before = onHand(owner, shop.early());
+        String half = goodsBack(shop, key, "0.5", "56.00", credits + "00001");
+        UUID back = UUID.randomUUID();
+        String sent = envelope(keys, device, back, half, half);
+        send(staff(owner, "ACCOUNTANT"), OFFLINE, sent, null).andExpect(status().isForbidden());
+        send(owner.bearer(), OFFLINE, sent, null).andExpect(jsonPath("$.status").value("POSTED"))
+                .andExpect(jsonPath("$.kind").value("RETURN")).andExpect(jsonPath("$.docNo").value(credits + "00001"));
+        send(owner.bearer(), OFFLINE, sent, null).andExpect(jsonPath("$.status").value("POSTED"));
+        assertThat(onHand(owner, shop.early()).subtract(before)).isEqualByComparingTo("0.5");
+        assertThat(one(owner, "select count(*) from sales_credit_note", Long.class)).isEqualTo(1);
+
+        // More than was sold, or a bill that never arrived: nothing moves.
+        String more = goodsBack(shop, key, "1", "112.00", null);
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), more, more), null)
+                .andExpect(jsonPath("$.reasonCode").value("RETURNS_QTY_EXCEEDS_SOLD"));
+        String unknown = goodsBack(shop, UUID.randomUUID(), "1", "112.00", null);
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), unknown, unknown), null)
+                .andExpect(jsonPath("$.reasonCode").value("RETURNS_OFFLINE_BILL_MISSING"));
+        String wrong = goodsBack(shop, key, "0.5", "50.00", null);
+        send(owner.bearer(), OFFLINE, envelope(keys, device, UUID.randomUUID(), wrong, wrong), null)
+                .andExpect(jsonPath("$.reasonCode").value("RETURNS_OFFLINE_TOTAL_MISMATCH"));
+        assertThat(one(owner, "select count(*) from sales_credit_note", Long.class)).isEqualTo(1);
+    }
+
+    private static String asking(String device, String customers, String returns) {
+        return "{\"deviceId\":\"" + device + "\",\"parts\":[],\"customersHash\":\"" + customers + "\",\"returnsHash\":\"" + returns + "\"}";
+    }
+
+    private static String bill(Shop shop, String party, String tender, String docNo) {
+        return "{\"branchId\":\"" + shop.branch() + "\"," + party + "\"lines\":[" + line(shop.early(), shop, "\"qty\":\"1\"")
+                + "],\"payments\":[{\"tender\":\"" + tender + "\",\"amount\":\"112.00\"}],\"offline\":{\"priced\":true,\"total\":\"112.00\""
+                + (docNo == null ? "" : ",\"docNo\":\"" + docNo + "\"") + "}}";
+    }
+
+    private String goodsBack(Shop shop, UUID billKey, String qty, String total, String docNo) {
+        String reason = jdbc.queryForObject("select code from lookup_option where list_code = 'sales_return_reason' and active order by sort_order limit 1", String.class);
+        return "{\"kind\":\"RETURN\",\"branchId\":\"" + shop.branch() + "\",\"billKey\":\"" + billKey + "\",\"reasonCode\":\"" + reason
+                + "\",\"returnLines\":[{\"lineNo\":1,\"qty\":\"" + qty + "\",\"saleable\":true}],\"offline\":{\"total\":\"" + total + "\""
+                + (docNo == null ? "" : ",\"docNo\":\"" + docNo + "\"") + "}}";
+    }
+
+    private UUID customer(SignedUp who, String name, BigDecimal limit) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.update("""
+                insert into party (id, tenant_id, party_type, name, credit_limit, is_active, created_at, updated_at)
+                values (?, ?, 'CUSTOMER', ?, ?, true, now(), now())""", id, who.tenantId(), name, limit));
+        return id;
+    }
+
+    private String device(SignedUp who, Shop shop, KeyPair keys, String name) throws Exception {
+        String id = JsonPath.read(send(who.bearer(), "/api/v1/sync/devices", "{\"branchId\":\"" + shop.branch() + "\",\"name\":\"" + name + "\"}", null)
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id");
+        mvc.perform(put("/api/v1/sync/devices/" + id + "/key").header("Authorization", who.bearer()).contentType(MediaType.APPLICATION_JSON)
+                .content("{\"publicKey\":\"" + Base64.getEncoder().encodeToString(keys.getPublic().getEncoded()) + "\"}")).andExpect(status().isNoContent());
+        return id;
+    }
 
     private String version(SignedUp who, String device) {
         return "\"" + one(who, "select version from device where id = '" + device + "'", Long.class) + "\"";

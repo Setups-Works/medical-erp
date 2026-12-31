@@ -29,6 +29,9 @@ public interface DispensingFacts {
     /** The notice a customer agrees to before health notes are kept (POS-31); empty until it is set up. */
     Optional<String> healthConsentText();
 
+    /** Customers with a health record: their medicines are checked against it, so a counter that is cut off can't bill them. */
+    Set<UUID> withHealthRecord(UUID tenantId);
+
     enum WarningKind { ALLERGY, DUPLICATE, INTERACTION }
 
     /**

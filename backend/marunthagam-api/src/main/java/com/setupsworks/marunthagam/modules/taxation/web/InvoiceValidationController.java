@@ -3,10 +3,11 @@ package com.setupsworks.marunthagam.modules.taxation.web;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.taxation.dto.response.InvoiceCheckDetailResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.InvoiceCheckPageResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.MastersCheckResponse;
 import com.setupsworks.marunthagam.modules.taxation.service.InvoiceValidationService;
-import com.setupsworks.marunthagam.modules.taxation.service.InvoiceValidationService.InvoiceCheckDetail;
-import com.setupsworks.marunthagam.modules.taxation.service.InvoiceValidationService.InvoiceCheckPage;
-import com.setupsworks.marunthagam.modules.taxation.service.InvoiceValidationService.MastersCheck;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -23,7 +24,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Invoice validation (/gst/validation, GST-11). Read-only. Permission is checked in the service; tenant from the token. */
+/** Invoice validation (/gst/validation, GST-11). Read-only. Permission is checked here; tenant from the token. */
+@RequiresPermission("taxation.settings.manage")
 @RestController
 @RequestMapping(path = "/api/v1/gst/validation", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Invoice validation", description = "GST field checks of invoices and the masters they depend on.")
@@ -44,7 +46,7 @@ class InvoiceValidationController {
             + "TAX_VALIDATION_OUTCOME_INVALID, TAX_VALIDATION_TOO_MANY, COMMON_VALIDATION_FAILED")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/invoices")
-    InvoiceCheckPage listInvoiceChecks(
+    InvoiceCheckPageResponse listInvoiceChecks(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String status, @RequestParam(required = false) UUID branchId,
@@ -60,7 +62,7 @@ class InvoiceValidationController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "TAX_VALIDATION_INVOICE_NOT_FOUND (also another tenant's invoice)")
     @GetMapping("/invoices/{id}")
-    InvoiceCheckDetail getInvoiceCheck(@PathVariable UUID id) {
+    InvoiceCheckDetailResponse getInvoiceCheck(@PathVariable UUID id) {
         return service.invoice(id);
     }
 
@@ -70,7 +72,7 @@ class InvoiceValidationController {
     @ApiResponse(responseCode = "200", description = "The masters check")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/masters")
-    MastersCheck getMastersCheck() {
+    MastersCheckResponse getMastersCheck() {
         return service.masters();
     }
 }

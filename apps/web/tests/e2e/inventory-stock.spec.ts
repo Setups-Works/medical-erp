@@ -30,7 +30,7 @@ test.describe("stock overview", () => {
     await expect(rows.filter({ hasText: "Sample Cough Syrup" })).toContainText("Near expiry");
     // No cost recorded is said in words, never shown as 0.
     await expect(rows.filter({ hasText: "Amoxicillin" })).toContainText("No cost recorded");
-    await expect(page.getByTestId("stock-valuation-note")).toHaveText("Valued at each batch’s landed cost (rule to be confirmed).");
+    await expect(page.getByTestId("stock-valuation-note")).toHaveText("Valued at each batch’s landed cost.");
   });
 
   test("search needs two letters, then narrows the list", async ({ page }) => {
@@ -79,7 +79,7 @@ test.describe("stock overview", () => {
     await expect(batches.filter({ hasText: "PCM-X0" })).toContainText("Expired");
     await expect(batches.filter({ hasText: "PCM-B2" })).toContainText("Near expiry");
     await expect(batches.filter({ hasText: "PCM-A1" })).toContainText("₹180.00");
-    await expect(drawer.getByText("Valued at each batch’s landed cost (rule to be confirmed).")).toBeVisible();
+    await expect(drawer.getByText("Valued at each batch’s landed cost.")).toBeVisible();
 
     await drawer.getByRole("tab", { name: "Movement history" }).click();
     const moves = drawer.getByTestId("stock-movement");

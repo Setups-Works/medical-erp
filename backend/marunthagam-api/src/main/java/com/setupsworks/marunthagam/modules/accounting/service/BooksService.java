@@ -7,220 +7,202 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
-import com.setupsworks.marunthagam.modules.accounting.repository.BooksQueries;
-import com.setupsworks.marunthagam.modules.accounting.repository.BooksQueries.EntryRow;
-import com.setupsworks.marunthagam.modules.accounting.repository.BooksQueries.LedgerRow;
+import com.setupsworks.marunthagam.common.money.Decimals;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
+import com.setupsworks.marunthagam.modules.accounting.domain.LedgerAccount;
+import com.setupsworks.marunthagam.modules.accounting.domain.LedgerGroup;
+import com.setupsworks.marunthagam.modules.accounting.domain.Voucher;
+import com.setupsworks.marunthagam.modules.accounting.dto.request.LedgerRequest;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.LedgerBookResponse;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.LedgerListResponse;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.LedgerResponse;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.TrialBalanceResponse;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.VoucherResponse;
+import com.setupsworks.marunthagam.modules.accounting.mapper.AmountText;
+import com.setupsworks.marunthagam.modules.accounting.mapper.BooksMapper;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountRepository.Balanced;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerGroupRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.VoucherEntryRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.VoucherEntryRepository.Posted;
+import com.setupsworks.marunthagam.modules.accounting.repository.VoucherRepository;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.LookupItem;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 /**
  * Reading the books (ACC-03, ACC-06, ACC-08): the chart of accounts with balances, one ledger's entries with a running
  * balance, and the trial balance. A balance is shown as an amount and a side, Dr or Cr, never as a negative number.
- * Adding a ledger of your own is the only write; vouchers come from documents (PurchaseVoucherPoster). Builder's
+ * Adding a ledger of your own is the only write; vouchers come from documents ({@link VoucherBook}). Builder's
  * choices, a CA to confirm: opening balances count from the first day, party openings are not in the trial balance
- * until the party ledgers carry them, and a ledger's kind is one of the lookup's five natures (no groups yet, ACX-14).
+ * until the party ledgers carry them, and a ledger's kind is one of the lookup's five natures.
  */
 @Service
 public class BooksService {
 
-    public static final String VIEW = "accounting.books.view";
-    public static final String MANAGE = "accounting.ledger.manage";
-
+    private static final String KINDS = "ledger_kind";
+    private static final int NAME_MAX = 120;
+    private static final Limit LEDGERS = Limit.of(1000);
+    private static final Limit ENTRIES = Limit.of(2000);
     private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
     private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,19}$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
-    private final BooksQueries queries;
-    private final PermissionChecker permissions;
+    private final LedgerAccountRepository ledgers;
+    private final LedgerGroupRepository groups;
+    private final VoucherRepository vouchers;
+    private final VoucherEntryRepository entries;
+    private final BooksMapper mapper;
+    private final LookupLists lists;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    BooksService(BooksQueries queries, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.queries = queries;
-        this.permissions = permissions;
+    BooksService(LedgerAccountRepository ledgers, LedgerGroupRepository groups, VoucherRepository vouchers,
+            VoucherEntryRepository entries, BooksMapper mapper, LookupLists lists, AuditRecorder audit, Clock clock) {
+        this.ledgers = ledgers;
+        this.groups = groups;
+        this.vouchers = vouchers;
+        this.entries = entries;
+        this.mapper = mapper;
+        this.lists = lists;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** {@code amount} is never negative; {@code side} is DR or CR (null when the balance is nil). */
-    public record Balance(String amount, String side) {
-    }
-
-    public record LedgerView(UUID id, String code, String name, String kind, boolean system, boolean supplier,
-            Balance balance, String systemCode) {
-    }
-
-    public record LedgerList(LocalDate asOn, List<String> kinds, List<LedgerView> items) {
-    }
-
-    public record EntryView(LocalDate date, UUID voucherId, String voucherType, String narration, String sourceType,
-            UUID sourceId, String debit, String credit, Balance running) {
-    }
-
-    public record LedgerBook(UUID id, String code, String name, String kind, LocalDate from, LocalDate to,
-            Balance opening, List<EntryView> entries, Balance closing, boolean truncated) {
-    }
-
-    public record VoucherLine(int lineNo, UUID ledgerId, String ledgerCode, String ledgerName, String debit, String credit) {
-    }
-
-    /** One voucher with every line, for the drill-down from a ledger entry; sourceType / sourceId name the document that made it. */
-    public record VoucherView(UUID id, LocalDate date, String voucherType, String narration, String sourceType, UUID sourceId, UUID branchId, String total, List<VoucherLine> lines) {
-    }
-
-    public record TrialRow(UUID id, String code, String name, String kind, String debit, String credit) {
-    }
-
-    public record TrialBalance(LocalDate asOn, List<TrialRow> rows, String totalDebit, String totalCredit,
-            boolean balanced) {
-    }
-
     @Transactional(readOnly = true)
-    public LedgerList ledgers(String kind, String q, LocalDate asOn) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
+    public LedgerListResponse ledgers(String kind, String q, LocalDate asOn) {
         LocalDate on = asOn == null ? today() : asOn;
-        String search = q == null || q.isBlank() ? null : q.trim();
-        List<String> kinds = queries.kinds();
-        if (kind != null && !kind.isBlank() && !kinds.contains(kind)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "ACCOUNTING_KIND_INVALID", "Choose one of the listed kinds.");
+        List<String> kinds = lists.options(KINDS).stream().map(LookupItem::code).toList();
+        String only = kind == null || kind.isBlank() ? "" : kind;
+        if (!only.isEmpty() && !kinds.contains(only)) {
+            throw AccountingErrors.invalid("ACCOUNTING_KIND_INVALID", "Choose one of the listed kinds.");
         }
-        return new LedgerList(on, kinds, queries.ledgers(tenantId, on, kind == null || kind.isBlank() ? null : kind,
-                search).stream().map(l -> new LedgerView(l.id(), l.code(), l.name(), l.kind(), l.systemCode() != null,
-                        l.partyId() != null, balance(l.balance()), l.systemCode())).toList());
+        String pattern = q == null || q.isBlank() ? "%" : SearchText.contains(q.trim());
+        return new LedgerListResponse(on, kinds, ledgers
+                .findBalances(TenantContext.requireTenantId(), on, only, pattern, LEDGERS).stream()
+                .map(l -> mapper.toLedger(l, signed(l))).toList());
     }
 
     @Transactional
-    public LedgerView addLedger(String codeText, String nameText, String kind, UUID groupId) {
-        permissions.require(MANAGE);
+    public LedgerResponse addLedger(LedgerRequest r) {
         UUID tenantId = TenantContext.requireTenantId();
-        String name = nameText == null ? "" : nameText.trim().replaceAll("\\s+", " ");
-        if (name.isEmpty() || name.length() > 120 || CONTROL.matcher(name).find()) {
-            throw bad("ACCOUNTING_LEDGER_NAME_INVALID", "Enter the ledger's name (up to 120 characters).", "name");
+        String name = SearchText.tidy(r.name());
+        if (name.isEmpty() || name.length() > NAME_MAX || CONTROL.matcher(name).find()) {
+            throw AccountingErrors.invalid("ACCOUNTING_LEDGER_NAME_INVALID",
+                    "Enter the ledger's name (up to 120 characters).", "name");
         }
-        if (kind == null || !queries.kinds().contains(kind)) {
-            throw bad("ACCOUNTING_KIND_INVALID", "Choose what kind of ledger this is.", "kind");
+        if (!lists.contains(KINDS, r.kind())) {
+            throw AccountingErrors.invalid("ACCOUNTING_KIND_INVALID", "Choose what kind of ledger this is.", "kind");
         }
-        if (groupId != null) {
-            String nature = queries.groupNature(tenantId, groupId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                    "ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist."));
-            if (!nature.equals(kind)) {
-                throw bad("ACCOUNTING_KIND_INVALID", "A ledger is the same kind as its group.", "kind");
+        if (r.groupId() != null) {
+            LedgerGroup group = groups.findByTenantIdAndId(tenantId, r.groupId()).orElseThrow(() ->
+                    AccountingErrors.notFound("ACCOUNTING_GROUP_NOT_FOUND", "That group does not exist."));
+            if (!group.getNature().equals(r.kind())) {
+                throw AccountingErrors.invalid("ACCOUNTING_KIND_INVALID", "A ledger is the same kind as its group.",
+                        "kind");
             }
         }
-        if (queries.nameTaken(tenantId, name)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "ACCOUNTING_LEDGER_NAME_TAKEN",
-                    "There is already a ledger with this name.").setProperty("field", "name");
+        ledgers.lockChart(tenantId);
+        if (ledgers.nameTaken(tenantId, name, null)) {
+            throw AccountingErrors.conflict("ACCOUNTING_LEDGER_NAME_TAKEN", "There is already a ledger with this name.")
+                    .setProperty("field", "name");
         }
-        String code = codeText == null ? "" : codeText.trim();
+        LedgerAccount ledger = ledgers.saveAndFlush(LedgerAccount.own(tenantId, code(tenantId, r.code()), name, r.kind(),
+                r.groupId(), TenantContext.userId().orElse(null), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.LEDGER, ledger.getId(), "Added ledger " + name)
+                .after(Map.of("code", ledger.getCode(), "kind", r.kind())));
+        return mapper.toNewLedger(ledger);
+    }
+
+    /** The code the caller chose, or the next free number. */
+    private String code(UUID tenantId, String text) {
+        String code = text == null ? "" : text.trim();
         if (code.isEmpty()) {
-            long next = queries.ledgerCount(tenantId) + 1;
-            code = "L" + String.format("%04d", next);
-            while (queries.codeTaken(tenantId, code)) {
+            long next = ledgers.countByTenantId(tenantId);
+            do {
                 code = "L" + String.format("%04d", ++next);
-            }
-        } else if (!CODE.matcher(code).matches()) {
-            throw bad("ACCOUNTING_LEDGER_CODE_INVALID", "Use letters, digits and . _ / - only (up to 20).", "code");
-        } else if (queries.codeTaken(tenantId, code)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "ACCOUNTING_LEDGER_CODE_TAKEN",
-                    "There is already a ledger with this code.").setProperty("field", "code");
+            } while (ledgers.codeTaken(tenantId, code));
+            return code;
         }
-        UUID id = Uuids.v7();
-        queries.insertLedger(tenantId, id, code, name, kind, groupId, TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.LEDGER, id, "Added ledger " + name)
-                .after(Map.of("code", code, "kind", kind)));
-        return queries.ledger(tenantId, id, today()).map(l -> new LedgerView(l.id(), l.code(), l.name(), l.kind(),
-                false, false, balance(l.balance()), null)).orElseThrow();
+        if (!CODE.matcher(code).matches()) {
+            throw AccountingErrors.invalid("ACCOUNTING_LEDGER_CODE_INVALID",
+                    "Use letters, digits and . _ / - only (up to 20).", "code");
+        }
+        if (ledgers.codeTaken(tenantId, code)) {
+            throw AccountingErrors.conflict("ACCOUNTING_LEDGER_CODE_TAKEN", "There is already a ledger with this code.")
+                    .setProperty("field", "code");
+        }
+        return code;
     }
 
     @Transactional(readOnly = true)
-    public LedgerBook book(UUID ledgerId, LocalDate from, LocalDate to) {
-        permissions.require(VIEW);
+    public LedgerBookResponse book(UUID ledgerId, LocalDate from, LocalDate to) {
         UUID tenantId = TenantContext.requireTenantId();
-        LocalDate end = to == null ? today() : to;
-        LocalDate start = from == null ? end.withDayOfMonth(1) : from;
-        if (start.isAfter(end)) {
-            throw bad("ACCOUNTING_RANGE_INVALID", "The From date must be on or before the To date.", "from");
+        BooksPeriod period = BooksPeriod.upToTenYears(from, to, today());
+        LedgerAccount ledger = ledgers.findByTenantIdAndId(tenantId, ledgerId).orElseThrow(() ->
+                AccountingErrors.notFound("ACCOUNTING_LEDGER_NOT_FOUND", "This ledger doesn't exist."));
+        BigDecimal opening = signedOpening(ledger.getOpeningBalance(), ledger.getOpeningSide())
+                .add(Decimals.orZero(entries.sumBefore(tenantId, Set.of(ledgerId), period.from())));
+        BigDecimal running = opening;
+        List<LedgerBookResponse.Entry> out = new ArrayList<>();
+        for (Posted e : entries.findOfLedger(tenantId, ledgerId, period.from(), period.to(), ENTRIES)) {
+            running = "DR".equals(e.getSide()) ? running.add(e.getAmount()) : running.subtract(e.getAmount());
+            out.add(mapper.toEntry(e, running));
         }
-        if (start.plusDays(3660).isBefore(end)) {
-            throw bad("ACCOUNTING_RANGE_INVALID", "Choose a period of up to ten years.", "to");
-        }
-        LedgerRow ledger = queries.ledger(tenantId, ledgerId, end).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "ACCOUNTING_LEDGER_NOT_FOUND", "This ledger doesn't exist."));
-        BigDecimal running = queries.balanceBefore(tenantId, ledgerId, start);
-        Balance opening = balance(running);
-        List<EntryRow> rows = queries.entries(tenantId, ledgerId, start, end);
-        List<EntryView> out = new ArrayList<>();
-        for (EntryRow r : rows) {
-            running = "DR".equals(r.side()) ? running.add(r.amount()) : running.subtract(r.amount());
-            out.add(new EntryView(r.date(), r.voucherId(), r.voucherType(), r.narration(), r.sourceType(),
-                    r.sourceId(), "DR".equals(r.side()) ? money(r.amount()) : null,
-                    "CR".equals(r.side()) ? money(r.amount()) : null, balance(running)));
-        }
-        return new LedgerBook(ledger.id(), ledger.code(), ledger.name(), ledger.kind(), start, end, opening, out,
-                balance(running), rows.size() >= 2000);
+        return new LedgerBookResponse(ledger.getId(), ledger.getCode(), ledger.getName(), ledger.getKind(),
+                period.from(), period.to(), AmountText.balance(opening), out, AmountText.balance(running),
+                out.size() >= ENTRIES.max());
     }
 
     @Transactional(readOnly = true)
-    public VoucherView voucher(UUID id) {
-        permissions.require(VIEW);
+    public VoucherResponse voucher(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        var v = queries.voucher(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist."));
-        List<VoucherLine> lines = queries.voucherLines(tenantId, id).stream()
-                .map(l -> new VoucherLine(l.lineNo(), l.ledgerId(), l.ledgerCode(), l.ledgerName(), "DR".equals(l.side()) ? money(l.amount()) : null, "CR".equals(l.side()) ? money(l.amount()) : null)).toList();
-        return new VoucherView(v.id(), v.date(), v.voucherType(), v.narration(), v.sourceType(), v.sourceId(), v.branchId(), money(v.total()), lines);
+        Voucher voucher = vouchers.findByTenantIdAndId(tenantId, id).orElseThrow(() ->
+                AccountingErrors.notFound("ACCOUNTING_VOUCHER_NOT_FOUND", "This voucher doesn't exist."));
+        return mapper.toVoucher(voucher, entries.findLines(tenantId, id));
     }
 
     @Transactional(readOnly = true)
-    public TrialBalance trialBalance(LocalDate asOn) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
+    public TrialBalanceResponse trialBalance(LocalDate asOn) {
         LocalDate on = asOn == null ? today() : asOn;
-        BigDecimal totalDr = BigDecimal.ZERO;
-        BigDecimal totalCr = BigDecimal.ZERO;
-        List<TrialRow> rows = new ArrayList<>();
-        for (LedgerRow l : queries.ledgers(tenantId, on, null, null)) {
-            BigDecimal b = l.balance();
-            if (b.signum() == 0 && l.debit().signum() == 0 && l.credit().signum() == 0) {
+        BigDecimal debit = BigDecimal.ZERO;
+        BigDecimal credit = BigDecimal.ZERO;
+        List<TrialBalanceResponse.Row> rows = new ArrayList<>();
+        for (Balanced l : ledgers.findBalances(TenantContext.requireTenantId(), on, "", "%", LEDGERS)) {
+            BigDecimal balance = signed(l);
+            if (balance.signum() == 0 && l.getDebit() == null && l.getCredit() == null) {
                 continue; // a ledger nothing has touched stays off the trial balance
             }
-            BigDecimal dr = b.signum() > 0 ? b : BigDecimal.ZERO;
-            BigDecimal cr = b.signum() < 0 ? b.negate() : BigDecimal.ZERO;
-            totalDr = totalDr.add(dr);
-            totalCr = totalCr.add(cr);
-            rows.add(new TrialRow(l.id(), l.code(), l.name(), l.kind(), dr.signum() == 0 ? null : money(dr),
-                    cr.signum() == 0 ? null : money(cr)));
+            debit = debit.add(balance.max(BigDecimal.ZERO));
+            credit = credit.add(balance.min(BigDecimal.ZERO).negate());
+            rows.add(mapper.toTrialRow(l, balance));
         }
-        return new TrialBalance(on, rows, money(totalDr), money(totalCr), totalDr.compareTo(totalCr) == 0);
+        return new TrialBalanceResponse(on, rows, AmountText.two(debit), AmountText.two(credit),
+                debit.compareTo(credit) == 0);
+    }
+
+    /** Opening plus the entries, Dr positive. */
+    private static BigDecimal signed(Balanced l) {
+        return signedOpening(l.getOpeningBalance(), l.getOpeningSide()).add(Decimals.orZero(l.getDebit()))
+                .subtract(Decimals.orZero(l.getCredit()));
+    }
+
+    private static BigDecimal signedOpening(BigDecimal amount, String side) {
+        return "CR".equals(side) ? amount.negate() : amount;
     }
 
     private LocalDate today() {
         return LocalDate.now(clock.withZone(ZONE));
-    }
-
-    private static Balance balance(BigDecimal signed) {
-        return signed.signum() == 0 ? new Balance("0.00", null)
-                : new Balance(money(signed.abs()), signed.signum() > 0 ? "DR" : "CR");
-    }
-
-    private static String money(BigDecimal v) {
-        return v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static MarunthagamException bad(String code, String message, String field) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
     }
 }

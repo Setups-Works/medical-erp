@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.compliance.api.RestrictedSaleAlerts;
-import com.setupsworks.marunthagam.modules.compliance.service.RestrictedAlertService.RestrictedAlertRow;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RestrictedAlertRowResponse;
 
 import org.springframework.stereotype.Service;
 
@@ -24,7 +24,7 @@ class RestrictedSaleAlertsService implements RestrictedSaleAlerts {
         return alerts.alertsFor(itemIds).stream().map(RestrictedSaleAlertsService::map).toList();
     }
 
-    private static Alert map(RestrictedAlertRow r) {
+    private static Alert map(RestrictedAlertRowResponse r) {
         return new Alert(r.itemId(), r.name(), r.restricted(), r.scheduleCode(),
                 r.warnings().stream()
                         .map(w -> new Step(w.key(), Status.valueOf(w.status()), w.years(), w.text())).toList(),

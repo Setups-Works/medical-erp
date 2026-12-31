@@ -36,6 +36,8 @@ class TenantSmsService implements TenantSms {
         this.sender = sender;
         this.properties = properties;
         this.tx = new TransactionTemplate(txm);
+        // Callers send after their commit, when joining their finished transaction would lose the log row.
+        this.tx.setPropagationBehavior(org.springframework.transaction.TransactionDefinition.PROPAGATION_REQUIRES_NEW);
         this.clock = clock;
     }
 

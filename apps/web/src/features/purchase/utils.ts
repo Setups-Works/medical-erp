@@ -1,4 +1,4 @@
-import { isApiError, type PurchaseTile } from "@marunthagam/api-client";
+import { isApiError, type PurchaseOrderDetail, type PurchaseTile } from "@marunthagam/api-client";
 import { d, fixed } from "@marunthagam/billing-engine";
 import { formatDate, formatMoney, type Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
@@ -6,7 +6,6 @@ import { problemMessage } from "@/lib/problem";
 export const ORDERS_HREF = "/purchase/orders/";
 export const NEW_ORDER_HREF = "/purchase/orders/new/";
 export const NEW_INVOICE_HREF = "/purchase/invoices/new/";
-export const NUMBER_SERIES_HREF = "/admin/number-series/";
 /** Full order page: /purchase/orders/[id] in PAGES.md, served with the id in the query because the static export can't pre-render ids (ADR-0003). */
 export const orderHref = (id: string) => `/purchase/orders/detail/?id=${encodeURIComponent(id)}`;
 /** Change a draft order (PUT /purchase-orders/{id}); the id is in the query for the same static-export reason. */
@@ -87,15 +86,15 @@ const MESSAGES: Record<string, string> = {
   COMMON_VERSION_CONFLICT: "Someone else changed this order just now. The list has been reloaded; check it and try again.",
   COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
   COMMON_IDEMPOTENCY_MISMATCH: "This order was already saved with different details. Reload the page and start a new order.",
-  TENANCY_NUMBER_SERIES_MISSING: "Numbering for purchase orders isn't set up for this branch and year. Ask the business owner to add a Purchase order series under Number series.",
-  TENANCY_NUMBER_SERIES_INACTIVE: "The purchase order series for this branch is switched off. Ask the business owner to turn it on under Number series.",
-  TENANCY_NUMBER_SERIES_EXHAUSTED: "The purchase order series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
+  TENANCY_NUMBER_SERIES_MISSING: "Numbering for purchase orders isn't set up for this branch and year.",
+  TENANCY_NUMBER_SERIES_INACTIVE: "The purchase order series for this branch is switched off.",
+  TENANCY_NUMBER_SERIES_EXHAUSTED: "The purchase order series for this branch has run out of numbers.",
   PURCHASE_ORDER_NOT_FOUND: "This purchase order doesn't exist any more.",
   PURCHASE_ORDER_NOT_DRAFT: "This order is no longer a draft, so it can't be changed or issued. Reload to see it.",
   PURCHASE_ORDER_NOT_CANCELLABLE: "This order is already cancelled.",
   PURCHASE_ORDER_NO_LINES: "Add at least one medicine before issuing the order.",
-  PURCHASE_ORDER_NO_BRANCH: "You are not assigned to a branch yet. Ask the owner to add you to one.",
-  PURCHASE_ORDER_NO_FINANCIAL_YEAR: "There is no financial year set up for today. Ask the business owner to add it.",
+  PURCHASE_ORDER_NO_BRANCH: "You are not assigned to a branch yet.",
+  PURCHASE_ORDER_NO_FINANCIAL_YEAR: "There is no financial year set up for today.",
   PURCHASE_ORDER_BRANCH_REQUIRED: "Choose the branch this order is for.",
   PURCHASE_ORDER_BRANCH_INVALID: "Choose one of the branches you work at.",
   PURCHASE_ORDER_LINES_REQUIRED: "Add at least one medicine to the order.",
@@ -121,8 +120,6 @@ export function orderErrorMessage(error: unknown, fallback: string): string {
 }
 
 export const isStale = (error: unknown) => isApiError(error) && (error.code === "COMMON_VERSION_CONFLICT" || error.code === "PURCHASE_ORDER_NOT_DRAFT" || error.code === "PURCHASE_ORDER_NOT_CANCELLABLE");
-export const isNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
-
 /** Qty / rate as the API prints them ("10.000", "98.5000") → what the person types ("10", "98.5"): text only, no arithmetic. */
 export function trimDecimal(value: string): string {
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
@@ -200,3 +197,7 @@ export function tileView(tile: PurchaseTile): TileView {
   if (value) return { kind: "value", value: tile.key === "PAYABLES_DUE" ? formatMoney(value) : (tile.value as string) };
   return { kind: "unavailable", reason: tile.reason?.trim() || undefined };
 }
+
+/** The order as a WhatsApp message. */
+export const orderText = (o: PurchaseOrderDetail): string =>
+  [`Purchase order ${o.docNo} dated ${formatDate(o.docDate)}`, ...(o.lines ?? []).map((l) => `${l.itemName} x ${l.qty}`), o.expectedDate ? `Needed by ${formatDate(o.expectedDate)}` : ""].filter(Boolean).join("\n");

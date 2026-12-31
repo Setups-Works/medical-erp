@@ -248,7 +248,8 @@ public class OnboardingPipelineService {
         changes.record("ONBOARDING_NUDGE", tenantId.toString(),
                 summary("Sent \"" + template.label() + "\" by " + channel.label() + " to " + row.name()));
         if (EMAIL.equals(channelCode)) {
-            afterCommit(() -> emails.send(new OutgoingEmail(contact.email(), text.subject(), text.body())));
+            afterCommit(() -> emails.send(new OutgoingEmail(contact.email(), text.subject(), text.body())
+                    .using("SETUP_REMINDER", EmailSender.values("subject", text.subject(), "message", text.body()), link(row))));
         } else {
             afterCommit(() -> whatsApp.send(new OutgoingWhatsApp(contact.mobile(), template.whatsappTemplate(),
                     List.of(oneLine(row.name()), stepLabel(row), link(row)), text.subject())));

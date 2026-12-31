@@ -140,6 +140,36 @@ class YearClosingIntegrationTest {
         send(b, BASE + "/years", "{\"companyId\":\"" + company + "\"}").andExpect(status().isBadRequest());
     }
 
+    @Test
+    void theNextYearStartsByItselfShortlyBeforeTheCurrentOneEnds() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "yearauto", "items-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "yearautob", "items-terms");
+        LocalDate today = LocalDate.now(IST);
+        year(a, today.plusDays(3)); // ends within the week
+        year(b, today.plusDays(60)); // too early
+        assertThat(TenantContext.callAs(a.tenantId(), null, closing::startDue)).isEqualTo(1);
+        assertThat(TenantContext.callAs(a.tenantId(), null, closing::startDue)).isZero();
+        assertThat(TenantContext.callAs(b.tenantId(), null, closing::startDue)).isZero();
+        assertThat(count(a, "select count(*) from financial_year where tenant_id = '" + a.tenantId() + "'")).isEqualTo(2);
+        assertThat(count(a, "select count(*) from financial_year where tenant_id = '" + a.tenantId() + "' and start_date = '" + today.plusDays(4) + "'")).isEqualTo(1);
+        assertThat(count(b, "select count(*) from financial_year where tenant_id = '" + b.tenantId() + "'")).isEqualTo(1);
+    }
+
+    @Autowired
+    com.setupsworks.marunthagam.modules.accounting.service.YearClosingService closing;
+
+    private void year(SignedUp who, LocalDate end) {
+        UUID company = UUID.randomUUID();
+        LocalDate start = end.minusYears(1).plusDays(1);
+        TenantContext.callAs(who.tenantId(), who.userId(), () -> {
+            jdbc.update("insert into company (id, tenant_id, registration_type, legal_name, pan, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, 'UNREGISTERED', 'Test Medicals', 'ABCDE1234F', '1 Test Street', '600001', 'Chennai', '33', now(), now())",
+                    company, who.tenantId());
+            jdbc.update("insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date, created_at, updated_at) values (?, ?, ?, ?, ?, ?, now(), now())", UUID.randomUUID(), who.tenantId(), company, Date.valueOf(start),
+                    Date.valueOf(end), Date.valueOf(start));
+            return null;
+        });
+    }
+
     private ResultActions entry(SignedUp who, String type, String account, String money, String amount, String date) throws Exception {
         return mvc.perform(post(BOOKS).header("Authorization", who.bearer()).contentType(MediaType.APPLICATION_JSON)
                 .content("{\"id\":\"%s\",\"type\":\"%s\",\"date\":\"%s\",\"accountId\":\"%s\",\"moneyId\":\"%s\",\"amount\":\"%s\",\"narration\":\"Test\"}".formatted(UUID.randomUUID(), type, date, account, money, amount)));

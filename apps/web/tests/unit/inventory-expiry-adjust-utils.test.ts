@@ -86,7 +86,7 @@ describe("adjustment words", () => {
     expect(adjustmentStatus("ON_HOLD").label).toBe("On hold");
   });
   it("maps the API's problem codes to friendly words", () => {
-    expect(adjustmentProblem("TENANCY_NUMBER_SERIES_MISSING", "x")).toBe("No adjustment number series is set up for this branch. Ask the owner to add one in Number series.");
+    expect(adjustmentProblem("TENANCY_NUMBER_SERIES_MISSING", "x")).toBe("No adjustment number series is set up for this branch.");
     expect(adjustmentProblem("INVENTORY_ADJUSTMENT_SELF_APPROVAL", "x")).toContain("someone else");
     expect(adjustmentProblem("INVENTORY_ADJUSTMENT_NOT_PENDING", "x")).toContain("Reload");
     expect(adjustmentProblem("INVENTORY_FINANCIAL_YEAR_NOT_OPEN", "x")).toContain("financial year");

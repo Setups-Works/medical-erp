@@ -81,7 +81,9 @@ briefly, which is the price of a linear chain. Rows from before the migration ha
 
 `from` inclusive, `to` exclusive (ISO-8601 instants; the client turns the user's local days into instants).
 
-Activity timeline (`/activity`, DSH-07): `ActivityTimelineService` reads the same trail as one-line summaries (no before / after / ip) and groups kinds of record into areas with `ActivityModule` (a presentation grouping the builder chose, Prakalya to confirm; `OTHER` = anything unlisted). `audit.activity.view` (V202612061500): OWNER and BRANCH_MANAGER; Auditor gets it when that role exists. No branch filter: `audit_log` has no branch column, so a branch manager sees the whole business.
+Activity timeline (`/activity`, DSH-07): `ActivityTimelineService` reads the same trail as one-line summaries (no before / after / ip) and groups kinds of record into areas with `ActivityModule` (a presentation grouping the builder chose, Prakalya to confirm; `OTHER` = anything unlisted). `audit.activity.view` (V202612061500): OWNER and BRANCH_MANAGER; Auditor gets it when that role exists. A branch manager sees the whole business and may narrow it to a branch.
+
+**Branch of an entry (V202612314100):** `audit_log.branch_id` is filled by `AuditRecorderService` through `AuditBranchStore`: the branch of the record named (its table in `TABLES`), else a `branchId` in the before / after values. A new branch-owned kind of record needs a line in `TABLES`. Older entries and business-wide work have none. It is a filter label and **not** part of the hash chain.
 
 ## Who records today
 auth (sign-in, sign out everywhere), identity (user access / deactivate / reactivate, roles, permission grants,

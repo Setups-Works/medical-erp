@@ -3,17 +3,17 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RegisterOptionsResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RegisterPageResponse;
 import com.setupsworks.marunthagam.modules.compliance.service.ScheduleRegisterService;
 import com.setupsworks.marunthagam.modules.compliance.service.ScheduleRegisterService.CsvFile;
-import com.setupsworks.marunthagam.modules.compliance.service.ScheduleRegisterService.RegisterOptions;
-import com.setupsworks.marunthagam.modules.compliance.service.ScheduleRegisterService.RegisterPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -33,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Configured Schedule H / H1 / X register view and CSV download, built from captured prescriptions. Read only. */
 @RestController
 @RequestMapping(path = "/api/v1/compliance/registers", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("compliance.register.view")
 @Tag(name = "Schedule registers", description = "Configured schedule register view from captured prescriptions; every read is purpose-logged.")
 class ScheduleRegisterController {
 
@@ -53,7 +54,7 @@ class ScheduleRegisterController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "422", description = "COMPLIANCE_BRANCH_UNAVAILABLE")
     @GetMapping("/entries")
-    RegisterPage entries(@RequestParam @NotBlank(message = PURPOSE_MESSAGE) @Pattern(regexp = PURPOSES, message = PURPOSE_MESSAGE) String purpose,
+    RegisterPageResponse entries(@RequestParam @NotBlank(message = PURPOSE_MESSAGE) @Pattern(regexp = PURPOSES, message = PURPOSE_MESSAGE) String purpose,
             @RequestParam(required = false) @Size(max = 50, message = "The schedule code must be 50 characters or fewer.") String schedule,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -89,7 +90,7 @@ class ScheduleRegisterController {
     @ApiResponse(responseCode = "200", description = "Choices and limits")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    RegisterOptions options() {
+    RegisterOptionsResponse options() {
         return service.options();
     }
 }

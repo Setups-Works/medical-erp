@@ -3,6 +3,7 @@ package com.setupsworks.marunthagam.modules.returns;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -85,12 +86,77 @@ class SalesReturnDraftIntegrationTest {
         // The rule is off: a draft makes no request.
         call(post(BASE).contentType(JSON).content(ok), owner).andExpect(status().isCreated());
         call(get("/api/v1/approvals?type=RETURN"), owner).andExpect(jsonPath("$.totalItems").value(0));
-        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/api/v1/approvals/rules/RETURN").header("If-Match", "\"0\"")
+        call(put("/api/v1/approvals/rules/RETURN").header("If-Match", "\"0\"")
                 .contentType(JSON).content("{\"enabled\":true,\"threshold\":\"1\",\"allowSelfApproval\":false}"), owner).andExpect(status().isOk());
         String second = body(sold.invoice(), "DAMAGED", "Box crushed", line(sold.line2(), "1", "SALEABLE"));
         call(post(BASE).contentType(JSON).content(second), owner).andExpect(status().isCreated());
         call(get("/api/v1/approvals?type=RETURN"), owner).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].status").value("PENDING"))
                 .andExpect(jsonPath("$.items[0].summary").value(org.hamcrest.Matchers.containsString("Sales return")));
+    }
+
+    /** RET-01: a draft is changed under its version; what others already did with a line is respected. */
+    @Test
+    void aDraftIsChangedUnderItsVersionAndKeepsWhatOthersDidWithIt() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "srd-edit", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "srd-edit-two", "items-terms");
+        Books books = books(owner);
+        UUID item = item(owner, "Amoxicillin 250");
+        UUID batch = batch(owner, books.branch(), item, "AMX-03", "10");
+        Sold sold = invoice(owner, books, "INV/26-27/00001", "Asha Customer", "POSTED", item, batch);
+        series(owner, books);
+        call(put("/api/v1/approvals/rules/RETURN").header("If-Match", "\"0\"").contentType(JSON)
+                .content("{\"enabled\":true,\"threshold\":\"1\",\"allowSelfApproval\":false}"), owner).andExpect(status().isOk());
+        String made = call(post(BASE).contentType(JSON).content(body(sold.invoice(), "DAMAGED", "Box crushed",
+                line(sold.line1(), "4", null), line(sold.line2(), "1", "SALEABLE"))), owner).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String url = BASE + "/" + JsonPath.read(made, "$.id");
+        String no = JsonPath.read(made, "$.returnNo");
+
+        // Its own 4 of 5 are free again, so 5 is allowed; the second line goes.
+        String change = change("WRONG_ITEM", "Counted again", line(sold.line1(), "5", null));
+        call(put(url).contentType(JSON).content(change), owner).andExpect(status().isPreconditionRequired());
+        edit(url, 9, change, owner).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        edit(url, 0, change, other).andExpect(status().isNotFound());
+        edit(url, 0, change("WRONG_ITEM", null, line(sold.line1(), "5.0001", null)), owner)
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("RETURNS_QTY_EXCEEDS_SOLD"));
+        edit(url, 0, "{\"reasonCode\":\"DAMAGED\",\"lines\":[]}", owner).andExpect(status().isBadRequest());
+        edit(url, 0, change, owner).andExpect(status().isOk()).andExpect(header().string("ETag", "\"1\""))
+                .andExpect(jsonPath("$.returnNo").value(no)).andExpect(jsonPath("$.reasonCode").value("WRONG_ITEM"))
+                .andExpect(jsonPath("$.notes").value("Counted again")).andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.lines[0].qty").value("5.0000")).andExpect(jsonPath("$.net").value("56.0000"));
+        call(get(PICK + "/" + sold.invoice()), owner).andExpect(jsonPath("$.lines[0].returnableQty").value("0.0000"))
+                .andExpect(jsonPath("$.lines[1].returnableQty").value("3.0000"));
+        // Another total: what the approver was asked about no longer exists.
+        call(get("/api/v1/approvals?type=RETURN&status=CANCELLED"), owner).andExpect(jsonPath("$.totalItems").value(1));
+
+        // The pharmacist found it damaged: the form can't make it saleable, another quantity is looked at again.
+        String lineId = value(owner, "select id::text from sales_return_line where sales_line_id = '" + sold.line1() + "'");
+        call(post("/api/v1/return-inspections/lines/" + lineId).header("If-Match", "\"1\"").contentType(JSON)
+                .content("{\"result\":\"DAMAGED\"}"), owner).andExpect(status().isOk());
+        edit(url, 1, change("WRONG_ITEM", null, line(sold.line2(), "1", null), line(sold.line1(), "5", "SALEABLE")), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.lines[1].restockState").value("NOT_SALEABLE"))
+                .andExpect(jsonPath("$.lines[1].inspectionResult").value("DAMAGED"));
+        edit(url, 2, change("WRONG_ITEM", null, line(sold.line1(), "3", "SALEABLE")), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.lines[0].restockState").value("PENDING")).andExpect(jsonPath("$.lines[0].inspectionResult").doesNotExist());
+        assertThat(value(owner, "select count(*)::text from inventory_movement")).isEqualTo("0");
+        assertThat(value(owner, "select count(*)::text from audit_log where summary like 'Changed draft sales return%'")).isEqualTo("3");
+
+        call(post(url + "/cancel").contentType(JSON).content("{\"reason\":\"Entered twice\"}").header("If-Match", "\"3\""), owner)
+                .andExpect(status().isOk());
+        edit(url, 4, change, owner).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("RETURNS_SALES_NOT_EDITABLE"));
+    }
+
+    private ResultActions edit(String url, int version, String body, SignedUp who) throws Exception {
+        return call(put(url).header("If-Match", "\"" + version + "\"").contentType(JSON).content(body), who);
+    }
+
+    private static String change(String reason, String notes, String... lines) {
+        return "{\"reasonCode\":\"" + reason + "\"," + (notes == null ? "" : "\"notes\":\"" + notes + "\",") + "\"lines\":["
+                + String.join(",", lines) + "]}";
+    }
+
+    private String value(SignedUp who, String sql) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(sql, String.class));
     }
 
     private record Books(UUID company, UUID branch, UUID fy) {
@@ -117,7 +183,7 @@ class SalesReturnDraftIntegrationTest {
                 .andExpect(jsonPath("$.reasons[0].code").value("CUSTOMER_CHANGED_MIND"));
         call(get(BASE), owner).andExpect(jsonPath("$.actions[0].key").value("NEW_RETURN"))
                 .andExpect(jsonPath("$.actions[0].available").value(true))
-                .andExpect(jsonPath("$.actions[1].available").value(false));
+                .andExpect(jsonPath("$.actions[1].available").value(true));
 
         // Search: 2+ letters on the number or the customer name, only POSTED, at most the configured limit.
         call(get(PICK + "?q=a"), owner).andExpect(status().isBadRequest())

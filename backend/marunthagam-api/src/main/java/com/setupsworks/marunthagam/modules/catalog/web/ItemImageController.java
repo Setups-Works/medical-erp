@@ -4,10 +4,11 @@ import java.io.IOException;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemImageContent;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemImageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemImagesResponse;
 import com.setupsworks.marunthagam.modules.catalog.service.ItemImageService;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemImageService.Image;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemImageService.ImageContent;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemImageService.Images;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -26,7 +27,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Photos of a medicine (CAT-13). Permission checked in the service; tenant from the token only. */
+/** Photos of a medicine (CAT-13). Permission checked here; tenant from the token only. */
+// No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/items/{itemId}/images")
 @Tag(name = "Medicine photos", description = "JPEG or PNG photos of a medicine.")
@@ -42,8 +44,9 @@ class ItemImageController {
     @ApiResponse(responseCode = "200", description = "The photos and the limits")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's)")
+    @RequiresPermission("catalog.item.view")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    Images listImages(@PathVariable UUID itemId) {
+    ItemImagesResponse listImages(@PathVariable UUID itemId) {
         return service.list(itemId);
     }
 
@@ -54,8 +57,9 @@ class ItemImageController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND (also another tenant's)")
     @ApiResponse(responseCode = "422", description = "CATALOG_IMAGE_LIMIT")
+    @RequiresPermission("catalog.item.manage")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Image> addImage(@PathVariable UUID itemId, @RequestParam("file") MultipartFile file) {
+    ResponseEntity<ItemImageResponse> addImage(@PathVariable UUID itemId, @RequestParam("file") MultipartFile file) {
         byte[] bytes;
         try {
             bytes = file.getBytes();
@@ -69,9 +73,10 @@ class ItemImageController {
     @ApiResponse(responseCode = "200", description = "The image (image/jpeg or image/png)")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_IMAGE_NOT_FOUND (also another tenant's)")
+    @RequiresPermission("catalog.item.view")
     @GetMapping(path = "/{imageId}/content")
     ResponseEntity<byte[]> imageContent(@PathVariable UUID itemId, @PathVariable UUID imageId) {
-        ImageContent c = service.content(itemId, imageId);
+        ItemImageContent c = service.content(itemId, imageId);
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(c.contentType()))
                 .cacheControl(CacheControl.noStore()).header("X-Content-Type-Options", "nosniff").body(c.bytes());
     }
@@ -80,6 +85,7 @@ class ItemImageController {
     @ApiResponse(responseCode = "204", description = "Removed")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "CATALOG_ITEM_NOT_FOUND, CATALOG_IMAGE_NOT_FOUND")
+    @RequiresPermission("catalog.item.manage")
     @DeleteMapping("/{imageId}")
     ResponseEntity<Void> removeImage(@PathVariable UUID itemId, @PathVariable UUID imageId) {
         service.remove(itemId, imageId);

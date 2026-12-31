@@ -1,15 +1,20 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -17,27 +22,35 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkItemChanges;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkItemField;
+import com.setupsworks.marunthagam.modules.catalog.domain.BulkItemFilter;
 import com.setupsworks.marunthagam.modules.catalog.domain.BulkStatus;
-import com.setupsworks.marunthagam.modules.catalog.repository.BulkUpdateStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.BulkUpdateStore.JobRow;
-import com.setupsworks.marunthagam.modules.catalog.repository.BulkUpdateStore.Target;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.Query;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.StatusFilter;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.domain.BulkUpdateJob;
+import com.setupsworks.marunthagam.modules.catalog.domain.Category;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.BulkFilterRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.BulkStatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.CreateBulkUpdateRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.ItemStatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.PreviewBulkUpdateRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.RejectBulkUpdateRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkPreviewResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkUpdatePageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkUpdateResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.BulkUpdateMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.BulkUpdateJobRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.CategoryRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemFilter;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemSpecifications;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import jakarta.validation.Validator;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import tools.jackson.core.type.TypeReference;
-import tools.jackson.databind.json.JsonMapper;
-
 /**
- * Master bulk update (/masters/bulk-update, PLT-25): change one to three plain fields of every medicine a filter
+ * Master bulk update (/masters/bulk-update, PLT-25): change plain fields of every medicine a filter
  * matches, with a preview, a second person's approval above a count, and a full audit trail.
  *
  * <p>Builder's rules, Prakalya to confirm (also listed in the catalog module's AGENTS.md):
@@ -58,122 +71,77 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class BulkUpdateService {
 
-    public static final String UPDATE = "catalog.bulk.update";
-    public static final String APPROVE = "catalog.bulk.approve";
-    public static final String ENTITY_ITEM = "ITEM";
+    /** A validated selection: the medicines matched and the ones that would change. */
+    private record Plan(ItemFilter filter, Map<BulkItemField, String> changes, Category category, long matched,
+            long changing) {
+    }
 
-    private static final TypeReference<LinkedHashMap<String, String>> CHANGES = new TypeReference<>() { };
-
-    private final BulkUpdateStore store;
-    private final ItemQueries queries;
-    private final ItemListService items;
+    private final BulkUpdateJobRepository jobs;
+    private final ItemRepository items;
+    private final CategoryRepository categories;
+    private final ItemListService lists;
     private final BulkUpdateProperties props;
-    private final PermissionChecker permissions;
+    private final BulkUpdateMapper mapper;
     private final AuditRecorder audit;
     private final AuditPeople people;
     private final Validator validator;
-    private final JsonMapper json;
     private final Clock clock;
 
-    BulkUpdateService(BulkUpdateStore store, ItemQueries queries, ItemListService items, BulkUpdateProperties props,
-            PermissionChecker permissions, AuditRecorder audit, AuditPeople people, Validator validator,
-            JsonMapper json, Clock clock) {
-        this.store = store;
-        this.queries = queries;
+    BulkUpdateService(BulkUpdateJobRepository jobs, ItemRepository items, CategoryRepository categories,
+            ItemListService lists, BulkUpdateProperties props, BulkUpdateMapper mapper, AuditRecorder audit, AuditPeople people,
+            Validator validator, Clock clock) {
+        this.jobs = jobs;
         this.items = items;
+        this.categories = categories;
+        this.lists = lists;
         this.props = props;
-        this.permissions = permissions;
+        this.mapper = mapper;
         this.audit = audit;
         this.people = people;
         this.validator = validator;
-        this.json = json;
         this.clock = clock;
-    }
-
-    // ------------------------------------------------------------------ shapes
-
-    /** The Medicine list's filters. {@code status} null = ACTIVE; {@code schedule} NONE = not set yet. */
-    public record BulkFilter(String q, UUID manufacturerId, String dosageForm, String schedule, StatusFilter status) {
-    }
-
-    /** What to change: the kind of master, which of them, and the new value per field key (blank / null clears). */
-    public record BulkRequest(String entity, BulkFilter filter, Map<String, String> changes) {
-    }
-
-    public record BulkSampleRow(UUID id, String name, String code, Map<String, String> before,
-            Map<String, String> after) {
-    }
-
-    /**
-     * What a change would do. {@code affectedCount} = medicines that would change, {@code unchangedCount} = matched
-     * medicines that already have the new values; the sample is the first rows by name.
-     */
-    public record BulkPreview(int affectedCount, int unchangedCount, boolean approvalRequired, int threshold,
-            int maxRows, List<BulkSampleRow> sample) {
-    }
-
-    public record BulkJobView(UUID id, long jobNumber, String number, String entity, String status, BulkFilter filter,
-            Map<String, String> changes, int affectedCount, String rejectReason, UUID createdBy, String createdByName,
-            Instant createdAt, UUID approvedBy, String approvedByName, Instant approvedAt, UUID rejectedBy,
-            String rejectedByName, Instant rejectedAt, Instant appliedAt, Instant updatedAt, long version) {
-    }
-
-    /** API_GUIDELINES.md page envelope. */
-    public record BulkJobPage(List<BulkJobView> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    /** A validated selection: the medicines matched and the ones that would change. */
-    private record Plan(ItemQueries.Filter filter, BulkFilter stored, Map<BulkItemField, String> changes, long matched,
-            long changing) {
     }
 
     // ------------------------------------------------------------------ preview, create
 
     /** Writes nothing. */
     @Transactional(readOnly = true)
-    public BulkPreview preview(BulkRequest r) {
-        permissions.require(UPDATE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Plan plan = plan(tenantId, r.entity(), r.filter(), r.changes());
-        List<BulkSampleRow> sample = store.targets(plan.filter(), plan.changes(), props.sampleSize(), false).stream()
-                .map(t -> new BulkSampleRow(t.id(), t.name(), t.code(), byKey(t.before()),
-                        BulkItemChanges.byKey(plan.changes())))
+    public BulkPreviewResponse preview(PreviewBulkUpdateRequest request) {
+        Plan plan = plan(request.entity(), request.filter(), request.changes());
+        Map<String, String> after = BulkItemChanges.byKey(plan.changes());
+        List<BulkPreviewResponse.SampleRow> sample = items
+                .findRange(ItemSpecifications.changing(plan.filter(), plan.changes(), plan.category()), 0,
+                        props.sampleSize()).stream()
+                .map(i -> new BulkPreviewResponse.SampleRow(i.getId(), i.getName(), i.getCode(),
+                        values(i, plan.changes()), after))
                 .toList();
-        return new BulkPreview((int) plan.changing(), (int) (plan.matched() - plan.changing()),
+        return new BulkPreviewResponse((int) plan.changing(), (int) (plan.matched() - plan.changing()),
                 props.approvalRequired(plan.changing()), props.approvalThreshold(), props.maxRows(), sample);
     }
 
-    /**
-     * Applies the change at once (up to the threshold) or leaves it waiting for approval. {@code expectedCount} is the
-     * previewed number of medicines that would change.
-     */
+    /** Applies the change at once (up to the threshold) or leaves it waiting for approval. */
     @Transactional
-    public BulkJobView create(BulkRequest r, int expectedCount) {
-        permissions.require(UPDATE);
+    public BulkUpdateResponse create(CreateBulkUpdateRequest request) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = userId();
         Instant now = clock.instant();
-        Plan plan = plan(tenantId, r.entity(), r.filter(), r.changes());
-        if (plan.changing() != expectedCount) {
+        Plan plan = plan(request.entity(), request.filter(), request.changes());
+        if (plan.changing() != request.expectedCount()) {
             throw selectionChanged("The selection changed, preview again.");
         }
-        boolean needsApproval = props.approvalRequired(plan.changing());
-        long jobNumber = store.nextJobNumber(tenantId);
-        String number = props.jobNumber(jobNumber);
-        UUID id = store.insertJob(tenantId, jobNumber, ENTITY_ITEM, write(plan.stored()),
-                write(BulkItemChanges.byKey(plan.changes())), (int) plan.changing(),
-                (needsApproval ? BulkStatus.PENDING_APPROVAL : BulkStatus.APPLIED).name(), userId, now);
-        if (needsApproval) {
-            audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BULK_UPDATE_JOB, id,
-                    "Started bulk update " + number + " for " + plan.changing() + " medicines, waiting for approval")
-                    .after(jobAudit(number, BulkStatus.PENDING_APPROVAL, plan.changing(), plan.changes())));
-        } else {
-            applyLocked(tenantId, userId, now, number, plan.filter(), plan.changes(), (int) plan.changing(), false);
-            audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BULK_UPDATE_JOB, id,
-                    "Applied bulk update " + number + " to " + plan.changing() + " medicines")
-                    .after(jobAudit(number, BulkStatus.APPLIED, plan.changing(), plan.changes())));
+        boolean waiting = props.approvalRequired(plan.changing());
+        jobs.lockNumbers("bulk_update_job:" + tenantId);
+        BulkUpdateJob job = jobs.saveAndFlush(new BulkUpdateJob(tenantId, jobs.lastNumber(tenantId) + 1,
+                stored(plan.filter()), BulkItemChanges.byKey(plan.changes()), (int) plan.changing(), waiting, userId,
+                now));
+        String number = props.jobNumber(job.getJobNumber());
+        if (!waiting) {
+            apply(job, plan.filter(), plan.changes(), plan.category(), "The selection changed, preview again.", userId, now);
         }
-        return view(tenantId, store.findJob(tenantId, id, false).orElseThrow());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BULK_UPDATE_JOB, job.getId(), waiting
+                ? "Started bulk update " + number + " for " + plan.changing() + " medicines, waiting for approval"
+                : "Applied bulk update " + number + " to " + plan.changing() + " medicines").after(auditValues(job)));
+        return response(job, people.names(tenantId));
     }
 
     // ------------------------------------------------------------------ approve, reject
@@ -183,221 +151,221 @@ public class BulkUpdateService {
      * transaction. If the count changed the job stays PENDING_APPROVAL and this is 409 BULK_SELECTION_CHANGED.
      */
     @Transactional
-    public BulkJobView approve(UUID id, long version) {
-        permissions.require(APPROVE);
-        UUID tenantId = TenantContext.requireTenantId();
+    public BulkUpdateResponse approve(UUID id, long version) {
         UUID userId = userId();
         Instant now = clock.instant();
-        JobRow job = lockWaiting(tenantId, id, version, userId);
-        Map<BulkItemField, String> changes = BulkItemChanges.parse(readChanges(job), validator);
-        BulkFilter stored = readFilter(job);
-        ItemQueries.Filter filter = resolve(tenantId, stored);
-        if (queries.count(filter) > props.maxRows()) {
+        BulkUpdateJob job = lockWaiting(id, version, userId);
+        Map<BulkItemField, String> changes = BulkItemChanges.parse(job.getChanges(), validator);
+        BulkItemFilter f = job.getFilter();
+        ItemFilter filter = lists.filter(f.q(), f.manufacturerId(), f.dosageForm(), f.schedule(),
+                f.status() == null ? ItemStatusFilter.ACTIVE : ItemStatusFilter.valueOf(f.status()));
+        Category category = checkAgainstData(job.getTenantId(), filter, changes);
+        if (items.count(ItemSpecifications.byName(filter)) > props.maxRows()) {
             throw tooMany();
         }
-        String number = props.jobNumber(job.jobNumber());
-        applyLocked(tenantId, userId, now, number, filter, changes, job.affectedCount(), true);
-        store.markApproved(tenantId, id, userId, now);
+        apply(job, filter, changes, category,
+                "The selection changed since this was requested. Reject it and start a new one.", userId, now);
+        job.approve(userId, now);
+        jobs.saveAndFlush(job);
         audit.record(AuditEvent.of(AuditAction.APPROVE, AuditEntity.BULK_UPDATE_JOB, id,
-                "Approved bulk update " + number + " and changed " + job.affectedCount() + " medicines")
+                "Approved bulk update " + props.jobNumber(job.getJobNumber()) + " and changed "
+                        + job.getAffectedCount() + " medicines")
                 .before(Map.of("status", BulkStatus.PENDING_APPROVAL.name()))
-                .after(Map.of("status", BulkStatus.APPLIED.name(), "affectedCount", job.affectedCount())));
-        return view(tenantId, store.findJob(tenantId, id, false).orElseThrow());
+                .after(Map.of("status", BulkStatus.APPLIED.name(), "affectedCount", job.getAffectedCount())));
+        return response(job, people.names(job.getTenantId()));
     }
 
-    /** A different person rejects a waiting job; nothing is changed. The reason is optional (up to 200 characters). */
+    /** A different person rejects a waiting job; nothing is changed. The request and its reason are optional. */
     @Transactional
-    public BulkJobView reject(UUID id, long version, String reason) {
-        permissions.require(APPROVE);
-        UUID tenantId = TenantContext.requireTenantId();
+    public BulkUpdateResponse reject(UUID id, long version, RejectBulkUpdateRequest request) {
         UUID userId = userId();
-        String why = reason == null || reason.isBlank() ? null : reason.trim();
-        if (why != null && why.length() > 200) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
-                    "Some request values are not valid.").setProperty("errors", List.of(Map.of("field", "reason",
-                            "code", "SIZE", "message", "Use up to 200 characters.")));
-        }
-        JobRow job = lockWaiting(tenantId, id, version, userId);
-        String number = props.jobNumber(job.jobNumber());
-        store.markRejected(tenantId, id, userId, why, clock.instant());
+        String reason = request == null ? null : ItemTexts.text(request.reason());
+        BulkUpdateJob job = lockWaiting(id, version, userId);
+        job.reject(reason, userId, clock.instant());
+        jobs.saveAndFlush(job);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("status", BulkStatus.REJECTED.name());
-        after.put("reason", why);
+        after.put("reason", reason);
         audit.record(AuditEvent.of(AuditAction.REJECT, AuditEntity.BULK_UPDATE_JOB, id,
-                "Rejected bulk update " + number).before(Map.of("status", BulkStatus.PENDING_APPROVAL.name()))
-                .after(after));
-        return view(tenantId, store.findJob(tenantId, id, false).orElseThrow());
+                "Rejected bulk update " + props.jobNumber(job.getJobNumber()))
+                .before(Map.of("status", BulkStatus.PENDING_APPROVAL.name())).after(after));
+        return response(job, people.names(job.getTenantId()));
     }
 
     // ------------------------------------------------------------------ read
 
+    /** Newest first; {@code status} null = all. */
     @Transactional(readOnly = true)
-    public BulkJobPage list(BulkStatus status, int page, int size) {
-        permissions.require(UPDATE);
+    public BulkUpdatePageResponse list(BulkStatusFilter status, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        String s = status == null ? null : status.name();
-        long total = store.countJobs(tenantId, s);
-        long offset = (long) page * size;
-        List<JobRow> rows = offset >= total ? List.of() : store.listJobs(tenantId, s, (int) offset, size);
+        Page<BulkUpdateJob> found = status == null ? jobs.findNewest(tenantId, Paging.at(page, size))
+                : jobs.findNewest(tenantId, BulkStatus.valueOf(status.name()), Paging.at(page, size));
         Map<UUID, String> names = people.names(tenantId);
-        int totalPages = (int) ((total + size - 1) / size);
-        return new BulkJobPage(rows.stream().map(r -> view(r, names)).toList(), page, size, total, totalPages);
+        return new BulkUpdatePageResponse(found.getContent().stream().map(j -> response(j, names)).toList(), page, size,
+                found.getTotalElements(), found.getTotalPages());
     }
 
     @Transactional(readOnly = true)
-    public BulkJobView get(UUID id) {
-        permissions.require(UPDATE);
+    public BulkUpdateResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return view(tenantId, store.findJob(tenantId, id, false).orElseThrow(BulkUpdateService::notFound));
+        return response(jobs.findByTenantIdAndId(tenantId, id).orElseThrow(BulkUpdateService::notFound),
+                people.names(tenantId));
     }
 
     // ------------------------------------------------------------------ internals
 
     /** Checks entity, changes and filter, counts, and refuses what can't be done. */
-    private Plan plan(UUID tenantId, String entity, BulkFilter filter, Map<String, String> rawChanges) {
-        if (entity == null || !ENTITY_ITEM.equals(entity.trim().toUpperCase(java.util.Locale.ROOT))) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_ENTITY_NOT_SUPPORTED",
-                    "Only medicines can be changed in bulk for now.");
+    private Plan plan(String entity, BulkFilterRequest requested, Map<String, String> rawChanges) {
+        if (entity == null || !BulkUpdateJob.ENTITY_ITEM.equals(entity.trim().toUpperCase(Locale.ROOT))) {
+            throw refused("BULK_ENTITY_NOT_SUPPORTED", "Only medicines can be changed in bulk for now.");
         }
         Map<BulkItemField, String> changes = BulkItemChanges.parse(rawChanges, validator);
-        ItemQueries.Filter f = resolve(tenantId, filter);
-        long matched = queries.count(f);
+        BulkFilterRequest f = requested == null ? new BulkFilterRequest(null, null, null, null, null) : requested;
+        // The Medicine list's own validation, so the same filter gives the same 400s.
+        ItemFilter filter = lists.filter(f.q(), f.manufacturerId(), f.dosageForm(), f.schedule(),
+                f.status() == null ? ItemStatusFilter.ACTIVE : f.status());
+        long matched = items.count(ItemSpecifications.byName(filter));
         if (matched > props.maxRows()) {
             throw tooMany();
         }
-        long changing = store.countChanging(f, changes);
+        Category category = checkAgainstData(TenantContext.requireTenantId(), filter, changes);
+        long changing = items.count(ItemSpecifications.changing(filter, changes, category));
         if (changing == 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_NOTHING_TO_CHANGE", matched == 0
-                    ? "No medicines match this filter."
+            throw refused("BULK_NOTHING_TO_CHANGE", matched == 0 ? "No medicines match this filter."
                     : "The matching medicines already have these values.");
         }
-        return new Plan(f, normalised(f), changes, matched, changing);
-    }
-
-    /** The Medicine list's own validation, so the same filter gives the same 400s. */
-    private ItemQueries.Filter resolve(UUID tenantId, BulkFilter b) {
-        BulkFilter filter = b == null ? new BulkFilter(null, null, null, null, null) : b;
-        return items.filter(tenantId, new Query(filter.q(), filter.manufacturerId(), filter.dosageForm(),
-                filter.schedule(), filter.status() == null ? StatusFilter.ACTIVE : filter.status(), 0, 1));
-    }
-
-    /** The filter as stored (trimmed, schedule upper-case, status spelled out) so a re-run means the same thing. */
-    private static BulkFilter normalised(ItemQueries.Filter f) {
-        StatusFilter status = f.active() == null ? StatusFilter.ALL
-                : f.active() ? StatusFilter.ACTIVE : StatusFilter.INACTIVE;
-        return new BulkFilter(f.search(), f.manufacturerId(), f.dosageForm(), f.schedule(), status);
+        return new Plan(filter, changes, category, matched, changing);
     }
 
     /**
-     * Locks the medicines that would change, checks the live count equals the one the person confirmed, then
-     * writes them in batches with their audit entries. Everything is in the caller's transaction.
+     * What only the data can say: the category is one of yours, and no usual discount is above the new maximum.
+     * Returns the category to set (null for none) and spells its name in {@code changes} the way it is stored.
      */
-    private void applyLocked(UUID tenantId, UUID userId, Instant now, String number, ItemQueries.Filter filter,
-            Map<BulkItemField, String> changes, int expected, boolean approving) {
-        List<Target> targets = store.targets(filter, changes, null, true);
-        if (targets.size() != expected) {
-            throw selectionChanged(approving
-                    ? "The selection changed since this was requested. Reject it and start a new one."
-                    : "The selection changed, preview again.");
+    private Category checkAgainstData(UUID tenantId, ItemFilter f, Map<BulkItemField, String> changes) {
+        String path = changes.get(BulkItemField.CATEGORY);
+        Category category = null;
+        if (path != null) {
+            category = categories.findActiveByPath(tenantId, CategoryService.KIND_CATEGORY, path).stream().findFirst()
+                    .orElseThrow(() -> new MarunthagamException(ErrorKind.INVALID, "CATALOG_CATEGORY_NOT_FOUND",
+                            "Choose one of your active categories.").setProperty("field", "changes.category"));
+            changes.put(BulkItemField.CATEGORY, category.path());
         }
-        for (int from = 0; from < targets.size(); from += props.batchSize()) {
-            List<Target> batch = targets.subList(from, Math.min(from + props.batchSize(), targets.size()));
-            store.applyBatch(tenantId, batch.stream().map(Target::id).toList(), changes, userId, now);
-            audit.recordAll(batch.stream().map(t -> itemEvent(number, changes, t)).toList());
+        String cap = changes.get(BulkItemField.MAX_DISCOUNT);
+        long above = cap == null ? 0 : items.count(ItemSpecifications.usualDiscountAbove(f, new BigDecimal(cap)));
+        if (above > 0) {
+            throw refused("CATALOG_DISCOUNT_ORDER_INVALID", above + (above == 1 ? " medicine has" : " medicines have")
+                    + " a usual sale discount above " + cap
+                    + "%. Lower it on the medicine first, or choose a higher maximum.")
+                    .setProperty("field", "changes.maxDiscountPct");
+        }
+        return category;
+    }
+
+    private static BulkItemFilter stored(ItemFilter f) {
+        ItemStatusFilter status = f.active() == null ? ItemStatusFilter.ALL
+                : f.active() ? ItemStatusFilter.ACTIVE : ItemStatusFilter.INACTIVE;
+        return new BulkItemFilter(f.search(), f.manufacturerId(), f.dosageForm(), f.schedule(), status.name());
+    }
+
+    /**
+     * Locks the medicines that would change, checks there are as many as the person confirmed, then writes them in
+     * batches with their audit entries. Everything is in the caller's transaction.
+     */
+    private void apply(BulkUpdateJob job, ItemFilter filter, Map<BulkItemField, String> changes, Category category,
+            String ifChanged, UUID userId, Instant now) {
+        List<Item> found = items.findAllForUpdate(ItemSpecifications.changing(filter, changes, category));
+        if (found.size() != job.getAffectedCount()) {
+            throw selectionChanged(ifChanged);
+        }
+        String number = props.jobNumber(job.getJobNumber());
+        for (int from = 0; from < found.size(); from += props.batchSize()) {
+            List<AuditEvent> events = new ArrayList<>();
+            for (Item item : found.subList(from, Math.min(from + props.batchSize(), found.size()))) {
+                events.add(itemEvent(number, changes, item));
+                item.change(changes, category, userId, now);
+            }
+            items.flush();
+            audit.recordAll(events);
         }
     }
 
-    /** One entry per medicine, with only the fields that really changed on it. */
-    private static AuditEvent itemEvent(String number, Map<BulkItemField, String> changes, Target t) {
+    /** One entry per medicine, with only the fields that will really change on it. */
+    private static AuditEvent itemEvent(String number, Map<BulkItemField, String> changes, Item item) {
         Map<String, Object> before = new LinkedHashMap<>();
         Map<String, Object> after = new LinkedHashMap<>();
-        for (Map.Entry<BulkItemField, String> e : changes.entrySet()) {
-            String old = t.before().get(e.getKey());
-            if (!Objects.equals(old, e.getValue())) {
-                before.put(e.getKey().key(), old);
-                after.put(e.getKey().key(), e.getValue());
+        changes.forEach((field, value) -> {
+            if (!Objects.equals(item.valueOf(field), value)) {
+                before.put(field.key(), item.valueOf(field));
+                after.put(field.key(), value);
             }
-        }
+        });
         String labels = changes.keySet().stream().filter(f -> before.containsKey(f.key())).map(BulkItemField::label)
                 .collect(Collectors.joining(", "));
-        return AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, t.id(),
-                "Bulk update " + number + " changed " + labels + " of " + t.name()).before(before).after(after);
+        return AuditEvent.of(AuditAction.UPDATE, AuditEntity.ITEM, item.getId(),
+                "Bulk update " + number + " changed " + labels + " of " + item.getName()).before(before).after(after);
     }
 
-    private static Map<String, Object> jobAudit(String number, BulkStatus status, long count,
-            Map<BulkItemField, String> changes) {
+    private static Map<String, String> values(Item item, Map<BulkItemField, String> changes) {
+        Map<String, String> out = new LinkedHashMap<>();
+        changes.keySet().forEach(f -> out.put(f.key(), item.valueOf(f)));
+        return out;
+    }
+
+    private Map<String, Object> auditValues(BulkUpdateJob job) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("number", number);
-        m.put("status", status.name());
-        m.put("affectedCount", count);
-        m.put("changes", BulkItemChanges.byKey(changes));
+        m.put("number", props.jobNumber(job.getJobNumber()));
+        m.put("status", job.getStatus().name());
+        m.put("affectedCount", job.getAffectedCount());
+        m.put("changes", job.getChanges());
         return m;
     }
 
     /** The job, locked, if it is the version the person saw, still waiting, and not their own. */
-    private JobRow lockWaiting(UUID tenantId, UUID id, long version, UUID userId) {
-        JobRow job = store.findJob(tenantId, id, true).orElseThrow(BulkUpdateService::notFound);
-        if (job.version() != version) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+    private BulkUpdateJob lockWaiting(UUID id, long version, UUID userId) {
+        BulkUpdateJob job = jobs.findForUpdate(TenantContext.requireTenantId(), id)
+                .orElseThrow(BulkUpdateService::notFound);
+        if (job.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this bulk update just now. Reload to see the latest.");
         }
-        if (!BulkStatus.PENDING_APPROVAL.name().equals(job.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "BULK_JOB_NOT_PENDING",
+        if (!job.isWaiting()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "BULK_JOB_NOT_PENDING",
                     "This bulk update is not waiting for approval.");
         }
-        if (userId.equals(job.createdBy())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_SELF_APPROVAL_NOT_ALLOWED",
+        if (userId.equals(job.getCreatedBy())) {
+            throw refused("BULK_SELF_APPROVAL_NOT_ALLOWED",
                     "A different person must approve or reject your bulk update.");
         }
         return job;
     }
 
-    private BulkJobView view(UUID tenantId, JobRow r) {
-        return view(r, people.names(tenantId));
-    }
-
-    private BulkJobView view(JobRow r, Map<UUID, String> names) {
-        return new BulkJobView(r.id(), r.jobNumber(), props.jobNumber(r.jobNumber()), r.entity(), r.status(),
-                readFilter(r), readChanges(r), r.affectedCount(), r.rejectReason(), r.createdBy(),
-                names.get(r.createdBy()), r.createdAt(), r.approvedBy(), name(names, r.approvedBy()), r.approvedAt(),
-                r.rejectedBy(), name(names, r.rejectedBy()), r.rejectedAt(), r.appliedAt(), r.updatedAt(),
-                r.version());
+    private BulkUpdateResponse response(BulkUpdateJob job, Map<UUID, String> names) {
+        return mapper.toResponse(job, props.jobNumber(job.getJobNumber()), name(names, job.getCreatedBy()),
+                name(names, job.getApprovedBy()), name(names, job.getRejectedBy()));
     }
 
     private static String name(Map<UUID, String> names, UUID id) {
         return id == null ? null : names.get(id);
     }
 
-    private BulkFilter readFilter(JobRow r) {
-        return json.readValue(r.filter(), BulkFilter.class);
-    }
-
-    private Map<String, String> readChanges(JobRow r) {
-        return json.readValue(r.changes(), CHANGES);
-    }
-
-    private String write(Object value) {
-        return json.writeValueAsString(value);
-    }
-
-    private static Map<String, String> byKey(Map<BulkItemField, String> values) {
-        return BulkItemChanges.byKey(values);
-    }
-
     private static UUID userId() {
-        return TenantContext.userId().orElseThrow(() -> new IllegalStateException("A bulk update needs a signed-in person"));
+        return TenantContext.userId()
+                .orElseThrow(() -> new IllegalStateException("A bulk update needs a signed-in person"));
     }
 
     private MarunthagamException tooMany() {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_TOO_MANY",
-                "More than " + props.maxRows() + " medicines match. Narrow the filter.");
+        return refused("BULK_TOO_MANY", "More than " + props.maxRows() + " medicines match. Narrow the filter.");
+    }
+
+    private static MarunthagamException refused(String code, String message) {
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, code, message);
     }
 
     private static MarunthagamException selectionChanged(String message) {
-        return new MarunthagamException(HttpStatus.CONFLICT, "BULK_SELECTION_CHANGED", message);
+        return new MarunthagamException(ErrorKind.CONFLICT, "BULK_SELECTION_CHANGED", message);
     }
 
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "BULK_JOB_NOT_FOUND", "This bulk update doesn't exist.");
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "BULK_JOB_NOT_FOUND", "This bulk update doesn't exist.");
     }
 }

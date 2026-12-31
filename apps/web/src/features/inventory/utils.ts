@@ -331,7 +331,7 @@ export const batchLine = (b: { itemName?: string; batchNo?: string; qty?: string
 export function adjustmentProblem(code: string | undefined, detail: string | undefined): string | undefined {
   switch (code) {
     case "TENANCY_NUMBER_SERIES_MISSING":
-      return "No adjustment number series is set up for this branch. Ask the owner to add one in Number series.";
+      return "No adjustment number series is set up for this branch.";
     case "INVENTORY_ADJUSTMENT_SELF_APPROVAL":
       return "You wrote this adjustment, so someone else has to decide it.";
     case "INVENTORY_ADJUSTMENT_NOT_PENDING":
@@ -359,7 +359,6 @@ export function adjustmentProblem(code: string | undefined, detail: string | und
 export const RACKS_HREF = "/inventory/racks/";
 export const RACK_VIEW = "catalog.rack.view";
 export const RACK_MANAGE = "catalog.rack.manage";
-export const RACK_NOT_BUILT = "Putting medicines on racks is not built yet. For now this list only records the places in each branch.";
 
 export type BranchChoice = { id: string; name: string };
 
@@ -452,7 +451,13 @@ export const REORDER_API_FIELDS = {
 
 export const VALUATION_HREF = "/inventory/valuation/";
 export const VALUATION_VIEW = "inventory.valuation.view";
-export const VALUATION_METHOD_NOTE = "Valued at each batch’s landed cost, rule to be confirmed. FIFO and weighted average are not built.";
+/** How the page's figures were worked out; the method is a setting (Settings, Stock). */
+export const valuationMethodNote = (method: string | undefined) =>
+  method === "WEIGHTED_AVERAGE"
+    ? "Valued at the weighted average cost of each medicine in each branch."
+    : method === "FIFO"
+      ? "Valued first in, first out: what is left is the newest stock that came in."
+      : "Valued at each batch’s landed cost.";
 
 export const GROUP_OPTIONS = [
   { value: "BRANCH", label: "Branch" },
@@ -552,6 +557,7 @@ export function movementSourceText(m: { sourceType?: string; sourceNo?: string }
 // ---------------------------------------------------------------- one batch (INV-20)
 
 export const BATCH_BLOCK_PERMISSION = "inventory.batch.block";
+export const MRP_REVISE_PERMISSION = "inventory.mrp.revise";
 export const BATCH_LIST_HREF = "/inventory/batches/";
 export const batchHref = (id: string) => `/inventory/batches/detail/?id=${encodeURIComponent(id)}`;
 

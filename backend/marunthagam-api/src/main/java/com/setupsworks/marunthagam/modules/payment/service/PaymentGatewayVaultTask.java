@@ -44,12 +44,16 @@ class PaymentGatewayVaultTask implements VaultTask {
     @Override
     public long stale(UUID tenantId) {
         return cipher.ready() ? VaultRewrap.stale(jdbc, tenantId, "payment_gateway_connection", "wrapping_key_id",
-                "wrapped_data_key", cipher.activeKeyId()) : 0;
+                "wrapped_data_key", cipher.activeKeyId())
+                + VaultRewrap.stale(jdbc, tenantId, "payment_gateway_webhook", "wrapping_key_id", "wrapped_data_key",
+                        cipher.activeKeyId()) : 0;
     }
 
     @Override
     public long rotate(UUID tenantId) {
         return VaultRewrap.rewrap(jdbc, tenantId, "payment_gateway_connection", "id", "id", "wrapping_key_id",
-                "wrapped_data_key", cipher.activeKeyId(), cipher::rewrap);
+                "wrapped_data_key", cipher.activeKeyId(), cipher::rewrap)
+                + VaultRewrap.rewrap(jdbc, tenantId, "payment_gateway_webhook", "id", "id", "wrapping_key_id",
+                        "wrapped_data_key", cipher.activeKeyId(), cipher::rewrap);
     }
 }

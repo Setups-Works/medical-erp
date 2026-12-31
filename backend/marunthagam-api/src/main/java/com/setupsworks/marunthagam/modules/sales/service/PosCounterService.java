@@ -3,19 +3,21 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.catalog.api.UnknownBarcode;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts;
-import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts.DoctorRef;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts.Safety;
-import com.setupsworks.marunthagam.modules.sales.repository.PosBillStore;
+import com.setupsworks.marunthagam.modules.sales.dto.request.PosSafetyRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosDoctorsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosRepeatWalkInsResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.PosBillMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -32,59 +34,45 @@ public class PosCounterService {
     private final UnknownBarcode barcodes;
     private final CustomerLookup customers;
     private final PosBillService bills;
-    private final PosBillStore store;
+    private final SalesInvoiceRepository invoices;
+    private final PosBillMapper mapper;
     private final SettingsFacade settings;
-    private final PermissionChecker permissions;
 
     PosCounterService(DispensingFacts facts, UnknownBarcode barcodes, CustomerLookup customers, PosBillService bills,
-            PosBillStore store, SettingsFacade settings, PermissionChecker permissions) {
+            SalesInvoiceRepository invoices, PosBillMapper mapper, SettingsFacade settings) {
         this.facts = facts;
         this.barcodes = barcodes;
         this.customers = customers;
         this.bills = bills;
-        this.store = store;
+        this.invoices = invoices;
+        this.mapper = mapper;
         this.settings = settings;
-        this.permissions = permissions;
     }
 
-    public record PosDoctors(List<DoctorRef> items) {
-    }
-
-    public record PosRepeatWalkIn(String mobile, String name, long visits, java.time.LocalDate lastVisit, String total) {
-    }
-
-    public record PosRepeatWalkIns(List<PosRepeatWalkIn> items) {
-    }
-
-    public PosDoctors doctors(String q) {
-        permissions.require(PosBillService.CREATE);
+    public PosDoctorsResponse doctors(String q) {
         String text = q == null || q.isBlank() ? null : q.strip();
-        return new PosDoctors(facts.doctors(TenantContext.requireTenantId(), text, DOCTORS));
+        return new PosDoctorsResponse(facts.doctors(TenantContext.requireTenantId(), text, DOCTORS));
     }
 
-    public Safety safety(UUID partyId, List<UUID> itemIds) {
-        permissions.require(PosBillService.CREATE);
+    public Safety safety(PosSafetyRequest in) {
         if (PosBillService.SAFETY_OFF.equals(settings.option("compliance.safety_warnings"))) {
             return new Safety(List.of(), false);
         }
         UUID tenantId = TenantContext.requireTenantId();
-        if (partyId != null && customers.find(tenantId, partyId).isEmpty()) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_POS_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+        if (in.partyId() != null && customers.find(tenantId, in.partyId()).isEmpty()) {
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_POS_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
         }
-        return facts.safety(tenantId, partyId, itemIds, false);
+        return facts.safety(tenantId, in.partyId(), in.itemIds(), false);
     }
 
     public UnknownBarcode.Found unknownBarcode(String code) {
-        permissions.require(PosBillService.CREATE);
         return barcodes.lookUp(TenantContext.requireTenantId(), code.strip());
     }
 
-    public PosRepeatWalkIns repeatWalkIns() {
-        permissions.require(PosBillService.CREATE);
+    public PosRepeatWalkInsResponse repeatWalkIns() {
         UUID tenantId = TenantContext.requireTenantId();
         List<UUID> branches = bills.usableBranches(tenantId).stream().map(BranchSummary::id).toList();
-        return new PosRepeatWalkIns(store.repeatWalkIns(tenantId, branches, REPEATS).stream()
-                .map(r -> new PosRepeatWalkIn(r.mobile(), r.name(), r.visits(), r.lastVisit(), PosBillService.amount(r.total())))
-                .toList());
+        return new PosRepeatWalkInsResponse(branches.isEmpty() ? List.of()
+                : invoices.findRepeatWalkIns(tenantId, branches, REPEATS).stream().map(mapper::toRepeatWalkIn).toList());
     }
 }

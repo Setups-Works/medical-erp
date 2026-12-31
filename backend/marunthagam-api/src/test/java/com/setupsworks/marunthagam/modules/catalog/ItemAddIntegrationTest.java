@@ -350,7 +350,7 @@ class ItemAddIntegrationTest {
 
         // The other business sees none of it: profile, barcodes, lookup and the list are empty or 404, never 403.
         call(get(ITEMS + "/" + itemA + "/profile"), b).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CATALOG_ITEM_NOT_FOUND"));
-        call(get(ITEMS + "/" + itemA + "/barcodes"), b).andExpect(status().isNotFound());
+        call(get("/api/v1/items/{id}/barcodes", itemA), b).andExpect(status().isNotFound());
         postJson(ITEMS + "/" + itemA + "/barcodes", b, "{\"code\":\"STEAL-1\"}").andExpect(status().isNotFound());
         postJson(ITEMS + "/" + itemA + "/barcodes/generate", b, null).andExpect(status().isNotFound());
         call(get(BARCODES + "/lookup?code=" + EAN_A), b).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("CATALOG_BARCODE_NOT_FOUND"));

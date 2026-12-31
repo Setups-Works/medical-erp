@@ -9,9 +9,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
-import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Letterhead;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoicePrintService.TaxRow;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintLetterheadResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTaxRowResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTradeResponse;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -28,9 +29,9 @@ import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
  */
 final class SalesBillPdf {
 
-    record Data(InvoiceDetail invoice, Letterhead letterhead, List<String> fields, String headerLines, String terms,
-            String bankDetails, String declaration, List<TaxRow> taxSummary, String irn, boolean practice,
-            TradeInvoiceFacts.Trade trade, String upiId) {
+    record Data(SalesInvoiceDetailResponse invoice, SalesPrintLetterheadResponse letterhead, List<String> fields, String headerLines, String terms,
+            String bankDetails, String declaration, List<SalesPrintTaxRowResponse> taxSummary, String irn, boolean practice,
+            SalesPrintTradeResponse trade, String upiId) {
 
         /** The same field switches as the printed bill. */
         boolean shows(String code) {
@@ -80,8 +81,8 @@ final class SalesBillPdf {
     }
 
     private static void draw(Sheet s, Data d) throws IOException {
-        InvoiceDetail inv = d.invoice();
-        Letterhead head = d.letterhead();
+        SalesInvoiceDetailResponse inv = d.invoice();
+        SalesPrintLetterheadResponse head = d.letterhead();
         s.centre(s.bold, 15, first(head.tradeName(), head.companyName()));
         if (has(head.tradeName()) && has(head.companyName()) && !head.tradeName().equals(head.companyName())) {
             s.centre(s.plain, 9, head.companyName());
@@ -145,7 +146,10 @@ final class SalesBillPdf {
         s.rule();
 
         columns(s, d);
-        for (var l : inv.lines()) {
+        FreeGoods.Lines goods = FreeGoods.onTheirLines(inv.lines());
+        int no = 0;
+        for (var l : goods.lines()) {
+            no++;
             List<String> name = s.wrap(s.plain, 9, l.itemName(), QTY - ITEM - 46);
             List<String> batch = new ArrayList<>();
             if (d.shows("BATCH_EXPIRY")) {
@@ -159,7 +163,7 @@ final class SalesBillPdf {
             if (s.room((name.size() + 1) * 11f)) {
                 columns(s, d);
             }
-            s.text(s.plain, 9, MARGIN, String.valueOf(l.lineNo()));
+            s.text(s.plain, 9, MARGIN, String.valueOf(no));
             s.right(s.plain, 9, QTY, quantity(l.qty()) + (nonZero(l.freeQty()) ? " +" + quantity(l.freeQty()) : ""));
             if (d.shows("MRP") && l.mrp() != null) {
                 s.right(s.plain, 9, MRP, money(l.mrp()));
@@ -211,7 +215,7 @@ final class SalesBillPdf {
                 s.right(s.bold, 8, 370, "IGST");
             }
             s.y -= 11;
-            for (TaxRow r : d.taxSummary()) {
+            for (SalesPrintTaxRowResponse r : d.taxSummary()) {
                 s.text(s.plain, 8, MARGIN, r.gstRate());
                 s.right(s.plain, 8, 160, money(r.taxable()));
                 s.right(s.plain, 8, 230, money(r.cgst()));
@@ -224,7 +228,7 @@ final class SalesBillPdf {
             s.rule();
         }
 
-        var t = inv.totals();
+        var t = FreeGoods.without(goods.worth(), inv);
         s.room(110);
         s.total("Sub total", t.gross());
         if (nonZero(t.discount())) {

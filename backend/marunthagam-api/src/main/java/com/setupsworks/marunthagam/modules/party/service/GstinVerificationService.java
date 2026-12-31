@@ -6,16 +6,19 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.gst.Gstin;
 import com.setupsworks.marunthagam.modules.integrations.api.GstinVerifier;
 import com.setupsworks.marunthagam.modules.integrations.api.GstinVerifier.GstinDetails;
 import com.setupsworks.marunthagam.modules.integrations.api.GstinVerifier.GstinLookupException;
+import com.setupsworks.marunthagam.modules.party.dto.response.GstinVerificationResponse;
+import com.setupsworks.marunthagam.modules.party.mapper.GstinVerificationMapper;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
+import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -41,12 +44,14 @@ public class GstinVerificationService {
     private final GstinVerifier verifier;
     private final TenantFacade tenants;
     private final GstinLookupProperties properties;
+    private final GstinVerificationMapper mapper;
     private final Clock clock;
     private final Map<String, Cached> cache = new ConcurrentHashMap<>();
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
 
     GstinVerificationService(GstinVerifier verifier, TenantFacade tenants, GstinLookupProperties properties,
-            Clock clock) {
+            GstinVerificationMapper mapper, Clock clock) {
+        this.mapper = mapper;
         this.verifier = verifier;
         this.tenants = tenants;
         this.properties = properties;
@@ -70,11 +75,17 @@ public class GstinVerificationService {
         return null;
     }
 
+    /** For the forms, as the signed-in person. */
+    public GstinVerificationResponse fetch(String gstin) {
+        Result r = verify(gstin, TenantContext.requireTenantId(), TenantContext.userId().orElse(null));
+        return mapper.toResponse(r.gstin(), r.stateCode(), r.pan(), r.details());
+    }
+
     public Result verify(String rawGstin, UUID tenantId, UUID userId) {
         String gstin = rawGstin == null ? "" : rawGstin.trim().toUpperCase(java.util.Locale.ROOT);
         String failed = failedCheck(gstin);
         if (failed != null) {
-            MarunthagamException e = new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_INVALID",
+            MarunthagamException e = new MarunthagamException(ErrorKind.RULE_VIOLATION, "PARTY_GSTIN_INVALID",
                     "Check the GSTIN: " + message(failed));
             e.setProperty("failedCheck", failed);
             throw e;
@@ -94,10 +105,10 @@ public class GstinVerificationService {
         } catch (GstinLookupException e) {
             audit(tenantId, userId, gstin, e.failure().name());
             throw switch (e.failure()) {
-                case NOT_FOUND -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_GSTIN_NOT_FOUND",
+                case NOT_FOUND -> new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_GSTIN_NOT_FOUND",
                         "The GST portal doesn't know this GSTIN.");
                 case RATE_LIMITED -> rateLimited();
-                case UNAVAILABLE -> new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "PARTY_GSTIN_SERVICE_UNAVAILABLE",
+                case UNAVAILABLE -> new MarunthagamException(ErrorKind.UNAVAILABLE, "PARTY_GSTIN_SERVICE_UNAVAILABLE",
                         "Couldn't verify now. Enter the details by hand.");
             };
         }
@@ -113,7 +124,7 @@ public class GstinVerificationService {
     }
 
     private static MarunthagamException rateLimited() {
-        return new MarunthagamException(HttpStatus.TOO_MANY_REQUESTS, "PARTY_GSTIN_RATE_LIMITED",
+        return new MarunthagamException(ErrorKind.TOO_MANY_REQUESTS, "PARTY_GSTIN_RATE_LIMITED",
                 "Too many lookups. Try again in a minute.");
     }
 

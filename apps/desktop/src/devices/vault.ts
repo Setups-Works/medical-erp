@@ -28,6 +28,14 @@ export class Vault {
     private readonly keystore: Keystore,
   ) {}
 
+  ready(): boolean {
+    return this.keystore.isEncryptionAvailable();
+  }
+
+  has(name: string): boolean {
+    return existsSync(join(this.dir, `${name}.bin`));
+  }
+
   /** One encrypted file per name (names are ours, never from the renderer). */
   readSecret(name: string): string | null {
     const file = join(this.dir, `${name}.bin`);

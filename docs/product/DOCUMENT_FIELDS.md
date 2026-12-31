@@ -123,7 +123,7 @@ As §2, plus:
 
 | Field | Req. | Validation / logic |
 |---|---|---|
-| Original invoice | Y | Posted, same customer; return window from settings; "without bill" returns only if the setting allows ⚠ (RET-09) |
+| Original invoice | Y | Posted, same customer; return window from settings; "without bill" returns only if the setting `returns.no_bill_allowed` is on ⚠ (RET-09, R-42) |
 | Lines | Y | From the original lines; qty ≤ sold − returned; batch fixed |
 | Reason | Y | From the reason master; approval above the limit (RET-06) |
 | Inspection result per line | Y | Saleable / damaged / expired (RET-08) → saleable back to stock, others to the dump bucket (MKT-04) |

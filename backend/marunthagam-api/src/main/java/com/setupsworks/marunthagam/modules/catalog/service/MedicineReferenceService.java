@@ -6,17 +6,17 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ReferenceProductResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ReferenceSearchResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.MedicineReferenceMapper;
 import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference;
 import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.MedicineLookupException;
-import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.Product;
-import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.SearchResult;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -42,41 +42,34 @@ public class MedicineReferenceService {
 
     private final MedicineReference reference;
     private final MedicineReferenceProperties properties;
-    private final PermissionChecker permissions;
+    private final MedicineReferenceMapper mapper;
     private final Clock clock;
     private final Map<UUID, Window> windows = new ConcurrentHashMap<>();
 
     MedicineReferenceService(MedicineReference reference, MedicineReferenceProperties properties,
-            PermissionChecker permissions, Clock clock) {
+            MedicineReferenceMapper mapper, Clock clock) {
         this.reference = reference;
         this.properties = properties;
-        this.permissions = permissions;
+        this.mapper = mapper;
         this.clock = clock;
     }
 
-    public SearchResult search(String rawQuery, Integer rawLimit) {
-        permissions.require(ItemEditService.MANAGE);
+    public ReferenceSearchResponse search(String rawQuery, Integer rawLimit) {
         String query = rawQuery == null ? "" : rawQuery.trim().replaceAll("\\s+", " ");
         if (query.length() < QUERY_MIN || query.length() > QUERY_MAX || ItemFieldRulesHolder.hasControl(query)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_REFERENCE_QUERY_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_REFERENCE_QUERY_INVALID",
                     "Type " + QUERY_MIN + " to " + QUERY_MAX + " letters or digits to search.");
         }
         int limit = rawLimit == null ? LIMIT_DEFAULT : Math.max(1, Math.min(LIMIT_MAX, rawLimit));
-        return call(() -> reference.search(query, limit), "search");
+        return mapper.toResponse(call(() -> reference.search(query, limit), "search"), reference.source());
     }
 
-    public Product product(String productId) {
-        permissions.require(ItemEditService.MANAGE);
+    public ReferenceProductResponse product(String productId) {
         if (productId == null || !PRODUCT_ID.matcher(productId).matches()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_REFERENCE_ID_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_REFERENCE_ID_INVALID",
                     "That isn't a medicine reference id.");
         }
-        return call(() -> reference.product(productId), "product");
-    }
-
-    /** Name of the active provider, stored as the item's source (DRUGDB) when the user saves a filled form. */
-    public String source() {
-        return reference.source();
+        return mapper.toResponse(call(() -> reference.product(productId), "product"));
     }
 
     private <T> T call(java.util.function.Supplier<T> lookup, String what) {
@@ -90,10 +83,10 @@ public class MedicineReferenceService {
             log.info("Medicine reference {} tenant={} source={} result={}", what, tenantId, reference.source(),
                     e.failure());
             throw switch (e.failure()) {
-                case NOT_FOUND -> new MarunthagamException(HttpStatus.NOT_FOUND, "CATALOG_REFERENCE_NOT_FOUND",
+                case NOT_FOUND -> new MarunthagamException(ErrorKind.NOT_FOUND, "CATALOG_REFERENCE_NOT_FOUND",
                         "The medicine reference doesn't know this product.");
                 case RATE_LIMITED -> rateLimited(e.retryAfterSeconds());
-                case UNAVAILABLE -> new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE,
+                case UNAVAILABLE -> new MarunthagamException(ErrorKind.UNAVAILABLE,
                         "CATALOG_REFERENCE_UNAVAILABLE", "Medicine reference isn't available now. Enter the details by hand.");
             };
         }
@@ -109,7 +102,7 @@ public class MedicineReferenceService {
     }
 
     private static MarunthagamException rateLimited(Integer retryAfterSeconds) {
-        MarunthagamException e = new MarunthagamException(HttpStatus.TOO_MANY_REQUESTS, "CATALOG_REFERENCE_RATE_LIMITED",
+        MarunthagamException e = new MarunthagamException(ErrorKind.TOO_MANY_REQUESTS, "CATALOG_REFERENCE_RATE_LIMITED",
                 "Too many searches. Try again in a minute.");
         if (retryAfterSeconds != null) {
             e.setProperty("retryAfterSeconds", retryAfterSeconds);

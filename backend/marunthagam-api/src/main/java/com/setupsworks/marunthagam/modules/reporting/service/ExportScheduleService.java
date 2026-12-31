@@ -196,7 +196,8 @@ public class ExportScheduleService {
             List<String> to = json.readValue(s.recipients(), LIST);
             for (String address : to) {
                 email.send(new EmailSender.OutgoingEmail(address, s.name(), "Your scheduled export \"" + s.name() + "\" is attached (" + source.label() + ", " + job.rowCount() + " rows).\n\nSent automatically by Marunthagam.",
-                        null, null, List.of(new EmailSender.Attachment(job.fileName(), file.info().kind().contentType(), file.bytes()))));
+                        null, null, List.of(new EmailSender.Attachment(job.fileName(), file.info().kind().contentType(), file.bytes())))
+                        .using("SCHEDULED_EXPORT", EmailSender.values("schedule", s.name(), "report", source.label(), "rows", job.rowCount())));
             }
             store.markRun(tenantId, id, "SENT", "Sent to " + to.size() + (to.size() == 1 ? " address." : " addresses."), now, next);
         } catch (RuntimeException e) {

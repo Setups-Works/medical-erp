@@ -9,9 +9,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -24,12 +22,11 @@ import com.setupsworks.marunthagam.modules.returns.api.ReturnNoteEvents.DebitNot
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
- * ACC-04 for returns: a posted sales credit note is one voucher (Dr Sales Return and the output tax ledgers, Cr the customer's ledger, or Cr cash when it is
- * refunded), a posted purchase debit note the mirror for the supplier (Dr the supplier, Cr Purchase Return and the input tax ledgers). The ledgers come from the
+ * ACC-04 for returns: a posted sales credit note is one voucher (Dr Sales Return and the output tax ledgers, Cr the customer's ledger, Cr cash when it is
+ * refunded, or Cr the vouchers outstanding when it is exchanged), a posted purchase debit note the mirror for the supplier (Dr the supplier, Cr Purchase Return and the input tax ledgers). The ledgers come from the
  * posting rules (events SALES_RETURN and PURCHASE_RETURN) on the note's date. A cancelled note posts the mirror voucher; one voucher of a kind per document.
  */
 @Service
@@ -41,14 +38,14 @@ class ReturnVoucherPoster {
     private static final String PURCHASE_RETURN = "PURCHASE_RETURN";
     private static final String REVERSAL = "_REVERSAL";
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final SupplierLookup suppliers;
     private final PostingRuleService rules;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ReturnVoucherPoster(VoucherStore store, SupplierLookup suppliers, PostingRuleService rules, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    ReturnVoucherPoster(VoucherBook vouchers, SupplierLookup suppliers, PostingRuleService rules, AuditRecorder audit, Clock clock) {
+        this.vouchers = vouchers;
         this.suppliers = suppliers;
         this.rules = rules;
         this.audit = audit;
@@ -57,7 +54,7 @@ class ReturnVoucherPoster {
 
     @EventListener
     void onCreditNote(CreditNotePosted e) {
-        if (store.exists(e.tenantId(), CREDIT, e.noteId(), SALES_RETURN)) {
+        if (vouchers.exists(e.tenantId(), CREDIT, e.noteId(), SALES_RETURN)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
@@ -75,11 +72,13 @@ class ReturnVoucherPoster {
         }
         UUID counter;
         if ("REFUND".equals(e.settleMode())) {
-            counter = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), "SALE", "CASH", e.date()), userId, now);
+            counter = vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), "SALE", "CASH", e.date()), userId, now);
+        } else if ("EXCHANGE".equals(e.settleMode())) {
+            // Owed to whoever holds the code, like a gift voucher: the bill that uses it takes it off the same ledger.
+            counter = vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), "GIFT_VOUCHER", "OUTSTANDING", e.date()), userId, now);
         } else {
-            String id = e.customerId().toString().replace("-", "");
-            String name = e.customerName() == null ? "Customer " + id.substring(20) : e.customerName();
-            counter = store.partyLedger(e.tenantId(), e.customerId(), "CUS-" + id.substring(20), name.length() > 120 ? name.substring(0, 120) : name, "ASSET", userId, now);
+            counter = vouchers.customerLedger(e.tenantId(), e.customerId(), e.customerName(), userId, now);
+
         }
         entries.add(new Entry(counter, "CR", e.grandTotal()));
         post(e.tenantId(), e.branchId(), SALES_RETURN, e.date(), CREDIT, e.noteId(), "Credit note " + e.docNo(), entries, userId, now);
@@ -92,14 +91,14 @@ class ReturnVoucherPoster {
 
     @EventListener
     void onDebitNote(DebitNotePosted e) {
-        if (store.exists(e.tenantId(), DEBIT, e.noteId(), PURCHASE_RETURN)) {
+        if (vouchers.exists(e.tenantId(), DEBIT, e.noteId(), PURCHASE_RETURN)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
         Instant now = clock.instant();
-        var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
+        var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(AccountingErrors::supplierNotFound);
         List<Entry> entries = new ArrayList<>();
-        entries.add(new Entry(store.partyLedger(e.tenantId(), supplier.id(), PurchaseVoucherPoster.supplierCode(supplier), supplier.name(), userId, now), "DR", e.grandTotal()));
+        entries.add(new Entry(vouchers.supplierLedger(e.tenantId(), supplier.id(), PurchaseVoucherPoster.supplierCode(supplier), supplier.name(), userId, now), "DR", e.grandTotal()));
         String event = e.rateDifference() ? "PURCHASE_RATE_NOTE" : PURCHASE_RETURN;
         ledger(entries, e.tenantId(), event, e.rateDifference() ? "DISCOUNT" : "PURCHASE_RETURN", e.date(), "CR",
                 e.inputCredit() ? e.taxable() : e.taxable().add(e.cgst()).add(e.sgst()).add(e.igst()), userId, now);
@@ -120,25 +119,24 @@ class ReturnVoucherPoster {
     }
 
     private void mirror(UUID tenantId, UUID branchId, String source, String type, UUID noteId, LocalDate on, String narration) {
-        if (store.exists(tenantId, source, noteId, type + REVERSAL)) {
+        if (vouchers.exists(tenantId, source, noteId, type + REVERSAL)) {
             return;
         }
-        var original = store.find(tenantId, source, noteId, type);
-        if (original.isEmpty()) {
+        var mirror = vouchers.mirror(tenantId, source, noteId, type);
+        if (mirror.isEmpty()) {
             return; // posted before the books existed: nothing to mirror
         }
-        List<Entry> flipped = store.entries(tenantId, original.get().id()).stream().map(x -> new Entry(x.ledgerId(), "DR".equals(x.side()) ? "CR" : "DR", x.amount())).toList();
-        post(tenantId, branchId, type + REVERSAL, on, source, noteId, narration, flipped, TenantContext.userId().orElse(null), clock.instant());
+        post(tenantId, branchId, type + REVERSAL, on, source, noteId, narration, mirror.get(), TenantContext.userId().orElse(null), clock.instant());
     }
 
     private void ledger(List<Entry> entries, UUID tenantId, String event, String role, LocalDate on, String side, BigDecimal amount, UUID userId, Instant now) {
         if (amount != null && amount.signum() > 0) {
-            entries.add(new Entry(store.systemLedger(tenantId, rules.code(tenantId, event, role, on), userId, now), side, amount));
+            entries.add(new Entry(vouchers.systemLedger(tenantId, rules.code(tenantId, event, role, on), userId, now), side, amount));
         }
     }
 
     private void post(UUID tenantId, UUID branchId, String type, LocalDate date, String source, UUID id, String narration, List<Entry> entries, UUID userId, Instant now) {
-        UUID voucher = store.insert(tenantId, branchId, type, date, source, id, narration, entries, userId, now);
+        UUID voucher = vouchers.insert(tenantId, branchId, type, date, source, id, narration, entries, userId, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, voucher, narration).after(Map.of("type", type, "lines", entries.size())));
     }
 }

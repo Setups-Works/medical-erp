@@ -1,9 +1,7 @@
 package com.setupsworks.marunthagam.modules.returns.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -13,10 +11,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -26,19 +27,34 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.marunthagam.modules.identity.api.UserBranches;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup.SupplierRef;
+import com.setupsworks.marunthagam.modules.returns.domain.Claim;
+import com.setupsworks.marunthagam.modules.returns.domain.ReturnItem;
+import com.setupsworks.marunthagam.modules.returns.domain.SupplierClaim;
 import com.setupsworks.marunthagam.modules.returns.domain.SupplierClaimRules;
 import com.setupsworks.marunthagam.modules.returns.domain.SupplierClaimStatus;
-import com.setupsworks.marunthagam.modules.returns.repository.SupplierClaimStore;
-import com.setupsworks.marunthagam.modules.returns.repository.SupplierClaimStore.Header;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SupplierClaimCreateRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SupplierClaimLineRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimCreatedResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimLineResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimPageResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimSummaryResponse;
+import com.setupsworks.marunthagam.modules.returns.mapper.SupplierClaimMapper;
+import com.setupsworks.marunthagam.modules.returns.repository.ClaimSpecifications;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnItemRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnLabelRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPartyRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPlaceRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SupplierClaimRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchFiscalYear;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -53,7 +69,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Rules this task set itself (⚠ Prakalya to confirm; the list is also in the module AGENTS.md):
  * <ul>
  * <li>OPEN -> SUBMITTED ("sent to the supplier") -> SETTLED (credit note number, date and amount) or REJECTED (reason);
- * OPEN -> CANCELLED (reason). The last three are final. Nothing is deleted; editing a claim is not built.</li>
+ * OPEN -> CANCELLED (reason). The last three are final. Nothing is deleted; only an OPEN claim can be changed.</li>
  * <li>The claim date is today (injected Clock). The supplier must be active; a medicine must be active (a discontinued
  * medicine can be claimed: that is exactly when stock is stuck). At most {@code meno.returns.claim.max-lines} lines (200).</li>
  * <li>Per line: batch number (1 to 30 characters), expiry date (any date: an expiry claim is usually past it), a
@@ -70,136 +86,104 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierClaimService {
 
-    public static final String VIEW = "returns.claim.view";
-    public static final String MANAGE = "returns.claim.manage";
     /** The number series document type (a platform list row added by V202612081000). */
     static final String DOC_TYPE = "SUPPLIER_CLAIM";
+    /** The platform list of what a claim can be for. */
+    static final String TYPES = "supplier_claim_type";
     static final int MIN_SEARCH = 2;
 
-    private final SupplierClaimStore store;
+    private final SupplierClaimRepository claims;
+    private final ReturnItemRepository items;
+    private final ReturnPartyRepository parties;
+    private final ReturnPlaceRepository places;
+    private final LookupLists lookups;
+    private final ReturnLabelRepository names;
+    private final SupplierClaimMapper mapper;
     private final SupplierLookup suppliers;
     private final CatalogFacade catalog;
     private final BranchDirectory branches;
     private final UserBranches userBranches;
     private final BranchFiscalYear years;
     private final NumberSeriesFacade numbers;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final SupplierClaimProperties properties;
     private final Clock clock;
 
-    SupplierClaimService(SupplierClaimStore store, SupplierLookup suppliers, CatalogFacade catalog,
-            BranchDirectory branches, UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, SupplierClaimProperties properties, Clock clock) {
-        this.store = store;
+    SupplierClaimService(SupplierClaimRepository claims, ReturnItemRepository items, ReturnPartyRepository parties,
+            ReturnPlaceRepository places, LookupLists lookups, ReturnLabelRepository names,
+            SupplierClaimMapper mapper,
+            SupplierLookup suppliers, CatalogFacade catalog, BranchDirectory branches,
+            UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
+            AuditRecorder audit, SupplierClaimProperties properties, Clock clock) {
+        this.claims = claims;
+        this.items = items;
+        this.parties = parties;
+        this.places = places;
+        this.lookups = lookups;
+        this.names = names;
+        this.mapper = mapper;
         this.suppliers = suppliers;
         this.catalog = catalog;
         this.branches = branches;
         this.userBranches = userBranches;
         this.years = years;
         this.numbers = numbers;
-        this.permissions = permissions;
         this.audit = audit;
         this.properties = properties;
         this.clock = clock;
-    }
-
-    // ------------------------------------------------------------------ what the screens receive (money as text)
-
-    public record SupplierClaimSummary(UUID id, UUID branchId, String branchName, String docNo, LocalDate docDate,
-            UUID supplierId, String supplierName, String claimType, String claimTypeLabel, String status, int lineCount,
-            String claimedTotal, String creditAmount, long version) {
-    }
-
-    /** API_GUIDELINES.md page envelope. */
-    public record SupplierClaimPage(List<SupplierClaimSummary> items, int page, int size, long totalItems,
-            int totalPages) {
-    }
-
-    public record SupplierClaimSupplier(UUID id, String code, String name) {
-    }
-
-    public record SupplierClaimLine(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo,
-            LocalDate expiryDate, boolean expired, String qty, String rate, String amount, String notes) {
-    }
-
-    public record SupplierClaimDetail(UUID id, UUID branchId, String branchName, UUID fyId, String docNo,
-            LocalDate docDate, SupplierClaimSupplier supplier, String claimType, String claimTypeLabel, String notes,
-            String status, String claimedTotal, Instant submittedAt, String creditNoteNo, LocalDate creditNoteDate,
-            String creditAmount, Instant settledAt, Instant closedAt, String closeReason, Instant createdAt,
-            long version, List<SupplierClaimLine> lines) {
-    }
-
-    public record SupplierClaimBranch(UUID id, String name, String code, boolean headOffice) {
-    }
-
-    public record SupplierClaimType(String code, String label) {
-    }
-
-    /** What the raise-a-claim screen needs: the branches the person may use, the types, the limits, the statuses. */
-    public record SupplierClaimOptions(List<SupplierClaimBranch> branches, List<SupplierClaimType> types, int maxLines,
-            int notesMaxLength, int lineNotesMaxLength, int batchNoMaxLength, int reasonMaxLength,
-            int creditNoteNoMaxLength, List<String> statuses) {
-    }
-
-    /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
-    public record Created(SupplierClaimDetail claim, boolean replayed) {
-    }
-
-    public record NewLine(UUID itemId, String batchNo, LocalDate expiryDate, String qty, String rate, String notes) {
-    }
-
-    public record NewClaim(UUID supplierId, UUID branchId, String claimType, String notes, List<NewLine> lines) {
     }
 
     public record Filters(String status, UUID supplierId, UUID branchId, String claimType, String q, LocalDate from,
             LocalDate to) {
     }
 
+    /** A line whose values are parsed and checked. */
+    private record CheckedLine(UUID itemId, String batchNo, LocalDate expiryDate, BigDecimal qty, BigDecimal rate,
+            BigDecimal amount, String notes) {
+    }
+
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public SupplierClaimPage list(Filters f, int page, int size) {
-        permissions.require(VIEW);
+    public SupplierClaimPageResponse list(Filters f, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        String search = f.q() == null ? null : f.q().trim().replaceAll("\\s+", " ");
+        String search = f.q() == null ? null : SearchText.tidy(f.q());
         if (search != null && search.isEmpty()) {
             search = null;
         }
         if (search != null && search.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_SEARCH_TOO_SHORT",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
         if (f.from() != null && f.to() != null && f.from().isAfter(f.to())) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_DATE_RANGE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_DATE_RANGE_INVALID",
                     "The 'from' date can't be after the 'to' date.");
         }
-        String status = f.status() == null || f.status().isBlank() ? null : status(f.status()).name();
+        SupplierClaimStatus status = f.status() == null || f.status().isBlank() ? null : status(f.status());
         String type = f.claimType() == null || f.claimType().isBlank() ? null : claimType(f.claimType());
-        SupplierClaimStore.Filter filter = new SupplierClaimStore.Filter(status, f.supplierId(), f.branchId(), type,
-                search == null ? null : SupplierClaimStore.likePattern(search), f.from(), f.to());
-        long total = store.count(tenantId, filter);
-        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<SupplierClaimSummary> rows = offset >= total ? List.of()
-                : store.page(tenantId, filter, (int) offset, size).stream().map(SupplierClaimService::summary).toList();
-        return new SupplierClaimPage(rows, page, size, total, (int) ((total + size - 1) / size));
+        ClaimSpecifications.Filter filter = new ClaimSpecifications.Filter(status, f.supplierId(), f.branchId(), type, search, f.from(), f.to());
+        Page<SupplierClaim> found = claims.findAll(ClaimSpecifications.supplier(tenantId, filter), Paging.at(page, size));
+        Map<UUID, Long> lines = found.isEmpty() ? Map.of()
+                : claims.lineCounts(tenantId, found.map(SupplierClaim::getId).getContent()).stream().collect(Collectors
+                        .toMap(SupplierClaimRepository.LineCount::getId, SupplierClaimRepository.LineCount::getLineCount));
+        Map<String, String> labels = labels();
+        List<SupplierClaimSummaryResponse> rows = found.map(c -> mapper.toSummary(c, labels.getOrDefault(c.getClaimType(), c.getClaimType()),
+                lines.getOrDefault(c.getId(), 0L).intValue())).getContent();
+        return new SupplierClaimPageResponse(rows, page, size, found.getTotalElements(), found.getTotalPages());
     }
 
     @Transactional(readOnly = true)
-    public SupplierClaimDetail get(UUID id) {
-        permissions.require(VIEW);
+    public SupplierClaimDetailResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return detail(tenantId, find(tenantId, id, false));
+        return detail(claims.findWithLines(tenantId, id).orElseThrow(SupplierClaimService::notFound));
     }
 
     @Transactional(readOnly = true)
-    public SupplierClaimOptions options() {
-        permissions.require(MANAGE);
+    public SupplierClaimOptionsResponse options() {
         UUID tenantId = TenantContext.requireTenantId();
-        return new SupplierClaimOptions(
-                usableBranches(tenantId).stream()
-                        .map(b -> new SupplierClaimBranch(b.id(), b.name(), b.code(), b.headOffice())).toList(),
-                store.claimTypes().stream().map(t -> new SupplierClaimType(t.code(), t.label())).toList(),
+        return new SupplierClaimOptionsResponse(
+                usableBranches(tenantId).stream().map(mapper::toBranch).toList(),
+                lookups.options(TYPES).stream().map(mapper::toType).toList(),
                 properties.maxLines(), SupplierClaimRules.NOTES_MAX, SupplierClaimRules.LINE_NOTES_MAX,
                 SupplierClaimRules.BATCH_NO_MAX, SupplierClaimRules.REASON_MAX, SupplierClaimRules.CREDIT_NOTE_NO_MAX,
                 Arrays.stream(SupplierClaimStatus.values()).map(Enum::name).toList());
@@ -208,209 +192,230 @@ public class SupplierClaimService {
     // ------------------------------------------------------------------ writes
 
     @Transactional
-    public Created create(NewClaim cmd, UUID idempotencyKey) {
-        permissions.require(MANAGE);
+    public SupplierClaimCreatedResponse create(SupplierClaimCreateRequest cmd, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {
-            Header earlier = store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
+            claims.lock("supplier-claim:" + tenantId + ":" + idempotencyKey);
+            SupplierClaim earlier = claims.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey).orElse(null);
             if (earlier != null) {
-                return replay(tenantId, earlier, cmd);
+                return replay(earlier, cmd);
             }
         }
         LocalDate docDate = LocalDate.now(clock);
         String type = claimType(cmd.claimType());
-        List<SupplierClaimStore.NewLine> lines = checkLines(cmd.lines());
+        List<CheckedLine> lines = checkLines(cmd.lines());
         String notes = notes(cmd.notes());
         SupplierRef supplier = activeSupplier(tenantId, cmd.supplierId());
         checkItems(cmd.lines());
         UUID branchId = branch(tenantId, cmd.branchId());
         UUID fyId = years.on(branchId, docDate).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CLAIM_NO_FINANCIAL_YEAR",
+                ErrorKind.RULE_VIOLATION, "RETURNS_CLAIM_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
         // A missing / inactive / used-up series is a 409 TENANCY_NUMBER_SERIES_* Problem with its own friendly text.
         String docNo = numbers.next(branchId, DOC_TYPE, fyId, null).number();
-        BigDecimal total = lines.stream().map(SupplierClaimStore.NewLine::amount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        UUID id;
-        try {
-            id = store.insert(new SupplierClaimStore.NewClaim(tenantId, branchId, fyId, docNo, docDate, supplier.id(),
-                    type, notes, total, idempotencyKey, userId, clock.instant()), lines);
-        } catch (DuplicateKeyException e) {
-            // The same key arrived twice at the same moment: the unique index let one through, return that one.
-            Header earlier = idempotencyKey == null ? null
-                    : store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
-            if (earlier == null) {
-                throw e;
-            }
-            return replay(tenantId, earlier, cmd);
-        }
-        SupplierClaimDetail claim = detail(tenantId, find(tenantId, id, false));
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SUPPLIER_CLAIM, id,
-                "Supplier claim " + docNo + " on " + supplier.name()).after(snapshot(claim)));
-        return new Created(claim, false);
+        SupplierClaim claim = new SupplierClaim(tenantId,
+                new Claim.Number(places.getReferenceById(branchId), fyId, docNo, docDate),
+                content(tenantId, supplier.id(), type, notes, lines), idempotencyKey, userId, clock.instant());
+        claims.saveAndFlush(claim);
+        SupplierClaimDetailResponse created = detail(claim);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SUPPLIER_CLAIM, claim.getId(),
+                "Supplier claim " + docNo + " on " + supplier.name()).after(snapshot(created)));
+        return new SupplierClaimCreatedResponse(created, false);
     }
 
-    /** OPEN to SUBMITTED: the claim went to the supplier. {@code ifMatch} is the version the screen read. */
+    /**
+     * Changes an OPEN claim: the supplier, the type, the notes and the lines, which are replaced. The number, the claim date
+     * and the branch stay, and the person must work at that branch. The same checks as raising it.
+     */
     @Transactional
-    public SupplierClaimDetail submit(UUID id, String ifMatch) {
-        permissions.require(MANAGE);
+    public SupplierClaimDetailResponse update(UUID id, SupplierClaimCreateRequest cmd, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header claim = find(tenantId, id, true);
-        checkVersion(claim, ifMatch);
-        if (!status(claim.status()).canSubmit()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_CLAIM_NOT_SUBMITTABLE",
+        SupplierClaim claim = claims.findForUpdate(tenantId, id).orElseThrow(SupplierClaimService::notFound);
+        checkVersion(claim, version);
+        if (!claim.getStatus().canSubmit()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_CLAIM_NOT_EDITABLE",
+                    "Only a claim that has not been sent to the supplier can be changed.");
+        }
+        branch(tenantId, claim.getPlace().getId());
+        claims.findWithLines(tenantId, id); // reads the lines and names into the locked claim
+        SupplierClaimDetailResponse before = detail(claim);
+        String type = claimType(cmd.claimType());
+        List<CheckedLine> lines = checkLines(cmd.lines());
+        String notes = notes(cmd.notes());
+        if (!claim.getParty().getId().equals(cmd.supplierId())) {
+            activeSupplier(tenantId, cmd.supplierId());
+        }
+        checkItems(cmd.lines());
+        claim.removeLines();
+        claims.flush();
+        claim.change(content(tenantId, cmd.supplierId(), type, notes, lines), TenantContext.userId().orElse(null),
+                clock.instant());
+        SupplierClaimDetailResponse after = saved(tenantId, claim);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_CLAIM, id,
+                "Changed supplier claim " + claim.getDocNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
+    }
+
+    /** OPEN to SUBMITTED: the claim went to the supplier. {@code version} is the one the screen read. */
+    @Transactional
+    public SupplierClaimDetailResponse submit(UUID id, long version) {
+        UUID tenantId = TenantContext.requireTenantId();
+        SupplierClaim claim = claims.findForUpdate(tenantId, id).orElseThrow(SupplierClaimService::notFound);
+        checkVersion(claim, version);
+        if (!claim.getStatus().canSubmit()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_CLAIM_NOT_SUBMITTABLE",
                     "Only a claim that is still open can be marked as sent to the supplier.");
         }
-        store.markSubmitted(tenantId, id, TenantContext.userId().orElse(null), clock.instant());
-        SupplierClaimDetail after = detail(tenantId, find(tenantId, id, false));
+        Map<String, Object> was = statusSnapshot(claim.getStatus().name());
+        claim.submit(TenantContext.userId().orElse(null), clock.instant());
+        SupplierClaimDetailResponse after = saved(tenantId, claim);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_CLAIM, id,
-                "Sent supplier claim " + claim.docNo() + " to the supplier")
-                .before(statusSnapshot(claim.status())).after(statusSnapshot(after.status())));
+                "Sent supplier claim " + claim.getDocNo() + " to the supplier")
+                .before(was).after(statusSnapshot(after.status())));
         return after;
     }
 
     /** SUBMITTED to SETTLED: the supplier's credit note arrived. */
     @Transactional
-    public SupplierClaimDetail settle(UUID id, String creditNoteNo, LocalDate creditNoteDate, String creditAmount,
-            String ifMatch) {
-        permissions.require(MANAGE);
+    public SupplierClaimDetailResponse settle(UUID id, String creditNoteNo, LocalDate creditNoteDate, String creditAmount,
+            long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header claim = find(tenantId, id, true);
-        checkVersion(claim, ifMatch);
-        if (!status(claim.status()).canAnswer()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_CLAIM_NOT_ANSWERABLE",
+        SupplierClaim claim = claims.findForUpdate(tenantId, id).orElseThrow(SupplierClaimService::notFound);
+        checkVersion(claim, version);
+        if (!claim.getStatus().canAnswer()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_CLAIM_NOT_ANSWERABLE",
                     "A credit note can only be recorded for a claim that was sent to the supplier and is still waiting.");
         }
         String no = SupplierClaimRules.clean(creditNoteNo);
         if (no == null || no.length() > SupplierClaimRules.CREDIT_NOTE_NO_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_CREDIT_NO_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_CREDIT_NO_INVALID",
                     "Enter the credit note number, up to " + SupplierClaimRules.CREDIT_NOTE_NO_MAX + " characters.")
                     .setProperty("field", "creditNoteNo");
         }
-        SupplierClaimRules.checkCreditNoteDate(creditNoteDate, claim.docDate(), LocalDate.now(clock));
+        SupplierClaimRules.checkCreditNoteDate(creditNoteDate, claim.getDocDate(), LocalDate.now(clock));
         BigDecimal amount = SupplierClaimRules.creditAmount(creditAmount);
-        store.markSettled(tenantId, id, no, creditNoteDate, amount, TenantContext.userId().orElse(null),
+        Map<String, Object> was = statusSnapshot(claim.getStatus().name());
+        claim.settle(new Claim.CreditNote(no, creditNoteDate, amount), TenantContext.userId().orElse(null),
                 clock.instant());
-        SupplierClaimDetail after = detail(tenantId, find(tenantId, id, false));
-        Map<String, Object> was = statusSnapshot(claim.status());
+        SupplierClaimDetailResponse after = saved(tenantId, claim);
         Map<String, Object> now = statusSnapshot(after.status());
         now.put("creditNoteNo", no);
         now.put("creditNoteDate", creditNoteDate.toString());
         now.put("creditAmount", after.creditAmount());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_CLAIM, id,
-                "Recorded the credit note " + no + " for supplier claim " + claim.docNo()).before(was).after(now));
+                "Recorded the credit note " + no + " for supplier claim " + claim.getDocNo()).before(was).after(now));
         return after;
     }
 
     /** SUBMITTED to REJECTED: the supplier refused the claim; the reason is kept. */
     @Transactional
-    public SupplierClaimDetail reject(UUID id, String reasonText, String ifMatch) {
-        permissions.require(MANAGE);
+    public SupplierClaimDetailResponse reject(UUID id, String reasonText, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header claim = find(tenantId, id, true);
-        checkVersion(claim, ifMatch);
-        if (!status(claim.status()).canAnswer()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_CLAIM_NOT_ANSWERABLE",
+        SupplierClaim claim = claims.findForUpdate(tenantId, id).orElseThrow(SupplierClaimService::notFound);
+        checkVersion(claim, version);
+        if (!claim.getStatus().canAnswer()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_CLAIM_NOT_ANSWERABLE",
                     "Only a claim that was sent to the supplier and is still waiting can be marked as refused.");
         }
         return close(tenantId, claim, SupplierClaimStatus.REJECTED, reason(reasonText), "Marked supplier claim "
-                + claim.docNo() + " as refused by the supplier");
+                + claim.getDocNo() + " as refused by the supplier");
     }
 
     /** OPEN to CANCELLED, with a reason; the claim stays on record. */
     @Transactional
-    public SupplierClaimDetail cancel(UUID id, String reasonText, String ifMatch) {
-        permissions.require(MANAGE);
+    public SupplierClaimDetailResponse cancel(UUID id, String reasonText, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header claim = find(tenantId, id, true);
-        checkVersion(claim, ifMatch);
-        if (!status(claim.status()).canCancel()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_CLAIM_NOT_CANCELLABLE",
+        SupplierClaim claim = claims.findForUpdate(tenantId, id).orElseThrow(SupplierClaimService::notFound);
+        checkVersion(claim, version);
+        if (!claim.getStatus().canCancel()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_CLAIM_NOT_CANCELLABLE",
                     "Only a claim that has not been sent to the supplier can be cancelled.");
         }
         return close(tenantId, claim, SupplierClaimStatus.CANCELLED, reason(reasonText),
-                "Cancelled supplier claim " + claim.docNo());
+                "Cancelled supplier claim " + claim.getDocNo());
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private SupplierClaimDetail close(UUID tenantId, Header claim, SupplierClaimStatus to, String reason,
+    private SupplierClaimDetailResponse close(UUID tenantId, SupplierClaim claim, SupplierClaimStatus to, String reason,
             String summary) {
-        store.markClosed(tenantId, claim.id(), to.name(), reason, TenantContext.userId().orElse(null), clock.instant());
-        SupplierClaimDetail after = detail(tenantId, find(tenantId, claim.id(), false));
+        Map<String, Object> was = statusSnapshot(claim.getStatus().name());
+        claim.close(to, reason, TenantContext.userId().orElse(null), clock.instant());
+        SupplierClaimDetailResponse after = saved(tenantId, claim);
         Map<String, Object> now = statusSnapshot(after.status());
         now.put("closeReason", reason);
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_CLAIM, claim.id(), summary)
-                .before(statusSnapshot(claim.status())).after(now));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_CLAIM, claim.getId(), summary)
+                .before(was).after(now));
         return after;
     }
 
     private static String reason(String text) {
         String reason = SupplierClaimRules.clean(text);
         if (reason == null || reason.length() > SupplierClaimRules.REASON_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_REASON_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_REASON_INVALID",
                     "Say why, in up to " + SupplierClaimRules.REASON_MAX + " characters.").setProperty("field", "reason");
         }
         return reason;
     }
 
-    private Created replay(UUID tenantId, Header earlier, NewClaim cmd) {
-        if (!earlier.supplierId().equals(cmd.supplierId()) || earlier.lineCount() != cmd.lines().size()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMMON_IDEMPOTENCY_MISMATCH",
+    private SupplierClaimCreatedResponse replay(SupplierClaim earlier, SupplierClaimCreateRequest cmd) {
+        if (!earlier.getParty().getId().equals(cmd.supplierId()) || earlier.getLines().size() != cmd.lines().size()) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMMON_IDEMPOTENCY_MISMATCH",
                     "This request was already used for a different supplier claim.");
         }
-        return new Created(detail(tenantId, earlier), true);
+        return new SupplierClaimCreatedResponse(detail(earlier), true);
     }
 
     /** The type must be one of the platform list; returns it as stored (upper case). */
     private String claimType(String text) {
         String wanted = text == null ? "" : text.trim();
-        return store.claimTypes().stream().map(SupplierClaimStore.ClaimType::code)
+        return lookups.options(TYPES).stream().map(LookupLists.LookupItem::code)
                 .filter(c -> c.equalsIgnoreCase(wanted)).findFirst().orElseThrow(() -> new MarunthagamException(
-                        HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_TYPE_INVALID", "Choose what the claim is for: "
-                        + store.claimTypes().stream().map(SupplierClaimStore.ClaimType::label)
+                        ErrorKind.INVALID, "RETURNS_CLAIM_TYPE_INVALID", "Choose what the claim is for: "
+                        + lookups.options(TYPES).stream().map(LookupLists.LookupItem::label)
                                 .collect(Collectors.joining(" or ")) + ".").setProperty("field", "claimType"));
     }
 
     /** Count, quantity, rate and duplicate checks (no database needed); returns the lines parsed with their amounts. */
-    private List<SupplierClaimStore.NewLine> checkLines(List<NewLine> lines) {
+    private List<CheckedLine> checkLines(List<SupplierClaimLineRequest> lines) {
         if (lines == null || lines.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_LINES_REQUIRED",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_LINES_REQUIRED",
                     "Add at least one batch to the claim.").setProperty("field", "lines");
         }
         if (lines.size() > properties.maxLines()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_TOO_MANY_LINES",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_TOO_MANY_LINES",
                     "A claim can have at most " + properties.maxLines() + " lines. Split it into two claims.")
                     .setProperty("field", "lines");
         }
         Set<String> seen = new HashSet<>();
-        List<SupplierClaimStore.NewLine> out = new ArrayList<>();
+        List<CheckedLine> out = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
-            NewLine l = lines.get(i);
+            SupplierClaimLineRequest l = lines.get(i);
             String path = "lines[" + i + "]";
             if (l.itemId() == null) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_ITEM_REQUIRED",
+                throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_ITEM_REQUIRED",
                         "Choose the medicine.").setProperty("field", path + ".itemId");
             }
             String batchNo = SupplierClaimRules.batchNo(l.batchNo(), path + ".batchNo");
             if (l.expiryDate() == null) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_EXPIRY_REQUIRED",
+                throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_EXPIRY_REQUIRED",
                         "Enter the expiry date.").setProperty("field", path + ".expiryDate");
             }
             BigDecimal qty = SupplierClaimRules.qty(l.qty(), path + ".qty");
             BigDecimal rate = SupplierClaimRules.rate(l.rate(), path + ".rate");
             String lineNotes = SupplierClaimRules.clean(l.notes());
             if (lineNotes != null && lineNotes.length() > SupplierClaimRules.LINE_NOTES_MAX) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_NOTES_INVALID",
+                throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_NOTES_INVALID",
                         "Notes can be up to " + SupplierClaimRules.LINE_NOTES_MAX + " characters.")
                         .setProperty("field", path + ".notes");
             }
             if (!seen.add(SupplierClaimRules.lineKey(l.itemId(), batchNo, l.expiryDate()))) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CLAIM_DUPLICATE_BATCH",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_CLAIM_DUPLICATE_BATCH",
                         "This medicine with the same batch and expiry is already on the claim. Add its quantity to "
                                 + "that line instead.").setProperty("field", path + ".batchNo");
             }
-            out.add(new SupplierClaimStore.NewLine(l.itemId(), batchNo, l.expiryDate(), qty, rate,
+            out.add(new CheckedLine(l.itemId(), batchNo, l.expiryDate(), qty, rate,
                     SupplierClaimRules.amount(qty, rate), lineNotes));
         }
         return out;
@@ -419,20 +424,20 @@ public class SupplierClaimService {
     private static String notes(String text) {
         String t = SupplierClaimRules.clean(text);
         if (t != null && t.length() > SupplierClaimRules.NOTES_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_NOTES_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_NOTES_INVALID",
                     "Notes can be up to " + SupplierClaimRules.NOTES_MAX + " characters.").setProperty("field", "notes");
         }
         return t;
     }
 
-    private void checkItems(List<NewLine> lines) {
+    private void checkItems(List<SupplierClaimLineRequest> lines) {
         for (int i = 0; i < lines.size(); i++) {
             String field = "lines[" + i + "].itemId";
             ItemRef item = catalog.findItem(lines.get(i).itemId()).orElseThrow(() -> new MarunthagamException(
-                    HttpStatus.NOT_FOUND, "RETURNS_CLAIM_ITEM_NOT_FOUND", "This medicine doesn't exist.")
+                    ErrorKind.NOT_FOUND, "RETURNS_CLAIM_ITEM_NOT_FOUND", "This medicine doesn't exist.")
                     .setProperty("field", field));
             if (!item.active()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CLAIM_ITEM_INACTIVE",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_CLAIM_ITEM_INACTIVE",
                         item.name() + " is not active, so it can't be claimed.").setProperty("field", field);
             }
         }
@@ -440,9 +445,9 @@ public class SupplierClaimService {
 
     private SupplierRef activeSupplier(UUID tenantId, UUID supplierId) {
         SupplierRef s = suppliers.find(tenantId, supplierId).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
+                ErrorKind.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
         if (!s.active()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CLAIM_SUPPLIER_INACTIVE",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_CLAIM_SUPPLIER_INACTIVE",
                     s.name() + " is not active, so you can't raise a claim on them.");
         }
         return s;
@@ -460,66 +465,63 @@ public class SupplierClaimService {
         List<BranchSummary> usable = usableBranches(tenantId);
         if (wanted != null) {
             return usable.stream().map(BranchSummary::id).filter(wanted::equals).findFirst().orElseThrow(
-                    () -> new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_BRANCH_INVALID",
+                    () -> new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_BRANCH_INVALID",
                             "Choose one of the branches you work at.").setProperty("field", "branchId"));
         }
         if (usable.size() == 1) {
             return usable.get(0).id();
         }
         if (usable.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CLAIM_NO_BRANCH",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_CLAIM_NO_BRANCH",
                     "You are not assigned to a branch yet. Ask the owner to add you to one.");
         }
-        throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CLAIM_BRANCH_REQUIRED",
+        throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CLAIM_BRANCH_REQUIRED",
                 "Choose the branch the claim is raised from.").setProperty("field", "branchId");
     }
 
-    private Header find(UUID tenantId, UUID id, boolean forUpdate) {
-        return store.find(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "RETURNS_CLAIM_NOT_FOUND", "This supplier claim doesn't exist."));
+    private static MarunthagamException notFound() {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "RETURNS_CLAIM_NOT_FOUND",
+                "This supplier claim doesn't exist.");
     }
 
-    private static void checkVersion(Header claim, String ifMatch) {
-        if (Versions.fromIfMatch(ifMatch) != claim.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+    private static void checkVersion(SupplierClaim claim, long version) {
+        if (version != claim.getVersion()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
     }
 
     private static SupplierClaimStatus status(String text) {
-        return SupplierClaimStatus.parse(text).orElseThrow(() -> new MarunthagamException(HttpStatus.BAD_REQUEST,
+        return SupplierClaimStatus.parse(text).orElseThrow(() -> new MarunthagamException(ErrorKind.INVALID,
                 "RETURNS_STATUS_INVALID", "Status must be one of " + Arrays.stream(SupplierClaimStatus.values())
                         .map(Enum::name).collect(Collectors.joining(", ")) + ".").setProperty("field", "status"));
     }
 
-    private SupplierClaimDetail detail(UUID tenantId, Header h) {
-        List<SupplierClaimLine> lines = store.lines(tenantId, h.id()).stream()
-                .map(l -> new SupplierClaimLine(l.lineNo(), l.itemId(), l.itemCode(), l.itemName(), l.batchNo(),
-                        l.expiryDate(), l.expiryDate().isBefore(h.docDate()), qty(l.qty()), money(l.rate()),
-                        money(l.amount()), l.notes()))
-                .toList();
-        return new SupplierClaimDetail(h.id(), h.branchId(), h.branchName(), h.fyId(), h.docNo(), h.docDate(),
-                new SupplierClaimSupplier(h.supplierId(), h.supplierCode(), h.supplierName()), h.claimType(),
-                h.claimTypeLabel(), h.notes(), h.status(), money(h.claimedTotal()), h.submittedAt(), h.creditNoteNo(),
-                h.creditNoteDate(), h.creditAmount() == null ? null : money(h.creditAmount()), h.settledAt(),
-                h.closedAt(), h.closeReason(), h.createdAt(), h.version(), lines);
+    /** The claim's content for saving, with the medicines read in one go. */
+    private Claim.Content content(UUID tenantId, UUID supplierId, String type, String notes, List<CheckedLine> lines) {
+        Map<UUID, ReturnItem> byId = items.findByTenantIdAndIdIn(tenantId,
+                lines.stream().map(CheckedLine::itemId).distinct().toList()).stream()
+                .collect(Collectors.toMap(ReturnItem::getId, Function.identity()));
+        return new Claim.Content(parties.getReferenceById(supplierId), type, notes, lines.stream()
+                .map(l -> new Claim.LineContent(byId.get(l.itemId()), l.batchNo(), l.expiryDate(), l.qty(), l.rate(),
+                        l.amount(), l.notes())).toList());
     }
 
-    private static SupplierClaimSummary summary(Header h) {
-        return new SupplierClaimSummary(h.id(), h.branchId(), h.branchName(), h.docNo(), h.docDate(), h.supplierId(),
-                h.supplierName(), h.claimType(), h.claimTypeLabel(), h.status(), h.lineCount(),
-                money(h.claimedTotal()), h.creditAmount() == null ? null : money(h.creditAmount()), h.version());
+    /** Saves the locked claim, which raises its version, and reads what its screen shows. */
+    private SupplierClaimDetailResponse saved(UUID tenantId, SupplierClaim claim) {
+        claims.flush(); // not save(): the claim is already managed, and merging it would copy its new lines
+        return detail(claims.findWithLines(tenantId, claim.getId()).orElse(claim));
     }
 
-    private static String money(BigDecimal v) {
-        return v.setScale(SupplierClaimRules.MONEY_SCALE, RoundingMode.HALF_UP).toPlainString();
+    private SupplierClaimDetailResponse detail(SupplierClaim claim) {
+        return mapper.toDetail(claim, labels().getOrDefault(claim.getClaimType(), claim.getClaimType()));
     }
 
-    private static String qty(BigDecimal v) {
-        return v.setScale(SupplierClaimRules.QTY_SCALE, RoundingMode.HALF_UP).toPlainString();
+    private Map<String, String> labels() {
+        return names.of(TYPES);
     }
 
-    private static Map<String, Object> snapshot(SupplierClaimDetail c) {
+    private static Map<String, Object> snapshot(SupplierClaimDetailResponse c) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("docNo", c.docNo());
         m.put("status", c.status());
@@ -529,7 +531,7 @@ public class SupplierClaimService {
         m.put("docDate", c.docDate().toString());
         m.put("claimedTotal", c.claimedTotal());
         List<Map<String, String>> lines = new ArrayList<>();
-        for (SupplierClaimLine l : c.lines()) {
+        for (SupplierClaimLineResponse l : c.lines()) {
             Map<String, String> line = new LinkedHashMap<>();
             line.put("itemId", l.itemId().toString());
             line.put("batchNo", l.batchNo());

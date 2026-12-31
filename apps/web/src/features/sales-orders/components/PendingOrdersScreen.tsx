@@ -95,7 +95,8 @@ function PickSheet({ order, canManage, onCancel, onDone }: { order: PendingOrder
   const invoice = useInvoiceOrder();
   const key = useIdempotencyKey();
   const pharmacists = usePharmacists({ status: "ACTIVE" }, 0, true);
-  const [pharmacistId, setPharmacistId] = useState("");
+  const [chosen, setPharmacistId] = useState("");
+  const pharmacistId = chosen || (pharmacists.data?.items?.find((p) => p.mine)?.id ?? "");
   const [edits, setEdits] = useState<Record<string, { qty?: string; freeQty?: string }>>({});
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -135,6 +136,7 @@ function PickSheet({ order, canManage, onCancel, onDone }: { order: PendingOrder
             <span className="text-[13.5px] font-medium text-ink">{l.itemName}</span>
             <span className="text-[12.5px] tabular-nums text-ink-2">{l.pending} to send ({l.pendingQty} + {l.pendingFree} free)</span>
           </div>
+          {l.rack && <p className="text-[12.5px] text-ink-2" data-testid="pick-rack">{`Rack ${l.rack}`}</p>}
           {(l.allocations ?? []).map((a) => {
             const e = entries.find((x) => x.batchId === a.batchId && x.orderLineId === l.orderLineId)!;
             return (

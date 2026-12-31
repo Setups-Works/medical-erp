@@ -172,7 +172,7 @@ function Body({ action, today, onClose }: { action: EwayAction; today: string; o
         )}
         {action.kind === "generated" && (
           <>
-            <Field label="E-way bill number" error={errors.ewbNo?.message} hint="12 digits, from the portal" required>
+            <Field label="E-way bill number" error={errors.ewbNo?.message} hint="12 or 14 digits, from the portal" required>
               <Input inputMode="numeric" autoComplete="off" autoFocus {...form.register("ewbNo")} data-testid="ew-number" />
             </Field>
             <div className="grid gap-3 sm:grid-cols-2">

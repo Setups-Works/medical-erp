@@ -120,7 +120,7 @@ export function CustomerClaimsScreen({ switcher }: { switcher?: ReactNode }) {
           <CustomerClaimsList rows={rows} loading={claims.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="ccl-not-built">
-          {CUSTOMER_CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and record it again.
+          {CUSTOMER_CLAIM_NOT_BUILT} An open claim can be changed until it is closed.
         </p>
       </ListPage>
 
