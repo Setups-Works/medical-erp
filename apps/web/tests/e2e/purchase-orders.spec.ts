@@ -184,8 +184,9 @@ test.describe("purchase orders", () => {
   test("an empty order says what is missing, and a bad quantity names its medicine", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/orders/new/");
-    // The dialog cannot start without a supplier.
-    await expect(page.getByTestId("pos-edit-save")).toBeDisabled();
+    // Starting without a supplier says so and stays in the dialog.
+    await page.getByTestId("pos-edit-save").click();
+    await expect(page.getByRole("dialog").getByText("Choose the supplier.")).toBeVisible();
     await pickSupplier(page);
     await page.getByTestId("pos-save").click();
     await expect(page.getByTestId("pos-error")).toHaveText("Add at least one medicine to the order.");
@@ -203,9 +204,10 @@ test.describe("purchase orders", () => {
     await setFlag(page, "branches");
     await page.goto("/purchase/orders/new/");
     await page.getByTestId("po-supplier-picker-results").getByRole("button", { name: /Sample Distributors/ }).click();
-    // The order cannot start until the branch is chosen.
-    await expect(page.getByTestId("pos-edit-save")).toBeDisabled();
-    await page.getByRole("combobox", { name: /Branch/ }).click();
+    // Starting without a branch says so and stays in the dialog.
+    await page.getByTestId("pos-edit-save").click();
+    await expect(page.getByRole("dialog").getByText("Choose a branch.")).toBeVisible();
+    await page.getByRole("combobox", { name: /branch/ }).click();
     await page.getByRole("option", { name: /City branch/ }).click();
     await page.getByTestId("pos-edit-save").click();
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
@@ -237,8 +239,11 @@ test.describe("purchase orders", () => {
     await page.getByTestId("pos-save").click();
     await expect(page.getByTestId("po-series-error")).toContainText("Numbering for purchase orders isn't set up for this branch and year.");
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
-    await page.getByRole("link", { name: "Open Number series" }).click();
-    await expect(page).toHaveURL(/\/admin\/number-series\/$/);
+    // The numbers are created beside the order, so nothing typed is lost.
+    await page.getByRole("button", { name: "Create numbers" }).click();
+    await expect(page.getByRole("dialog", { name: "Create numbers" })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(qty(page)).toHaveValue("1");
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {
