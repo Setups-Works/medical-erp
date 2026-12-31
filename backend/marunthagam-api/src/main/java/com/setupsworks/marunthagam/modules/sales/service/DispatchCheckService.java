@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -16,6 +17,9 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallan;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanLine;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanStatus;
 import com.setupsworks.marunthagam.modules.sales.domain.DispatchCheck;
 import com.setupsworks.marunthagam.modules.sales.domain.DispatchCheckRules;
 import com.setupsworks.marunthagam.modules.sales.domain.DispatchCheckRules.Expected;
@@ -32,7 +36,7 @@ import com.setupsworks.marunthagam.modules.sales.dto.response.DispatchCheckScanR
 import com.setupsworks.marunthagam.modules.sales.dto.response.DispatchCheckScanResultResponse;
 import com.setupsworks.marunthagam.modules.sales.mapper.DispatchCheckMapper;
 import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
-import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore;
+import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanRepository;
 import com.setupsworks.marunthagam.modules.sales.repository.DispatchCheckRepository;
 import com.setupsworks.marunthagam.modules.sales.repository.DispatchCheckRepository.CheckRow;
 import com.setupsworks.marunthagam.modules.sales.repository.DispatchCheckScanRepository;
@@ -74,14 +78,14 @@ public class DispatchCheckService {
     private final DispatchCheckRepository checks;
     private final DispatchCheckScanRepository scans;
     private final DispatchCheckMapper mapper;
-    private final DeliveryChallanStore challans;
+    private final DeliveryChallanRepository challans;
     private final BranchAccess branchAccess;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
     DispatchCheckService(DispatchCheckRepository checks, DispatchCheckScanRepository scans, DispatchCheckMapper mapper,
-            DeliveryChallanStore challans, BranchAccess branchAccess, PermissionChecker permissions, AuditRecorder audit,
+            DeliveryChallanRepository challans, BranchAccess branchAccess, PermissionChecker permissions, AuditRecorder audit,
             Clock clock) {
         this.checks = checks;
         this.scans = scans;
@@ -133,22 +137,22 @@ public class DispatchCheckService {
         if (earlier != null) {
             return detail(tenantId, earlier);
         }
-        DeliveryChallanStore.Header challan = challans.find(tenantId, challanId, true).orElseThrow(() ->
+        DeliveryChallan challan = challans.findForUpdate(tenantId, challanId).orElseThrow(() ->
                 new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist."));
         // The challan is held now: another checker may have opened the check a moment before.
         CheckRow meanwhile = checks.findRowOfChallan(tenantId, challanId).orElse(null);
         if (meanwhile != null) {
             return detail(tenantId, meanwhile);
         }
-        if (!"PACKED".equals(challan.status())) {
+        if (challan.getStatus() != DeliveryChallanStatus.PACKED) {
             throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_DISPATCH_CHECK_NOT_PACKED",
-                    "Only a packed challan can be checked. This one is " + challan.status().toLowerCase() + ".");
+                    "Only a packed challan can be checked. This one is " + challan.getStatus().name().toLowerCase(Locale.ROOT) + ".");
         }
-        requireBranch(tenantId, challan.branchId());
-        UUID id = checks.saveAndFlush(new DispatchCheck(tenantId, challan.branchId(), challanId, userId, clock.instant())).getId();
+        requireBranch(tenantId, challan.getBranchId());
+        UUID id = checks.saveAndFlush(new DispatchCheck(tenantId, challan.getBranchId(), challanId, userId, clock.instant())).getId();
         DispatchCheckResponse created = detail(tenantId, id);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.DISPATCH_CHECK, id,
-                "Started checking delivery challan " + challan.docNo())
+                "Started checking delivery challan " + challan.getDocNo())
                 .after(Map.of("challanId", challanId.toString(), "status", "OPEN")));
         return created;
     }
@@ -268,14 +272,14 @@ public class DispatchCheckService {
     }
 
     private DispatchCheckResponse detail(UUID tenantId, CheckRow c) {
-        List<DeliveryChallanStore.Line> lines = challans.lines(tenantId, c.getChallanId());
+        List<DeliveryChallanLine> lines = challans.findByTenantIdAndId(tenantId, c.getChallanId()).orElseThrow(DispatchCheckService::notFound).getLines();
         List<ScanRow> scanned = scans.findRows(tenantId, c.getId());
         Map<UUID, String[]> names = new LinkedHashMap<>();
-        lines.forEach(l -> names.put(l.itemId(), new String[] {l.itemCode(), l.itemName()}));
+        lines.forEach(l -> names.put(l.getItemId(), new String[] {l.getItemCode(), l.getItemName()}));
         scanned.forEach(s -> names.putIfAbsent(s.getItemId(), new String[] {s.getItemCode(), s.getItemName()}));
         // The same medicine may sit on two order lines of one challan: its expected quantity is their sum.
         Map<UUID, BigDecimal> expected = new LinkedHashMap<>();
-        lines.forEach(l -> expected.merge(l.itemId(), l.qty().add(l.freeQty()), BigDecimal::add));
+        lines.forEach(l -> expected.merge(l.getItemId(), l.getPieces(), BigDecimal::add));
         List<Row> rows = DispatchCheckRules.reconcile(
                 expected.entrySet().stream().map(e -> new Expected(e.getKey(), e.getValue())).toList(),
                 scanned.stream().map(s -> new Scanned(s.getItemId(), s.getQty())).toList());

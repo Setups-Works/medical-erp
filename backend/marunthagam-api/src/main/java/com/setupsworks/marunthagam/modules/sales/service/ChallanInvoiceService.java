@@ -2,7 +2,7 @@ package com.setupsworks.marunthagam.modules.sales.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -12,23 +12,29 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallan;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanLine;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanStatus;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleInvoice;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanInvoiceRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceLineRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanInvoiceBatchResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanInvoiceChoiceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanInvoicePlanLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanInvoicePlanResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.OrderInvoicedResponse;
-import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore;
-import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore.Header;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SaleReferences;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,66 +48,47 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ChallanInvoiceService {
 
-    @Schema(name = "ChallanInvoiceChoice")
-    public record Choice(UUID id, String docNo, LocalDate docDate, String status, int lineCount, boolean chosen) {
-    }
-
-    @Schema(name = "ChallanInvoiceBatch")
-    public record PlanBatch(UUID batchId, String batchNo, LocalDate expiryDate, String onHand, String qty, String freeQty) {
-    }
-
-    @Schema(name = "ChallanInvoicePlanLine")
-    public record PlanLine(UUID orderLineId, UUID itemId, String itemCode, String itemName, String qty, String freeQty,
-            List<PlanBatch> batches, String shortfall, String overOrder) {
-    }
-
-    @Schema(name = "ChallanInvoicePlan")
-    public record Plan(UUID orderId, String orderNo, String customerName, String branchName, List<Choice> challans,
-            List<PlanLine> lines, boolean ready) {
-    }
-
     private record Sent(UUID orderLineId, UUID itemId, String itemCode, String itemName, BigDecimal qty, BigDecimal freeQty) {
-        Sent plus(DeliveryChallanStore.Line l) {
-            return new Sent(orderLineId, itemId, itemCode, itemName, qty.add(l.qty()), freeQty.add(l.freeQty()));
+        Sent plus(DeliveryChallanLine l) {
+            return new Sent(orderLineId, itemId, itemCode, itemName, qty.add(l.getQty()), freeQty.add(l.getFreeQty()));
         }
     }
 
-    private final DeliveryChallanStore store;
+    private final DeliveryChallanRepository repository;
+    private final SaleReferences references;
     private final OrderFulfilmentService fulfilment;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ChallanInvoiceService(DeliveryChallanStore store, OrderFulfilmentService fulfilment, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    ChallanInvoiceService(DeliveryChallanRepository repository, SaleReferences references, OrderFulfilmentService fulfilment, AuditRecorder audit, Clock clock) {
+        this.repository = repository;
+        this.references = references;
         this.fulfilment = fulfilment;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
-    public Plan plan(UUID id, List<UUID> challanIds) {
-        permissions.require(OrderFulfilmentService.FULFIL);
+    public ChallanInvoicePlanResponse plan(UUID id, List<UUID> challanIds) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header first = find(tenantId, id, false);
-        Map<UUID, OrderFulfilmentService.Open> open = fulfilment.open(tenantId, first.orderId());
-        List<Header> chosen = check(challans(tenantId, challanIds == null || challanIds.isEmpty() ? List.of(id) : challanIds, false));
-        if (!chosen.getFirst().orderId().equals(first.orderId())) {
+        DeliveryChallan first = find(tenantId, id, false);
+        Map<UUID, OrderFulfilmentService.Open> open = fulfilment.open(tenantId, first.getOrderId());
+        List<DeliveryChallan> chosen = check(challans(tenantId, challanIds == null || challanIds.isEmpty() ? List.of(id) : challanIds, false));
+        if (!chosen.getFirst().getOrderId().equals(first.getOrderId())) {
             throw mixed();
         }
-        List<UUID> chosenIds = chosen.stream().map(Header::id).toList();
-        List<Choice> choices = store.billable(tenantId, first.orderId()).stream()
-                .map(h -> new Choice(h.id(), h.docNo(), h.docDate(), h.status(), h.lineCount(), chosenIds.contains(h.id()))).toList();
+        List<UUID> chosenIds = chosen.stream().map(DeliveryChallan::getId).toList();
+        List<ChallanInvoiceChoiceResponse> choices = repository.findBillable(tenantId, first.getOrderId()).stream()
+                .map(h -> new ChallanInvoiceChoiceResponse(h.getId(), h.getDocNo(), h.getDocDate(), h.getStatus().name(), h.getLineCount(), chosenIds.contains(h.getId()))).toList();
         // Two order lines may be the same medicine: they share what each batch holds.
         Map<UUID, BigDecimal> onHand = new HashMap<>();
-        List<PlanLine> lines = new ArrayList<>();
+        List<ChallanInvoicePlanLineResponse> lines = new ArrayList<>();
         boolean ready = true;
-        for (Sent s : sent(tenantId, chosen).values()) {
+        for (Sent s : sent(chosen).values()) {
             OrderFulfilmentService.Open o = open.get(s.orderLineId());
             BigDecimal paidLeft = s.qty();
             BigDecimal freeLeft = s.freeQty();
-            List<PlanBatch> batches = new ArrayList<>();
+            List<ChallanInvoiceBatchResponse> batches = new ArrayList<>();
             for (Batch b : o == null ? List.<Batch>of() : o.batches()) {
                 BigDecimal here = onHand.getOrDefault(b.id(), b.onHandQty());
                 BigDecimal paid = paidLeft.min(here).max(BigDecimal.ZERO);
@@ -110,38 +97,41 @@ public class ChallanInvoiceService {
                 paidLeft = paidLeft.subtract(paid);
                 freeLeft = freeLeft.subtract(free);
                 // Every batch is listed, also with 0, so the one that was really packed can be chosen instead.
-                batches.add(new PlanBatch(b.id(), b.batchNo(), b.expiryDate(), qty(b.onHandQty()), qty(paid), qty(free)));
+                batches.add(new ChallanInvoiceBatchResponse(b.id(), b.batchNo(), b.expiryDate(), qty(b.onHandQty()), qty(paid), qty(free)));
             }
             BigDecimal shortfall = paidLeft.add(freeLeft);
             BigDecimal over = o == null ? s.qty().add(s.freeQty())
                     : s.qty().subtract(o.qty()).max(BigDecimal.ZERO).add(s.freeQty().subtract(o.freeQty()).max(BigDecimal.ZERO));
             ready &= shortfall.signum() == 0 && over.signum() == 0;
-            lines.add(new PlanLine(s.orderLineId(), s.itemId(), s.itemCode(), s.itemName(), qty(s.qty()), qty(s.freeQty()), batches, qty(shortfall), qty(over)));
+            lines.add(new ChallanInvoicePlanLineResponse(s.orderLineId(), s.itemId(), s.itemCode(), s.itemName(), qty(s.qty()), qty(s.freeQty()), batches, qty(shortfall), qty(over)));
         }
-        return new Plan(first.orderId(), first.orderNo(), first.customerName(), first.branchName(), choices, lines, ready);
+        return new ChallanInvoicePlanResponse(first.getOrderId(), first.getOrderNo(), first.getCustomerName(), first.getBranchName(), choices, lines, ready);
     }
 
     @Transactional
-    public OrderInvoicedResponse invoice(List<UUID> challanIds, UUID pharmacistId, String paymentMode, List<OrderInvoiceLineRequest> lines, UUID idempotencyKey) {
-        permissions.require(OrderFulfilmentService.FULFIL);
+    public OrderInvoicedResponse invoice(DeliveryChallanInvoiceRequest in, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
-        if (challanIds == null || challanIds.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_CHALLAN_CHOOSE", "Choose at least one challan to invoice.").setProperty("field", "challanIds");
+        if (in.challanIds() == null || in.challanIds().isEmpty()) {
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_CHALLAN_CHOOSE", "Choose at least one challan to invoice.").setProperty("field", "challanIds");
         }
-        List<Header> chosen = challans(tenantId, challanIds, true);
+        List<DeliveryChallan> chosen = challans(tenantId, in.challanIds(), true);
         // A retry of a request that already went through: say what it made instead of refusing it.
-        UUID billedBy = chosen.getFirst().invoiceId();
-        if (idempotencyKey != null && billedBy != null && chosen.stream().allMatch(h -> billedBy.equals(h.invoiceId())) && store.invoiceHasKey(tenantId, billedBy, idempotencyKey)) {
-            fulfilment.open(tenantId, chosen.getFirst().orderId());
-            return fulfilment.made(tenantId, chosen.getFirst().orderId(), billedBy);
+        UUID billedBy = chosen.getFirst().getInvoiceId();
+        if (idempotencyKey != null && billedBy != null && chosen.stream().allMatch(h -> billedBy.equals(h.getInvoiceId())) && repository.invoiceHasKey(tenantId, billedBy, idempotencyKey)) {
+            fulfilment.open(tenantId, chosen.getFirst().getOrderId());
+            return fulfilment.made(tenantId, chosen.getFirst().getOrderId(), billedBy);
         }
         check(chosen);
-        exactly(sent(tenantId, chosen), lines);
-        Header first = chosen.getFirst();
-        OrderInvoicedResponse made = fulfilment.invoice(first.orderId(), new OrderInvoiceRequest(pharmacistId, paymentMode, lines), idempotencyKey);
-        store.markInvoiced(tenantId, chosen.stream().map(Header::id).toList(), made.invoiceId(), TenantContext.userId().orElse(null), clock.instant());
-        for (Header h : chosen) {
-            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_CHALLAN, h.id(), "Invoiced delivery challan " + h.docNo() + " as " + made.invoiceNo())
+        List<OrderInvoiceLineRequest> lines = in.lines().stream().map(l -> new OrderInvoiceLineRequest(l.orderLineId(), l.batchId(), l.qty(), l.freeQty())).toList();
+        exactly(sent(chosen), lines);
+        DeliveryChallan first = chosen.getFirst();
+        OrderInvoicedResponse made = fulfilment.invoice(first.getOrderId(), new OrderInvoiceRequest(in.pharmacistId(), in.paymentMode(), lines), idempotencyKey);
+        UUID userId = TenantContext.userId().orElse(null);
+        Instant now = clock.instant();
+        SaleInvoice invoice = references.of(SaleInvoice.class, made.invoiceId());
+        for (DeliveryChallan h : chosen) {
+            h.billed(invoice, userId, now);
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_CHALLAN, h.getId(), "Invoiced delivery challan " + h.getDocNo() + " as " + made.invoiceNo())
                     .after(Map.of("invoiceId", made.invoiceId().toString(), "invoiceNo", made.invoiceNo())));
         }
         return made;
@@ -150,40 +140,40 @@ public class ChallanInvoiceService {
     // ------------------------------------------------------------------ helpers
 
     /** In id order, so two people billing overlapping challans lock them the same way round. */
-    private List<Header> challans(UUID tenantId, List<UUID> ids, boolean forUpdate) {
+    private List<DeliveryChallan> challans(UUID tenantId, List<UUID> ids, boolean forUpdate) {
         return ids.stream().filter(Objects::nonNull).distinct().sorted(Comparator.comparing(UUID::toString)).map(id -> find(tenantId, id, forUpdate)).toList();
     }
 
-    private Header find(UUID tenantId, UUID id, boolean forUpdate) {
-        return store.find(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist."));
+    private DeliveryChallan find(UUID tenantId, UUID id, boolean forUpdate) {
+        return (forUpdate ? repository.findForUpdate(tenantId, id) : repository.findByTenantIdAndId(tenantId, id)).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_CHALLAN_NOT_FOUND", "This delivery challan doesn't exist."));
     }
 
-    private static List<Header> check(List<Header> chosen) {
-        for (Header h : chosen) {
-            if (!h.orderId().equals(chosen.getFirst().orderId())) {
+    private static List<DeliveryChallan> check(List<DeliveryChallan> chosen) {
+        for (DeliveryChallan h : chosen) {
+            if (!h.getOrderId().equals(chosen.getFirst().getOrderId())) {
                 throw mixed();
             }
-            if (h.invoiceId() != null) {
-                throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_CHALLAN_ALREADY_INVOICED",
-                        "Challan " + h.docNo() + " is already invoiced" + (h.invoiceNo() == null ? "." : " as " + h.invoiceNo() + "."));
+            if (h.getInvoiceId() != null) {
+                throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_CHALLAN_ALREADY_INVOICED",
+                        "Challan " + h.getDocNo() + " is already invoiced" + (h.getInvoiceNo() == null ? "." : " as " + h.getInvoiceNo() + "."));
             }
-            if (!"DISPATCHED".equals(h.status()) && !"DELIVERED".equals(h.status())) {
-                throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_CHALLAN_NOT_SENT", "Challan " + h.docNo() + " hasn't been dispatched, so it can't be invoiced yet.");
+            if (h.getStatus() != DeliveryChallanStatus.DISPATCHED && h.getStatus() != DeliveryChallanStatus.DELIVERED) {
+                throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_CHALLAN_NOT_SENT", "Challan " + h.getDocNo() + " hasn't been dispatched, so it can't be invoiced yet.");
             }
         }
         return chosen;
     }
 
     private static MarunthagamException mixed() {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_ORDER_MIXED", "Choose challans of one order. Each order gets its own invoice.");
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_CHALLAN_ORDER_MIXED", "Choose challans of one order. Each order gets its own invoice.");
     }
 
-    private Map<UUID, Sent> sent(UUID tenantId, List<Header> chosen) {
+    private Map<UUID, Sent> sent(List<DeliveryChallan> chosen) {
         Map<UUID, Sent> out = new LinkedHashMap<>();
-        for (Header h : chosen) {
-            for (DeliveryChallanStore.Line l : store.lines(tenantId, h.id())) {
-                Sent start = new Sent(l.orderLineId(), l.itemId(), l.itemCode(), l.itemName(), BigDecimal.ZERO, BigDecimal.ZERO);
-                out.put(l.orderLineId(), out.getOrDefault(l.orderLineId(), start).plus(l));
+        for (DeliveryChallan h : chosen) {
+            for (DeliveryChallanLine l : h.getLines()) {
+                Sent start = new Sent(l.getOrderLineId(), l.getItemId(), l.getItemCode(), l.getItemName(), BigDecimal.ZERO, BigDecimal.ZERO);
+                out.put(l.getOrderLineId(), out.getOrDefault(l.getOrderLineId(), start).plus(l));
             }
         }
         return out;
@@ -196,7 +186,7 @@ public class ChallanInvoiceService {
         for (int i = 0; lines != null && i < lines.size(); i++) {
             OrderInvoiceLineRequest l = lines.get(i);
             if (!sent.containsKey(l.orderLineId())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_INVOICE_QTY_MISMATCH", "A medicine on the invoice isn't on the challans.")
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_CHALLAN_INVOICE_QTY_MISMATCH", "A medicine on the invoice isn't on the challans.")
                         .setProperty("field", "lines[" + i + "].orderLineId");
             }
             paid.merge(l.orderLineId(), OrderFulfilmentService.number(l.qty(), "lines[" + i + "].qty"), BigDecimal::add);
@@ -204,7 +194,7 @@ public class ChallanInvoiceService {
         }
         for (Sent s : sent.values()) {
             if (paid.getOrDefault(s.orderLineId(), BigDecimal.ZERO).compareTo(s.qty()) != 0 || free.getOrDefault(s.orderLineId(), BigDecimal.ZERO).compareTo(s.freeQty()) != 0) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_INVOICE_QTY_MISMATCH",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_CHALLAN_INVOICE_QTY_MISMATCH",
                         s.itemName() + ": the challans carried " + qty(s.qty()) + (s.freeQty().signum() > 0 ? " and " + qty(s.freeQty()) + " free" : "") + ". The batches must add up to exactly that.")
                         .setProperty("field", "lines");
             }
