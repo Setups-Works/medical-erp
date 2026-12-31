@@ -6,27 +6,25 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.payment.domain.CustomerReceiptStatus;
+import com.setupsworks.marunthagam.modules.payment.dto.request.RecordCustomerReceiptRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.ReverseCustomerReceiptRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.SettlementStatusFilter;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionCustomerResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionInvoiceResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CustomerReceiptDetailResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CustomerReceiptOptionsResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CustomerReceiptPageResponse;
 import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.CollectionCustomer;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.CollectionInvoice;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.Created;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.NewAllocation;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.NewReceiptRequest;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.Options;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.ReceiptPage;
-import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.ReceiptView;
+import com.setupsworks.marunthagam.modules.payment.service.CustomerReceiptService.Recorded;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -43,17 +41,17 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Customer receipts (/finance/receipts, ACC-02). Permissions are checked in the service; tenant from the token only. */
+/** Customer receipts (/finance/receipts, ACC-02). Permissions are checked here (a field collector is also held to their own customers in the service); tenant from the token only. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/customer-receipts", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Customer receipts", description = "Record receipts to customers, allocate them to invoices, track cheques and reverse a wrong payment.")
 class CustomerReceiptController {
 
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
+    private static final String VIEW = "payment.customer.view";
+    private static final String MANAGE = "payment.customer.manage";
+    private static final String COLLECT = "payment.collection.record";
     private static final String KEY = "[A-Za-z0-9._:-]{8,64}";
-    private static final String MONEY = "[0-9]{1,14}(\\.[0-9]{1,4})?";
-    private static final String MODE = "[A-Z0-9]{1,10}";
 
     private final CustomerReceiptService service;
 
@@ -68,7 +66,8 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    Options options() {
+    @RequiresPermission({VIEW, MANAGE, COLLECT})
+    CustomerReceiptOptionsResponse options() {
         return service.options();
     }
 
@@ -78,7 +77,8 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "200", description = "Customers")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/collect/customers")
-    List<CollectionCustomer> collectionCustomers() {
+    @RequiresPermission({COLLECT, MANAGE})
+    List<CollectionCustomerResponse> collectionCustomers() {
         return service.collectionCustomers();
     }
 
@@ -89,7 +89,8 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RECEIPT_SUPPLIER_NOT_FOUND, RECEIPT_BRANCH_NOT_FOUND")
     @GetMapping("/collect/customers/{customerId}/invoices")
-    List<CollectionInvoice> collectionInvoices(@PathVariable UUID customerId, @RequestParam UUID branchId) {
+    @RequiresPermission({COLLECT, MANAGE})
+    List<CollectionInvoiceResponse> collectionInvoices(@PathVariable UUID customerId, @RequestParam UUID branchId) {
         return service.collectionInvoices(customerId, branchId);
     }
 
@@ -102,8 +103,9 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "400", description = "RECEIPT_SEARCH_TOO_SHORT, RECEIPT_DATE_RANGE_INVALID")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    ReceiptPage listReceipts(@RequestParam(required = false) UUID customerId,
-            @RequestParam(required = false) CustomerReceiptStatus status,
+    @RequiresPermission({VIEW, MANAGE, COLLECT})
+    CustomerReceiptPageResponse listReceipts(@RequestParam(required = false) UUID customerId,
+            @RequestParam(required = false) SettlementStatusFilter status,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) @Size(max = 100) String q,
@@ -118,7 +120,8 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RECEIPT_NOT_FOUND (also another tenant's)")
     @GetMapping("/{id}")
-    ResponseEntity<ReceiptView> getReceipt(@PathVariable UUID id) {
+    @RequiresPermission({VIEW, MANAGE, COLLECT})
+    ResponseEntity<CustomerReceiptDetailResponse> getReceipt(@PathVariable UUID id) {
         return ok(service.get(id));
     }
 
@@ -142,17 +145,15 @@ class CustomerReceiptController {
             + "RECEIPT_MODE_UNKNOWN, RECEIPT_CHEQUE_INVALID, RECEIPT_DATE_INVALID, RECEIPT_NO_FINANCIAL_YEAR, "
             + "COMMON_IDEMPOTENCY_MISMATCH")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReceiptView> recordReceipt(
+    @RequiresPermission({MANAGE, COLLECT})
+    ResponseEntity<CustomerReceiptDetailResponse> recordReceipt(
             @RequestHeader(value = "Idempotency-Key") @Pattern(regexp = KEY) String idempotencyKey,
-            @Valid @RequestBody NewCustomerReceiptRequest r) {
-        Created c = service.create(new NewReceiptRequest(r.customerId(), r.branchId(), r.receiptDate(), r.amount(),
-                r.modeCode(), r.reference(), r.chequeNo(), r.chequeDate(), r.chequeBank(),
-                r.allocations() == null ? List.of() : r.allocations().stream()
-                        .map(a -> new NewAllocation(a.invoiceId(), a.amount())).toList()), idempotencyKey);
-        ReceiptView p = c.payment();
+            @Valid @RequestBody RecordCustomerReceiptRequest r) {
+        Recorded recorded = service.record(r, idempotencyKey);
+        CustomerReceiptDetailResponse p = recorded.receipt();
         ResponseEntity.BodyBuilder res = ResponseEntity.created(URI.create("/api/v1/customer-receipts/" + p.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(p.version()));
-        if (c.replayed()) {
+        if (recorded.replayed()) {
             res.header("Idempotent-Replayed", "true");
         }
         return res.body(p);
@@ -167,7 +168,8 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PostMapping("/{id}/clear")
-    ResponseEntity<ReceiptView> clear(@PathVariable UUID id,
+    @RequiresPermission(MANAGE)
+    ResponseEntity<CustomerReceiptDetailResponse> clear(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         return ok(service.clear(id, Versions.fromIfMatch(ifMatch)));
     }
@@ -183,38 +185,14 @@ class CustomerReceiptController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RECEIPT_STATE_INVALID")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PostMapping(path = "/{id}/reverse", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReceiptView> reverse(@PathVariable UUID id,
+    @RequiresPermission(MANAGE)
+    ResponseEntity<CustomerReceiptDetailResponse> reverse(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ReverseReceiptRequest r) {
+            @Valid @RequestBody ReverseCustomerReceiptRequest r) {
         return ok(service.reverse(id, Versions.fromIfMatch(ifMatch), r.reason()));
     }
 
-    private static ResponseEntity<ReceiptView> ok(ReceiptView p) {
+    private static ResponseEntity<CustomerReceiptDetailResponse> ok(CustomerReceiptDetailResponse p) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(p.version())).body(p);
-    }
-
-    /** Limits follow customer_receipt (V202612171500); the invoice count limit is configuration, checked in the service. */
-    @Schema(name = "RecordCustomerReceiptRequest")
-    record NewCustomerReceiptRequest(
-            @NotNull UUID customerId,
-            @NotNull UUID branchId,
-            @NotNull LocalDate receiptDate,
-            @NotNull @Pattern(regexp = MONEY, message = "Use an amount with up to 4 decimals, like 1250.50.") String amount,
-            @NotBlank @Pattern(regexp = MODE) String modeCode,
-            @Size(max = 200) @Pattern(regexp = NO_CONTROL) String reference,
-            @Size(max = 40) @Pattern(regexp = NO_CONTROL) String chequeNo,
-            LocalDate chequeDate,
-            @Size(max = 100) @Pattern(regexp = NO_CONTROL) String chequeBank,
-            @Valid @Size(max = 1000) List<CustomerReceiptAllocationRequest> allocations) {
-    }
-
-    @Schema(name = "CustomerReceiptAllocationRequest")
-    record CustomerReceiptAllocationRequest(
-            @NotNull UUID invoiceId,
-            @NotNull @Pattern(regexp = MONEY, message = "Use an amount with up to 4 decimals, like 1250.50.") String amount) {
-    }
-
-    @Schema(name = "ReverseCustomerReceiptRequest")
-    record ReverseReceiptRequest(@NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String reason) {
     }
 }

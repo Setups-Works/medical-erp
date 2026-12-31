@@ -30,6 +30,13 @@ class SalesmanLookupService implements SalesmanLookup {
 
     @Override
     @Transactional(readOnly = true)
+    public List<SalesmanRef> salesmen(UUID tenantId) {
+        return jdbc.query("select id, code, name, is_active from salesman where tenant_id = :tenantId "
+                + "order by lower(name), code", new MapSqlParameterSource("tenantId", tenantId), SalesmanLookupService::ref);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public Optional<SalesmanRef> find(UUID tenantId, UUID id) {
         return jdbc.query("select id, code, name, is_active from salesman where tenant_id = :tenantId and id = :id",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("id", id), SalesmanLookupService::ref)
