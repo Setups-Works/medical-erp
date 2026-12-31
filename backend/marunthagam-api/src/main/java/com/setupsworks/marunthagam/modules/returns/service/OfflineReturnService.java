@@ -87,7 +87,7 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
                 .collect(Collectors.groupingBy(Row::invoiceId, LinkedHashMap::new, Collectors.toList()));
         return Optional.of(new Recent(returns.reasons().stream().map(r -> new Reason(r.code(), r.label())).toList(),
                 approvals.approvalAbove(ReturnPostingService.APPROVAL_TYPE).map(BigDecimal::toPlainString).orElse(null),
-                bills.values().stream().map(lines -> new Bill(lines.getFirst().invoiceId(), lines.getFirst().docNo(),
+                bills.values().stream().map(lines -> new Bill(lines.getFirst().invoiceId(), lines.getFirst().key(), lines.getFirst().docNo(),
                         lines.getFirst().docDate(), lines.getFirst().customerName(),
                         lines.stream().map(l -> new ReturnableBills.Line(l.lineNo(), l.itemName(), l.batchNo(), plain(l.qty()),
                                 plain(l.returnedQty()), plain(l.total()))).toList())).toList()));

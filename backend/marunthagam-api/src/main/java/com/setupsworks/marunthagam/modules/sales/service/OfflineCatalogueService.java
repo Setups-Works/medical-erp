@@ -235,7 +235,8 @@ public class OfflineCatalogueService {
         });
         held.keySet().stream().filter(no -> !byPart.containsKey(no)).sorted().forEach(no -> changed.add(new Part(no, "", List.of())));
         return new Changes(all.withoutItems(), changed, customersHash == null || returnsHash == null ? null
-                : extras.extras(deviceId, all.branchId(), maxAgeHours, new OfflineExtrasService.Held(customersHash, returnsHash), this::hash));
+                : extras.extras(deviceId, all.branchId(), maxAgeHours,
+                        options("pos_tender").stream().filter(o -> "CREDIT".equals(o.code())).findFirst().orElse(null), new OfflineExtrasService.Held(customersHash, returnsHash), this::hash));
     }
 
     private String hash(Object medicines) {

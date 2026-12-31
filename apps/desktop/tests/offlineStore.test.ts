@@ -8,7 +8,11 @@ import { Vault, type Keystore } from "../src/devices/vault";
 
 const keystore: Keystore = { isEncryptionAvailable: () => true, encryptString: (s) => Buffer.from([...Buffer.from(s)].map((b) => b ^ 0x5a)), decryptString: (b) => Buffer.from([...b].map((x) => x ^ 0x5a)).toString() };
 const dirs: string[] = [];
-afterEach(() => dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true })));
+const open: LocalDb[] = [];
+afterEach(() => {
+  open.splice(0).forEach((d) => d.close()); // Windows can't delete a file that is open
+  dirs.splice(0).forEach((d) => rmSync(d, { recursive: true, force: true }));
+});
 
 const id = "0192f3a4-0000-7000-8000-000000000001";
 const catalogue = JSON.stringify({ catalogue: { tenantId: id, branchId: id, items: [{ name: "Paracetamol" }] } });
@@ -20,6 +24,7 @@ function store(keys: Keystore = keystore) {
   const at = join(root, "vault");
   const vault = new Vault(at, keys);
   const db = new LocalDb(at, vault);
+  open.push(db);
   const handlers = new Map<string, (event: unknown, value?: unknown) => unknown>();
   registerOfflineStore({ handle: (channel: string, fn: (event: unknown, value?: unknown) => unknown) => void handlers.set(channel, fn) } as never, vault, db);
   return { at, vault, db, call: async (channel: string, value?: unknown) => handlers.get(channel)!(null, value) };
@@ -37,6 +42,16 @@ describe("the offline copy on disk", () => {
     s.db.close();
     s.vault.wipe();
     expect(await s.call("meno:catalogue-load")).toBeNull();
+  });
+
+  it("keeps bills on hold encrypted until they are taken off", async () => {
+    const s = store();
+    expect(await s.call("meno:held-put", { key: id, json: '{"customer":"Paracetamol buyer"}' })).toBe(true);
+    for (const f of readdirSync(s.at)) expect(readFileSync(join(s.at, f)).toString("latin1")).not.toContain("Paracetamol");
+    expect(await s.call("meno:held-list")).toEqual([{ key: id, json: '{"customer":"Paracetamol buyer"}' }]);
+    expect(await s.call("meno:held-put", { key: "x", json: "{}" })).toBe(false);
+    expect(await s.call("meno:held-remove", id)).toBe(true);
+    expect(await s.call("meno:held-list")).toEqual([]);
   });
 
   it("keeps nothing without a keystore", async () => {

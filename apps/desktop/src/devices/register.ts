@@ -24,6 +24,7 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   ipcMain.handle("meno:license-get", () => vault.readSecret("license"));
   ipcMain.handle("meno:device-public-key", () => outbox.publicKey());
   ipcMain.handle("meno:offline-add", (_e, value: unknown) => outbox.add(value));
+  ipcMain.handle("meno:offline-issue", (_e, value: unknown) => outbox.issue(value));
   ipcMain.handle("meno:offline-pending", () => {
     const bills = outbox.pending();
     if (db.setAside) {

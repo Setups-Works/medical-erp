@@ -14,7 +14,7 @@ import org.springframework.stereotype.Repository;
 @Repository
 public class OfflineReturnStore {
 
-    public record Row(UUID invoiceId, String docNo, LocalDate docDate, String customerName, int lineNo, String itemName,
+    public record Row(UUID invoiceId, UUID key, String docNo, LocalDate docDate, String customerName, int lineNo, String itemName,
             String batchNo, BigDecimal qty, BigDecimal returnedQty, BigDecimal total) {
     }
 
@@ -28,7 +28,7 @@ public class OfflineReturnStore {
     public List<Row> recent(UUID tenantId, UUID branchId, LocalDate since, int bills) {
         return jdbc.query("""
                 with bill as (
-                    select i.id, i.doc_no, i.doc_date, coalesce(i.customer_name, p.name) as customer_name
+                    select i.id, i.idempotency_key, i.doc_no, i.doc_date, coalesce(i.customer_name, p.name) as customer_name
                       from sales_invoice i
                       left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id
                      where i.tenant_id = :tenantId and i.branch_id = :branchId and i.status = 'POSTED' and i.doc_date >= :since
@@ -36,7 +36,7 @@ public class OfflineReturnStore {
                        and not exists (select 1 from sales_payment x where x.tenant_id = i.tenant_id and x.invoice_id = i.id
                                           and x.tender in ('CREDIT', 'VOUCHER'))
                      order by i.doc_date desc, i.id desc limit :bills)
-                select b.id, b.doc_no, b.doc_date, b.customer_name, l.line_no, l.item_name, l.batch_no, l.qty, l.line_total,
+                select b.id, b.idempotency_key, b.doc_no, b.doc_date, b.customer_name, l.line_no, l.item_name, l.batch_no, l.qty, l.line_total,
                        (select coalesce(sum(rl.qty), 0)
                           from sales_return_line rl
                           join sales_return r on r.id = rl.return_id and r.tenant_id = rl.tenant_id
@@ -47,7 +47,7 @@ public class OfflineReturnStore {
                  order by b.doc_date desc, b.id desc, l.line_no""",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("branchId", branchId).addValue("since", since)
                         .addValue("bills", bills),
-                (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getString("doc_no"),
+                (rs, n) -> new Row(rs.getObject("id", UUID.class), rs.getObject("idempotency_key", UUID.class), rs.getString("doc_no"),
                         rs.getObject("doc_date", LocalDate.class), rs.getString("customer_name"), rs.getInt("line_no"),
                         rs.getString("item_name"), rs.getString("batch_no"), rs.getBigDecimal("qty"),
                         rs.getBigDecimal("returned_qty"), rs.getBigDecimal("line_total")));

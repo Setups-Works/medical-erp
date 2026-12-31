@@ -18,8 +18,9 @@ public interface ReturnableBills {
     record Line(int lineNo, String itemName, String batchNo, String qty, String returnedQty, String total) {
     }
 
+    /** {@code key}: what the bill was saved under, so a computer recognises one it made itself. */
     @Schema(name = "OfflineReturnBill")
-    record Bill(UUID id, String docNo, LocalDate docDate, String customerName, List<Line> lines) {
+    record Bill(UUID id, UUID key, String docNo, LocalDate docDate, String customerName, List<Line> lines) {
     }
 
     @Schema(name = "OfflineReturnReason")

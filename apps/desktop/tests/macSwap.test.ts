@@ -50,7 +50,8 @@ describe("a Mac app that replaces itself", () => {
     const { root, bundle } = installed();
     expect(canReplace(bundle)).toBe(true);
     chmodSync(root, 0o555);
-    expect(canReplace(bundle)).toBe(false);
+    // Windows has no such folder permission, and never runs this updater.
+    expect(canReplace(bundle)).toBe(process.platform === "win32");
     chmodSync(root, 0o755);
   });
 });

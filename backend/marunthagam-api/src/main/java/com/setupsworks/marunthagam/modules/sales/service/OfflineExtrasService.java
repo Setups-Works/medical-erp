@@ -40,11 +40,12 @@ class OfflineExtrasService {
     }
 
     /**
+     * {@code credit}: the credit payment mode, when the business uses it and the person may see customers.
      * A list is null when the computer already holds it (same hash) and also when the person may not have it (hash "").
      */
     @Schema(name = "OfflineExtras")
     record Extras(List<NumberSeriesFacade.DeviceSeries> series, List<Customer> customers, String customersHash,
-            ReturnableBills.Recent returns, String returnsHash) {
+            OfflineCatalogueService.Option credit, ReturnableBills.Recent returns, String returnsHash) {
     }
 
     /** The hashes the computer holds; empty text for nothing yet. */
@@ -82,7 +83,8 @@ class OfflineExtrasService {
     }
 
     @Transactional
-    Extras extras(UUID deviceId, UUID branchId, int maxAgeHours, Held held, java.util.function.Function<Object, String> hash) {
+    Extras extras(UUID deviceId, UUID branchId, int maxAgeHours, OfflineCatalogueService.Option credit, Held held,
+            java.util.function.Function<Object, String> hash) {
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = LocalDate.ofInstant(clock.instant(), INDIA);
         List<NumberSeriesFacade.DeviceSeries> series = deviceId == null ? List.of()
@@ -92,6 +94,7 @@ class OfflineExtrasService {
         ReturnableBills.Recent recent = bills.recent(branchId, today.minusDays(returnDays), maxBills).orElse(null);
         String recentHash = recent == null ? "" : hash.apply(recent);
         return new Extras(series, peopleHash.equals(held.customersHash()) ? null : people, peopleHash,
+                people == null ? null : credit,
                 recentHash.equals(held.returnsHash()) ? null : recent, recentHash);
     }
 
