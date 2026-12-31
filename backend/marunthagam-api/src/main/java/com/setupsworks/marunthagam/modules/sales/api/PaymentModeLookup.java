@@ -19,4 +19,7 @@ public interface PaymentModeLookup {
 
     /** The ACTIVE mode with this code; empty when unknown, inactive or another tenant's. */
     Optional<ModeRef> activeMode(UUID tenantId, String code);
+
+    /** The system code of the cash or bank ledger a mode settles to, active or not; empty for an unknown mode. */
+    Optional<String> ledgerCode(UUID tenantId, String code);
 }
