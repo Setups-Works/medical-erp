@@ -10,6 +10,8 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.crypto.Masking;
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
@@ -20,15 +22,17 @@ import com.setupsworks.marunthagam.modules.files.api.FileStore;
 import com.setupsworks.marunthagam.modules.files.api.StoredFileContent;
 import com.setupsworks.marunthagam.modules.files.api.StoredFileInfo;
 import com.setupsworks.marunthagam.modules.party.api.PartyTaxFacts;
-import com.setupsworks.marunthagam.modules.party.repository.PartyTaxStore;
-import com.setupsworks.marunthagam.modules.party.repository.PartyTaxStore.Row;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.TaxDetails;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyTaxRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyTaxResponse;
+import com.setupsworks.marunthagam.modules.party.mapper.PartyTaxMapper;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
-import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.LookupItem;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,14 +45,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PartyTaxService implements PartyTaxFacts {
 
-    public static final String MANAGE = "party.tax.manage";
     static final String SECTIONS = "tds_section";
     static final String CATEGORIES = "msme_category";
     static final String MAX_DAYS = "party.msme_max_days";
+    private static final Set<String> DAYS_CATEGORIES = Set.of("MICRO", "SMALL");
+    private static final Set<String> UDYAM_CATEGORIES = Set.of("MICRO", "SMALL", "MEDIUM");
     private static final Pattern PAN = Pattern.compile("^[A-Z]{5}[0-9]{4}[A-Z]$");
     private static final Pattern UDYAM = Pattern.compile("^UDYAM-[A-Z]{2}-[0-9]{2}-[0-9]{7}$");
+    private static final long CERTIFICATE_BYTES = 5L * 1024 * 1024;
 
-    private final PartyTaxStore store;
+    private final PartyAccess access;
+    private final PartyRepository parties;
+    private final PartyTaxMapper mapper;
+    private final PartyPan pans;
     private final FileStore files;
     private final LookupLists lookups;
     private final SettingsFacade settings;
@@ -56,9 +65,13 @@ public class PartyTaxService implements PartyTaxFacts {
     private final AuditRecorder audit;
     private final Clock clock;
 
-    PartyTaxService(PartyTaxStore store, FileStore files, LookupLists lookups, SettingsFacade settings, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock) {
-        this.store = store;
+    PartyTaxService(PartyAccess access, PartyRepository parties, PartyTaxMapper mapper, PartyPan pans, FileStore files,
+            LookupLists lookups, SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit,
+            Clock clock) {
+        this.access = access;
+        this.parties = parties;
+        this.mapper = mapper;
+        this.pans = pans;
         this.files = files;
         this.lookups = lookups;
         this.settings = settings;
@@ -67,162 +80,151 @@ public class PartyTaxService implements PartyTaxFacts {
         this.clock = clock;
     }
 
-    /** What the person typed. Blank text means "none". */
-    public record TaxInput(String pan, boolean relatedParty, boolean tdsApplicable, String tdsSection,
-            String msmeCategory, String udyamNo, Integer msmeAgreementDays) {
-    }
-
-    @io.swagger.v3.oas.annotations.media.Schema(name = "PartyTaxView")
-    public record TaxView(UUID partyId, String partyType, String gstin, String pan, boolean relatedParty,
-            boolean tdsApplicable, String tdsSection, String msmeCategory, String udyamNo, Integer msmeAgreementDays,
-            int msmeMaxDays, boolean hasUdyamCertificate, long version, List<LookupItem> tdsSections, List<LookupItem> msmeCategories) {
-    }
-
     @Transactional(readOnly = true)
-    public TaxView get(UUID partyId) {
-        return view(partyId, load(TenantContext.requireTenantId(), partyId));
+    public PartyTaxResponse get(UUID partyId) {
+        Party party = access.read(partyId);
+        return response(party, pans.open(party));
     }
 
     @Transactional
-    public TaxView set(UUID partyId, TaxInput in, long version) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Row before = load(tenantId, partyId);
-        if (before.merged()) {
-            throw PartyMergeService.merged();
-        }
-        // A masked PAN sent back unchanged (the person may not see it in full, PLT-36) keeps the stored one.
-        String pan = blankToNull(in.pan()) == null ? null : com.setupsworks.marunthagam.common.crypto.Masking.isMaskOf(in.pan().trim().toUpperCase(Locale.ROOT), before.pan()) ? before.pan() : in.pan().trim().toUpperCase(Locale.ROOT);
-        if (pan != null && !PAN.matcher(pan).matches()) {
-            throw unprocessable("PARTY_PAN_INVALID", "Enter a 10-character PAN like ABCDE1234F.");
-        }
-        if (pan != null && before.gstin() != null && !before.gstin().substring(2, 12).equals(pan)) {
-            throw unprocessable("PARTY_PAN_GSTIN_MISMATCH", "The PAN must match characters 3 to 12 of the GSTIN.");
-        }
+    public PartyTaxResponse set(UUID partyId, PartyTaxRequest in, long version) {
+        Party party = access.forChange(partyId);
+        String panBefore = pans.open(party);
+        String pan = checkedPan(party, in.pan(), panBefore);
         String section = in.tdsApplicable() ? blankToNull(in.tdsSection()) : null;
         if (in.tdsApplicable() && (section == null || !lookups.contains(SECTIONS, section))) {
-            throw unprocessable("PARTY_TDS_SECTION_REQUIRED", "Choose the TDS section from the list.");
+            throw PartyErrors.refused("PARTY_TDS_SECTION_REQUIRED", "Choose the TDS section from the list.");
         }
         String category = blankToNull(in.msmeCategory());
-        String udyam = blankToNull(in.udyamNo()) == null ? null : in.udyamNo().trim().toUpperCase(Locale.ROOT);
-        Integer agreement = in.msmeAgreementDays();
-        if (category != null && !"SUPPLIER".equals(before.partyType())) {
-            throw unprocessable("PARTY_MSME_SUPPLIER_ONLY", "MSME details apply to suppliers only.");
+        String udyam = upper(in.udyamNo());
+        checkMsme(party, category, udyam, in.msmeAgreementDays());
+        PartyAccess.requireVersion(party, version);
+        Map<String, Object> before = auditValues(party, panBefore);
+        party.changeTax(new TaxDetails(pans.store(party, pan), in.relatedParty(), in.tdsApplicable(), section, category,
+                udyam, in.msmeAgreementDays()), userId(), clock.instant());
+        parties.saveAndFlush(party);
+        Map<String, Object> after = auditValues(party, pan);
+        before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
+        after.keySet().retainAll(before.keySet());
+        if (!after.isEmpty()) {
+            audit.record(AuditEvent.of(AuditAction.UPDATE, PartyAccess.auditEntity(party), partyId,
+                    "Changed the income-tax and MSME details").before(before).after(after));
         }
-        if (category != null && !lookups.contains(CATEGORIES, category)) {
-            throw unprocessable("PARTY_MSME_CATEGORY_INVALID", "Choose the MSME category from the list.");
-        }
-        boolean msme = "MICRO".equals(category) || "SMALL".equals(category) || "MEDIUM".equals(category);
-        if (udyam != null && (!UDYAM.matcher(udyam).matches() || !msme)) {
-            throw unprocessable("PARTY_UDYAM_INVALID", msme ? "Enter the Udyam number like UDYAM-TN-00-0000000."
-                    : "A Udyam number goes with a micro, small or medium category.");
-        }
-        if (agreement != null) {
-            int max = settings.number(MAX_DAYS);
-            if (!("MICRO".equals(category) || "SMALL".equals(category)) || agreement < 1 || agreement > max) {
-                throw unprocessable("PARTY_MSME_AGREEMENT_INVALID",
-                        "Agreed payment days apply to micro and small suppliers, from 1 to " + max + ".");
-            }
-        }
-        Row to = new Row(before.partyType(), before.version(), before.gstin(), false, pan, in.relatedParty(),
-                in.tdsApplicable(), section, category, udyam, agreement);
-        if (!store.set(tenantId, partyId, to, version, TenantContext.userId().orElse(null), clock.instant())) {
-            throw PartyErrors.conflict();
-        }
-        Map<String, Object> was = new LinkedHashMap<>();
-        Map<String, Object> now = new LinkedHashMap<>();
-        diff(was, now, "pan", before.pan(), pan);
-        diff(was, now, "relatedParty", before.relatedParty(), in.relatedParty());
-        diff(was, now, "tdsApplicable", before.tdsApplicable(), in.tdsApplicable());
-        diff(was, now, "tdsSection", before.tdsSection(), section);
-        diff(was, now, "msmeCategory", before.msmeCategory(), category);
-        diff(was, now, "udyamNo", before.udyamNo(), udyam);
-        diff(was, now, "msmeAgreementDays", before.agreementDays(), agreement);
-        if (!now.isEmpty()) {
-            audit.record(AuditEvent.of(AuditAction.UPDATE,
-                    "SUPPLIER".equals(before.partyType()) ? AuditEntity.SUPPLIER : AuditEntity.CUSTOMER, partyId,
-                    "Changed the income-tax and MSME details").before(was).after(now));
-        }
-        return view(partyId, load(tenantId, partyId));
+        return response(party, pan);
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<MsmeSupplier> msmeSuppliers(UUID tenantId) {
-        return store.protectedSuppliers(tenantId).stream()
-                .map(m -> new MsmeSupplier(m.id(), m.name(), m.category(), m.udyamNo(), m.agreementDays())).toList();
+        return parties.findMsmeProtected(tenantId).stream().map(p -> new MsmeSupplier(p.getId(), p.getName(),
+                p.getMsmeCategory(), p.getUdyamNo(), p.getMsmeAgreementDays())).toList();
     }
 
     /** The certificate of the Udyam registration: PDF, JPEG or PNG up to 5 MB, for a micro, small or medium supplier. */
     @Transactional
     public void uploadCertificate(UUID partyId, String fileName, byte[] bytes) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Row row = load(tenantId, partyId);
-        if (row.merged()) {
-            throw PartyMergeService.merged();
+        Party party = access.forChange(partyId);
+        if (!party.isSupplier() || party.getUdyamNo() == null) {
+            throw PartyErrors.refused("PARTY_UDYAM_REQUIRED",
+                    "Save the supplier's Udyam number first, then upload its certificate.");
         }
-        if (!"SUPPLIER".equals(row.partyType()) || row.udyamNo() == null) {
-            throw unprocessable("PARTY_UDYAM_REQUIRED", "Save the supplier's Udyam number first, then upload its certificate.");
-        }
-        StoredFileInfo saved = files.put("PARTY_UDYAM", fileName, bytes, Set.of(FileKind.PDF, FileKind.JPEG, FileKind.PNG), 5L * 1024 * 1024);
-        store.setCertificate(tenantId, partyId, saved.id(), TenantContext.userId().orElse(null), clock.instant());
+        StoredFileInfo saved = files.put("PARTY_UDYAM", fileName, bytes,
+                Set.of(FileKind.PDF, FileKind.JPEG, FileKind.PNG), CERTIFICATE_BYTES);
+        party.changeUdyamCertificate(saved.id(), userId(), clock.instant());
+        parties.saveAndFlush(party);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER, partyId, "Uploaded the Udyam certificate")
-                .after(Map.of("udyamNo", row.udyamNo(), "certificateFileId", saved.id())));
+                .after(Map.of("udyamNo", party.getUdyamNo(), "certificateFileId", saved.id())));
     }
 
     @Transactional
     public void removeCertificate(UUID partyId) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Row row = load(tenantId, partyId);
-        if (row.merged()) {
-            throw PartyMergeService.merged();
-        }
-        UUID file = store.certificateId(tenantId, partyId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "No certificate has been uploaded."));
-        store.setCertificate(tenantId, partyId, null, TenantContext.userId().orElse(null), clock.instant());
+        Party party = access.forChange(partyId);
+        UUID file = certificateOf(party);
+        party.changeUdyamCertificate(null, userId(), clock.instant());
+        parties.saveAndFlush(party);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER, partyId, "Removed the Udyam certificate")
                 .before(Map.of("certificateFileId", file)));
     }
 
     @Transactional(readOnly = true)
     public StoredFileContent openCertificate(UUID partyId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        load(tenantId, partyId);
-        UUID file = store.certificateId(tenantId, partyId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "No certificate has been uploaded."));
-        return files.get(file).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", "This certificate is no longer available."));
+        return files.get(certificateOf(access.read(partyId)))
+                .orElseThrow(() -> noCertificate("This certificate is no longer available."));
     }
 
-    private Row load(UUID tenantId, UUID partyId) {
-        Row row = store.find(tenantId, partyId).filter(r -> !"DOCTOR".equals(r.partyType()))
-                .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_NOT_FOUND",
-                        "This supplier or customer doesn't exist."));
-        permissions.require("SUPPLIER".equals(row.partyType()) ? SupplierListService.VIEW : CustomerListService.VIEW);
-        return row;
-    }
-
-    private TaxView view(UUID partyId, Row r) {
-        return new TaxView(partyId, r.partyType(), r.gstin(), permissions.has(com.setupsworks.marunthagam.common.crypto.Masking.PERMISSION) ? r.pan() : com.setupsworks.marunthagam.common.crypto.Masking.tail(r.pan()), r.relatedParty(), r.tdsApplicable(),
-                r.tdsSection(), r.msmeCategory(), r.udyamNo(), r.agreementDays(), settings.number(MAX_DAYS),
-                store.certificateId(TenantContext.requireTenantId(), partyId).isPresent(), r.version(),
-                lookups.options(SECTIONS), lookups.options(CATEGORIES));
-    }
-
-    private static void diff(Map<String, Object> was, Map<String, Object> now, String key, Object before, Object after) {
-        if (!Objects.equals(before, after)) {
-            was.put(key, before);
-            now.put(key, after);
+    /** Null for no PAN. A masked PAN sent back unchanged (the person may not see it in full) keeps the stored one. */
+    private static String checkedPan(Party party, String typed, String stored) {
+        String pan = upper(typed);
+        if (Masking.isMaskOf(pan, stored)) {
+            pan = stored;
         }
+        if (pan != null && !PAN.matcher(pan).matches()) {
+            throw PartyErrors.refused("PARTY_PAN_INVALID", "Enter a 10-character PAN like ABCDE1234F.");
+        }
+        if (pan != null && party.getGstin() != null && !party.getGstin().substring(2, 12).equals(pan)) {
+            throw PartyErrors.refused("PARTY_PAN_GSTIN_MISMATCH", "The PAN must match characters 3 to 12 of the GSTIN.");
+        }
+        return pan;
+    }
+
+    private void checkMsme(Party party, String category, String udyam, Integer agreementDays) {
+        if (category != null && !party.isSupplier()) {
+            throw PartyErrors.refused("PARTY_MSME_SUPPLIER_ONLY", "MSME details apply to suppliers only.");
+        }
+        if (category != null && !lookups.contains(CATEGORIES, category)) {
+            throw PartyErrors.refused("PARTY_MSME_CATEGORY_INVALID", "Choose the MSME category from the list.");
+        }
+        boolean msme = category != null && UDYAM_CATEGORIES.contains(category);
+        if (udyam != null && (!UDYAM.matcher(udyam).matches() || !msme)) {
+            throw PartyErrors.refused("PARTY_UDYAM_INVALID", msme ? "Enter the Udyam number like UDYAM-TN-00-0000000."
+                    : "A Udyam number goes with a micro, small or medium category.");
+        }
+        if (agreementDays != null) {
+            int max = settings.number(MAX_DAYS);
+            if (category == null || !DAYS_CATEGORIES.contains(category) || agreementDays < 1 || agreementDays > max) {
+                throw PartyErrors.refused("PARTY_MSME_AGREEMENT_INVALID",
+                        "Agreed payment days apply to micro and small suppliers, from 1 to " + max + ".");
+            }
+        }
+    }
+
+    private static UUID certificateOf(Party party) {
+        if (party.getUdyamFileId() == null) {
+            throw noCertificate("No certificate has been uploaded.");
+        }
+        return party.getUdyamFileId();
+    }
+
+    private static MarunthagamException noCertificate(String message) {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_UDYAM_CERTIFICATE_NOT_FOUND", message);
+    }
+
+    private PartyTaxResponse response(Party party, String pan) {
+        return mapper.toResponse(party, permissions.has(Masking.PERMISSION) ? pan : Masking.tail(pan),
+                settings.number(MAX_DAYS), lookups.options(SECTIONS), lookups.options(CATEGORIES));
+    }
+
+    private static Map<String, Object> auditValues(Party p, String pan) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("pan", pan);
+        m.put("relatedParty", p.isRelatedParty());
+        m.put("tdsApplicable", p.isTdsApplicable());
+        m.put("tdsSection", p.getTdsSection());
+        m.put("msmeCategory", p.getMsmeCategory());
+        m.put("udyamNo", p.getUdyamNo());
+        m.put("msmeAgreementDays", p.getMsmeAgreementDays());
+        return m;
     }
 
     private static String blankToNull(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }
 
-    private static MarunthagamException unprocessable(String code, String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
+    private static String upper(String s) {
+        return s == null || s.isBlank() ? null : s.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
     }
 }

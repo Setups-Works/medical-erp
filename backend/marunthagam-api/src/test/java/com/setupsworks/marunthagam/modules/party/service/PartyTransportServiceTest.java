@@ -17,6 +17,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory;
 import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory.TransporterRef;
 import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.PartyDetails;
 import com.setupsworks.marunthagam.modules.party.domain.PartyType;
 import com.setupsworks.marunthagam.modules.party.dto.request.PartyTransportRequest;
 import com.setupsworks.marunthagam.modules.party.dto.response.PartyTransportResponse;
@@ -36,7 +37,8 @@ class PartyTransportServiceTest {
     private static final UUID TENANT = UUID.randomUUID();
     private static final UUID TRANSPORTER = UUID.randomUUID();
 
-    private final Party party = new Party(TENANT, PartyType.SUPPLIER, "S1", "Anand Pharma", null, Instant.EPOCH);
+    private final Party party = new Party(TENANT, new PartyDetails(PartyType.SUPPLIER, null, "S1",
+            "Anand Pharma", null, null, null, null, null, null, null, null), null, Instant.EPOCH);
     private final PartyRepository parties = mock(PartyRepository.class);
     private final TransporterDirectory transporters = mock(TransporterDirectory.class);
     private final LookupLists lookups = mock(LookupLists.class);

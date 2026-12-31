@@ -46,6 +46,14 @@ public interface PartyRepository extends JpaRepository<Party, UUID> {
              where p.tenantId = :tenantId and p.id = :id and g.priceListId is not null""")
     Optional<UUID> findPriceListId(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
 
+    /** Suppliers that are micro or small enterprises (those the 45-day rule protects). */
+    @Query("""
+            select p from Party p
+             where p.tenantId = :tenantId and p.type = com.setupsworks.marunthagam.modules.party.domain.PartyType.SUPPLIER and p.mergedIntoId is null
+               and p.msmeCategory in ('MICRO', 'SMALL')
+             order by lower(p.name), p.id""")
+    List<Party> findMsmeProtected(@Param("tenantId") UUID tenantId);
+
     @Query("select p.id from Party p where p.tenantId = :tenantId and p.type = :type and lower(p.code) = :code")
     Optional<UUID> findIdByCode(@Param("tenantId") UUID tenantId, @Param("type") PartyType type,
             @Param("code") String code);
