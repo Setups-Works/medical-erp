@@ -8,9 +8,8 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved. In compliance, 32 of
-64 have moved (doctors, pharmacists, banned drugs, ceiling prices, controlled stock, licence register, regulatory
-audit and restricted alerts, 31-12-2026).
+have moved. In compliance, 41 of
+64 have moved (all but prescriptions, customer health, patient history and stock destruction, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -539,7 +538,23 @@ The inspection pack still leaves the schedule registers out for a person without
 For everyone else the pack answered 400 `COMPLIANCE_ACCESS_PURPOSE_INVALID`; it now downloads, and the registers in it are
 logged as opened for `LEGAL_INSPECTION`.
 
+### Schedule registers, Schedule X and data retention: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/compliance/registers/options` | `compliance.register.view` | same | none | same | none |
+| `GET /api/v1/compliance/registers/entries` | `compliance.register.view` | same | same | same | none |
+| `GET /api/v1/compliance/registers/entries/export` | `compliance.register.view` | same | same | same (file) | none |
+| `GET /api/v1/compliance/schedule-x` | `compliance.register.view` | same | none | same | none |
+| `POST /api/v1/compliance/schedule-x/copies` | `compliance.register.manage` | same | same | same | none |
+| `GET /api/v1/compliance/retention` | `compliance.retention.view` | same | none | same | none |
+| `PUT /api/v1/compliance/retention/policies/{code}` | `compliance.retention.manage` | same | same | none | none |
+| `POST /api/v1/compliance/retention/requests` | `compliance.retention.manage` | same | same | none | none |
+| `POST /api/v1/compliance/retention/requests/{id}/decision` | `compliance.retention.manage` | same | same | none | none |
+
+Without the permission, an invalid body or filter now gets 403 instead of 400. Two deletion requests for one customer at
+the same moment: the second gets 409 `COMPLIANCE_DELETION_ALREADY_OPEN` instead of a general error.
+
 ### Not moved yet
 
-Prescriptions and their billing gate, customer health, patient history, retention, schedule registers, Schedule X and
-stock destruction.
+Prescriptions and their billing gate, customer health, patient history and stock destruction.

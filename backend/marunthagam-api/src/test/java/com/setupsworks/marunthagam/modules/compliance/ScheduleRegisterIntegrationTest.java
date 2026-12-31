@@ -287,6 +287,45 @@ class ScheduleRegisterIntegrationTest {
         return mvc.perform(req.header("Authorization", bearer));
     }
 
+    /** CMP-02: where the duplicate copy is filed, recorded once and kept for the longer of the two periods. */
+    @Test
+    void recordsAScheduleXCopyOnceAndListsWhatIsMissing() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "reg-x-a", "register-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "reg-x-b", "register-terms");
+        UUID branch = branch(a);
+        String url = "/api/v1/compliance/schedule-x";
+        String older = JsonPath.read(rx(a, branch, "X", "RX-X-OLD", "2026-10-02", null, null, null, ""), "$.id");
+        String newer = JsonPath.read(rx(a, branch, "X", "RX-X-NEW", "2026-11-02", null, null, null, ""), "$.id");
+        String h1 = JsonPath.read(rx(a, branch, "H1", "RX-H1", "2026-11-02", null, null, null, ""), "$.id");
+        mvc.perform(get(url).header("Authorization", a.bearer())).andExpect(status().isOk())
+                .andExpect(jsonPath("$.missing").value(2)).andExpect(jsonPath("$.copies[0].prescriptionId").value(newer))
+                .andExpect(jsonPath("$.copies[0].fileReference").doesNotExist())
+                .andExpect(jsonPath("$.receipts.length()").value(0));
+
+        mvc.perform(copy(a.bearer(), newer, " File 7 ")).andExpect(status().isOk()).andExpect(jsonPath("$.missing").value(1))
+                .andExpect(jsonPath("$.copies[0].prescriptionId").value(older)) // still missing, so first
+                .andExpect(jsonPath("$.copies[1].rxNumber").value("RX-X-NEW")).andExpect(jsonPath("$.copies[1].fileReference").value("File 7"))
+                .andExpect(jsonPath("$.copies[1].retainUntil").value("2028-11-02"));
+        // It is evidence: a second save changes nothing.
+        mvc.perform(copy(a.bearer(), newer, "File 9")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.copies[1].fileReference").value("File 7"));
+        assertThat(TenantContext.callAs(a.tenantId(), a.userId(), () -> jdbc.queryForObject(
+                "select count(*) from audit_log where entity_type = 'SCHEDULE_X_COPY'", Integer.class))).isEqualTo(1);
+
+        mvc.perform(copy(a.bearer(), h1, "File 8")).andExpect(status().isNotFound());
+        mvc.perform(copy(other.bearer(), older, "File 8")).andExpect(status().isNotFound());
+        mvc.perform(get(url).header("Authorization", other.bearer())).andExpect(jsonPath("$.copies.length()").value(0));
+        // An auditor reads the records and records nothing.
+        String auditor = staffBearer(a, "AUDITOR");
+        mvc.perform(get(url).header("Authorization", auditor)).andExpect(status().isOk());
+        mvc.perform(copy(auditor, older, "File 8")).andExpect(status().isForbidden());
+    }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder copy(String bearer, String rx, String file) {
+        return post("/api/v1/compliance/schedule-x/copies").header("Authorization", bearer).contentType(JSON)
+                .content("{\"prescriptionId\":\"" + rx + "\",\"fileReference\":\"" + file + "\"}");
+    }
+
     private static String line(String drug, String qty) {
         return "{\"drugName\":\"" + drug + "\",\"quantity\":" + qty
                 + ",\"manufacturer\":\"Synthetic Maker\",\"batchNo\":\"B-1\",\"expiryDate\":\"2027-12-31\"}";
