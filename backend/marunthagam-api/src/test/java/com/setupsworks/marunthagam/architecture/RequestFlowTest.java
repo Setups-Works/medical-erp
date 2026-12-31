@@ -53,7 +53,7 @@ class RequestFlowTest {
             "returns.Replacement", "returns.ReturnInspection", "returns.SalesCreditNote", "returns.SalesReturn",
             "returns.SupplierClaim",
             "sales.CardTerminal", "sales.CustomerSalesSetup", "sales.DocumentMaster", "sales.PrintDesign",
-            "sales.ServiceItem",
+            "sales.SalesTarget", "sales.ServiceItem", "sales.SubStockist",
             "accounting.AccountingIntegration", "accounting.BankDashboard", "accounting.Books",
             "accounting.BooksReport", "accounting.CashEntry", "accounting.Chart", "accounting.CommissionVoucher",
             "accounting.FinanceRegisters", "accounting.IncomeTax", "accounting.Journal", "accounting.OpeningCheck",

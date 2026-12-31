@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 18 of 182 have moved.
+60 have moved (31-12-2026). In sales, 39 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -872,6 +872,32 @@ should not change.
 
 `GET /api/v1/service-items`: `sales.bill.create` opens the services in use, `active=false` needs `sales.service.manage`. Without the permission an unknown document master list now gets 403 instead of 404.
 
+### Sub-stockists and sales targets: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sub-stockists` | `sales.substockist.view` | same | none | same | none |
+| `GET /api/v1/sub-stockists/{id}` | `sales.substockist.view` | same | none | same | none |
+| `POST /api/v1/sub-stockists` | `sales.substockist.manage` | same | same | same | none |
+| `PUT /api/v1/sub-stockists/{id}` | `sales.substockist.manage` | same | same | same | none |
+| `GET /api/v1/sub-stockists/{id}/stock` | `sales.substockist.view` | same | none | same | none |
+| `GET /api/v1/sub-stockists/{id}/supplies` | `sales.substockist.view` | same | none | same | none |
+| `GET /api/v1/sub-stockists/{id}/claims` | `sales.substockist.view` | same | none | same | none |
+| `GET /api/v1/sub-stockists/{id}/sales` | `sales.substockist.view` | same | none | same | none |
+| `POST /api/v1/sub-stockists/{id}/sales` | `sales.substockist.manage` | same | same | same | none |
+| `POST /api/v1/sub-stockists/{id}/sales/{saleId}/cancel` | `sales.substockist.manage` | same | same | same | none |
+| `GET /api/v1/sub-stockists/{id}/settlements/preview` | `sales.substockist.view` | same | none | same | none |
+| `GET /api/v1/sub-stockists/{id}/settlements` | `sales.substockist.view` | same | none | same | none |
+| `POST /api/v1/sub-stockists/{id}/settlements` | `sales.substockist.manage` | same | same | same | none |
+| `POST /api/v1/sub-stockists/{id}/settlements/{settlementId}/cancel` | `sales.substockist.manage` | same | same | same | none |
+| `GET /api/v1/sales-targets` | `sales.target.view` | same | none | same | none |
+| `GET /api/v1/sales-targets/leaderboard` | `sales.target.view` | same | none | same | none |
+| `GET /api/v1/sales-targets/options` | `sales.target.view` | same | none | same | none |
+| `GET /api/v1/sales-targets/{id}` | `sales.target.view` | same | none | same | none |
+| `POST /api/v1/sales-targets` | `sales.target.manage` | same | same | same | none |
+| `PUT /api/v1/sales-targets/{id}` | `sales.target.manage` | same | same | same | none |
+| `DELETE /api/v1/sales-targets/{id}` | `sales.target.manage` | same | none | same | none |
+
 ### Sales: not moved yet
 
-The other sales endpoints (164).
+The other sales endpoints (143).
