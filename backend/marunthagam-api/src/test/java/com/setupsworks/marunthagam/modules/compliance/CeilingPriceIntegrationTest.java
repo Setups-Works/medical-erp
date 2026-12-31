@@ -11,7 +11,13 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
@@ -203,6 +209,26 @@ class CeilingPriceIntegrationTest {
                     notification_no, notification_date, created_at, updated_at)
                 values (?, ?, ?, 0, ?, 'N9', ?, now(), now())""", Uuids.v7(), owner.tenantId(), b, TODAY, TODAY)))
                 .as("price check").isInstanceOf(Exception.class);
+    }
+
+    /** A double click or a retry that overtakes the first request: both wait their turn, one entry is made. */
+    @Test
+    void theSameRequestTwiceAtOnceMakesOneEntry() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "ceiltwice", "items-terms");
+        UUID key = UUID.randomUUID();
+        String body = create(item(owner, "Test Twice", null), "12.5", TODAY, "N20", TODAY, null);
+        List<Integer> answers = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
+            List<Future<Integer>> sent = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                sent.add(pool.submit(() -> record(owner, body, key).andReturn().getResponse().getStatus()));
+            }
+            for (Future<Integer> f : sent) {
+                answers.add(f.get(60, TimeUnit.SECONDS));
+            }
+        }
+        assertThat(answers).containsExactlyInAnyOrder(201, 200, 200, 200);
+        call(get(URL), owner).andExpect(jsonPath("$.totalItems").value(1));
     }
 
     @Test

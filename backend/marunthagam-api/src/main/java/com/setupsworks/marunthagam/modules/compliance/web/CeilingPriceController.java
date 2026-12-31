@@ -5,27 +5,25 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.compliance.domain.CeilingRules;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.EndCeilingRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.NewCeilingPriceRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.CeilingCheckResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.CeilingEntryPageResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.CeilingEntryResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.CeilingMrpCheckPageResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.CeilingOptionsResponse;
 import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService;
-import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.CeilingCheck;
 import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.CeilingCreated;
-import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.CeilingEntry;
-import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.CeilingEntryPage;
-import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.CeilingMrpCheckPage;
-import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.NewCeilingEntry;
-import com.setupsworks.marunthagam.modules.compliance.service.CeilingPriceService.CeilingOptions;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -43,10 +41,11 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * NPPA / DPCO ceiling prices (/compliance/ceiling-prices, CMP-12). The pharmacy records them from NPPA notifications;
- * Marunthagam supplies none and the check is advisory. Permission is checked in the service; tenant from the token.
+ * Marunthagam supplies none and the check is advisory. Permission checked here; tenant from the token.
  */
 @RestController
 @RequestMapping(path = "/api/v1/compliance/ceiling-prices", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("compliance.ceiling.view")
 @Tag(name = "Ceiling prices", description = "NPPA / DPCO ceiling prices the pharmacy records, and the advisory MRP check.")
 class CeilingPriceController {
 
@@ -63,7 +62,7 @@ class CeilingPriceController {
     @ApiResponse(responseCode = "400", description = "COMPLIANCE_CEILING_SEARCH_TOO_SHORT, COMMON_VALIDATION_FAILED")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    CeilingEntryPage listCeilingPrices(@RequestParam(required = false) @Size(max = 100) String q,
+    CeilingEntryPageResponse listCeilingPrices(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Boolean active, @RequestParam(required = false) UUID itemId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
@@ -75,7 +74,7 @@ class CeilingPriceController {
     @ApiResponse(responseCode = "200", description = "The options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    CeilingOptions getCeilingPriceOptions() {
+    CeilingOptionsResponse getCeilingPriceOptions() {
         return service.options();
     }
 
@@ -85,7 +84,7 @@ class CeilingPriceController {
     @ApiResponse(responseCode = "200", description = "The entry in force, or entry = null")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/check")
-    CeilingCheck checkCeilingPrice(@RequestParam @NotNull UUID itemId, @RequestParam(required = false) LocalDate date) {
+    CeilingCheckResponse checkCeilingPrice(@RequestParam @NotNull UUID itemId, @RequestParam(required = false) LocalDate date) {
         return service.check(itemId, date);
     }
 
@@ -98,7 +97,7 @@ class CeilingPriceController {
     @ApiResponse(responseCode = "400", description = "COMMON_VALIDATION_FAILED (unknown status)")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/mrp-check")
-    CeilingMrpCheckPage getMrpCheck(@RequestParam(required = false) UUID branchId,
+    CeilingMrpCheckPageResponse getMrpCheck(@RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
@@ -117,13 +116,13 @@ class CeilingPriceController {
     @ApiResponse(responseCode = "409", description = "COMPLIANCE_CEILING_OVERLAP")
     @ApiResponse(responseCode = "422", description = "COMPLIANCE_CEILING_PRICE_INVALID, COMPLIANCE_CEILING_DATE_INVALID, "
             + "COMMON_IDEMPOTENCY_MISMATCH")
+    @RequiresPermission("compliance.ceiling.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CeilingEntry> createCeilingPrice(@Valid @RequestBody NewCeilingPriceRequest r,
+    ResponseEntity<CeilingEntryResponse> createCeilingPrice(@Valid @RequestBody NewCeilingPriceRequest request,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same request")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        CeilingCreated created = service.create(new NewCeilingEntry(r.itemId(), CeilingPriceService.parsePrice(r.ceilingPrice()), r.validFrom(), r.notificationNo(),
-                r.notificationDate(), r.note()), idempotencyKey);
-        CeilingEntry e = created.entry();
+        CeilingCreated created = service.create(request, idempotencyKey);
+        CeilingEntryResponse e = created.entry();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok().header("Idempotent-Replayed", "true")
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/compliance/ceiling-prices/" + e.id()))
@@ -139,28 +138,12 @@ class CeilingPriceController {
     @ApiResponse(responseCode = "409", description = "COMPLIANCE_CEILING_ALREADY_ENDED, COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "422", description = "COMPLIANCE_CEILING_END_DATE_INVALID")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("compliance.ceiling.manage")
     @PostMapping(path = "/{id}/end", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CeilingEntry> endCeilingPrice(@PathVariable UUID id,
+    ResponseEntity<CeilingEntryResponse> endCeilingPrice(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody EndCeilingRequest r) {
-        long version = Versions.fromIfMatch(ifMatch);
-        CeilingEntry e = service.end(id, r.validTo(), version);
+            @Valid @RequestBody EndCeilingRequest request) {
+        CeilingEntryResponse e = service.end(id, request, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(e.version())).body(e);
-    }
-
-    /** CeilingLimits follow compliance_ceiling_price (V202612091200). */
-    record NewCeilingPriceRequest(
-            @NotNull(message = "Choose the medicine.") UUID itemId,
-            @NotBlank(message = "Enter the ceiling price.") String ceilingPrice,
-            @NotNull(message = "Choose the date it starts.") LocalDate validFrom,
-            @NotBlank(message = "Enter the notification number.")
-            @Size(max = 100, message = "Keep the notification number under 100 characters.")
-            @Pattern(regexp = CeilingRules.TEXT_PATTERN, message = CeilingRules.TEXT_MESSAGE) String notificationNo,
-            @NotNull(message = "Choose the notification date.") LocalDate notificationDate,
-            @Size(max = 300, message = "Keep the note under 300 characters.")
-            @Pattern(regexp = CeilingRules.TEXT_PATTERN, message = CeilingRules.TEXT_MESSAGE) String note) {
-    }
-
-    record EndCeilingRequest(@NotNull(message = "Choose the last day this ceiling price applies.") LocalDate validTo) {
     }
 }

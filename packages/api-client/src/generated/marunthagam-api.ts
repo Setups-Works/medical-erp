@@ -85939,7 +85939,7 @@ export interface operations {
                     "application/json": components["schemas"]["RackPlaced"];
                 };
             };
-            /** @description CATALOG_RACK_INACTIVE */
+            /** @description CATALOG_RACK_INACTIVE, COMMON_VERSION_CONFLICT (someone else placed one of them at the same moment) */
             409: {
                 headers: {
                     [name: string]: unknown;

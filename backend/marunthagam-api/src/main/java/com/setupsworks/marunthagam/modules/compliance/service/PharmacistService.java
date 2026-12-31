@@ -1,51 +1,62 @@
 package com.setupsworks.marunthagam.modules.compliance.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.compliance.domain.Pharmacist;
+import com.setupsworks.marunthagam.modules.compliance.domain.PharmacistDetails;
 import com.setupsworks.marunthagam.modules.compliance.domain.PharmacistRules;
-import com.setupsworks.marunthagam.modules.compliance.repository.PharmacistStore;
-import com.setupsworks.marunthagam.modules.compliance.repository.PharmacistStore.Values;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.PharmacistRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.PharmacistOptionsResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.PharmacistPageResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.PharmacistResponse;
+import com.setupsworks.marunthagam.modules.compliance.mapper.ComplianceInputMapper;
+import com.setupsworks.marunthagam.modules.compliance.mapper.PharmacistMapper;
+import com.setupsworks.marunthagam.modules.compliance.repository.PharmacistRepository;
+import com.setupsworks.marunthagam.modules.compliance.repository.PharmacistSpecifications;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The Pharmacist master (/compliance/pharmacists, CMP-04). Read needs {@code compliance.pharmacist.view}, change needs
- * {@code compliance.pharmacist.manage}. Registration number + state council are unique per tenant. Never deleted, only
- * made inactive. Audited; updates are optimistic (If-Match = version). The valid-until date is a record that only
+ * The Pharmacist master (/compliance/pharmacists, CMP-04). The controller checks the permission. Registration number +
+ * state council are unique per tenant. Never deleted, only made inactive. Audited; updates are optimistic (If-Match = version). The valid-until date is a record that only
  * produces an "expired / expires soon" mark; nothing is ever blocked by it.
  */
 @Service
 public class PharmacistService {
 
-    static final String VIEW = "compliance.pharmacist.view";
+    private static final String REGISTRATION_INDEX = "ux_pharmacist_tenant_registration";
+    private static final String LOGIN_INDEX = "ux_pharmacist_tenant_user";
     static final String MANAGE = "compliance.pharmacist.manage";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
 
-    private final PharmacistStore store;
+    private final PharmacistRepository pharmacists;
+    private final PharmacistMapper mapper;
+    private final ComplianceInputMapper input;
     private final TenantFacade tenants;
     private final BranchDirectory branches;
     private final PharmacistProperties props;
@@ -54,11 +65,12 @@ public class PharmacistService {
     private final AuditPeople people;
     private final Clock clock;
 
-
-    PharmacistService(PharmacistStore store, TenantFacade tenants, BranchDirectory branches,
-            PharmacistProperties props, PermissionChecker permissions, AuditRecorder audit, AuditPeople people,
-            Clock clock) {
-        this.store = store;
+    PharmacistService(PharmacistRepository pharmacists, PharmacistMapper mapper, ComplianceInputMapper input,
+            TenantFacade tenants, BranchDirectory branches, PharmacistProperties props, PermissionChecker permissions,
+            AuditRecorder audit, AuditPeople people, Clock clock) {
+        this.pharmacists = pharmacists;
+        this.mapper = mapper;
+        this.input = input;
         this.tenants = tenants;
         this.branches = branches;
         this.props = props;
@@ -68,157 +80,104 @@ public class PharmacistService {
         this.clock = clock;
     }
 
-    /**
-     * {@code expiry} is EXPIRED, EXPIRING or null; {@code status} is ACTIVE or INACTIVE. {@code userId} is the login this
-     * pharmacist uses, {@code mine} says it is the caller's own.
-     */
-    public record Pharmacist(UUID id, String name, String regNo, String councilState, String councilStateName,
-            String qualification, String phone, UUID branchId, String branchName, LocalDate validUntil,
-            String expiry, String notes, String status, UUID userId, String userName, boolean mine, Instant updatedAt,
-            long version) {
-    }
-
-    public record PharmacistSummary(long active, long inactive, long expiring, long expired) {
-    }
-
-    /** API_GUIDELINES.md page envelope plus the counts of the whole (searched, branch-filtered) list. */
-    public record PharmacistPage(List<Pharmacist> items, int page, int size, long totalItems, int totalPages,
-            PharmacistSummary summary) {
-    }
-
-    public record PharmacistState(String code, String name) {
-    }
-
-    public record PharmacistBranch(UUID id, String name, String code) {
-    }
-
-    public record PharmacistLimits(int nameMax, int regNoMax, int qualificationMax, int notesMax,
-            int expiryWarningDays, int minSearchLength, LocalDate earliestValidUntil, LocalDate latestValidUntil) {
-    }
-
-    /** A person who signs in, to link a pharmacist to; only given to someone who may change pharmacists. */
-    public record PharmacistLogin(UUID id, String name) {
-    }
-
-    /** What the form needs that is data, not code: states, branches and the limits. */
-    public record PharmacistOptions(List<PharmacistState> states, List<PharmacistBranch> branches,
-            List<PharmacistLogin> logins, PharmacistLimits limits) {
-    }
-
-    /** The whole set of values (create and PUT) as the client sent them; the service tidies the text. */
-    public record PharmacistChange(String name, String regNo, String councilState, String qualification, String phone,
-            UUID branchId, LocalDate validUntil, String notes, boolean active, UUID userId, long version) {
-    }
-
     @Transactional(readOnly = true)
-    public PharmacistPage list(String q, String status, UUID branchId, int page, int size) {
-        permissions.require(VIEW);
+    public PharmacistPageResponse list(String q, String status, UUID branchId, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String term = PharmacistRules.tidy(q);
         if (term != null && term.length() < props.minSearchLength()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMPLIANCE_SEARCH_TOO_SHORT",
+            throw new MarunthagamException(ErrorKind.INVALID, "COMPLIANCE_SEARCH_TOO_SHORT",
                     "Type at least " + props.minSearchLength() + " characters to search.").setProperty("field", "q");
         }
         Boolean active = switch (status == null ? "ACTIVE" : status) {
             case "ACTIVE" -> Boolean.TRUE;
             case "INACTIVE" -> Boolean.FALSE;
             case "ALL" -> null;
-            default -> throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMPLIANCE_PHARMACIST_STATUS_INVALID",
+            default -> throw new MarunthagamException(ErrorKind.INVALID, "COMPLIANCE_PHARMACIST_STATUS_INVALID",
                     "Choose Active, Inactive or All.").setProperty("field", "status");
         };
         LocalDate today = today();
-        // long maths: page * size from the query string must not wrap; past the end is simply empty.
-        long offset = (long) page * size;
-        PharmacistStore.Page rows = store.page(tenantId, term, active, branchId,
-                (int) Math.min(offset, Integer.MAX_VALUE), size);
-        PharmacistStore.Counts c = store.counts(tenantId, term, branchId, today, props.expiryWarningDays());
-        Map<String, String> states = new LinkedHashMap<>();
-        Map<UUID, String> names = branchNames(tenantId);
-        int totalPages = (int) ((rows.total() + size - 1) / size);
-        return new PharmacistPage(rows.rows().stream().map(r -> view(r, today, states, names)).toList(), page, size,
-                rows.total(), totalPages, new PharmacistSummary(c.active(), c.inactive(), c.expiring(), c.expired()));
+        Page<Pharmacist> found = pharmacists.findAll(
+                PharmacistSpecifications.matching(tenantId, term, active, branchId), Paging.at(page, size));
+        PharmacistRepository.Counts counts = pharmacists.counts(tenantId, SearchText.contains(term == null ? "" : term),
+                branchId == null, branchId == null ? tenantId : branchId, today, today.plusDays(props.expiryWarningDays()));
+        return new PharmacistPageResponse(responses(tenantId, found.getContent()), page, size, found.getTotalElements(),
+                found.getTotalPages(), mapper.toSummary(counts));
     }
 
     @Transactional(readOnly = true)
-    public PharmacistOptions options() {
-        permissions.require(VIEW);
+    public PharmacistOptionsResponse options() {
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = today();
-        return new PharmacistOptions(
-                tenants.activeStates().stream().map(s -> new PharmacistState(s.code(), s.name())).toList(),
-                branches.branches(tenantId).stream().map(b -> new PharmacistBranch(b.id(), b.name(), b.code()))
+        return new PharmacistOptionsResponse(
+                tenants.activeStates().stream().map(s -> new PharmacistOptionsResponse.State(s.code(), s.name())).toList(),
+                branches.branches(tenantId).stream().map(b -> new PharmacistOptionsResponse.Branch(b.id(), b.name(), b.code()))
                         .toList(),
-                permissions.has(MANAGE) ? people.names(tenantId).entrySet().stream().map(e -> new PharmacistLogin(e.getKey(), e.getValue()))
-                        .sorted(java.util.Comparator.comparing(PharmacistLogin::name, String.CASE_INSENSITIVE_ORDER)).toList() : List.of(),
-                new PharmacistLimits(100, 40, 40, 200, props.expiryWarningDays(), props.minSearchLength(),
+                permissions.has(MANAGE) ? people.names(tenantId).entrySet().stream().map(e -> new PharmacistOptionsResponse.Login(e.getKey(), e.getValue()))
+                        .sorted(java.util.Comparator.comparing(PharmacistOptionsResponse.Login::name, String.CASE_INSENSITIVE_ORDER)).toList() : List.of(),
+                new PharmacistOptionsResponse.Limits(100, 40, 40, 200, props.expiryWarningDays(), props.minSearchLength(),
                         props.earliestValidUntil(), today.plusYears(props.maxFutureYears())));
     }
 
     @Transactional(readOnly = true)
-    public Pharmacist get(UUID id) {
-        permissions.require(VIEW);
+    public PharmacistResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return view(store.find(tenantId, id, false).orElseThrow(PharmacistService::notFound), today(),
-                new LinkedHashMap<>(), branchNames(tenantId));
+        return response(tenantId, pharmacists.findByTenantIdAndId(tenantId, id)
+                .orElseThrow(PharmacistService::notFound));
     }
 
     @Transactional
-    public Pharmacist create(PharmacistChange c) {
-        permissions.require(MANAGE);
+    public PharmacistResponse create(PharmacistRequest request) {
         UUID tenantId = TenantContext.requireTenantId();
-        Values v = values(c);
-        check(tenantId, v, null, null);
-        UUID id;
-        try {
-            id = store.insert(tenantId, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw registrationTaken(); // another save took it between the check and the insert
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PHARMACIST, id, "Added pharmacist " + v.name())
-                .after(auditValues(v)));
-        return view(store.find(tenantId, id, false).orElseThrow(PharmacistService::notFound), today(),
-                new LinkedHashMap<>(), branchNames(tenantId));
+        PharmacistDetails details = input.toNew(request);
+        check(tenantId, details, UUID.randomUUID(), null);
+        Pharmacist added = save(new Pharmacist(tenantId, details, userId(), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PHARMACIST, added.getId(),
+                "Added pharmacist " + details.name()).after(auditValues(details)));
+        return response(tenantId, added);
     }
 
     @Transactional
-    public Pharmacist update(UUID id, PharmacistChange c) {
-        permissions.require(MANAGE);
+    public PharmacistResponse update(UUID id, PharmacistRequest request, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        PharmacistStore.Row current = store.find(tenantId, id, true).orElseThrow(PharmacistService::notFound);
-        if (current.version() != c.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        Pharmacist pharmacist = pharmacists.findForUpdate(tenantId, id).orElseThrow(PharmacistService::notFound);
+        if (pharmacist.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Values next = values(c);
-        Map<String, Object> before = auditValues(current.values());
+        PharmacistDetails next = input.toChanged(request);
+        Map<String, Object> before = auditValues(pharmacist.getDetails());
         Map<String, Object> after = auditValues(next);
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         after.keySet().retainAll(before.keySet());
-        Map<UUID, String> names = branchNames(tenantId);
         if (before.isEmpty()) {
-            return view(current, today(), new LinkedHashMap<>(), names); // unchanged: no new version, no audit entry
+            return response(tenantId, pharmacist); // nothing changed: no new version, no audit entry
         }
-        check(tenantId, next, id, current.values());
-        try {
-            store.update(tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw registrationTaken();
-        }
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PHARMACIST, id,
-                "Changed pharmacist " + next.name()).before(before).after(after));
-        return view(store.find(tenantId, id, false).orElseThrow(PharmacistService::notFound), today(),
-                new LinkedHashMap<>(), names);
+        check(tenantId, next, id, pharmacist.getDetails());
+        pharmacist.change(next, userId(), clock.instant());
+        save(pharmacist);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PHARMACIST, id, "Changed pharmacist " + next.name())
+                .before(before).after(after));
+        return response(tenantId, pharmacist);
     }
 
-    private static Values values(PharmacistChange c) {
-        return new Values(PharmacistRules.tidy(c.name()), PharmacistRules.tidy(c.regNo()),
-                PharmacistRules.tidy(c.councilState()), PharmacistRules.tidy(c.qualification()),
-                PharmacistRules.tidy(c.phone()), c.branchId(), c.validUntil(), PharmacistRules.tidy(c.notes()),
-                c.active(), c.userId());
+    /** Writes at once, so a registration number another save took between the check and this one is answered here. */
+    private Pharmacist save(Pharmacist pharmacist) {
+        try {
+            return pharmacists.saveAndFlush(pharmacist);
+        } catch (DataIntegrityViolationException e) {
+            String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+            if (cause.contains(REGISTRATION_INDEX)) {
+                throw registrationTaken();
+            }
+            if (cause.contains(LOGIN_INDEX)) {
+                throw loginTaken();
+            }
+            throw e;
+        }
     }
 
     /** {@code before} null on create. A state, branch or date saved earlier stays accepted even if it has since ended. */
-    private void check(UUID tenantId, Values v, UUID exceptId, Values before) {
+    private void check(UUID tenantId, PharmacistDetails v, UUID exceptId, PharmacistDetails before) {
         if (v.name() == null) {
             throw field("COMPLIANCE_PHARMACIST_REQUIRED", "name", "Enter the pharmacist's name.");
         }
@@ -252,32 +211,37 @@ public class PharmacistService {
                 && !people.names(tenantId).containsKey(v.userId())) {
             throw field("COMPLIANCE_PHARMACIST_LOGIN_UNKNOWN", "userId", "Choose a person from the list.");
         }
-        if (v.userId() != null && store.loginTaken(tenantId, v.userId(), exceptId)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMPLIANCE_PHARMACIST_LOGIN_TAKEN",
-                    "This login is already linked to another pharmacist.").setProperty("field", "userId");
+        if (v.userId() != null && pharmacists.loginTaken(tenantId, v.userId(), exceptId)) {
+            throw loginTaken();
         }
-        if (store.registrationTaken(tenantId, v.regNo(), v.councilState(), exceptId)) {
+        if (pharmacists.registrationTaken(tenantId, v.regNo(), v.councilState(), exceptId)) {
             throw registrationTaken();
         }
     }
 
-    private Pharmacist view(PharmacistStore.Row r, LocalDate today, Map<String, String> states,
-            Map<UUID, String> branchNames) {
-        Values v = r.values();
-        PharmacistRules.Expiry expiry = PharmacistRules.expiry(v.validUntil(), today, props.expiryWarningDays());
-        // Only an active pharmacist is marked: an inactive one is not on the list billing chooses from.
-        String mark = expiry == null || !v.active() ? null : expiry.name();
-        return new Pharmacist(r.id(), v.name(), v.regNo(), v.councilState(),
-                states.computeIfAbsent(v.councilState(), c -> tenants.stateName(c).orElse(c)), v.qualification(),
-                v.phone(), v.branchId(), v.branchId() == null ? null : branchNames.get(v.branchId()), v.validUntil(),
-                mark, v.notes(), v.active() ? "ACTIVE" : "INACTIVE", v.userId(),
-                v.userId() == null ? null : people.names(TenantContext.requireTenantId()).get(v.userId()),
-                v.userId() != null && v.userId().equals(TenantContext.userId().orElse(null)), r.updatedAt(), r.version());
+    private PharmacistResponse response(UUID tenantId, Pharmacist pharmacist) {
+        return responses(tenantId, List.of(pharmacist)).getFirst();
     }
 
-    private Map<UUID, String> branchNames(UUID tenantId) {
-        return branches.branches(tenantId).stream()
-                .collect(Collectors.toMap(BranchDirectory.BranchSummary::id, BranchDirectory.BranchSummary::name));
+    /** Branch and login names are read once, however long the page is. */
+    private List<PharmacistResponse> responses(UUID tenantId, List<Pharmacist> page) {
+        LocalDate today = today();
+        UUID me = userId();
+        Map<String, String> states = new LinkedHashMap<>();
+        Map<UUID, String> branchNames = page.stream().allMatch(p -> p.getDetails().branchId() == null) ? Map.of()
+                : branches.branches(tenantId).stream()
+                        .collect(Collectors.toMap(BranchDirectory.BranchSummary::id, BranchDirectory.BranchSummary::name));
+        Map<UUID, String> logins = page.stream().allMatch(p -> p.getDetails().userId() == null) ? Map.of()
+                : people.names(tenantId);
+        return page.stream().map(p -> {
+            PharmacistDetails d = p.getDetails();
+            PharmacistRules.Expiry expiry = PharmacistRules.expiry(d.validUntil(), today, props.expiryWarningDays());
+            // Only an active pharmacist is marked: an inactive one is not on the list billing chooses from.
+            String mark = expiry == null || !d.active() ? null : expiry.name();
+            return mapper.toResponse(p, states.computeIfAbsent(d.councilState(), c -> tenants.stateName(c).orElse(c)),
+                    d.branchId() == null ? null : branchNames.get(d.branchId()), mark,
+                    d.userId() == null ? null : logins.get(d.userId()), d.userId() != null && d.userId().equals(me));
+        }).toList();
     }
 
     /** The pharmacy's day (Asia/Kolkata), as the banned-drug dates. */
@@ -285,7 +249,11 @@ public class PharmacistService {
         return LocalDate.now(clock.withZone(BUSINESS_ZONE));
     }
 
-    private static Map<String, Object> auditValues(Values v) {
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
+    }
+
+    private static Map<String, Object> auditValues(PharmacistDetails v) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", v.name());
         m.put("regNo", v.regNo());
@@ -301,16 +269,21 @@ public class PharmacistService {
     }
 
     private static MarunthagamException field(String code, String field, String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, code, message).setProperty("field", field);
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, code, message).setProperty("field", field);
     }
 
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "COMPLIANCE_PHARMACIST_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "COMPLIANCE_PHARMACIST_NOT_FOUND",
                 "This pharmacist doesn't exist.");
     }
 
+    private static MarunthagamException loginTaken() {
+        return new MarunthagamException(ErrorKind.CONFLICT, "COMPLIANCE_PHARMACIST_LOGIN_TAKEN",
+                "This login is already linked to another pharmacist.").setProperty("field", "userId");
+    }
+
     private static MarunthagamException registrationTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN",
+        return new MarunthagamException(ErrorKind.CONFLICT, "COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN",
                 "A pharmacist with this registration number is already saved for this state council.")
                 .setProperty("field", "regNo");
     }
