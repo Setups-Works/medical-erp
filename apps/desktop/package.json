@@ -11,6 +11,8 @@
     "dev": "node scripts/dev.mjs",
     "test": "vitest run",
     "smoke": "pnpm build && node tests/smoke/smoke.mjs",
+    "smoke:kept": "pnpm build && node tests/smoke/kept.mjs",
+    "journey": "pnpm build && node tests/smoke/journey.mjs",
     "measure": "pnpm build && node tests/smoke/measure.mjs",
     "typecheck": "tsc --noEmit",
     "pack": "pnpm build:web && pnpm build && electron-builder --dir",

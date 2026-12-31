@@ -2,10 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
 import type { NavGroup } from "@/config/nav";
 import { useLogout } from "@/features/auth/queries";
 import { desktopMenu, type DesktopMenuData } from "@/features/desktop/menu";
 import { OfflineBackupDialog } from "@/features/desktop/OfflineBackupDialog";
+import { runShortcut } from "@/hooks/useGoToShortcuts";
 import { useTheme } from "@/hooks/useTheme";
 import { WIDE, useMediaQuery } from "@/hooks/useMediaQuery";
 import { setBranchPickerOpen } from "@/stores/branchPicker";
@@ -42,7 +44,9 @@ export function DesktopMenuSync({ menu, has }: { menu: NavGroup[]; has: (permiss
   useEffect(
     () =>
       bridge()?.onCommand?.((command) => {
-        if (command === "command-search") commandPaletteStore.open();
+        if (command.startsWith("shortcut:")) {
+          if (!runShortcut(command.slice("shortcut:".length))) toast("This screen has nothing for that.", { id: "menu" });
+        } else if (command === "command-search") commandPaletteStore.open();
         else if (command === "shortcuts") shortcutSheetStore.toggle();
         else if (command === "sidebar") (wide ? sidebarStore.toggleExpanded() : sidebarStore.setDrawer(true));
         else if (command === "theme") toggle();

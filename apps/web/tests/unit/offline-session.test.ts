@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 
 let session: string | null = null;
 let catalogue: string | null = null;
-vi.mock("@/lib/desktopDevice", () => ({ deviceBridge: () => ({ session: { load: async () => session }, catalogue: { load: async () => catalogue } }) }));
+let light: (() => Promise<unknown>) | undefined;
+vi.mock("@/lib/desktopDevice", () => ({ deviceBridge: () => ({ session: { load: async () => session, kept: light }, catalogue: { load: async () => catalogue } }) }));
 
 const { restoreOfflineSession, sessionStillUsable } = await import("@/lib/offlineSession");
 
@@ -24,6 +25,16 @@ describe("staying signed in across a restart without a connection", () => {
     kept(NOW, "someone else");
     expect(await restoreOfflineSession(NOW)).toBeNull();
     session = null;
+    expect(await restoreOfflineSession(NOW)).toBeNull();
+  });
+  it("reads only whose copy it is when the desktop app can say so", async () => {
+    session = catalogue = null;
+    const copy = { userId: "u", tenantId: "t", maxAgeHours: 72 };
+    light = async () => ({ session: JSON.stringify({ user: { id: "u", tenantId: "t" }, me: {}, savedAt: NOW }), copy });
+    expect((await restoreOfflineSession(NOW))?.user.id).toBe("u");
+    light = async () => ({ session: JSON.stringify({ user: { id: "u", tenantId: "t" }, me: {}, savedAt: NOW }), copy: { ...copy, userId: "someone else" } });
+    expect(await restoreOfflineSession(NOW)).toBeNull();
+    light = async () => ({ session: JSON.stringify({ user: { id: "u", tenantId: "t" }, me: {}, savedAt: NOW }), copy: { ...copy, maxAgeHours: undefined } });
     expect(await restoreOfflineSession(NOW)).toBeNull();
   });
 });

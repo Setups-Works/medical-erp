@@ -133,11 +133,35 @@ Same meaning as at the POS wherever the action exists.
 | `Ctrl+Alt+S` | Sync now (DSK-02) |
 | `Ctrl+Alt+Y` | Open "Sync issues" |
 | `Ctrl+Shift+N` | New window (for example a report next to POS) |
+| `Ctrl+Tab` / `Ctrl+Shift+Tab` | Next / previous window |
 | `Ctrl+=` / `Ctrl+-` / `Ctrl+0` | Zoom in / out / reset |
 | `F11` | Full screen (counter mode) |
 | `Alt` + underlined letter | Open a menu in the menu bar (Windows) |
 
 Disabled in production builds: page reload (`F5`, `Ctrl+R`) and developer tools (`Ctrl+Shift+I`), so a mis-press never loses an open bill. `F5` is free for screens, e.g. the batch picker in transaction grids (the web app also stops the browser reload on those screens).
+
+## Tally keys (desktop app)
+
+TallyPrime's voucher keys, in the desktop app on Windows and Mac. They work on dashboards, lists and reports. On a screen where something is being entered (the POS, a new or edited document, an open dialog) the F-keys keep that screen's own meaning, so a bill is never left by a mis-press. On a Mac `Ctrl` is `⌘` and `Alt` is `⌥`; F-keys may need `fn`.
+
+| Keys | Action | Route |
+|---|---|---|
+| `F3` | Switch company or branch |  |
+| `F4` | Contra | `/finance/contra` |
+| `F5` | Payment | `/finance/payments/new` |
+| `F6` | Receipt | `/finance/receipts` |
+| `F7` | Journal | `/finance/journal` |
+| `F8` | Sales invoice | `/sales/invoices/new` |
+| `F9` | Purchase invoice | `/purchase/invoices/new` |
+| `Alt+F5` | Debit note | `/purchase/debit-notes` |
+| `Alt+F6` | Credit note | `/sales/credit-notes` |
+| `Alt+F7` | Stock journal | `/inventory/stock-journal` |
+| `Alt+F8` | Delivery note | `/sales/challans/new` |
+| `Alt+F9` | Goods receipt note | `/purchase/grn/new` |
+| `Ctrl+F7` | Physical stock count | `/inventory/audit` |
+| `Ctrl+F8` | Sales order | `/sales/orders/new` |
+| `Ctrl+F9` | Purchase order | `/purchase/orders/new` |
+| `Ctrl+Q` | Leave this screen |  |
 
 ## Reserved for later
 
@@ -145,4 +169,4 @@ Disabled in production builds: page reload (`F5`, `Ctrl+R`) and developer tools 
 
 ## Where the keys come from
 
-Most users come from Tally and Varthagam ERP. The Tally keys above follow [TallyPrime's shortcut list](https://help.tallysolutions.com/tally-prime/keyboard-shortcuts/keyboard-shortcuts-tally/); Varthagam publishes no list, so none of its keys are assumed.
+Most users come from Tally and Varthagam ERP. The Tally keys above follow [TallyPrime's shortcut list](https://help.tallysolutions.com/tally-prime/keyboard-shortcuts/keyboard-shortcuts-tally/); Varthagam publishes no list (looked for again on 31-12-2026: its site only says it has shortcut keys), so none of its keys are assumed.
