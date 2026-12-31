@@ -6,7 +6,8 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.modules.catalog.api.ItemsMerged;
 import com.setupsworks.marunthagam.modules.party.api.PartiesMerged;
 import com.setupsworks.marunthagam.modules.party.api.PartyLinkCounter;
-import com.setupsworks.marunthagam.modules.pricing.repository.OfferStore;
+import com.setupsworks.marunthagam.modules.pricing.repository.OfferUseRepository;
+import com.setupsworks.marunthagam.modules.pricing.repository.SavedOfferTargetRepository;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -15,26 +16,29 @@ import org.springframework.stereotype.Component;
 @Component
 class OfferMergeListener implements PartyLinkCounter {
 
-    private final OfferStore store;
+    private final SavedOfferTargetRepository targets;
+    private final OfferUseRepository uses;
 
-    OfferMergeListener(OfferStore store) {
-        this.store = store;
+    OfferMergeListener(SavedOfferTargetRepository targets, OfferUseRepository uses) {
+        this.targets = targets;
+        this.uses = uses;
     }
 
     @EventListener
     void on(ItemsMerged e) {
-        store.repointItem(e.tenantId(), e.keepId(), e.mergedId());
+        targets.dropDoubled(e.tenantId(), e.keepId(), e.mergedId());
+        targets.moveToSurvivor(e.tenantId(), e.keepId(), e.mergedId());
     }
 
     @EventListener
     void on(PartiesMerged e) {
         if (!"SUPPLIER".equals(e.kind())) {
-            e.moved("offer_use", "Offers used", store.repointParty(e.tenantId(), e.keepId(), e.mergedId()));
+            e.moved("offer_use", "Offers used", uses.moveToSurvivor(e.tenantId(), e.keepId(), e.mergedId()));
         }
     }
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
-        return List.of(new Link("offer_use", "Offers used", store.countForParty(tenantId, partyId), true));
+        return List.of(new Link("offer_use", "Offers used", uses.countByTenantIdAndPartyId(tenantId, partyId), true));
     }
 }

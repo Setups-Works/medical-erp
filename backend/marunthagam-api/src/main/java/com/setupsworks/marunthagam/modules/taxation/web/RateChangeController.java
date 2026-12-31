@@ -1,16 +1,13 @@
 package com.setupsworks.marunthagam.modules.taxation.web;
 
-import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.taxation.domain.RateChangeRules;
-import com.setupsworks.marunthagam.modules.taxation.domain.TaxRules;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.RateChangeRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.RateChangePageResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.RateChangePreviewResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.RateChangeResponse;
 import com.setupsworks.marunthagam.modules.taxation.service.RateChangeService;
-import com.setupsworks.marunthagam.modules.taxation.service.RateChangeService.ChangeInput;
-import com.setupsworks.marunthagam.modules.taxation.service.RateChangeService.RateChange;
-import com.setupsworks.marunthagam.modules.taxation.service.RateChangeService.RateChangePage;
-import com.setupsworks.marunthagam.modules.taxation.service.RateChangeService.RateChangePreview;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -19,9 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -34,7 +29,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** GST rate changes (/gst/rate-changes, GST-15). Permission is checked in the service; tenant from the token. */
+/** GST rate changes (/gst/rate-changes, GST-15). Permission is checked here; tenant from the token. */
+@RequiresPermission("taxation.settings.manage")
 @RestController
 @RequestMapping(path = "/api/v1/gst/rate-changes", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "GST rate changes", description = "Change the GST rate of several HSN codes from one date, with an impact report.")
@@ -58,7 +54,7 @@ class RateChangeController {
     @ApiResponse(responseCode = "200", description = "One page of changes")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    RateChangePage listRateChanges(
+    RateChangePageResponse listRateChanges(
             @RequestParam(required = false) @Pattern(regexp = "^[0-9]{2,8}$", message = "Enter at least 2 digits.") String hsn,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
@@ -71,7 +67,7 @@ class RateChangeController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "TAX_CHANGE_NOT_FOUND (also another tenant's change)")
     @GetMapping("/{id}")
-    RateChange getRateChange(@PathVariable UUID id) {
+    RateChangeResponse getRateChange(@PathVariable UUID id) {
         return service.get(id);
     }
 
@@ -82,8 +78,8 @@ class RateChangeController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "409", description = "TAX_RATE_PERIOD_MISMATCH")
     @PostMapping(path = "/preview", consumes = MediaType.APPLICATION_JSON_VALUE)
-    RateChangePreview previewRateChange(@Valid @RequestBody RateChangeRequest r) {
-        return service.preview(r.input());
+    RateChangePreviewResponse previewRateChange(@Valid @RequestBody RateChangeRequest r) {
+        return service.preview(r);
     }
 
     @Operation(summary = "Apply a GST rate change",
@@ -96,20 +92,8 @@ class RateChangeController {
     @ApiResponse(responseCode = "409", description = "TAX_CHANGE_NOT_APPLICABLE (property hsns), TAX_RATE_PERIOD_MISMATCH, "
             + "TAX_HSN_OVERLAP")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<RateChange> applyRateChange(@Valid @RequestBody RateChangeRequest r) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(service.apply(r.input()));
+    ResponseEntity<RateChangeResponse> applyRateChange(@Valid @RequestBody RateChangeRequest r) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(service.apply(r));
     }
 
-    /** Limits follow hsn_rate_change (V202612051000). HSNs are trimmed by the service. */
-    record RateChangeRequest(
-            @NotNull @Size(min = 1, max = RateChangeRules.MAX_HSNS, message = "Choose 1 to 200 HSN codes.")
-            List<@NotNull @Pattern(regexp = "\\s*" + "[0-9]{4}([0-9]{2}){0,2}" + "\\s*", message = TaxRules.HSN_MESSAGE) String> hsns,
-            @NotNull UUID taxRateId,
-            @NotNull LocalDate effectiveFrom,
-            @Size(max = RateChangeRules.NOTES_MAX, message = "Keep notes to 200 characters.") String notes) {
-
-        ChangeInput input() {
-            return new ChangeInput(hsns, taxRateId, effectiveFrom, notes);
-        }
-    }
 }
