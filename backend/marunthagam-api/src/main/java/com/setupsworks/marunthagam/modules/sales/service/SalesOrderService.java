@@ -1,55 +1,77 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
-import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
-import com.setupsworks.marunthagam.modules.pricing.api.PriceListRates;
-import com.setupsworks.marunthagam.modules.party.api.CustomerPriceList;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ItemRef;
-import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
+import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
+import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
-import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup.CustomerRef;
+import com.setupsworks.marunthagam.modules.party.api.CustomerPriceList;
+import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
+import com.setupsworks.marunthagam.modules.pricing.api.PriceListRates;
 import com.setupsworks.marunthagam.modules.sales.api.FieldSelling;
 import com.setupsworks.marunthagam.modules.sales.api.RetailerOrdering;
 import com.setupsworks.marunthagam.modules.sales.api.SalesOrderAnswered;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleBranch;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleItem;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleParty;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderStatus;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderStore;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderStore.Header;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCancelRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderUpdateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesCustomerRateResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesCustomerTermsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderBranchResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderIncomingSourceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderOptionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderSourceResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesOrderMapper;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
+import com.setupsworks.marunthagam.modules.sales.repository.SaleReferences;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -84,16 +106,19 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SalesOrderService {
 
-    public static final String VIEW = "sales.order.view";
-    public static final String MANAGE = "sales.order.manage";
     /** The number series document type (a platform list row added by V202612031600). */
     static final String DOC_TYPE = "SO";
     static final int MIN_SEARCH = 2;
+    private static final UUID NO_ID = new UUID(0, 0);
+    /** The end of a date range nobody closed. */
+    private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
     /** The platform list of ways an order reaches the business (V202612201200). */
     static final String SOURCE_LIST = "order_source";
 
     private final StockReservations reservations;
-    private final SalesOrderStore store;
+    private final SalesOrderRepository orders;
+    private final SalesOrderMapper mapper;
+    private final SaleReferences references;
     private final CustomerLookup customers;
     private final CreditGate credit;
     private final CustomerDues dues;
@@ -107,23 +132,24 @@ public class SalesOrderService {
     private final BranchAccess branchAccess;
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final SalesOrderProperties properties;
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final ProhibitedStock prohibited;
 
-    SalesOrderService(StockReservations reservations, SalesOrderStore store, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
+    SalesOrderService(StockReservations reservations, SalesOrderRepository orders, SalesOrderMapper mapper, SaleReferences references, CustomerLookup customers, CreditGate credit, CustomerDues dues, PartyDiscounts discounts,
             CustomerPriceList customerPriceLists, PriceListRates priceRates, DistributorRateService distributorRates,
             LookupLists lookups, CatalogFacade catalog,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, SalesOrderProperties properties, Clock clock,
+            AuditRecorder audit, SalesOrderProperties properties, Clock clock,
             ApplicationEventPublisher events, ProhibitedStock prohibited) {
         this.events = events;
         this.prohibited = prohibited;
         this.reservations = reservations;
-        this.store = store;
+        this.orders = orders;
+        this.mapper = mapper;
+        this.references = references;
         this.customers = customers;
         this.credit = credit;
         this.dues = dues;
@@ -137,7 +163,6 @@ public class SalesOrderService {
         this.branchAccess = branchAccess;
         this.years = years;
         this.numbers = numbers;
-        this.permissions = permissions;
         this.audit = audit;
         this.properties = properties;
         this.clock = clock;
@@ -145,163 +170,85 @@ public class SalesOrderService {
 
     // ------------------------------------------------------------------ what the screens receive (money as text)
 
-    @Schema(name = "SalesOrderSummary")
-    public record OrderSummary(UUID id, UUID branchId, String branchName, String docNo, LocalDate docDate,
-            UUID customerId, String customerName, String source, LocalDate expectedDate, String status, int lineCount,
-            String subtotal, long version) {
-    }
-
-    /** API_GUIDELINES.md page envelope. */
-    @Schema(name = "SalesOrderPage")
-    public record OrderPage(List<OrderSummary> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    @Schema(name = "SalesOrderCustomer")
-    public record OrderCustomer(UUID id, String code, String name) {
-    }
-
-    @Schema(name = "SalesOrderLine")
-    public record OrderLine(int lineNo, UUID itemId, String itemCode, String itemName, String qty, String freeQty,
-            String rate, String discountPct, String amount) {
-    }
-
-    @Schema(name = "SalesOrderDetail")
-    public record OrderDetail(UUID id, UUID branchId, String branchName, UUID fyId, String docNo, LocalDate docDate,
-            OrderCustomer customer, String source, LocalDate expectedDate, String notes, String status,
-            String subtotal, String creditExposure, boolean creditOverrideUsed, Instant confirmedAt, Instant cancelledAt, String cancelReason, Instant createdAt, long version,
-            List<OrderLine> lines) {
-    }
-
     /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
-    public record Created(OrderDetail order, boolean replayed) {
-    }
-
-    @Schema(name = "SalesOrderBranchOption")
-    public record BranchOption(UUID id, String name, String code, boolean headOffice) {
-    }
-
-    /** What the new-order screen needs: the branches the person may order for, the limits, the statuses. */
-    @Schema(name = "SalesOrderOptions")
-    public record OrderOptions(List<BranchOption> branches, int maxLines, int notesMaxLength, int reasonMaxLength,
-            List<String> statuses, List<SourceOption> sources) {
-    }
-
-    @Schema(name = "SalesOrderSourceOption")
-    public record SourceOption(String code, String label) {
-    }
-
-    /**
-     * What the new-order screen shows once a customer is picked: their credit position (limit null = none set, so
-     * nothing is checked) and their default and maximum discount (PRC-06), which the lines default from and obey.
-     */
-    @Schema(name = "SalesCustomerTerms")
-    public record CustomerTerms(UUID customerId, String name, String creditLimit, String outstanding,
-            String openOrders, String available, String discountPct, String maxDiscountPct, String priceListName) {
-    }
-
-    /** The rate on the customer's price list; both null when the group has no active list or the medicine is not on it. */
-    public record CustomerRate(String priceListName, String rate, String companyDiscountPct, String source) {
-    }
-
-    public record NewLine(UUID itemId, String qty, String freeQty, String rate, String discountPct) {
-    }
-
-    public record NewOrder(UUID customerId, UUID branchId, String source, LocalDate expectedDate, String notes,
-            List<NewLine> lines) {
-    }
-
-    /** What can change on a draft. The branch, number, year and order date stay. */
-    public record ChangedOrder(UUID customerId, String source, LocalDate expectedDate, String notes,
-            List<NewLine> lines) {
-    }
-
-    public record Filters(String status, UUID customerId, UUID branchId, String q, LocalDate from, LocalDate to, String source, boolean incoming) {
+    public record Created(SalesOrderDetailResponse order, boolean replayed) {
     }
 
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public OrderPage list(Filters f, int page, int size) {
-        permissions.require(VIEW);
+    public SalesOrderPageResponse list(SalesOrderFilter f, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String search = f.q() == null ? null : f.q().trim().replaceAll("\\s+", " ");
         if (search != null && search.isEmpty()) {
             search = null;
         }
         if (search != null && search.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_SEARCH_TOO_SHORT",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
         if (f.from() != null && f.to() != null && f.from().isAfter(f.to())) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_DATE_RANGE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_DATE_RANGE_INVALID",
                     "The 'from' date can't be after the 'to' date.");
         }
-        String status = f.status() == null || f.status().isBlank() ? null : status(f.status()).name();
-        List<String> sources = null;
-        if (f.source() != null && !f.source().isBlank()) {
-            sources = List.of(source(f.source()));
-        } else if (f.incoming()) {
-            sources = properties.incomingSources();
-        }
-        SalesOrderStore.Filter filter = new SalesOrderStore.Filter(status, f.customerId(), f.branchId(),
-                search == null ? null : SalesOrderStore.likePattern(search), f.from(), f.to(), sources);
-        long total = store.count(tenantId, filter);
-        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<OrderSummary> rows = offset >= total ? List.of()
-                : store.page(tenantId, filter, (int) offset, size).stream().map(SalesOrderService::summary).toList();
-        return new OrderPage(rows, page, size, total, (int) ((total + size - 1) / size));
+        List<SalesOrderStatus> states = f.status() == null || f.status().isBlank() ? List.of(SalesOrderStatus.values()) : List.of(status(f.status()));
+        List<String> sources = f.source() != null && !f.source().isBlank() ? List.of(source(f.source()))
+                : f.incoming() ? properties.incomingSources() : null;
+        Page<SalesOrder> found = orders.search(tenantId, new SalesOrderRepository.Filter(states, f.customerId() == null, orNone(f.customerId()),
+                f.branchId() == null, orNone(f.branchId()), search == null ? "%" : SearchText.contains(search),
+                f.from() == null ? LocalDate.EPOCH : f.from(), f.to() == null ? LAST_DAY : f.to(),
+                sources == null, sources == null ? List.of() : sources), Paging.at(page, size));
+        return new SalesOrderPageResponse(found.map(mapper::toSummary).getContent(), page, size, found.getTotalElements(), found.getTotalPages());
+    }
+
+    private static UUID orNone(UUID id) {
+        return id == null ? NO_ID : id;
     }
 
     @Transactional(readOnly = true)
-    public OrderDetail get(UUID id) {
-        permissions.require(VIEW);
-        return detail(TenantContext.requireTenantId(), find(TenantContext.requireTenantId(), id, false));
+    public SalesOrderDetailResponse get(UUID id) {
+        return mapper.toDetail(find(TenantContext.requireTenantId(), id));
     }
 
     /** The ways an order can come in, and which of them the Retailer orders inbox treats as incoming (needs only sales.order.view). */
     @Transactional(readOnly = true)
-    public List<IncomingSource> sources() {
-        permissions.require(VIEW);
-        return lookups.options(SOURCE_LIST).stream().map(o -> new IncomingSource(o.code(), o.label(), properties.incomingSources().contains(o.code()))).toList();
-    }
-
-    @Schema(name = "SalesOrderIncomingSource")
-    public record IncomingSource(String code, String label, boolean incoming) {
+    public List<SalesOrderIncomingSourceResponse> sources() {
+        return lookups.options(SOURCE_LIST).stream().map(o -> new SalesOrderIncomingSourceResponse(o.code(), o.label(), properties.incomingSources().contains(o.code()))).toList();
     }
 
     @Transactional(readOnly = true)
-    public OrderOptions options() {
-        permissions.require(MANAGE);
+    public SalesOrderOptionsResponse options() {
         UUID tenantId = TenantContext.requireTenantId();
         List<BranchSummary> usable = usableBranches(tenantId);
-        return new OrderOptions(
-                usable.stream().map(b -> new BranchOption(b.id(), b.name(), b.code(), b.headOffice())).toList(),
+        return new SalesOrderOptionsResponse(
+                usable.stream().map(b -> new SalesOrderBranchResponse(b.id(), b.name(), b.code(), b.headOffice())).toList(),
                 properties.maxLines(), SalesOrderRules.NOTES_MAX, SalesOrderRules.REASON_MAX,
                 Arrays.stream(SalesOrderStatus.values()).map(Enum::name).toList(),
                 // An order sent from Marunthagam is made by the retailer's own order, never typed here.
-                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.ONLINE_SOURCES.contains(o.code())).map(o -> new SourceOption(o.code(), o.label())).toList());
+                lookups.options(SOURCE_LIST).stream().filter(o -> !RetailerOrdering.ONLINE_SOURCES.contains(o.code())).map(o -> new SalesOrderSourceResponse(o.code(), o.label())).toList());
     }
 
     // ------------------------------------------------------------------ writes
 
     @Transactional
-    public Created create(NewOrder cmd, UUID idempotencyKey) {
-        permissions.require(MANAGE);
+    public Created create(SalesOrderCreateRequest cmd, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         typedSource(cmd.source());
         return insert(tenantId, cmd, idempotencyKey, () -> branch(tenantId, cmd.branchId()));
     }
 
     /** Every rule of a new order except who may make it and where, which the caller decides. */
-    Created insert(UUID tenantId, NewOrder cmd, UUID idempotencyKey, java.util.function.Supplier<UUID> branchOf) {
+    Created insert(UUID tenantId, SalesOrderCreateRequest cmd, UUID idempotencyKey, Supplier<UUID> branchOf) {
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {
-            Header earlier = store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
+            // The same key sent twice at the same moment waits here, then gets the order the first one made.
+            orders.lockKey("sales-order:" + tenantId + ":" + idempotencyKey);
+            SalesOrder earlier = orders.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey).orElse(null);
             if (earlier != null) {
-                return replay(tenantId, earlier, cmd);
+                return replay(earlier, cmd);
             }
         }
-        List<SalesOrderStore.NewLine> lines = checkLines(cmd.lines());
+        List<SalesOrder.Line> lines = checkLines(cmd.lines());
         CustomerRef customer = activeCustomer(tenantId, cmd.customerId());
         String source = source(cmd.source());
         checkDiscountCap(tenantId, customer.id(), lines);
@@ -310,96 +257,88 @@ public class SalesOrderService {
         LocalDate docDate = LocalDate.now(clock);
         SalesOrderRules.checkExpectedDate(cmd.expectedDate(), docDate);
         UUID fyId = years.forBranchOn(branchId, docDate).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_NO_FINANCIAL_YEAR",
+                ErrorKind.RULE_VIOLATION, "SALES_ORDER_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
         // A missing / inactive / used-up series is a 409 TENANCY_NUMBER_SERIES_* Problem with its own friendly text.
         String docNo = numbers.next(branchId, DOC_TYPE, fyId, null).number();
-        BigDecimal subtotal = SalesOrderRules.subtotal(lines.stream().map(SalesOrderStore.NewLine::amount).toList());
-        String notes = SalesOrderRules.clean(cmd.notes());
-        UUID id;
-        try {
-            id = store.insert(new SalesOrderStore.NewOrder(tenantId, branchId, fyId, docNo, docDate, customer.id(),
-                    source, cmd.expectedDate(), notes, subtotal, idempotencyKey, userId, clock.instant()), lines);
-        } catch (DuplicateKeyException e) {
-            // The same key arrived twice at the same moment: the unique index let one through, return that one.
-            Header earlier = idempotencyKey == null ? null : store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
-            if (earlier == null) {
-                throw e;
-            }
-            return replay(tenantId, earlier, cmd);
-        }
-        Header created = find(tenantId, id, false);
-        OrderDetail order = detail(tenantId, created);
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_ORDER, id,
+        SalesOrder made = orders.saveAndFlush(new SalesOrder(tenantId, new SalesOrder.Number(references.of(SaleBranch.class, branchId), fyId, docNo, docDate, idempotencyKey),
+                content(customer, source, cmd.expectedDate(), cmd.notes(), lines), userId, clock.instant()));
+        SalesOrderDetailResponse order = mapper.toDetail(made);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_ORDER, made.getId(),
                 "Sales order " + docNo + " to " + customer.name()).after(snapshot(order)));
         return new Created(order, false);
     }
 
+    private SalesOrder.Content content(CustomerRef customer, String source, LocalDate expected, String notes, List<SalesOrder.Line> lines) {
+        return new SalesOrder.Content(references.of(SaleParty.class, customer.id()), source, expected, SalesOrderRules.clean(notes), lines);
+    }
+
     /** Rewrites a DRAFT order under every rule of a new one; amounts are worked out again here. */
     @Transactional
-    public OrderDetail update(UUID id, ChangedOrder cmd, String ifMatch) {
-        permissions.require(MANAGE);
+    public SalesOrderDetailResponse update(UUID id, SalesOrderUpdateRequest cmd, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header order = find(tenantId, id, true);
-        checkVersion(order, ifMatch);
-        if (!status(order.status()).canConfirm()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_ORDER_NOT_DRAFT",
-                    "Only a draft order can be changed. This one is " + order.status().toLowerCase(java.util.Locale.ROOT) + ".");
+        SalesOrder order = held(tenantId, id);
+        checkVersion(order, version);
+        if (!order.getStatus().canConfirm()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_ORDER_NOT_DRAFT",
+                    "Only a draft order can be changed. This one is " + order.getStatus().name().toLowerCase(Locale.ROOT) + ".");
         }
-        if (RetailerOrdering.ONLINE_SOURCES.contains(order.source())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_ORDER_FROM_RETAILER",
+        if (RetailerOrdering.ONLINE_SOURCES.contains(order.getSource())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_ORDER_FROM_RETAILER",
                     "The retailer sent this order, so it can't be changed here. Confirm it, or cancel it with a reason.");
         }
-        List<SalesOrderStore.NewLine> lines = checkLines(cmd.lines());
+        List<SalesOrder.Line> lines = checkLines(cmd.lines());
         CustomerRef customer = activeCustomer(tenantId, cmd.customerId());
         String source = typedSource(cmd.source());
         checkDiscountCap(tenantId, customer.id(), lines);
         checkItems(cmd.lines());
-        SalesOrderRules.checkExpectedDate(cmd.expectedDate(), order.docDate());
-        OrderDetail before = detail(tenantId, order);
-        store.updateDraft(tenantId, id, customer.id(), source, cmd.expectedDate(), SalesOrderRules.clean(cmd.notes()),
-                SalesOrderRules.subtotal(lines.stream().map(SalesOrderStore.NewLine::amount).toList()), lines,
-                TenantContext.userId().orElse(null), clock.instant());
-        OrderDetail after = detail(tenantId, find(tenantId, id, false));
+        SalesOrderRules.checkExpectedDate(cmd.expectedDate(), order.getDocDate());
+        SalesOrderDetailResponse before = mapper.toDetail(order);
+        order.removeLines();
+        orders.flush();
+        order.change(content(customer, source, cmd.expectedDate(), cmd.notes(), lines), TenantContext.userId().orElse(null), clock.instant());
+        orders.flush();
+        SalesOrderDetailResponse after = mapper.toDetail(order);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
-                "Changed draft sales order " + order.docNo()).before(snapshot(before)).after(snapshot(after)));
+                "Changed draft sales order " + order.getDocNo()).before(snapshot(before)).after(snapshot(after)));
         return after;
     }
 
     /** DRAFT to CONFIRMED. {@code ifMatch} is the version the screen last read. */
     @Transactional
-    public OrderDetail confirm(UUID id, String ifMatch) {
-        permissions.require(MANAGE);
+    public SalesOrderDetailResponse confirm(UUID id, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header order = find(tenantId, id, true);
-        checkVersion(order, ifMatch);
-        if (!status(order.status()).canConfirm()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_ORDER_NOT_DRAFT",
-                    "Only a draft order can be confirmed. This one is " + order.status().toLowerCase() + ".");
+        SalesOrder order = held(tenantId, id);
+        checkVersion(order, version);
+        if (!order.getStatus().canConfirm()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_ORDER_NOT_DRAFT",
+                    "Only a draft order can be confirmed. This one is " + order.getStatus().name().toLowerCase(Locale.ROOT) + ".");
         }
-        if (order.lineCount() < 1) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_NO_LINES",
+        if (order.getLines().isEmpty()) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_NO_LINES",
                     "Add at least one medicine before confirming the order.");
         }
-        activeCustomer(tenantId, order.customerId());
+        activeCustomer(tenantId, order.getCustomerId());
         // PTY-07 at the order: what they owe + their other confirmed orders + this one, against the limit. An active
         // override lets this one order through and is used up with it (and given back if this transaction fails).
-        BigDecimal outstanding = dues.of(tenantId, order.customerId()).outstanding();
-        BigDecimal promised = store.confirmedValue(tenantId, order.customerId(), id);
-        CreditGate.Decision decision = credit.enforce(tenantId, order.customerId(), outstanding, promised,
-                order.subtotal(), id);
+        BigDecimal outstanding = dues.of(tenantId, order.getCustomerId()).outstanding();
+        BigDecimal promised = orders.sumConfirmed(tenantId, order.getCustomerId(), id);
+        CreditGate.Decision decision = credit.enforce(tenantId, order.getCustomerId(), outstanding, promised,
+                order.getSubtotal(), id);
         if (!decision.allowed()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
-                    decision.refusal(order.customerName()) + " Ask a manager for an override or reduce the order.");
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_CREDIT_LIMIT_EXCEEDED",
+                    decision.refusal(order.getCustomerName()) + " Ask a manager for an override or reduce the order.");
         }
         UUID userId = TenantContext.userId().orElse(null);
-        store.markConfirmed(tenantId, id, decision.exposure(), decision.overrideUsed(), userId, clock.instant());
-        OrderDetail after = detail(tenantId, find(tenantId, id, false));
+        Map<String, Object> before = statusSnapshot(order.getStatus().name(), null, null);
+        order.confirm(decision.exposure(), decision.overrideUsed(), userId, clock.instant());
+        orders.flush();
+        SalesOrderDetailResponse after = mapper.toDetail(order);
         // INV-17: a confirmed order claims its stock (free quantity included) until it is cancelled.
-        reservations.reserve(tenantId, after.branchId(), StockReservations.SALES_ORDER, id, order.docNo(), after.lines().stream()
-                .map(l -> new StockReservations.Claim(l.itemId(), new BigDecimal(l.qty()).add(l.freeQty() == null || l.freeQty().isBlank() ? BigDecimal.ZERO : new BigDecimal(l.freeQty())))).toList(), userId);
+        reservations.reserve(tenantId, after.branchId(), StockReservations.SALES_ORDER, id, order.getDocNo(), order.getLines().stream()
+                .map(l -> new StockReservations.Claim(l.getItemId(), l.getQty().add(l.getFreeQty()))).toList(), userId);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
-                "Confirmed sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
+                "Confirmed sales order " + order.getDocNo()).before(before)
                 .after(statusSnapshot(after.status(), after.confirmedAt(), null)));
         events.publishEvent(new SalesOrderAnswered(tenantId, id, true, null));
         return after;
@@ -407,27 +346,28 @@ public class SalesOrderService {
 
     /** DRAFT or CONFIRMED to CANCELLED, with a reason; the order stays on record. */
     @Transactional
-    public OrderDetail cancel(UUID id, String reasonText, String ifMatch) {
-        permissions.require(MANAGE);
+    public SalesOrderDetailResponse cancel(UUID id, SalesOrderCancelRequest in, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Header order = find(tenantId, id, true);
-        checkVersion(order, ifMatch);
-        if (!status(order.status()).canCancel()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_ORDER_NOT_CANCELLABLE",
+        SalesOrder order = held(tenantId, id);
+        checkVersion(order, version);
+        if (!order.getStatus().canCancel()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_ORDER_NOT_CANCELLABLE",
                     "This order is already cancelled.");
         }
-        String reason = SalesOrderRules.clean(reasonText);
+        String reason = SalesOrderRules.clean(in.reason());
         if (reason == null || reason.length() > SalesOrderRules.REASON_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_REASON_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_REASON_INVALID",
                     "Say why you are cancelling, in up to " + SalesOrderRules.REASON_MAX + " characters.")
                     .setProperty("field", "reason");
         }
         UUID userId = TenantContext.userId().orElse(null);
-        store.markCancelled(tenantId, id, reason, userId, clock.instant());
+        Map<String, Object> before = statusSnapshot(order.getStatus().name(), null, null);
+        order.cancel(reason, userId, clock.instant());
+        orders.flush();
         reservations.release(tenantId, StockReservations.SALES_ORDER, id, "Order cancelled", userId);
-        OrderDetail after = detail(tenantId, find(tenantId, id, false));
+        SalesOrderDetailResponse after = mapper.toDetail(order);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
-                "Cancelled sales order " + order.docNo()).before(statusSnapshot(order.status(), null, null))
+                "Cancelled sales order " + order.getDocNo()).before(before)
                 .after(statusSnapshot(after.status(), null, reason)));
         events.publishEvent(new SalesOrderAnswered(tenantId, id, false, reason));
         return after;
@@ -435,36 +375,36 @@ public class SalesOrderService {
 
     /** Cancels a draft the retailer took back (MKT-03); false when it is no longer a draft. */
     boolean withdraw(UUID tenantId, UUID id, String reason) {
-        Header order = find(tenantId, id, true);
-        if (!status(order.status()).canConfirm()) {
+        SalesOrder order = held(tenantId, id);
+        if (!order.getStatus().canConfirm()) {
             return false;
         }
-        store.markCancelled(tenantId, id, reason, null, clock.instant());
+        Map<String, Object> before = statusSnapshot(order.getStatus().name(), null, null);
+        order.cancel(reason, null, clock.instant());
+        orders.flush();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_ORDER, id,
-                "Sales order " + order.docNo() + " was taken back before it was answered").before(statusSnapshot(order.status(), null, null))
+                "Sales order " + order.getDocNo() + " was taken back before it was answered").before(before)
                 .after(statusSnapshot(SalesOrderStatus.CANCELLED.name(), null, reason)));
         return true;
     }
 
     /** The customer's credit position and discount terms, for the new-order screen. Needs sales.order.manage. */
     @Transactional(readOnly = true)
-    public CustomerRate customerRate(UUID customerId, UUID itemId) {
-        permissions.require(MANAGE);
+    public SalesCustomerRateResponse customerRate(UUID customerId, UUID itemId) {
         UUID tenantId = TenantContext.requireTenantId();
         // PRC-02 / PRC-03 / PRC-11: the list's explicit rate, else its margin rule; and the manufacturer's company discount as a default line discount.
         DistributorRateService.Result r = distributorRates.resolve(tenantId, customerId, itemId);
-        return new CustomerRate(r.priceListName(), r.rate(), r.companyDiscountPct(), r.source());
+        return new SalesCustomerRateResponse(r.priceListName(), r.rate(), r.companyDiscountPct(), r.source());
     }
 
     @Transactional(readOnly = true)
-    public CustomerTerms customerTerms(UUID customerId) {
-        permissions.require(MANAGE);
+    public SalesCustomerTermsResponse customerTerms(UUID customerId) {
         UUID tenantId = TenantContext.requireTenantId();
         CustomerRef customer = customers.find(tenantId, customerId).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
+                ErrorKind.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
         FieldSelling.Credit c = credit(tenantId, customerId);
         PartyDiscounts.Defaults dd = discounts.of(tenantId, customerId).orElse(null);
-        return new CustomerTerms(customer.id(), customer.name(), c.limit() == null ? null : money(c.limit()), money(c.outstanding()),
+        return new SalesCustomerTermsResponse(customer.id(), customer.name(), c.limit() == null ? null : money(c.limit()), money(c.outstanding()),
                 money(c.openOrders()), c.available() == null ? null : money(c.available()), dd == null || dd.discountPct() == null ? null : pct(dd.discountPct()),
                 dd == null || dd.maxDiscountPct() == null ? null : pct(dd.maxDiscountPct()),
                 customerPriceLists.priceListOf(tenantId, customerId)
@@ -476,7 +416,7 @@ public class SalesOrderService {
     /** What they owe, their confirmed orders and what is left of the limit. No permission check. */
     FieldSelling.Credit credit(UUID tenantId, UUID customerId) {
         BigDecimal outstanding = dues.of(tenantId, customerId).outstanding();
-        BigDecimal open = store.confirmedValue(tenantId, customerId, new UUID(0, 0));
+        BigDecimal open = orders.sumConfirmed(tenantId, customerId, NO_ID);
         // The limit is read through the gate with a zero bill: it reports the effective limit (own or group's).
         BigDecimal limit = credit.enforce(tenantId, customerId, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, null).limit();
         return new FieldSelling.Credit(limit, outstanding, open,
@@ -487,92 +427,92 @@ public class SalesOrderService {
     private String typedSource(String code) {
         String c = source(code);
         if (RetailerOrdering.ONLINE_SOURCES.contains(c)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_SOURCE_INVALID",
                     "Choose how the order came in.").setProperty("field", "source");
         }
         return c;
     }
 
     private String source(String code) {
-        String c = code == null ? "" : code.trim().toUpperCase(java.util.Locale.ROOT);
+        String c = code == null ? "" : code.trim().toUpperCase(Locale.ROOT);
         if (!lookups.contains(SOURCE_LIST, c)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_SOURCE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_SOURCE_INVALID",
                     "Choose how the order came in.").setProperty("field", "source");
         }
         return c;
     }
 
     /** A line may not take more discount than the customer's cap (PRC-06); no cap set means no limit. */
-    private void checkDiscountCap(UUID tenantId, UUID customerId, List<SalesOrderStore.NewLine> lines) {
+    private void checkDiscountCap(UUID tenantId, UUID customerId, List<SalesOrder.Line> lines) {
         BigDecimal cap = discounts.of(tenantId, customerId).map(PartyDiscounts.Defaults::maxDiscountPct).orElse(null);
         if (cap == null) {
             return;
         }
         for (int i = 0; i < lines.size(); i++) {
             if (lines.get(i).discountPct().compareTo(cap) > 0) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_DISCOUNT_ABOVE_CAP",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_DISCOUNT_ABOVE_CAP",
                         "This customer's discount can't be more than " + pct(cap) + "%.")
                         .setProperty("field", "lines[" + i + "].discountPct");
             }
         }
     }
 
-    private Created replay(UUID tenantId, Header earlier, NewOrder cmd) {
-        if (!earlier.customerId().equals(cmd.customerId())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMMON_IDEMPOTENCY_MISMATCH",
+    private Created replay(SalesOrder earlier, SalesOrderCreateRequest cmd) {
+        if (!earlier.getCustomerId().equals(cmd.customerId())) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMMON_IDEMPOTENCY_MISMATCH",
                     "This request was already used for a different sales order.");
         }
-        return new Created(detail(tenantId, earlier), true);
+        return new Created(mapper.toDetail(earlier), true);
     }
 
     /** Count, quantity, rate and duplicate checks (no database needed); returns the lines with amounts worked out. */
-    private List<SalesOrderStore.NewLine> checkLines(List<NewLine> lines) {
+    private List<SalesOrder.Line> checkLines(List<SalesOrderLineRequest> lines) {
         if (lines == null || lines.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_LINES_REQUIRED",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_LINES_REQUIRED",
                     "Add at least one medicine to the order.").setProperty("field", "lines");
         }
         if (lines.size() > properties.maxLines()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_TOO_MANY_LINES",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_TOO_MANY_LINES",
                     "An order can have at most " + properties.maxLines() + " medicines. Split it into two orders.")
                     .setProperty("field", "lines");
         }
-        Set<UUID> seen = new java.util.HashSet<>();
-        List<SalesOrderStore.NewLine> out = new ArrayList<>();
+        Set<UUID> seen = new HashSet<>();
+        List<SalesOrder.Line> out = new ArrayList<>();
         for (int i = 0; i < lines.size(); i++) {
-            NewLine l = lines.get(i);
+            SalesOrderLineRequest l = lines.get(i);
             BigDecimal qty = SalesOrderRules.qty(l.qty(), "lines[" + i + "].qty");
             BigDecimal free = SalesOrderRules.freeQty(l.freeQty(), "lines[" + i + "].freeQty");
             BigDecimal rate = SalesOrderRules.rate(l.rate(), "lines[" + i + "].rate");
             BigDecimal discount = SalesOrderRules.discount(l.discountPct(), "lines[" + i + "].discountPct");
             if (l.itemId() == null || !seen.add(l.itemId())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_DUPLICATE_ITEM",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_DUPLICATE_ITEM",
                         "This medicine is already on the order. Change its quantity instead.")
                         .setProperty("field", "lines[" + i + "].itemId");
             }
-            out.add(new SalesOrderStore.NewLine(l.itemId(), qty, free, rate, discount,
+            out.add(new SalesOrder.Line(references.of(SaleItem.class, l.itemId()), qty, free, rate, discount,
                     SalesOrderRules.amount(qty, rate, discount)));
         }
         return out;
     }
 
-    private void checkItems(List<NewLine> lines) {
+    private void checkItems(List<SalesOrderLineRequest> lines) {
         List<ProhibitedStock.Entry> listed = prohibited.active(TenantContext.requireTenantId(),
-                lines.stream().map(NewLine::itemId).distinct().toList());
+                lines.stream().map(SalesOrderLineRequest::itemId).distinct().toList());
         for (int i = 0; i < lines.size(); i++) {
             String field = "lines[" + i + "].itemId";
             ItemRef item = catalog.findItem(lines.get(i).itemId()).orElseThrow(() -> new MarunthagamException(
-                    HttpStatus.NOT_FOUND, "SALES_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.")
+                    ErrorKind.NOT_FOUND, "SALES_ORDER_ITEM_NOT_FOUND", "This medicine doesn't exist.")
                     .setProperty("field", field));
             if (!item.active()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_ITEM_INACTIVE",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_ITEM_INACTIVE",
                         item.name() + " is not active, so it can't be ordered.").setProperty("field", field);
             }
             if (item.discontinued()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_ITEM_DISCONTINUED",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "CATALOG_ITEM_DISCONTINUED",
                         item.name() + " is discontinued, so it can't be ordered.").setProperty("field", field);
             }
             ProhibitedStock.covering(listed, item.id(), null).ifPresent(e -> {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_ITEM_PROHIBITED",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "INVENTORY_ITEM_PROHIBITED",
                         item.name() + " " + e.reason() + ", so it can't be ordered.").setProperty("field", field);
             });
         }
@@ -580,9 +520,9 @@ public class SalesOrderService {
 
     private CustomerRef activeCustomer(UUID tenantId, UUID customerId) {
         CustomerRef s = customers.find(tenantId, customerId).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
+                ErrorKind.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
         if (!s.active()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_CUSTOMER_INACTIVE",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_CUSTOMER_INACTIVE",
                     s.name() + " is not active, so you can't take an order from them.");
         }
         return s;
@@ -600,72 +540,58 @@ public class SalesOrderService {
         List<BranchSummary> usable = usableBranches(tenantId);
         if (wanted != null) {
             return usable.stream().map(BranchSummary::id).filter(wanted::equals).findFirst().orElseThrow(
-                    () -> new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_BRANCH_INVALID",
+                    () -> new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_BRANCH_INVALID",
                             "Choose one of the branches you work at.").setProperty("field", "branchId"));
         }
         if (usable.size() == 1) {
             return usable.get(0).id();
         }
         if (usable.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_ORDER_NO_BRANCH",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_NO_BRANCH",
                     "You are not assigned to a branch yet. Ask the owner to add you to one.");
         }
-        throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_BRANCH_REQUIRED",
+        throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_BRANCH_REQUIRED",
                 "Choose the branch this order is for.").setProperty("field", "branchId");
     }
 
-    private Header find(UUID tenantId, UUID id, boolean forUpdate) {
-        return store.find(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist."));
+    private SalesOrder find(UUID tenantId, UUID id) {
+        return orders.findByTenantIdAndId(tenantId, id).orElseThrow(SalesOrderService::notFound);
     }
 
-    private static void checkVersion(Header order, String ifMatch) {
-        if (Versions.fromIfMatch(ifMatch) != order.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+    private SalesOrder held(UUID tenantId, UUID id) {
+        return orders.findForUpdate(tenantId, id).orElseThrow(SalesOrderService::notFound);
+    }
+
+    private static MarunthagamException notFound() {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist.");
+    }
+
+    private static void checkVersion(SalesOrder order, long version) {
+        if (order.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
     }
 
     private static SalesOrderStatus status(String text) {
         try {
-            return SalesOrderStatus.valueOf(text.trim().toUpperCase(java.util.Locale.ROOT));
+            return SalesOrderStatus.valueOf(text.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_ORDER_STATUS_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_ORDER_STATUS_INVALID",
                     "Status must be one of " + Arrays.stream(SalesOrderStatus.values()).map(Enum::name)
                             .collect(Collectors.joining(", ")) + ".").setProperty("field", "status");
         }
     }
 
-    private OrderDetail detail(UUID tenantId, Header h) {
-        List<OrderLine> lines = store.lines(tenantId, h.id()).stream()
-                .map(l -> new OrderLine(l.lineNo(), l.itemId(), l.itemCode(), l.itemName(), qty(l.qty()),
-                        qty(l.freeQty()), money(l.rate()), pct(l.discountPct()), money(l.amount())))
-                .toList();
-        return new OrderDetail(h.id(), h.branchId(), h.branchName(), h.fyId(), h.docNo(), h.docDate(),
-                new OrderCustomer(h.customerId(), h.customerCode(), h.customerName()), h.source(), h.expectedDate(),
-                h.notes(), h.status(), money(h.subtotal()), h.creditExposure() == null ? null : money(h.creditExposure()),
-                h.creditOverrideUsed(), h.confirmedAt(), h.cancelledAt(), h.cancelReason(), h.createdAt(),
-                h.version(), lines);
-    }
-
-    private static OrderSummary summary(Header h) {
-        return new OrderSummary(h.id(), h.branchId(), h.branchName(), h.docNo(), h.docDate(), h.customerId(),
-                h.customerName(), h.source(), h.expectedDate(), h.status(), h.lineCount(), money(h.subtotal()), h.version());
-    }
-
     private static String money(BigDecimal v) {
-        return v.setScale(SalesOrderRules.MONEY_SCALE, java.math.RoundingMode.HALF_UP).toPlainString();
+        return SalesText.rate(v);
     }
 
     private static String pct(BigDecimal v) {
-        return v.setScale(SalesOrderRules.PCT_SCALE, java.math.RoundingMode.HALF_UP).toPlainString();
+        return SalesText.amount(v);
     }
 
-    private static String qty(BigDecimal v) {
-        return v.setScale(SalesOrderRules.QTY_SCALE, java.math.RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static Map<String, Object> snapshot(OrderDetail o) {
+    private static Map<String, Object> snapshot(SalesOrderDetailResponse o) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("docNo", o.docNo());
         m.put("status", o.status());
@@ -676,7 +602,7 @@ public class SalesOrderService {
         m.put("expectedDate", o.expectedDate() == null ? null : o.expectedDate().toString());
         m.put("subtotal", o.subtotal());
         List<Map<String, String>> lines = new ArrayList<>();
-        for (OrderLine l : o.lines()) {
+        for (SalesOrderLineResponse l : o.lines()) {
             Map<String, String> line = new LinkedHashMap<>();
             line.put("itemId", l.itemId().toString());
             line.put("qty", l.qty());

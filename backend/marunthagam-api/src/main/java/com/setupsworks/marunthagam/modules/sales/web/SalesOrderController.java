@@ -6,26 +6,27 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCancelRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderUpdateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesCustomerRateResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesCustomerTermsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderIncomingSourceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderOptionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderPageResponse;
 import com.setupsworks.marunthagam.modules.sales.service.SalesOrderService;
 import com.setupsworks.marunthagam.modules.sales.service.SalesOrderService.Created;
-import com.setupsworks.marunthagam.modules.sales.service.SalesOrderService.CustomerTerms;
-import com.setupsworks.marunthagam.modules.sales.service.SalesOrderService.OrderDetail;
-import com.setupsworks.marunthagam.modules.sales.service.SalesOrderService.OrderOptions;
-import com.setupsworks.marunthagam.modules.sales.service.SalesOrderService.OrderPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -51,6 +52,7 @@ import org.springframework.web.bind.annotation.RestController;
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/sales-orders", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.order.view")
 @Tag(name = "Sales orders", description = "What a customer or retailer asks for before the bill. An order is not "
         + "a tax document: it has a quantity, free quantity, rate and discount per medicine and a subtotal, no GST. Status: DRAFT, "
         + "CONFIRMED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal text with 3.")
@@ -64,7 +66,7 @@ class SalesOrderController {
 
     @Operation(operationId = "listSalesOrderSources", summary = "Ways an order can come in, and which count as incoming (needs only sales.order.view)")
     @GetMapping("/sources")
-    java.util.List<SalesOrderService.IncomingSource> sources() {
+    List<SalesOrderIncomingSourceResponse> sources() {
         return service.sources();
     }
 
@@ -78,7 +80,7 @@ class SalesOrderController {
             + "SALES_ORDER_DATE_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    OrderPage list(@RequestParam(required = false) @Size(max = 20) String status,
+    SalesOrderPageResponse list(@RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID customerId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
@@ -86,7 +88,7 @@ class SalesOrderController {
             @RequestParam(required = false) @Size(max = 20) String source, @RequestParam(defaultValue = "false") boolean incoming,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
-        return service.list(new SalesOrderService.Filters(status, customerId, branchId, q, from, to, source, incoming), page, size);
+        return service.list(new SalesOrderFilter(status, customerId, branchId, q, from, to, source, incoming), page, size);
     }
 
     @Operation(summary = "What the new-order screen needs",
@@ -94,8 +96,9 @@ class SalesOrderController {
                     + "reason length), the statuses and the ways an order can come in. Needs sales.order.manage.")
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("sales.order.manage")
     @GetMapping("/options")
-    OrderOptions options() {
+    SalesOrderOptionsResponse options() {
         return service.options();
     }
 
@@ -106,8 +109,9 @@ class SalesOrderController {
     @ApiResponse(responseCode = "200", description = "The terms")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND (also a supplier's or another tenant's id)")
+    @RequiresPermission("sales.order.manage")
     @GetMapping("/customer-terms/{customerId}")
-    CustomerTerms customerTerms(@PathVariable UUID customerId) {
+    SalesCustomerTermsResponse customerTerms(@PathVariable UUID customerId) {
         return service.customerTerms(customerId);
     }
 
@@ -115,8 +119,9 @@ class SalesOrderController {
             + "the customer's group has no active price list or the medicine is not on it. Needs sales.order.manage.")
     @ApiResponse(responseCode = "200", description = "The rate, if any")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("sales.order.manage")
     @GetMapping("/customer-terms/{customerId}/rate")
-    SalesOrderService.CustomerRate customerRate(@PathVariable UUID customerId, @RequestParam UUID itemId) {
+    SalesCustomerRateResponse customerRate(@PathVariable UUID customerId, @RequestParam UUID itemId) {
         return service.customerRate(customerId, itemId);
     }
 
@@ -126,8 +131,8 @@ class SalesOrderController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_ORDER_NOT_FOUND (also another tenant's order)")
     @GetMapping("/{id}")
-    ResponseEntity<OrderDetail> get(@PathVariable UUID id) {
-        OrderDetail order = service.get(id);
+    ResponseEntity<SalesOrderDetailResponse> get(@PathVariable UUID id) {
+        SalesOrderDetailResponse order = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
@@ -152,13 +157,13 @@ class SalesOrderController {
     @ApiResponse(responseCode = "422", description = "SALES_ORDER_CUSTOMER_INACTIVE, SALES_ORDER_ITEM_INACTIVE, SALES_ORDER_DISCOUNT_ABOVE_CAP, "
             + "CATALOG_ITEM_DISCONTINUED, SALES_ORDER_DUPLICATE_ITEM, SALES_ORDER_NO_BRANCH, "
             + "SALES_ORDER_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH")
+    @RequiresPermission("sales.order.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OrderDetail> create(@Valid @RequestBody CreateRequest r,
+    ResponseEntity<SalesOrderDetailResponse> create(@Valid @RequestBody SalesOrderCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(new SalesOrderService.NewOrder(r.customerId(), r.branchId(),
-                r.source(), r.expectedDate(), r.notes(), lines(r.lines())), idempotencyKey);
-        OrderDetail order = created.order();
+        Created created = service.create(r, idempotencyKey);
+        SalesOrderDetailResponse order = created.order();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/sales-orders/" + order.id()))
@@ -178,18 +183,13 @@ class SalesOrderController {
     @ApiResponse(responseCode = "422", description = "SALES_ORDER_CUSTOMER_INACTIVE, SALES_ORDER_ITEM_INACTIVE, "
             + "SALES_ORDER_DISCOUNT_ABOVE_CAP, CATALOG_ITEM_DISCONTINUED, SALES_ORDER_DUPLICATE_ITEM")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.order.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OrderDetail> update(@PathVariable UUID id,
+    ResponseEntity<SalesOrderDetailResponse> update(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody UpdateRequest r) {
-        OrderDetail order = service.update(id, new SalesOrderService.ChangedOrder(r.customerId(), r.source(),
-                r.expectedDate(), r.notes(), lines(r.lines())), ifMatch);
+            @Valid @RequestBody SalesOrderUpdateRequest r) {
+        SalesOrderDetailResponse order = service.update(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
-    }
-
-    private static List<SalesOrderService.NewLine> lines(List<LineRequest> lines) {
-        return lines.stream().map(l -> new SalesOrderService.NewLine(l.itemId(), l.qty(), l.freeQty(), l.rate(),
-                l.discountPct())).toList();
     }
 
     @Operation(summary = "Confirm a draft order",
@@ -203,10 +203,11 @@ class SalesOrderController {
     @ApiResponse(responseCode = "422", description = "SALES_ORDER_NO_LINES, SALES_ORDER_CUSTOMER_INACTIVE, "
             + "SALES_CREDIT_LIMIT_EXCEEDED (over the credit limit and no override), PARTY_CUSTOMER_NOT_FOUND")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.order.manage")
     @PostMapping("/{id}/confirm")
-    ResponseEntity<OrderDetail> confirm(@PathVariable UUID id,
+    ResponseEntity<SalesOrderDetailResponse> confirm(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        OrderDetail order = service.confirm(id, ifMatch);
+        SalesOrderDetailResponse order = service.confirm(id, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
@@ -219,48 +220,13 @@ class SalesOrderController {
     @ApiResponse(responseCode = "404", description = "SALES_ORDER_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_ORDER_NOT_CANCELLABLE")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.order.manage")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OrderDetail> cancel(@PathVariable UUID id,
+    ResponseEntity<SalesOrderDetailResponse> cancel(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody CancelRequest r) {
-        OrderDetail order = service.cancel(id, r.reason(), ifMatch);
+            @Valid @RequestBody SalesOrderCancelRequest r) {
+        SalesOrderDetailResponse order = service.cancel(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
-    /** Limits follow sales_order (V202612201200); the number of lines is configuration, checked in the service. */
-    @Schema(name = "SalesOrderCreateRequest")
-    record CreateRequest(
-            @NotNull UUID customerId,
-            @Schema(description = "Leave out when you work at one branch only") UUID branchId,
-            @NotNull @Size(max = 20) @Schema(description = "A code of the order_source list (GET /options)") String source,
-            @Schema(description = "Not before today") LocalDate expectedDate,
-            @Size(max = SalesOrderRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<LineRequest> lines) {
-    }
-
-    @Schema(name = "SalesOrderUpdateRequest")
-    record UpdateRequest(
-            @NotNull UUID customerId,
-            @NotNull @Size(max = 20) @Schema(description = "A code of the order_source list (GET /options)") String source,
-            @Schema(description = "Not before the order date") LocalDate expectedDate,
-            @Size(max = SalesOrderRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<LineRequest> lines) {
-    }
-
-    @Schema(name = "SalesOrderLineRequest")
-    record LineRequest(
-            @NotNull UUID itemId,
-            @NotNull @Pattern(regexp = SalesOrderRules.QTY_PATTERN, message = SalesOrderRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text, e.g. \"10\" or \"2.5\"") String qty,
-            @Pattern(regexp = SalesOrderRules.QTY_PATTERN, message = SalesOrderRules.FREE_MESSAGE)
-            @Schema(description = "Free quantity of a scheme, decimal text; leave out for none") String freeQty,
-            @NotNull @Pattern(regexp = SalesOrderRules.RATE_PATTERN, message = SalesOrderRules.RATE_MESSAGE)
-            @Schema(description = "Agreed rate before GST, decimal text, e.g. \"98.5\"") String rate,
-            @Pattern(regexp = SalesOrderRules.DISCOUNT_PATTERN, message = SalesOrderRules.DISCOUNT_MESSAGE)
-            @Schema(description = "Line discount %, decimal text; leave out for none") String discountPct) {
-    }
-
-    @Schema(name = "SalesOrderCancelRequest")
-    record CancelRequest(@NotNull @Size(max = SalesOrderRules.REASON_MAX) String reason) {
-    }
 }

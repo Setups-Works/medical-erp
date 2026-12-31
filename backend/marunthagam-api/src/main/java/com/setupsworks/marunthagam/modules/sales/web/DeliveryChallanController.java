@@ -4,9 +4,20 @@ import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
+
 import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanRules;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
+import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.OrderInvoicedResponse;
+import com.setupsworks.marunthagam.modules.sales.service.ChallanInvoiceService;
+import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService;
+import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanDetail;
+import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanOptions;
+import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanPage;
+import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.Created;
+import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.Pending;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -19,6 +30,7 @@ import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -32,14 +44,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
-import com.setupsworks.marunthagam.modules.sales.service.ChallanInvoiceService;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService;
-import com.setupsworks.marunthagam.modules.sales.service.OrderFulfilmentService;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanDetail;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanOptions;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanPage;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.Created;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.Pending;
 
 /**
  * Delivery challans and dispatch (DOC-01, WHS-05, WHS-20). Thin: validates the request, calls the service, maps nothing.
@@ -247,9 +251,9 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "409", description = "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT, SALES_ORDER_NOT_CONFIRMED")
     @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_ORDER_MIXED, SALES_CHALLAN_INVOICE_QTY_MISMATCH, SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID, and the invoice's own refusals")
     @PostMapping(path = "/invoice", consumes = MediaType.APPLICATION_JSON_VALUE)
-    OrderFulfilmentService.Invoiced invoice(@Valid @RequestBody InvoiceRequest r, @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
+    OrderInvoicedResponse invoice(@Valid @RequestBody InvoiceRequest r, @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
         return invoicing.invoice(r.challanIds(), r.pharmacistId(), r.paymentMode(),
-                r.lines().stream().map(l -> new OrderFulfilmentService.InvoiceLine(l.orderLineId(), l.batchId(), l.qty(), l.freeQty())).toList(), key);
+                r.lines().stream().map(l -> new OrderInvoiceLineRequest(l.orderLineId(), l.batchId(), l.qty(), l.freeQty())).toList(), key);
     }
 
     @Schema(name = "DeliveryChallanInvoiceRequest")

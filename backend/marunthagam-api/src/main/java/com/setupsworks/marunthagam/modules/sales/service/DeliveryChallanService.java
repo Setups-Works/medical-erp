@@ -28,11 +28,13 @@ import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory;
 import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory.TransporterRef;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanRules;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanStatus;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderStatus;
 import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore;
 import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore.Header;
 import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore.OrderLineLeft;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderStore;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
@@ -41,6 +43,7 @@ import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -75,7 +78,7 @@ public class DeliveryChallanService {
     static final int MIN_SEARCH = 2;
 
     private final DeliveryChallanStore store;
-    private final SalesOrderStore orders;
+    private final SalesOrderRepository orders;
     private final TransporterDirectory transporters;
     private final BranchDirectory branches;
     private final BranchAccess branchAccess;
@@ -87,7 +90,7 @@ public class DeliveryChallanService {
     private final DispatchCheckService checks;
     private final Clock clock;
 
-    DeliveryChallanService(DeliveryChallanStore store, SalesOrderStore orders, TransporterDirectory transporters,
+    DeliveryChallanService(DeliveryChallanStore store, SalesOrderRepository orders, TransporterDirectory transporters,
             BranchDirectory branches, BranchAccess branchAccess, FinancialYearLookup years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, DeliveryChallanProperties properties, DispatchCheckService checks, Clock clock) {
         this.store = store;
@@ -225,13 +228,13 @@ public class DeliveryChallanService {
     public Pending pending(UUID orderId) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        SalesOrderStore.Header order = orders.find(tenantId, orderId, false).orElseThrow(() -> new MarunthagamException(
+        SalesOrder order = orders.findByTenantIdAndId(tenantId, orderId).orElseThrow(() -> new MarunthagamException(
                 HttpStatus.NOT_FOUND, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist."));
         List<PendingLine> lines = store.orderLinesLeft(tenantId, orderId).stream().map(l -> new PendingLine(
                 l.orderLineId(), l.lineNo(), l.itemId(), l.itemCode(), l.itemName(), qty(l.qty()), qty(l.freeQty()),
                 qty(l.packedQty()), qty(l.packedFreeQty()), qty(l.qty().subtract(l.packedQty())),
                 qty(l.freeQty().subtract(l.packedFreeQty())))).toList();
-        return new Pending(order.id(), order.docNo(), order.customerName(), order.status(), order.branchId(), lines);
+        return new Pending(order.getId(), order.getDocNo(), order.getCustomerName(), order.getStatus().name(), order.getBranchId(), lines);
     }
 
     // ------------------------------------------------------------------ writes
@@ -259,18 +262,18 @@ public class DeliveryChallanService {
                     .setProperty("field", "lines");
         }
         // Lock the order: two challans for the same order are made one after the other, never side by side.
-        SalesOrderStore.Header order = orders.find(tenantId, cmd.orderId(), true).orElseThrow(() -> new MarunthagamException(
+        SalesOrder order = orders.findForUpdate(tenantId, cmd.orderId()).orElseThrow(() -> new MarunthagamException(
                 HttpStatus.NOT_FOUND, "SALES_ORDER_NOT_FOUND", "This sales order doesn't exist."));
-        if (!"CONFIRMED".equals(order.status())) {
+        if (order.getStatus() != SalesOrderStatus.CONFIRMED) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_ORDER_NOT_CONFIRMED",
-                    "Only a confirmed order can be packed. This one is " + order.status().toLowerCase(Locale.ROOT) + ".");
+                    "Only a confirmed order can be packed. This one is " + order.getStatus().name().toLowerCase(Locale.ROOT) + ".");
         }
-        if (usableBranches(tenantId).stream().noneMatch(b -> b.id().equals(order.branchId()))) {
+        if (usableBranches(tenantId).stream().noneMatch(b -> b.id().equals(order.getBranchId()))) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_BRANCH_INVALID",
                     "This order belongs to a branch you don't work at.");
         }
         Map<UUID, OrderLineLeft> left = new HashMap<>();
-        store.orderLinesLeft(tenantId, order.id()).forEach(l -> left.put(l.orderLineId(), l));
+        store.orderLinesLeft(tenantId, order.getId()).forEach(l -> left.put(l.orderLineId(), l));
         Set<UUID> seen = new HashSet<>();
         List<DeliveryChallanStore.NewLine> lines = new ArrayList<>();
         for (int i = 0; i < cmd.lines().size(); i++) {
@@ -301,14 +304,14 @@ public class DeliveryChallanService {
             lines.add(new DeliveryChallanStore.NewLine(ol.orderLineId(), ol.itemId(), qty, free));
         }
         LocalDate docDate = LocalDate.now(clock);
-        UUID fyId = years.forBranchOn(order.branchId(), docDate).orElseThrow(() -> new MarunthagamException(
+        UUID fyId = years.forBranchOn(order.getBranchId(), docDate).orElseThrow(() -> new MarunthagamException(
                 HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
-        String docNo = numbers.next(order.branchId(), DOC_TYPE, fyId, null).number();
+        String docNo = numbers.next(order.getBranchId(), DOC_TYPE, fyId, null).number();
         UUID id;
         try {
-            id = store.insert(new DeliveryChallanStore.NewChallan(tenantId, order.branchId(), fyId, docNo, docDate,
-                    order.id(), order.customerId(), parcels, notes, idempotencyKey, userId, clock.instant()), lines);
+            id = store.insert(new DeliveryChallanStore.NewChallan(tenantId, order.getBranchId(), fyId, docNo, docDate,
+                    order.getId(), order.getCustomerId(), parcels, notes, idempotencyKey, userId, clock.instant()), lines);
         } catch (DuplicateKeyException e) {
             Header earlier = idempotencyKey == null ? null : store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
             if (earlier == null) {
@@ -318,7 +321,7 @@ public class DeliveryChallanService {
         }
         ChallanDetail created = detail(tenantId, find(tenantId, id, false));
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.DELIVERY_CHALLAN, id,
-                "Delivery challan " + docNo + " for order " + order.docNo()).after(snapshot(created)));
+                "Delivery challan " + docNo + " for order " + order.getDocNo()).after(snapshot(created)));
         return new Created(created, false);
     }
 

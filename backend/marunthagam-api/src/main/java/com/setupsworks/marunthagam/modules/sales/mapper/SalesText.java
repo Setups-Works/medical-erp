@@ -34,4 +34,10 @@ public final class SalesText {
     public static String quantity(BigDecimal v) {
         return v == null ? null : v.setScale(3, RoundingMode.HALF_UP).toPlainString();
     }
+
+    /** An agreed rate or an order amount, with the 4 decimals it is worked out in. */
+    @Named("rate")
+    public static String rate(BigDecimal v) {
+        return v == null ? null : v.setScale(4, RoundingMode.HALF_UP).toPlainString();
+    }
 }

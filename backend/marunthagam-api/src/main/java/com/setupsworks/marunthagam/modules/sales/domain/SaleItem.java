@@ -23,6 +23,8 @@ public class SaleItem {
     @Column(name = "tenant_id")
     private UUID tenantId;
 
+    private String code;
+
     private String name;
 
     protected SaleItem() {
@@ -30,6 +32,10 @@ public class SaleItem {
 
     public UUID getId() {
         return id;
+    }
+
+    public String getCode() {
+        return code;
     }
 
     public String getName() {
