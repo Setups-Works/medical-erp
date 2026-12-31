@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 39 of 182 have moved.
+60 have moved (31-12-2026). In sales, 59 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -898,6 +898,33 @@ should not change.
 | `PUT /api/v1/sales-targets/{id}` | `sales.target.manage` | same | same | same | none |
 | `DELETE /api/v1/sales-targets/{id}` | `sales.target.manage` | same | none | same | none |
 
+### Routes, trips, scheme claims and the delivery fleet: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/wholesale-planning/routes` | `sales.challan.view` | same | none | same | none |
+| `PUT /api/v1/wholesale-planning/routes/{id}/days` | `sales.challan.manage` | same | same | same | none |
+| `PUT /api/v1/wholesale-planning/routes/{id}/retailers/{customerId}` | `sales.challan.manage` | same | none | same | none |
+| `DELETE /api/v1/wholesale-planning/routes/{id}/retailers/{customerId}` | `sales.challan.manage` | same | none | same | none |
+| `GET /api/v1/wholesale-planning/trips` | `sales.challan.view` | same | none | same | none |
+| `POST /api/v1/wholesale-planning/trips` | `sales.challan.manage` | same | same | same | none |
+| `POST /api/v1/wholesale-planning/trips/{id}/cancel` | `sales.challan.manage` | same | none | same | none |
+| `GET /api/v1/wholesale-planning/scheme-claims` | `returns.claim.view` | same | none | same | none |
+| `POST /api/v1/wholesale-planning/scheme-claims` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/wholesale-planning/scheme-claims/{id}/settle` | `returns.claim.manage` | same | same | same | none |
+| `GET /api/v1/sales/fleet` | `sales.fleet.view` | same | none | same | none |
+| `GET /api/v1/sales/fleet/performance` | `sales.fleet.view` | same | none | same | none |
+| `POST /api/v1/sales/fleet/vehicles` | `sales.fleet.manage` | same | same | same | none |
+| `PUT /api/v1/sales/fleet/vehicles/{id}` | `sales.fleet.manage` | same | same | same | none |
+| `POST /api/v1/sales/fleet/shifts` | `sales.fleet.manage` | same | same | same | none |
+| `PUT /api/v1/sales/fleet/shifts/{id}` | `sales.fleet.manage` | same | same | same | none |
+| `POST /api/v1/sales/fleet/zones` | `sales.fleet.manage` | same | same | same | none |
+| `PUT /api/v1/sales/fleet/zones/{id}` | `sales.fleet.manage` | same | same | same | none |
+| `POST /api/v1/sales/fleet/riders` | `sales.fleet.manage` | same | same | same | none |
+| `PUT /api/v1/sales/fleet/riders/{id}` | `sales.fleet.manage` | same | same | same | none |
+
+The changes to routes, trips and scheme claims answer with the whole list, so they also need the view permission, as before.
+
 ### Sales: not moved yet
 
-The other sales endpoints (143).
+The other sales endpoints (123).

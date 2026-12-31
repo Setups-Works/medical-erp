@@ -78,6 +78,11 @@ public class DocumentMasterRepository {
                 .getResultList();
     }
 
+    public boolean exists(MasterKind kind, UUID tenantId, UUID id) {
+        return !em.createQuery(from(kind) + " and m.id = :id", kind.type()).setParameter("tenantId", tenantId)
+                .setParameter("id", id).getResultList().isEmpty();
+    }
+
     public Optional<DocumentMaster> findForUpdate(MasterKind kind, UUID tenantId, UUID id) {
         return em.createQuery(from(kind) + " and m.id = :id", kind.type()).setParameter("tenantId", tenantId)
                 .setParameter("id", id).setLockMode(LockModeType.PESSIMISTIC_WRITE).getResultStream()

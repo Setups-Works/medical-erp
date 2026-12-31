@@ -366,6 +366,66 @@ class DeliveryChallanIntegrationTest {
         assertThat(dispatchFor(owner, indiaToday.plusDays(3))).extracting("count").containsExactly(1L, 0L, 0L);
     }
 
+    @Test
+    void routesTripsAndSchemeClaimsAreKeptPerBusiness() throws Exception {
+        String planning = "/api/v1/wholesale-planning";
+        World w = world("dc-plan");
+        SignedUp owner = w.owner();
+        SignedUp other = CrossTenantSupport.signUp(mvc, "dc-plan-b", "items-terms");
+        call(post("/api/v1/document-masters/routes").contentType(JSON).content("{\"name\":\"North\"}"), owner).andExpect(status().isCreated());
+        String route = jdbcString(owner, "select id::text from sales_route where name = 'North'");
+        // Days are written anew each time; the customer moves on and off the route.
+        call(put(planning + "/routes/" + route + "/days").contentType(JSON).content("{\"days\":[1,3]}"), owner).andExpect(status().isOk());
+        call(put(planning + "/routes/" + route + "/days").contentType(JSON).content("{\"days\":[5,3,3]}"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].days[0]").value(3)).andExpect(jsonPath("$[0].days[1]").value(5)).andExpect(jsonPath("$[0].days.length()").value(2));
+        call(put(planning + "/routes/" + route + "/days").contentType(JSON).content("{\"days\":[8]}"), owner).andExpect(status().isBadRequest());
+        String member = planning + "/routes/" + route + "/retailers/" + w.customer();
+        call(put(member), owner).andExpect(status().isOk());
+        call(put(member), owner).andExpect(status().isOk()).andExpect(jsonPath("$[0].retailers[0].name").value("Alpha Retail"));
+        call(put(member), other).andExpect(status().isNotFound());
+        call(delete(member), owner).andExpect(status().isOk()).andExpect(jsonPath("$[0].retailers").isEmpty());
+        assertThat(jdbcString(owner, "select version::text from customer_sales_setup where party_id = '" + w.customer() + "'")).isEqualTo("2");
+
+        String challan = pack(w, cline(w.amoxLineId(), "6", "1"), cline(w.cetriLineId(), "3", null));
+        call(get(planning + "/trips"), owner).andExpect(jsonPath("$.waiting[0].id").value(challan));
+        String trip = "{\"id\":\"%s\",\"date\":\"2026-12-31\",\"routeId\":\"" + route + "\",\"vehicleNo\":\" TN 01 \",\"driver\":\"Sample\",\"challanIds\":[\"" + challan + "\"]}";
+        String id = UUID.randomUUID().toString();
+        for (int i = 0; i < 2; i++) { // sent twice, planned once
+            call(post(planning + "/trips").contentType(JSON).content(trip.formatted(id)), owner).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.trips.length()").value(1)).andExpect(jsonPath("$.waiting").isEmpty())
+                    .andExpect(jsonPath("$.trips[0].status").value("PLANNED")).andExpect(jsonPath("$.trips[0].vehicleNo").value("TN 01"))
+                    .andExpect(jsonPath("$.trips[0].routeName").value("North")).andExpect(jsonPath("$.trips[0].challans[0].id").value(challan))
+                    .andExpect(jsonPath("$.trips[0].pickList[0].itemName").value("Amoxicillin 250")).andExpect(jsonPath("$.trips[0].pickList[0].qty").value("7"));
+        }
+        // A challan is on one trip only, and the refused trip leaves nothing behind.
+        call(post(planning + "/trips").contentType(JSON).content(trip.formatted(UUID.randomUUID())), owner).andExpect(status().isBadRequest());
+        assertThat(auditCount(owner, "DELIVERY_TRIP")).isEqualTo(1);
+        call(post(planning + "/trips/" + id + "/cancel"), other).andExpect(status().isOk()).andExpect(jsonPath("$.trips").isEmpty());
+        call(post(planning + "/trips/" + id + "/cancel"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.trips[0].status").value("CANCELLED"))
+                .andExpect(jsonPath("$.trips[0].challans").isEmpty()).andExpect(jsonPath("$.waiting[0].id").value(challan));
+
+        UUID maker = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update(
+                "insert into manufacturer (id, tenant_id, name, created_at, updated_at) values (?, ?, 'Sample Labs', now(), now())", maker, owner.tenantId()));
+        String claims = planning + "/scheme-claims";
+        String claim = "{\"id\":\"%s\",\"manufacturerId\":\"" + maker + "\",\"from\":\"2026-04-01\",\"to\":\"%s\",\"claimed\":100.5}";
+        String claimId = UUID.randomUUID().toString();
+        for (int i = 0; i < 2; i++) {
+            call(post(claims).contentType(JSON).content(claim.formatted(claimId, "2026-04-30")), owner).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.claims.length()").value(1)).andExpect(jsonPath("$.claims[0].status").value("SUBMITTED"))
+                    .andExpect(jsonPath("$.claims[0].received").doesNotExist()).andExpect(jsonPath("$.claims[0].difference").value("100.50"));
+        }
+        call(post(claims).contentType(JSON).content(claim.formatted(UUID.randomUUID(), "2026-05-31")), owner).andExpect(status().isBadRequest());
+        call(post(claims).contentType(JSON).content(claim.formatted(UUID.randomUUID(), "2026-04-30")), other).andExpect(status().isBadRequest());
+        String settle = claims + "/" + claimId + "/settle";
+        call(post(settle).contentType(JSON).content("{\"received\":80,\"reference\":\"CN 1\"}"), other).andExpect(status().isNotFound());
+        for (String received : new String[] { "80", "90" }) { // a settled claim is not changed
+            call(post(settle).contentType(JSON).content("{\"received\":" + received + ",\"reference\":\"CN 1\"}"), owner).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.claims[0].status").value("SETTLED")).andExpect(jsonPath("$.claims[0].received").value("80.00"))
+                    .andExpect(jsonPath("$.claims[0].difference").value("20.50")).andExpect(jsonPath("$.claims[0].manufacturerName").value("Sample Labs"));
+        }
+    }
+
     private List<DashboardCount> dispatchFor(SignedUp who, LocalDate day) {
         return TenantContext.callAs(who.tenantId(), who.userId(), () -> dispatchCounts.byStage(who.tenantId(), day));
     }
