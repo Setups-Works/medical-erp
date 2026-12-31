@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 79 of 182 have moved.
+60 have moved (31-12-2026). In sales, 95 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -950,6 +950,27 @@ The changes to routes, trips and scheme claims answer with the whole list, so th
 | `DELETE /api/v1/dispatch-checks/{id}/scans/{scanId}` | `sales.dispatch-check.manage` | same | none | same | none |
 | `POST /api/v1/dispatch-checks/{id}/complete` | `sales.dispatch-check.manage` | same | none | same | none |
 
+### Gift vouchers and counter shifts: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/gift-vouchers` | `sales.voucher.view` | same | none | same | none |
+| `GET /api/v1/gift-vouchers/options` | `sales.voucher.view` | same | none | same | none |
+| `GET /api/v1/gift-vouchers/usable` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/gift-vouchers/{id}` | `sales.voucher.view` | same | none | same | none |
+| `POST /api/v1/gift-vouchers` | `sales.voucher.manage` | same | same | same | none |
+| `POST /api/v1/gift-vouchers/check` | `sales.bill.create` | same | same | same | none |
+| `POST /api/v1/gift-vouchers/{id}/refund` | `sales.voucher.manage` | same | same | same | none |
+| `PUT /api/v1/gift-vouchers/{id}/expiry` | `sales.voucher.manage` | same | same | same | none |
+| `POST /api/v1/gift-vouchers/{id}/close` | `sales.voucher.manage` | same | none | same | none |
+| `GET /api/v1/sales/cash-shifts/options` | `sales.shift.view` | same | none | same | none |
+| `GET /api/v1/sales/cash-shifts` | `sales.shift.view` | same | none | same | none |
+| `GET /api/v1/sales/cash-shifts/current` | `sales.shift.view` | same | none | same | none |
+| `GET /api/v1/sales/cash-shifts/{id}` | `sales.shift.view` | same | none | same | none |
+| `GET /api/v1/sales/cash-shifts/{id}/transactions` | `sales.shift.view` | same | none | same | none |
+| `POST /api/v1/sales/cash-shifts` | `sales.shift.manage` | same | same | same | none |
+| `POST /api/v1/sales/cash-shifts/{id}/close` | `sales.shift.manage` | same | same | same | none |
+
 ### Sales: not moved yet
 
-The other sales endpoints (103).
+The other sales endpoints (87).
