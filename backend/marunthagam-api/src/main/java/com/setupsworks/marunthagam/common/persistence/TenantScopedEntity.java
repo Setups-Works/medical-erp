@@ -96,6 +96,10 @@ public abstract class TenantScopedEntity implements Persistable<UUID> {
         return updatedAt;
     }
 
+    public UUID getUpdatedBy() {
+        return updatedBy;
+    }
+
     public long getVersion() {
         return version == null ? 0 : version;
     }

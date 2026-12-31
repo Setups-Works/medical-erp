@@ -20,5 +20,7 @@ public enum ErrorKind {
     /** Asked too often; the same request can work later. */
     TOO_MANY_REQUESTS,
     /** A service outside Marunthagam is off or down. */
-    UNAVAILABLE
+    UNAVAILABLE,
+    /** A service outside Marunthagam refused the call or gave no usable answer. */
+    PROVIDER_FAILED
 }

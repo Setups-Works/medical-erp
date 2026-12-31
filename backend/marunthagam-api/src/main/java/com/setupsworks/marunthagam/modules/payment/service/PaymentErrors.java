@@ -34,6 +34,11 @@ final class PaymentErrors {
                 "Someone else changed this just now. Reload to see the latest and try again.");
     }
 
+    static MarunthagamException gatewayUnavailable() {
+        return new MarunthagamException(ErrorKind.PROVIDER_FAILED, "PAYMENT_GATEWAY_UNAVAILABLE",
+                "Razorpay refused the request or could not be reached. Test the keys in Integrations, or try again.");
+    }
+
     static MarunthagamException supplierNotFound() {
         return notFound("PAYMENT_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
     }
