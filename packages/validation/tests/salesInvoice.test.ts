@@ -58,7 +58,8 @@ describe("salesInvoiceFilter", () => {
     expect(issues({ q: " a ", status: "ALL", from: "", to: "" })).toEqual([`q:${SALES_INVOICE_SEARCH_MESSAGE}`]);
     expect(issues({ q: "ab", status: "ALL", from: "", to: "" })).toEqual([]);
   });
-  it("has no DRAFT status: drafts are never listed", () => {
-    expect(issues({ q: "", status: "DRAFT", from: "", to: "" })).toHaveLength(1);
+  it("accepts DRAFT, so drafts can be asked for, and refuses an unknown status", () => {
+    expect(issues({ q: "", status: "DRAFT", from: "", to: "" })).toEqual([]);
+    expect(issues({ q: "", status: "SOMETHING_ELSE", from: "", to: "" })).toHaveLength(1);
   });
 });

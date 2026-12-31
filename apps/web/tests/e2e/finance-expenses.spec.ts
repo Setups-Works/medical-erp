@@ -16,7 +16,8 @@ test.describe("expenses and income", () => {
     await page.getByRole("option", { name: "Rent" }).click();
     await sheet.getByRole("combobox", { name: "Paid from" }).click();
     await page.getByRole("option", { name: "Cash" }).click();
-    await sheet.getByRole("textbox", { name: "Amount" }).press("Enter");
+    // Enter moves to the next field and saves on the last one.
+    await sheet.getByRole("textbox", { name: "Note" }).press("Enter");
     await expect(page.getByTestId("entry-table")).toContainText("1,500.50");
     await expect(page.getByTestId("entry-total")).toContainText("1,500.50");
 
@@ -42,7 +43,8 @@ test.describe("expenses and income", () => {
     await page.getByRole("option").first().click();
     await sheet.getByRole("combobox", { name: "Received into" }).click();
     await page.getByRole("option", { name: "Cash" }).click();
-    await sheet.getByRole("textbox", { name: "Amount" }).press("Enter");
+    // Enter moves to the next field and saves on the last one.
+    await sheet.getByRole("textbox", { name: "Note" }).press("Enter");
     await expect(page.getByTestId("entry-table")).toContainText("250.00");
     await expect(page.getByTestId("entry-total")).toContainText("250.00");
 

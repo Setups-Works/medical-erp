@@ -20,7 +20,7 @@ test.describe("purchase invoices", () => {
     await expect(page.getByText(/not built/i)).toHaveCount(0);
     await page.getByRole("button", { name: "New purchase invoice" }).click();
     await expect(page).toHaveURL(/\/purchase\/invoices\/new\/$/);
-    await expect(page.getByRole("heading", { level: 1, name: "Create purchase invoice" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "New purchase invoice" })).toBeVisible();
   });
 
   test("sample invoices show all three statuses and formatted totals", async ({ page }) => {
