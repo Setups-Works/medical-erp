@@ -156,7 +156,9 @@ public class NotificationChannelService {
         List<Runnable> sends = new ArrayList<>();
         if (wanted.contains(EMAIL) && contact.email() != null && emailSettings.canSend(EmailSettingService.Kind.ALERTS)) {
             String text = notice.title() + (notice.body() == null ? "" : "\n\n" + notice.body());
-            sends.add(() -> email.send(new EmailSender.OutgoingEmail(contact.email(), notice.title(), text)));
+            sends.add(() -> email.send(new EmailSender.OutgoingEmail(contact.email(), notice.title(), text)
+                    .using("NOTIFICATION_ALERT", EmailSender.values("title", notice.title(),
+                            "message", notice.body() == null ? notice.title() : notice.body()))));
         }
         if (wanted.contains(SMS) && contact.mobile() != null && sms.ready(SmsSender.ALERT)) {
             sends.add(() -> sms.send(SmsSender.OutgoingSms.platform(SmsSender.ALERT, contact.mobile(), notice.title(), notice.title())));

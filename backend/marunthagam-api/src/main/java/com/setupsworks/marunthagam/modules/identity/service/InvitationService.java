@@ -344,7 +344,9 @@ public class InvitationService {
                     %s
 
                     The link works for %d days. If you weren't expecting this, ignore this email.
-                    """.formatted(invitation.getFullName(), from, roleLabel, link, days));
+                    """.formatted(invitation.getFullName(), from, roleLabel, link, days))
+                    .using("TEAM_INVITATION", EmailSender.values("name", invitation.getFullName(), "business", business,
+                            "invitedBy", from, "role", roleLabel, "days", days), link);
             afterCommit(() -> emailSender.send(email));
         }
         if (invitation.getMobile() != null && smsSender.ready(SmsSender.INVITATION)) {

@@ -42,6 +42,7 @@ import { platformPrivilegedHandlers } from "./platformPrivileged";
 import { platformReliabilityHandlers } from "./platformReliability";
 import { platformCustomerHandlers } from "./platformCustomers";
 import { platformOnboardingHandlers } from "./platformOnboarding";
+import { platformEmailTemplateHandlers } from "./platformEmailTemplates";
 import { platformPlanHandlers } from "./platformPlans";
 import { platformLicenseHandlers } from "./platformLicenses";
 import { platformReleaseHandlers } from "./platformReleases";
@@ -18178,6 +18179,7 @@ export const builtHandlers = [
   ...platformLicenseHandlers,
   ...platformHandlers,
   ...platformOnboardingHandlers,
+  ...platformEmailTemplateHandlers,
   ...platformPlanHandlers,
   ...platformCustomerHandlers,
   ...platformReleaseHandlers,

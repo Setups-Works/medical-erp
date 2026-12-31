@@ -7,6 +7,7 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.identity.api.PermissionHolders;
 import com.setupsworks.marunthagam.modules.notification.api.BillDocuments;
+import com.setupsworks.marunthagam.modules.notification.api.EmailIdentity;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier;
 import com.setupsworks.marunthagam.modules.notification.api.SmsSender;
@@ -53,6 +54,7 @@ class PaymentReminderDeliveryService implements PaymentReminders {
     private final SmsSender sms;
     private final TenantSms tenantSms;
     private final EmailSender email;
+    private final EmailIdentity identity;
     private final WhatsAppSender whatsapp;
     private final BillDocuments billDocuments;
     private final PaymentReminderProperties properties;
@@ -60,7 +62,7 @@ class PaymentReminderDeliveryService implements PaymentReminders {
 
     PaymentReminderDeliveryService(PaymentReminderRuleRepository rules, PartyRepository parties,
             ContactPersonRepository contacts, SettingsFacade settings, PermissionHolders holders,
-            InAppNotifier notifier, SmsSender sms, TenantSms tenantSms, EmailSender email, WhatsAppSender whatsapp,
+            InAppNotifier notifier, SmsSender sms, TenantSms tenantSms, EmailSender email, EmailIdentity identity, WhatsAppSender whatsapp,
             BillDocuments billDocuments, PaymentReminderProperties properties, Clock clock) {
         this.rules = rules;
         this.parties = parties;
@@ -71,6 +73,7 @@ class PaymentReminderDeliveryService implements PaymentReminders {
         this.sms = sms;
         this.tenantSms = tenantSms;
         this.email = email;
+        this.identity = identity;
         this.whatsapp = whatsapp;
         this.billDocuments = billDocuments;
         this.properties = properties;
@@ -141,7 +144,11 @@ class PaymentReminderDeliveryService implements PaymentReminders {
                     }
                 }
                 if (rule.isViaEmail() && address != null && email.enabled()) {
-                    afterCommit(() -> email.send(new EmailSender.OutgoingEmail(address, "Payment reminder: bill " + b.docNo(), text)));
+                    EmailIdentity.Identity from = identity.of(tenantId);
+                    afterCommit(() -> email.send(new EmailSender.OutgoingEmail(address, "Payment reminder: bill " + b.docNo(), text,
+                            from.senderName(), from.replyTo()).using("PAYMENT_REMINDER", EmailSender.values("billNo", b.docNo(),
+                                    "amount", b.openAmount(), "due", when, "dueDate", DATE.format(b.dueDate()),
+                                    "request", late ? "Please pay now." : "Please pay on time."))));
                 }
                 if (rule.isViaWhatsapp() && rule.isWhatsappOptIn() && phone != null && whatsapp.enabled()) {
                     // Made now, while the bill can be read; empty for a due that is not a sales bill.

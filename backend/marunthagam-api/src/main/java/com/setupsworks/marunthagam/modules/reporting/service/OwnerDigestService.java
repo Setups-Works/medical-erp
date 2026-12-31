@@ -259,7 +259,8 @@ public class OwnerDigestService {
                     message = "Email is not set up for this system.";
                 } else {
                     try {
-                        email.send(new EmailSender.OutgoingEmail(to, p.subject(), p.text()));
+                        email.send(new EmailSender.OutgoingEmail(to, p.subject(), p.text())
+                                .using("OWNER_DIGEST", EmailSender.values("date", DAY.format(day), "figures", figures(p.lines()))));
                     } catch (RuntimeException e) {
                         status = "FAILED";
                         message = "The email could not be sent.";
@@ -343,11 +344,13 @@ public class OwnerDigestService {
             });
         }
         StringBuilder text = new StringBuilder("Your day on " + DAY.format(today) + "\n\n");
-        for (Line l : lines) {
-            text.append(l.label()).append(": ").append(l.available() ? l.value() + (l.note() == null ? "" : " (" + l.note() + ")") : "not available (" + l.note() + ")").append('\n');
-        }
-        text.append("\nSent automatically by Marunthagam.");
+        text.append(figures(lines)).append("\n\nSent automatically by Marunthagam.");
         return new Preview(today, "Daily digest: " + DAY.format(today), lines, text.toString());
+    }
+
+    private static String figures(List<Line> lines) {
+        return lines.stream().map(l -> l.label() + ": " + (l.available() ? l.value() + (l.note() == null ? "" : " (" + l.note() + ")")
+                : "not available (" + l.note() + ")")).collect(java.util.stream.Collectors.joining("\n"));
     }
 
     private static Line money(String code, String label, HomeDashboardService.Widget w, String cur, HomeDashboardService.Widget count) {
