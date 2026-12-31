@@ -147,14 +147,14 @@ public class PaymentReminderService implements PaymentReminders {
             version = before.version();
         }
         if (before == null ? version != null : version == null || before.version() != version) {
-            throw CustomerGroupService.conflict();
+            throw PartyErrors.conflict();
         }
         RuleRow to = new RuleRow(partyId, clean, in.viaInApp(), in.viaSms(), in.viaEmail(), in.viaWhatsapp(),
                 in.whatsappOptIn(), in.overdueEveryDays(), 0);
         if (before == null) {
             store.insert(tenantId, partyId, to, by, clock.instant());
         } else if (!store.update(tenantId, partyId, to, version, by, clock.instant())) {
-            throw CustomerGroupService.conflict();
+            throw PartyErrors.conflict();
         }
         audit(party, partyId, before == null || consentOnly ? AuditAction.CREATE : AuditAction.UPDATE, "Set the payment reminders");
         return view(partyId, party, store.find(tenantId, partyId).orElseThrow());
@@ -170,7 +170,7 @@ public class PaymentReminderService implements PaymentReminders {
         }
         boolean agreed = store.find(tenantId, partyId).map(RuleRow::whatsappOptIn).orElse(false);
         if (!store.delete(tenantId, partyId, version)) {
-            throw CustomerGroupService.conflict();
+            throw PartyErrors.conflict();
         }
         // Removing the reminders does not withdraw the customer's consent.
         if (agreed) {
@@ -206,7 +206,7 @@ public class PaymentReminderService implements PaymentReminders {
             store.insert(tenantId, partyId, consentOnly(partyId), by, clock.instant());
         } else if (before.daysBefore().isEmpty() && !agreed) {
             if (!store.delete(tenantId, partyId, before.version())) {
-                throw CustomerGroupService.conflict();
+                throw PartyErrors.conflict();
             }
         } else {
             boolean whatsappOn = before.viaWhatsapp() && agreed;
@@ -215,7 +215,7 @@ public class PaymentReminderService implements PaymentReminders {
             RuleRow to = new RuleRow(partyId, before.daysBefore(), inApp, before.viaSms(), before.viaEmail(), whatsappOn,
                     agreed, before.overdueEveryDays(), 0);
             if (!store.update(tenantId, partyId, to, before.version(), by, clock.instant())) {
-                throw CustomerGroupService.conflict();
+                throw PartyErrors.conflict();
             }
         }
         audit(party, partyId, AuditAction.UPDATE,

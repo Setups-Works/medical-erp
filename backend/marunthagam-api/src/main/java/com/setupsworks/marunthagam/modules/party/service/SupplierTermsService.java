@@ -4,7 +4,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.party.api.SupplierTerms;
-import com.setupsworks.marunthagam.modules.party.repository.PartyGroupStore;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.modules.party.repository.SupplierQueries;
 
 import org.springframework.stereotype.Service;
@@ -15,17 +15,17 @@ import org.springframework.transaction.annotation.Transactional;
 class SupplierTermsService implements SupplierTerms {
 
     private final SupplierQueries suppliers;
-    private final PartyGroupStore terms;
+    private final PartyRepository parties;
 
-    SupplierTermsService(SupplierQueries suppliers, PartyGroupStore terms) {
+    SupplierTermsService(SupplierQueries suppliers, PartyRepository parties) {
         this.suppliers = suppliers;
-        this.terms = terms;
+        this.parties = parties;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<Terms> find(UUID tenantId, UUID supplierId) {
-        return suppliers.findById(tenantId, supplierId).flatMap(d -> terms.terms(tenantId, supplierId)
-                .map(t -> new Terms(d.row().creditDays(), t.openingBalance(), t.openingSide())));
+        return suppliers.findById(tenantId, supplierId).flatMap(d -> parties.findByTenantIdAndId(tenantId, supplierId)
+                .map(p -> new Terms(d.row().creditDays(), p.getOpeningBalance(), p.getOpeningSide())));
     }
 }

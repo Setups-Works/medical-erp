@@ -127,7 +127,7 @@ public class PartyTaxService implements PartyTaxFacts {
         Row to = new Row(before.partyType(), before.version(), before.gstin(), false, pan, in.relatedParty(),
                 in.tdsApplicable(), section, category, udyam, agreement);
         if (!store.set(tenantId, partyId, to, version, TenantContext.userId().orElse(null), clock.instant())) {
-            throw CustomerGroupService.conflict();
+            throw PartyErrors.conflict();
         }
         Map<String, Object> was = new LinkedHashMap<>();
         Map<String, Object> now = new LinkedHashMap<>();

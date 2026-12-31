@@ -3,18 +3,18 @@ package com.setupsworks.marunthagam.modules.party.web;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.party.dto.request.CustomerGroupRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.CustomerGroupListResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CustomerGroupOptionsResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CustomerGroupResponse;
 import com.setupsworks.marunthagam.modules.party.service.CustomerGroupService;
-import com.setupsworks.marunthagam.modules.party.service.CustomerGroupService.CustomerGroup;
-import com.setupsworks.marunthagam.modules.party.service.CustomerGroupService.CustomerGroups;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -29,22 +29,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Customer groups (PTY-12). Permissions are checked in the service; tenant from the token only. */
+/** Customer groups (PTY-12). Permissions checked here; tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/customer-groups", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Customer groups", description = "Groups of customers with default discount and credit terms.")
 class CustomerGroupController {
 
-    record CustomerGroupRequest(@NotBlank(message = "Enter a name.") @Size(max = 100) String name,
-            @Size(max = 10) String discountPct, @Size(max = 6) String maxDiscountPct,
-            @Size(max = 20) String creditLimit, Integer creditDays,
-            @NotNull Boolean active, @Size(max = 20) String groupType, UUID priceListId) {
-
-        CustomerGroupService.GroupInput input() {
-            return new CustomerGroupService.GroupInput(name, discountPct, maxDiscountPct, creditLimit, creditDays,
-                    active, groupType, priceListId);
-        }
-    }
+    private static final String VIEW = "party.group.view";
+    private static final String MANAGE = "party.group.manage";
 
     private final CustomerGroupService service;
 
@@ -55,13 +47,15 @@ class CustomerGroupController {
     @Operation(summary = "All customer groups")
     @ApiResponse(responseCode = "200", description = "Active first, then by name")
     @GetMapping
-    CustomerGroups listCustomerGroups() {
+    @RequiresPermission(VIEW)
+    CustomerGroupListResponse listCustomerGroups() {
         return service.list();
     }
 
     @Operation(summary = "Group types and price lists to choose from")
     @GetMapping("/options")
-    CustomerGroupService.GroupOptions customerGroupOptions() {
+    @RequiresPermission(VIEW)
+    CustomerGroupOptionsResponse customerGroupOptions() {
         return service.options();
     }
 
@@ -69,8 +63,9 @@ class CustomerGroupController {
     @ApiResponse(responseCode = "201", description = "Added; ETag = its version")
     @ApiResponse(responseCode = "409", description = "PARTY_GROUP_NAME_TAKEN")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CustomerGroup> createCustomerGroup(@Valid @RequestBody CustomerGroupRequest r) {
-        CustomerGroup g = service.create(r.input());
+    @RequiresPermission(MANAGE)
+    ResponseEntity<CustomerGroupResponse> createCustomerGroup(@Valid @RequestBody CustomerGroupRequest r) {
+        CustomerGroupResponse g = service.create(r);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(g.version())).body(g);
     }
 
@@ -79,11 +74,11 @@ class CustomerGroupController {
     @ApiResponse(responseCode = "404", description = "PARTY_GROUP_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PARTY_GROUP_NAME_TAKEN")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CustomerGroup> updateCustomerGroup(@PathVariable UUID id,
+    @RequiresPermission(MANAGE)
+    ResponseEntity<CustomerGroupResponse> updateCustomerGroup(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody CustomerGroupRequest r) {
-        long version = Versions.fromIfMatch(ifMatch);
-        CustomerGroup g = service.update(id, r.input(), version);
+        CustomerGroupResponse g = service.update(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(g.version())).body(g);
     }
 }

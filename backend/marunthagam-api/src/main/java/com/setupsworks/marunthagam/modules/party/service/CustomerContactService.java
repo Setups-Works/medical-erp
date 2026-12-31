@@ -77,7 +77,7 @@ public class CustomerContactService {
         try {
             if (!master.changeContact(tenantId, id, name, mobile, address == null ? null : address.stateCode(), version,
                     userId, now)) {
-                throw CustomerGroupService.conflict();
+                throw PartyErrors.conflict();
             }
         } catch (DataIntegrityViolationException e) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_DUPLICATE",

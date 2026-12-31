@@ -106,13 +106,13 @@ public class CreditTermsService {
         if (same) {
             // Nothing to change: no new version, no audit entry (but a stale version is still a conflict).
             if (before.version() != version) {
-                throw CustomerGroupService.conflict();
+                throw PartyErrors.conflict();
             }
             return view(before);
         }
         if (!store.setTerms(tenantId, customerId, limit, days, maxOpenBills, maxBillAgeDays, version, TenantContext.userId().orElse(null),
                 clock.instant())) {
-            throw CustomerGroupService.conflict();
+            throw PartyErrors.conflict();
         }
         Customer after = load(tenantId, customerId);
         Map<String, Object> was = terms(before);
