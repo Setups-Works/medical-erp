@@ -31,7 +31,7 @@
   },
   "build": {
     "appId": "com.setupsworks.meno",
-    "productName": "MENO",
+    "productName": "Marunthagam",
     "copyright": "Setups Works",
     "directories": {
       "output": "release",
@@ -68,8 +68,20 @@
       "category": "public.app-category.business",
       "icon": "resources/icons/icon.icns",
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
       "hardenedRuntime": false,
       "extendInfo": {
@@ -86,6 +98,7 @@
       ]
     },
     "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

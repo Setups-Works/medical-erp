@@ -3,7 +3,7 @@
 import { NO_WALK_IN, type WalkInDetails } from "../walkIn";
 import { WalkInFields } from "./WalkInFields";
 import { useState } from "react";
-import { Button, Callout, Input, Popover, PopoverContent, PopoverTrigger } from "@marunthagam/ui";
+import { Button, Callout, Input, Popover, PopoverContent, PopoverTrigger, formatMoney } from "@marunthagam/ui";
 import { INDIAN_MOBILE_PATTERN } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
@@ -32,6 +32,10 @@ type Props = {
   onWalkInChange: (next: WalkInDetails) => void;
   onEdit: () => void;
   onRepeats: () => void;
+  /** Cut off: finds customers in this computer's copy. */
+  searchHere?: (text: string) => { id?: string; name?: string; phone?: string; creditLeft?: string }[];
+  /** Cut off, and this computer can't bill the chosen customer. */
+  unknownHere?: boolean;
   /** The bill has a medicine whose register needs the patient's name (POS-30). */
   nameNeeded: boolean;
 };
@@ -40,8 +44,8 @@ type Props = {
  * The customer of the bill (F3; optional). Choosing one runs the sale check (PTY-15): a GSTIN the GST portal last showed as
  * cancelled or suspended gives a warning. It only warns; the sale is never blocked.
  */
-export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSearch, canAdd, onNew, onDone, walkIn, genders, onWalkInChange, onEdit, onRepeats, nameNeeded }: Props) {
-  const check = useSaleCheck(customer.id);
+export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSearch, canAdd, onNew, onDone, walkIn, genders, onWalkInChange, onEdit, onRepeats, nameNeeded, searchHere, unknownHere = false }: Props) {
+  const check = useSaleCheck(searchHere || unknownHere ? "" : customer.id);
   const [naming, setNaming] = useState(false);
   const choose = (next: BillCustomer) => {
     onChange(next);
@@ -61,7 +65,7 @@ export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSea
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-[min(340px,calc(100vw-2rem))] p-3" onCloseAutoFocus={(e) => { e.preventDefault(); onDone(); }}>
-          <CustomerSearch onPick={choose} onNew={canAdd ? (typed) => { onOpenChange(false); onNew(typed); } : undefined} />
+          {searchHere ? <CustomerSearchHere search={searchHere} onPick={choose} /> : <CustomerSearch onPick={choose} onNew={canAdd ? (typed) => { onOpenChange(false); onNew(typed); } : undefined} />}
         </PopoverContent>
       </Popover>
       <div className="flex flex-wrap gap-x-3.5 text-[12px]">
@@ -95,7 +99,7 @@ export function PosCustomerCard({ customer, onChange, open, onOpenChange, canSea
         <details className="text-[12px]" open={walkIn !== NO_WALK_IN || undefined}>
           <summary className="cursor-pointer py-1 text-ink-2" data-testid="pos-walk-in-more">Walk-in details</summary>
           <WalkInFields value={walkIn} genders={genders} onChange={onWalkInChange} onSaveAsCustomer={canAdd ? () => onNew(walkIn.mobile) : undefined} />
-          <SavedMatch mobile={walkIn.mobile} enabled={canSearch} onPick={choose} />
+          <SavedMatch mobile={walkIn.mobile} enabled={canSearch && !searchHere} onPick={choose} />
           {canAdd && <Button variant="link" className="mt-1 text-[12px]" onClick={onRepeats} data-testid="pos-repeat-walk-ins">Walk-ins who came again</Button>}
         </details>
       )}
@@ -141,6 +145,28 @@ function CustomerSearch({ onPick, onNew }: { onPick: (customer: BillCustomer) =>
       />
       {onNew && <Button variant="outline" size="sm" onClick={() => onNew(typed)} data-testid="pos-customer-picker-new">{unknownMobile ? `+ Add ${typed} as a new customer` : "+ New customer (Alt N)"}</Button>}
     </div>
+  );
+}
+
+function CustomerSearchHere({ search, onPick }: { search: NonNullable<Props["searchHere"]>; onPick: (customer: BillCustomer) => void }) {
+  const [text, setText] = useState("");
+  const rows = search(text);
+  return (
+    <SearchPicker
+      label="Find a customer"
+      placeholder="Name or phone"
+      testId="pos-customer-picker"
+      text={text}
+      onTextChange={setText}
+      hits={rows.map((c) => ({ id: c.id ?? "", title: c.name ?? "", detail: [c.phone, c.creditLeft == null ? "" : `Credit left ${formatMoney(c.creditLeft)}`].filter(Boolean).join(" · ") }))}
+      searching={false}
+      active={text.trim().length >= 2}
+      emptyText="No customer on this computer matches. Some need the connection."
+      onPick={(id) => {
+        const hit = rows.find((c) => c.id === id);
+        onPick({ id, name: hit?.name ?? "", phone: hit?.phone });
+      }}
+    />
   );
 }
 

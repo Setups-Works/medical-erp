@@ -1,11 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ApiError, type OfflineCatalogue, type PosBillRequest } from "@marunthagam/api-client";
+import { ApiError, type OfflineCatalogue, type PosBillRequest, type PosQuote } from "@marunthagam/api-client";
 
 const post = vi.fn();
 const added: { key: string; payload: string }[] = [];
 let queued: { key: string; payload: string }[] = [];
 const bridge = {
   offline: {
+    issue: undefined as undefined | ((b: { key: string; payload: string; docType: string }) => Promise<{ docNo: string | null } | null>),
     add: vi.fn(async (b: { key: string; payload: string }) => (added.push(b), queued.push(b), true)),
     pending: vi.fn(async () => [...queued]),
     remove: vi.fn(async (key: string) => ((queued = queued.filter((b) => b.key !== key)), true)),
@@ -18,7 +19,7 @@ vi.mock("@/lib/offlineLicense", () => ({ currentOfflineLicense: async () => "OK"
 vi.mock("@/stores/practice", () => ({ isPractising: () => false }));
 vi.mock("sonner", () => ({ toast: { error: vi.fn() } }));
 
-const { keepBillForLater, keepOfflineBill, sendWaitingBills } = await import("@/features/pos/offlineQueue");
+const { keepBillForLater, keepOfflineBill, keepOfflineReturn, sendWaitingBills } = await import("@/features/pos/offlineQueue");
 const { offlineStore } = await import("@/features/offline/store");
 
 const catalogue = (blockReason?: string): OfflineCatalogue => ({ items: [{ id: "m", name: "Medicine", blockReason }] });
@@ -29,12 +30,13 @@ beforeEach(() => {
   added.length = 0;
   queued = [];
   post.mockReset();
+  bridge.offline.issue = undefined;
   offlineStore.set({ catalogue: catalogue() });
 });
 
 describe("keeping a bill", () => {
   it("keeps a bill the server didn't answer, with the total it must come to", async () => {
-    expect(await keepBillForLater(noAnswer, body(), "k1", "10.00")).toBe(true);
+    expect(await keepBillForLater(noAnswer, body(), "k1", "10.00")).toEqual({ docNo: null });
     expect(JSON.parse(added[0]!.payload).offline).toEqual({ priced: false, total: "10.00" });
     expect(offlineStore.get().waiting).toHaveLength(1);
   });
@@ -49,13 +51,27 @@ describe("keeping a bill", () => {
     ["there is no offline copy to check the rules with", noAnswer, body(), null],
   ])("doesn't keep it when %s", async (_why, error, bill, copy) => {
     offlineStore.set({ catalogue: copy });
-    expect(await keepBillForLater(error, bill, "k", "10.00")).toBe(false);
+    expect(await keepBillForLater(error, bill, "k", "10.00")).toBeNull();
     expect(added).toEqual([]);
   });
 
   it("marks a bill priced offline, so the server applies no offers to it", async () => {
-    expect(await keepOfflineBill(body(), "k2", "10.00")).toBe(true);
+    expect(await keepOfflineBill(body(), "k2", "10.00")).toEqual({ docNo: null });
     expect(JSON.parse(added[0]!.payload).offline).toEqual({ priced: true, total: "10.00" });
+  });
+
+  it("numbers a bill from this computer's series, but not one the server may already have numbered", async () => {
+    const issue = vi.fn(async (b: { key: string; payload: string; docType: string }) => (added.push(b), { docNo: "D1/26-27/00001" }));
+    bridge.offline.issue = issue;
+    const quote = { lines: [{ itemName: "Medicine", batchNo: "A", qty: "1", total: "10.00", itemId: "m" }] } as PosQuote;
+    expect(await keepOfflineBill(body(), "k3", "10.00", quote)).toEqual({ docNo: "D1/26-27/00001" });
+    expect(issue.mock.calls[0]![0].docType).toBe("INV");
+    expect(JSON.parse(added[0]!.payload).offline.lines).toEqual([{ name: "Medicine", batchNo: "A", qty: "1", total: "10.00" }]);
+    expect(await keepOfflineBill(body(), "k4", "10.00", quote, true)).toEqual({ docNo: null });
+    expect(await keepBillForLater(noAnswer, body(), "k5", "10.00", quote)).toEqual({ docNo: null });
+    expect(issue).toHaveBeenCalledOnce();
+    await keepOfflineReturn({ kind: "RETURN", branchId: "b", billKey: "k3", reasonCode: "DAMAGED", returnLines: [], invoiceId: undefined }, "k6", "10.00");
+    expect(issue.mock.calls[1]![0].docType).toBe("CN");
   });
 });
 

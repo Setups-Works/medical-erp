@@ -50,18 +50,20 @@ class OfflineCatalogueController {
     record HeldPart(@Min(0) @Max(4095) int no, @NotNull @Pattern(regexp = "[A-Za-z0-9_-]{0,64}") String hash) {
     }
 
-    /** {@code parts}: what the computer already holds; empty for the whole copy. */
+    /** {@code parts}: what the computer already holds; empty for the whole copy. With both hashes (empty text for none yet) the answer has {@code extras}. */
     @Schema(name = "OfflineCatalogueChangesRequest")
-    record ChangesRequest(UUID deviceId, UUID branchId, @NotNull @Size(max = 4096) List<@Valid @NotNull HeldPart> parts) {
+    record ChangesRequest(UUID deviceId, UUID branchId, @NotNull @Size(max = 4096) List<@Valid @NotNull HeldPart> parts,
+            @Pattern(regexp = "[A-Za-z0-9_-]{0,64}") String customersHash, @Pattern(regexp = "[A-Za-z0-9_-]{0,64}") String returnsHash) {
     }
 
     @Operation(summary = "What changed in the counter's offline copy",
-            description = "The computer sends the hash of each part it holds and gets the copy's settings and only the parts that differ; a part with no medicines is to be removed. It changes nothing.")
+            description = "The computer sends the hash of each part it holds and gets the copy's settings and only the parts that differ; a part with no medicines is to be removed. Send customersHash and returnsHash to also get extras: the computer's own number series, the customers it may bill (party.customer.view) and the bills it may take goods back from (returns.sales.manage).")
     @ApiResponse(responseCode = "200", description = "The settings and the changed parts")
     @ApiResponse(responseCode = "404", description = "SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND")
     @PostMapping("/changes")
     Changes offlineCatalogueChanges(@Valid @RequestBody ChangesRequest request) {
         return service.changes(request.deviceId(), request.branchId(),
-                request.parts().stream().collect(Collectors.toMap(HeldPart::no, HeldPart::hash, (a, b) -> b)));
+                request.parts().stream().collect(Collectors.toMap(HeldPart::no, HeldPart::hash, (a, b) -> b)),
+                request.customersHash(), request.returnsHash());
     }
 }

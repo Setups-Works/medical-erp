@@ -69,6 +69,11 @@ class DispensingFactsService implements DispensingFacts {
     }
 
     @Override
+    public Set<UUID> withHealthRecord(UUID tenantId) {
+        return health.withRecord(tenantId);
+    }
+
+    @Override
     public Set<UUID> needPatientName(Collection<UUID> itemIds) {
         return classified(itemIds, i -> false, r -> Boolean.TRUE.equals(r.registerRequired()));
     }

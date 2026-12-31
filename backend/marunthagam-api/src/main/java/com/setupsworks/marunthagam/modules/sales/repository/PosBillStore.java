@@ -147,6 +147,12 @@ public class PosBillStore {
                         rs.getBigDecimal("change_due"), rs.getString("payment_mode_label"))).stream().findFirst();
     }
 
+    public boolean docNoUsed(UUID tenantId, UUID branchId, UUID fyId, String docNo) {
+        return !jdbc.queryForList("select 1 from sales_invoice where tenant_id = :tenantId and branch_id = :branch and fy_id = :fy and doc_no = :no",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("branch", branchId).addValue("fy", fyId).addValue("no", docNo),
+                Integer.class).isEmpty();
+    }
+
     /** What the customer still owes on credit bills, for the credit-limit check (PTY-07). */
     public BigDecimal creditOwed(UUID tenantId, UUID customerId) {
         return jdbc.queryForObject("""

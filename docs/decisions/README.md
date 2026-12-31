@@ -35,3 +35,4 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0031](0031-quick-billing-on-the-phone-web.md) | Small-shop quick billing is a phone web page with Web Bluetooth printing (MOB-06) | Proposed |
 | [0032](0032-whatsapp-linked-device.md) | A business may send WhatsApp through its own linked phone (unofficial), beside the Cloud API | Accepted |
 | [0033](0033-offline-data-in-sqlite.md) | The desktop's offline data is in the SQLite that comes with Electron, refreshed in parts | Accepted |
+| [0034](0034-offline-numbers-credit-returns.md) | Offline numbers, credit, returns and held bills | Accepted |

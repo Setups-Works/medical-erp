@@ -100,6 +100,12 @@ public class SalesReturnDraftService {
 
     @Transactional
     public Created create(NewReturn cmd, UUID idempotencyKey) {
+        return create(cmd, idempotencyKey, LocalDate.now(clock));
+    }
+
+    /** {@code today}: the day a return made offline was taken (POS-15). */
+    @Transactional
+    public Created create(NewReturn cmd, UUID idempotencyKey, LocalDate today) {
         permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
@@ -109,7 +115,6 @@ public class SalesReturnDraftService {
                 return replay(tenantId, earlier, cmd);
             }
         }
-        LocalDate today = LocalDate.now(clock);
         if (cmd.salesInvoiceId() == null) {
             throw field(HttpStatus.BAD_REQUEST, "RETURNS_SALES_INVOICE_REQUIRED", "Choose the invoice to return.",
                     "salesInvoiceId");

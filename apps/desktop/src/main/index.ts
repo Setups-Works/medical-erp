@@ -20,8 +20,10 @@ import { loadWebOrigin, registerWebAddress } from "./webAddress";
  * `/_next/...` assets, deep links and refresh behave exactly as under Nginx. `/api/*` is forwarded to marunthagam-api, which
  * keeps the browser code unchanged ("" = same origin) and the refresh cookie first-party. Nothing remote is loaded.
  */
-// userData (config.json, cookies) lives in a folder named Marunthagam, not after the npm package.
+// The product is Marunthagam. This older name stays because it names the data folder (settings, sign-in, waiting bills) and the
+// entry in the OS keystore that opens them: with another name a computer would lose both. Nobody is shown it.
 app.setName("MENO");
+app.setAboutPanelOptions({ applicationName: "Marunthagam" });
 
 const SCHEME = "meno";
 const ORIGIN = `${SCHEME}://app`;

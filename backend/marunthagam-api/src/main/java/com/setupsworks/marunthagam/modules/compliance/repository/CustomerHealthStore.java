@@ -41,6 +41,11 @@ public class CustomerHealthStore {
         return rows.stream().findFirst();
     }
 
+    /** Who has a profile, never what is in it. */
+    public List<UUID> withProfile(UUID tenantId) {
+        return jdbc.queryForList("select party_id from customer_health where tenant_id = :tenantId", Map.of("tenantId", tenantId), UUID.class);
+    }
+
     public List<Map<String, Object>> genders() {
         return jdbc.queryForList(
                 "select code, label from lookup_option where list_code = 'gender' and active order by sort_order", Map.of());

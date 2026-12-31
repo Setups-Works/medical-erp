@@ -1,6 +1,6 @@
 "use client";
 
-import type { PosBillRequest } from "@marunthagam/api-client";
+import type { PosBillRequest, PosQuote } from "@marunthagam/api-client";
 import { isApiError, isNoAnswerStatus } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { toast } from "sonner";
@@ -9,37 +9,50 @@ import { currentOfflineLicense, OFFLINE_LICENSE_MESSAGE } from "@/lib/offlineLic
 import { isPractising } from "@/stores/practice";
 import { offlineStore } from "@/features/offline/store";
 import { blockedOffline } from "./offline/engine";
+import type { returnBody } from "./offline/returns";
 import { VOUCHER } from "./payment";
 
-/** Only the server knows a gift voucher's balance and a customer's credit left. */
+/** Only the server knows a gift voucher's balance, and what is left of a customer's credit right now. */
 const SERVER_ONLY_TENDERS = [VOUCHER, "CREDIT"];
 
-/** Signs the bill and keeps it on this computer. `total`: what the customer pays; the server checks it comes to the same. */
-async function keep(body: PosBillRequest, key: string, total: string | undefined, priced: boolean): Promise<boolean> {
+/** Kept on this computer; `docNo` is its number from this computer's own series, null when the server will give it one. */
+export type Kept = { docNo: string | null };
+type KeptBlock = { priced?: boolean; total?: string; lines?: { name?: string; batchNo?: string; qty?: string; total?: string }[] };
+
+/** The lines as sold, so goods can come back before the bill has reached the server. */
+const soldLines = (quote: PosQuote | undefined) => quote?.lines?.map((l) => ({ name: l.itemName, batchNo: l.batchNo, qty: l.qty, total: l.total }));
+
+/**
+ * Signs the document and keeps it on this computer. `offline.total`: what the customer pays or gets back; the server checks
+ * it comes to the same. `docType`: number it from this computer's series; null for one the server may already have numbered.
+ */
+async function keep(body: PosBillRequest | ReturnType<typeof returnBody>, key: string, block: KeptBlock, docType: "INV" | "CN" | null): Promise<Kept | null> {
   const offline = deviceBridge()?.offline;
   // A practice bill (AUT-12) is never kept: it would later be sent as a real one.
-  if (!offline || isPractising() || !body.branchId) return false;
+  if (!offline || isPractising() || !body.branchId) return null;
   // LIC-07: after the licence's grace days, or with the clock set back, no new offline bill; waiting ones still sync.
   const state = await currentOfflineLicense();
   if (state !== "OK") {
     toast.error(OFFLINE_LICENSE_MESSAGE[state]);
-    return false;
+    return null;
   }
-  if (!(await offline.add({ key, payload: JSON.stringify({ ...body, offline: { priced, total } }) }))) {
+  const payload = JSON.stringify({ ...body, offline: block });
+  const kept = docType && offline.issue ? await offline.issue({ key, payload, docType }) : (await offline.add({ key, payload })) ? { docNo: null } : null;
+  if (!kept) {
     toast.error("This bill couldn't be kept on this computer. Check that the computer is linked under Devices.");
-    return false;
+    return null;
   }
-  offlineStore.set({ waiting: (await offline.pending()).map((b) => b.payload) });
-  return true;
+  offlineStore.set({ waiting: await offline.pending() });
+  return kept;
 }
 
 /**
  * Desktop app only (POS-15): a bill the server priced, when saving it then finds the server unreachable. The medicines
  * are already in the customer's hand, so it is kept only if nothing on it needs a check only the server can make.
  */
-export async function keepBillForLater(error: unknown, body: PosBillRequest, key: string, total: string | undefined): Promise<boolean> {
-  if (!deviceBridge()?.offline || isPractising() || !isApiError(error) || !isNoAnswerStatus(error.status)) return false;
-  if (body.payments?.some((p) => SERVER_ONLY_TENDERS.includes(p.tender))) return false;
+export async function keepBillForLater(error: unknown, body: PosBillRequest, key: string, total: string | undefined, quote?: PosQuote): Promise<Kept | null> {
+  if (!deviceBridge()?.offline || isPractising() || !isApiError(error) || !isNoAnswerStatus(error.status)) return null;
+  if (body.payments?.some((p) => SERVER_ONLY_TENDERS.includes(p.tender))) return null;
   const catalogue = offlineStore.get().catalogue;
   const blocked = !catalogue
     ? { message: "This computer has no offline copy yet, so the medicine rules can't be checked. Save the bill when the connection returns." }
@@ -48,13 +61,19 @@ export async function keepBillForLater(error: unknown, body: PosBillRequest, key
       : blockedOffline(catalogue, (body.lines ?? []).map((l) => l.itemId), new Date());
   if (blocked) {
     toast.error(blocked.message);
-    return false;
+    return null;
   }
-  return keep(body, key, total, false);
+  // No number of its own: the server may have saved and numbered it before the answer was lost.
+  return keep(body, key, { priced: false, total, lines: soldLines(quote) }, null);
 }
 
-/** A bill priced from the offline copy, which has already passed every rule the counter can check (offline/engine.ts). */
-export const keepOfflineBill = (body: PosBillRequest, key: string, total: string): Promise<boolean> => keep(body, key, total, true);
+/** A bill priced from the offline copy, which has already passed every rule the counter can check (offline/engine.ts).
+ * `sentBefore`: saving it was tried online first, so the server may already have numbered it. */
+export const keepOfflineBill = (body: PosBillRequest, key: string, total: string, quote?: PosQuote, sentBefore = false): Promise<Kept | null> =>
+  keep(body, key, { priced: true, total, lines: soldLines(quote) }, sentBefore ? null : "INV");
+
+/** Goods taken back and refunded in cash (offline/returns.ts). */
+export const keepOfflineReturn = (body: ReturnType<typeof returnBody>, key: string, total: string): Promise<Kept | null> => keep(body, key, { total }, "CN");
 
 /** Sends waiting bills, oldest first; stops at the first one the server doesn't answer. Returns what was held back. */
 export async function sendWaitingBills(): Promise<{ sent: number; heldBack: number }> {

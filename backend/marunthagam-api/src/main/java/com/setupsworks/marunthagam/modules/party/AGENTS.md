@@ -212,3 +212,5 @@ All rules here are **(mine, Prakalya to confirm)**.
 - Not built: WhatsApp delivery of the link (no consent exists before the party is known; copy or email instead), a per-IP rate limit on the public calls (the 256-bit token is the only guard), staff editing a submission before approving (reject and ask again), documents / licence scans from the party.
 
 - `PUT /api/v1/customers/{id}/contact` (POS-31): the counter corrects name, mobile and billing address only (`party.customer.create`, If-Match). The audit says what kind of detail changed, never the mobile or address.
+
+`party::api.OfflineCustomers` (ADR-0034) lists the customers a counter computer may hold: name, phone, credit left and discount cap. Customers with a health record are left out without a reason; never add more personal data to it.
