@@ -42,7 +42,7 @@ class SalesReturnServiceTest {
     private final com.setupsworks.marunthagam.modules.sales.api.ReturnCredits credits =
             mock(com.setupsworks.marunthagam.modules.sales.api.ReturnCredits.class);
     private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20, java.util.Set.of()),
-            mock(com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore.class),
+            mock(com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.class),
             posted, credits, mock(com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade.class),
             mock(ReturnBranches.class));
 

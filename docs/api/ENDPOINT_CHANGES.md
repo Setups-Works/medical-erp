@@ -8,7 +8,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, 26 of
+have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, 41 of
 60 have moved (31-12-2026).
 
 ## Changes that apply to every moved endpoint
@@ -655,6 +655,35 @@ Without `returns.purchase.manage` an invalid body, or no `If-Match`, now gets 40
 | `GET /api/v1/purchase-debit-notes/options` | `returns.debitnote.view` | same | none | same | none |
 | `GET /api/v1/purchase-debit-notes/{id}` | `returns.debitnote.view` | same | none | same | none |
 
+### Rate-difference notes (`/api/v1/rate-notes`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/rate-notes` | `returns.ratenote.view` | same | none | same | none |
+| `GET /api/v1/rate-notes/options` | `returns.ratenote.view` | same | none | same | none |
+| `GET /api/v1/rate-notes/invoices` | `returns.ratenote.manage` | same | none | same | none |
+| `GET /api/v1/rate-notes/invoices/{side}/{id}` | `returns.ratenote.manage` | same | none | same | none |
+| `GET /api/v1/rate-notes/{side}/{id}` | `returns.ratenote.view` | same | none | same | none |
+| `POST /api/v1/rate-notes` | `returns.ratenote.manage` | same | same | same | none |
+| `POST /api/v1/rate-notes/{side}/{id}/cancel` | `returns.ratenote.manage` | same | same | same | none |
+
+Without `returns.ratenote.manage` no `If-Match` now gets 403 instead of 428. Cancelling without `If-Match` gets 428 even when the note does not exist (it was 404). Repeating a request with its `Idempotency-Key` but without `invoiceId` gets 422 (it was 500).
+
+### Replacements (`/api/v1/replacements`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/replacements` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/options` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/return-lines` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/{id}` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/{id}/invoices` | `returns.replacement.view` | same | none | same | none |
+| `POST /api/v1/replacements` | `returns.replacement.manage` | same | same | same | none |
+| `POST /api/v1/replacements/{id}/supplies` | `returns.replacement.manage` | same | same | same | none |
+| `POST /api/v1/replacements/{id}/cancel` | `returns.replacement.manage` | same | same | same | none |
+
+Without `returns.replacement.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. Supplying or cancelling without `If-Match` gets 428 even when the replacement does not exist (it was 404).
+
 ### Not moved yet
 
-Rate notes (7), replacements (8), return inspections (3), sales credit notes (5) and sales returns (11).
+Return inspections (3), sales credit notes (5) and sales returns (11).

@@ -22,10 +22,10 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReturns;
 import com.setupsworks.marunthagam.modules.returns.api.ReturnNoteEvents;
-import com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnWriteStore;
 import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -50,7 +50,7 @@ public class ReturnPostingService {
     private final ReturnPostStore store;
     private final SalesReturnWriteStore salesWrites;
     private final SalesReturnService salesReads;
-    private final RateNoteStore settlements;
+    private final LookupLists lookups;
     private final StockReturns stock;
     private final DamagedStock damaged;
     private final ReturnCredits credits;
@@ -64,14 +64,14 @@ public class ReturnPostingService {
     private final MonthDay creditNoteLastDay;
 
     ReturnPostingService(ReturnPostStore store, SalesReturnWriteStore salesWrites, SalesReturnService salesReads,
-            RateNoteStore settlements, StockReturns stock, DamagedStock damaged, ReturnCredits credits, NoBillReturnService noBill, ReturnPostingChecks checks,
+            LookupLists lookups, StockReturns stock, DamagedStock damaged, ReturnCredits credits, NoBillReturnService noBill, ReturnPostingChecks checks,
             NumberSeriesFacade numbers, ApplicationEventPublisher events,
             PermissionChecker permissions, AuditRecorder audit, Clock clock,
             @Value("${meno.returns.sales.credit-note-last-month-day:--11-30}") String creditNoteLastDay) {
         this.store = store;
         this.salesWrites = salesWrites;
         this.salesReads = salesReads;
-        this.settlements = settlements;
+        this.lookups = lookups;
         this.stock = stock;
         this.damaged = damaged;
         this.credits = credits;
@@ -108,7 +108,7 @@ public class ReturnPostingService {
             return before;
         }
         requireDraft(before.status(), before.version(), ifMatch);
-        String settle = settlements.settleOptions().stream().map(RateNoteStore.Settle::code)
+        String settle = lookups.options(RateNoteService.SETTLE_MODES).stream().map(LookupLists.LookupItem::code)
                 .filter(c -> c.equals(settleText)).findFirst().orElseThrow(() -> new MarunthagamException(
                         HttpStatus.BAD_REQUEST, "RETURNS_SETTLE_MODE_INVALID", "Choose how the customer is settled.")
                         .setProperty("field", "settleMode"));

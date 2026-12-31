@@ -66,6 +66,11 @@ public class NoteTotals {
         return igst;
     }
 
+    /** CGST, SGST and IGST together. */
+    public BigDecimal getGst() {
+        return cgst.add(sgst).add(igst);
+    }
+
     public BigDecimal getCess() {
         return cess;
     }

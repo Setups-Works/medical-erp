@@ -20,6 +20,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReturns;
 import com.setupsworks.marunthagam.modules.returns.api.ReturnNoteEvents;
+import com.setupsworks.marunthagam.modules.returns.domain.NoteNumber;
 import com.setupsworks.marunthagam.modules.returns.domain.NoteTotals;
 import com.setupsworks.marunthagam.modules.returns.domain.PurchaseDebitNote;
 import com.setupsworks.marunthagam.modules.returns.domain.PurchaseReturn;
@@ -101,7 +102,7 @@ public class PurchaseReturnPostingService {
         LocalDate today = checks.today();
         UUID fyId = checks.financialYear(branchId, today);
         String docNo = numbers.next(branchId, NOTE_TYPE, fyId, null).number();
-        PurchaseDebitNote note = new PurchaseDebitNote(goods, new PurchaseDebitNote.Number(fyId, docNo, today), totals,
+        PurchaseDebitNote note = new PurchaseDebitNote(goods, new NoteNumber(fyId, docNo, today), totals,
                 key, userId, now);
         returns.flush();
         debitNotes.saveAndFlush(note); // the voucher is posted from the saved note
