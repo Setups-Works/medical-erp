@@ -1,7 +1,6 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
@@ -10,57 +9,40 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.crypto.SensitiveFieldCipher;
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.web.PublicUrlGuard;
-import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.sales.domain.GspConnection;
 import com.setupsworks.marunthagam.modules.sales.domain.GspSecret;
-import com.setupsworks.marunthagam.modules.sales.repository.GspStore;
-import com.setupsworks.marunthagam.modules.sales.repository.GspStore.Connection;
+import com.setupsworks.marunthagam.modules.sales.dto.request.EwayGeneratedRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.GspConnectionRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.GspHeaderRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.EwayBillDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.GspConnectionResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.GspConnectionMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.GspConnectionRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
-
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-/** The GST provider connection (INT-01) and e-way bills made through it. Needs sales.gsp.manage; e-way needs sales.eway.manage. */
+/** The GST provider connection (INT-01) and e-way bills made through it. */
 @Service
 public class GspService {
 
-    static final String MANAGE = "sales.gsp.manage";
-
-    @Schema(name = "GspConnection")
-    public record View(boolean connected, String einvoiceUrl, String ewayUrl, String authHeader, Instant lastOkAt, String lastError, Instant lastErrorAt, Long version, String cancelUrl,
-            List<String> extraHeaders) {
-    }
-
-    public record Input(String einvoiceUrl, String ewayUrl, String authHeader, String key, String cancelUrl, List<Header> extraHeaders) {
-    }
-
-    /** One more header the provider wants; without a value the saved one is kept. */
-    @Schema(name = "GspHeader")
-    public record Header(@NotBlank(message = "Enter the header's name.") @Size(max = 60) @Pattern(regexp = "^[A-Za-z][A-Za-z0-9_-]*$", message = "Use letters, digits, - and _.") String name,
-            @Size(max = 500) @Pattern(regexp = "^[\\x20-\\x7E]*$", message = "Use plain letters, digits and signs.") String value) {
-    }
-
-    private final GspStore store;
+    private final GspConnectionRepository connections;
+    private final GspConnectionMapper mapper;
     private final GspClient client;
     private final GspProperties properties;
     private final SensitiveFieldCipher cipher;
@@ -70,9 +52,10 @@ public class GspService {
     private final AuditRecorder audit;
     private final Clock clock;
 
-    GspService(GspStore store, GspClient client, GspProperties properties, SensitiveFieldCipher cipher, EwayBillService eway, JsonMapper json,
+    GspService(GspConnectionRepository connections, GspConnectionMapper mapper, GspClient client, GspProperties properties, SensitiveFieldCipher cipher, EwayBillService eway, JsonMapper json,
             PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+        this.connections = connections;
+        this.mapper = mapper;
         this.client = client;
         this.properties = properties;
         this.cipher = cipher;
@@ -84,16 +67,14 @@ public class GspService {
     }
 
     @Transactional(readOnly = true)
-    public View view() {
-        permissions.require(MANAGE);
-        return store.find(TenantContext.requireTenantId()).map(GspService::view)
-                .orElse(new View(false, null, null, null, null, null, null, null, null, List.of()));
+    public GspConnectionResponse view() {
+        return connections.findByTenantId(TenantContext.requireTenantId()).map(mapper::toResponse)
+                .orElse(new GspConnectionResponse(false, null, null, null, null, null, null, null, null, List.of()));
     }
 
     /** The key may be left out to keep the saved one. */
     @Transactional
-    public View save(Input in) {
-        permissions.require(MANAGE);
+    public GspConnectionResponse save(GspConnectionRequest in) {
         UUID tenant = TenantContext.requireTenantId();
         check(in.einvoiceUrl(), "einvoiceUrl");
         String ewayUrl = in.ewayUrl() == null || in.ewayUrl().isBlank() ? null : in.ewayUrl().strip();
@@ -104,30 +85,39 @@ public class GspService {
         if (cancelUrl != null) {
             check(cancelUrl, "cancelUrl");
         }
-        Connection before = store.find(tenant).orElse(null);
+        connections.lockKey("gsp-connection:" + tenant);
+        GspConnection before = connections.findByTenantId(tenant).orElse(null);
+        GspConnection.Addresses addresses = new GspConnection.Addresses(in.einvoiceUrl().strip(), ewayUrl, cancelUrl);
         String key = in.key() == null || in.key().isBlank() ? null : in.key().strip();
         // A saved key must never be sent to a new address without being typed again.
-        boolean sameAddresses = before != null && before.einvoiceUrl().equals(in.einvoiceUrl().strip()) && Objects.equals(before.ewayUrl(), ewayUrl)
-                && Objects.equals(before.cancelUrl(), cancelUrl);
+        boolean sameAddresses = before != null && before.goesTo(addresses);
         if (key == null && !sameAddresses) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "GSP_KEY_NEEDED", "Enter the key for this address.").setProperty("field", "key");
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "GSP_KEY_NEEDED", "Enter the key for this address.").setProperty("field", "key");
         }
         if (GspSecret.reserved(in.authHeader().strip())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "GSP_HEADER_INVALID", "The key can't go in the header " + in.authHeader().strip() + ".").setProperty("field", "authHeader");
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "GSP_HEADER_INVALID", "The key can't go in the header " + in.authHeader().strip() + ".").setProperty("field", "authHeader");
         }
         if (!cipher.ready()) {
-            throw new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "GSP_VAULT_NOT_READY", "The key can't be stored until the server's encryption key is set up.");
+            throw new MarunthagamException(ErrorKind.UNAVAILABLE, "GSP_VAULT_NOT_READY", "The key can't be stored until the server's encryption key is set up.");
         }
         GspSecret saved = sameAddresses ? client.secret(before) : new GspSecret(key, Map.of());
         Map<String, String> headers = headers(in, saved.headers());
         SensitiveFieldCipher.Sealed sealed = cipher.seal(tenant, tenant, new GspSecret(key != null ? key : saved.key(), headers).text());
-        store.save(tenant, in.einvoiceUrl().strip(), ewayUrl, cancelUrl, in.authHeader().strip(), List.copyOf(headers.keySet()), sealed, TenantContext.userId().orElse(null), clock.instant());
+        GspConnection.Access access = new GspConnection.Access(in.authHeader().strip(), List.copyOf(headers.keySet()), sealed.ciphertext(), sealed.nonce(), sealed.wrappedKey(), sealed.keyId());
+        UUID userId = TenantContext.userId().orElse(null);
+        GspConnection connection = before;
+        if (before == null) {
+            connection = connections.save(new GspConnection(tenant, addresses, access, userId, clock.instant()));
+        } else {
+            before.change(addresses, access, userId, clock.instant());
+        }
+        connections.flush();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.GSP_CONNECTION, tenant, "GST provider connection saved"));
-        return view(store.find(tenant).orElseThrow());
+        return mapper.toResponse(connection);
     }
 
     /** The extra headers to keep: those sent, a missing value taken from the saved one. No list at all keeps every saved one. */
-    private static Map<String, String> headers(Input in, Map<String, String> saved) {
+    private static Map<String, String> headers(GspConnectionRequest in, Map<String, String> saved) {
         if (in.extraHeaders() == null) {
             return saved;
         }
@@ -136,7 +126,7 @@ public class GspService {
         }
         Map<String, String> out = new LinkedHashMap<>();
         Set<String> seen = new HashSet<>(Set.of(in.authHeader().strip().toLowerCase(Locale.ROOT)));
-        for (Header h : in.extraHeaders()) {
+        for (GspHeaderRequest h : in.extraHeaders()) {
             String name = h.name().strip();
             String value = h.value() == null || h.value().isBlank() ? saved.get(name) : h.value().strip();
             if (!GspSecret.HEADER_NAME.matcher(name).matches() || GspSecret.reserved(name)) {
@@ -154,12 +144,11 @@ public class GspService {
     }
 
     private static MarunthagamException header(String why) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "GSP_HEADER_INVALID", why).setProperty("field", "extraHeaders");
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, "GSP_HEADER_INVALID", why).setProperty("field", "extraHeaders");
     }
 
     /** No transaction: the outcome is written by the client. */
-    public View test() {
-        permissions.require(MANAGE);
+    public GspConnectionResponse test() {
         try {
             client.test();
         } catch (MarunthagamException e) {
@@ -167,23 +156,23 @@ public class GspService {
                 throw e;
             }
         }
-        return store.find(TenantContext.requireTenantId()).map(GspService::view).orElseThrow();
+        return connections.findByTenantId(TenantContext.requireTenantId()).map(mapper::toResponse).orElseThrow();
     }
 
     /** Sends a prepared e-way bill to the provider and records the number it gives back. */
     @Transactional
-    public EwayBillService.Detail generateEway(UUID billId, String ifMatch) {
-        permissions.require(EwayBillService.MANAGE);
-        Connection c = client.connection();
-        if (c.ewayUrl() == null) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "GSP_NOT_CONNECTED", "Add the provider's e-way bill address on the Integrations page.");
+    public EwayBillDetailResponse generateEway(UUID billId, long version) {
+        permissions.require(EwayBillService.VIEW); // the answer shows the bill
+        GspConnection c = client.connection();
+        if (c.getEwayUrl() == null) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "GSP_NOT_CONNECTED", "Add the provider's e-way bill address on the Integrations page.");
         }
-        var current = eway.get(billId);
-        if (!"PREPARED".equals(current.status()) || current.version() != Versions.fromIfMatch(ifMatch)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "EWAY_NOT_PREPARED", "Only a prepared bill, as you last saw it, can be sent. Reload it and try again.");
+        var current = eway.hold(billId);
+        if (!"PREPARED".equals(current.status()) || current.version() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EWAY_NOT_PREPARED", "Only a prepared bill, as you last saw it, can be sent. Reload it and try again.");
         }
         JsonNode entry = json.readTree(eway.export(List.of(billId))).path("billLists").path(0);
-        JsonNode answer = client.post(c, c.ewayUrl(), json.writeValueAsString(entry));
+        JsonNode answer = client.post(c, c.getEwayUrl(), json.writeValueAsString(entry));
         // The e-way portal's names, or the invoice portal's for the same three facts (R-77).
         String no = first(answer, "ewayBillNo", "EwbNo");
         LocalDate on = date(first(answer, "ewayBillDate", "EwbDt"));
@@ -192,7 +181,7 @@ public class GspService {
             throw client.failed("The provider's answer had no e-way bill number or dates.");
         }
         client.ok();
-        return eway.recordGenerated(billId, no, on, until, ifMatch);
+        return eway.recordGenerated(billId, new EwayGeneratedRequest(no, on, until), version);
     }
 
     private static String first(JsonNode answer, String name, String other) {
@@ -213,11 +202,7 @@ public class GspService {
     private void check(String url, String field) {
         String problem = PublicUrlGuard.problem(url, properties.allowInsecure());
         if (problem != null) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "GSP_ADDRESS_INVALID", problem).setProperty("field", field);
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "GSP_ADDRESS_INVALID", problem).setProperty("field", field);
         }
-    }
-
-    private static View view(Connection c) {
-        return new View(true, c.einvoiceUrl(), c.ewayUrl(), c.authHeader(), c.lastOkAt(), c.lastError(), c.lastErrorAt(), c.version(), c.cancelUrl(), c.extraHeaders());
     }
 }

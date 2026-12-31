@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 129 of 182 have moved.
+60 have moved (31-12-2026). In sales, 144 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -1015,6 +1015,28 @@ The changes to routes, trips and scheme claims answer with the whole list, so th
 | `GET /api/v1/delivery-challans/tracking` | `sales.challan.view` | same | none | same | none |
 | `GET /api/v1/delivery-challans/pod-report` | `sales.challan.view` | same | none | same | none |
 
+### E-way bills, e-invoice list and GST provider: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/eway-bills/options` | `sales.eway.view` | same | none | same | none |
+| `GET /api/v1/eway-bills` | `sales.eway.view` | same | none | same | none |
+| `GET /api/v1/eway-bills/readiness` | `sales.eway.view` | same | none | same | none |
+| `GET /api/v1/eway-bills/{id}` | `sales.eway.view` | same | none | same | none |
+| `POST /api/v1/eway-bills` | `sales.eway.manage` | same | same | same | none |
+| `PUT /api/v1/eway-bills/{id}` | `sales.eway.manage` | same | same | same | none |
+| `POST /api/v1/eway-bills/{id}/generated` | `sales.eway.manage` | same | same | same | none |
+| `POST /api/v1/eway-bills/{id}/cancel` | `sales.eway.manage` | same | same | same | none |
+| `GET /api/v1/eway-bills/export` | `sales.eway.manage` | same | none | same | none |
+| `GET /api/v1/gst/e-invoices` | `sales.invoice.view` | same | none | same | none |
+| `POST /api/v1/gst/e-invoices/generate` | `sales.invoice.einvoice` | same | same | same | none |
+| `GET /api/v1/gst-provider` | `sales.gsp.manage` | same | none | same | none |
+| `PUT /api/v1/gst-provider` | `sales.gsp.manage` | same | same | same | none |
+| `POST /api/v1/gst-provider/test` | `sales.gsp.manage` | same | none | same | none |
+| `POST /api/v1/gst-provider/eway-bills/{id}` | `sales.eway.manage` | same | none | same | none |
+
+`POST /gst-provider/eway-bills/{id}` also needs `sales.eway.view`, as before: its answer shows the bill.
+
 ### Sales: not moved yet
 
-The other sales endpoints (53).
+The other sales endpoints (38).

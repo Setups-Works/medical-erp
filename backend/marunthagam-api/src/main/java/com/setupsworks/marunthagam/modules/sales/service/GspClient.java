@@ -10,21 +10,20 @@ import java.time.Clock;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.crypto.SensitiveFieldCipher;
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.web.PublicUrlGuard;
+import com.setupsworks.marunthagam.modules.sales.domain.GspConnection;
 import com.setupsworks.marunthagam.modules.sales.domain.GspSecret;
-import com.setupsworks.marunthagam.modules.sales.repository.GspStore;
-import com.setupsworks.marunthagam.modules.sales.repository.GspStore.Connection;
+import com.setupsworks.marunthagam.modules.sales.repository.GspConnectionRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Talks to the business's GST provider: posts the portal's JSON with the business's key and hands back the answer. The
@@ -33,7 +32,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Component
 class GspClient {
 
-    private final GspStore store;
+    private final GspConnectionRepository connections;
     private final GspProperties properties;
     private final SensitiveFieldCipher cipher;
     private final JsonMapper json;
@@ -41,8 +40,8 @@ class GspClient {
     private final TransactionTemplate own;
     private final HttpClient http;
 
-    GspClient(GspStore store, GspProperties properties, SensitiveFieldCipher cipher, JsonMapper json, Clock clock, PlatformTransactionManager transactions) {
-        this.store = store;
+    GspClient(GspConnectionRepository connections, GspProperties properties, SensitiveFieldCipher cipher, JsonMapper json, Clock clock, PlatformTransactionManager transactions) {
+        this.connections = connections;
         this.properties = properties;
         this.cipher = cipher;
         this.json = json;
@@ -52,13 +51,13 @@ class GspClient {
         this.http = HttpClient.newBuilder().connectTimeout(properties.timeout()).followRedirects(HttpClient.Redirect.NEVER).build();
     }
 
-    Connection connection() {
-        return store.find(TenantContext.requireTenantId())
-                .orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "GSP_NOT_CONNECTED", "Connect your GST provider on the Integrations page first."));
+    GspConnection connection() {
+        return connections.findByTenantId(TenantContext.requireTenantId())
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.RULE_VIOLATION, "GSP_NOT_CONNECTED", "Connect your GST provider on the Integrations page first."));
     }
 
     /** The answer's fields, unwrapped from {@code data} / {@code result} when the provider wraps them. */
-    JsonNode post(Connection c, String url, String body) {
+    JsonNode post(GspConnection c, String url, String body) {
         HttpResponse<String> response = call(c, HttpRequest.newBuilder().header("Content-Type", "application/json")
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8)), url);
         if (response.statusCode() / 100 != 2) {
@@ -81,15 +80,15 @@ class GspClient {
         return root;
     }
 
-    GspSecret secret(Connection c) {
+    GspSecret secret(GspConnection c) {
         UUID tenant = TenantContext.requireTenantId();
-        return GspSecret.parse(cipher.open(tenant, tenant, c.secretCipher(), c.secretNonce(), c.wrappedKey(), c.keyId()));
+        return GspSecret.parse(cipher.open(tenant, tenant, c.getSecretCipher(), c.getSecretNonce(), c.getWrappedKey(), c.getKeyId()));
     }
 
     /** Reaches the address with the key without creating anything; only a refused key or no answer is a failure. */
     void test() {
-        Connection c = connection();
-        int status = call(c, HttpRequest.newBuilder().GET(), c.einvoiceUrl()).statusCode();
+        GspConnection c = connection();
+        int status = call(c, HttpRequest.newBuilder().GET(), c.getEinvoiceUrl()).statusCode();
         if (status == 401 || status == 403) {
             throw failed("The provider refused the key (" + status + ").");
         }
@@ -106,21 +105,27 @@ class GspClient {
     MarunthagamException failed(String why) {
         String short_ = why.length() > 300 ? why.substring(0, 300) : why;
         record(short_);
-        return new MarunthagamException(HttpStatus.BAD_GATEWAY, "GSP_PROVIDER_ERROR", short_);
+        return new MarunthagamException(ErrorKind.PROVIDER_FAILED, "GSP_PROVIDER_ERROR", short_);
     }
 
     private void record(String error) {
         UUID tenant = TenantContext.requireTenantId();
-        own.executeWithoutResult(s -> store.outcome(tenant, error, clock.instant()));
+        own.executeWithoutResult(s -> {
+            if (error == null) {
+                connections.answered(tenant, clock.instant());
+            } else {
+                connections.failed(tenant, error, clock.instant());
+            }
+        });
     }
 
-    private HttpResponse<String> call(Connection c, HttpRequest.Builder request, String url) {
+    private HttpResponse<String> call(GspConnection c, HttpRequest.Builder request, String url) {
         String problem = PublicUrlGuard.problem(url, properties.allowInsecure());
         if (problem != null) {
             throw failed(problem);
         }
         GspSecret secret = secret(c);
-        request.header(c.authHeader(), secret.key());
+        request.header(c.getAuthHeader(), secret.key());
         secret.headers().forEach(request::header);
         try {
             return http.send(request.uri(URI.create(url)).timeout(properties.timeout()).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
