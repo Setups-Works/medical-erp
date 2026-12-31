@@ -31,6 +31,11 @@ public class DeliveryZone extends FleetRecord {
         this.freeFrom = freeFrom;
     }
 
+    /** {@code amount}: of the bill, null when it is not known yet. */
+    public BigDecimal chargeFor(BigDecimal amount) {
+        return freeFrom != null && amount != null && amount.compareTo(freeFrom) >= 0 ? BigDecimal.ZERO : charge;
+    }
+
     public BigDecimal getCharge() {
         return charge;
     }

@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.sales.repository;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryZone;
@@ -22,6 +23,13 @@ public interface DeliveryZoneRepository extends FleetRecordRepository<DeliveryZo
             select zone_id as "zoneId", pincode from delivery_zone_pincode
              where tenant_id = :tenantId and branch_id = :branchId order by pincode""")
     List<ZonePincode> findPincodes(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
+
+    /** The area in use that has this PIN code. */
+    @Query(nativeQuery = true, value = """
+            select z.* from delivery_zone z join delivery_zone_pincode p on z.tenant_id = p.tenant_id and z.id = p.zone_id
+             where p.tenant_id = :tenantId and p.branch_id = :branchId and p.pincode = :pincode and z.is_active""")
+    Optional<DeliveryZone> findByPincode(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId,
+            @Param("pincode") String pincode);
 
     @Modifying
     @Query(nativeQuery = true, value = "delete from delivery_zone_pincode where tenant_id = :tenantId and zone_id = :zoneId")

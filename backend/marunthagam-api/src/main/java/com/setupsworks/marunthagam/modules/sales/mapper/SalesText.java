@@ -28,4 +28,10 @@ public final class SalesText {
     public static String exact(BigDecimal v) {
         return v == null ? null : v.toPlainString();
     }
+
+    /** A quantity with 3 decimals. */
+    @Named("quantity")
+    public static String quantity(BigDecimal v) {
+        return v == null ? null : v.setScale(3, RoundingMode.HALF_UP).toPlainString();
+    }
 }
