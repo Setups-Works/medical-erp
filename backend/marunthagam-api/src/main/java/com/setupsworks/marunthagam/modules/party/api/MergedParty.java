@@ -1,8 +1,7 @@
 package com.setupsworks.marunthagam.modules.party.api;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * The refusal every module gives when a write targets a supplier or customer that was merged into another (Party
@@ -14,7 +13,7 @@ public final class MergedParty {
     }
 
     public static MarunthagamException refusal() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "PARTY_MERGED",
+        return new MarunthagamException(ErrorKind.CONFLICT, "PARTY_MERGED",
                 "This supplier or customer was merged into another one and can no longer be changed.");
     }
 }

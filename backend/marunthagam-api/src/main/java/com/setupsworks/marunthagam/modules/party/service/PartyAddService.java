@@ -173,22 +173,24 @@ public class PartyAddService {
         }
 
         BigDecimal creditLimit = blank(in.creditLimit()) == null ? null : new BigDecimal(in.creditLimit());
-        Party party = new Party(tenantId, new PartyDetails(type, in.kind(), code, name, blank(in.printName()),
+        Party unsaved = new Party(tenantId, new PartyDetails(type, in.kind(), code, name, blank(in.printName()),
                 registration.getCode(), gstin, stateCode, primaryMobile, in.rateMode(), in.creditDays(), creditLimit),
                 userId, now);
         if (portal != null && List.of("ACTIVE", "SUSPENDED").contains(portal.status())) {
-            party.recordGst(new GstFacts(portal.status(), portal.legalName(), portal.cancelledOn(), portal.fetchedAt(),
+            unsaved.recordGst(new GstFacts(portal.status(), portal.legalName(), portal.cancelledOn(), portal.fetchedAt(),
                     portal.source()));
         }
+        Party party;
         try {
-            parties.saveAndFlush(party);
+            Party saved = parties.saveAndFlush(unsaved); // only the returned one is managed
             contactPeople.saveAll(contacts.stream()
-                    .map(c -> new ContactPerson(party, inputs.toDetails(c), userId, now)).toList());
+                    .map(c -> new ContactPerson(saved, inputs.toDetails(c), userId, now)).toList());
             addressBook.saveAll(addresses.stream()
-                    .map(a -> new PartyAddress(party, inputs.toDetails(a), userId, now)).toList());
+                    .map(a -> new PartyAddress(saved, inputs.toDetails(a), userId, now)).toList());
             licenceBook.saveAll(licences.stream()
-                    .map(l -> new PartyLicence(party, inputs.toDetails(l), userId, now)).toList());
+                    .map(l -> new PartyLicence(saved, inputs.toDetails(l), userId, now)).toList());
             parties.flush();
+            party = saved;
         } catch (DataIntegrityViolationException e) {
             // Someone took the name, GSTIN or code since the checks above: the unique index is the last line.
             throw PartyErrors.conflict("PARTY_DUPLICATE",

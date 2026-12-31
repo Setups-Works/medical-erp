@@ -93,6 +93,7 @@ class PaymentReminderDeliveryService implements PaymentReminders {
                 .map(r -> new Rule(r.getParty().getId(), r.getParty().getType().name(), r.getParty().getName(),
                         r.getRule().getDaysBefore(), r.getRule().getOverdueEveryDays())).toList();
     }
+
     @Override
     @Transactional
     public int deliver(UUID partyId, List<DueBill> bills) {
