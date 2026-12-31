@@ -177,6 +177,21 @@ test.describe("Offline billing in the desktop app", () => {
     await expect(page.getByTestId("pos-recall-bill").first()).toBeVisible();
   });
 
+  test("a bill typed after a restart without a connection is still there when it returns", async ({ page }) => {
+    await cut(page, true);
+    await page.reload();
+    await addMedicine(page);
+    await expect(page.getByTestId("pos-offline-counter")).toBeVisible();
+
+    await cut(page, false);
+    await expect(page.getByTestId("sync-state")).toContainText("Online", { timeout: 20_000 });
+    // The branch's own settings are loaded, without asking and without losing the bill.
+    await expect(page.getByTestId("pos-offline-counter")).toHaveCount(0);
+    await expect(page.getByTestId("pos-error")).toHaveCount(0);
+    await expect(page.getByTestId("pos-qty")).toHaveValue("1");
+    await expect(page.getByTestId("pos-total-grand")).toHaveText(/112\.00/);
+  });
+
   test("Sync now works from the keyboard", async ({ page }) => {
     test.skip(test.info().project.name === "phone", "Shortcuts belong to the counter PC");
     await page.evaluate(() => localStorage.setItem("e2e.catalogue", "null"));

@@ -38,7 +38,7 @@ test.describe("my keyboard shortcuts", () => {
   test("F3 opens the supplier search and F2 the medicine search on purchase invoice entry", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/invoices/new/");
-    await expect(page.getByRole("heading", { level: 1, name: "New purchase invoice" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "New purchase invoice" })).toBeVisible();
     // The supplier is asked for first; the keys work on the billing screen behind that dialog.
     await page.getByTestId("purchase-supplier-picker-results").getByRole("button").first().click();
     await page.getByTestId("purchase-number").fill("SI-KEYS");
