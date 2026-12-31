@@ -3,10 +3,14 @@ package com.setupsworks.marunthagam.modules.sales.repository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryRider;
 
+import jakarta.persistence.LockModeType;
+
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -53,4 +57,13 @@ public interface DeliveryRiderRepository extends FleetRecordRepository<DeliveryR
              order by delivered desc, lower(r.name)""")
     List<Performance> findPerformance(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId,
             @Param("from") Instant from, @Param("until") Instant until);
+
+    boolean existsByTenantIdAndBranchIdAndPhone(UUID tenantId, UUID branchId, String phone);
+
+    boolean existsByTenantIdAndBranchIdAndIdAndActiveTrue(UUID tenantId, UUID branchId, UUID id);
+
+    /** Holds the rider until the transaction ends: their cash and position are settled by one request at a time. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select r from DeliveryRider r where r.tenantId = :tenantId and r.id = :id")
+    Optional<DeliveryRider> findForUpdate(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
 }

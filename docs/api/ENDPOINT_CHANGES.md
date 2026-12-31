@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 59 of 182 have moved.
+60 have moved (31-12-2026). In sales, 79 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -925,6 +925,31 @@ should not change.
 
 The changes to routes, trips and scheme claims answer with the whole list, so they also need the view permission, as before.
 
+### Home delivery, order tracking and dispatch checks: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales/delivery` | `sales.delivery.view` | same | none | same | none |
+| `GET /api/v1/sales/delivery/quote` | `sales.delivery.view` | same | none | same | none |
+| `POST /api/v1/sales/delivery/riders` | `sales.delivery.manage` | same | same | same | none |
+| `PUT /api/v1/sales/delivery/riders/{id}` | `sales.delivery.manage` | same | same | same | none |
+| `POST /api/v1/sales/delivery/orders` | `sales.delivery.manage` | same | same | same | none |
+| `POST /api/v1/sales/delivery/orders/{id}/status` | `sales.delivery.manage` | same | same | same | none |
+| `POST /api/v1/sales/delivery/orders/{id}/tracking-link` | `sales.delivery.manage` | same | none | same | none |
+| `POST /api/v1/sales/delivery/riders/{id}/location-link` | `sales.delivery.manage` | same | none | same | none |
+| `POST /api/v1/sales/delivery/settlements` | `sales.delivery.settle` | same | same | same | none |
+| `GET /api/v1/public/delivery/tracking/{token}` | none, the token is the key | same | none | same | none |
+| `GET /api/v1/public/delivery/riders/{token}` | none, the token is the key | same | none | same | none |
+| `POST /api/v1/public/delivery/riders/{token}` | none, the token is the key | same | same | same | none |
+| `DELETE /api/v1/public/delivery/riders/{token}` | none, the token is the key | same | none | same | none |
+| `GET /api/v1/dispatch-checks` | `sales.dispatch-check.view` | same | none | same | none |
+| `GET /api/v1/dispatch-checks/{id}` | `sales.dispatch-check.view` | same | none | same | none |
+| `GET /api/v1/dispatch-checks/by-challan/{challanId}` | `sales.dispatch-check.view` | same | none | same | none |
+| `POST /api/v1/dispatch-checks/by-challan/{challanId}` | `sales.dispatch-check.manage` | same | none | same | none |
+| `POST /api/v1/dispatch-checks/{id}/scans` | `sales.dispatch-check.manage` | same | same | same | none |
+| `DELETE /api/v1/dispatch-checks/{id}/scans/{scanId}` | `sales.dispatch-check.manage` | same | none | same | none |
+| `POST /api/v1/dispatch-checks/{id}/complete` | `sales.dispatch-check.manage` | same | none | same | none |
+
 ### Sales: not moved yet
 
-The other sales endpoints (123).
+The other sales endpoints (103).
