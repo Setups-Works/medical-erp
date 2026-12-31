@@ -6,7 +6,7 @@ test.describe("purchase invoice entry", () => {
   test("owner enters a bill, posts it into stock and reverses it", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/invoices/new/");
-    await expect(page.getByRole("heading", { level: 1, name: "New purchase invoice" })).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "New purchase invoice" })).toBeVisible();
 
     // Starting with nothing says what is missing.
     await page.getByTestId("purchase-start").click();
