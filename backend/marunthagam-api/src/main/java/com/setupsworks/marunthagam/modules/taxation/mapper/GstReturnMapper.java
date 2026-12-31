@@ -18,15 +18,12 @@ public interface GstReturnMapper {
 
     Outward toOutward(OutwardLine line);
 
+    /** Credit is taken unless the purchase says not: a return whose purchase isn't known (null) counts too. */
+    @Mapping(target = "inputCredit", expression = "java(!Boolean.FALSE.equals(line.getInputCredit()))")
     Inward toInward(InwardLine line);
 
     @Mapping(target = "gstRate", source = "rate")
     ItemLines toItemLines(SoldLines lines);
 
     HsnBranchOptionResponse toOption(BranchChoice branch);
-
-    /** Credit is taken unless the purchase says not: a return whose purchase isn't known counts too. */
-    default boolean taken(Boolean inputCredit) {
-        return !Boolean.FALSE.equals(inputCredit);
-    }
 }
