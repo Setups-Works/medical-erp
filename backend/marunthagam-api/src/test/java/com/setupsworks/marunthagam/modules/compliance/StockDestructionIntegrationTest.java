@@ -112,6 +112,15 @@ class StockDestructionIntegrationTest {
         read(a, "?status=CANCELLED").andExpect(jsonPath("$.totalItems").value(1));
         assertThat(count(a, "select count(*) from audit_log where entity_type = 'STOCK_DESTRUCTION'")).isEqualTo(3);
 
+        // The inspection pack lists both records and the licences; another business's pack has neither.
+        assertThat(pack(a, "stock-destruction.csv")).contains("DST/").contains("CANCELLED").contains("Agency yard");
+        assertThat(pack(a, "drug-licences.csv")).contains("\"DRUG_RETAIL\",\"TEST-LIC-1\",\"2028-03-31\"");
+        // It also holds the schedule registers, opened and logged as a legal inspection.
+        assertThat(pack(a, "schedule-h1-register-" + TODAY.toString().replace("-", "") + ".csv")).contains("Rx number");
+        assertThat(count(a, "select count(*) from audit_log where entity_type = 'PRESCRIPTION_ACCESS' and after::text like '%LEGAL_INSPECTION%'")).isPositive();
+        assertThat(pack(b, "stock-destruction.csv")).doesNotContain("DST/");
+        assertThat(pack(b, "drug-licences.csv")).doesNotContain("TEST-LIC-1");
+
         // Permissions: an inventory manager reads but doesn't write, a billing operator sees nothing.
         String im = staff(a, "INVENTORY_MANAGER");
         String bo = staff(a, "BILLING_OPERATOR");
@@ -131,6 +140,18 @@ class StockDestructionIntegrationTest {
         mvc.perform(post(BASE + "/" + id2 + "/cancel").header("Authorization", b.bearer()).header("If-Match", "\"0\"").contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"Not mine\"}")).andExpect(status().isNotFound());
         mvc.perform(post(BASE).header("Authorization", b.bearer()).contentType(MediaType.APPLICATION_JSON).content(ok)).andExpect(status().isNotFound());
         mvc.perform(get(BASE + "/candidates").header("Authorization", b.bearer())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(0));
+    }
+
+    private String pack(SignedUp who, String file) throws Exception {
+        byte[] zip = mvc.perform(get("/api/v1/compliance/audit/pack").param("from", TODAY.toString()).param("to", TODAY.toString()).header("Authorization", who.bearer())).andExpect(status().isOk()).andReturn().getResponse().getContentAsByteArray();
+        try (var in = new java.util.zip.ZipInputStream(new java.io.ByteArrayInputStream(zip))) {
+            for (var e = in.getNextEntry(); e != null; e = in.getNextEntry()) {
+                if (e.getName().equals(file)) {
+                    return new String(in.readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+                }
+            }
+        }
+        throw new AssertionError(file + " is not in the pack");
     }
 
     private String body(UUID adj, String on, String method, UUID l1, String q1, UUID l2, String q2, int witnesses) {
@@ -180,6 +201,7 @@ class StockDestructionIntegrationTest {
             jdbc.update("insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at) values (?, ?, ?, 'Main shop', 'MAIN', true, '1 Test Street', '600001', 'Chennai', '33', now(), now())", branch, who.tenantId(), company);
             jdbc.update("insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date, created_at, updated_at) values (?, ?, ?, ?, ?, ?, now(), now())", fy, who.tenantId(), company, TODAY.minusDays(100), TODAY.plusDays(200), TODAY.minusDays(100));
             jdbc.update("insert into number_series (id, tenant_id, branch_id, doc_type, fy_id, prefix, padding, created_at, updated_at) values (?, ?, ?, 'DST', ?, 'DST', 6, now(), now())", Uuids.v7(), who.tenantId(), branch, fy);
+            jdbc.update("insert into licence (id, tenant_id, company_id, kind, number, valid_to, created_at, updated_at) values (?, ?, ?, 'DRUG_RETAIL', 'TEST-LIC-1', '2028-03-31', now(), now())", Uuids.v7(), who.tenantId(), company);
             jdbc.update("insert into item (id, tenant_id, name, is_active, created_at, updated_at) values (?, ?, 'Sample medicine', true, now(), now())", item, who.tenantId());
             jdbc.update("insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, landed_cost, status, created_at, updated_at) values (?, ?, ?, ?, 'B1', current_date - 10, 20, 8, 'ACTIVE', now(), now())", b1, who.tenantId(), branch, item);
             jdbc.update("insert into batch (id, tenant_id, branch_id, item_id, batch_no, expiry_date, mrp, landed_cost, status, created_at, updated_at) values (?, ?, ?, ?, 'B2', current_date - 5, 20, 8, 'ACTIVE', now(), now())", b2, who.tenantId(), branch, item);

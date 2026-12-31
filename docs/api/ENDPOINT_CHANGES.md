@@ -300,6 +300,8 @@ before. An invalid price (422) is reported only to someone who may record prices
 | `GET /api/v1/compliance/restricted-alerts/check` | `compliance.alerts.view` | same | same | same | none |
 
 The inspection pack still leaves the schedule registers out for a person without `compliance.register.view`.
+For everyone else the pack answered 400 `COMPLIANCE_ACCESS_PURPOSE_INVALID`; it now downloads, and the registers in it are
+logged as opened for `LEGAL_INSPECTION`.
 
 ### Not moved yet
 

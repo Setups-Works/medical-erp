@@ -22,6 +22,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.audit.api.AuditTrail;
+import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionAccessPurpose;
 import com.setupsworks.marunthagam.modules.compliance.dto.response.ComplianceActivityListResponse;
 import com.setupsworks.marunthagam.modules.compliance.dto.response.ComplianceActivityResponse;
 import com.setupsworks.marunthagam.modules.compliance.repository.InspectionPackRepository;
@@ -100,7 +101,8 @@ public class RegulatoryAuditService {
                                     d.getAgency(), d.getStatus(), d.getNotes())).toList());
             if (permissions.has(ScheduleRegisterService.VIEW)) {
                 for (var schedule : registers.options().schedules()) {
-                    var file = registers.export(null, schedule.code(), from, to, null, null);
+                    var file = registers.export(PrescriptionAccessPurpose.LEGAL_INSPECTION.name(), schedule.code(),
+                            from, to, null, null);
                     entry(zip, file.filename(), file.bytes());
                 }
             }
