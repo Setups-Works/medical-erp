@@ -10,8 +10,7 @@ import java.util.UUID;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
 
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -26,13 +25,13 @@ import com.setupsworks.marunthagam.security.TenantContext;
 @Component
 class RcmVoucherPoster {
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final PostingRuleService rules;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    RcmVoucherPoster(VoucherStore store, PostingRuleService rules, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    RcmVoucherPoster(VoucherBook vouchers, PostingRuleService rules, AuditRecorder audit, Clock clock) {
+        this.vouchers = vouchers;
         this.rules = rules;
         this.audit = audit;
         this.clock = clock;
@@ -41,7 +40,7 @@ class RcmVoucherPoster {
     @EventListener
     void onRcm(RcmPosted e) {
         String type = e.cancelled() ? "RCM_REVERSAL" : "RCM";
-        if (store.exists(e.tenantId(), "RCM_SUPPLY", e.supplyId(), type)) {
+        if (vouchers.exists(e.tenantId(), "RCM_SUPPLY", e.supplyId(), type)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
@@ -53,10 +52,10 @@ class RcmVoucherPoster {
             if (amount.signum() <= 0) {
                 continue;
             }
-            UUID input = store.systemLedger(e.tenantId(),
+            UUID input = vouchers.systemLedger(e.tenantId(),
                     rules.code(e.tenantId(), "PURCHASE", e.inputCredit() ? "INPUT_" + head : "PURCHASE", e.docDate()),
                     userId, now);
-            UUID output = store.systemLedger(e.tenantId(),
+            UUID output = vouchers.systemLedger(e.tenantId(),
                     rules.code(e.tenantId(), "SALE", "OUTPUT_" + head, e.docDate()), userId, now);
             entries.add(new Entry(input, e.cancelled() ? "CR" : "DR", amount));
             entries.add(new Entry(output, e.cancelled() ? "DR" : "CR", amount));
@@ -65,7 +64,7 @@ class RcmVoucherPoster {
             return;
         }
         String narration = (e.cancelled() ? "Cancelled reverse charge " : "Reverse charge ") + e.docNo();
-        UUID id = store.insert(e.tenantId(), e.branchId(), type, e.docDate(), "RCM_SUPPLY", e.supplyId(), narration,
+        UUID id = vouchers.insert(e.tenantId(), e.branchId(), type, e.docDate(), "RCM_SUPPLY", e.supplyId(), narration,
                 entries, userId, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, id, narration));
     }
