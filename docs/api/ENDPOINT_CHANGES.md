@@ -8,7 +8,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, 49 of
+have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
 60 have moved (31-12-2026).
 
 ## Changes that apply to every moved endpoint
@@ -704,6 +704,22 @@ Without `returns.inspection.manage` an invalid body, or no `If-Match`, now gets 
 | `GET /api/v1/sales-credit-notes/{id}/print` | `returns.creditnote.print` | same | none | same | none |
 | `POST /api/v1/sales-credit-notes/{id}/prints` | `returns.creditnote.print` | same | none | same | none |
 
-### Not moved yet
+### Sales returns (`/api/v1/sales-returns`): moved
 
-Sales returns (11).
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales-returns` | `returns.sales.view` | same | none | same | none |
+| `GET /api/v1/sales-returns/options` | `returns.sales.view` | same | none | same | none |
+| `GET /api/v1/sales-returns/{id}` | `returns.sales.view` | same | none | same | none |
+| `GET /api/v1/sales-returns/returnable-invoices` | `returns.sales.manage` | same | none | same | none |
+| `GET /api/v1/sales-returns/returnable-invoices/{invoiceId}` | `returns.sales.manage` | same | none | same | none |
+| `GET /api/v1/sales-returns/no-bill/goods` | `returns.sales.manage` | same | none | same | none |
+| `POST /api/v1/sales-returns` | `returns.sales.manage` | same | same | same | none |
+| `POST /api/v1/sales-returns/no-bill` | `returns.sales.manage` | same | same | same | none |
+| `PUT /api/v1/sales-returns/{id}` | `returns.sales.manage` | same | same | same | none |
+| `POST /api/v1/sales-returns/{id}/cancel` | `returns.sales.manage` | same | same | same | none |
+| `POST /api/v1/sales-returns/{id}/post` | `returns.sales.manage` | same | same | same | none |
+
+Posting a return without its bill still needs `returns.sales.nobill` too. Without `returns.sales.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change, cancel or post without `If-Match` gets 428 even when the return does not exist (it was 404). Two requests with the same `Idempotency-Key` at the same moment both get the one return.
+
+Nothing is left to move in returns.

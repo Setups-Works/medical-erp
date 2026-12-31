@@ -7,6 +7,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 
 import org.junit.jupiter.api.Test;
@@ -46,7 +47,7 @@ class SalesReturnRulesTest {
     void blankFiltersMeanNoFilterAndLikeWildcardsAreEscaped() {
         assertThat(SalesReturnRules.blankToNull("  ")).isNull();
         assertThat(SalesReturnRules.blankToNull(" WRONG_ITEM ")).isEqualTo("WRONG_ITEM");
-        assertThat(SalesReturnRules.likePattern("A%_\\b")).isEqualTo("%a\\%\\_\\\\b%");
+        assertThat(SearchText.contains("A%_!b")).isEqualTo("%a!%!_!!b%");
     }
 
     @Test

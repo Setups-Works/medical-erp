@@ -80,6 +80,51 @@ public class SalesReturn extends TenantScopedEntity {
     protected SalesReturn() {
     }
 
+    /** The number it was given and where the goods come from: fixed for its whole life. No bill: goods without one. */
+    public record Header(ReturnPlace place, UUID fyId, String returnNo, LocalDate returnDate, SoldBill bill,
+            ReturnParty party, String customerName) {
+    }
+
+    public SalesReturn(UUID tenantId, Header header, String reasonCode, String notes, NoteTotals totals,
+            UUID idempotencyKey, UUID by, Instant now) {
+        super(tenantId, by, now);
+        this.place = header.place();
+        this.fyId = header.fyId();
+        this.returnNo = header.returnNo();
+        this.returnDate = header.returnDate();
+        this.bill = header.bill();
+        this.party = header.party();
+        this.customerName = header.customerName();
+        this.noBill = header.bill() == null;
+        this.reasonCode = reasonCode;
+        this.notes = notes;
+        this.totals = totals;
+        this.idempotencyKey = idempotencyKey;
+    }
+
+    /** New content of a draft; its lines are changed beside it. */
+    public void change(String reason, String text, NoteTotals sums, UUID by, Instant now) {
+        touched(by, now);
+        this.reasonCode = reason;
+        this.notes = text;
+        this.totals = sums;
+    }
+
+    public void cancel(String why, UUID by, Instant now) {
+        touched(by, now);
+        this.status = SalesReturnStatus.CANCELLED;
+        this.cancelledAt = getUpdatedAt();
+        this.cancelReason = why;
+    }
+
+    /** {@code sums}: with the cess and the round-off that posting works out. */
+    public void post(NoteTotals sums, UUID by, Instant now) {
+        touched(by, now);
+        this.status = SalesReturnStatus.POSTED;
+        this.postedAt = getUpdatedAt();
+        this.totals = sums;
+    }
+
     /** The name on the document, or else the customer's name. */
     public String getPartyName() {
         return customerName != null || party == null ? customerName : party.getName();

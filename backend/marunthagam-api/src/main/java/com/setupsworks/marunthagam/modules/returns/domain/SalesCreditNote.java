@@ -110,6 +110,26 @@ public class SalesCreditNote extends TenantScopedEntity implements RateNote {
         return note;
     }
 
+    /** The posted credit note of a sales return. {@code totals} may differ in paise: an exchange is rounded. */
+    public static SalesCreditNote ofReturn(SalesReturn goods, NoteNumber number, String settleMode, NoteTotals totals,
+            UUID idempotencyKey, UUID by, Instant now) {
+        SalesCreditNote note = new SalesCreditNote(goods.getTenantId(), by, now);
+        note.place = goods.getPlace();
+        note.fyId = number.fyId();
+        note.docNo = number.docNo();
+        note.docDate = number.docDate();
+        note.party = goods.getParty();
+        note.customerName = goods.getPartyName();
+        note.customerGstin = goods.getBill() == null ? null : goods.getBill().getCustomerGstin();
+        note.salesReturn = goods;
+        note.bill = goods.getBill();
+        note.settleMode = settleMode;
+        note.totals = totals;
+        note.idempotencyKey = idempotencyKey;
+        note.postedAt = note.getCreatedAt();
+        return note;
+    }
+
     private SalesCreditNote(UUID tenantId, UUID by, Instant now) {
         super(tenantId, by, now);
     }

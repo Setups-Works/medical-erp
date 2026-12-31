@@ -30,6 +30,22 @@ public interface SoldBillRepository extends Repository<SoldBill, UUID> {
     Optional<SoldBill> findPosted(@Param("tenantId") UUID tenantId, @Param("branchIds") Collection<UUID> branchIds,
             @Param("id") UUID id);
 
+    /** As {@link #findPosted}, the latest made first on the same day. */
+    @Query("""
+            select i from SoldBill i left join fetch i.party p
+             where i.tenantId = :tenantId and i.status = 'POSTED' and i.branchId in :branchIds
+               and (lower(i.docNo) like :contains escape '!' or lower(coalesce(i.customerName, p.name, '')) like :contains escape '!')
+             order by i.docDate desc, i.id desc""")
+    List<SoldBill> findLatest(@Param("tenantId") UUID tenantId, @Param("branchIds") Collection<UUID> branchIds,
+            @Param("contains") String contains, Limit limit);
+
+    /**
+     * Holds the invoice until the transaction ends and says its status: two returns of one invoice are checked one after
+     * the other, so together they never take back more than was sold, and it can't be cancelled while one is posted.
+     */
+    @Query(nativeQuery = true, value = "select status from sales_invoice where tenant_id = :tenantId and id = :id for update")
+    Optional<String> lock(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
+
     /** Points at the invoice without reading it. */
     SoldBill getReferenceById(UUID id);
 }

@@ -2,34 +2,34 @@ package com.setupsworks.marunthagam.modules.returns.web;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnDraftService;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnInvoiceService;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnInvoiceService.ReturnableInvoiceDetail;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnInvoiceService.ReturnableInvoices;
+import com.setupsworks.marunthagam.modules.returns.dto.request.NoBillReturnRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SalesReturnCancelRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SalesReturnCreateRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SalesReturnPostRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SalesReturnUpdateRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.response.NoBillGoodsPageResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReturnableInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReturnableInvoicePageResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesReturnDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesReturnOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesReturnPageResponse;
 import com.setupsworks.marunthagam.modules.returns.service.NoBillReturnService;
 import com.setupsworks.marunthagam.modules.returns.service.ReturnPostingService;
+import com.setupsworks.marunthagam.modules.returns.service.SalesReturnDraftService;
+import com.setupsworks.marunthagam.modules.returns.service.SalesReturnInvoiceService;
 import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService;
 import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService.Filters;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService.ReturnDetail;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService.ReturnOptions;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService.ReturnPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -48,12 +48,13 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Sales returns (RET-01, POS-12, /sales/returns and /sales/returns/new): the history, draft returns against a
- * posted invoice (written, changed, cancelled) and posting them. Thin: validates the request, calls the service. The permission is checked in the service; the
- * tenant comes from the token only.
+ * posted invoice (written, changed, cancelled) and posting them. Thin: validates the request, calls the service. The permission is checked here (posting a
+ * return without its bill needs one more, which its service checks); the tenant comes from the token only.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/sales-returns", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("returns.sales.view")
 @Tag(name = "Sales returns", description = "Goods a customer brings back. Status: DRAFT, POSTED, CANCELLED. A "
         + "draft is a record only (no stock back, no credit note) and can be changed; posting it brings saleable "
         + "stock back and raises the credit note. Money and quantities are decimal text with 4 decimals.")
@@ -96,13 +97,12 @@ class SalesReturnController {
     @ApiResponse(responseCode = "409", description = "TENANCY_NUMBER_SERIES_*")
     @ApiResponse(responseCode = "422", description = "RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE, "
             + "RETURNS_SALES_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH")
+    @RequiresPermission("returns.sales.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReturnDetail> create(@Valid @RequestBody SalesReturnCreateRequest body,
+    ResponseEntity<SalesReturnDetailResponse> create(@Valid @RequestBody SalesReturnCreateRequest body,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        SalesReturnDraftService.Created c = drafts.create(new SalesReturnDraftService.NewReturn(body.salesInvoiceId(),
-                body.reasonCode(), body.notes(), lines(body.lines())),
-                idempotencyKey);
-        ReturnDetail r = c.salesReturn();
+        SalesReturnDraftService.Created c = drafts.create(body, idempotencyKey);
+        SalesReturnDetailResponse r = c.salesReturn();
         ResponseEntity.BodyBuilder reply = c.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/sales-returns/" + r.id()));
         return reply.header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
@@ -123,10 +123,11 @@ class SalesReturnController {
             + "RETURNS_SALES_LINE_REPLACED")
     @ApiResponse(responseCode = "422", description = "RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("returns.sales.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReturnDetail> update(@PathVariable UUID id, @Valid @RequestBody SalesReturnUpdateRequest body,
+    ResponseEntity<SalesReturnDetailResponse> update(@PathVariable UUID id, @Valid @RequestBody SalesReturnUpdateRequest body,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        ReturnDetail r = drafts.update(id, body.reasonCode(), body.notes(), lines(body.lines()), ifMatch);
+        SalesReturnDetailResponse r = drafts.update(id, body, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
     }
 
@@ -140,8 +141,9 @@ class SalesReturnController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_SALES_BRANCH_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "RETURNS_NO_BILL_OFF")
+    @RequiresPermission("returns.sales.manage")
     @GetMapping("/no-bill/goods")
-    NoBillReturnService.GoodsFound noBillGoods(@RequestParam UUID branchId, @RequestParam @Size(max = 100) String q) {
+    NoBillGoodsPageResponse noBillGoods(@RequestParam UUID branchId, @RequestParam @Size(max = 100) String q) {
         return noBill.search(branchId, q);
     }
 
@@ -158,36 +160,15 @@ class SalesReturnController {
     @ApiResponse(responseCode = "409", description = "RETURNS_NO_BILL_OFF, TENANCY_NUMBER_SERIES_*")
     @ApiResponse(responseCode = "422", description = "RETURNS_NO_BILL_NOT_SOLD_HERE, RETURNS_NO_BILL_NOT_ALLOWED, "
             + "RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE, COMMON_IDEMPOTENCY_MISMATCH")
+    @RequiresPermission("returns.sales.manage")
     @PostMapping(path = "/no-bill", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReturnDetail> createNoBill(@Valid @RequestBody NoBillReturnRequest body,
+    ResponseEntity<SalesReturnDetailResponse> createNoBill(@Valid @RequestBody NoBillReturnRequest body,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        SalesReturnDraftService.Created c = noBill.create(new NoBillReturnService.NewReturn(body.branchId(), body.customerName(),
-                body.reasonCode(), body.notes(), Boolean.TRUE.equals(body.sealed()), body.lines().stream()
-                        .map(l -> new NoBillReturnService.NewLine(l.batchId(), l.qty(), l.restockState())).toList()), idempotencyKey);
-        ReturnDetail r = c.salesReturn();
+        SalesReturnDraftService.Created c = noBill.create(body, idempotencyKey);
+        SalesReturnDetailResponse r = c.salesReturn();
         ResponseEntity.BodyBuilder reply = c.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/sales-returns/" + r.id()));
         return reply.header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
-    }
-
-    @Schema(name = "NoBillReturnRequest")
-    record NoBillReturnRequest(@NotNull UUID branchId,
-            @NotNull @Size(min = 1, max = SalesReturnRules.CUSTOMER_NAME_MAX) String customerName,
-            @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the reasons in /options") String reasonCode,
-            @Size(max = SalesReturnRules.NOTES_MAX) String notes,
-            @NotNull @Schema(description = "Must be true: every pack is sealed") Boolean sealed,
-            @NotEmpty @Valid List<NoBillReturnLineRequest> lines) {
-    }
-
-    @Schema(name = "NoBillReturnLineRequest")
-    record NoBillReturnLineRequest(@NotNull UUID batchId,
-            @NotNull @Pattern(regexp = SalesReturnRules.QTY_PATTERN, message = SalesReturnRules.QTY_MESSAGE) String qty,
-            @Size(max = 12) @Schema(description = "SALEABLE, NOT_SALEABLE or PENDING (default)") String restockState) {
-    }
-
-    private static List<SalesReturnDraftService.NewLine> lines(List<SalesReturnLineRequest> lines) {
-        return lines.stream().map(l -> new SalesReturnDraftService.NewLine(l.salesLineId(), l.qty(), l.restockState()))
-                .toList();
     }
 
     @Operation(summary = "Cancel a draft sales return",
@@ -198,10 +179,11 @@ class SalesReturnController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)")
     @ApiResponse(responseCode = "409", description = "RETURNS_SALES_NOT_CANCELLABLE, COMMON_VERSION_CONFLICT")
+    @RequiresPermission("returns.sales.manage")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReturnDetail> cancel(@PathVariable UUID id, @Valid @RequestBody SalesReturnCancelRequest body,
+    ResponseEntity<SalesReturnDetailResponse> cancel(@PathVariable UUID id, @Valid @RequestBody SalesReturnCancelRequest body,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        ReturnDetail r = drafts.cancel(id, body.reason(), ifMatch);
+        SalesReturnDetailResponse r = drafts.cancel(id, body, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
     }
 
@@ -217,17 +199,13 @@ class SalesReturnController {
             + "RETURNS_SALES_INVOICE_NOT_POSTED, RETURNS_NO_BILL_OFF, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_*")
     @ApiResponse(responseCode = "422", description = "RETURNS_INSPECTION_PENDING, RETURNS_BATCH_UNKNOWN, "
             + "RETURNS_SETTLE_NEEDS_CUSTOMER, RETURNS_CREDIT_NOTE_TOO_LATE, RETURNS_NO_FINANCIAL_YEAR")
+    @RequiresPermission("returns.sales.manage")
     @PostMapping(path = "/{id}/post", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReturnDetail> post(@PathVariable UUID id, @Valid @RequestBody SalesReturnPostRequest body,
+    ResponseEntity<SalesReturnDetailResponse> post(@PathVariable UUID id, @Valid @RequestBody SalesReturnPostRequest body,
             @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        ReturnDetail r = posting.postSales(id, body.settleMode(), ifMatch, idempotencyKey);
+        SalesReturnDetailResponse r = posting.postSales(id, body.settleMode(), Versions.fromIfMatch(ifMatch), idempotencyKey);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
-    }
-
-    @Schema(name = "SalesReturnPostRequest")
-    record SalesReturnPostRequest(@NotNull @Size(min = 1, max = 30)
-            @Schema(description = "REFUND, ADJUST_OUTSTANDING or CARRY_FORWARD") String settleMode) {
     }
 
     @Operation(summary = "Posted invoices a return can be made against",
@@ -238,8 +216,9 @@ class SalesReturnController {
     @ApiResponse(responseCode = "400", description = "RETURNS_SALES_SEARCH_TOO_SHORT")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_SALES_BRANCH_NOT_FOUND")
+    @RequiresPermission("returns.sales.manage")
     @GetMapping("/returnable-invoices")
-    ReturnableInvoices returnableInvoices(@RequestParam(required = false) @Size(max = 100) String q,
+    ReturnableInvoicePageResponse returnableInvoices(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID branchId) {
         return invoices.search(q, branchId);
     }
@@ -251,8 +230,9 @@ class SalesReturnController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_SALES_INVOICE_NOT_FOUND (also another tenant's or an "
             + "unposted invoice)")
+    @RequiresPermission("returns.sales.manage")
     @GetMapping("/returnable-invoices/{invoiceId}")
-    ReturnableInvoiceDetail returnableInvoice(@PathVariable UUID invoiceId) {
+    ReturnableInvoiceDetailResponse returnableInvoice(@PathVariable UUID invoiceId) {
         return invoices.get(invoiceId);
     }
 
@@ -273,7 +253,7 @@ class SalesReturnController {
     @ApiResponse(responseCode = "404", description = "RETURNS_SALES_BRANCH_NOT_FOUND, "
             + "RETURNS_SALES_CUSTOMER_NOT_FOUND")
     @GetMapping
-    ReturnPage list(@RequestParam(required = false) @Size(max = 100) String q,
+    SalesReturnPageResponse list(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID partyId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 30) String reason,
@@ -290,7 +270,7 @@ class SalesReturnController {
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    ReturnOptions options() {
+    SalesReturnOptionsResponse options() {
         return service.options();
     }
 
@@ -301,40 +281,9 @@ class SalesReturnController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return)")
     @GetMapping("/{id}")
-    ResponseEntity<ReturnDetail> get(@PathVariable UUID id) {
-        ReturnDetail r = service.get(id);
+    ResponseEntity<SalesReturnDetailResponse> get(@PathVariable UUID id) {
+        SalesReturnDetailResponse r = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(r.version())).body(r);
     }
 
-    @Schema(name = "SalesReturnCreateRequest")
-    record SalesReturnCreateRequest(
-            @NotNull @Schema(description = "A POSTED sales invoice; without one use /no-bill")
-            UUID salesInvoiceId,
-            @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the reasons in /options")
-            String reasonCode,
-            @Size(max = SalesReturnRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<SalesReturnLineRequest> lines) {
-    }
-
-    @Schema(name = "SalesReturnUpdateRequest")
-    record SalesReturnUpdateRequest(
-            @NotNull @Size(min = 1, max = 30) @Schema(description = "A code from the reasons in /options")
-            String reasonCode,
-            @Size(max = SalesReturnRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<SalesReturnLineRequest> lines) {
-    }
-
-    @Schema(name = "SalesReturnLineRequest")
-    record SalesReturnLineRequest(
-            @NotNull UUID salesLineId,
-            @NotNull @Pattern(regexp = SalesReturnRules.QTY_PATTERN, message = SalesReturnRules.QTY_MESSAGE)
-            @Schema(description = "Above 0, up to 4 decimals, decimal text") String qty,
-            @Size(max = 12) @Schema(description = "SALEABLE, NOT_SALEABLE or PENDING (default)")
-            String restockState) {
-    }
-
-    @Schema(name = "SalesReturnCancelRequest")
-    record SalesReturnCancelRequest(
-            @NotNull @Size(min = 1, max = SalesReturnRules.CANCEL_REASON_MAX) String reason) {
-    }
 }
