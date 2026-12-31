@@ -182,7 +182,8 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
     removeLine(at);
   };
 
-  const notices = (note || received.leftOut.length > 0 || licenceOver || inclusive) && (
+  const billsNoGst = Boolean(supplier) && !chargesTax;
+  const notices = (note || received.leftOut.length > 0 || licenceOver || billsNoGst || inclusive) && (
     <>
       {note && (
         <Callout tone="info">
@@ -196,6 +197,13 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
       )}
       {licenceOver && (
         <Callout tone="critical"><span data-testid="supplier-licence-expired">{`${supplierName}'s drug licence expired on ${formatDate(drugLicence)}. Check it with the supplier before you post this bill.`}</span></Callout>
+      )}
+      {billsNoGst && (
+        <Callout tone="warning">
+          <span data-testid="supplier-no-gst">
+            {`GST is 0% on this bill because ${supplierName ?? "this supplier"} ${registration?.label ? `is saved with GST registration type "${registration.label}"` : "has no GSTIN"}. If the supplier's bill charges GST, correct the GST details in the supplier's record first.`}
+          </span>
+        </Callout>
       )}
       {inclusive && (
         <Callout tone="warning">This supplier usually bills rates including GST. Enter each rate before GST.</Callout>
