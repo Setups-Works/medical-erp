@@ -143,7 +143,8 @@ class WholesaleInvoiceIntegrationTest {
     private String postedInvoice(SignedUp o, Stock s, String extra) throws Exception {
         String created = call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, extra)), o).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(created, "$.id");
-        call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1)); // what the paper keeps is no second change
         return id;
     }
 

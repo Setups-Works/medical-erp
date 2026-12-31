@@ -3,51 +3,69 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.spy;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Clock;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.StockIssues;
-import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore.Filter;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore.Row;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore.Summary;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.Filters;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesLine;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceFilter;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesInvoiceMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository.InvoiceRow;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository.ListTotals;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReferenceRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SaleBranchRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalePharmacistRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
+import org.mockito.stubbing.OngoingStubbing;
 import org.springframework.http.HttpStatus;
 
-/** The list's rules with the store faked: permission first, validation, filter, summary, paging, money text. */
+/** The list's rules with the repositories faked: permission first, validation, filter, summary, paging, money text. */
 class SalesInvoiceServiceTest {
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID user = UUID.randomUUID();
-    private final SalesInvoiceStore store = mock(SalesInvoiceStore.class);
+    private final SalesInvoiceRepository invoices = mock(SalesInvoiceRepository.class);
+    private final InvoiceReadRepository reads = mock(InvoiceReadRepository.class);
+    private final InvoiceReferenceRepository references = mock(InvoiceReferenceRepository.class);
+    private final SaleBranchRepository branches = mock(SaleBranchRepository.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final SalesInvoiceService service = new SalesInvoiceService(store, permissions, new SalesProperties(366, 5),
-            mock(PartyDiscounts.class), mock(StockIssues.class), mock(FinancialYearLookup.class),
+    private final SalesInvoiceService service = new SalesInvoiceService(invoices, reads, references, branches,
+            mock(SalePharmacistRepository.class), Mappers.getMapper(SalesInvoiceMapper.class), permissions, new SalesProperties(366, 5),
+            mock(StockIssues.class), mock(FinancialYearLookup.class),
             mock(NumberSeriesFacade.class), mock(SettingsFacade.class), mock(com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.class), mock(AuditRecorder.class), Clock.systemUTC(),
             mock(org.springframework.context.ApplicationEventPublisher.class),
             mock(com.setupsworks.marunthagam.modules.party.api.CreditGate.class),
@@ -55,15 +73,15 @@ class SalesInvoiceServiceTest {
             mock(com.setupsworks.marunthagam.modules.sales.api.TenderAccounts.class),
             mock(com.setupsworks.marunthagam.modules.party.api.CustomerLookup.class), mock(DistributorRateService.class),
             mock(com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck.class), mock(SellerTaxes.class),
-            mock(TradeInvoiceFacts.class), mock(com.setupsworks.marunthagam.modules.sales.repository.TradeInvoiceStore.class),
+            mock(TradeInvoiceFacts.class),
             mock(com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
     }
 
-    private static Filters only(String q, String status) {
-        return new Filters(q, status, null, null, null, null, null);
+    private static SalesInvoiceFilter only(String q, String status) {
+        return new SalesInvoiceFilter(q, status, null, null, null, null, null);
     }
 
     private static void assertCode(Supplier<?> call, String code, int httpStatus) {
@@ -73,73 +91,94 @@ class SalesInvoiceServiceTest {
         });
     }
 
-    private void emptyStore() {
-        when(store.summary(eq(tenant), any())).thenReturn(new Summary(0, BigDecimal.ZERO, 0));
+    private OngoingStubbing<ListTotals> whenSummed() {
+        return when(reads.sum(eq(tenant), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any()));
+    }
+
+    private static ListTotals totals(long count, String net, long cancelled) {
+        return new ListTotals() {
+            @Override
+            public long getInvoiceCount() {
+                return count;
+            }
+
+            @Override
+            public BigDecimal getNetTotal() {
+                return new BigDecimal(net);
+            }
+
+            @Override
+            public long getCancelledCount() {
+                return cancelled;
+            }
+        };
+    }
+
+    private void noInvoices() {
+        whenSummed().thenReturn(totals(0, "0", 0));
     }
 
     @Test
-    void needsThePermissionAndTouchesNothingWithout() {
-        doThrow(new MarunthagamException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no")).when(permissions)
-                .require(SalesInvoiceService.VIEW);
-        assertCode(() -> asUser(() -> service.list(only(null, null), 0, 25)), "COMMON_PERMISSION_DENIED", 403);
-        verifyNoInteractions(store);
-    }
-
-    @Test
-    void badSearchStatusAndRangeAreRefusedBeforeTheStore() {
+    void badSearchStatusAndRangeAreRefusedBeforeTheDatabase() {
         assertCode(() -> asUser(() -> service.list(only(" a ", null), 0, 25)), "SALES_SEARCH_TOO_SHORT", 400);
         assertCode(() -> asUser(() -> service.list(only(null, "DRAFT"), 0, 25)), "SALES_STATUS_INVALID", 400);
         LocalDate d = LocalDate.of(2026, 12, 3);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, null, d, d.minusDays(1)), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, null, d, d.minusDays(1)), 0, 25)),
                 "SALES_DATE_RANGE_INVALID", 400);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, null, d, d.plusDays(366)), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, null, d, d.plusDays(366)), 0, 25)),
                 "SALES_DATE_RANGE_INVALID", 400);
-        verify(store, never()).summary(any(), any());
+        verifyNoInteractions(reads);
     }
 
     @Test
     void unknownBranchOrCustomerIsA404() {
         UUID id = UUID.randomUUID();
-        when(store.branchExists(tenant, id)).thenReturn(false);
-        when(store.customerExists(tenant, id)).thenReturn(false);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, id, null, null), 0, 25)),
+        when(branches.findByTenantIdAndId(tenant, id)).thenReturn(Optional.empty());
+        when(references.existsCustomer(tenant, id)).thenReturn(false);
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, id, null, null), 0, 25)),
                 "SALES_BRANCH_NOT_FOUND", 404);
-        assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, id, null, null, null), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, id, null, null, null), 0, 25)),
                 "SALES_CUSTOMER_NOT_FOUND", 404);
-        verify(store, never()).summary(any(), any());
+        verifyNoInteractions(reads);
     }
 
     @Test
     void blankInputMeansNoFilterAndStatusAllLeavesStatusOpen() {
-        emptyStore();
+        noInvoices();
         asUser(() -> service.list(only("   ", "  "), 0, 25));
         asUser(() -> service.list(only("Ravi  Kumar", "cancelled"), 0, 25));
         asUser(() -> service.list(only(null, "all"), 0, 25));
-        ArgumentCaptor<Filter> f = ArgumentCaptor.forClass(Filter.class);
-        verify(store, org.mockito.Mockito.times(3)).summary(eq(tenant), f.capture());
-        assertThat(f.getAllValues().get(0).status()).isNull();
-        assertThat(f.getAllValues().get(0).pattern()).isNull();
-        assertThat(f.getAllValues().get(1).status()).isEqualTo("CANCELLED");
-        assertThat(f.getAllValues().get(1).pattern()).isEqualTo("%ravi kumar%");
-        assertThat(f.getAllValues().get(2).status()).isNull();
+
+        ArgumentCaptor<String> status = ArgumentCaptor.forClass(String.class);
+        ArgumentCaptor<String> pattern = ArgumentCaptor.forClass(String.class);
+        verify(reads, times(3)).sum(eq(tenant), status.capture(), eq(""), eq(true), any(), eq(true), any(), pattern.capture(), any(), any());
+        assertThat(status.getAllValues()).containsExactly("", "CANCELLED", "");
+        assertThat(pattern.getAllValues()).containsExactly("%", "%ravi kumar%", "%");
     }
 
     @Test
     void searchWildcardsAreEscaped() {
-        emptyStore();
+        noInvoices();
         asUser(() -> service.list(only("50%_x", null), 0, 25));
-        ArgumentCaptor<Filter> f = ArgumentCaptor.forClass(Filter.class);
-        verify(store).summary(eq(tenant), f.capture());
-        assertThat(f.getValue().pattern()).isEqualTo("%50\\%\\_x%");
+
+        verify(reads).sum(eq(tenant), any(), any(), anyBoolean(), any(), anyBoolean(), any(), eq("%50!%!_x%"), any(), any());
     }
 
     @Test
     void mapsRowsToMoneyTextWorksOutPagesAndReportsTheSummaryAndUnbuiltActions() {
-        Row r = new Row(UUID.randomUUID(), "INV/26-27/000001", LocalDate.of(2026, 12, 1), UUID.randomUUID(), "Main",
-                null, null, null, "POSTED", "RETAIL", 3, new BigDecimal("100"), new BigDecimal("5"), new BigDecimal("95"),
-                new BigDecimal("4.75"), new BigDecimal("0.25"), new BigDecimal("100"), Instant.parse("2026-12-01T05:00:00Z"));
-        when(store.summary(eq(tenant), any())).thenReturn(new Summary(26, new BigDecimal("2500.5"), 2));
-        when(store.page(eq(tenant), any(), eq(25), eq(25))).thenReturn(List.of(r));
+        InvoiceRow r = mock(InvoiceRow.class);
+        when(r.getDocNo()).thenReturn("INV/26-27/000001");
+        when(r.getStatus()).thenReturn("POSTED");
+        when(r.getSaleType()).thenReturn("RETAIL");
+        when(r.getLineCount()).thenReturn(3L);
+        when(r.getGross()).thenReturn(new BigDecimal("100"));
+        when(r.getDiscount()).thenReturn(new BigDecimal("5"));
+        when(r.getTaxable()).thenReturn(new BigDecimal("95"));
+        when(r.getTax()).thenReturn(new BigDecimal("4.75"));
+        when(r.getRoundOff()).thenReturn(new BigDecimal("0.25"));
+        when(r.getNet()).thenReturn(new BigDecimal("100"));
+        whenSummed().thenReturn(totals(26, "2500.5", 2));
+        when(reads.findPage(any(), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), eq(25L), eq(25))).thenReturn(List.of(r));
         var page = asUser(() -> service.list(only(null, null), 1, 25));
         assertThat(page.totalItems()).isEqualTo(26);
         assertThat(page.totalPages()).isEqualTo(2);
@@ -165,11 +204,11 @@ class SalesInvoiceServiceTest {
 
     @Test
     void aPageBeyondTheEndIsEmptyWithoutAskingForRows() {
-        when(store.summary(eq(tenant), any())).thenReturn(new Summary(3, new BigDecimal("30"), 0));
+        whenSummed().thenReturn(totals(3, "30", 0));
         var page = asUser(() -> service.list(only(null, null), 5, 25));
         assertThat(page.items()).isEmpty();
         assertThat(page.totalPages()).isEqualTo(1);
-        verify(store, never()).page(any(), any(), anyInt(), anyInt());
+        verify(reads, never()).findPage(any(), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), anyLong(), anyInt());
     }
 
     @Test
@@ -177,39 +216,44 @@ class SalesInvoiceServiceTest {
         doThrow(new MarunthagamException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no")).when(permissions)
                 .require(SalesInvoiceService.VIEW);
         assertCode(() -> asUser(() -> service.get(UUID.randomUUID())), "COMMON_PERMISSION_DENIED", 403);
-        verifyNoInteractions(store);
+        verifyNoInteractions(invoices, reads);
     }
 
     @Test
     void detailOfAnUnknownDraftOrOtherTenantsInvoiceIsA404() {
         UUID id = UUID.randomUUID();
-        when(store.find(tenant, id)).thenReturn(java.util.Optional.empty());
+        when(invoices.findByTenantIdAndIdAndStatusNot(tenant, id, SalesInvoiceStatus.DRAFT)).thenReturn(Optional.empty());
         assertCode(() -> asUser(() -> service.get(id)), "SALES_INVOICE_NOT_FOUND", 404);
-        verify(store, never()).lines(any(), any());
+        verifyNoInteractions(reads);
     }
 
     @Test
     void detailMapsMoneyTextTaxSumLinesAndTheUnbuiltActions() {
         UUID id = UUID.randomUUID();
-        var h = new SalesInvoiceStore.Header(id, "INV/1", LocalDate.of(2026, 12, 1), UUID.randomUUID(), "Main",
-                UUID.randomUUID(), "Test Medicals", "CANCELLED", "RETAIL", null, null, null, null,
-                new BigDecimal("100"), new BigDecimal("5"), new BigDecimal("95"), new BigDecimal("2.375"),
-                new BigDecimal("2.375"), BigDecimal.ZERO, new BigDecimal("1"), new BigDecimal("0.25"),
-                new BigDecimal("100"), Instant.parse("2026-12-01T05:00:00Z"), Instant.parse("2026-12-02T05:00:00Z"),
-                "Returned", "Asha", 4, "A4", false, false, BigDecimal.ZERO, BigDecimal.ZERO,
-                BigDecimal.ZERO, BigDecimal.ZERO, null, null, UUID.randomUUID(),
-                "Meena Kumar", "TNPC-1001", "33");
-        var l = new SalesInvoiceStore.Line(UUID.randomUUID(), null, 1, UUID.randomUUID(), "Tab", null, null,
-                new BigDecimal("2"), BigDecimal.ZERO, null, new BigDecimal("50"), BigDecimal.ZERO, BigDecimal.ZERO,
-                new BigDecimal("5"), new BigDecimal("95"), BigDecimal.ONE, BigDecimal.ONE, BigDecimal.ZERO,
-                new BigDecimal("100"), "3004");
-        when(store.find(tenant, id)).thenReturn(java.util.Optional.of(h));
-        when(store.lines(tenant, id)).thenReturn(List.of(l));
+        Instant now = Instant.parse("2026-12-01T05:00:00Z");
+        BigDecimal zero = BigDecimal.ZERO;
+        SalesInvoice bill = spy(SalesInvoice.counterBill(id, tenant, new SalesInvoice.Place(UUID.randomUUID(), UUID.randomUUID(), UUID.randomUUID(), "INV/1", LocalDate.of(2026, 12, 1)),
+                new SalesInvoice.Buyer(null, null, null, "33", null), new SalesInvoice.Prescribed(null, null, null),
+                new SalesInvoice.Totals(new BigDecimal("100"), new BigDecimal("5"), zero, zero, zero, new BigDecimal("95"), new BigDecimal("2.375"), new BigDecimal("2.375"), zero,
+                        BigDecimal.ONE, new BigDecimal("0.25"), new BigDecimal("100"), zero, zero),
+                null, new SalesInvoice.Tax(false, false), new SalesInvoice.Dispenser(UUID.randomUUID(), "Meena Kumar", "TNPC-1001", "33"), null, user, now));
+        bill.addLine(UUID.randomUUID(), new SalesLine.Goods(UUID.randomUUID(), "Tab", null, null, null, null, "3004", null, null, null),
+                new SalesLine.Quantity(new BigDecimal("2"), null), new SalesLine.Amounts(new BigDecimal("50"), zero, zero, zero, zero, new BigDecimal("5"), zero,
+                        new BigDecimal("95"), BigDecimal.ONE, BigDecimal.ONE, zero, zero, new BigDecimal("100")), null);
+        when(bill.getStatus()).thenReturn(SalesInvoiceStatus.CANCELLED);
+        when(bill.getCancelReason()).thenReturn("Returned");
+        when(bill.getVersion()).thenReturn(4L);
+        when(invoices.findByTenantIdAndIdAndStatusNot(tenant, id, SalesInvoiceStatus.DRAFT)).thenReturn(Optional.of(bill));
+        InvoiceReadRepository.Names names = mock(InvoiceReadRepository.Names.class);
+        when(names.getBranchName()).thenReturn("Main");
+        when(reads.findNames(tenant, id)).thenReturn(names);
+
         var d = asUser(() -> service.get(id));
         assertThat(d.totals().tax()).isEqualTo("5.7500");
         assertThat(d.totals().cess()).isEqualTo("1.0000");
         assertThat(d.totals().net()).isEqualTo("100.0000");
         assertThat(d.customer().partyId()).isNull();
+        assertThat(d.branchName()).isEqualTo("Main");
         assertThat(d.lines()).hasSize(1);
         assertThat(d.lines().get(0).qty()).isEqualTo("2.0000");
         assertThat(d.lines().get(0).mrp()).isNull();

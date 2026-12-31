@@ -25,6 +25,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.sales.domain.EwayBill;
 import com.setupsworks.marunthagam.modules.sales.domain.EwayBillStatus;
 import com.setupsworks.marunthagam.modules.sales.domain.EwayRules;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDispatch;
 import com.setupsworks.marunthagam.modules.sales.dto.request.EwayCancelRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.EwayGeneratedRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.EwayPartBRequest;
@@ -39,8 +40,9 @@ import com.setupsworks.marunthagam.modules.sales.dto.response.EwaySummaryRespons
 import com.setupsworks.marunthagam.modules.sales.mapper.EwayBillMapper;
 import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
 import com.setupsworks.marunthagam.modules.sales.repository.EwayBillRepository;
-import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore.Facts;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceDispatchRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository.InvoiceFacts;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -69,17 +71,19 @@ public class EwayBillService {
     private final EwayBillRepository bills;
     private final EwayBillMapper mapper;
     private final LookupLists lookups;
-    private final WholesaleInvoiceStore invoices;
+    private final InvoiceReadRepository invoices;
+    private final InvoiceDispatchRepository dispatches;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final JsonMapper json;
     private final Clock clock;
 
-    EwayBillService(EwayBillRepository bills, EwayBillMapper mapper, LookupLists lookups, WholesaleInvoiceStore invoices, PermissionChecker permissions, AuditRecorder audit, JsonMapper json, Clock clock) {
+    EwayBillService(EwayBillRepository bills, EwayBillMapper mapper, LookupLists lookups, InvoiceReadRepository invoices, InvoiceDispatchRepository dispatches, PermissionChecker permissions, AuditRecorder audit, JsonMapper json, Clock clock) {
         this.bills = bills;
         this.mapper = mapper;
         this.lookups = lookups;
         this.invoices = invoices;
+        this.dispatches = dispatches;
         this.permissions = permissions;
         this.audit = audit;
         this.json = json;
@@ -151,7 +155,7 @@ public class EwayBillService {
     }
 
     private EwayBillDetailResponse detail(EwayBill b) {
-        return mapper.toDetail(b, invoices.facts(b.getTenantId(), b.getInvoiceId()).map(Facts::buyerGstin).orElse(null));
+        return mapper.toDetail(b, invoices.findFacts(b.getTenantId(), b.getInvoiceId()).map(InvoiceFacts::getBuyerGstin).orElse(null));
     }
 
     private List<EwayOptionResponse> options(String list) {
@@ -163,15 +167,15 @@ public class EwayBillService {
     }
 
     /** What is missing for the portal file, in words (Part A: the seller, the buyer's place and an HSN on every medicine). */
-    private List<String> missing(Facts f, UUID invoiceId) {
+    private List<String> missing(InvoiceFacts f, UUID invoiceId) {
         List<String> m = new ArrayList<>();
-        if (blank(f.sellerGstin())) {
+        if (blank(f.getSellerGstin())) {
             m.add("your company's GSTIN");
         }
-        if (blank(f.sellerPin()) || blank(f.sellerAddress()) || blank(f.sellerState())) {
+        if (blank(f.getSellerPin()) || blank(f.getSellerAddress()) || blank(f.getSellerState())) {
             m.add("your company's address, PIN and state");
         }
-        if (blank(f.buyerPin()) || blank(f.buyerAddress()) || blank(f.buyerState())) {
+        if (blank(f.getBuyerPin()) || blank(f.getBuyerAddress()) || blank(f.getBuyerState())) {
             m.add("the customer's address, PIN and state");
         }
         if (bills.findInvoiceLines(TenantContext.requireTenantId(), invoiceId).stream().anyMatch(l -> blank(l.getHsn()))) {
@@ -184,18 +188,18 @@ public class EwayBillService {
     @Transactional(readOnly = true)
     public EwayReadinessResponse readiness(UUID invoiceId) {
         UUID tenantId = TenantContext.requireTenantId();
-        Facts f = invoices.facts(tenantId, invoiceId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
+        InvoiceFacts f = invoices.findFacts(tenantId, invoiceId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
         BigDecimal threshold = bills.findThreshold(today());
-        boolean posted = "POSTED".equals(f.status());
-        boolean above = f.grandTotal().compareTo(threshold) > 0;
+        boolean posted = "POSTED".equals(f.getStatus());
+        boolean above = f.getGrandTotal().compareTo(threshold) > 0;
         boolean live = bills.existsByTenantIdAndInvoiceIdAndStatusNot(tenantId, invoiceId, EwayBillStatus.CANCELLED);
         List<String> missing = posted ? missing(f, invoiceId) : List.of("a posted invoice");
-        var dispatch = invoices.dispatch(tenantId, invoiceId);
-        return new EwayReadinessResponse(invoiceId, f.docNo(), money(f.grandTotal()), above, live, missing, posted && above && !live && missing.isEmpty() && permissions.has(MANAGE), money(threshold),
-                dispatch.map(WholesaleInvoiceStore.Dispatch::vehicleNo).orElse(null), dispatch.map(WholesaleInvoiceStore.Dispatch::transporterName).orElse(null), dispatch.map(WholesaleInvoiceStore.Dispatch::lrNo).orElse(null));
+        var dispatch = dispatches.findByTenantIdAndInvoiceId(tenantId, invoiceId).map(InvoiceDispatch::getDetails);
+        return new EwayReadinessResponse(invoiceId, f.getDocNo(), money(f.getGrandTotal()), above, live, missing, posted && above && !live && missing.isEmpty() && permissions.has(MANAGE), money(threshold),
+                dispatch.map(InvoiceDispatch.Details::vehicleNo).orElse(null), dispatch.map(InvoiceDispatch.Details::transporterName).orElse(null), dispatch.map(InvoiceDispatch.Details::lrNo).orElse(null));
     }
 
-    private EwayBill.Transport checkPartB(EwayPartBRequest p, Facts f) {
+    private EwayBill.Transport checkPartB(EwayPartBRequest p, InvoiceFacts f) {
         if (p == null || blank(p.transportMode()) || !lookups.contains("transport_mode", p.transportMode())) {
             throw new MarunthagamException(ErrorKind.INVALID, "EWAY_MODE_INVALID", "Choose the mode of transport.");
         }
@@ -222,7 +226,7 @@ public class EwayBillService {
         if ((doc == null) != (p.transDocDate() == null)) {
             throw new MarunthagamException(ErrorKind.INVALID, "EWAY_TRANS_DOC_INVALID", "Give both the transport document number and its date, or neither.");
         }
-        if (p.transDocDate() != null && (p.transDocDate().isBefore(f.docDate()) || p.transDocDate().isAfter(today()))) {
+        if (p.transDocDate() != null && (p.transDocDate().isBefore(f.getDocDate()) || p.transDocDate().isAfter(today()))) {
             throw new MarunthagamException(ErrorKind.INVALID, "EWAY_TRANS_DOC_DATE_INVALID", "The transport document date must be between the invoice date and today.");
         }
         if ("ROAD".equals(p.transportMode()) && vehicle == null && tg == null) {
@@ -241,11 +245,11 @@ public class EwayBillService {
     public EwayBillDetailResponse prepare(EwayPrepareRequest in) {
         UUID invoiceId = in.invoiceId();
         UUID tenantId = TenantContext.requireTenantId();
-        Facts f = invoices.facts(tenantId, invoiceId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
-        if (!"POSTED".equals(f.status())) {
+        InvoiceFacts f = invoices.findFacts(tenantId, invoiceId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "EWAY_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
+        if (!"POSTED".equals(f.getStatus())) {
             throw new MarunthagamException(ErrorKind.CONFLICT, "EWAY_INVOICE_NOT_POSTED", "Only a posted invoice can have an e-way bill.");
         }
-        if (f.grandTotal().compareTo(bills.findThreshold(today())) <= 0) {
+        if (f.getGrandTotal().compareTo(bills.findThreshold(today())) <= 0) {
             throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "EWAY_BELOW_THRESHOLD", "This invoice is not above the e-way bill limit of " + money(bills.findThreshold(today())) + ".");
         }
         List<String> missing = missing(f, invoiceId);
@@ -258,16 +262,16 @@ public class EwayBillService {
         if (bills.existsByTenantIdAndInvoiceIdAndStatusNot(tenantId, invoiceId, EwayBillStatus.CANCELLED)) {
             throw new MarunthagamException(ErrorKind.CONFLICT, "EWAY_ALREADY_PREPARED", "This invoice already has an e-way bill. Open it, or cancel it first.");
         }
-        EwayBill made = bills.saveAndFlush(new EwayBill(tenantId, new EwayBill.Invoice(f.branchId(), invoiceId, f.docNo(), f.docDate(), f.buyerName(), f.grandTotal()),
+        EwayBill made = bills.saveAndFlush(new EwayBill(tenantId, new EwayBill.Invoice(f.getBranchId(), invoiceId, f.getDocNo(), f.getDocDate(), f.getBuyerName(), f.getGrandTotal()),
                 transport, TenantContext.userId().orElse(null), clock.instant()));
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.EWAY_BILL, made.getId(), "Prepared the e-way bill data of invoice " + f.docNo()).after(Map.of("invoice", f.docNo(), "value", money(f.grandTotal()), "mode", transport.mode())));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.EWAY_BILL, made.getId(), "Prepared the e-way bill data of invoice " + f.getDocNo()).after(Map.of("invoice", f.getDocNo(), "value", money(f.getGrandTotal()), "mode", transport.mode())));
         return detail(made);
     }
 
     @Transactional
     public EwayBillDetailResponse updatePartB(UUID id, EwayPartBRequest in, long version) {
         EwayBill cur = find(id);
-        Facts f = invoices.facts(TenantContext.requireTenantId(), cur.getInvoiceId()).orElseThrow();
+        InvoiceFacts f = invoices.findFacts(TenantContext.requireTenantId(), cur.getInvoiceId()).orElseThrow();
         EwayBill.Transport transport = checkPartB(in, f);
         if (cur.getStatus() != EwayBillStatus.PREPARED) {
             throw new MarunthagamException(ErrorKind.CONFLICT, "EWAY_NOT_PREPARED", "Only a prepared bill can be changed. A generated one is changed on the portal.");
@@ -369,30 +373,30 @@ public class EwayBillService {
     }
 
     private Map<String, Object> entry(UUID tenantId, EwayBill b) {
-        Facts f = invoices.facts(tenantId, b.getInvoiceId()).orElseThrow();
+        InvoiceFacts f = invoices.findFacts(tenantId, b.getInvoiceId()).orElseThrow();
         var totals = bills.findInvoiceTotals(tenantId, b.getInvoiceId()).orElseThrow();
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("userGstin", f.sellerGstin());
+        m.put("userGstin", f.getSellerGstin());
         m.put("supplyType", "O");
         m.put("subSupplyType", 1);
         m.put("docType", "INV");
-        m.put("docNo", f.docNo());
-        m.put("docDate", f.docDate().format(PORTAL_DATE));
+        m.put("docNo", f.getDocNo());
+        m.put("docDate", f.getDocDate().format(PORTAL_DATE));
         m.put("transType", 1);
-        m.put("fromGstin", f.sellerGstin());
-        m.put("fromTrdName", f.sellerName());
-        m.put("fromAddr1", f.sellerAddress());
-        m.put("fromPlace", f.sellerCity());
-        m.put("fromPincode", code(f.sellerPin()));
-        m.put("fromStateCode", code(f.sellerState()));
-        m.put("actFromStateCode", code(f.sellerState()));
-        m.put("toGstin", blank(f.buyerGstin()) ? "URP" : f.buyerGstin());
-        m.put("toTrdName", f.buyerName());
-        m.put("toAddr1", f.buyerAddress());
-        m.put("toPlace", f.buyerCity());
-        m.put("toPincode", code(f.buyerPin()));
-        m.put("toStateCode", code(f.buyerState()));
-        m.put("actToStateCode", code(f.buyerState()));
+        m.put("fromGstin", f.getSellerGstin());
+        m.put("fromTrdName", f.getSellerName());
+        m.put("fromAddr1", f.getSellerAddress());
+        m.put("fromPlace", f.getSellerCity());
+        m.put("fromPincode", code(f.getSellerPin()));
+        m.put("fromStateCode", code(f.getSellerState()));
+        m.put("actFromStateCode", code(f.getSellerState()));
+        m.put("toGstin", blank(f.getBuyerGstin()) ? "URP" : f.getBuyerGstin());
+        m.put("toTrdName", f.getBuyerName());
+        m.put("toAddr1", f.getBuyerAddress());
+        m.put("toPlace", f.getBuyerCity());
+        m.put("toPincode", code(f.getBuyerPin()));
+        m.put("toStateCode", code(f.getBuyerState()));
+        m.put("actToStateCode", code(f.getBuyerState()));
         m.put("totalValue", num(totals.getTaxable()));
         m.put("cgstValue", num(totals.getCgst()));
         m.put("sgstValue", num(totals.getSgst()));

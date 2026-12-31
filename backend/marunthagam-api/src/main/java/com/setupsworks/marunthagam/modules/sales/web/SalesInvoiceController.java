@@ -1,40 +1,40 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
-import java.time.LocalDate;
 import java.net.URI;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceCreatedResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoicePageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTemplateResponse;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoicePage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Sales invoices (POS-20, /sales/invoices), the list and one invoice. Thin: validates the request, calls the service. The
@@ -43,6 +43,7 @@ import org.springframework.web.bind.annotation.RequestHeader;
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/sales/invoices", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.invoice.view")
 @Tag(name = "Sales invoices", description = "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts are "
         + "never listed). Money is decimal text with 4 decimals.")
 class SalesInvoiceController {
@@ -53,56 +54,27 @@ class SalesInvoiceController {
         this.service = service;
     }
 
-    record CreateLineRequest(@NotNull(message = "Choose a medicine.") UUID itemId,
-            @NotNull(message = "Choose a batch.") UUID batchId,
-            @NotBlank(message = "Enter quantity.") @Size(max = 13) String qty,
-            @Size(max = 6) String discountPct,
-            @Size(max = 6) String cashDiscountPct,
-            @Size(max = 6) String specialDiscountPct,
-            Boolean replacement) {}
-
-    @io.swagger.v3.oas.annotations.media.Schema(name = "InvoiceChargeRequest")
-    record ChargeRequest(@NotBlank(message = "Choose the kind of charge.") @Size(max = 20) String kind,
-            @NotBlank(message = "Enter the charge.") @Size(max = 13) String amount) {}
-
-    record CreateInvoiceRequest(UUID partyId, @NotNull(message = "Choose a branch.") UUID branchId,
-            @NotNull(message = "Choose the pharmacist on duty.") UUID pharmacistId,
-            @NotBlank(message = "Choose the sale type.") @Size(max = 10) String saleType,
-            @Size(max = 50) String paymentMode,
-            @NotBlank(message = "Choose a print template.") @Size(max = 30) String printTemplate,
-            boolean compositionScheme,
-            @Size(max = 12) String tcsPct,
-            @Size(max = 12) String tcsAmount,
-            @Size(max = 12) String tdsPct,
-            @Size(max = 12) String tdsAmount,
-            @NotEmpty(message = "Add at least one line.") @Size(max = 500) List<@Valid CreateLineRequest> lines,
-            @Size(max = 10) List<@Valid ChargeRequest> charges) {}
-
     @GetMapping("/print-options")
-    List<SalesInvoiceService.PrintTemplateOption> printOptions() {
+    List<SalesPrintTemplateResponse> printOptions() {
         return service.printTemplates();
     }
 
+    @RequiresPermission("sales.invoice.create")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<SalesInvoiceService.CreateResult> create(
+    ResponseEntity<SalesInvoiceCreatedResponse> create(
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey,
-            @Valid @RequestBody CreateInvoiceRequest r) {
-        var saved = service.create(new SalesInvoiceService.CreateInvoice(r.partyId(), r.branchId(), r.saleType(),
-                r.paymentMode(), r.printTemplate(), r.compositionScheme(), r.tcsPct(), r.tcsAmount(),
-                r.tdsPct(), r.tdsAmount(), r.pharmacistId(), r.lines().stream()
-                        .map(l -> new SalesInvoiceService.CreateLine(l.itemId(), l.batchId(), l.qty(),
-                                l.discountPct(), l.cashDiscountPct(), l.specialDiscountPct(), Boolean.TRUE.equals(l.replacement()))).toList(),
-                r.charges() == null ? null : r.charges().stream().map(ch -> new SalesInvoiceService.ChargeInput(ch.kind(), ch.amount())).toList()),
-                idempotencyKey);
+            @Valid @RequestBody SalesInvoiceCreateRequest r) {
+        var saved = service.create(r, idempotencyKey);
         var builder = saved.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.created(URI.create("/api/v1/sales/invoices/" + saved.id()));
         return builder.header(HttpHeaders.ETAG, Versions.etag(saved.version())).body(saved);
     }
 
+    @RequiresPermission("sales.invoice.post")
     @PostMapping("/{id}/post")
-    ResponseEntity<InvoiceDetail> post(@PathVariable UUID id,
+    ResponseEntity<SalesInvoiceDetailResponse> post(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        InvoiceDetail invoice = service.post(id, Versions.fromIfMatch(ifMatch));
+        SalesInvoiceDetailResponse invoice = service.post(id, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(invoice.version())).body(invoice);
     }
 
@@ -123,7 +95,7 @@ class SalesInvoiceController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_BRANCH_NOT_FOUND, SALES_CUSTOMER_NOT_FOUND")
     @GetMapping
-    InvoicePage list(@RequestParam(required = false) @Size(max = 100) String q,
+    SalesInvoicePageResponse list(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) @Size(max = 10) String saleType,
             @RequestParam(required = false) UUID partyId, @RequestParam(required = false) UUID branchId,
@@ -131,7 +103,7 @@ class SalesInvoiceController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return service.list(new SalesInvoiceService.Filters(q, status, saleType, partyId, branchId, from, to), page, size);
+        return service.list(new SalesInvoiceFilter(q, status, saleType, partyId, branchId, from, to), page, size);
     }
 
     @Operation(summary = "One sales invoice with its lines",
@@ -145,8 +117,8 @@ class SalesInvoiceController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_INVOICE_NOT_FOUND")
     @GetMapping("/{id}")
-    ResponseEntity<InvoiceDetail> get(@PathVariable UUID id) {
-        InvoiceDetail invoice = service.get(id);
+    ResponseEntity<SalesInvoiceDetailResponse> get(@PathVariable UUID id) {
+        SalesInvoiceDetailResponse invoice = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(invoice.version())).body(invoice);
     }
 }

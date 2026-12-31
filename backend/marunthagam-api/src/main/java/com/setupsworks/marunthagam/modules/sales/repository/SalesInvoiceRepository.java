@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.sales.repository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
@@ -10,7 +11,11 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
 
+import jakarta.persistence.LockModeType;
+
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -43,6 +48,32 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, UUID
 
         BigDecimal getTotal();
     }
+
+    /** Locked until the transaction ends, so two posts or two prints of one invoice go one after the other. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select i from SalesInvoice i where i.tenantId = :tenantId and i.id = :id")
+    Optional<SalesInvoice> findForUpdate(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
+
+    Optional<SalesInvoice> findByTenantIdAndIdAndStatusNot(UUID tenantId, UUID id, SalesInvoiceStatus status);
+
+    /** Keeps the portal's answer once, never over an IRN the invoice already has: 0 when it has one. */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update sales_invoice set einvoice_irn = :irn, einvoice_ack_no = :ackNo, einvoice_ack_at = :ackAt, einvoice_signed_qr = :signedQr,
+                   einvoice_provider = :provider, updated_at = :now, updated_by = :by
+             where tenant_id = :tenantId and id = :id and einvoice_irn is null""")
+    int saveEInvoice(@Param("tenantId") UUID tenantId, @Param("id") UUID id, @Param("irn") String irn, @Param("ackNo") String ackNo,
+            @Param("ackAt") Instant ackAt, @Param("signedQr") String signedQr, @Param("provider") String provider, @Param("by") UUID by,
+            @Param("now") Instant now);
+
+    /** Marks the IRN cancelled once; 0 when it changed or was cancelled meanwhile. The IRN itself stays. */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            update sales_invoice set einvoice_cancelled_at = :at, einvoice_cancel_code = :code, einvoice_cancel_remark = :remark,
+                   einvoice_cancelled_by = :by, updated_at = :now, updated_by = :by
+             where tenant_id = :tenantId and id = :id and einvoice_irn = :irn and einvoice_cancelled_at is null""")
+    int cancelEInvoice(@Param("tenantId") UUID tenantId, @Param("id") UUID id, @Param("irn") String irn, @Param("at") Instant at,
+            @Param("code") String code, @Param("remark") String remark, @Param("by") UUID by, @Param("now") Instant now);
 
     Optional<SalesInvoice> findByTenantIdAndIdempotencyKey(UUID tenantId, UUID idempotencyKey);
 

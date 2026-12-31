@@ -3,7 +3,6 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.ArrayList;
@@ -14,10 +13,13 @@ import java.util.Locale;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.gst.GstCalculator;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
@@ -28,15 +30,35 @@ import com.setupsworks.marunthagam.modules.inventory.api.StockIssues;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
 import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
-import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
 import com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck;
 import com.setupsworks.marunthagam.modules.sales.api.SalePosted;
 import com.setupsworks.marunthagam.modules.sales.api.TenderAccounts;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceAction;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceCharge;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDraft;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceListAction;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleType;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceRules.StatusFilter;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesLine;
 import com.setupsworks.marunthagam.modules.sales.domain.SellerTax;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.repository.TradeInvoiceStore;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceActionResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceCreatedResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailActionResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoicePageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceSummaryResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTemplateResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesInvoiceMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReferenceRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SaleBranchRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalePharmacistRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
@@ -44,17 +66,13 @@ import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.Pattern;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Sales invoices (POS-20, /sales/invoices), read side only: the list. POS billing, posting, credit notes and
- * printing are not built, so no invoice can exist yet and in practice the list is empty.
+ * Sales invoices (POS-20, /sales/invoices): the list, the details, and office invoices made as a draft and then posted.
  *
  * <p>Rules this task set itself (⚠ Prakalya to confirm; also in the module AGENTS.md):
  * <ul>
@@ -74,45 +92,20 @@ public class SalesInvoiceService {
     public static final String VIEW = "sales.invoice.view";
     public static final String CREATE = "sales.invoice.create";
     public static final String POST = "sales.invoice.post";
-    /** Money is shown at the stored scale: numeric(18,4). */
-    static final int MONEY_SCALE = 4;
 
-    /** What can be done with an invoice from the list, and what to do instead when it can't. */
-    public enum ActionKey {
-        REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
-        SHARE("Open the invoice and print it, or save the print as a PDF to share."),
-        CANCEL("A posted invoice is never cancelled. Make a sales return: posting it raises the credit note.");
-
-        private final String reason;
-
-        ActionKey(String reason) {
-            this.reason = reason;
-        }
-    }
-
-    /** Actions of the details page. Share is split by channel (POS-11 WhatsApp and SMS). */
-    public enum DetailActionKey {
-        REPRINT("Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note."),
-        SHARE_WHATSAPP("Only a posted invoice with a named customer can be sent."),
-        SHARE_SMS("Only a posted invoice with a named customer can be sent."),
-        CANCEL("Only a posted invoice can be cancelled, by a sales return.");
-
-        private final String reason;
-
-        DetailActionKey(String reason) {
-            this.reason = reason;
-        }
-    }
-
-    private final SalesInvoiceStore store;
+    private final SalesInvoiceRepository invoices;
+    private final InvoiceReadRepository reads;
+    private final InvoiceReferenceRepository references;
+    private final SaleBranchRepository branches;
+    private final SalePharmacistRepository pharmacists;
+    private final SalesInvoiceMapper mapper;
     private final PermissionChecker permissions;
     private final SalesProperties properties;
-    private final PartyDiscounts partyDiscounts;
     private final StockIssues stockIssues;
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
     private final SettingsFacade settings;
-    private final com.setupsworks.marunthagam.modules.tenancy.api.LookupLists lookups;
+    private final LookupLists lookups;
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
@@ -125,19 +118,18 @@ public class SalesInvoiceService {
 
     private final SellerTaxes sellerTax;
     private final TradeInvoiceFacts tradeFacts;
-    private final TradeInvoiceStore tradeStore;
     private final ProhibitedStock prohibited;
 
-    SalesInvoiceService(SalesInvoiceStore store, PermissionChecker permissions, SalesProperties properties,
-            PartyDiscounts partyDiscounts, StockIssues stockIssues, FinancialYearLookup years,
-            NumberSeriesFacade numbers, SettingsFacade settings, com.setupsworks.marunthagam.modules.tenancy.api.LookupLists lookups,
+    SalesInvoiceService(SalesInvoiceRepository invoices, InvoiceReadRepository reads, InvoiceReferenceRepository references,
+            SaleBranchRepository branches, SalePharmacistRepository pharmacists, SalesInvoiceMapper mapper, PermissionChecker permissions, SalesProperties properties,
+            StockIssues stockIssues, FinancialYearLookup years,
+            NumberSeriesFacade numbers, SettingsFacade settings, LookupLists lookups,
             AuditRecorder audit, Clock clock,
             ApplicationEventPublisher events, CreditGate credit, CustomerDues dues, TenderAccounts tenders,
             CustomerLookup customers, DistributorRateService distributorRates, PrescriptionCheck prescriptions, SellerTaxes sellerTax,
-            TradeInvoiceFacts tradeFacts, TradeInvoiceStore tradeStore, ProhibitedStock prohibited) {
+            TradeInvoiceFacts tradeFacts, ProhibitedStock prohibited) {
         this.prohibited = prohibited;
         this.tradeFacts = tradeFacts;
-        this.tradeStore = tradeStore;
         this.sellerTax = sellerTax;
         this.prescriptions = prescriptions;
         this.customers = customers;
@@ -146,10 +138,14 @@ public class SalesInvoiceService {
         this.credit = credit;
         this.dues = dues;
         this.tenders = tenders;
-        this.store = store;
+        this.invoices = invoices;
+        this.reads = reads;
+        this.references = references;
+        this.branches = branches;
+        this.pharmacists = pharmacists;
+        this.mapper = mapper;
         this.permissions = permissions;
         this.properties = properties;
-        this.partyDiscounts = partyDiscounts;
         this.stockIssues = stockIssues;
         this.years = years;
         this.numbers = numbers;
@@ -159,141 +155,60 @@ public class SalesInvoiceService {
         this.events = events;
     }
 
-    @Schema(name = "SalesInvoiceSummary")
-    public record InvoiceSummary(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName,
-            String customerName, String customerGstin, UUID partyId, String status, String saleType, long lineCount,
-            String gross, String discount, String taxable, String tax, String roundOff, String net, Instant postedAt) {
+    /** Stand for "any" in the list's query. */
+    private static final UUID NOBODY = new UUID(0, 0);
+    private static final LocalDate FIRST_DAY = LocalDate.of(1900, 1, 1);
+    private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
+
+    /** A priced line, before the invoice it goes on exists. */
+    private record NewLine(SalesLine.Goods goods, BigDecimal qty, SalesLine.Amounts amounts, SalesLine.Terms terms) {
     }
-
-    @Schema(name = "SalesInvoiceTotals")
-    public record Totals(long invoiceCount, String netTotal, long cancelledCount) {
-    }
-
-    @Schema(name = "SalesInvoiceAction")
-    public record Action(ActionKey key, boolean available, String reason) {
-    }
-
-    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and the (not built) actions. */
-    @Schema(name = "SalesInvoicePage")
-    public record InvoicePage(List<InvoiceSummary> items, int page, int size, long totalItems, int totalPages,
-            Totals summary, List<Action> actions) {
-    }
-
-    @Schema(name = "SalesInvoiceDetailCustomer")
-    public record DetailCustomer(UUID partyId, String name, String gstin) {
-    }
-
-    @Schema(name = "SalesInvoiceDetailLine")
-    public record DetailLine(UUID id, int lineNo, UUID itemId, String itemName, String batchNo, LocalDate expiryDate,
-            String qty, String freeQty, String mrp, String rate, String discountPct, String discount, String gstRate,
-            String taxable, String cgst, String sgst, String igst, String lineTotal, String hsnCode) {
-    }
-
-    /** {@code tax} = CGST + SGST + IGST + cess; {@code net} = grand total after round-off (same as the list). */
-    @Schema(name = "SalesInvoiceDetailTotals")
-    public record DetailTotals(String gross, String discount, String taxable, String cgst, String sgst, String igst,
-            String cess, String tax, String roundOff, String net) {
-    }
-
-    @Schema(name = "SalesInvoiceDetailAction")
-    public record DetailAction(DetailActionKey key, boolean available, String reason) {
-    }
-
-    @Schema(name = "SalesInvoiceDetail")
-    public record InvoiceDetail(UUID id, String docNo, LocalDate docDate, UUID branchId, String branchName,
-            UUID companyId, String companyName, String status, String saleType, DetailCustomer customer,
-            String paymentMode, String printTemplate, boolean compositionScheme, boolean billOfSupply,
-            String tcsPct, String tcsAmount, String tdsPct, String tdsAmount, String buyerDl, String sellerDl,
-            UUID pharmacistId, String pharmacistName, String pharmacistRegNo, String pharmacistCouncilState,
-            List<DetailLine> lines, DetailTotals totals, Instant postedAt, Instant cancelledAt,
-            String cancelReason, String createdByName, long version, List<DetailAction> actions,
-            DetailCounter counter) {
-    }
-
-    /** What a counter bill adds: walk-in details, doctor, services (POS-26) and the state supplied to (GST-01). Any may be empty. */
-    public record DetailCounter(String mobile, Integer age, String gender, String address, String doctorName,
-            String placeOfSupply, List<DetailService> services, String servicesTotal) {
-    }
-
-    public record DetailService(int lineNo, String name, String sacCode, String qty, String rate, String gstRate,
-            String taxable, String cgst, String sgst, String igst, String lineTotal) {
-    }
-
-    /** {@code saleType}: RETAIL or WHOLESALE; null or blank = both. */
-    public record Filters(String q, String status, String saleType, UUID partyId, UUID branchId, LocalDate from, LocalDate to) {
-    }
-
-    /**
-     * {@code replacement}: the line replaces returned goods (RET-07); the combined distributor bill shows it in its own section.
-     * {@code agreedRate}: the rate before GST a sales order already agreed; null = work it out.
-     */
-    public record CreateLine(UUID itemId, UUID batchId, String qty, String discountPct,
-            String cashDiscountPct, String specialDiscountPct, boolean replacement, BigDecimal agreedRate) {
-        public CreateLine(UUID itemId, UUID batchId, String qty, String discountPct, String cashDiscountPct, String specialDiscountPct, boolean replacement) {
-            this(itemId, batchId, qty, discountPct, cashDiscountPct, specialDiscountPct, replacement, null);
-        }
-
-        public CreateLine(UUID itemId, UUID batchId, String qty, String discountPct, String cashDiscountPct, String specialDiscountPct) {
-            this(itemId, batchId, qty, discountPct, cashDiscountPct, specialDiscountPct, false);
-        }
-    }
-
-    /** One additional charge (DOC-06): the kind (invoice_charge_kind list) and the amount before GST. */
-    public record ChargeInput(String kind, String amount) {}
-
-    public record CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
-            String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
-            String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines, List<ChargeInput> charges) {
-        public CreateInvoice(UUID partyId, UUID branchId, String saleType, String paymentMode,
-                String printTemplate, boolean compositionScheme, String tcsPct, String tcsAmount,
-                String tdsPct, String tdsAmount, UUID pharmacistId, List<CreateLine> lines) {
-            this(partyId, branchId, saleType, paymentMode, printTemplate, compositionScheme, tcsPct, tcsAmount, tdsPct, tdsAmount, pharmacistId, lines, null);
-        }
-    }
-
-    public record PrintTemplateOption(String code, String name, String paperSize) {}
-
-    public record SavedInvoice(InvoiceDetail invoice, boolean replayed) {}
-    public record CreateResult(UUID id, long version, boolean replayed) {}
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
-    private static final java.util.regex.Pattern PERCENT = java.util.regex.Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
-    private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
+    private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
+    private static final Pattern QTY = Pattern.compile("^\\d{1,9}(\\.\\d{1,3})?$");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     /** Rounding a rate to paise may put rate + GST a paisa over the MRP; more than that is a wrong rate. */
     private static final BigDecimal MRP_SLACK = new BigDecimal("0.01");
-    private static final java.util.regex.Pattern PERCENT_AMOUNT = java.util.regex.Pattern.compile("^\\d{1,10}(\\.\\d{1,2})?$");
+    private static final Pattern PERCENT_AMOUNT = Pattern.compile("^\\d{1,10}(\\.\\d{1,2})?$");
 
     @Transactional(readOnly = true)
-    public List<PrintTemplateOption> printTemplates() {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        return store.printTemplates(tenantId).stream()
-                .map(t -> new PrintTemplateOption(t.code(), t.name(), t.paperSize())).toList();
+    public List<SalesPrintTemplateResponse> printTemplates() {
+        return references.findTemplates(TenantContext.requireTenantId()).stream().map(mapper::toTemplate).toList();
     }
 
-    /** Saves a draft invoice. Replaying the same key returns the original id. */
     @Transactional
-    public CreateResult create(CreateInvoice in, UUID idempotencyKey) {
+    public SalesInvoiceCreatedResponse create(SalesInvoiceCreateRequest in, UUID idempotencyKey) {
+        return create(mapper.toDraft(in), idempotencyKey);
+    }
+
+    /** Saves a draft invoice. Replaying the same key returns the original id. Sales orders come here too, so the permission is checked again. */
+    @Transactional
+    public SalesInvoiceCreatedResponse create(InvoiceDraft in, UUID idempotencyKey) {
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {
-            var earlier = store.findByKey(tenantId, userId, idempotencyKey);
-            if (earlier.isPresent()) return new CreateResult(earlier.get(), 0, true);
+            invoices.lockKey("sales-invoice:" + tenantId + ":" + idempotencyKey);
+            var earlier = invoices.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey)
+                    .filter(i -> userId == null || userId.equals(i.getCreatedBy()));
+            if (earlier.isPresent()) {
+                return new SalesInvoiceCreatedResponse(earlier.get().getId(), 0, true);
+            }
         }
         if (in.lines() == null || in.lines().isEmpty() || in.lines().size() > 500) {
             throw bad("SALES_INVOICE_LINE_REQUIRED", "Add at least one line (up to 500).", "lines");
         }
-        var branch = store.branch(tenantId, in.branchId()).orElseThrow(
+        var branch = branches.findByTenantIdAndId(tenantId, in.branchId()).orElseThrow(
                 () -> bad("SALES_BRANCH_NOT_FOUND", "Choose one of your branches.", "branchId"));
         if (in.pharmacistId() == null) {
             throw bad("SALES_PHARMACIST_REQUIRED", "Choose the pharmacist on duty.", "pharmacistId");
         }
-        var pharmacist = store.pharmacist(tenantId, branch.id(), in.pharmacistId()).orElseThrow(
+        var pharmacist = pharmacists.findByTenantIdAndIdAndActiveTrue(tenantId, in.pharmacistId())
+                .filter(p -> p.worksAt(branch.getId())).orElseThrow(
                 () -> bad("SALES_PHARMACIST_INVALID",
                         "Choose an active pharmacist who works at this branch.", "pharmacistId"));
-        String saleType = in.saleType() == null ? "RETAIL" : in.saleType().trim().toUpperCase(java.util.Locale.ROOT);
+        String saleType = in.saleType() == null ? "RETAIL" : in.saleType().trim().toUpperCase(Locale.ROOT);
         if (!saleType.equals("RETAIL") && !saleType.equals("WHOLESALE")) {
             throw bad("SALES_SALE_TYPE_INVALID", "Choose retail or wholesale.", "saleType");
         }
@@ -303,17 +218,17 @@ public class SalesInvoiceService {
                     "compositionScheme");
         }
         // The firm's registration decides: a composition dealer or an unregistered firm collects no GST.
-        SellerTax seller = sellerTax.ofBranch(tenantId, branch.id());
+        SellerTax seller = sellerTax.ofBranch(tenantId, branch.getId());
         boolean composition = in.compositionScheme() || seller.composition();
         boolean billOfSupply = composition || !seller.chargesTax();
-        String printTemplate = in.printTemplate() == null ? "A4" : in.printTemplate().trim().toUpperCase(java.util.Locale.ROOT);
-        if (!store.templateExists(tenantId, printTemplate)) {
+        String printTemplate = in.printTemplate() == null ? "A4" : in.printTemplate().trim().toUpperCase(Locale.ROOT);
+        if (!references.existsByTenantIdAndCodeAndActiveTrue(tenantId, printTemplate)) {
             throw bad("SALES_PRINT_TEMPLATE_INVALID", "Choose an available invoice print template.", "printTemplate");
         }
 
-        SalesInvoiceStore.PartyFacts party = null;
+        InvoiceReferenceRepository.BuyerFacts party = null;
         if (in.partyId() != null) {
-            party = store.party(tenantId, in.partyId()).orElseThrow(
+            party = references.findBuyer(tenantId, in.partyId()).orElseThrow(
                     () -> bad("SALES_CUSTOMER_NOT_FOUND", "Choose one of your active customers or retailers.", "partyId"));
             requireValidRetailerLicence(tenantId, in.partyId(), "partyId");
         }
@@ -328,23 +243,23 @@ public class SalesInvoiceService {
                     "tcsPct");
         }
 
-        requirePrescription(saleType, branch.id(), in.lines().stream().map(CreateLine::itemId).toList());
+        requirePrescription(saleType, branch.getId(), in.lines().stream().map(InvoiceDraft.Line::itemId).toList());
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
-        var fy = years.forBranchOn(branch.id(), today).orElseThrow(
+        var fy = years.forBranchOn(branch.getId(), today).orElseThrow(
                 () -> bad("SALES_NO_FINANCIAL_YEAR", "There is no financial year for today's date.", null));
         UUID id = Uuids.v7();
-        String docNo = numbers.next(branch.id(), "INV", fy.id(), null).number();
-        List<SalesInvoiceStore.CreateLine> rows = new java.util.ArrayList<>();
+        String docNo = numbers.next(branch.getId(), "INV", fy.id(), null).number();
+        List<NewLine> rows = new ArrayList<>();
         BigDecimal gross = BigDecimal.ZERO;
         BigDecimal discount = BigDecimal.ZERO;
         BigDecimal taxable = BigDecimal.ZERO;
         BigDecimal cgst = BigDecimal.ZERO;
         BigDecimal sgst = BigDecimal.ZERO;
         BigDecimal igst = BigDecimal.ZERO;
-        String branchState = store.branchState(tenantId, branch.id()).orElse(null);
+        String branchState = branch.getStateCode();
         // The buyer's GSTIN state, else the state of their billing address: a buyer without a GSTIN in another state is still inter-state.
         String partyState = party == null ? branchState
-                : customers.taxPlace(tenantId, party.id()).map(CustomerLookup.TaxPlace::stateCode).orElse(branchState);
+                : customers.taxPlace(tenantId, party.getId()).map(CustomerLookup.TaxPlace::stateCode).orElse(branchState);
         boolean intra = partyState != null && partyState.equals(branchState);
         if (seller.composition() && partyState != null && branchState != null && !intra) {
             throw PosBillService.compositionInterState();
@@ -353,57 +268,57 @@ public class SalesInvoiceService {
         // The counter's rule (PosBillService): expired stock and the business's safety days before expiry never sell.
         LocalDate lastBlocked = today.minusDays(1).plusDays(settings.number("stock.expiry_block_days"));
         List<ProhibitedStock.Entry> listed = prohibited.active(tenantId,
-                in.lines().stream().map(CreateLine::itemId).distinct().toList());
+                in.lines().stream().map(InvoiceDraft.Line::itemId).distinct().toList());
         for (int i = 0; i < in.lines().size(); i++) {
             final int index = i;
-            CreateLine inLine = in.lines().get(i);
-            var item = store.item(tenantId, inLine.itemId()).orElseThrow(
+            InvoiceDraft.Line inLine = in.lines().get(i);
+            var item = references.findItem(tenantId, inLine.itemId(), today).orElseThrow(
                     () -> bad("SALES_ITEM_INVALID", "Choose an active medicine.", "lines[" + index + "].itemId"));
-            var batch = store.batch(tenantId, branch.id(), inLine.batchId()).orElseThrow(
+            var batch = references.findBatch(tenantId, branch.getId(), inLine.batchId()).orElseThrow(
                     () -> bad("SALES_BATCH_INVALID", "Choose a batch from this branch.", "lines[" + index + "].batchId"));
-            if (!inLine.itemId().equals(batch.itemId())) {
-                throw bad("SALES_BATCH_INVALID", "Batch " + batch.batchNo() + " is not a batch of " + item.name() + ".", "lines[" + i + "].batchId");
+            if (!inLine.itemId().equals(batch.getItemId())) {
+                throw bad("SALES_BATCH_INVALID", "Batch " + batch.getBatchNo() + " is not a batch of " + item.getName() + ".", "lines[" + i + "].batchId");
             }
-            if (!"ACTIVE".equals(batch.status())) {
-                throw bad("SALES_BATCH_BLOCKED", "Batch " + batch.batchNo() + " is " + ("RECALLED".equals(batch.status()) ? "recalled" : "blocked")
+            if (!"ACTIVE".equals(batch.getStatus())) {
+                throw bad("SALES_BATCH_BLOCKED", "Batch " + batch.getBatchNo() + " is " + ("RECALLED".equals(batch.getStatus()) ? "recalled" : "blocked")
                         + ", so it can't be sold.", "lines[" + i + "].batchId");
             }
-            ProhibitedStock.covering(listed, inLine.itemId(), batch.batchNo()).ifPresent(e -> {
-                throw bad("INVENTORY_ITEM_PROHIBITED", item.name() + " " + e.reason() + ", so it can't be sold.", "lines[" + index + "].batchId");
+            ProhibitedStock.covering(listed, inLine.itemId(), batch.getBatchNo()).ifPresent(e -> {
+                throw bad("INVENTORY_ITEM_PROHIBITED", item.getName() + " " + e.reason() + ", so it can't be sold.", "lines[" + index + "].batchId");
             });
-            if (batch.mrp() == null) {
+            if (batch.getMrp() == null) {
                 throw bad("SALES_MRP_MISSING", "Set the MRP on this batch before billing.", "lines[" + i + "].batchId");
             }
-            if (batch.expiry().isBefore(today)) {
-                throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.batchNo() + " has expired.", "lines[" + i + "].batchId");
+            if (batch.getExpiryDate().isBefore(today)) {
+                throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.getBatchNo() + " has expired.", "lines[" + i + "].batchId");
             }
-            if (!batch.expiry().isAfter(lastBlocked)) {
-                throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.batchNo() + " expires on " + batch.expiry()
+            if (!batch.getExpiryDate().isAfter(lastBlocked)) {
+                throw bad("SALES_BATCH_EXPIRED", "Batch " + batch.getBatchNo() + " expires on " + batch.getExpiryDate()
                         + ", too soon to sell under your expiry setting.", "lines[" + i + "].batchId");
             }
             BigDecimal qty = decimal(inLine.qty(), QTY, "Enter quantity with up to 3 decimals.", "lines[" + i + "].qty");
             if (qty.signum() <= 0) throw bad("SALES_QTY_INVALID", "Quantity must be greater than zero.", "lines[" + i + "].qty");
-            if (batch.stock().compareTo(qty) < 0) throw bad("INVENTORY_INSUFFICIENT_STOCK",
-                    "Not enough stock is available for batch " + batch.batchNo() + ".", "lines[" + i + "].batchId");
+            if (batch.getStock().compareTo(qty) < 0) throw bad("INVENTORY_INSUFFICIENT_STOCK",
+                    "Not enough stock is available for batch " + batch.getBatchNo() + ".", "lines[" + i + "].batchId");
             BigDecimal lineDiscountPct = inLine.discountPct() == null || inLine.discountPct().isBlank()
-                    ? party == null ? BigDecimal.ZERO : nullToZero(party.discountPct())
+                    ? party == null ? BigDecimal.ZERO : nullToZero(party.getDiscountPct())
                     : percent(inLine.discountPct(), "lines[" + i + "].discountPct");
             BigDecimal cashPct = inLine.cashDiscountPct() == null || inLine.cashDiscountPct().isBlank()
-                    ? nullToZero(party == null ? null : party.cashDiscountPct())
+                    ? nullToZero(party == null ? null : party.getCashDiscountPct())
                     : percent(inLine.cashDiscountPct(), "lines[" + i + "].cashDiscountPct");
             BigDecimal specialPct = inLine.specialDiscountPct() == null || inLine.specialDiscountPct().isBlank()
-                    ? nullToZero(party == null ? null : party.specialDiscountPct())
+                    ? nullToZero(party == null ? null : party.getSpecialDiscountPct())
                     : percent(inLine.specialDiscountPct(), "lines[" + i + "].specialDiscountPct");
-            BigDecimal gstRate = item.gstRate();
+            BigDecimal gstRate = item.getGstRate();
             if (gstRate == null) {
-                throw bad("SALES_TAX_RATE_MISSING", "There is no GST rate for " + item.name() + ". Set its HSN code and rate first.", "lines[" + i + "].itemId");
+                throw bad("SALES_TAX_RATE_MISSING", "There is no GST rate for " + item.getName() + ". Set its HSN code and rate first.", "lines[" + i + "].itemId");
             }
             // A bill of supply carries no tax, so nothing is added to a trade rate or taken out of the MRP.
             BigDecimal charged = billOfSupply ? BigDecimal.ZERO : gstRate;
             boolean wholesale = saleType.equals("WHOLESALE");
-            BigDecimal rate = wholesale ? tradeRate(tenantId, in.partyId(), inLine, batch, charged) : batch.mrp();
-            if (wholesale && rate.multiply(charged.add(HUNDRED)).divide(HUNDRED, 4, RoundingMode.HALF_UP).subtract(batch.mrp()).compareTo(MRP_SLACK) > 0) {
-                throw bad("SALES_ABOVE_MRP", item.name() + ", batch " + batch.batchNo() + ": the rate with GST is above the MRP. Correct the PTR or the price list first.", "lines[" + i + "].batchId");
+            BigDecimal rate = wholesale ? tradeRate(tenantId, in.partyId(), inLine, batch, charged) : batch.getMrp();
+            if (wholesale && rate.multiply(charged.add(HUNDRED)).divide(HUNDRED, 4, RoundingMode.HALF_UP).subtract(batch.getMrp()).compareTo(MRP_SLACK) > 0) {
+                throw bad("SALES_ABOVE_MRP", item.getName() + ", batch " + batch.getBatchNo() + ": the rate with GST is above the MRP. Correct the PTR or the price list first.", "lines[" + i + "].batchId");
             }
             GstCalculator.LineResult priced = GstCalculator.line(
                     new GstCalculator.LineInput(rate, qty, lineDiscountPct, null, charged, cashPct, specialPct),
@@ -423,25 +338,25 @@ public class SalesInvoiceService {
             gross = gross.add(lineGross);
             discount = discount.add(lineDiscount);
             taxable = taxable.add(lineTaxable);
-            rows.add(new SalesInvoiceStore.CreateLine(Uuids.v7(), i + 1, inLine.itemId(), item.name(),
-                    batch.id(), batch.batchNo(), batch.expiry(), qty, BigDecimal.ZERO, batch.mrp(),
-                    rate, lineDiscountPct, cashPct, specialPct, lineDiscount, charged,
-                    lineTaxable, lineCgst, lineSgst, lineIgst, lineTotal));
+            rows.add(new NewLine(mapper.toGoods(item, batch), qty,
+                    new SalesLine.Amounts(rate, lineDiscountPct, lineDiscount, BigDecimal.ZERO, BigDecimal.ZERO, charged, BigDecimal.ZERO,
+                            lineTaxable, lineCgst, lineSgst, lineIgst, BigDecimal.ZERO, lineTotal),
+                    new SalesLine.Terms(BigDecimal.ZERO, cashPct, specialPct, inLine.replacement(), inLine.orderLineId(), inLine.orderFree())));
         }
         // DOC-06: additional charges, taxed as the setting says, part of the posted totals and posted to their own ledger.
-        List<SalesInvoiceStore.ChargeRow> chargeRows = new java.util.ArrayList<>();
+        List<InvoiceCharge.Billed> chargeRows = new ArrayList<>();
         BigDecimal chargesTotal = BigDecimal.ZERO;
         BigDecimal chargesGstTotal = BigDecimal.ZERO;
         if (in.charges() != null && !in.charges().isEmpty()) {
-            java.util.Set<String> kinds = lookups.options("invoice_charge_kind").stream().map(com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.LookupItem::code).collect(java.util.stream.Collectors.toSet());
+            Set<String> kinds = lookups.options("invoice_charge_kind").stream().map(LookupLists.LookupItem::code).collect(Collectors.toSet());
             BigDecimal gstRate = BigDecimal.ZERO;
             if (!billOfSupply && "HIGHEST_LINE_RATE".equals(settings.option("billing.charges_gst"))) {
-                gstRate = rows.stream().map(SalesInvoiceStore.CreateLine::gstRate).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
+                gstRate = rows.stream().map(l -> l.amounts().gstRate()).max(BigDecimal::compareTo).orElse(BigDecimal.ZERO);
             }
-            java.util.Set<String> seenKinds = new java.util.HashSet<>();
+            Set<String> seenKinds = new HashSet<>();
             for (int i = 0; i < in.charges().size(); i++) {
-                ChargeInput c = in.charges().get(i);
-                String kind = c.kind() == null ? "" : c.kind().trim().toUpperCase(java.util.Locale.ROOT);
+                InvoiceDraft.Charge c = in.charges().get(i);
+                String kind = c.kind() == null ? "" : c.kind().trim().toUpperCase(Locale.ROOT);
                 if (!kinds.contains(kind) || !seenKinds.add(kind)) {
                     throw bad("SALES_CHARGE_KIND_INVALID", "Choose each kind of charge once, from the list.", "charges[" + i + "].kind");
                 }
@@ -450,7 +365,7 @@ public class SalesInvoiceService {
                     throw bad("SALES_CHARGE_AMOUNT_INVALID", "A charge must be above 0.", "charges[" + i + "].amount");
                 }
                 BigDecimal gst = amount.multiply(gstRate).divide(HUNDRED, 2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
-                chargeRows.add(new SalesInvoiceStore.ChargeRow(Uuids.v7(), kind, amount, gstRate, gst));
+                chargeRows.add(new InvoiceCharge.Billed(kind, amount, gstRate, gst));
                 chargesTotal = chargesTotal.add(amount);
                 chargesGstTotal = chargesGstTotal.add(gst);
             }
@@ -472,30 +387,31 @@ public class SalesInvoiceService {
         BigDecimal net = netBeforeAdjustments.setScale(settings.flag("pricing.round_grand_total") ? 0 : 2, RoundingMode.HALF_UP).setScale(4, RoundingMode.HALF_UP);
         BigDecimal roundOff = net.subtract(netBeforeAdjustments).setScale(4, RoundingMode.HALF_UP);
 
-        var h = new SalesInvoiceStore.CreateHeader(id, branch.id(), branch.companyId(), fy.id(), docNo, today,
-                saleType, in.partyId(), party == null ? null : party.name(),
-                party == null ? null : party.gstin(), in.paymentMode(), gross, discount, taxable,
-                cgst, sgst, igst, BigDecimal.ZERO, roundOff, net, printTemplate, composition,
-                billOfSupply, tcsPct, tcsAmount, tdsPct, tdsAmount,
-                party == null ? null : party.dlNo(), store.branchDl(tenantId, branch.id(), saleType.equals("WHOLESALE") ? "DRUG_WHOLESALE" : "DRUG_RETAIL").orElse(null),
-                pharmacist.id(), pharmacist.name(), pharmacist.regNo(), pharmacist.councilState());
-        store.insert(tenantId, h, rows, partyState, idempotencyKey, userId, clock.instant());
-        List<Integer> replacementLines = new java.util.ArrayList<>();
-        for (int i = 0; i < in.lines().size(); i++) {
-            if (in.lines().get(i).replacement()) {
-                replacementLines.add(i + 1);
-            }
+        SalesInvoice draft = SalesInvoice.draft(id, tenantId, new SalesInvoice.Place(branch.getId(), branch.getCompanyId(), fy.id(), docNo, today),
+                SaleType.valueOf(saleType),
+                new SalesInvoice.Buyer(in.partyId(), party == null ? null : party.getName(), party == null ? null : party.getGstin(), partyState, null),
+                new SalesInvoice.Totals(gross, discount, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, taxable, cgst, sgst, igst,
+                        BigDecimal.ZERO, roundOff, net, BigDecimal.ZERO, BigDecimal.ZERO),
+                new SalesInvoice.Charged(chargesTotal, chargesGstTotal), new SalesInvoice.Withheld(tcsPct, tcsAmount, tdsPct, tdsAmount),
+                new SalesInvoice.DrugLicences(party == null ? null : party.getLicenceNo(), references.findSellerLicence(tenantId, branch.getId(),
+                        saleType.equals("WHOLESALE") ? "DRUG_WHOLESALE" : "DRUG_RETAIL").orElse(null)),
+                in.paymentMode(), printTemplate, new SalesInvoice.Tax(billOfSupply, composition),
+                new SalesInvoice.Dispenser(pharmacist.getId(), pharmacist.getName(), pharmacist.getRegNo(), pharmacist.getCouncilState()),
+                in.salesOrderId(), idempotencyKey, userId, clock.instant());
+        for (NewLine l : rows) {
+            draft.addTradeLine(Uuids.v7(), l.goods(), new SalesLine.Quantity(l.qty(), null), l.amounts(), l.terms());
         }
-        store.saveExtras(tenantId, id, chargeRows, chargesTotal, chargesGstTotal, replacementLines);
+        chargeRows.forEach(draft::addCharge);
+        invoices.saveAndFlush(draft);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_INVOICE, id,
                 "Created draft sales invoice " + docNo));
-        return new CreateResult(id, 0, false);
+        return new SalesInvoiceCreatedResponse(id, 0, false);
     }
 
     /** POS-06: this page takes no prescription, so a retail sale of a medicine that needs one is refused; it is billed at the counter. */
     private void requirePrescription(String saleType, UUID branchId, List<UUID> itemIds) {
         if ("RETAIL".equals(saleType)) {
-            prescriptions.enforce(branchId, itemIds.stream().filter(java.util.Objects::nonNull).distinct().toList(), null);
+            prescriptions.enforce(branchId, itemIds.stream().filter(Objects::nonNull).distinct().toList(), null);
         }
     }
 
@@ -503,7 +419,7 @@ public class SalesInvoiceService {
      * The wholesale rate before GST: what the order agreed, else the customer's price list or its margin rule (PRC-02, PRC-03), else
      * the batch's PTR, else the MRP without its GST, so a retailer is never billed above the MRP.
      */
-    private BigDecimal tradeRate(UUID tenantId, UUID partyId, CreateLine line, SalesInvoiceStore.BatchFacts batch, BigDecimal gstRate) {
+    private BigDecimal tradeRate(UUID tenantId, UUID partyId, InvoiceDraft.Line line, InvoiceReferenceRepository.BatchFacts batch, BigDecimal gstRate) {
         if (line.agreedRate() != null) {
             return line.agreedRate();
         }
@@ -513,8 +429,8 @@ public class SalesInvoiceService {
                 return new BigDecimal(listed);
             }
         }
-        return batch.ptr() != null && batch.ptr().signum() > 0 ? batch.ptr()
-                : batch.mrp().multiply(HUNDRED).divide(gstRate.add(HUNDRED), 4, RoundingMode.HALF_UP);
+        return batch.getPtr() != null && batch.getPtr().signum() > 0 ? batch.getPtr()
+                : batch.getMrp().multiply(HUNDRED).divide(gstRate.add(HUNDRED), 4, RoundingMode.HALF_UP);
     }
 
     /**
@@ -525,64 +441,69 @@ public class SalesInvoiceService {
         if (!settings.flag("sales.block_expired_retailer_licence")) {
             return;
         }
-        var state = store.retailerLicence(tenantId, partyId).orElse(null);
-        if (state == null || !state.retailer()) {
+        var state = references.findRetailerLicence(tenantId, partyId).orElse(null);
+        if (state == null || !state.getRetailer()) {
             return;
         }
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
-        if (state.validTo() == null) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_RETAILER_LICENCE_MISSING", "This retailer has no drug licence on file. Add it on the retailer's page before selling.").setProperty("field", field);
+        if (state.getValidTo() == null) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_RETAILER_LICENCE_MISSING", "This retailer has no drug licence on file. Add it on the retailer's page before selling.").setProperty("field", field);
         }
-        if (state.validTo().isBefore(today)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_RETAILER_LICENCE_EXPIRED", "This retailer's drug licence ended on " + state.validTo() + ". Renew it on the retailer's page before selling.").setProperty("field", field);
+        if (state.getValidTo().isBefore(today)) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_RETAILER_LICENCE_EXPIRED", "This retailer's drug licence ended on " + state.getValidTo() + ". Renew it on the retailer's page before selling.").setProperty("field", field);
         }
     }
 
     /** Posts a draft and consumes exactly the invoice quantity from each batch. */
     @Transactional
-    public InvoiceDetail post(UUID id, long version) {
+    public SalesInvoiceDetailResponse post(UUID id, long version) {
         permissions.require(POST);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        var header = store.draftHeader(tenantId, id).orElseThrow(
+        SalesInvoice invoice = invoices.findForUpdate(tenantId, id).filter(i -> i.getStatus() == SalesInvoiceStatus.DRAFT).orElseThrow(
                 () -> bad("SALES_INVOICE_STATUS_CONFLICT", "Only a draft invoice can be posted.", null));
+        UUID partyId = invoice.getPartyId();
         // PTY-04: the retailer's drug licence may have run out since the draft was made.
-        if (header.partyId() != null) {
-            requireValidRetailerLicence(tenantId, header.partyId(), null);
+        if (partyId != null) {
+            requireValidRetailerLicence(tenantId, partyId, null);
         }
         // The schedule rule may have been confirmed since the draft was made (POS-06).
-        requirePrescription(header.saleType(), header.branchId(), store.lines(tenantId, id).stream().map(SalesInvoiceStore.Line::itemId).toList());
+        requirePrescription(invoice.getSaleType().name(), invoice.getBranchId(), invoice.getLines().stream().map(l -> l.getGoods().itemId()).toList());
         // PTY-07 / PTY-34: an invoice left on the customer's account passes the credit rules before anything is written.
-        if (tenders.onAccount(tenantId, header.partyId(), header.paymentMode())) {
-            CreditGate.Decision decision = credit.enforce(tenantId, header.partyId(),
-                    dues.of(tenantId, header.partyId()).outstanding(), BigDecimal.ZERO, header.net(), id);
+        if (tenders.onAccount(tenantId, partyId, invoice.getPaymentModeLabel())) {
+            CreditGate.Decision decision = credit.enforce(tenantId, partyId, dues.of(tenantId, partyId).outstanding(), BigDecimal.ZERO,
+                    invoice.getTotals().grandTotal(), id);
             if (!decision.allowed()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
-                        decision.refusal(header.customerName()) + " Ask a manager for an override.")
-                        .setProperty("field", "paymentMode");
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_CREDIT_LIMIT_EXCEEDED",
+                        decision.refusal(invoice.getCustomerName()) + " Ask a manager for an override.").setProperty("field", "paymentMode");
             }
         }
-        if (!store.post(tenantId, id, version, clock.instant(), userId)) {
+        if (invoice.getVersion() != version) {
             throw bad("COMMON_VERSION_CONFLICT", "This invoice changed. Reload it and try again.", null);
         }
-        List<StockIssues.IssueLine> issueLines = new java.util.ArrayList<>();
-        for (SalesInvoiceStore.Line line : store.lines(tenantId, id)) {
-            if (line.batchId() == null) throw bad("SALES_BATCH_INVALID", "A posted invoice line needs a batch.", null);
-            issueLines.add(new StockIssues.IssueLine(line.id(), line.batchId(), line.qty()));
+        invoice.post(userId, clock.instant());
+        invoices.flush(); // stock, dues and the ledger read it next
+        List<StockIssues.IssueLine> issueLines = new ArrayList<>();
+        for (SalesLine line : invoice.getLines()) {
+            if (line.getGoods().batchId() == null) {
+                throw bad("SALES_BATCH_INVALID", "A posted invoice line needs a batch.", null);
+            }
+            issueLines.add(new StockIssues.IssueLine(line.getId(), line.getGoods().batchId(), line.getQuantity().qty()));
         }
-        stockIssues.issue(tenantId, header.branchId(), id, issueLines, userId);
+        stockIssues.issue(tenantId, invoice.getBranchId(), id, issueLines, userId);
         // DOC-07: the buyer, salesman, due date and dues the paper shows are kept as they are at this moment.
-        if (TradeInvoiceFacts.WHOLESALE.equals(header.saleType()) && header.partyId() != null) {
-            tradeStore.keep(tenantId, id, tradeFacts.now(tenantId, header.partyId(), header.docDate()));
+        if (invoice.getSaleType() == SaleType.WHOLESALE && partyId != null) {
+            invoice.keep(tradeFacts.now(tenantId, partyId, invoice.getDocDate()));
+            invoices.flush();
         }
         events.publishEvent(new SalePosted(tenantId, id));
         audit.record(AuditEvent.of(AuditAction.POST, AuditEntity.SALES_INVOICE, id,
-                "Posted sales invoice " + header.docNo()));
+                "Posted sales invoice " + invoice.getDocNo()));
         return get(id);
     }
 
     private static MarunthagamException bad(String code, String message, String field) {
-        MarunthagamException e = new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        MarunthagamException e = new MarunthagamException(ErrorKind.INVALID, code, message);
         if (field != null) e.setProperty("field", field);
         return e;
     }
@@ -606,7 +527,7 @@ public class SalesInvoiceService {
         return new BigDecimal(text).setScale(2, RoundingMode.HALF_UP);
     }
 
-    private static BigDecimal decimal(String value, java.util.regex.Pattern pattern,
+    private static BigDecimal decimal(String value, Pattern pattern,
             String message, String field) {
         if (value == null || value.isBlank() || !pattern.matcher(value.trim()).matches()) {
             throw bad("SALES_DECIMAL_INVALID", message, field);
@@ -619,50 +540,52 @@ public class SalesInvoiceService {
     }
 
     @Transactional(readOnly = true)
-    public InvoicePage list(Filters f, int page, int size) {
-        permissions.require(VIEW);
+    public SalesInvoicePageResponse list(SalesInvoiceFilter f, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String search = SalesInvoiceRules.normaliseSearch(f.q());
         if (SalesInvoiceRules.searchTooShort(search)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_SEARCH_TOO_SHORT",
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_SEARCH_TOO_SHORT",
                     "Type at least " + SalesInvoiceRules.MIN_SEARCH + " letters to search.").setProperty("field", "q");
         }
         StatusFilter status = f.status() == null || f.status().isBlank() ? StatusFilter.ALL
-                : StatusFilter.parse(f.status()).orElseThrow(() -> new MarunthagamException(HttpStatus.BAD_REQUEST,
+                : StatusFilter.parse(f.status()).orElseThrow(() -> new MarunthagamException(ErrorKind.INVALID,
                         "SALES_STATUS_INVALID", "Status must be one of " + Arrays.stream(StatusFilter.values())
                                 .map(Enum::name).collect(Collectors.joining(", ")) + ".")
                         .setProperty("field", "status"));
         if (!SalesInvoiceRules.rangeValid(f.from(), f.to(), properties.invoiceMaxRangeDays())) {
             String message = f.from().isAfter(f.to()) ? "The 'from' date can't be after the 'to' date."
                     : "Pick a period of at most " + properties.invoiceMaxRangeDays() + " days.";
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DATE_RANGE_INVALID", message)
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_DATE_RANGE_INVALID", message)
                     .setProperty("field", "from");
         }
-        if (f.branchId() != null && !store.branchExists(tenantId, f.branchId())) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+        if (f.branchId() != null && branches.findByTenantIdAndId(tenantId, f.branchId()).isEmpty()) {
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_BRANCH_NOT_FOUND", "This branch doesn't exist.");
         }
-        if (f.partyId() != null && !store.customerExists(tenantId, f.partyId())) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_CUSTOMER_NOT_FOUND",
-                    "This customer doesn't exist.");
+        if (f.partyId() != null && !references.existsCustomer(tenantId, f.partyId())) {
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
         }
-        SalesInvoiceStore.Filter filter = new SalesInvoiceStore.Filter(
-                status == StatusFilter.ALL ? null : status.name(), saleType(f.saleType()), f.partyId(), f.branchId(),
-                search == null ? null : SalesInvoiceStore.likePattern(search), f.from(), f.to());
-        SalesInvoiceStore.Summary sum = store.summary(tenantId, filter);
-        long total = sum.invoiceCount();
+        String statusIs = status == StatusFilter.ALL ? "" : status.name();
+        String type = saleType(f.saleType());
+        UUID party = f.partyId() == null ? NOBODY : f.partyId();
+        UUID branch = f.branchId() == null ? NOBODY : f.branchId();
+        String pattern = search == null ? "%" : SearchText.contains(search);
+        LocalDate from = f.from() == null ? FIRST_DAY : f.from();
+        LocalDate to = f.to() == null ? LAST_DAY : f.to();
+        var sum = reads.sum(tenantId, statusIs, type, f.partyId() == null, party, f.branchId() == null, branch, pattern, from, to);
+        long total = sum.getInvoiceCount();
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<InvoiceSummary> rows = offset >= total ? List.of()
-                : store.page(tenantId, filter, (int) offset, size).stream().map(SalesInvoiceService::summary)
-                        .toList();
-        return new InvoicePage(rows, page, size, total, (int) ((total + size - 1) / size),
-                new Totals(total, money(sum.netTotal()), sum.cancelledCount()), actions());
+        List<SalesInvoiceSummaryResponse> rows = offset >= total ? List.of()
+                : reads.findPage(tenantId, statusIs, type, f.partyId() == null, party, f.branchId() == null, branch, pattern, from, to, offset, size)
+                        .stream().map(mapper::toSummary).toList();
+        return new SalesInvoicePageResponse(rows, page, size, total, (int) ((total + size - 1) / size), mapper.toTotals(sum), actions());
     }
 
+    /** "" for both. */
     private static String saleType(String value) {
         if (value == null || value.isBlank()) {
-            return null;
+            return "";
         }
-        String type = value.trim().toUpperCase(java.util.Locale.ROOT);
+        String type = value.trim().toUpperCase(Locale.ROOT);
         if (!type.equals("RETAIL") && !type.equals("WHOLESALE")) {
             throw bad("SALES_TYPE_INVALID", "Sale type must be RETAIL or WHOLESALE.", "saleType");
         }
@@ -671,70 +594,32 @@ public class SalesInvoiceService {
 
     /** One invoice with its lines. A draft, an unknown id and another tenant's id are all the same 404. */
     @Transactional(readOnly = true)
-    public InvoiceDetail get(UUID id) {
+    public SalesInvoiceDetailResponse get(UUID id) {
         permissions.require(VIEW);
         return load(id);
     }
 
     /** The invoice as the details page shows it, without a permission check: the caller (details, print) checks its own. */
-    InvoiceDetail load(UUID id) {
+    SalesInvoiceDetailResponse load(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        SalesInvoiceStore.Header h = store.find(tenantId, id).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
-        List<DetailLine> lines = store.lines(tenantId, id).stream().map(SalesInvoiceService::detailLine).toList();
-        BigDecimal tax = h.cgst().add(h.sgst()).add(h.igst()).add(h.cess());
-        DetailTotals totals = new DetailTotals(money(h.gross()), money(h.discount()), money(h.taxable()),
-                money(h.cgst()), money(h.sgst()), money(h.igst()), money(h.cess()), money(tax), money(h.roundOff()),
-                money(h.net()));
-        return new InvoiceDetail(h.id(), h.docNo(), h.docDate(), h.branchId(), h.branchName(), h.companyId(),
-                h.companyName(), h.status(), h.saleType(),
-                new DetailCustomer(h.partyId(), h.customerName(), h.customerGstin()), h.paymentModeLabel(),
-                h.printTemplate(), h.composition(), h.billOfSupply(),
-                h.tcsPct() == null ? "0.00" : money(h.tcsPct()), h.tcsAmount() == null ? "0.00" : money(h.tcsAmount()),
-                h.tdsPct() == null ? "0.00" : money(h.tdsPct()), h.tdsAmount() == null ? "0.00" : money(h.tdsAmount()),
-                h.buyerDl(), h.sellerDl(), h.pharmacistId(), h.pharmacistName(),
-                h.pharmacistRegNo(), h.pharmacistCouncilState(), lines,
-                totals, h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdByName(), h.version(),
-                Arrays.stream(DetailActionKey.values()).map(k -> new DetailAction(k,
-                        available(k, h.status().equals("POSTED"), h.partyId() != null), k.reason)).toList(),
-                counter(tenantId, id));
+        SalesInvoice invoice = invoices.findByTenantIdAndIdAndStatusNot(tenantId, id, SalesInvoiceStatus.DRAFT)
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist."));
+        boolean posted = invoice.getStatus() == SalesInvoiceStatus.POSTED;
+        List<SalesInvoiceDetailActionResponse> actions = Arrays.stream(InvoiceAction.values())
+                .map(k -> new SalesInvoiceDetailActionResponse(k, available(k, posted, invoice.getPartyId() != null), k.reason())).toList();
+        return mapper.toDetail(invoice, reads.findNames(tenantId, id), actions);
     }
 
     /** Sharing needs someone to send to; cancelling is a sales return, so only what was posted can be. */
-    private static boolean available(DetailActionKey key, boolean posted, boolean named) {
+    private static boolean available(InvoiceAction key, boolean posted, boolean named) {
         return switch (key) {
             case REPRINT, CANCEL -> posted;
             case SHARE_WHATSAPP, SHARE_SMS -> posted && named;
         };
     }
 
-    private DetailCounter counter(UUID tenantId, UUID id) {
-        List<DetailService> services = store.serviceLines(tenantId, id).stream().map(s -> new DetailService(s.lineNo(), s.name(),
-                s.sacCode(), money(s.qty()), money(s.rate()), money(s.gstRate()), money(s.taxable()), money(s.cgst()), money(s.sgst()),
-                money(s.igst()), money(s.lineTotal()))).toList();
-        return store.counter(tenantId, id).map(c -> new DetailCounter(c.mobile(), c.age(), c.gender(), c.address(), c.doctorName(),
-                c.placeOfSupply(), services, money(c.servicesTotal()))).orElse(null);
-    }
-
-    private static DetailLine detailLine(SalesInvoiceStore.Line l) {
-        return new DetailLine(l.id(), l.lineNo(), l.itemId(), l.itemName(), l.batchNo(), l.expiryDate(),
-                money(l.qty()), money(l.freeQty()), l.mrp() == null ? null : money(l.mrp()), money(l.rate()),
-                money(l.discountPct()), money(l.discount()), money(l.gstRate()), money(l.taxable()), money(l.cgst()),
-                money(l.sgst()), money(l.igst()), money(l.lineTotal()), l.hsnCode());
-    }
-
-    private static List<Action> actions() {
-        return Arrays.stream(ActionKey.values())
-                .map(k -> new Action(k, k == ActionKey.REPRINT, k.reason)).toList();
-    }
-
-    private static InvoiceSummary summary(SalesInvoiceStore.Row r) {
-        return new InvoiceSummary(r.id(), r.docNo(), r.docDate(), r.branchId(), r.branchName(), r.customerName(),
-                r.customerGstin(), r.partyId(), r.status(), r.saleType(), r.lineCount(), money(r.gross()), money(r.discount()),
-                money(r.taxable()), money(r.tax()), money(r.roundOff()), money(r.net()), r.postedAt());
-    }
-
-    private static String money(BigDecimal v) {
-        return v.setScale(MONEY_SCALE, RoundingMode.HALF_UP).toPlainString();
+    private static List<SalesInvoiceActionResponse> actions() {
+        return Arrays.stream(InvoiceListAction.values())
+                .map(k -> new SalesInvoiceActionResponse(k, k == InvoiceListAction.REPRINT, k.reason())).toList();
     }
 }

@@ -21,7 +21,9 @@ import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
 import org.hibernate.annotations.BatchSize;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.annotations.OptimisticLock;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -31,7 +33,10 @@ import org.hibernate.type.SqlTypes;
 @Entity
 @Table(name = "sales_invoice")
 @BatchSize(size = 100)
+@DynamicUpdate
 public class SalesInvoice extends TenantScopedEntity {
+
+    private static final String STANDARD_TEMPLATE = "A4";
 
     /** Where the bill belongs and its number. */
     public record Place(UUID branchId, UUID companyId, UUID fyId, String docNo, LocalDate docDate) {
@@ -75,6 +80,39 @@ public class SalesInvoice extends TenantScopedEntity {
             @Column(name = "pharmacist_id") UUID pharmacistId, @Column(name = "pharmacist_name") String pharmacistName,
             @Column(name = "pharmacist_reg_no") String pharmacistRegNo,
             @JdbcTypeCode(SqlTypes.CHAR) @Column(name = "pharmacist_council_state") String pharmacistCouncilState) {
+    }
+
+    /** TCS is collected on top; TDS is what the buyer holds back when paying, so it never raises the invoice. */
+    @Embeddable
+    public record Withheld(
+            @Column(name = "tcs_pct") BigDecimal tcsPct, @Column(name = "tcs_amount") BigDecimal tcsAmount,
+            @Column(name = "tds_pct") BigDecimal tdsPct, @Column(name = "tds_amount") BigDecimal tdsAmount) {
+
+        static final Withheld NONE = new Withheld(BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    /** The additional charges (DOC-06) before GST, and their GST. Both are in the grand total. */
+    @Embeddable
+    public record Charged(
+            @Column(name = "charges_total") BigDecimal chargesTotal, @Column(name = "charges_gst_total") BigDecimal chargesGstTotal) {
+
+        static final Charged NONE = new Charged(BigDecimal.ZERO, BigDecimal.ZERO);
+    }
+
+    /** The drug licences printed on the bill. */
+    @Embeddable
+    public record DrugLicences(@Column(name = "buyer_dl_no") String buyerDlNo, @Column(name = "seller_dl_no") String sellerDlNo) {
+    }
+
+    /** The buyer, salesman, due date and dues a wholesale invoice shows, as they were when it was posted (DOC-07). */
+    @Embeddable
+    public record TradeTerms(
+            @Column(name = "due_date") LocalDate dueDate, @Column(name = "salesman_id") UUID salesmanId,
+            @Column(name = "salesman_name") String salesmanName, @Column(name = "salesman_mobile") String salesmanMobile,
+            @Column(name = "buyer_code") String buyerCode, @Column(name = "buyer_address") String buyerAddress,
+            @Column(name = "buyer_pincode") String buyerPincode, @Column(name = "buyer_phone") String buyerPhone,
+            @Column(name = "buyer_licences") String buyerLicences, @Column(name = "outstanding_total") BigDecimal outstandingTotal,
+            @Column(name = "due_bill_count") Integer dueBillCount) {
     }
 
     @Column(name = "branch_id", nullable = false, updatable = false)
@@ -137,6 +175,36 @@ public class SalesInvoice extends TenantScopedEntity {
     @Column(name = "posted_at")
     private Instant postedAt;
 
+    @Column(name = "cancelled_at")
+    private Instant cancelledAt;
+
+    @Column(name = "cancel_reason")
+    private String cancelReason;
+
+    @Column(name = "print_template", nullable = false, updatable = false)
+    private String printTemplate;
+
+    @Column(name = "sales_order_id", updatable = false)
+    private UUID salesOrderId;
+
+    /** In the QR of a printed bill. Setting it is no change to the bill, so the version stays. */
+    @OptimisticLock(excluded = true)
+    @Column(name = "verify_token")
+    private String verifyToken;
+
+    @Embedded
+    private Withheld withheld;
+
+    @Embedded
+    private Charged charged;
+
+    @Embedded
+    private DrugLicences drugLicences;
+
+    @OptimisticLock(excluded = true)
+    @Embedded
+    private TradeTerms tradeTerms;
+
     @Embedded
     private Totals totals;
 
@@ -157,6 +225,10 @@ public class SalesInvoice extends TenantScopedEntity {
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.PERSIST)
     @OrderBy("lineNo")
     private List<SalesPayment> payments = new ArrayList<>();
+
+    @OneToMany(mappedBy = "invoice", cascade = CascadeType.PERSIST)
+    @OrderBy("billed.kind")
+    private List<InvoiceCharge> charges = new ArrayList<>();
 
     @OneToMany(mappedBy = "invoice", cascade = CascadeType.PERSIST)
     private List<SalesSafetyAck> safetyAcks = new ArrayList<>();
@@ -180,8 +252,53 @@ public class SalesInvoice extends TenantScopedEntity {
         bill.paymentModeLabel = paymentLabel;
         bill.dispenser = dispenser;
         bill.status = SalesInvoiceStatus.POSTED;
-        bill.postedAt = now;
+        bill.postedAt = bill.getCreatedAt();
+        bill.printTemplate = STANDARD_TEMPLATE;
+        bill.withheld = Withheld.NONE;
+        bill.charged = Charged.NONE;
         return bill;
+    }
+
+    /** An invoice typed in the office, not posted yet. {@code salesOrderId}: the order it was made from, if any. */
+    public static SalesInvoice draft(UUID id, UUID tenantId, Place place, SaleType saleType, Buyer buyer, Totals totals, Charged charged,
+            Withheld withheld, DrugLicences drugLicences, String paymentLabel, String printTemplate, Tax tax, Dispenser dispenser, UUID salesOrderId,
+            UUID idempotencyKey, UUID by, Instant now) {
+        SalesInvoice draft = new SalesInvoice(id, tenantId, place, saleType, tax, idempotencyKey, by, now);
+        draft.partyId = buyer.partyId();
+        draft.customerName = buyer.name();
+        draft.customerGstin = buyer.gstin();
+        draft.placeOfSupply = buyer.placeOfSupply();
+        draft.totals = totals;
+        draft.charged = charged;
+        draft.withheld = withheld;
+        draft.drugLicences = drugLicences;
+        draft.paymentModeLabel = paymentLabel;
+        draft.printTemplate = printTemplate;
+        draft.dispenser = dispenser;
+        draft.salesOrderId = salesOrderId;
+        draft.status = SalesInvoiceStatus.DRAFT;
+        return draft;
+    }
+
+    public void post(UUID by, Instant now) {
+        touched(by, now);
+        status = SalesInvoiceStatus.POSTED;
+        postedAt = getUpdatedAt();
+    }
+
+    /** Once only: what the paper showed on the day stays. */
+    public void keep(TradeTerms terms) {
+        if (tradeTerms == null || tradeTerms.dueDate() == null) {
+            tradeTerms = terms;
+        }
+    }
+
+    /** The token of the bill's QR; {@code fresh} becomes it when the bill has none. */
+    public String verifyToken(String fresh) {
+        if (verifyToken == null) {
+            verifyToken = fresh;
+        }
+        return verifyToken;
     }
 
     private SalesInvoice(UUID id, UUID tenantId, Place place, SaleType saleType, Tax tax, UUID idempotencyKey, UUID by, Instant now) {
@@ -198,7 +315,15 @@ public class SalesInvoice extends TenantScopedEntity {
     }
 
     public void addLine(UUID lineId, SalesLine.Goods goods, SalesLine.Quantity quantity, SalesLine.Amounts amounts, SalesLine.Switched switched) {
-        lines.add(new SalesLine(this, lineId, lines.size() + 1, goods, quantity, amounts, switched));
+        lines.add(new SalesLine(this, lineId, lines.size() + 1, goods, quantity, amounts, switched, SalesLine.Terms.NONE));
+    }
+
+    public void addTradeLine(UUID lineId, SalesLine.Goods goods, SalesLine.Quantity quantity, SalesLine.Amounts amounts, SalesLine.Terms terms) {
+        lines.add(new SalesLine(this, lineId, lines.size() + 1, goods, quantity, amounts, null, terms));
+    }
+
+    public void addCharge(InvoiceCharge.Billed billed) {
+        charges.add(new InvoiceCharge(this, billed));
     }
 
     public void addService(SalesServiceLine.Service service) {
@@ -292,6 +417,46 @@ public class SalesInvoice extends TenantScopedEntity {
 
     public Instant getPostedAt() {
         return postedAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
+    }
+
+    public String getCancelReason() {
+        return cancelReason;
+    }
+
+    public String getPrintTemplate() {
+        return printTemplate;
+    }
+
+    public UUID getSalesOrderId() {
+        return salesOrderId;
+    }
+
+    public String getVerifyToken() {
+        return verifyToken;
+    }
+
+    public Withheld getWithheld() {
+        return withheld;
+    }
+
+    public Charged getCharged() {
+        return charged;
+    }
+
+    public DrugLicences getDrugLicences() {
+        return drugLicences;
+    }
+
+    public TradeTerms getTradeTerms() {
+        return tradeTerms;
+    }
+
+    public List<InvoiceCharge> getCharges() {
+        return charges;
     }
 
     public Totals getTotals() {

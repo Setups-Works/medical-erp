@@ -10,7 +10,6 @@ import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
@@ -103,15 +102,4 @@ public interface OrderFulfilmentRepository extends Repository<SalesOrder, UUID> 
               from sales_order_line ol join item i on i.id = ol.item_id""" + INVOICED
             + "where ol.tenant_id = :tenantId and ol.order_id = :orderId order by ol.line_no")
     List<OrderLine> findLines(@Param("tenantId") UUID tenantId, @Param("orderId") UUID orderId);
-
-    @Modifying(flushAutomatically = true)
-    @Query(nativeQuery = true, value = "update sales_invoice set sales_order_id = :orderId where tenant_id = :tenantId and id = :invoiceId")
-    void linkInvoice(@Param("tenantId") UUID tenantId, @Param("invoiceId") UUID invoiceId, @Param("orderId") UUID orderId);
-
-    @Modifying(flushAutomatically = true)
-    @Query(nativeQuery = true, value = """
-            update sales_line set order_line_id = :orderLineId, order_free = :free
-             where tenant_id = :tenantId and invoice_id = :invoiceId and line_no = :lineNo""")
-    void linkLine(@Param("tenantId") UUID tenantId, @Param("invoiceId") UUID invoiceId, @Param("lineNo") int lineNo,
-            @Param("orderLineId") UUID orderLineId, @Param("free") boolean free);
 }

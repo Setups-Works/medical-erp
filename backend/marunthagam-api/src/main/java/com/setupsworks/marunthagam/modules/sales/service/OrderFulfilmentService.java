@@ -30,6 +30,7 @@ import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDraft;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderStatus;
 import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceLineRequest;
@@ -185,9 +186,7 @@ public class OrderFulfilmentService {
         Map<UUID, BigDecimal> freeAsked = new HashMap<>();
         List<UUID> batchIds = requested.stream().map(OrderInvoiceLineRequest::batchId).filter(Objects::nonNull).distinct().toList();
         Map<UUID, Batch> sellable = stock.sellable(tenantId, order.getBranchId(), byId.values().stream().map(OrderLine::getItemId).distinct().toList(), lastBlocked()).stream().collect(Collectors.toMap(Batch::id, Function.identity(), (a, b) -> a));
-        List<SalesInvoiceService.CreateLine> lines = new ArrayList<>();
-        List<UUID> orderLineByNo = new ArrayList<>();
-        List<Boolean> freeByNo = new ArrayList<>();
+        List<InvoiceDraft.Line> lines = new ArrayList<>();
         for (int i = 0; i < requested.size(); i++) {
             OrderInvoiceLineRequest r = requested.get(i);
             String at = "lines[" + i + "].";
@@ -210,23 +209,15 @@ public class OrderFulfilmentService {
                 throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_ORDER_QTY_EXCEEDS_PENDING", "More than is pending on the order for " + ol.getItemName() + ".").setProperty("field", at + "qty");
             }
             if (paid.signum() > 0) {
-                lines.add(new SalesInvoiceService.CreateLine(ol.getItemId(), batch.id(), plain(paid), plain(ol.getDiscountPct()), "0", "0", false, ol.getRate()));
-                orderLineByNo.add(ol.getId());
-                freeByNo.add(false);
+                lines.add(new InvoiceDraft.Line(ol.getItemId(), batch.id(), plain(paid), plain(ol.getDiscountPct()), "0", "0", false, ol.getRate(), ol.getId(), false));
             }
             if (free.signum() > 0) {
-                lines.add(new SalesInvoiceService.CreateLine(ol.getItemId(), batch.id(), plain(free), "100", "0", "0", false, ol.getRate()));
-                orderLineByNo.add(ol.getId());
-                freeByNo.add(true);
+                lines.add(new InvoiceDraft.Line(ol.getItemId(), batch.id(), plain(free), "100", "0", "0", false, ol.getRate(), ol.getId(), true));
             }
         }
-        var created = invoices.create(new SalesInvoiceService.CreateInvoice(order.getCustomerId(), order.getBranchId(), "WHOLESALE", in.paymentMode(), null, false, null, null, null, null, in.pharmacistId(), lines), idempotencyKey);
+        var created = invoices.create(new InvoiceDraft(order.getCustomerId(), order.getBranchId(), "WHOLESALE", in.paymentMode(), null, false, null, null, null, null, in.pharmacistId(), lines, null, orderId), idempotencyKey);
         if (created.replayed()) {
             throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_ORDER_INVOICE_REPLAYED", "This invoice was already made. Reload the order to see what is left.");
-        }
-        fulfilment.linkInvoice(tenantId, created.id(), orderId);
-        for (int i = 0; i < lines.size(); i++) {
-            fulfilment.linkLine(tenantId, created.id(), i + 1, orderLineByNo.get(i), freeByNo.get(i));
         }
         var posted = invoices.post(created.id(), created.version());
         // What is left stays claimed for this order; nothing left releases the claim.
