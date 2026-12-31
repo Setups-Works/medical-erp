@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -232,16 +233,6 @@ public class RateNoteStore {
     public boolean purchaseInputCredit(UUID tenantId, UUID purchaseInvoiceId) {
         return jdbc.query("select input_credit from purchase_invoice where tenant_id = :tenantId and id = :id",
                 new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("tenantId", tenantId).addValue("id", purchaseInvoiceId),
-                rs -> !rs.next() || rs.getBoolean(1));
-    }
-
-    /** The same, for the goods going back on a purchase return. */
-    public boolean returnInputCredit(UUID tenantId, UUID purchaseReturnId) {
-        return jdbc.query("""
-                select o.input_credit from purchase_return r
-                  join purchase_invoice o on o.id = r.invoice_id and o.tenant_id = r.tenant_id
-                 where r.tenant_id = :tenantId and r.id = :id""",
-                new org.springframework.jdbc.core.namedparam.MapSqlParameterSource("tenantId", tenantId).addValue("id", purchaseReturnId),
                 rs -> !rs.next() || rs.getBoolean(1));
     }
 }

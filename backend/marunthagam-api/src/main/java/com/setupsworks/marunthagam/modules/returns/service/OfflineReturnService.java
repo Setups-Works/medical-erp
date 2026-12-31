@@ -9,6 +9,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -26,10 +27,11 @@ import com.setupsworks.marunthagam.modules.sync.api.OfflineDocumentPoster;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
+import jakarta.validation.constraints.Pattern;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -87,7 +89,7 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
         Map<UUID, List<Row>> bills = store.recent(tenantId, branchId, since, limit).stream()
                 .collect(Collectors.groupingBy(Row::invoiceId, LinkedHashMap::new, Collectors.toList()));
         return Optional.of(new Recent(returns.reasons().stream().map(r -> new Reason(r.code(), r.label())).toList(),
-                approvals.approvalAbove(ReturnPostingService.APPROVAL_TYPE).map(BigDecimal::toPlainString).orElse(null),
+                approvals.approvalAbove(ReturnPostingChecks.APPROVAL_TYPE).map(BigDecimal::toPlainString).orElse(null),
                 bills.values().stream().map(lines -> new Bill(lines.getFirst().invoiceId(), lines.getFirst().key(), lines.getFirst().docNo(),
                         lines.getFirst().docDate(), lines.getFirst().customerName(),
                         lines.stream().map(l -> new ReturnableBills.Line(l.lineNo(), l.itemName(), l.batchNo(), plain(l.qty()),
