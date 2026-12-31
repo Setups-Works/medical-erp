@@ -3,40 +3,60 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.sales.domain.ChallanParcel;
+import com.setupsworks.marunthagam.modules.sales.domain.ChallanParcelLine;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallan;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanLine;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanRules;
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanStatus;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
-import com.setupsworks.marunthagam.modules.sales.repository.ChallanParcelStore;
-import com.setupsworks.marunthagam.modules.sales.repository.ChallanParcelStore.NewParcel;
-import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore;
-import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore.Header;
-import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore.Line;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.sales.dto.request.ChallanCaseLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.ChallanCaseRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.ChallanParcelsRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanCaseLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanCaseResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanParcelsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanUnassignedResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PodPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PodSummaryResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ShipmentPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ShipmentSummaryResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.ChallanParcelMapper;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
+import com.setupsworks.marunthagam.modules.sales.repository.ChallanParcelRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Parcels (cases) of a delivery challan, the packing slip per case, and the delivery acknowledgement (POD) register (WHS-20). Reading needs
- * sales.challan.view, changing the parcels sales.challan.manage. Builder's rules (confidence C, RESEARCHED_ANSWERS.md): parcels are set while the challan
+ * Parcels (cases) of a delivery challan, the packing slip per case, and the delivery acknowledgement (POD) register (WHS-20). 
+ * Builder's rules (confidence C, RESEARCHED_ANSWERS.md): parcels are set while the challan
  * is PACKED, replacing the earlier set (the challan's parcel count follows); a case holds 1 or more challan lines and must hold something; the pieces of a
  * line over all cases may not pass its quantity plus free quantity; not everything has to be put in a case (the rest is shown as unassigned). A case's
  * weight is optional.
@@ -45,212 +65,181 @@ import org.springframework.transaction.annotation.Transactional;
 public class ChallanParcelService {
 
     public static final int NOTE_MAX = 200;
-    private static final int PAGE_MAX = 100;
-
-    @Schema(name = "ChallanCaseLine")
-    public record CaseLine(int lineNo, String itemCode, String itemName, String qty) {
-    }
-
-    @Schema(name = "ChallanCase")
-    public record Case(int caseNo, String weightKg, String note, List<CaseLine> lines) {
-    }
-
-    @Schema(name = "ChallanUnassigned")
-    public record Unassigned(int lineNo, String itemCode, String itemName, String qty) {
-    }
-
-    @Schema(name = "ChallanParcels")
-    public record Parcels(UUID challanId, String docNo, LocalDate docDate, String status, String customerName, String orderNo, int parcels, long version, List<Case> cases, List<Unassigned> unassigned) {
-    }
-
-    @Schema(name = "ChallanCaseLineInput")
-    public record CaseLineInput(Integer lineNo, String qty) {
-    }
-
-    @Schema(name = "ChallanCaseInput")
-    public record CaseInput(String weightKg, String note, List<CaseLineInput> lines) {
-    }
-
-    @Schema(name = "PodRow")
-    public record PodRow(UUID id, String docNo, LocalDate docDate, String customerName, String state, String lrNo, String transporterName, java.time.Instant dispatchedAt, java.time.Instant deliveredAt,
-            String receivedBy, int days) {
-    }
-
-    @Schema(name = "PodSummary")
-    public record PodSummary(long awaiting, long delivered) {
-    }
-
-    @Schema(name = "PodPage")
-    public record PodPage(List<PodRow> items, PodSummary summary, int page, int size, long totalItems, int totalPages) {
-    }
-
-    @Schema(name = "ShipmentRow")
-    public record ShipmentRow(UUID id, String docNo, LocalDate docDate, String orderNo, String customerName, String stage, int parcels, String lrNo, String transporterName, String vehicleNo, java.time.Instant since, int days,
-            boolean late) {
-    }
-
-    @Schema(name = "ShipmentSummary")
-    public record ShipmentSummary(long packed, long inTransit, long late, long deliveredThisWeek, int lateAfterDays) {
-    }
-
-    @Schema(name = "ShipmentPage")
-    public record ShipmentPage(List<ShipmentRow> items, ShipmentSummary summary, int page, int size, long totalItems, int totalPages) {
-    }
+    private static final UUID NO_ID = new UUID(0, 0);
+    private static final LocalDate LAST_DAY = LocalDate.of(9999, 12, 31);
+    /** Not yet delivered. */
+    private static final List<DeliveryChallanStatus> OPEN = List.of(DeliveryChallanStatus.PACKED, DeliveryChallanStatus.DISPATCHED);
 
     private final DeliveryChallanProperties properties;
-    private final DeliveryChallanStore challans;
-    private final ChallanParcelStore store;
-    private final PermissionChecker permissions;
+    private final DeliveryChallanRepository challans;
+    private final ChallanParcelRepository parcels;
+    private final ChallanParcelMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ChallanParcelService(DeliveryChallanStore challans, ChallanParcelStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock, DeliveryChallanProperties properties) {
+    ChallanParcelService(DeliveryChallanRepository challans, ChallanParcelRepository parcels, ChallanParcelMapper mapper, AuditRecorder audit, Clock clock, DeliveryChallanProperties properties) {
         this.properties = properties;
         this.challans = challans;
-        this.store = store;
-        this.permissions = permissions;
+        this.parcels = parcels;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
-    public Parcels get(UUID id) {
-        permissions.require(DeliveryChallanService.VIEW);
+    public ChallanParcelsResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return view(tenantId, find(tenantId, id, false));
+        return view(found(challans.findByTenantIdAndId(tenantId, id)));
     }
 
     @Transactional
-    public Parcels replace(UUID id, List<CaseInput> input, String ifMatch) {
-        permissions.require(DeliveryChallanService.MANAGE);
+    public ChallanParcelsResponse replace(UUID id, ChallanParcelsRequest in, long version) {
+        List<ChallanCaseRequest> input = in.cases();
         UUID tenantId = TenantContext.requireTenantId();
-        Header c = find(tenantId, id, true);
-        if (Versions.fromIfMatch(ifMatch) != c.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        DeliveryChallan c = found(challans.findForUpdate(tenantId, id));
+        if (version != c.getVersion()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        if (!"PACKED".equals(c.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_CHALLAN_NOT_PACKED", "Cases can be set only while the challan is packed. This one is " + c.status().toLowerCase(Locale.ROOT) + ".");
+        if (c.getStatus() != DeliveryChallanStatus.PACKED) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_CHALLAN_NOT_PACKED", "Cases can be set only while the challan is packed. This one is " + c.getStatus().name().toLowerCase(Locale.ROOT) + ".");
         }
         if (input == null || input.isEmpty() || input.size() > DeliveryChallanRules.PARCELS_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_COUNT_INVALID", "Add 1 to " + DeliveryChallanRules.PARCELS_MAX + " cases.").setProperty("field", "cases");
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_COUNT_INVALID", "Add 1 to " + DeliveryChallanRules.PARCELS_MAX + " cases.").setProperty("field", "cases");
         }
         Map<Integer, BigDecimal> room = new HashMap<>();
-        for (Line l : challans.lines(tenantId, id)) {
-            room.put(l.lineNo(), l.qty().add(l.freeQty()));
+        for (DeliveryChallanLine l : c.getLines()) {
+            room.put(l.getLineNo(), l.getPieces());
         }
-        List<NewParcel> out = new ArrayList<>();
+        UUID userId = TenantContext.userId().orElse(null);
+        Instant now = clock.instant();
+        List<ChallanParcel> out = new ArrayList<>();
         for (int i = 0; i < input.size(); i++) {
-            CaseInput ci = input.get(i);
+            ChallanCaseRequest ci = input.get(i);
             String at = "cases[" + i + "].";
             if (ci == null || ci.lines() == null || ci.lines().isEmpty()) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_EMPTY", "Case " + (i + 1) + " is empty. Put at least one medicine in it.").setProperty("field", at + "lines");
+                throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_EMPTY", "Case " + (i + 1) + " is empty. Put at least one medicine in it.").setProperty("field", at + "lines");
             }
             BigDecimal weight = weight(ci.weightKg(), at + "weightKg");
             String note = SalesOrderRules.clean(ci.note());
             if (note != null && (note.length() > NOTE_MAX || note.chars().anyMatch(Character::isISOControl))) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_NOTE_INVALID", "Write a note of up to " + NOTE_MAX + " characters, on one line.").setProperty("field", at + "note");
+                throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_NOTE_INVALID", "Write a note of up to " + NOTE_MAX + " characters, on one line.").setProperty("field", at + "note");
             }
-            List<Integer> nos = new ArrayList<>();
-            List<BigDecimal> qtys = new ArrayList<>();
+            Set<Integer> nos = new HashSet<>();
+            List<ChallanParcel.Content> contents = new ArrayList<>();
             for (int j = 0; j < ci.lines().size(); j++) {
-                CaseLineInput li = ci.lines().get(j);
+                ChallanCaseLineRequest li = ci.lines().get(j);
                 String lat = at + "lines[" + j + "].";
                 if (li == null || li.lineNo() == null || !room.containsKey(li.lineNo())) {
-                    throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_LINE_INVALID", "Choose a line of this challan.").setProperty("field", lat + "lineNo");
+                    throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_LINE_INVALID", "Choose a line of this challan.").setProperty("field", lat + "lineNo");
                 }
-                if (nos.contains(li.lineNo())) {
-                    throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_LINE_DUPLICATE", "A line appears twice in case " + (i + 1) + ".").setProperty("field", lat + "lineNo");
+                if (!nos.add(li.lineNo())) {
+                    throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_LINE_DUPLICATE", "A line appears twice in case " + (i + 1) + ".").setProperty("field", lat + "lineNo");
                 }
                 BigDecimal q = quantity(li.qty(), lat + "qty");
                 BigDecimal left = room.get(li.lineNo()).subtract(q);
                 if (left.signum() < 0) {
-                    throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_PARCEL_QTY_EXCEEDED", "Line " + li.lineNo() + " has only " + plain(room.get(li.lineNo()).add(q)) + " left to put in cases.")
+                    throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_PARCEL_QTY_EXCEEDED", "Line " + li.lineNo() + " has only " + SalesText.quantity(room.get(li.lineNo()).add(q)) + " left to put in cases.")
                             .setProperty("field", lat + "qty");
                 }
                 room.put(li.lineNo(), left);
-                nos.add(li.lineNo());
-                qtys.add(q);
+                contents.add(new ChallanParcel.Content(li.lineNo(), q));
             }
-            out.add(new NewParcel(i + 1, weight, note, nos, qtys));
+            out.add(new ChallanParcel(c, i + 1, weight, note, contents, userId, now));
         }
-        store.replace(tenantId, id, out, TenantContext.userId().orElse(null), clock.instant());
+        Map<String, Object> before = Map.of("cases", c.getParcels());
+        parcels.deleteOfChallan(tenantId, id);
+        parcels.saveAll(out);
+        c.packedInto(out.size(), userId, now);
+        challans.flush();
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("cases", out.size());
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_CHALLAN, id, "Set " + out.size() + " case" + (out.size() == 1 ? "" : "s") + " on challan " + c.docNo()).before(Map.of("cases", c.parcels())).after(after));
-        return view(tenantId, find(tenantId, id, false));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_CHALLAN, id, "Set " + out.size() + " case" + (out.size() == 1 ? "" : "s") + " on challan " + c.getDocNo()).before(before).after(after));
+        return view(c);
     }
 
     @Transactional(readOnly = true)
-    public PodPage pod(String state, UUID customerId, LocalDate from, LocalDate to, int page, int size) {
-        permissions.require(DeliveryChallanService.VIEW);
+    public PodPageResponse pod(String state, UUID customerId, LocalDate from, LocalDate to, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String st = state == null || state.isBlank() || state.equalsIgnoreCase("ALL") ? null : state.trim().toUpperCase(Locale.ROOT);
         if (st != null && !st.equals("AWAITING") && !st.equals("DELIVERED")) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_POD_STATE_INVALID", "State must be AWAITING, DELIVERED or ALL.");
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_POD_STATE_INVALID", "State must be AWAITING, DELIVERED or ALL.");
         }
         if (from != null && to != null && from.isAfter(to)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_POD_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_POD_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
         }
-        int sz = Math.min(Math.max(size, 1), PAGE_MAX);
-        String status = st == null ? null : st.equals("AWAITING") ? "DISPATCHED" : "DELIVERED";
-        long total = store.podCount(tenantId, status, customerId, from, to);
-        long offset = (long) page * sz;
-        List<PodRow> rows = offset >= total ? List.of() : store.pod(tenantId, status, customerId, from, to, clock.instant(), (int) offset, sz).stream()
-                .map(r -> new PodRow(r.id(), r.docNo(), r.docDate(), r.customerName(), "DELIVERED".equals(r.status()) ? "DELIVERED" : "AWAITING", r.lrNo(), r.transporterName(), r.dispatchedAt(), r.deliveredAt(), r.receivedBy(), r.days()))
-                .toList();
-        long[] c = store.podCounts(tenantId);
-        return new PodPage(rows, new PodSummary(c[0], c[1]), page, sz, total, (int) ((total + sz - 1) / sz));
+        List<DeliveryChallanStatus> states = st == null ? List.of(DeliveryChallanStatus.DISPATCHED, DeliveryChallanStatus.DELIVERED)
+                : List.of(st.equals("AWAITING") ? DeliveryChallanStatus.DISPATCHED : DeliveryChallanStatus.DELIVERED);
+        // The longest waiting come first while they are awaited; otherwise the latest.
+        Sort order = Sort.by("AWAITING".equals(st) ? Sort.Direction.ASC : Sort.Direction.DESC, "dispatchedAt", "docNo");
+        Instant now = clock.instant();
+        Page<DeliveryChallan> found = challans.findSent(tenantId, states, customerId == null, customerId == null ? NO_ID : customerId, from == null ? LocalDate.EPOCH : from,
+                to == null ? LAST_DAY : to, Paging.at(page, size).withSort(order));
+        DeliveryChallanRepository.PodCounts counts = challans.countSent(tenantId);
+        return new PodPageResponse(found.map(c -> mapper.toPod(c, c.getStatus() == DeliveryChallanStatus.DELIVERED ? "DELIVERED" : "AWAITING",
+                days(c.getDispatchedAt(), c.getDeliveredAt() == null ? now : c.getDeliveredAt()))).getContent(),
+                new PodSummaryResponse(counts.getAwaiting(), counts.getDelivered()), page, size, found.getTotalElements(), found.getTotalPages());
     }
 
     /** Shipment tracking (/wholesale/delivery): where every live challan stands and for how long. stage PACKED | DISPATCHED | DELIVERED, default the two open ones; late = open for lateAfterDays or more. */
     @Transactional(readOnly = true)
-    public ShipmentPage track(String stage, boolean lateOnly, String q, int page, int size) {
-        permissions.require(DeliveryChallanService.VIEW);
+    public ShipmentPageResponse track(String stage, boolean lateOnly, String q, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String st = stage == null || stage.isBlank() || stage.equalsIgnoreCase("OPEN") ? null : stage.trim().toUpperCase(Locale.ROOT);
         if (st != null && !List.of("PACKED", "DISPATCHED", "DELIVERED").contains(st)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_TRACK_STAGE_INVALID", "Stage must be PACKED, DISPATCHED, DELIVERED or OPEN.");
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_TRACK_STAGE_INVALID", "Stage must be PACKED, DISPATCHED, DELIVERED or OPEN.");
         }
         String search = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         if (!search.isEmpty() && search.length() < 2) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_TRACK_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_TRACK_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
         }
-        String like = search.isEmpty() ? null : "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-        int sz = Math.min(Math.max(size, 1), PAGE_MAX);
-        java.time.Instant now = clock.instant();
+        Instant now = clock.instant();
         int late = properties.lateAfterDays();
-        long total = store.trackCount(tenantId, st, lateOnly, like, late, now);
-        long offset = (long) page * sz;
-        List<ShipmentRow> rows = offset >= total ? List.of() : store.track(tenantId, st, lateOnly, like, late, now, (int) offset, sz).stream()
-                .map(r -> new ShipmentRow(r.id(), r.docNo(), r.docDate(), r.orderNo(), r.customerName(), r.status(), r.parcels(), r.lrNo(), r.transporterName(), r.vehicleNo(), r.since(), r.days(), !"DELIVERED".equals(r.status()) && r.days() >= late))
-                .toList();
-        long[] c = store.trackCounts(tenantId, late, now);
-        return new ShipmentPage(rows, new ShipmentSummary(c[0], c[1], c[2], c[3], late), page, sz, total, (int) ((total + sz - 1) / sz));
+        Instant lateSince = now.minus(Duration.ofDays(late));
+        List<DeliveryChallanStatus> states = (st == null || lateOnly ? OPEN : List.of(DeliveryChallanStatus.valueOf(st))).stream()
+                .filter(x -> st == null || x.name().equals(st)).toList();
+        Sort order = Sort.by("DELIVERED".equals(st) ? Sort.Order.desc("since") : Sort.Order.asc("since"), Sort.Order.asc("docNo"));
+        // Delivered is never late: asked for together, nothing is found.
+        Page<DeliveryChallan> found = challans.track(tenantId, states, lateOnly ? lateSince : now.plus(Duration.ofDays(1)),
+                search.isEmpty() ? "%" : SearchText.contains(search), Paging.at(page, size).withSort(order));
+        DeliveryChallanRepository.TrackCounts counts = challans.countTracked(tenantId, lateSince, now.minus(Duration.ofDays(7)));
+        return new ShipmentPageResponse(found.map(c -> {
+            int days = days(c.getSince(), now);
+            return mapper.toShipment(c, days, c.getStatus() != DeliveryChallanStatus.DELIVERED && days >= late);
+        }).getContent(), new ShipmentSummaryResponse(counts.getPacked(), counts.getInTransit(), counts.getLate(), counts.getDelivered(), late),
+                page, size, found.getTotalElements(), found.getTotalPages());
+    }
+
+    /** Whole days from one moment to the other. */
+    private static int days(Instant from, Instant to) {
+        return (int) Math.floorDiv(Duration.between(from, to).toSeconds(), Duration.ofDays(1).toSeconds());
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private Header find(UUID tenantId, UUID id, boolean forUpdate) {
-        return challans.find(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_CHALLAN_NOT_FOUND", "This challan doesn't exist."));
+    private static DeliveryChallan found(Optional<DeliveryChallan> challan) {
+        return challan.orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_CHALLAN_NOT_FOUND", "This challan doesn't exist."));
     }
 
-    private Parcels view(UUID tenantId, Header h) {
-        List<ChallanParcelStore.Parcel> parcels = store.parcels(tenantId, h.id());
-        List<ChallanParcelStore.PackedLine> packed = store.packed(tenantId, h.id());
+    private ChallanParcelsResponse view(DeliveryChallan c) {
         Map<Integer, BigDecimal> left = new LinkedHashMap<>();
-        Map<Integer, Line> lines = new HashMap<>();
-        for (Line l : challans.lines(tenantId, h.id())) {
-            left.put(l.lineNo(), l.qty().add(l.freeQty()));
-            lines.put(l.lineNo(), l);
+        Map<Integer, DeliveryChallanLine> lines = new HashMap<>();
+        for (DeliveryChallanLine l : c.getLines()) {
+            left.put(l.getLineNo(), l.getPieces());
+            lines.put(l.getLineNo(), l);
         }
-        List<Case> cases = new ArrayList<>();
-        for (ChallanParcelStore.Parcel p : parcels) {
-            List<CaseLine> cl = packed.stream().filter(x -> x.caseNo() == p.caseNo()).map(x -> new CaseLine(x.lineNo(), x.itemCode(), x.itemName(), plain(x.qty()))).toList();
-            packed.stream().filter(x -> x.caseNo() == p.caseNo()).forEach(x -> left.merge(x.lineNo(), x.qty().negate(), BigDecimal::add));
-            cases.add(new Case(p.caseNo(), p.weightKg() == null ? null : p.weightKg().setScale(3, RoundingMode.UNNECESSARY).toPlainString(), p.note(), cl));
+        List<ChallanCaseResponse> cases = new ArrayList<>();
+        for (ChallanParcel p : parcels.findByTenantIdAndChallanIdOrderByCaseNo(c.getTenantId(), c.getId())) {
+            List<ChallanCaseLineResponse> packed = new ArrayList<>();
+            for (ChallanParcelLine x : p.getLines()) {
+                DeliveryChallanLine l = lines.get(x.getLineNo());
+                packed.add(new ChallanCaseLineResponse(x.getLineNo(), l.getItemCode(), l.getItemName(), SalesText.quantity(x.getQty())));
+                left.merge(x.getLineNo(), x.getQty().negate(), BigDecimal::add);
+            }
+            cases.add(new ChallanCaseResponse(p.getCaseNo(), SalesText.quantity(p.getWeightKg()), p.getNote(), packed));
         }
-        List<Unassigned> un = left.entrySet().stream().filter(e -> e.getValue().signum() > 0).map(e -> new Unassigned(e.getKey(), lines.get(e.getKey()).itemCode(), lines.get(e.getKey()).itemName(), plain(e.getValue()))).toList();
-        return new Parcels(h.id(), h.docNo(), h.docDate(), h.status(), h.customerName(), h.orderNo(), h.parcels(), h.version(), cases, un);
+        List<ChallanUnassignedResponse> unassigned = left.entrySet().stream().filter(e -> e.getValue().signum() > 0)
+                .map(e -> new ChallanUnassignedResponse(e.getKey(), lines.get(e.getKey()).getItemCode(), lines.get(e.getKey()).getItemName(), SalesText.quantity(e.getValue()))).toList();
+        return new ChallanParcelsResponse(c.getId(), c.getDocNo(), c.getDocDate(), c.getStatus().name(), c.getCustomerName(), c.getOrderNo(), c.getParcels(), c.getVersion(), cases, unassigned);
     }
 
     private static BigDecimal weight(String text, String field) {
@@ -266,7 +255,7 @@ public class ChallanParcelService {
         } catch (NumberFormatException e) {
             // falls through to the refusal below
         }
-        throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_WEIGHT_INVALID", "Enter the weight in kg above 0, up to 3 decimals, or leave it empty.").setProperty("field", field);
+        throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_WEIGHT_INVALID", "Enter the weight in kg above 0, up to 3 decimals, or leave it empty.").setProperty("field", field);
     }
 
     private static BigDecimal quantity(String text, String field) {
@@ -279,10 +268,6 @@ public class ChallanParcelService {
         } catch (NumberFormatException e) {
             // falls through to the refusal below
         }
-        throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_PARCEL_QTY_INVALID", "Enter a quantity above 0, up to 3 decimals.").setProperty("field", field);
-    }
-
-    private static String plain(BigDecimal v) {
-        return v.setScale(3, RoundingMode.HALF_UP).toPlainString();
+        throw new MarunthagamException(ErrorKind.INVALID, "SALES_PARCEL_QTY_INVALID", "Enter a quantity above 0, up to 3 decimals.").setProperty("field", field);
     }
 }

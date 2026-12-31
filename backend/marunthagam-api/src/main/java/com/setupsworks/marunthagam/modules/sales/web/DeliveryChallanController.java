@@ -6,29 +6,31 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanRules;
-import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
-import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanCancelRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanDeliverRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanDispatchRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanInvoiceRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanLrRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.ChallanInvoicePlanResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DeliveryChallanDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DeliveryChallanOptionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DeliveryChallanPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DeliveryChallanPendingResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.OrderInvoicedResponse;
 import com.setupsworks.marunthagam.modules.sales.service.ChallanInvoiceService;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanDetail;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanOptions;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.ChallanPage;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.Created;
-import com.setupsworks.marunthagam.modules.sales.service.DeliveryChallanService.Pending;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -47,11 +49,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Delivery challans and dispatch (DOC-01, WHS-05, WHS-20). Thin: validates the request, calls the service, maps nothing.
- * Permissions are checked in the service; the tenant comes from the token only.
+ * The permission is checked here; the tenant comes from the token only.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/delivery-challans", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.challan.view")
 @Tag(name = "Delivery challans", description = "The goods of a confirmed sales order packed into parcels, handed to a "
         + "transporter and acknowledged. Not a tax document and no stock moves. Status: PACKED, DISPATCHED, DELIVERED, "
         + "CANCELLED. Quantities are decimal text with 3 decimals.")
@@ -74,14 +77,14 @@ class DeliveryChallanController {
             + "SALES_CHALLAN_DATE_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    ChallanPage list(@RequestParam(required = false) @Size(max = 20) String status,
+    DeliveryChallanPageResponse list(@RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID customerId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) UUID orderId, @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
-        return service.list(new DeliveryChallanService.Filters(status, customerId, branchId, orderId, q, from, to), page,
+        return service.list(new DeliveryChallanFilter(status, customerId, branchId, orderId, q, from, to), page,
                 size);
     }
 
@@ -90,8 +93,9 @@ class DeliveryChallanController {
                     + "statuses. Needs sales.challan.manage.")
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("sales.challan.manage")
     @GetMapping("/options")
-    ChallanOptions options() {
+    DeliveryChallanOptionsResponse options() {
         return service.options();
     }
 
@@ -102,8 +106,9 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "200", description = "The order's lines")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_ORDER_NOT_FOUND (also another tenant's order)")
+    @RequiresPermission("sales.challan.manage")
     @GetMapping("/pending/{orderId}")
-    Pending pending(@PathVariable UUID orderId) {
+    DeliveryChallanPendingResponse pending(@PathVariable UUID orderId) {
         return service.pending(orderId);
     }
 
@@ -114,8 +119,8 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND (also another tenant's challan)")
     @GetMapping("/{id}")
-    ResponseEntity<ChallanDetail> get(@PathVariable UUID id) {
-        ChallanDetail c = service.get(id);
+    ResponseEntity<DeliveryChallanDetailResponse> get(@PathVariable UUID id) {
+        DeliveryChallanDetailResponse c = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -137,15 +142,13 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_ORDER_NOT_CONFIRMED, SALES_CHALLAN_BRANCH_INVALID, "
             + "SALES_CHALLAN_QTY_EXCEEDS_ORDER, SALES_CHALLAN_DUPLICATE_LINE, SALES_CHALLAN_NO_FINANCIAL_YEAR, "
             + "COMMON_IDEMPOTENCY_MISMATCH")
+    @RequiresPermission("sales.challan.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ChallanDetail> create(@Valid @RequestBody CreateRequest r,
+    ResponseEntity<DeliveryChallanDetailResponse> create(@Valid @RequestBody DeliveryChallanCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(new DeliveryChallanService.NewChallan(r.orderId(), r.parcels(), r.notes(),
-                r.lines().stream().map(l -> new DeliveryChallanService.NewLine(l.orderLineId(), l.qty(), l.freeQty()))
-                        .toList()),
-                idempotencyKey);
-        ChallanDetail c = created.challan();
+        Created created = service.create(r, idempotencyKey);
+        DeliveryChallanDetailResponse c = created.challan();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/delivery-challans/" + c.id()))
@@ -164,12 +167,12 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_PACKED")
     @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_TRANSPORTER_INVALID")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.challan.manage")
     @PostMapping(path = "/{id}/dispatch", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ChallanDetail> dispatch(@PathVariable UUID id,
+    ResponseEntity<DeliveryChallanDetailResponse> dispatch(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody DispatchRequest r) {
-        ChallanDetail c = service.dispatch(id,
-                new DeliveryChallanService.Dispatch(r.transporterId(), r.vehicleNo(), r.lrNo(), r.lrDate()), ifMatch);
+            @Valid @RequestBody DeliveryChallanDispatchRequest r) {
+        DeliveryChallanDetailResponse c = service.dispatch(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -182,11 +185,12 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_DISPATCHED")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.challan.manage")
     @PostMapping(path = "/{id}/lr", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ChallanDetail> lr(@PathVariable UUID id,
+    ResponseEntity<DeliveryChallanDetailResponse> lr(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody LrRequest r) {
-        ChallanDetail c = service.updateLr(id, r.lrNo(), r.lrDate(), ifMatch);
+            @Valid @RequestBody DeliveryChallanLrRequest r) {
+        DeliveryChallanDetailResponse c = service.updateLr(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -199,11 +203,12 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_DISPATCHED")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.challan.manage")
     @PostMapping(path = "/{id}/deliver", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ChallanDetail> deliver(@PathVariable UUID id,
+    ResponseEntity<DeliveryChallanDetailResponse> deliver(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody DeliverRequest r) {
-        ChallanDetail c = service.deliver(id, r.receivedBy(), ifMatch);
+            @Valid @RequestBody DeliveryChallanDeliverRequest r) {
+        DeliveryChallanDetailResponse c = service.deliver(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -217,11 +222,12 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_CHALLAN_NOT_CANCELLABLE")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.challan.manage")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ChallanDetail> cancel(@PathVariable UUID id,
+    ResponseEntity<DeliveryChallanDetailResponse> cancel(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody CancelRequest r) {
-        ChallanDetail c = service.cancel(id, r.reason(), ifMatch);
+            @Valid @RequestBody DeliveryChallanCancelRequest r) {
+        DeliveryChallanDetailResponse c = service.cancel(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
     }
 
@@ -235,8 +241,9 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT")
     @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_ORDER_MIXED")
+    @RequiresPermission("sales.order.fulfil")
     @GetMapping("/{id}/invoice-plan")
-    ChallanInvoiceService.Plan invoicePlan(@PathVariable UUID id, @RequestParam(required = false) @Size(max = 50) List<UUID> challanIds) {
+    ChallanInvoicePlanResponse invoicePlan(@PathVariable UUID id, @RequestParam(required = false) @Size(max = 50) List<UUID> challanIds) {
         return invoicing.plan(id, challanIds);
     }
 
@@ -250,56 +257,10 @@ class DeliveryChallanController {
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "SALES_CHALLAN_ALREADY_INVOICED, SALES_CHALLAN_NOT_SENT, SALES_ORDER_NOT_CONFIRMED")
     @ApiResponse(responseCode = "422", description = "SALES_CHALLAN_ORDER_MIXED, SALES_CHALLAN_INVOICE_QTY_MISMATCH, SALES_ORDER_QTY_EXCEEDS_PENDING, SALES_ORDER_BATCH_INVALID, and the invoice's own refusals")
+    @RequiresPermission("sales.order.fulfil")
     @PostMapping(path = "/invoice", consumes = MediaType.APPLICATION_JSON_VALUE)
-    OrderInvoicedResponse invoice(@Valid @RequestBody InvoiceRequest r, @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
-        return invoicing.invoice(r.challanIds(), r.pharmacistId(), r.paymentMode(),
-                r.lines().stream().map(l -> new OrderInvoiceLineRequest(l.orderLineId(), l.batchId(), l.qty(), l.freeQty())).toList(), key);
+    OrderInvoicedResponse invoice(@Valid @RequestBody DeliveryChallanInvoiceRequest r, @RequestHeader(name = "Idempotency-Key", required = false) UUID key) {
+        return invoicing.invoice(r, key);
     }
 
-    @Schema(name = "DeliveryChallanInvoiceRequest")
-    record InvoiceRequest(@NotEmpty @Size(max = 50) List<@NotNull UUID> challanIds, UUID pharmacistId, @Size(max = 50) String paymentMode,
-            @NotEmpty @Size(max = 500) @Valid List<InvoiceLineRequest> lines) {
-    }
-
-    @Schema(name = "DeliveryChallanInvoiceLineRequest")
-    record InvoiceLineRequest(@NotNull UUID orderLineId, @NotNull UUID batchId, @Size(max = 12) String qty, @Size(max = 12) String freeQty) {
-    }
-
-    @Schema(name = "DeliveryChallanCreateRequest")
-    record CreateRequest(
-            @NotNull UUID orderId,
-            @NotNull @Min(1) @Max(DeliveryChallanRules.PARCELS_MAX) @Schema(description = "Number of parcels (cases)") Integer parcels,
-            @Size(max = DeliveryChallanRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<LineRequest> lines) {
-    }
-
-    @Schema(name = "DeliveryChallanLineRequest")
-    record LineRequest(
-            @NotNull UUID orderLineId,
-            @NotNull @Pattern(regexp = SalesOrderRules.QTY_PATTERN, message = SalesOrderRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text, e.g. \"10\" or \"2.5\"") String qty,
-            @Pattern(regexp = SalesOrderRules.QTY_PATTERN, message = SalesOrderRules.FREE_MESSAGE)
-            @Schema(description = "Free quantity, decimal text; leave out for none") String freeQty) {
-    }
-
-    @Schema(name = "DeliveryChallanDispatchRequest")
-    record DispatchRequest(
-            @Schema(description = "A transporter of the master; leave out for own delivery") UUID transporterId,
-            @Size(max = 20) @Schema(description = "Vehicle number, e.g. TN 09 AB 1234") String vehicleNo,
-            @Size(max = DeliveryChallanRules.LR_MAX) String lrNo,
-            @Schema(description = "Not before the challan date") LocalDate lrDate) {
-    }
-
-    @Schema(name = "DeliveryChallanLrRequest")
-    record LrRequest(@NotNull @Size(min = 1, max = DeliveryChallanRules.LR_MAX) String lrNo,
-            @Schema(description = "Not before the challan date") LocalDate lrDate) {
-    }
-
-    @Schema(name = "DeliveryChallanDeliverRequest")
-    record DeliverRequest(@NotNull @Size(min = 1, max = DeliveryChallanRules.RECEIVED_BY_MAX) String receivedBy) {
-    }
-
-    @Schema(name = "DeliveryChallanCancelRequest")
-    record CancelRequest(@NotNull @Size(max = DeliveryChallanRules.REASON_MAX) String reason) {
-    }
 }
