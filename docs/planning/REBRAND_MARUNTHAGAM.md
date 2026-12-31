@@ -42,7 +42,7 @@ Renaming these loses data, breaks sign-in or breaks a live deployment.
 
 | Name | Needed |
 |---|---|
-| Desktop `appId` `com.setupsworks.meno`, `productName` | New app identity and data folder: move the local database first, or unsynced bills are left behind |
+| Desktop `appId` `com.setupsworks.meno` and the internal name `MENO` (data folder, keystore entry) | New app identity and data folder: move the local database first, or unsynced bills are left behind. `productName` is Marunthagam since 31-12-2026 |
 | Database `meno`, role `meno_app` | New forward migration plus a server change |
 | `meno.*` setting keys | Keys stored in the database need a data migration; Spring property keys change with the config |
 | `MENO_*` environment variables | Set the new names on every server and in CI before deploying |

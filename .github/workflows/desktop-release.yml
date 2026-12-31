@@ -1,44 +1,107 @@
-# Builds the Marunthagam desktop installers (macOS .dmg/.zip, Windows .exe) from apps/desktop + the apps/web static build
-# and publishes them as a GitHub Release. The installed app auto-updates from that release (apps/desktop/src/updater).
-#   release:   git tag desktop-v0.2.0 && git push origin desktop-v0.2.0        (or: gh workflow run "Desktop release" -f version=0.2.0)
-#   try build: gh workflow run "Desktop release" -f version=0.0.0-test -f publish=false   (installers appear as run artifacts)
-# Signing: none yet. Add the secrets below to sign; macOS auto-update only works for a signed + notarised app.
+# Builds the Marunthagam desktop installers: Windows .exe and macOS .dmg / .zip (Apple silicon and Intel). MANUAL ONLY: Actions ->
+# Desktop release -> Run workflow. Nothing is built or published by a merge or a tag.
+#   bump      patch 0.2.3 -> 0.2.4 · minor -> 0.3.0 · major -> 1.0.0, counted from the last `desktop-vX.Y.Z` release.
+#   version   an exact version instead (must be above the last release).
+#   server    which marunthagam-api the installed app talks to: its address is built in (IT can still set another on a computer).
+#   publish   on: a GitHub Release, which every installed app (Windows and Mac) finds within 4 hours and installs.
+#             off: a test build, the installers are files of this run (kept 14 days) and no version is used up.
+# A release always holds both systems: a release without one of them would leave its computers with a failing update check.
+#   gh workflow run "Desktop release" -f bump=minor -f server=production -f publish=true
+# Server address: the variable DESKTOP_API_URL of the chosen GitHub Environment, else its App Service (AZURE_WEBAPP_NAME).
+# Web address (QR codes on bills, passkeys): the variable DESKTOP_WEB_URL there; without it each computer sets it under Devices.
+# Signing: none. Windows warns once at the first install ("More info", "Run anyway"); a Mac needs right-click -> Open or
+# System Settings -> Privacy & Security -> Open Anyway. Updates install by themselves on both. To sign later, add the secrets
 #   macOS: CSC_LINK, CSC_KEY_PASSWORD (Developer ID .p12), APPLE_ID, APPLE_APP_SPECIFIC_PASSWORD, APPLE_TEAM_ID
 #   Windows: WIN_CSC_LINK, WIN_CSC_KEY_PASSWORD
-# Rollback: delete the release (or mark it pre-release) in GitHub; disable this workflow to stop builds.
+# Rollback: delete the release in GitHub (apps not updated yet stay as they are), fix, and release a higher version: an
+# installed app never goes back by itself.
 name: Desktop release
 
 on:
-  push:
-    tags: ["desktop-v*"]
   workflow_dispatch:
     inputs:
+      platform:
+        description: "Build for (a release needs both)"
+        type: choice
+        options: [both, windows, mac]
+        default: both
+      bump:
+        description: "Next version"
+        type: choice
+        options: [patch, minor, major]
+        default: patch
       version:
-        description: "Version without the v (e.g. 0.2.0)"
-        required: true
+        description: "Exact version instead (e.g. 0.2.0)"
+        type: string
+        default: ""
+      server:
+        description: "Server the app connects to"
+        type: choice
+        options: [staging, production]
+        default: staging
       publish:
-        description: "Publish a GitHub Release (false = keep installers as run artifacts)"
+        description: "Release it to every installed app"
         type: boolean
-        default: true
+        default: false
 
 permissions:
-  contents: write
-  # SEC-08: keyless signing of the installers' build provenance.
-  id-token: write
-  attestations: write
+  contents: read
+
+# Two releases at once would work out the same version.
+concurrency:
+  group: desktop-release
+  cancel-in-progress: false
 
 jobs:
+  plan:
+    name: Version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Only to read the environment's variables. No secret of it is used, and nothing is deployed there.
+    environment:
+      name: ${{ inputs.server }}
+      deployment: false
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+      api: ${{ steps.plan.outputs.api }}
+      web: ${{ steps.plan.outputs.web }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: plan
+        env:
+          PLATFORM: ${{ inputs.platform }}
+          BUMP: ${{ inputs.bump }}
+          EXACT: ${{ inputs.version }}
+          SERVER: ${{ inputs.server }}
+          PUBLISH: ${{ inputs.publish }}
+          API: ${{ vars.DESKTOP_API_URL }}
+          WEB: ${{ vars.DESKTOP_WEB_URL }}
+          WEBAPP: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          if [ "$PUBLISH" = true ] && [ "$PLATFORM" != both ]; then echo "::error::A release needs both systems. Choose platform: both, or turn publish off."; exit 1; fi
+          [ -n "$API" ] || API="${WEBAPP:+https://$WEBAPP.azurewebsites.net}"
+          case "$API" in https://*) ;; *) echo "::error::No https server address for $SERVER. Set the variable DESKTOP_API_URL in that GitHub Environment."; exit 1 ;; esac
+          case "$WEB" in ""|https://*) ;; *) echo "::error::DESKTOP_WEB_URL must start with https://"; exit 1 ;; esac
+          VERSION=$(git ls-remote --tags origin 'desktop-v*' | cut -f2 | scripts/ci/next-desktop-version.sh "$BUMP" "$EXACT")
+          [ "$PUBLISH" = true ] || VERSION="$VERSION-test.$GITHUB_RUN_NUMBER"
+          case "$PLATFORM" in
+            both) MATRIX='["windows-latest","macos-latest"]' ;;
+            windows) MATRIX='["windows-latest"]' ;;
+            mac) MATRIX='["macos-latest"]' ;;
+          esac
+          { echo "version=$VERSION"; echo "matrix=$MATRIX"; echo "api=$API"; echo "web=$WEB"; } >> "$GITHUB_OUTPUT"
+          echo "### Marunthagam desktop $VERSION for $API" >> "$GITHUB_STEP_SUMMARY"
+
   build:
     name: Build ${{ matrix.os }}
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 40
-    env:
-      VERSION: ${{ inputs.version || github.ref_name }}
-      PUBLISH: ${{ github.event_name == 'push' || inputs.publish }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -47,15 +110,19 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Desktop tests
+        run: pnpm --filter desktop test
       - name: Web static build (real marunthagam-api, no mocks)
         run: pnpm --filter web build
       - name: Compile desktop
         run: pnpm --filter desktop build
-      - name: Package (and publish)
+      - name: Package
         shell: bash
         working-directory: apps/desktop
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          API: ${{ needs.plan.outputs.api }}
+          WEB: ${{ needs.plan.outputs.web }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -64,22 +131,93 @@ jobs:
           WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
           WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
         run: |
-          V="${VERSION#desktop-v}"; V="${V#v}"
-          if [ -z "$CSC_LINK" ]; then export CSC_IDENTITY_AUTO_DISCOVERY=false; fi
-          MODE=never; [ "$PUBLISH" = "true" ] && MODE=always
-          npx electron-builder --publish "$MODE" -c.extraMetadata.version="$V"
-      - name: Sign build provenance (SLSA)
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
-        with:
-          subject-path: |
-            apps/desktop/release/*.dmg
-            apps/desktop/release/*.zip
-            apps/desktop/release/*.exe
+          EXTRA=()
+          # An empty secret is not "no certificate" to electron-builder.
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID WIN_CSC_LINK WIN_CSC_KEY_PASSWORD; do
+            [ -n "${!name}" ] || unset "$name"
+          done
+          # "-": sealed without a certificate, so macOS opens it and the app can check that an update is whole.
+          if [ "$RUNNER_OS" = macOS ] && [ -z "${CSC_LINK:-}" ]; then EXTRA+=(-c.mac.identity=-); fi
+          [ -z "$WEB" ] || EXTRA+=("-c.extraMetadata.menoWebUrl=$WEB")
+          npx electron-builder --publish never -c.extraMetadata.version="$VERSION" -c.extraMetadata.menoApiUrl="$API" ${EXTRA[@]+"${EXTRA[@]}"}
+      - name: Everything a release needs is there
+        shell: bash
+        working-directory: apps/desktop/release
+        run: |
+          # latest*.yml is what an installed app reads to find, check and install the new version.
+          case "$RUNNER_OS" in Windows) NEED="latest.yml *.exe *.exe.blockmap" ;; *) NEED="latest-mac.yml *arm64.dmg *arm64.zip" ;; esac
+          if [ "${{ inputs.publish }}" != true ]; then NEED=$(echo "$NEED" | sed -E 's/latest(-mac)?\.yml//'); fi
+          for f in $NEED; do compgen -G "$f" > /dev/null || { echo "::error::Missing $f"; ls; exit 1; }; done
+          ls -lh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: env.PUBLISH != 'true'
         with:
-          name: meno-desktop-${{ matrix.os }}
+          name: marunthagam-desktop-${{ matrix.os }}
+          retention-days: 14
+          if-no-files-found: error
           path: |
             apps/desktop/release/*.dmg
             apps/desktop/release/*.zip
             apps/desktop/release/*.exe
+            apps/desktop/release/*.blockmap
+            apps/desktop/release/latest*.yml
+
+  # An app in a shop that can't update has to be visited: so an installed version really updates itself before anything goes out.
+  update:
+    name: Update test ${{ matrix.os }}
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter desktop exec node tests/smoke/update.mjs
+
+  release:
+    name: Release
+    needs: [plan, build, update]
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+      # SEC-08: keyless signing of the installers' build provenance.
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          path: files
+          pattern: marunthagam-desktop-*
+          merge-multiple: true
+      - name: The update files name files that are there
+        run: |
+          for url in $(sed -nE 's/^ *-? *url: (.*)$/\1/p' files/latest.yml files/latest-mac.yml); do
+            [ -f "files/$url" ] || { echo "::error::$url is not in the release"; ls files; exit 1; }
+          done
+      - name: Sign build provenance (SLSA)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            files/*.dmg
+            files/*.zip
+            files/*.exe
+      # A draft until every file is up: an app that looks in between must not find half a release.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          TAG="desktop-v$VERSION"
+          gh release create "$TAG" files/* --draft --target "$GITHUB_SHA" --title "Marunthagam desktop $VERSION" --generate-notes
+          gh release edit "$TAG" --draft=false --latest
+          echo "### Released $TAG" >> "$GITHUB_STEP_SUMMARY"

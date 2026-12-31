@@ -103,8 +103,13 @@ export function buildTemplate(data: MenuData | null, actions: MenuActions, opts:
     ...(signedIn ? [separator, cmd("Find", "find", "CmdOrCtrl+F")] : []),
   ];
 
+  // Spelled out: the ready-made one says the app's internal name (see setName in index.ts).
+  const appMenu: MenuItemConstructorOptions = {
+    label: "Marunthagam",
+    submenu: [{ role: "about", label: "About Marunthagam" }, separator, { role: "services" }, separator, { role: "hide", label: "Hide Marunthagam" }, { role: "hideOthers" }, { role: "unhide" }, separator, { role: "quit", label: "Quit Marunthagam" }],
+  };
   return [
-    ...(opts.mac ? [{ role: "appMenu" } as MenuItemConstructorOptions] : []),
+    ...(opts.mac ? [appMenu] : []),
     { label: "&File", submenu: file },
     { label: "&Edit", submenu: edit },
     { label: "&View", submenu: view },

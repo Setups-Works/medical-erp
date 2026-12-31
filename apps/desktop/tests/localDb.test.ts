@@ -45,14 +45,29 @@ describe("the offline database", () => {
     expect(db.bills()).toEqual([bill(1), bill(3)]);
   });
 
-  it("takes over the older vault files without losing a bill, and only then removes them", () => {
+  it("takes over the older vault files without losing a bill", () => {
     const s = start();
     s.vault.writeSecret("outbox", JSON.stringify([bill(1), bill(2)]));
     s.vault.writeSecret("catalogue", JSON.stringify({ catalogue: { ...JSON.parse(head), items: [{ name: "A" }] } }));
     expect(s.db.bills()).toEqual([bill(1), bill(2)]);
     expect(JSON.parse(s.db.copy()!).catalogue.items).toEqual([{ name: "A" }]);
-    expect(s.vault.has("outbox")).toBe(false);
     expect(s.vault.has("catalogue")).toBe(false);
+  });
+
+  it("keeps the waiting bills where an older version finds them, and takes back what that version added", () => {
+    const s = start();
+    const older = () => JSON.parse(s.vault.readSecret("outbox") ?? "[]") as SignedBill[];
+    s.db.addBills([bill(1), bill(2)]);
+    expect(older()).toEqual([bill(1), bill(2)]);
+    s.db.removeBill(bill(1).key);
+    expect(older()).toEqual([bill(2)]);
+    s.db.close();
+    s.vault.writeSecret("outbox", JSON.stringify([bill(2), bill(3)]));
+    const db = s.again();
+    expect(db.bills()).toEqual([bill(2), bill(3)]);
+    db.removeBill(bill(2).key);
+    db.removeBill(bill(3).key);
+    expect(s.vault.has("outbox")).toBe(false);
   });
 
   it("changes only the parts sent, and nothing at all when it would not come out right", () => {
@@ -69,13 +84,13 @@ describe("the offline database", () => {
     expect(JSON.parse(db.copy()!).catalogue.items).toEqual([{ name: "A2" }]);
   });
 
-  it("puts a damaged file aside, says so, and carries on", () => {
+  it("puts a damaged file aside, says so, and has the waiting bills again", () => {
     const s = start();
     s.db.addBills([bill(1)]);
     s.db.close();
     writeFileSync(s.file, "not a database, but a file long enough to have a header".repeat(40));
     const db = s.again();
-    expect(db.bills()).toEqual([]);
+    expect(db.bills()).toEqual([bill(1)]);
     expect(existsSync(db.setAside!)).toBe(true);
     expect(db.addBills([bill(2)])).toBe(1);
   });
