@@ -1,15 +1,15 @@
 package com.setupsworks.marunthagam.modules.taxation.web;
 
-import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.taxation.domain.TaxRules;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.CreateTaxRateRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.EndTaxRateRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.TaxRatePageResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.TaxRatePresetsResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.TaxRateResponse;
 import com.setupsworks.marunthagam.modules.taxation.service.TaxRateService;
-import com.setupsworks.marunthagam.modules.taxation.service.TaxRateService.NewRate;
-import com.setupsworks.marunthagam.modules.taxation.service.TaxRateService.TaxRate;
-import com.setupsworks.marunthagam.modules.taxation.service.TaxRateService.TaxRatePage;
-import com.setupsworks.marunthagam.modules.taxation.service.TaxRateService.TaxRatePresets;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,8 +18,6 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -35,7 +33,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** GST rate master (/gst/settings, GST-09). Permission is checked in the service; tenant from the token. */
+/** GST rate master (/gst/settings, GST-09). Permission is checked here; tenant from the token. */
+@RequiresPermission("taxation.settings.manage")
 @RestController
 @RequestMapping(path = "/api/v1/tax-rates", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Tax rates", description = "The business's own GST rates (rate and cess percentages) with the dates they "
@@ -53,7 +52,7 @@ class TaxRateController {
     @ApiResponse(responseCode = "200", description = "One page of tax rates")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    TaxRatePage listRates(@RequestParam(required = false) Boolean active,
+    TaxRatePageResponse listRates(@RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
         return service.list(active, page, size);
@@ -64,7 +63,7 @@ class TaxRateController {
     @ApiResponse(responseCode = "200", description = "The presets, in display order")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/presets")
-    TaxRatePresets listRatePresets() {
+    TaxRatePresetsResponse listRatePresets() {
         return service.presets();
     }
 
@@ -76,8 +75,8 @@ class TaxRateController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "409", description = "TAX_RATE_DUPLICATE, TAX_RATE_OVERLAP")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TaxRate> createRate(@Valid @RequestBody NewTaxRateRequest r) {
-        TaxRate t = service.create(new NewRate(r.rate(), r.cess(), r.validFrom(), r.validTo()));
+    ResponseEntity<TaxRateResponse> createRate(@Valid @RequestBody CreateTaxRateRequest r) {
+        TaxRateResponse t = service.create(r);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(t.version())).body(t);
     }
 
@@ -90,22 +89,12 @@ class TaxRateController {
     @ApiResponse(responseCode = "409", description = "TAX_RATE_OVERLAP, TAX_RATE_PERIOD_MISMATCH, COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<TaxRate> endRate(@PathVariable UUID id,
+    ResponseEntity<TaxRateResponse> endRate(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody TaxRateEndDateRequest r) {
+            @Valid @RequestBody EndTaxRateRequest r) {
         long version = Versions.fromIfMatch(ifMatch);
-        TaxRate t = service.endDate(id, r.validTo(), version);
+        TaxRateResponse t = service.endDate(id, r.validTo(), version);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(t.version())).body(t);
     }
 
-    /** Limits follow tax_rate (V202612021100); cess is optional and means 0 when missing. */
-    record NewTaxRateRequest(
-            @NotNull @Pattern(regexp = TaxRules.PERCENT_PATTERN, message = TaxRules.PERCENT_MESSAGE) String rate,
-            @Pattern(regexp = TaxRules.PERCENT_PATTERN, message = TaxRules.PERCENT_MESSAGE) String cess,
-            @NotNull LocalDate validFrom,
-            LocalDate validTo) {
-    }
-
-    record TaxRateEndDateRequest(@NotNull LocalDate validTo) {
-    }
 }

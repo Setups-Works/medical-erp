@@ -12,8 +12,8 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Function;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -21,22 +21,25 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.TaxRateDirectory;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.taxation.api.TransferInvoicePosted;
+import com.setupsworks.marunthagam.modules.taxation.domain.TransferInvoice;
+import com.setupsworks.marunthagam.modules.taxation.domain.TransferInvoice.Site;
+import com.setupsworks.marunthagam.modules.taxation.domain.TransferInvoiceLine;
+import com.setupsworks.marunthagam.modules.taxation.domain.TransferInvoiceLine.Goods;
 import com.setupsworks.marunthagam.modules.taxation.domain.TransferTax;
-import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceStore;
-import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceStore.Invoice;
-import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceStore.Line;
-import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceStore.Site;
-import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceStore.Transfer;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.CancelTransferInvoiceRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.TransferInvoiceResponse;
+import com.setupsworks.marunthagam.modules.taxation.mapper.TransferInvoiceMapper;
+import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceLineRepository;
+import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceRepository;
+import com.setupsworks.marunthagam.modules.taxation.repository.TransferInvoiceRepository.Transfer;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
 import com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -47,32 +50,18 @@ import org.springframework.transaction.annotation.Transactional;
  * sales invoice. The rate is the medicine's HSN rate on the invoice date. Dated today, numbered from the sending branch's
  * "TTI" series, one live invoice per transfer, posted to the books of both branches, never edited. It can be cancelled only
  * while the goods are still in transit and in the month it was made; after that they go back on a new transfer.
- * Needs inventory.transfer.manage at the sending branch; reading needs inventory.transfer.view.
+ * The controller checks the permission; posting and cancelling also need the sending branch.
  */
 @Service
 public class TransferInvoiceService {
 
-    static final String VIEW = "inventory.transfer.view";
-    static final String MANAGE = "inventory.transfer.manage";
+    private static final String MANAGE = "inventory.transfer.manage";
     static final String DOC_TYPE = "TTI";
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
-    @Schema(name = "TransferInvoiceParty")
-    public record PartyView(String name, String gstin, String address) {
-    }
-
-    @Schema(name = "TransferInvoiceLine")
-    public record LineView(int lineNo, String itemName, String hsn, String batchNo, LocalDate expiry, String qty, String rate,
-            String taxable, String gstRate, String cgst, String sgst, String igst) {
-    }
-
-    @Schema(name = "TransferInvoice")
-    public record View(UUID id, UUID transferId, String transferNo, String docNo, LocalDate docDate, String status, String cancelReason,
-            PartyView from, PartyView to, String placeOfSupply, boolean interState, List<LineView> lines, String taxableTotal,
-            String cgstTotal, String sgstTotal, String igstTotal, String grandTotal, boolean canCancel) {
-    }
-
-    private final TransferInvoiceStore store;
+    private final TransferInvoiceRepository invoices;
+    private final TransferInvoiceLineRepository invoiceLines;
+    private final TransferInvoiceMapper mapper;
     private final TaxRateDirectory rates;
     private final InputTaxCredit credit;
     private final FinancialYearLookup years;
@@ -83,10 +72,13 @@ public class TransferInvoiceService {
     private final ApplicationEventPublisher events;
     private final Clock clock;
 
-    TransferInvoiceService(TransferInvoiceStore store, TaxRateDirectory rates, InputTaxCredit credit, FinancialYearLookup years,
+    TransferInvoiceService(TransferInvoiceRepository invoices, TransferInvoiceLineRepository invoiceLines,
+            TransferInvoiceMapper mapper, TaxRateDirectory rates, InputTaxCredit credit, FinancialYearLookup years,
             NumberSeriesFacade numbers, BranchAccess branchAccess, PermissionChecker permissions, AuditRecorder audit,
             ApplicationEventPublisher events, Clock clock) {
-        this.store = store;
+        this.invoices = invoices;
+        this.invoiceLines = invoiceLines;
+        this.mapper = mapper;
         this.rates = rates;
         this.credit = credit;
         this.years = years;
@@ -98,46 +90,48 @@ public class TransferInvoiceService {
         this.clock = clock;
     }
 
+    /** A line with its rate and tax, before the invoice has a number. */
+    private record Taxed(Goods goods, BigDecimal gstRate, TransferTax tax) {
+    }
+
     @Transactional(readOnly = true)
-    public View get(UUID transferId) {
-        permissions.require(VIEW);
+    public TransferInvoiceResponse get(UUID transferId) {
         UUID tenantId = TenantContext.requireTenantId();
         Transfer t = transfer(tenantId, transferId, false);
-        return view(tenantId, t, store.ofTransfer(tenantId, transferId).orElseThrow(TransferInvoiceService::none));
+        return view(tenantId, t, ofTransfer(tenantId, transferId).orElseThrow(TransferInvoiceService::none));
     }
 
     /** Asking twice gives the first invoice: a transfer has one. */
     @Transactional
-    public View post(UUID transferId) {
-        permissions.require(MANAGE);
+    public TransferInvoiceResponse post(UUID transferId) {
         UUID tenantId = TenantContext.requireTenantId();
         Transfer t = transfer(tenantId, transferId, true);
         requireSender(tenantId, t);
-        Optional<Invoice> earlier = store.ofTransfer(tenantId, transferId).filter(v -> "POSTED".equals(v.status()));
+        Optional<TransferInvoice> earlier = ofTransfer(tenantId, transferId).filter(TransferInvoice::isPosted);
         if (earlier.isPresent()) {
             return view(tenantId, t, earlier.get());
         }
-        if ("CANCELLED".equals(t.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "TAXATION_TRANSFER_CANCELLED", "This transfer is cancelled, so it needs no tax invoice.");
+        if ("CANCELLED".equals(t.getStatus())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "TAXATION_TRANSFER_CANCELLED", "This transfer is cancelled, so it needs no tax invoice.");
         }
-        Site from = store.site(tenantId, t.fromBranchId());
-        Site to = store.site(tenantId, t.toBranchId());
+        Site from = mapper.toSite(invoices.findPlace(tenantId, t.getFromBranchId()));
+        Site to = mapper.toSite(invoices.findPlace(tenantId, t.getToBranchId()));
         if (from.gstin() == null || to.gstin() == null || from.gstin().equals(to.gstin())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "TAXATION_TRANSFER_SAME_GSTIN",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "TAXATION_TRANSFER_SAME_GSTIN",
                     "Both branches need a GSTIN, and two different ones. A move within one GSTIN goes on the delivery challan alone.");
         }
         if (!credit.claims(tenantId, from.branchId())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "TAXATION_TRANSFER_SENDER_NOT_REGULAR",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "TAXATION_TRANSFER_SENDER_NOT_REGULAR",
                     from.legalName() + " can't charge GST (composition or not registered), so it can't raise a tax invoice.");
         }
         if (!credit.claims(tenantId, to.branchId())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "TAXATION_TRANSFER_RECEIVER_NO_CREDIT",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "TAXATION_TRANSFER_RECEIVER_NO_CREDIT",
                     to.legalName() + " can't take input tax credit, so the goods must be billed at their market value. Raise a sales invoice instead.");
         }
         LocalDate today = LocalDate.now(clock.withZone(INDIA));
         boolean inter = TransferTax.interState(from.gstin(), to.gstin());
-        List<Line> lines = new ArrayList<>();
-        for (TransferInvoiceStore.Sent s : store.lines(tenantId, transferId)) {
+        List<Taxed> lines = new ArrayList<>();
+        for (Goods s : invoices.findSent(tenantId, transferId).stream().map(mapper::toGoods).toList()) {
             if (s.hsn() == null || s.hsn().isBlank()) {
                 throw rateMissing(s.itemName() + " has no HSN code. Add it on the medicine first.", s);
             }
@@ -146,106 +140,100 @@ public class TransferInvoiceService {
             if (rate.cess().signum() > 0) {
                 throw rateMissing("HSN " + s.hsn() + " (" + s.itemName() + ") carries cess, which a transfer invoice can't show yet.", s);
             }
-            TransferTax tax = TransferTax.of(s.qty(), s.purchaseRate(), rate.rate(), inter);
-            lines.add(new Line(s.lineNo(), s.itemId(), s.itemName(), s.hsn(), s.batchNo(), s.expiry(), s.qty(), s.purchaseRate(), tax.taxable(),
-                    rate.rate(), tax.cgst(), tax.sgst(), tax.igst()));
+            lines.add(new Taxed(s, rate.rate(), TransferTax.of(s.qty(), s.rate(), rate.rate(), inter)));
         }
-        BigDecimal taxable = sum(lines, Line::taxable);
+        BigDecimal taxable = sum(lines, TransferTax::taxable);
         if (taxable.signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "TAXATION_TRANSFER_NO_VALUE",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "TAXATION_TRANSFER_NO_VALUE",
                     "These batches have no purchase rate, so the goods have no value to invoice.");
         }
-        BigDecimal cgst = sum(lines, Line::cgst);
-        BigDecimal sgst = sum(lines, Line::sgst);
-        BigDecimal igst = sum(lines, Line::igst);
-        UUID fyId = years.forBranchOn(from.branchId(), today).orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY,
+        BigDecimal cgst = sum(lines, TransferTax::cgst);
+        BigDecimal sgst = sum(lines, TransferTax::sgst);
+        BigDecimal igst = sum(lines, TransferTax::igst);
+        UUID fyId = years.forBranchOn(from.branchId(), today).orElseThrow(() -> new MarunthagamException(ErrorKind.RULE_VIOLATION,
                 "TAXATION_TRANSFER_NO_FINANCIAL_YEAR", "There is no financial year for today's date. Ask the owner to set up the books.")).id();
         String docNo = numbers.next(from.branchId(), DOC_TYPE, fyId, null).number();
-        Invoice v = new Invoice(Uuids.v7(), transferId, from.companyId(), to.companyId(), from.branchId(), to.branchId(), fyId, docNo, today,
-                from.legalName(), from.gstin(), from.address(), to.legalName(), to.gstin(), to.address(), to.gstin().substring(0, 2), inter, taxable,
-                cgst, sgst, igst, taxable.add(cgst).add(sgst).add(igst), "POSTED", null, null);
-        store.insert(tenantId, v, lines, TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.STOCK_TRANSFER, transferId, "Tax invoice " + docNo + " for stock transfer " + t.docNo())
-                .after(Map.of("docNo", docNo, "taxable", money(taxable), "total", money(v.grandTotal()))));
+        TransferInvoice v = invoices.saveAndFlush(new TransferInvoice(tenantId, transferId, from, to, fyId, docNo, today, inter,
+                new TransferInvoice.Totals(taxable, cgst, sgst, igst), TenantContext.userId().orElse(null), clock.instant()));
+        invoiceLines.saveAllAndFlush(lines.stream().map(l -> new TransferInvoiceLine(v, l.goods(), l.gstRate(), l.tax())).toList());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.STOCK_TRANSFER, transferId, "Tax invoice " + docNo + " for stock transfer " + t.getDocNo())
+                .after(Map.of("docNo", docNo, "taxable", money(taxable), "total", money(v.getGrandTotal()))));
         events.publishEvent(event(tenantId, v, false));
         return view(tenantId, t, v);
     }
 
     @Transactional
-    public View cancel(UUID transferId, String reasonText) {
-        permissions.require(MANAGE);
+    public TransferInvoiceResponse cancel(UUID transferId, CancelTransferInvoiceRequest request) {
         UUID tenantId = TenantContext.requireTenantId();
         Transfer t = transfer(tenantId, transferId, true);
         requireSender(tenantId, t);
-        Invoice v = store.ofTransfer(tenantId, transferId).filter(x -> "POSTED".equals(x.status())).orElseThrow(TransferInvoiceService::none);
-        if (!"IN_TRANSIT".equals(t.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "TAXATION_TRANSFER_RECEIVED",
+        TransferInvoice v = ofTransfer(tenantId, transferId).filter(TransferInvoice::isPosted).orElseThrow(TransferInvoiceService::none);
+        if (!"IN_TRANSIT".equals(t.getStatus())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "TAXATION_TRANSFER_RECEIVED",
                     "The goods were received, so this invoice stands. Send them back with a new transfer.");
         }
         if (!sameMonth(v)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "TAXATION_TRANSFER_PERIOD_PASSED",
+            throw new MarunthagamException(ErrorKind.CONFLICT, "TAXATION_TRANSFER_PERIOD_PASSED",
                     "This invoice belongs to an earlier month's GST return. Receive the goods and send them back with a new transfer.");
         }
-        String reason = reasonText == null ? "" : reasonText.trim();
+        String reason = request.reason() == null ? "" : request.reason().trim();
         if (reason.length() < 3 || reason.length() > 200 || reason.matches(".*\\p{Cntrl}.*")) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "TAXATION_TRANSFER_REASON_INVALID", "Give a reason of 3 to 200 characters.").setProperty("field", "reason");
+            throw new MarunthagamException(ErrorKind.INVALID, "TAXATION_TRANSFER_REASON_INVALID", "Give a reason of 3 to 200 characters.").setProperty("field", "reason");
         }
-        store.cancel(tenantId, v.id(), reason, TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.STOCK_TRANSFER, transferId, "Cancelled tax invoice " + v.docNo() + ": " + reason));
+        v.cancel(reason, TenantContext.userId().orElse(null), clock.instant());
+        invoices.flush();
+        audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.STOCK_TRANSFER, transferId, "Cancelled tax invoice " + v.getDocNo() + ": " + reason));
         events.publishEvent(event(tenantId, v, true));
-        return view(tenantId, t, store.ofTransfer(tenantId, transferId).orElseThrow());
+        return view(tenantId, t, v);
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private static TransferInvoicePosted event(UUID tenantId, Invoice v, boolean cancelled) {
-        return new TransferInvoicePosted(tenantId, v.id(), v.fromBranchId(), v.toBranchId(), v.docNo(), v.docDate(), v.taxable(), v.cgst(), v.sgst(), v.igst(), cancelled);
+    private static TransferInvoicePosted event(UUID tenantId, TransferInvoice v, boolean cancelled) {
+        return new TransferInvoicePosted(tenantId, v.getId(), v.getFromBranchId(), v.getToBranchId(), v.getDocNo(), v.getDocDate(), v.getTaxableTotal(), v.getCgstTotal(), v.getSgstTotal(), v.getIgstTotal(), cancelled);
     }
 
     private Transfer transfer(UUID tenantId, UUID id, boolean forUpdate) {
-        return store.transfer(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist."));
+        return (forUpdate ? invoices.findTransferForUpdate(tenantId, id) : invoices.findTransfer(tenantId, id)).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "INVENTORY_TRANSFER_NOT_FOUND", "This stock transfer doesn't exist."));
     }
 
     private boolean sends(UUID tenantId, Transfer t) {
-        return branchAccess.usable(tenantId, TenantContext.userId().orElse(null), List.of(t.fromBranchId())).contains(t.fromBranchId());
+        return branchAccess.usable(tenantId, TenantContext.userId().orElse(null), List.of(t.getFromBranchId())).contains(t.getFromBranchId());
     }
 
     private void requireSender(UUID tenantId, Transfer t) {
         if (!sends(tenantId, t)) {
-            throw new MarunthagamException(HttpStatus.FORBIDDEN, "TAXATION_TRANSFER_NOT_YOUR_BRANCH", "Only someone who works at the sending branch can do this.");
+            throw new MarunthagamException(ErrorKind.FORBIDDEN, "TAXATION_TRANSFER_NOT_YOUR_BRANCH", "Only someone who works at the sending branch can do this.");
         }
     }
 
-    private boolean sameMonth(Invoice v) {
-        return YearMonth.from(v.docDate()).equals(YearMonth.now(clock.withZone(INDIA)));
+    private boolean sameMonth(TransferInvoice v) {
+        return YearMonth.from(v.getDocDate()).equals(YearMonth.now(clock.withZone(INDIA)));
     }
 
     private static MarunthagamException none() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "TAXATION_TRANSFER_INVOICE_NOT_FOUND", "This transfer has no tax invoice.");
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "TAXATION_TRANSFER_INVOICE_NOT_FOUND", "This transfer has no tax invoice.");
     }
 
-    private static MarunthagamException rateMissing(String message, TransferInvoiceStore.Sent s) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "TAXATION_TRANSFER_RATE_MISSING", message).setProperty("itemId", s.itemId().toString());
+    private static MarunthagamException rateMissing(String message, Goods s) {
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, "TAXATION_TRANSFER_RATE_MISSING", message).setProperty("itemId", s.itemId().toString());
     }
 
-    private static BigDecimal sum(List<Line> lines, Function<Line, BigDecimal> f) {
-        return lines.stream().map(f).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
+    private static BigDecimal sum(List<Taxed> lines, Function<TransferTax, BigDecimal> f) {
+        return lines.stream().map(Taxed::tax).map(f).reduce(BigDecimal.ZERO.setScale(2), BigDecimal::add);
     }
 
     private static String money(BigDecimal v) {
         return TaxSum.money(v);
     }
 
-    private static String plain(BigDecimal v) {
-        return v.signum() == 0 ? "0" : v.stripTrailingZeros().toPlainString();
+    /** The live invoice of the transfer, else the last cancelled one. */
+    private Optional<TransferInvoice> ofTransfer(UUID tenantId, UUID transferId) {
+        return invoices.findOfTransfer(tenantId, transferId, Limit.of(1)).stream().findFirst();
     }
 
-    private View view(UUID tenantId, Transfer t, Invoice v) {
-        List<LineView> lines = store.invoiceLines(tenantId, v.id()).stream().map(l -> new LineView(l.lineNo(), l.itemName(), l.hsn(), l.batchNo(), l.expiry(),
-                plain(l.qty()), plain(l.rate()), money(l.taxable()), plain(l.gstRate()), money(l.cgst()), money(l.sgst()), money(l.igst()))).toList();
-        boolean canCancel = "POSTED".equals(v.status()) && "IN_TRANSIT".equals(t.status()) && sameMonth(v) && permissions.has(MANAGE) && sends(tenantId, t);
-        return new View(v.id(), t.id(), t.docNo(), v.docNo(), v.docDate(), v.status(), v.cancelReason(), new PartyView(v.fromName(), v.fromGstin(), v.fromAddress()),
-                new PartyView(v.toName(), v.toGstin(), v.toAddress()), v.placeOfSupply(), v.interState(), lines, money(v.taxable()), money(v.cgst()), money(v.sgst()),
-                money(v.igst()), money(v.grandTotal()), canCancel);
+    private TransferInvoiceResponse view(UUID tenantId, Transfer t, TransferInvoice v) {
+        boolean canCancel = v.isPosted() && "IN_TRANSIT".equals(t.getStatus()) && sameMonth(v) && permissions.has(MANAGE) && sends(tenantId, t);
+        return mapper.toResponse(v, t.getDocNo(), invoiceLines.findOfInvoice(tenantId, v.getId()), canCancel);
     }
 }
