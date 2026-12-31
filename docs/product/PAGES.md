@@ -150,7 +150,7 @@ Medicine fields (required unless noted): product name, generic name, brand, manu
 | Purchase verification | `/purchase/verification` | Verify quantity and batch against PO/GRN | PUR-14 | P3 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Purchase return | `/purchase/returns` | Return to supplier | RET-03 | P4 | Kamesh | Ashok | OW BM IM | Prakalya |
 | Purchase debit note | `/purchase/debit-notes` | Supplier adjustment | RET-03 | P4 | Kamesh | Ashok | OW AC | Prakalya |
-| Purchase payment | `/finance/payments/new?type=supplier` | Supplier payment | ACC-02 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
+| Purchase payment | `/finance/payments/new?type=supplier` | Supplier payment; `type=customer` records a customer receipt | ACC-02 | P5 | Nitheesh | Nitheesh | OW AC | Ashok |
 | Pending purchases | `/purchase/pending` | Unreceived / partially received orders | PUR-13 | P3 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Purchase history | `/reports/purchase` | Historical transactions | RPT-03 | P3 | Nitheesh | Gokul | OW BM IM AC AU | Meyyarivu |
 | Purchase price analysis | `/purchase/price-analysis` | Compare supplier prices | PUR-09, PUR-15 | P5 | Kamesh | Meyyarivu | OW IM | Ashok |

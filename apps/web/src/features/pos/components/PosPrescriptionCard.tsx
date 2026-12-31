@@ -91,7 +91,7 @@ function DoctorSearch({ onPick }: { onPick: (doctor: BillDoctor) => void }) {
         searching={list.isFetching}
         active={Boolean(q)}
         error={list.isError ? problemMessage(list.error, "Couldn't search the doctors.") : null}
-        emptyText="No doctor matches. Add them under Masters, Doctors."
+        emptyText="No doctor matches." emptyAdd="doctor"
         onPick={(id) => onPick({ id, name: rows?.find((d) => d.id === id)?.name ?? "" })}
       />
     </div>

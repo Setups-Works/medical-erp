@@ -93,13 +93,13 @@ export function receiptProblem(code: string | undefined, detail: string | undefi
     case "RECEIPT_BRANCH_NOT_FOUND":
       return "This branch doesn't exist.";
     case "RECEIPT_NO_FINANCIAL_YEAR":
-      return "There is no financial year for that date. Ask the owner to set up the books.";
+      return "There is no financial year for that date.";
     case "TENANCY_NUMBER_SERIES_MISSING":
-      return "No receipt number series is set up for this branch. Ask the owner to add one in Number series (type Customer receipt).";
+      return "No receipt number series is set up for this branch.";
     case "TENANCY_NUMBER_SERIES_INACTIVE":
-      return "The receipt number series of this branch is switched off. Ask the owner to switch it on in Number series.";
+      return "The receipt number series of this branch is switched off.";
     case "TENANCY_NUMBER_SERIES_EXHAUSTED":
-      return "The receipt number series of this branch has run out of numbers. Ask the owner to extend it in Number series.";
+      return "The receipt number series of this branch has run out of numbers.";
     case "COMMON_IDEMPOTENCY_MISMATCH":
       return "This receipt was already sent with different details. Close this form and start again.";
     default:

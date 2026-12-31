@@ -94,7 +94,7 @@ export function MergeOrdersScreen() {
             searching={supplierHits.isFetching}
             active
             error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-            emptyText="No active supplier matches."
+            emptyText="No active supplier matches." emptyAdd="supplier"
             onPick={(id) => pick(id, supplierHits.data?.items?.find((s) => s.id === id)?.name)}
           />
         </div>

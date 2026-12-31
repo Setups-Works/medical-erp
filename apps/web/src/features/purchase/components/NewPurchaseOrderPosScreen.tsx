@@ -8,6 +8,7 @@ import { isApiError } from "@marunthagam/api-client";
 import type { PurchaseOrderDetail, PurchaseOrderOptions } from "@marunthagam/api-client";
 import { BarcodeInput, Button, Callout, ConfirmDialog, DatePicker, Field, Icon, Input, Kbd, Select, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
 import { purchaseOrderFormFor } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { BillingFrame } from "@/components/BillingFrame";
 import { BillingSetupDialog } from "@/components/BillingSetupDialog";
 import { PartyFacts } from "@/components/PartyFacts";
@@ -25,7 +26,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { FieldRow } from "@/components/FieldRow";
 import { useCreateOrder, useOrder, useOrderOptions, useRateLookup, useUpdateOrder } from "../queries";
-import { NUMBER_SERIES_HREF, ORDERS_HREF, canEdit, isNumberSeriesMissing, isStale, lineAmount, orderErrorMessage, orderHref, orderSubtotal, trimDecimal } from "../utils";
+import { ORDERS_HREF, canEdit, isStale, lineAmount, orderErrorMessage, orderHref, orderSubtotal, trimDecimal } from "../utils";
 import { SearchPicker } from "./SearchPicker";
 
 /**
@@ -120,6 +121,7 @@ function OrderForm({ options, order }: { options: PurchaseOrderOptions; order?: 
   const [stale, setStale] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const search = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const create = useCreateOrder();
@@ -236,7 +238,11 @@ function OrderForm({ options, order }: { options: PurchaseOrderOptions; order?: 
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't create the order. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isNumberSeriesMissing(e)) return setSeriesError(orderErrorMessage(e, "Numbering for purchase orders isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(orderErrorMessage(e, "Numbering for purchase orders isn't set up."));
+      }
       setFormError(orderErrorMessage(e, "Couldn't create the order. Try again."));
     }
   };
@@ -288,13 +294,11 @@ function OrderForm({ options, order }: { options: PurchaseOrderOptions; order?: 
         notices={(seriesError || stale) && (
           <>
             {seriesError && (
-              <Callout
+              <SetupNotice
                 tone="critical"
-                title="Order numbering isn't set up"
-                action={<Link href={NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Open Number series</Link>}
-              >
+                title={setupNeed === "numbering" ? "Order numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={undefined} onAdded={() => setSeriesError(null)}>
                 <span data-testid="po-series-error">{seriesError}</span>
-              </Callout>
+              </SetupNotice>
             )}
             {stale && <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => window.location.reload()}>Reload</Button>}
           </>
@@ -447,7 +451,7 @@ function OrderDialog({ open, started, head, branches, minDate, onClose, onSave }
               searching={hits.isFetching}
               active
               error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
                 const s = hits.data?.items?.find((x) => x.id === id);
                 if (!s?.id) return;

@@ -228,7 +228,7 @@ test.describe("stock adjustments: writing one", () => {
     await openList(page);
     await startAdjustment(page, { reason: "Damaged", note: "Broken vial", search: "PCM-A1", qty: "-1" });
     await page.getByRole("button", { name: "Send for approval" }).click();
-    await expect(page.getByText("No adjustment number series is set up for this branch. Ask the owner to add one in Number series.")).toBeVisible();
+    await expect(page.getByText("No adjustment number series is set up for this branch.")).toBeVisible();
 
     await page.evaluate(() => sessionStorage.setItem("meno.mock.adjustments", "fy-closed"));
     await page.getByRole("button", { name: "Send for approval" }).click();

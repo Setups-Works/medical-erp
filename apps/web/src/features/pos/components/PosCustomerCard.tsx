@@ -137,7 +137,7 @@ function CustomerSearch({ onPick, onNew }: { onPick: (customer: BillCustomer) =>
         searching={hits.isFetching}
         active={Boolean(q)}
         error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
-        emptyText="No active customer matches."
+        emptyText="No active customer matches." emptyAdd="customer"
         onPick={(id) => {
           const hit = rows?.find((c) => c.id === id);
           onPick({ id, name: hit?.name ?? "", phone: hit?.phone });

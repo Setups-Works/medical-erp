@@ -92,7 +92,7 @@ export function PriceRatesPanel({ list, canManage }: { list: PriceList; canManag
               searching={hits.isFetching}
               active={Boolean(itemQ)}
               error={hits.isError ? problemMessage(hits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches."
+              emptyText="No active medicine matches." emptyAdd="medicine"
               onPick={(itemId) => pick({ id: itemId, name: hits.data?.items?.find((i) => i.id === itemId)?.name ?? "this medicine" })}
             />
           )}

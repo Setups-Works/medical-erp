@@ -304,3 +304,6 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 
 - Sales invoice lines: the batch must belong to the medicine (`SALES_BATCH_INVALID`), be ACTIVE (`SALES_BATCH_BLOCKED`), be outside `stock.expiry_block_days` (`SALES_BATCH_EXPIRED`) and not be on the banned / recalled list (`INVENTORY_ITEM_PROHIBITED`). Posting checks again under a lock, so an old draft can't slip through.
 - Counter search returns `blockedReason` for a medicine that can't be sold. Sales orders refuse a listed medicine.
+
+## Starter payment modes (V202612320700)
+- `StarterPaymentModes` listens to `tenancy.api.CompanySetUp`: a business without any payment mode gets the rows of `starter_payment_mode`. A business that has even one mode (active or not) keeps exactly its own list. They are ordinary modes: rename or switch off in Document masters.

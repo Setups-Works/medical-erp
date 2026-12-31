@@ -11,6 +11,7 @@ import type { CustomerClaimDetail, CustomerClaimOptions } from "@marunthagam/api
 import { d, fixed } from "@marunthagam/billing-engine";
 import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { CUSTOMER_CLAIM_BREAKAGE_TYPE, CUSTOMER_CLAIM_EXPIRY_TYPE, CLAIM_DEFAULT_BATCH_NO_MAX, CLAIM_DEFAULT_LINE_NOTES_MAX, CLAIM_DEFAULT_MAX_LINES, CLAIM_DEFAULT_NOTES_MAX, CUSTOMER_CLAIM_DEFAULT_INVOICE_REF_MAX, customerClaimFormFor, type CustomerClaimForm, type CustomerClaimPolicy, type CustomerClaimValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { DocumentForm, countProblems } from "@/components/DocumentForm";
 import { DocumentLines } from "@/components/DocumentLines";
 import { DocumentTotals } from "@/components/DocumentTotals";
@@ -25,7 +26,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateCustomerClaim, useCustomerClaim, useCustomerClaimOptions, useUpdateCustomerClaim } from "../customerClaimQueries";
-import { CUSTOMER_CLAIMS_HREF, CUSTOMER_CLAIM_NOT_BUILT, CUSTOMER_CLAIM_NUMBER_SERIES_HREF, canAnswerCustomerClaim, customerClaimErrorMessage, isCustomerClaimNumberSeriesMissing, todayIso } from "../customerClaimUtils";
+import { CUSTOMER_CLAIMS_HREF, CUSTOMER_CLAIM_NOT_BUILT, canAnswerCustomerClaim, customerClaimErrorMessage, todayIso } from "../customerClaimUtils";
 import { lineAmount } from "./ClaimLinesGrid";
 import { CustomerClaimLinesGrid } from "./CustomerClaimLinesGrid";
 
@@ -151,6 +152,7 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState(false);
 
   // Customer: search the active customers and retailers (the first page shows before anything is typed).
@@ -203,7 +205,11 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the claim. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isCustomerClaimNumberSeriesMissing(e)) return setSeriesError(customerClaimErrorMessage(e, "Numbering for customer claims isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(customerClaimErrorMessage(e, "Numbering for customer claims isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<CustomerClaimForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
       if (field) return form.setError(field as Path<CustomerClaimForm>, { type: "server", message: customerClaimErrorMessage(e, "Check this field.") });
@@ -239,19 +245,11 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
         data-testid="ccl-form"
       >
         {seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={CUSTOMER_CLAIM_NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="ccl-series-link">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={form.getValues("branchId")} onAdded={() => setSeriesError(null)} fixTestId="ccl-series-link">
             <span data-testid="ccl-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
 
         <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="ccl-details">
@@ -270,7 +268,7 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
               searching={customerHits.isFetching}
               active
               error={customerHits.isError ? problemMessage(customerHits.error, "Couldn't search the customers.") : null}
-              emptyText="No active customer matches."
+              emptyText="No active customer matches." emptyAdd="customer"
               onPick={(id) => {
                 const c = customerHits.data?.items?.find((x) => x.id === id);
                 if (!c?.id) return;
@@ -333,7 +331,7 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
               searching={medicineHits.isFetching}
               active={Boolean(medicineQ)}
               error={medicineHits.isError ? problemMessage(medicineHits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches. Try another name or code."
+              emptyText="No active medicine matches. Try another name or code." emptyAdd="medicine"
               onPick={addMedicine}
               disabled={isSubmitting}
               inputRef={medicineInput}

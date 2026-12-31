@@ -41,7 +41,7 @@ export function ImportCodeRow({ code, name, chosen, index, onChoose, children }:
           searching={found.isFetching}
           active={Boolean(q)}
           error={found.isError ? problemMessage(found.error, "Couldn't search the medicines.") : null}
-          emptyText="No active medicine matches."
+          emptyText="No active medicine matches." emptyAdd="medicine"
           onPick={(id) => onChoose({ itemId: id, itemName: found.data?.items?.find((i) => i.id === id)?.name ?? "" })}
         />
       )}

@@ -201,6 +201,14 @@ public class NumberSeriesStore {
         return made == 1 ? Optional.of(id) : Optional.empty();
     }
 
+    /** One series per branch, open year and document type that has none yet (V202612320700); how many were added. */
+    public int addDefaults(UUID tenantId, UUID userId, Instant now) {
+        Integer added = jdbc.queryForObject("select add_default_number_series(:tenantId, cast(:userId as uuid), :now)",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("userId", userId)
+                        .addValue("now", Timestamp.from(now)), Integer.class);
+        return added == null ? 0 : added;
+    }
+
     /** Notes a number a computer gave out itself: the next one is never at or below it. */
     public Optional<UUID> noteIssued(UUID tenantId, UUID branchId, String docType, UUID fyId, UUID deviceId, long sequence, Instant now) {
         return jdbc.queryForList("""

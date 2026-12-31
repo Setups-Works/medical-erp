@@ -32,7 +32,7 @@ audit::api (records set-up changes: business, company, licences, branches, books
   allocator), CHECKs for the prefix shape, padding 1–9, `next_value` range and the 16-character limit, unique per scope and unique
   `(tenant_id, prefix, fy_id)`. Platform list `document_type` (`lookup_option`): INV Sales invoice, PUR Purchase invoice, SR Sales return,
   PR Purchase return, CN Credit note, DN Debit note, RCPT Receipt (the codes FEATURES.md PLT-05 names; the module that creates another
-  document adds its row). **No series are seeded.** `device_id` is a plain nullable uuid: there is no device table yet.
+  document adds its row). **No series were seeded then** (they are since V202612320700). `device_id` is a plain nullable uuid: there is no device table yet.
 - Permission `tenancy.numbering.manage` ("Set up document number series"): OWNER only. Reading needs it too (admin page, PAGES.md: OW).
 - `GET /api/v1/number-series?branchId&docType&fyId&active&page&size` (page envelope; each item: id, branchId, branchName, docType,
   docTypeLabel, fyId, fyLabel "2026-27", deviceId, prefix, padding, nextValue, `preview` = next number as printed, active, `locked`,
@@ -53,8 +53,11 @@ audit::api (records set-up changes: business, company, licences, branches, books
   (PUT takes none of them); never deleted, only inactive, and an inactive series issues nothing; unchanged save = no version or audit entry;
   the FY in the number is the start and end year of its dates; closed financial years are not blocked.
 - ADR-0034: `NumberSeriesFacade.forDevice` makes a computer's own series on demand (`meno.numbering.device`), and `issued` records a number that computer gave out (`TENANCY_DEVICE_NUMBER_INVALID` when it isn't its own).
-- Not built: creating default series at branch / FY creation, any consumer of the
-  allocator (no documents exist yet), a per-document-type default prefix.
+- **Default series** (V202612320700): `DefaultNumberSeries.addMissing` runs when a branch or the books are saved (onboarding and Branches page) and
+  calls the SQL function `add_default_number_series`. A migration that adds a `document_type` ends with
+  `select add_default_number_series(id, null, now()) from tenant` so existing branches get it. Starting a year copies the active series.
+- Not built: any consumer of the
+  allocator (no documents exist yet), an editable per-document-type default prefix.
 
 ## Built so far (03-12-2026, Purchase orders support, Hub BE #1102)
 - `V202612031600` adds the `document_type` option `PO` (Purchase order). `tenancy.api.FinancialYearLookup.forBranchOn(branchId, date)` -> the financial year of the branch's company that contains the date (id, start, end), for modules that number documents (purchase orders use it with `NumberSeriesFacade.next`). Still no default series is created for any document type. `latestStart(tenant, day)` is the start of the latest year begun by a day. `tenancy.api.FinancialYears` is how year closing (accounting) reads, starts, closes and reopens a year.

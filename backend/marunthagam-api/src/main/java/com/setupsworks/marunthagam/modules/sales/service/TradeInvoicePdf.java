@@ -63,6 +63,7 @@ final class TradeInvoicePdf {
     private final PDFont bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
     private final SalesBillPdf.Data d;
     private final SalesInvoiceDetailResponse inv;
+    private final FreeGoods.Lines goods;
     private final SalesPrintTradeResponse trade;
     private final List<Column> columns;
     private final float nameWidth;
@@ -71,6 +72,7 @@ final class TradeInvoicePdf {
     private TradeInvoicePdf(SalesBillPdf.Data d) {
         this.d = d;
         this.inv = d.invoice();
+        this.goods = FreeGoods.onTheirLines(inv.lines());
         this.trade = d.trade();
         List<Column> rest = columns(d);
         this.nameWidth = RIGHT - LEFT - (float) rest.stream().mapToDouble(Column::width).sum();
@@ -149,7 +151,7 @@ final class TradeInvoicePdf {
         List<List<Row>> pages = new ArrayList<>();
         List<Row> page = new ArrayList<>();
         float used = 0;
-        for (SalesInvoiceLineResponse l : inv.lines()) {
+        for (SalesInvoiceLineResponse l : goods.lines()) {
             Row row = new Row(l, wrap(plain, SMALL, l.itemName(), nameWidth - 5));
             if (!page.isEmpty() && used + row.height() > room) {
                 pages.add(page);
@@ -290,7 +292,7 @@ final class TradeInvoicePdf {
             x = LEFT;
             SalesPrintTradeLineResponse extra = extras.get(row.line().lineNo());
             for (Column c : columns) {
-                String value = fit(c.value().apply(row.line(), extra), c.width() - 3);
+                String value = c == columns.get(0) ? String.valueOf(goods.lines().indexOf(row.line()) + 1) : fit(c.value().apply(row.line(), extra), c.width() - 3);
                 if (c.number()) {
                     right(plain, SMALL, x + c.width() - 2, y, value);
                 } else {
@@ -315,7 +317,7 @@ final class TradeInvoicePdf {
         line(totalsLeft, netBottom, totalsLeft, BODY_BOTTOM);
         line(totalsLeft, netTop, RIGHT, netTop);
         text(plain, TEXT, LEFT + 6, BODY_BOTTOM - 13, "Total Qty: " + trade.totalQty());
-        text(plain, TEXT, LEFT + 130, BODY_BOTTOM - 13, "Total Items: " + trade.totalItems());
+        text(plain, TEXT, LEFT + 130, BODY_BOTTOM - 13, "Total Items: " + goods.lines().size());
         if (d.shows("TAX_SUMMARY") && !inv.billOfSupply()) {
             gstTable(BODY_BOTTOM - 20, totalsLeft);
         }
@@ -324,7 +326,7 @@ final class TradeInvoicePdf {
             text(plain, TEXT, LEFT + 220, netBottom + 7, "Due bills: " + trade.dueBills());
         }
 
-        var t = inv.totals();
+        var t = FreeGoods.without(goods.worth(), inv);
         float y = BODY_BOTTOM - 12;
         y = total(totalsLeft, y, "Sub Total", t.gross());
         y = total(totalsLeft, y, "Discount", t.discount());

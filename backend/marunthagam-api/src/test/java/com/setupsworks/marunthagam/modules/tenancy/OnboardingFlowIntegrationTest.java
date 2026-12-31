@@ -128,6 +128,19 @@ class OnboardingFlowIntegrationTest {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.label").value("FY 2026-27"))
                 .andExpect(jsonPath("$.financialYearEnd").value("2027-03-31"));
 
+        // The branch can bill at once: a series per document type and the usual payment modes, each still editable.
+        call(get("/api/v1/number-series?docType=INV"), owner, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].prefix").value("INV"))
+                .andExpect(jsonPath("$.items[0].locked").value(false))
+                .andExpect(jsonPath("$.items[0].preview").value("INV/26-27/00001"));
+        call(get("/api/v1/document-masters/payment-modes"), owner, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalItems").value(5)).andExpect(jsonPath("$.items[?(@.code == 'CASH')].name").value("Cash"));
+        // Saving the books again adds nothing.
+        call(put("/api/v1/onboarding/books"), owner, "{\"financialYearStart\":\"2026-04-01\",\"booksStartDate\":\"2026-11-01\"}")
+                .andExpect(status().isOk());
+        call(get("/api/v1/number-series?docType=INV"), owner, null).andExpect(jsonPath("$.totalItems").value(1));
+        call(get("/api/v1/document-masters/payment-modes"), owner, null).andExpect(jsonPath("$.totalItems").value(5));
+
         // Configuration: keys and values from setting_definition.
         call(put("/api/v1/onboarding/configuration"), owner, "{\"settings\":{\"stock.near_expiry_days\":\"999\"}}")
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("TENANCY_SETTING_INVALID"));
@@ -170,7 +183,6 @@ class OnboardingFlowIntegrationTest {
         call(get("/api/v1/onboarding/go-live"), owner, null)
                 .andExpect(jsonPath("$.ready").value(false))
                 .andExpect(jsonPath("$.checks[?(@.code == 'OWNER_EMAIL_VERIFIED')].passed").value(false))
-                .andExpect(jsonPath("$.checks[?(@.code == 'INVOICE_SERIES')].passed").value(false))
                 .andExpect(jsonPath("$.checks[?(@.code == 'STEP_COMPANY')].passed").value(true));
         call(post("/api/v1/onboarding/go-live"), owner, "{\"goLiveDate\":\"%s\"}".formatted(LocalDate.now()))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TENANCY_NOT_READY"));

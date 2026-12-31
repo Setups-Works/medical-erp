@@ -69,7 +69,7 @@ export function InboxReviewSheet({ bill, onClose }: { bill: InboxBill | null; on
             hits={hits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
             searching={hits.isFetching}
             active
-            emptyText="No supplier matches."
+            emptyText="No supplier matches." emptyAdd="supplier"
             error={errors.supplierId?.message ?? (hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null)}
             onPick={(id) => {
               setSupplierName(hits.data?.items?.find((s) => s.id === id)?.name ?? "");

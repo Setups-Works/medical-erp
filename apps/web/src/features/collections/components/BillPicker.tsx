@@ -43,7 +43,7 @@ export function BillPicker({ picked, onToggle, exclude, max }: { picked: PickedB
           searching={hits.isFetching}
           active={Boolean(q)}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
-          emptyText="No active customer matches."
+          emptyText="No active customer matches." emptyAdd="customer"
           onPick={(id) => setCustomer({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}
         />
       )}

@@ -11,6 +11,7 @@ import type { ItemDetail, SalesOrderDetail, SalesOrderOptions } from "@marunthag
 import { d, fixed } from "@marunthagam/billing-engine";
 import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
 import { salesOrderFormFor, type SalesOrderForm, type SalesOrderValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { BillingFrame } from "@/components/BillingFrame";
 import { BillingSetupDialog } from "@/components/BillingSetupDialog";
 import { countProblems } from "@/components/DocumentForm";
@@ -34,7 +35,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { fetchCustomerRate, useCreateSalesOrder, useCustomerTerms, useSalesOrder, useSalesOrderOptions, useUpdateSalesOrder } from "../queries";
 import { useOrderStock } from "../orderStock";
-import { NUMBER_SERIES_HREF, SALES_ORDERS_HREF, canEdit, isNumberSeriesMissing, isStale, salesLineAmount, salesLineTax, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
+import { SALES_ORDERS_HREF, canEdit, isStale, salesLineAmount, salesLineTax, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
 
 const CODE_FIELD: Partial<Record<string, string>> = {
   SALES_ORDER_EXPECTED_DATE_INVALID: "expectedDate",
@@ -166,6 +167,7 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState(false);
 
   // Customer: search the active customers and retailers (the first page shows before anything is typed).
@@ -250,7 +252,11 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
       if (!isApiError(e)) return setFormError(failed);
       if (order && isStale(e)) return setFormError("Someone else changed this order just now, so your changes were not saved. Open it again from the list to see the latest.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isNumberSeriesMissing(e)) return setSeriesError(salesOrderErrorMessage(e, "Numbering for sales orders isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(salesOrderErrorMessage(e, "Numbering for sales orders isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<SalesOrderForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
       if (field && HEAD_FIELDS.includes(field)) setChoosing(true);
@@ -290,19 +296,11 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
         error={formError ?? addError ?? linesError}
         errorTestId={formError ? "so-error" : addError ? "so-add-error" : "so-lines-error"}
         notices={seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Order numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="so-series-link">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Order numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={form.getValues("branchId")} onAdded={() => setSeriesError(null)} fixTestId="so-series-link">
             <span data-testid="so-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
         search={
           <SearchPicker
@@ -321,7 +319,7 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
               searching={medicineHits.isFetching}
               active={Boolean(medicineQ)}
               error={medicineHits.isError ? problemMessage(medicineHits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches. Try another name or code."
+              emptyText="No active medicine matches. Try another name or code." emptyAdd="medicine"
               onPick={addMedicine}
               disabled={isSubmitting}
               floating
@@ -455,7 +453,7 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
               searching={customerHits.isFetching}
               active
               error={customerHits.isError ? problemMessage(customerHits.error, "Couldn't search the customers.") : null}
-              emptyText="No active customer matches."
+              emptyText="No active customer matches." emptyAdd="customer"
               onPick={(id) => {
                 const c = customerHits.data?.items?.find((x) => x.id === id);
                 if (!c?.id) return;

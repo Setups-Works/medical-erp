@@ -146,7 +146,10 @@ final class SalesBillPdf {
         s.rule();
 
         columns(s, d);
-        for (var l : inv.lines()) {
+        FreeGoods.Lines goods = FreeGoods.onTheirLines(inv.lines());
+        int no = 0;
+        for (var l : goods.lines()) {
+            no++;
             List<String> name = s.wrap(s.plain, 9, l.itemName(), QTY - ITEM - 46);
             List<String> batch = new ArrayList<>();
             if (d.shows("BATCH_EXPIRY")) {
@@ -160,7 +163,7 @@ final class SalesBillPdf {
             if (s.room((name.size() + 1) * 11f)) {
                 columns(s, d);
             }
-            s.text(s.plain, 9, MARGIN, String.valueOf(l.lineNo()));
+            s.text(s.plain, 9, MARGIN, String.valueOf(no));
             s.right(s.plain, 9, QTY, quantity(l.qty()) + (nonZero(l.freeQty()) ? " +" + quantity(l.freeQty()) : ""));
             if (d.shows("MRP") && l.mrp() != null) {
                 s.right(s.plain, 9, MRP, money(l.mrp()));
@@ -225,7 +228,7 @@ final class SalesBillPdf {
             s.rule();
         }
 
-        var t = inv.totals();
+        var t = FreeGoods.without(goods.worth(), inv);
         s.room(110);
         s.total("Sub total", t.gross());
         if (nonZero(t.discount())) {

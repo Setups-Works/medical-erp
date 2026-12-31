@@ -7,7 +7,6 @@ export const SALES_ORDERS_HREF = "/sales/orders/";
 export const NEW_SALES_ORDER_HREF = "/sales/orders/new/";
 /** Query id, not a path id: the static export can't pre-render ids (ADR-0003). */
 export const editSalesOrderHref = (id: string): string => `/sales/orders/edit/?id=${encodeURIComponent(id)}`;
-export const NUMBER_SERIES_HREF = "/admin/number-series/";
 /**
  * "Pending orders" (WHS-02, /sales/orders?status=pending) = confirmed orders not yet dispatched. Dispatch does not exist
  * yet, so for now that is every CONFIRMED order; the list maps the word to the API status.
@@ -46,15 +45,15 @@ const MESSAGES: Record<string, string> = {
   COMMON_VERSION_CONFLICT: "Someone else changed this order just now. The list has been reloaded; check it and try again.",
   COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
   COMMON_IDEMPOTENCY_MISMATCH: "This order was already saved with different details. Reload the page and start a new order.",
-  TENANCY_NUMBER_SERIES_MISSING: "Numbering for sales orders isn't set up for this branch and year. Ask the business owner to add a Sales order series under Number series.",
-  TENANCY_NUMBER_SERIES_INACTIVE: "The sales order series for this branch is switched off. Ask the business owner to turn it on under Number series.",
-  TENANCY_NUMBER_SERIES_EXHAUSTED: "The sales order series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
+  TENANCY_NUMBER_SERIES_MISSING: "Numbering for sales orders isn't set up for this branch and year.",
+  TENANCY_NUMBER_SERIES_INACTIVE: "The sales order series for this branch is switched off.",
+  TENANCY_NUMBER_SERIES_EXHAUSTED: "The sales order series for this branch has run out of numbers.",
   SALES_ORDER_NOT_FOUND: "This sales order doesn't exist any more.",
   SALES_ORDER_NOT_DRAFT: "Only a draft order can be confirmed. The list has been reloaded.",
   SALES_ORDER_NOT_CANCELLABLE: "This order is already cancelled.",
   SALES_ORDER_NO_LINES: "Add at least one medicine before confirming the order.",
-  SALES_ORDER_NO_BRANCH: "You are not assigned to a branch yet. Ask the owner to add you to one.",
-  SALES_ORDER_NO_FINANCIAL_YEAR: "There is no financial year set up for today. Ask the business owner to add it.",
+  SALES_ORDER_NO_BRANCH: "You are not assigned to a branch yet.",
+  SALES_ORDER_NO_FINANCIAL_YEAR: "There is no financial year set up for today.",
   SALES_ORDER_BRANCH_REQUIRED: "Choose the branch this order is for.",
   SALES_ORDER_BRANCH_INVALID: "Choose one of the branches you work at.",
   SALES_ORDER_LINES_REQUIRED: "Add at least one medicine to the order.",
@@ -83,8 +82,6 @@ export function salesOrderErrorMessage(error: unknown, fallback: string): string
 }
 
 export const isStale = (error: unknown) => isApiError(error) && (error.code === "COMMON_VERSION_CONFLICT" || error.code === "SALES_ORDER_NOT_DRAFT" || error.code === "SALES_ORDER_NOT_CANCELLABLE");
-export const isNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
-
 /** Qty / rate as the API prints them ("10.000", "98.5000") → what the person types ("10", "98.5"): text only, no arithmetic. */
 export function trimDecimal(value: string): string {
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;

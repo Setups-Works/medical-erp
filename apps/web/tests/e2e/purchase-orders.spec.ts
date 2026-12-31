@@ -235,7 +235,7 @@ test.describe("purchase orders", () => {
     await qty(page).fill("1");
     await rate(page).fill("98.5");
     await page.getByTestId("pos-save").click();
-    await expect(page.getByTestId("po-series-error")).toContainText("Numbering for purchase orders isn't set up for this branch and year. Ask the business owner to add a Purchase order series under Number series.");
+    await expect(page.getByTestId("po-series-error")).toContainText("Numbering for purchase orders isn't set up for this branch and year.");
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
     await page.getByRole("link", { name: "Open Number series" }).click();
     await expect(page).toHaveURL(/\/admin\/number-series\/$/);

@@ -214,6 +214,12 @@ meno:
       min-search-length: ${MENO_COMPLIANCE_ALERTS_MIN_SEARCH_LENGTH:2}
       default-page-size: ${MENO_COMPLIANCE_ALERTS_DEFAULT_PAGE_SIZE:25}
       max-page-size: ${MENO_COMPLIANCE_ALERTS_MAX_PAGE_SIZE:100}
+  accounting:
+    # The next financial year starts by itself this many days before the current one ends (0 20 0 = 00:20 India time).
+    year-closing:
+      auto-start: ${MENO_ACCOUNTING_YEAR_AUTO_START:true}
+      auto-start-days: ${MENO_ACCOUNTING_YEAR_AUTO_START_DAYS:7}
+      auto-start-cron: ${MENO_ACCOUNTING_YEAR_AUTO_START_CRON:0 20 0 * * *}
   # POS-15: a computer's own number series starts as these letters and a counter, e.g. D1/26-27/00001.
   numbering:
     device:

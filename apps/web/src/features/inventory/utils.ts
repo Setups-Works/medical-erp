@@ -331,7 +331,7 @@ export const batchLine = (b: { itemName?: string; batchNo?: string; qty?: string
 export function adjustmentProblem(code: string | undefined, detail: string | undefined): string | undefined {
   switch (code) {
     case "TENANCY_NUMBER_SERIES_MISSING":
-      return "No adjustment number series is set up for this branch. Ask the owner to add one in Number series.";
+      return "No adjustment number series is set up for this branch.";
     case "INVENTORY_ADJUSTMENT_SELF_APPROVAL":
       return "You wrote this adjustment, so someone else has to decide it.";
     case "INVENTORY_ADJUSTMENT_NOT_PENDING":

@@ -17,6 +17,10 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 public interface YearClosingRepository extends JpaRepository<YearClosing, UUID> {
 
+    /** Every active business; read as the system (RLS bypassed) by the daily job only. */
+    @Query(value = "select id from tenant where status = 'ACTIVE' order by id", nativeQuery = true)
+    List<UUID> activeTenantIds();
+
     /** Oldest first: the last one of a year is the one that counts. */
     List<YearClosing> findByTenantIdOrderByClosedAtAsc(UUID tenantId);
 

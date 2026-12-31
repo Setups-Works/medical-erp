@@ -7,7 +7,6 @@ import { problemMessage } from "@/lib/problem";
 export const GRN_HREF = "/purchase/grn/";
 export const NEW_GRN_HREF = "/purchase/grn/new/";
 export const editGrnHref = (id: string) => `${NEW_GRN_HREF}?edit=${id}`;
-export const GRN_NUMBER_SERIES_HREF = "/admin/number-series/";
 /** A note never moves stock itself: the supplier's bill does, so the same goods are not counted twice. */
 export const GRN_STOCK_NOTE = "A note doesn't change stock by itself. Create the purchase invoice from it, then post the invoice into stock.";
 /** The purchase invoice entry page, filled from this note. */
@@ -38,13 +37,13 @@ const MESSAGES: Record<string, string> = {
   COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
   COMMON_IDEMPOTENCY_MISMATCH: "This note was already saved with different details. Reload the page and start a new note.",
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
-  TENANCY_NUMBER_SERIES_MISSING: "Numbering for goods received notes isn't set up for this branch and year. Ask the business owner to add a Goods received note series under Number series.",
-  TENANCY_NUMBER_SERIES_INACTIVE: "The goods received note series for this branch is switched off. Ask the business owner to turn it on under Number series.",
-  TENANCY_NUMBER_SERIES_EXHAUSTED: "The goods received note series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
+  TENANCY_NUMBER_SERIES_MISSING: "Numbering for goods received notes isn't set up for this branch and year.",
+  TENANCY_NUMBER_SERIES_INACTIVE: "The goods received note series for this branch is switched off.",
+  TENANCY_NUMBER_SERIES_EXHAUSTED: "The goods received note series for this branch has run out of numbers.",
   PURCHASE_GRN_NOT_FOUND: "This goods received note doesn't exist any more.",
   PURCHASE_GRN_NOT_CANCELLABLE: "This goods received note is already cancelled. The list has been reloaded.",
-  PURCHASE_GRN_NO_BRANCH: "You are not assigned to a branch yet. Ask the owner to add you to one.",
-  PURCHASE_GRN_NO_FINANCIAL_YEAR: "There is no financial year set up for today. Ask the business owner to add it.",
+  PURCHASE_GRN_NO_BRANCH: "You are not assigned to a branch yet.",
+  PURCHASE_GRN_NO_FINANCIAL_YEAR: "There is no financial year set up for today.",
   PURCHASE_GRN_BRANCH_REQUIRED: "Choose the branch the goods arrived at.",
   PURCHASE_GRN_BRANCH_INVALID: "Choose one of the branches you work at.",
   PURCHASE_GRN_LINES_REQUIRED: "Add at least one medicine to the goods received note.",
@@ -78,8 +77,6 @@ export function grnErrorMessage(error: unknown, fallback: string): string {
 }
 
 export const isGrnStale = (error: unknown) => isApiError(error) && (error.code === "COMMON_VERSION_CONFLICT" || error.code === "PURCHASE_GRN_NOT_CANCELLABLE");
-export const isGrnNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
-
 /** A line's quantities as they are typed: empty means 0 (the API reads it the same way). Anything else is passed as typed. */
 export const qtyOrUndefined = (v: string | undefined) => {
   const t = (v ?? "").trim();
