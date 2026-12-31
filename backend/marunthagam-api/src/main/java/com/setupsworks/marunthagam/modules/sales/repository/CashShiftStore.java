@@ -105,6 +105,11 @@ public class CashShiftStore {
         // Cash refunds: posted credit notes of the branch settled as REFUND in the window (a credit note has no time of day other than when it was posted).
         BigDecimal refunds = jdbc.queryForObject("select coalesce(sum(cn.grand_total), 0) from sales_credit_note cn where cn.tenant_id = :t and cn.branch_id = :b and cn.status = 'POSTED' and cn.settle_mode = 'REFUND' "
                 + "and cn.posted_at >= :from and (cast(:to as timestamptz) is null or cn.posted_at <= :to)", p, BigDecimal.class);
+        // A return whose money went back online in the same window never left the drawer (POS-08).
+        BigDecimal online = jdbc.queryForObject("select coalesce(sum(f.amount), 0) from payment_gateway_refund f join sales_credit_note cn on cn.id = f.credit_note_id and cn.tenant_id = f.tenant_id "
+                + "where f.tenant_id = :t and f.status <> 'FAILED' and cn.branch_id = :b and cn.status = 'POSTED' and cn.settle_mode = 'REFUND' and cn.posted_at >= :from and f.created_at >= :from "
+                + "and (cast(:to as timestamptz) is null or (cn.posted_at <= :to and f.created_at <= :to))", p, BigDecimal.class);
+        refunds = refunds.subtract(online);
         // Gift vouchers sold for cash, less those refunded in cash (CRM-09).
         BigDecimal vouchers = jdbc.queryForObject("select coalesce(sum(case kind when 'SALE' then amount else -amount end), 0) from gift_voucher_entry e where e.tenant_id = :t and e.branch_id = :b and e.tender = 'CASH' "
                 + "and e.created_at >= :from and (cast(:to as timestamptz) is null or e.created_at <= :to)", p, BigDecimal.class);

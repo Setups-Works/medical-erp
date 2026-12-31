@@ -158,8 +158,8 @@ public class NotificationChannelService {
             String text = notice.title() + (notice.body() == null ? "" : "\n\n" + notice.body());
             sends.add(() -> email.send(new EmailSender.OutgoingEmail(contact.email(), notice.title(), text)));
         }
-        if (wanted.contains(SMS) && contact.mobile() != null && sms.enabled()) {
-            sends.add(() -> sms.send(new SmsSender.OutgoingSms(contact.mobile(), notice.title())));
+        if (wanted.contains(SMS) && contact.mobile() != null && sms.ready(SmsSender.ALERT)) {
+            sends.add(() -> sms.send(SmsSender.OutgoingSms.platform(SmsSender.ALERT, contact.mobile(), notice.title(), notice.title())));
         }
         if (sends.isEmpty()) {
             return;
@@ -204,8 +204,8 @@ public class NotificationChannelService {
                     ? new ChannelState(c.code(), c.label(), true, null)
                     : new ChannelState(c.code(), c.label(), false,
                             "Switch on alert emails in Email settings. Marunthagam also needs a mail server.");
-            case SMS -> sms.enabled() ? new ChannelState(c.code(), c.label(), true, null)
-                    : new ChannelState(c.code(), c.label(), false, "No SMS provider is connected yet.");
+            case SMS -> sms.ready(SmsSender.ALERT) ? new ChannelState(c.code(), c.label(), true, null)
+                    : new ChannelState(c.code(), c.label(), false, sms.enabled() ? "Alerts by SMS need a registered (DLT) template, and there is none yet." : "No SMS provider is connected yet.");
             default -> new ChannelState(c.code(), c.label(), false, "No WhatsApp provider is connected yet.");
         };
     }

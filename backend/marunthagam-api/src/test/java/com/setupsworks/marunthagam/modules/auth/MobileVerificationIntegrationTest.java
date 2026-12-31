@@ -60,7 +60,7 @@ class MobileVerificationIntegrationTest {
 
     @BeforeEach
     void smsOn() {
-        when(smsSender.enabled()).thenReturn(true);
+        when(smsSender.ready("VERIFICATION")).thenReturn(true);
     }
 
     @Test
@@ -125,7 +125,7 @@ class MobileVerificationIntegrationTest {
 
     @Test
     void withNoSmsProviderSendingIsRefusedAndNothingIsSent() throws Exception {
-        when(smsSender.enabled()).thenReturn(false);
+        when(smsSender.ready("VERIFICATION")).thenReturn(false);
         clearInvocations(smsSender);
         SignedUp owner = CrossTenantSupport.signUp(mvc, "otp-off", "otp-terms");
         send(owner).andExpect(status().isServiceUnavailable())

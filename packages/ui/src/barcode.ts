@@ -4,7 +4,7 @@
  *
  * - EAN-13: only for exactly 13 digits whose GS1 check digit is right ({@link isEan13}).
  * - Code 128 (set B, printable ASCII): everything else, such as supplier codes with letters.
- * QR is not built.
+ * QR labels are drawn by the web app (features/catalog/labelRaster.ts).
  */
 
 /** Code 128 bar / space widths for values 0 to 105 (start codes 103 to 105 included), then the stop pattern (7 widths). */

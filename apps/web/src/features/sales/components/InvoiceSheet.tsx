@@ -9,6 +9,7 @@ import { formatStamp } from "@/features/purchase/utils";
 import { PAPER_PAGE, amountInWords, billTitle, isThermal, verifyPath } from "../printUtils";
 import { InvoiceQr } from "./InvoiceQr";
 import { TradeInvoiceSheet } from "./TradeInvoiceSheet";
+import { publicWebOrigin } from "@/lib/publicAddress";
 
 const SIGNED = (rows: SalesPrintTaxRow[] | undefined, key: "cgst" | "sgst" | "igst") => (rows ?? []).some((r) => Number(r[key] ?? 0) !== 0);
 
@@ -26,7 +27,8 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
   const head = view.letterhead;
   const t = inv?.totals;
   const thermal = isThermal(template);
-  const qrValue = token && !view.practice && typeof window !== "undefined" ? `${window.location.origin}${verifyPath(token)}` : null;
+  const web = publicWebOrigin();
+  const qrValue = token && !view.practice && web ? `${web}${verifyPath(token)}` : null;
   const showIgst = SIGNED(view.taxSummary, "igst");
   // A practice bill (AUT-12) must never pass for a real one: neither heading is allowed and there is no QR to verify.
   const gstTitle = billTitle(view);

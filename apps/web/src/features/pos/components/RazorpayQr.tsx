@@ -15,7 +15,7 @@ import { cancelCounterPayment, useAskCounterPayment, useCounterGateway, useCount
 async function stop(p: CounterPayment) {
   try {
     const end = await cancelCounterPayment(p.id ?? "");
-    if (end.status === "PAID") toast.warning(`${formatMoney(end.amount)} was paid online (${end.paymentId}) as the QR was closed. Check it is on the bill, or refund it in Razorpay.`, { duration: Infinity });
+    if (end.status === "PAID") toast.warning(`${formatMoney(end.amount)} was paid online (${end.paymentId}) as the QR was closed. Check it is on the bill, or send it back from Finance, Online payments.`, { duration: Infinity });
   } catch {
     toast.warning(`Couldn't close the online payment QR for ${formatMoney(p.amount)}. Check Razorpay before taking the money again.`, { duration: Infinity });
   }
@@ -38,7 +38,9 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
   /** The customer paid another way: save the bill as it is. */
   onSkip: () => void;
   fallback: React.ReactNode;
-}>(function RazorpayQr({ branchId, total, paid, reference, onPaid, onSkip, fallback }, ref) {
+  /** One part of a split bill: the rest may still have to be entered, so the bill does not always save by itself. */
+  part?: boolean;
+}>(function RazorpayQr({ branchId, total, paid, reference, onPaid, onSkip, fallback, part }, ref) {
   const [shown, setShown] = useState(false);
   const gateway = useCounterGateway(true);
   const [asked, setAsked] = useState<CounterPayment | null>(null);
@@ -113,7 +115,7 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
     },
   }));
 
-  if (paid) return <Callout tone="success"><span role="status" data-testid="pos-online-paid">{formatMoney(paid)} received through Razorpay ({reference}). Save the bill.</span></Callout>;
+  if (paid) return <Callout tone="success"><span role="status" data-testid="pos-online-paid">{formatMoney(paid)} received through Razorpay ({reference}). {part ? "Enter how the rest is paid, then save the bill." : "Save the bill."}</span></Callout>;
   if (!gateway.data?.ready) {
     if (gateway.isError) return <>{fallback}<p className="text-[12px] text-ink-3" data-testid="pos-razorpay-unknown">Couldn&rsquo;t check whether Razorpay is on. Reload the page to try again.</p></>;
     if (fallback || !gateway.data) return fallback;
@@ -136,7 +138,7 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
           tabIndex={-1}
           footer={
             <>
-              <Button variant="outline" onClick={() => { close(); onSkip(); }} data-testid="pos-razorpay-skip">Paid another way, save bill</Button>
+              <Button variant="outline" onClick={() => { close(); onSkip(); }} data-testid="pos-razorpay-skip">{part ? "UPI paid another way" : "Paid another way, save bill"}</Button>
               {!waiting && <Button loading={ask.isPending} onClick={show} data-testid="pos-razorpay-again">New QR</Button>}
             </>
           }
@@ -146,7 +148,7 @@ export const RazorpayQr = forwardRef<RazorpayQrHandle, {
               ? <UpiQr picture={asked.image} amount={asked.amount ?? ""} label={`UPI QR code for ${formatMoney(seen.amount)}`} />
               : <InvoiceQr value={seen.url!} size={280} label={`${asked?.kind === "UPI_QR" ? "UPI" : "Razorpay"} QR code for ${formatMoney(seen.amount)}`} />}</span>}
             <p className="text-[13px] text-ink-2" role="status">
-              {waiting ? "Waiting for the payment. The bill saves by itself when it arrives." : ask.isPending ? "Making the QR…" : status === "EXPIRED" || status === "CANCELLED" ? "This QR has ended without a payment." : ""}
+              {waiting ? part ? "Waiting for the UPI part of this bill." : "Waiting for the payment. The bill saves by itself when it arrives." : ask.isPending ? "Making the QR…" : status === "EXPIRED" || status === "CANCELLED" ? "This QR has ended without a payment." : ""}
             </p>
             {gateway.data.testMode && <p className="text-[12px] text-ink-3">Test mode: no real money moves, and UPI apps can&rsquo;t scan test QRs. Scan with the camera and pay with the UPI ID <span className="font-mono text-ink-2">success@razorpay</span>. Live keys show a QR for UPI apps.</p>}
             {waiting && !gateway.data.testMode && asked?.kind === "LINK" && <p className="text-[12px] text-ink-3">To let customers scan inside their UPI app, ask Razorpay support to switch on QR Codes for your account.</p>}

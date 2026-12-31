@@ -28,14 +28,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class EInvoiceManagementService {
 
     public static final int BULK_MAX = 50;
-    private static final List<String> STATUSES = List.of("PENDING", "MADE", "NOT_REGISTERED");
+    private static final List<String> STATUSES = List.of("PENDING", "MADE", "NOT_REGISTERED", "CANCELLED");
 
     @Schema(name = "EInvoiceRow")
     public record Row(UUID id, String docNo, LocalDate docDate, String customerName, String buyerGstin, String grandTotal, String status, String irn, java.time.Instant ackAt, String provider) {
     }
 
     @Schema(name = "EInvoiceSummary")
-    public record Summary(long pending, long made, long notRegistered, boolean enabled, boolean applicable, String provider, int thresholdCrore, int turnoverCrore, boolean canMake) {
+    public record Summary(long pending, long made, long notRegistered, boolean enabled, boolean applicable, String provider, int thresholdCrore, int turnoverCrore, boolean canMake, long cancelled) {
     }
 
     @Schema(name = "EInvoicePage")
@@ -68,7 +68,7 @@ public class EInvoiceManagementService {
         UUID tenantId = TenantContext.requireTenantId();
         String st = status == null || status.isBlank() || status.equalsIgnoreCase("ALL") ? null : status.trim().toUpperCase(Locale.ROOT);
         if (st != null && !STATUSES.contains(st)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EINVOICE_STATUS_INVALID", "Status must be PENDING, MADE, NOT_REGISTERED or ALL.");
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "EINVOICE_STATUS_INVALID", "Status must be PENDING, MADE, NOT_REGISTERED, CANCELLED or ALL.");
         }
         String search = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         if (!search.isEmpty() && search.length() < 2) {
@@ -81,11 +81,11 @@ public class EInvoiceManagementService {
         long total = store.countEInvoices(tenantId, st, like, from, to);
         long offset = (long) page * size;
         List<Row> rows = offset >= total ? List.of() : store.eInvoices(tenantId, st, like, from, to, (int) offset, size).stream().map(r -> new Row(r.id(), r.docNo(), r.docDate(), r.customerName(), r.buyerGstin(),
-                r.grandTotal().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(), r.irn() != null ? "MADE" : r.buyerGstin() == null || r.buyerGstin().isBlank() ? "NOT_REGISTERED" : "PENDING", r.irn(), r.ackAt(), r.provider())).toList();
+                r.grandTotal().setScale(2, java.math.RoundingMode.HALF_UP).toPlainString(), r.cancelled() ? "CANCELLED" : r.irn() != null ? "MADE" : r.buyerGstin() == null || r.buyerGstin().isBlank() ? "NOT_REGISTERED" : "PENDING", r.irn(), r.ackAt(), r.provider())).toList();
         long[] c = store.eInvoiceCounts(tenantId);
         int threshold = settings.number("einvoice.threshold_crore");
         int turnover = settings.number("einvoice.turnover_crore");
-        return new Page(rows, new Summary(c[0], c[1], c[2], settings.flag("einvoice.enabled"), turnover > threshold, settings.option("einvoice.provider"), threshold, turnover, permissions.has(WholesaleInvoiceService.EINVOICE)),
+        return new Page(rows, new Summary(c[0], c[1], c[2], settings.flag("einvoice.enabled"), turnover > threshold, settings.option("einvoice.provider"), threshold, turnover, permissions.has(WholesaleInvoiceService.EINVOICE), c[3]),
                 page, size, total, (int) ((total + size - 1) / size));
     }
 

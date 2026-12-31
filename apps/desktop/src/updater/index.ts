@@ -1,5 +1,5 @@
 import { app, BrowserWindow, dialog } from "electron";
-import { autoUpdater } from "electron-updater";
+import type { AppUpdater } from "electron-updater";
 
 /**
  * Auto-update from the GitHub Releases of Setups-Works/medical-erp (feed written by electron-builder into the app).
@@ -10,8 +10,13 @@ import { autoUpdater } from "electron-updater";
 const FOUR_HOURS = 4 * 60 * 60 * 1000;
 let manual = false;
 
-export function initUpdater(getWindow: () => BrowserWindow | null): void {
+/** Loaded when it is first needed: it is the largest library the app has, and opening the window must not wait for it. */
+let loaded: AppUpdater | null = null;
+const updater = async (): Promise<AppUpdater> => (loaded ??= (await import("electron-updater")).autoUpdater);
+
+export async function initUpdater(getWindow: () => BrowserWindow | null): Promise<void> {
   if (!app.isPackaged) return;
+  const autoUpdater = await updater();
   autoUpdater.autoDownload = true;
   autoUpdater.autoInstallOnAppQuit = true;
   autoUpdater.on("error", (e) => {
@@ -48,5 +53,5 @@ export function checkForUpdatesNow(): void {
     return;
   }
   manual = true;
-  void autoUpdater.checkForUpdates().catch(() => undefined);
+  void updater().then((u) => u.checkForUpdates()).catch(() => undefined);
 }

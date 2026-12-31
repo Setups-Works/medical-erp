@@ -25,11 +25,31 @@ export const indentForm = z.object({
 });
 
 const address = z.string().trim().max(500).regex(/^https:\/\/[^\s]+$/, "Give a public https address.");
+export const GSP_HEADERS_MAX = 6;
 export const gspForm = z.object({
   einvoiceUrl: address,
   ewayUrl: z.union([z.literal(""), address]),
   authHeader: z.string().trim().max(60).regex(/^[A-Za-z][A-Za-z0-9-]*$/, "Use letters, digits and -."),
   key: z.string().max(2000),
+  cancelUrl: z.union([z.literal(""), address]),
+  /** More headers the provider wants (product, GSTIN, user name). `saved` ones may leave the value empty to keep it. */
+  extraHeaders: z.array(z.object({
+    name: z.string().trim().min(1, "Enter the header's name.").max(60).regex(/^[A-Za-z][A-Za-z0-9_-]*$/, "Use letters, digits, - and _."),
+    value: z.string().trim().max(500).regex(/^[\x20-\x7E]*$/, "Use plain letters, digits and signs."),
+    saved: z.boolean(),
+  }).refine((h) => h.saved || h.value !== "", { message: "Enter the value.", path: ["value"] })).max(GSP_HEADERS_MAX),
+}).superRefine((v, ctx) => {
+  const seen = new Set([v.authHeader.toLowerCase()]);
+  v.extraHeaders.forEach((h, i) => {
+    if (seen.has(h.name.toLowerCase())) ctx.addIssue({ code: "custom", message: "This header is already given.", path: ["extraHeaders", i, "name"] });
+    seen.add(h.name.toLowerCase());
+  });
+});
+
+/** Cancel an e-invoice: a reason of the list and a short note for the portal. */
+export const einvoiceCancelForm = z.object({
+  reason: z.string().min(1, "Choose why it is cancelled."),
+  remark: z.string().trim().min(1, "Write a short note.").max(100, "Use up to 100 characters."),
 });
 
 /** Field name to first message, for a form that shows errors beside its fields. */

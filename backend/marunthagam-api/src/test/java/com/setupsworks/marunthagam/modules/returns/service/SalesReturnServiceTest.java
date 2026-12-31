@@ -41,9 +41,10 @@ class SalesReturnServiceTest {
             mock(com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore.class);
     private final com.setupsworks.marunthagam.modules.sales.api.ReturnCredits credits =
             mock(com.setupsworks.marunthagam.modules.sales.api.ReturnCredits.class);
-    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20),
+    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20, java.util.Set.of()),
             mock(com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore.class),
-            posted, credits);
+            posted, credits, mock(com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade.class),
+            mock(ReturnBranches.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -65,7 +66,7 @@ class SalesReturnServiceTest {
                 LocalDate.of(2026, 12, 3), null, "Asha", null, null, null, "WRONG_ITEM", "Wrong item given", null,
                 status, new BigDecimal("100"), new BigDecimal("6"), new BigDecimal("6"), BigDecimal.ZERO,
                 BigDecimal.ZERO, new BigDecimal("0.5"), new BigDecimal("112.5"), null, null, null,
-                java.time.Instant.now(), 0, 2);
+                java.time.Instant.now(), 0, 2, false);
     }
 
     @Test

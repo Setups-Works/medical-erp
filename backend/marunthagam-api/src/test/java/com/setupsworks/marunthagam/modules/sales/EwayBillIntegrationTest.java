@@ -152,9 +152,9 @@ class EwayBillIntegrationTest {
                     "{\"einvoiceUrl\":\"%s\",\"ewayUrl\":\"%s\",\"authHeader\":\"X-Api-Key\",\"key\":\"test-gsp-key\"}".formatted(gsp.url("/einvoice"), gsp.url("/eway")), null)
                     .andExpect(status().isOk());
             String day = TODAY.format(java.time.format.DateTimeFormatter.ofPattern("dd/MM/yyyy"));
-            gsp.answer(200, "{\"ewayBillNo\":\"181000000001\",\"ewayBillDate\":\"%s 10:00:00 AM\",\"validUpto\":\"%s 11:59:00 PM\"}".formatted(day, day));
+            gsp.answer(200, "{\"ewayBillNo\":\"18100000000001\",\"ewayBillDate\":\"%s 10:00:00 AM\",\"validUpto\":\"%s 11:59:00 PM\"}".formatted(day, day));
             send(o.bearer(), post(through), "", "\"5\"").andExpect(status().isConflict());
-            send(o.bearer(), post(through), "", "\"0\"").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("GENERATED")).andExpect(jsonPath("$.ewbNo").value("181000000001"));
+            send(o.bearer(), post(through), "", "\"0\"").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("GENERATED")).andExpect(jsonPath("$.ewbNo").value("18100000000001"));
             assertThat(gsp.bodies.getLast()).contains("INV-GSP");
         }
     }

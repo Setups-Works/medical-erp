@@ -32,7 +32,8 @@ public class WholesaleInvoiceStore {
     /** What the invoice's header holds about its e-invoice, and who the parties are (for the e-invoice payload). */
     public record Facts(String status, String saleType, UUID branchId, LocalDate docDate, String docNo, String irn, String ackNo, Instant ackAt, String signedQr, String provider, BigDecimal chargesTotal,
             BigDecimal chargesGst, BigDecimal roundOff, BigDecimal grandTotal, String sellerGstin, String sellerName, String sellerAddress, String sellerCity, String sellerPin, String sellerState,
-            String buyerGstin, String buyerName, String buyerAddress, String buyerCity, String buyerPin, String buyerState, String financialYear, boolean billOfSupply) {
+            String buyerGstin, String buyerName, String buyerAddress, String buyerCity, String buyerPin, String buyerState, String financialYear, boolean billOfSupply,
+            Instant cancelledAt, String cancelCode, String cancelRemark, boolean liveEwayBill) {
     }
 
     private final NamedParameterJdbcTemplate jdbc;
@@ -80,7 +81,8 @@ public class WholesaleInvoiceStore {
     }
 
     public Optional<Facts> facts(UUID tenantId, UUID invoiceId) {
-        return jdbc.query("select i.status, i.sale_type, i.branch_id, i.doc_date, i.doc_no, i.einvoice_irn, i.einvoice_ack_no, i.einvoice_ack_at, i.einvoice_signed_qr, i.einvoice_provider, i.charges_total, i.charges_gst_total, "
+        return jdbc.query("select i.status, i.sale_type, i.branch_id, i.doc_date, i.doc_no, i.einvoice_irn, i.einvoice_ack_no, i.einvoice_ack_at, i.einvoice_signed_qr, i.einvoice_provider, i.einvoice_cancelled_at, i.einvoice_cancel_code, i.einvoice_cancel_remark, "
+                + "exists (select 1 from eway_bill e where e.tenant_id = i.tenant_id and e.invoice_id = i.id and e.status = 'GENERATED') as live_eway, i.charges_total, i.charges_gst_total, "
                 + "i.round_off, i.grand_total, i.bill_of_supply, c.gstin as s_gstin, c.legal_name as s_name, c.address_line1 as s_addr, c.city as s_city, c.pin as s_pin, c.state_code as s_state, "
                 + "coalesce(i.customer_gstin, p.gstin) as b_gstin, coalesce(i.customer_name, p.name) as b_name, pa.line1 as b_addr, pa.city as b_city, pa.pincode as b_pin, coalesce(pa.state_code, p.state_code) as b_state, "
                 + "(select to_char(f.start_date, 'YY') || '-' || to_char(f.end_date, 'YY') from financial_year f where f.id = i.fy_id and f.tenant_id = i.tenant_id) as fy "
@@ -91,11 +93,12 @@ public class WholesaleInvoiceStore {
                     return new Facts(rs.getString("status"), rs.getString("sale_type"), rs.getObject("branch_id", UUID.class), rs.getDate("doc_date").toLocalDate(), rs.getString("doc_no"), rs.getString("einvoice_irn"),
                             rs.getString("einvoice_ack_no"), ack == null ? null : ack.toInstant(), rs.getString("einvoice_signed_qr"), rs.getString("einvoice_provider"), rs.getBigDecimal("charges_total"), rs.getBigDecimal("charges_gst_total"),
                             rs.getBigDecimal("round_off"), rs.getBigDecimal("grand_total"), rs.getString("s_gstin"), rs.getString("s_name"), rs.getString("s_addr"), rs.getString("s_city"), rs.getString("s_pin"), rs.getString("s_state"),
-                            rs.getString("b_gstin"), rs.getString("b_name"), rs.getString("b_addr"), rs.getString("b_city"), rs.getString("b_pin"), rs.getString("b_state"), rs.getString("fy"), rs.getBoolean("bill_of_supply"));
+                            rs.getString("b_gstin"), rs.getString("b_name"), rs.getString("b_addr"), rs.getString("b_city"), rs.getString("b_pin"), rs.getString("b_state"), rs.getString("fy"), rs.getBoolean("bill_of_supply"),
+                            instant(rs.getTimestamp("einvoice_cancelled_at")), rs.getString("einvoice_cancel_code"), rs.getString("einvoice_cancel_remark"), rs.getBoolean("live_eway"));
                 }).stream().findFirst();
     }
 
-    public record EInvoiceRow(UUID id, String docNo, LocalDate docDate, String customerName, String buyerGstin, BigDecimal grandTotal, String irn, Instant ackAt, String provider) {
+    public record EInvoiceRow(UUID id, String docNo, LocalDate docDate, String customerName, String buyerGstin, BigDecimal grandTotal, String irn, Instant ackAt, String provider, boolean cancelled) {
     }
 
     private static final String EI_FROM = " from sales_invoice i left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id where i.tenant_id = :t and i.status = 'POSTED' and i.sale_type = 'WHOLESALE'";
@@ -103,7 +106,9 @@ public class WholesaleInvoiceStore {
     private static String eiWhere(String status, String like, java.time.LocalDate from, java.time.LocalDate to, MapSqlParameterSource p) {
         StringBuilder w = new StringBuilder();
         if ("MADE".equals(status)) {
-            w.append(" and i.einvoice_irn is not null");
+            w.append(" and i.einvoice_irn is not null and i.einvoice_cancelled_at is null");
+        } else if ("CANCELLED".equals(status)) {
+            w.append(" and i.einvoice_cancelled_at is not null");
         } else if ("PENDING".equals(status)) {
             w.append(" and i.einvoice_irn is null and not i.bill_of_supply and coalesce(i.customer_gstin, p.gstin) is not null");
         } else if ("NOT_REGISTERED".equals(status)) {
@@ -134,16 +139,16 @@ public class WholesaleInvoiceStore {
     public List<EInvoiceRow> eInvoices(UUID tenantId, String status, String like, LocalDate from, LocalDate to, int offset, int limit) {
         MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId).addValue("o", offset).addValue("n", limit);
         String w = eiWhere(status, like, from, to, p);
-        return jdbc.query("select i.id, i.doc_no, i.doc_date, coalesce(i.customer_name, p.name) as cn, coalesce(i.customer_gstin, p.gstin) as g, i.grand_total, i.einvoice_irn, i.einvoice_ack_at, i.einvoice_provider" + EI_FROM + w
+        return jdbc.query("select i.id, i.doc_no, i.doc_date, coalesce(i.customer_name, p.name) as cn, coalesce(i.customer_gstin, p.gstin) as g, i.grand_total, i.einvoice_irn, i.einvoice_ack_at, i.einvoice_provider, i.einvoice_cancelled_at is not null" + EI_FROM + w
                 + " order by " + ("PENDING".equals(status) ? "i.doc_date, i.doc_no" : "i.doc_date desc, i.doc_no desc") + " offset :o limit :n", p, (rs, n) -> {
                     Timestamp ack = rs.getTimestamp(8);
-                    return new EInvoiceRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getDate(3).toLocalDate(), rs.getString(4), rs.getString(5), rs.getBigDecimal(6), rs.getString(7), ack == null ? null : ack.toInstant(), rs.getString(9));
+                    return new EInvoiceRow(rs.getObject(1, UUID.class), rs.getString(2), rs.getDate(3).toLocalDate(), rs.getString(4), rs.getString(5), rs.getBigDecimal(6), rs.getString(7), ack == null ? null : ack.toInstant(), rs.getString(9), rs.getBoolean(10));
                 });
     }
 
     public long[] eInvoiceCounts(UUID tenantId) {
         MapSqlParameterSource p = new MapSqlParameterSource("t", tenantId);
-        return new long[] { countEInvoices(tenantId, "PENDING", null, null, null), countEInvoices(tenantId, "MADE", null, null, null), countEInvoices(tenantId, "NOT_REGISTERED", null, null, null) };
+        return new long[] { countEInvoices(tenantId, "PENDING", null, null, null), countEInvoices(tenantId, "MADE", null, null, null), countEInvoices(tenantId, "NOT_REGISTERED", null, null, null), countEInvoices(tenantId, "CANCELLED", null, null, null) };
     }
 
     public List<String> itemHsn(UUID tenantId, UUID invoiceId) {
@@ -155,5 +160,16 @@ public class WholesaleInvoiceStore {
         return jdbc.update("update sales_invoice set einvoice_irn = :irn, einvoice_ack_no = :ack, einvoice_ack_at = :at, einvoice_signed_qr = :qr, einvoice_provider = :p, updated_at = :now, updated_by = :u "
                 + "where tenant_id = :t and id = :i and einvoice_irn is null", t(tenantId, invoiceId).addValue("irn", irn).addValue("ack", ackNo).addValue("at", Timestamp.from(ackAt)).addValue("qr", signedQr).addValue("p", provider)
                 .addValue("now", Timestamp.from(now)).addValue("u", userId, Types.OTHER)) == 1;
+    }
+
+    /** Marks the IRN cancelled once; false when it changed or was cancelled meanwhile. The IRN itself stays. */
+    public boolean cancelEinvoice(UUID tenantId, UUID invoiceId, String irn, Instant at, String code, String remark, UUID userId, Instant now) {
+        return jdbc.update("update sales_invoice set einvoice_cancelled_at = :at, einvoice_cancel_code = :c, einvoice_cancel_remark = :r, einvoice_cancelled_by = :u, updated_at = :now, updated_by = :u "
+                + "where tenant_id = :t and id = :i and einvoice_irn = :irn and einvoice_cancelled_at is null", t(tenantId, invoiceId).addValue("irn", irn).addValue("at", Timestamp.from(at)).addValue("c", code)
+                .addValue("r", remark).addValue("now", Timestamp.from(now)).addValue("u", userId, Types.OTHER)) == 1;
+    }
+
+    private static Instant instant(Timestamp t) {
+        return t == null ? null : t.toInstant();
     }
 }

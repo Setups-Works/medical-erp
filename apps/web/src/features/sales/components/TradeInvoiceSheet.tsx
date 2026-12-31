@@ -9,6 +9,7 @@ import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { PAPER_PAGE, amountInWords, billTitle, expiryMonth, tradePages, verifyPath } from "../printUtils";
 import { InvoiceQr } from "./InvoiceQr";
+import { publicWebOrigin } from "@/lib/publicAddress";
 
 type TradeLine = NonNullable<SalesPrintTrade["lines"]>[number];
 type Column = { title: string; width?: string; right?: boolean; value: (l: SalesInvoiceDetailLine, t: TradeLine | undefined) => ReactNode };
@@ -38,7 +39,8 @@ export function TradeInvoiceSheet({ view, trade, copy, token, logoUrl, copyLabel
   const terms = show("TERMS") ? view.design?.terms || view.wording?.terms : null;
   const declaration = show("DECLARATION") ? view.wording?.declaration : null;
   const bank = show("BANK_DETAILS") ? view.wording?.bankDetails : null;
-  const verify = token && show("VERIFY_QR") && !view.practice && typeof window !== "undefined" ? `${window.location.origin}${verifyPath(token)}` : null;
+  const web = publicWebOrigin();
+  const verify = token && show("VERIFY_QR") && !view.practice && web ? `${web}${verifyPath(token)}` : null;
   const credited = !isZero(trade.creditNotes);
 
   return pages.map((page, index) => (

@@ -688,6 +688,9 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           pending={post.isPending}
           start={exchange ? { voucher: exchange.code, amount: rupees(paise(exchange.balance)) } : undefined}
           error={post.isError ? problemMessage(post.error, "Couldn't save the bill. Try again.") : null}
+          online={!local && !practising}
+          paidOnline={tender.paid ? { amount: tender.paid, reference: tender.reference } : undefined}
+          onPaidOnline={(p) => setTender({ code: "UPI", received: "", reference: p.reference, paid: p.amount })}
           onSave={(payments) => void save(payments)}
         />
       )}

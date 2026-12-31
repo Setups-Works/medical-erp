@@ -347,10 +347,10 @@ public class InvitationService {
                     """.formatted(invitation.getFullName(), from, roleLabel, link, days));
             afterCommit(() -> emailSender.send(email));
         }
-        if (invitation.getMobile() != null && smsSender.enabled()) {
+        if (invitation.getMobile() != null && smsSender.ready(SmsSender.INVITATION)) {
             String template = "%s invited you to Marunthagam as %s. Join: %s (valid %d days)";
             // The log-only channel prints logText, so the link token never reaches a log file.
-            OutgoingSms sms = new OutgoingSms(invitation.getMobile(),
+            OutgoingSms sms = OutgoingSms.platform(SmsSender.INVITATION, invitation.getMobile(),
                     template.formatted(business, roleLabel, link, days),
                     template.formatted(business, roleLabel, "[invite link]", days));
             afterCommit(() -> smsSender.send(sms));

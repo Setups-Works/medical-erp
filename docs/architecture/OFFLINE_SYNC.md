@@ -4,15 +4,15 @@
 
 ## 0. What is built (DSK-02, POS-15, 24-12-2026)
 
-Sections 1 to 8 are the design. This is what the code does today (ADR-0029).
+Sections 1 to 8 are the design. This is what the code does today (ADR-0029, ADR-0033).
 
-- **Copy:** `GET /api/v1/pos/offline-catalogue` (`sales.bill.create`, the registered device's branch): medicines with sellable batches, rates, GST and cess, barcodes, salts and listed interactions, the person's discount limit per medicine, counter settings. Kept encrypted by the vault, refreshed while online (every 5 minutes, after a bill and on Sync now). Not billable from after 72 hours or with the clock set back.
+- **Copy:** `GET /api/v1/pos/offline-catalogue` (`sales.bill.create`, the registered device's branch): medicines with sellable batches, rates, GST and cess, barcodes, salts and listed interactions, the person's discount limit per medicine, counter settings. Kept in SQLite, every value encrypted, refreshed while online (every 5 minutes, after a bill and on Sync now). A refresh is `POST /api/v1/pos/offline-catalogue/changes`: the computer sends the hash of each part it holds and gets only the parts that changed. Not billable from after 72 hours or with the clock set back.
 - **Counter:** when the server doesn't answer, search and pricing come from the copy (`@marunthagam/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Walk-in bills with cash, UPI or card only.
 - **Refused offline** because only the server can check or price them: medicines needing a prescription or a schedule register, medicines with no GST rate or whose rate has ended, saved customers, credit, gift vouchers, coupons, offers, loyalty and member benefits, services, kits, substitutes, held bills, discount approval, returns.
 - **Bill:** signed, kept in the outbox, printed as a provisional slip with no number. The server numbers it when it arrives; it applies no offers to a bill priced offline, and holds it back (quarantine) if its total differs.
 - **Restart without a connection:** stays signed in as before (no offline password).
 - **Status bar:** online/offline, the copy's time, waiting bills, Sync now (Ctrl+Alt+S), sync issues (Ctrl+Alt+Y).
-- **Not built:** SQLite / SQLCipher, delta pull and `/sync/push`, a number series per device, offline held bills, returns and day-end, credit sales, the conflict policies of §5 (today a bill the server can't post is quarantined for a manager), PIN sign-in.
+- **Not built:** `/sync/push`, a number series per device, offline held bills, returns and day-end, credit sales, the conflict policies of §5 (today a bill the server can't post is quarantined for a manager), PIN sign-in.
 
 ## 1. Scope — what works offline
 

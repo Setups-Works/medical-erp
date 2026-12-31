@@ -10,6 +10,7 @@ import { dispatchForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { CancelEInvoice } from "./CancelEInvoice";
 import { useMakeEInvoice, useSaveDispatch, useWholesaleInvoice } from "../queries";
 
 const ZONE = "Asia/Kolkata";
@@ -49,7 +50,7 @@ export function WholesaleInvoiceScreen() {
       <PageHeader eyebrow="Wholesale" title={inv?.docNo ?? "Wholesale invoice"} description={`${inv?.customer?.name ?? "Walk-in"} · ${formatDate(inv?.docDate ?? "")} · ${inv?.branchName ?? ""}`} />
       <div className="flex flex-wrap items-center gap-2">
         <Badge tint={inv?.status === "POSTED" ? "green" : "slate"}>{inv?.status === "POSTED" ? "Posted" : inv?.status}</Badge>
-        {v.einvoice?.irn && <Badge tint="blue">E-invoice</Badge>}
+        {v.einvoice?.irn && <Badge tint={v.einvoice.cancelledAt ? "slate" : "blue"}>{v.einvoice.cancelledAt ? "E-invoice cancelled" : "E-invoice"}</Badge>}
         <Link href={`/sales/invoices/detail/?id=${encodeURIComponent(inv?.id ?? "")}`} className="text-[13px] text-ink underline underline-offset-4">Invoice details</Link>
         <Link href={`/sales/invoices/print/?id=${encodeURIComponent(inv?.id ?? "")}`} className="text-[13px] text-ink underline underline-offset-4" data-testid="whi-print">Print (A4)</Link>
       </div>
@@ -116,11 +117,15 @@ function EInvoiceCard({ id, v }: { id: string; v: NonNullable<ReturnType<typeof 
     <Card className="flex flex-col gap-2" data-testid="whi-einvoice">
       <h2 className="text-[14px] font-medium text-ink">E-invoice</h2>
       {e?.irn ? (
+        <>
         <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1 text-[13px]">
           <dt className="text-ink-3">IRN</dt><dd className="break-all font-mono text-[12px] text-ink" data-testid="whi-irn">{e.irn}</dd>
           <dt className="text-ink-3">Acknowledgement</dt><dd className="text-ink">{e.ackNo} · {formatInstantInZone(e.ackAt, ZONE)}</dd>
           <dt className="text-ink-3">Issued by</dt><dd className="text-ink">{e.issuedBy === "TEST" ? "Test provider (not registered with the government portal)" : e.issuedBy}</dd>
+          {e.cancelledAt && <><dt className="text-ink-3">Cancelled</dt><dd className="text-ink" data-testid="whi-einvoice-cancelled">{formatInstantInZone(e.cancelledAt, ZONE)} · {e.cancelReason}</dd></>}
         </dl>
+        {e.canCancel && <CancelEInvoice id={id} e={e} zone={ZONE} />}
+        </>
       ) : (
         <>
           <p className="text-[13px] text-ink-2">{e?.applicable ? "E-invoicing applies to your turnover." : "E-invoicing is not needed at the turnover entered in Settings."}</p>

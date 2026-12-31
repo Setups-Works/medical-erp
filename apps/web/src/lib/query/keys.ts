@@ -470,7 +470,7 @@ export const keys = {
   branchClone: { all: ["branch-clone"] as const, options: ["branch-clone", "options"] as const, preview: (s: string, t: string) => ["branch-clone", "preview", s, t] as const, history: (page: number) => ["branch-clone", "history", page] as const },
   customFields: { all: ["custom-fields"] as const, list: (target: string | undefined) => ["custom-fields", "list", target] as const, options: ["custom-fields", "options"] as const, values: (target: string, recordId: string) => ["custom-fields", "values", target, recordId] as const },
   centralControl: { all: ["central-control"] as const, status: ["central-control", "status"] as const, pushes: (entity: string | undefined, branchId: string | undefined, page: number) => ["central-control", "pushes", entity, branchId, page] as const, overrides: (branchId: string | undefined, entity: string | undefined) => ["central-control", "overrides", branchId, entity] as const, records: (entity: string, q: string) => ["central-control", "records", entity, q] as const },
-  assistant: { all: ["assistant"] as const, home: ["assistant", "home"] as const, conversation: (id: string) => ["assistant", "conversation", id] as const, settings: ["assistant", "settings"] as const, documents: ["assistant", "documents"] as const, documentSearch: (q: string) => ["assistant", "documents", "search", q] as const },
+  assistant: { all: ["assistant"] as const, home: ["assistant", "home"] as const, conversation: (id: string) => ["assistant", "conversation", id] as const, settings: ["assistant", "settings"] as const, items: ["assistant", "items"] as const, documents: ["assistant", "documents"] as const, documentSearch: (q: string) => ["assistant", "documents", "search", q] as const },
   hospital: {
     all: ["hospital"] as const,
     admissions: (status: string, q: string, page: number) => ["hospital", "admissions", status, q, page] as const,
@@ -525,6 +525,11 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["rate-notes", "list", filter, page] as const,
     one: (side: string, id: string) => ["rate-notes", "one", side, id] as const,
     invoices: (side: string, q: string) => ["rate-notes", "invoices", side, q] as const,
+  },
+  onlinePayments: {
+    all: ["online-payments"] as const,
+    list: (filter: unknown, page: number) => ["online-payments", "list", filter, page] as const,
+    one: (id: string) => ["online-payments", "one", id] as const,
   },
   cheques: {
     all: ["cheques"] as const,
@@ -670,6 +675,7 @@ export const keys = {
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
     returnOptions: ["sales", "returns", "options"] as const,
     // new sales return: posted invoices that can still be returned against (RET-01)
+    noBillGoods: (branchId: string, q: string) => ["sales", "returns", "no-bill", branchId, q] as const,
     returnableInvoices: (q: string, branchId: string) => ["sales", "returns", "returnable", q, branchId] as const,
     returnableInvoice: (id: string) => ["sales", "returns", "returnable", "invoice", id] as const,
     // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)

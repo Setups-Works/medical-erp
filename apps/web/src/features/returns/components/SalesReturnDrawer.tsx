@@ -4,13 +4,13 @@ import Link from "next/link";
 import { d, fixed } from "@marunthagam/billing-engine";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { useSalesReturn } from "../salesReturnQueries";
-import { customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
+import { NO_BILL, customerLabel, plainNumber, restockLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
 /**
  * Read-only look at one sales return in the side drawer: the customer and branch, the date and reason, the invoice it goes
  * against (plain text: there is no invoice page yet), every line (medicine, batch, quantity, rate, GST, total and whether it
- * goes back to stock) and the totals. Fetched only while open. A return can't be edited here; a draft is posted on its details page.
+ * goes back to stock) and the totals. Fetched only while open. A draft is changed and posted on its details page.
  */
 export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
   const ret = useSalesReturn(id);
@@ -44,7 +44,7 @@ export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose:
             <Row label="Branch" value={r.branchName} />
             <Row label="Return date" value={formatDate(r.returnDate)} />
             <Row label="Reason" value={r.reasonLabel} />
-            <Row label="Against invoice" value={r.invoice ? [r.invoice.docNo, r.invoice.docDate ? formatDate(r.invoice.docDate) : null].filter(Boolean).join(" · ") : "None"} />
+            <Row label="Against invoice" value={r.invoice ? [r.invoice.docNo, r.invoice.docDate ? formatDate(r.invoice.docDate) : null].filter(Boolean).join(" · ") : r.noBill ? NO_BILL : "None"} />
             {r.postedAt && <Row label="Posted" value={formatDate(r.postedAt)} />}
             {r.cancelledAt && <Row label="Cancelled" value={formatDate(r.cancelledAt)} />}
             {r.cancelReason && <Row label="Cancel reason" value={r.cancelReason} />}
@@ -91,7 +91,7 @@ export function SalesReturnDrawer({ id, onClose }: { id: string | null; onClose:
           <p className="text-[12.5px] text-ink-3">Stock goes back only for lines marked saleable, and only when the return is posted.</p>
           {r.status === "DRAFT" && (
             <Link href={`/sales/returns/detail/?id=${r.id}`} className="self-start text-[13px] text-ink underline">
-              Open to post
+              Open to edit or post
             </Link>
           )}
         </div>

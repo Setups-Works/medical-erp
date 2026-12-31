@@ -9,6 +9,7 @@ import { paymentGatewayForm, type PaymentGatewayValues } from "@marunthagam/vali
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { publicApiOrigin } from "@/lib/publicAddress";
 
 /** ADM-01: the payment link provider: keys, test, status and last error. */
 export function PaymentLinksCard() {
@@ -18,6 +19,8 @@ export function PaymentLinksCard() {
   const form = useForm<PaymentGatewayValues>({ resolver: zodResolver(paymentGatewayForm), defaultValues: { keyId: "", keySecret: "", enabled: true } });
   const save = useMutation({ mutationFn: (v: PaymentGatewayValues) => api.put("/api/v1/payment-gateway", { body: v }), onSuccess: (d) => { qc.setQueryData(keys.paymentGateway, d); void qc.invalidateQueries({ queryKey: keys.pos.gateway }); } });
   const test = useMutation({ mutationFn: () => api.post("/api/v1/payment-gateway/test"), onSuccess: (d) => qc.setQueryData(keys.paymentGateway, d) });
+  const hook = useMutation({ mutationFn: () => api.post("/api/v1/payment-gateway/webhook"), onSuccess: (made) => qc.setQueryData(keys.paymentGateway, (old: object | undefined) => ({ ...old, webhookPath: made.path, webhookLastAt: undefined })) });
+  const address = (path: string) => `${publicApiOrigin()}${path}`;
   const submit = form.handleSubmit(async (v) => {
     setError(null);
     try {
@@ -62,6 +65,28 @@ export function PaymentLinksCard() {
           </Button>
         </div>
       </form>
+      {d?.connected && (
+        <section className="flex flex-col gap-2 border-t border-line pt-3" data-testid="gateway-webhook">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[13px] font-medium text-ink">Automatic payment updates</h3>
+            <Badge tint={d.webhookLastAt ? "green" : undefined}>{!d.webhookPath ? "Not set up" : d.webhookLastAt ? "Working" : "Waiting for the first message"}</Badge>
+          </div>
+          <p className="text-[12.5px] text-ink-3">Razorpay then tells us by itself when a customer pays or a refund arrives, even after the bill&rsquo;s screen was closed.</p>
+          {d.webhookLastAt && <p className="text-[12.5px] text-ink-3">Last message {formatDate(d.webhookLastAt)}</p>}
+          {hook.data ? (
+            <Callout tone="warning">
+              <span className="flex flex-col gap-1.5">
+                <span>In Razorpay open Account &amp; Settings, Webhooks, Add new webhook. Copy both values now: the secret is not shown again.</span>
+                <span>Webhook URL: <code className="font-mono text-[12px] break-all select-all" data-testid="gateway-webhook-url">{address(hook.data.path ?? "")}</code></span>
+                <span>Secret: <code className="font-mono text-[12px] break-all select-all" data-testid="gateway-webhook-secret">{hook.data.secret}</code></span>
+                <span>Tick these events: payment_link.paid, qr_code.credited, refund.processed, refund.failed.</span>
+              </span>
+            </Callout>
+          ) : d.webhookPath && <p className="text-[12.5px] break-all text-ink-2">Webhook URL: {address(d.webhookPath)}</p>}
+          {hook.isError && <Callout tone="critical">{problemMessage(hook.error, "Couldn't make the address.")}</Callout>}
+          <div><Button size="sm" variant="outline" loading={hook.isPending} onClick={() => hook.mutate()} data-testid="gateway-webhook-make">{d.webhookPath ? "Make a new secret" : "Set up"}</Button></div>
+        </section>
+      )}
     </Card>
   );
 }

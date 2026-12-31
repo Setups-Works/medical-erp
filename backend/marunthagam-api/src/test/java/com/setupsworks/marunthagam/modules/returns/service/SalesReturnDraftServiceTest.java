@@ -18,6 +18,7 @@ import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.function.Supplier;
 
@@ -60,7 +61,7 @@ class SalesReturnDraftServiceTest {
     private final PermissionChecker permissions = mock(PermissionChecker.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final SalesReturnDraftService service = new SalesReturnDraftService(writes, store, reads, branches, years,
-            numbers, permissions, audit, new SalesReturnProperties(2, 20),
+            numbers, permissions, audit, new SalesReturnProperties(2, 20, Set.of()),
             Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), ZoneOffset.UTC), org.mockito.Mockito.mock(com.setupsworks.marunthagam.modules.approval.api.ApprovalGate.class));
 
     private <T> T asUser(Supplier<T> work) {
@@ -112,7 +113,7 @@ class SalesReturnDraftServiceTest {
         when(reads.read(eq(tenant), any())).thenReturn(new SalesReturnService.ReturnDetail(UUID.randomUUID(), "SR/1",
                 LocalDate.of(2026, 12, 8), branch, "Main", UUID.randomUUID(), null, "Asha", null, "DAMAGED",
                 "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0", "0", null, null, null, Instant.now(), 0,
-                List.of(), null));
+                List.of(), null, false));
         asUser(() -> service.create(cmd(new NewLine(lineId, "1", "saleable")), null));
         ArgumentCaptor<SalesReturnWriteStore.NewReturn> header = ArgumentCaptor.forClass(SalesReturnWriteStore.NewReturn.class);
         @SuppressWarnings("unchecked")
@@ -198,7 +199,7 @@ class SalesReturnDraftServiceTest {
                         LocalDate.of(2026, 12, 1)), "DAMAGED", "Damaged", null, "DRAFT", "0", "0", "0", "0", "0", "0",
                 "0", null, null, null, Instant.now(), 0, List.of(new SalesReturnService.ReturnLine(1, lineId,
                         UUID.randomUUID(), "Amoxicillin", null, null, "1", "1", "12", "1", "0", "0", "0", "1",
-                        "PENDING")), null);
+                        "PENDING", null)), null, false);
         when(reads.read(tenant, earlier)).thenReturn(detail);
         var replay = asUser(() -> service.create(cmd(new NewLine(lineId, "1", null)), key));
         assertThat(replay.replayed()).isTrue();
@@ -216,7 +217,7 @@ class SalesReturnDraftServiceTest {
         when(writes.lock(tenant, id)).thenReturn(true);
         var posted = new SalesReturnService.ReturnDetail(id, "SR/1", LocalDate.of(2026, 12, 8), branch, "Main",
                 UUID.randomUUID(), null, "Asha", null, "DAMAGED", "Damaged", null, "POSTED", "0", "0", "0", "0", "0",
-                "0", "0", Instant.now(), null, null, Instant.now(), 3, List.of(), null);
+                "0", "0", Instant.now(), null, null, Instant.now(), 3, List.of(), null, false);
         when(reads.read(tenant, id)).thenReturn(posted);
         assertCode(() -> asUser(() -> service.cancel(id, "Entered twice", "\"9\"")), "COMMON_VERSION_CONFLICT", 409);
         assertCode(() -> asUser(() -> service.cancel(id, "Entered twice", "\"3\"")),

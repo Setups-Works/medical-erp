@@ -71,6 +71,7 @@ Rules:
 | Inventory | Non-moving Stock | /inventory/non-moving | B | INV-13 |  |  | `inventory.nonmoving.view` |
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  | `inventory.count.view` |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
+| Masters | Add from a Bill | /masters/items/ai-onboard | B | MKT-09 | Inventory masters |  | `assistant.items.propose` |
 | Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  | `catalog.item.view` |
 | Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
@@ -111,6 +112,7 @@ Rules:
 | Finance | Day Book | /finance/day-book | B | ACC-06 |  |  | `accounting.books.view` |
 | Finance | Bank Book | /finance/bank-book | B | ACC-06, ACX-08 |  |  | `accounting.books.view` |
 | Finance | Receipts | /finance/receipts | B | ACC-01, ACC-14 |  |  | `payment.customer.view` |
+| Finance | Online Payments | /finance/online-payments | B | POS-08 |  |  | `payment.online.view` |
 | Finance | Cheques | /finance/cheques | B | ACC-16 |  |  | `payment.cheque.view` |
 | Finance | Period Lock | /finance/period-lock | B | PLT-23 |  |  | `tenancy.periodlock.view` |
 | Finance | Year Closing | /finance/year-closing | B | PLT-04 |  |  | `accounting.yearclose.view` |

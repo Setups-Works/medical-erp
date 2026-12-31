@@ -1896,6 +1896,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/assistant/item-proposals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether bills may be read with AI, and questions left today
+         * @description Needs assistant.items.propose.
+         */
+        get: operations["getItemProposalHome"];
+        put?: never;
+        /**
+         * Read bill lines and propose the medicines on them
+         * @description Needs assistant.items.propose. Saves no medicine. Counts as one question of the day. 403 ASSISTANT_ITEMS_OFF, 422 ASSISTANT_ITEMS_INVALID, 429 ASSISTANT_QUOTA_EXCEEDED, 503 ASSISTANT_PROVIDER_UNAVAILABLE.
+         */
+        post: operations["proposeItems"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/assistant/item-proposals/setting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Switch reading bills with AI on or off
+         * @description Needs assistant.items.propose and assistant.settings.manage. 409 ASSISTANT_DISABLED while the assistant itself is off.
+         */
+        put: operations["setItemProposals"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assistant/messages/{id}/rating": {
         parameters: {
             query?: never;
@@ -3830,7 +3874,7 @@ export interface paths {
          * The company profile
          * @description Editable values, the main firm's locked registration (type, GSTIN, PAN, state) and a version for If-Match.
          */
-        get: operations["get_9"];
+        get: operations["get_10"];
         /**
          * Change the company profile (whole set of values)
          * @description If-Match: its version. The registration of the main firm can't change here. Saving without changes keeps the version.
@@ -5463,7 +5507,7 @@ export interface paths {
          * One customer claim with its lines
          * @description ETag = the version; send it back in If-Match to change the claim. Needs returns.customerclaim.view.
          */
-        get: operations["get_8"];
+        get: operations["get_9"];
         /**
          * Change an open claim
          * @description Only while OPEN. The customer, the type, the notes and the lines are replaced by the request; the number, the claim date and the branch stay (branchId is not read). Same checks as raising it. If-Match = the version. Needs returns.customerclaim.manage.
@@ -7384,7 +7428,7 @@ export interface paths {
          * One bill
          * @description ETag = the version. Needs sales.eway.view.
          */
-        get: operations["get_7"];
+        get: operations["get_8"];
         /**
          * Change the transport details (Part B) of a prepared bill
          * @description If-Match = the version. Needs sales.eway.manage.
@@ -8181,7 +8225,7 @@ export interface paths {
             cookie?: never;
         };
         /** One free-quantity scheme */
-        get: operations["get_6"];
+        get: operations["get_7"];
         /**
          * Change, switch off or switch on a free-quantity scheme
          * @description If-Match = its version. The medicine can't change (add another scheme instead). Saving the same values keeps the version. RULES (the builder's, Prakalya to confirm): quantities above 0 and below 100000 with up to 3 decimals; free quantity counts whole slabs only (25 billed under 10 + 1 = 2 free); no two active schemes of one medicine may overlap in use and dates. Quantities are decimal text.
@@ -8401,7 +8445,7 @@ export interface paths {
          * One goods received note with its lines
          * @description ETag = the version; send it back in If-Match to cancel. Each line says whether its batch was already expired on the receipt date (expired). Needs purchase.grn.view.
          */
-        get: operations["get_5"];
+        get: operations["get_6"];
         /**
          * Change a draft goods received note
          * @description Only while DRAFT and before its check-in is completed. Supplier, challan, notes and lines are replaced; the number, the receipt date, the branch and the linked purchase orders stay (branchId and purchaseOrderIds are not read). Same checks as recording it. No stock moves. If-Match = the version. Needs purchase.grn.manage.
@@ -8567,7 +8611,7 @@ export interface paths {
         };
         /** The connection, without the key */
         get: operations["getGspConnection"];
-        /** Save the connection; leave the key out to keep it */
+        /** Save the connection; leave the key, or a header's value, out to keep it */
         put: operations["saveGspConnection"];
         post?: never;
         delete?: never;
@@ -8651,7 +8695,7 @@ export interface paths {
         };
         /**
          * Posted wholesale invoices with their e-invoice state
-         * @description Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN) or ALL (default). summary counts each state and says whether e-invoicing applies (turnover above the limit), is switched on, and which provider is chosen (Settings).
+         * @description Needs sales.invoice.view. status PENDING (to a registered customer, no IRN yet), MADE (has an IRN), NOT_REGISTERED (the customer has no GSTIN), CANCELLED or ALL (default). summary counts each state and says whether e-invoicing applies (turnover above the limit), is switched on, and which provider is chosen (Settings).
          */
         get: operations["listEInvoices"];
         put?: never;
@@ -12011,6 +12055,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/online-payments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Payments asked for through Razorpay, newest first
+         * @description Needs payment.online.view. show: UNBILLED (paid, on no bill), PAID, REFUNDED or ALL. Own branches only.
+         */
+        get: operations["listOnlinePayments"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online-payments/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One online payment, its refunds and the credit notes it can pay out
+         * @description Needs payment.online.view. 404 PAYMENT_REQUEST_NOT_FOUND.
+         */
+        get: operations["getOnlinePayment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online-payments/{id}/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask Razorpay again about this payment and its refunds
+         * @description Needs payment.online.view. 502 PAYMENT_GATEWAY_UNAVAILABLE.
+         */
+        post: operations["recheckOnlinePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/online-payments/{id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send money back to the customer through Razorpay
+         * @description Needs payment.online.refund and an Idempotency-Key: a retry returns the same refund. Money on a bill needs a posted credit note settled by refund. 409 PAYMENT_REQUEST_NOT_PAID, PAYMENT_GATEWAY_NOT_CONNECTED; 422 PAYMENT_REFUND_TOO_MUCH, PAYMENT_REFUND_NEEDS_RETURN, PAYMENT_REFUND_NOTE_INVALID, PAYMENT_REFUND_AMOUNT_TOO_SMALL, COMMON_IDEMPOTENCY_MISMATCH.
+         */
+        post: operations["refundOnlinePayment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/owner-digest": {
         parameters: {
             query?: never;
@@ -12633,6 +12757,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payment-gateway/webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make (or replace) the address and secret Razorpay uses to tell us about payments
+         * @description The secret is in this answer only. Calling again replaces it. 409 PAYMENT_GATEWAY_NOT_CONNECTED.
+         */
+        post: operations["makePaymentGatewayWebhook"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/period-locks": {
         parameters: {
             query?: never;
@@ -13026,7 +13170,7 @@ export interface paths {
          * A business's plan, limits and usage
          * @description subscription is null while the business has no plan.
          */
-        get: operations["get_4"];
+        get: operations["get_5"];
         /**
          * Put a business on a plan, or move it to another
          * @description If-Match: the subscription's version once it has one. The plan's limits are copied.
@@ -15055,6 +15199,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/offline-catalogue/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What changed in the counter's offline copy
+         * @description The computer sends the hash of each part it holds and gets the copy's settings and only the parts that differ; a part with no medicines is to be removed. It changes nothing.
+         */
+        post: operations["offlineCatalogueChanges"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/pos/options": {
         parameters: {
             query?: never;
@@ -16449,7 +16613,7 @@ export interface paths {
          * One purchase order with its lines
          * @description ETag = the version; send it back in If-Match to issue or cancel. Needs purchase.order.view.
          */
-        get: operations["get_3"];
+        get: operations["get_4"];
         /**
          * Change a draft order
          * @description DRAFT only. Replaces the supplier, expected date, notes and lines; the number, order date and branch stay. If-Match = the version. Needs purchase.order.manage and the order's branch. When the supplier or a line changes, an approval asked or given for the order is withdrawn.
@@ -18890,7 +19054,7 @@ export interface paths {
          * One sales order with its lines
          * @description ETag = the version; send it back in If-Match to confirm or cancel. Needs sales.order.view.
          */
-        get: operations["get_2"];
+        get: operations["get_3"];
         /**
          * Change a draft order
          * @description Replaces the customer, source, expected date, notes and lines of a DRAFT order; amounts are worked out again under the rules of a new order. The number, branch and order date stay. If-Match = the version. Needs sales.order.manage.
@@ -18992,7 +19156,7 @@ export interface paths {
         };
         /**
          * Sales returns (page envelope)
-         * @description Returns of every branch of the tenant, newest return date first, drafts included. Filters (all optional): q (return number, customer name or invoice number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any case), partyId (a customer), branchId, reason (a code from /options), from / to (return date, yyyy-MM-dd, inclusive; from not after to). net is the return total after round-off. summary covers the whole filtered set: returnCount, netTotal (POSTED returns only) and draftCount. actions lists what can be done on the page (NEW_RETURN, available when the person has returns.sales.manage; EXCHANGE, not built so available false with a reason). Needs returns.sales.view.
+         * @description Returns of every branch of the tenant, newest return date first, drafts included. Filters (all optional): q (return number, customer name or invoice number, 2+ characters), status (DRAFT, POSTED, CANCELLED, any case), partyId (a customer), branchId, reason (a code from /options), from / to (return date, yyyy-MM-dd, inclusive; from not after to). net is the return total after round-off. summary covers the whole filtered set: returnCount, netTotal (POSTED returns only) and draftCount. actions lists what can be done on the page (NEW_RETURN, available when the person has returns.sales.manage; EXCHANGE, which also needs sales.bill.create). Needs returns.sales.view.
          */
         get: operations["list_3"];
         put?: never;
@@ -19001,6 +19165,46 @@ export interface paths {
          * @description Needs returns.sales.manage. Made against one POSTED invoice of a branch the person works at; the return takes the invoice's branch and customer, the next number of that branch's Sales return (SR) series for today's financial year, and today's date. Each line names an invoice line once, with a quantity (above 0, up to 4 decimals) of at most what is still returnable; restockState is SALEABLE, NOT_SALEABLE or PENDING (default). Amounts are a pro-rated snapshot of the sold line. A draft is a record only: no stock comes back, no credit note. Send an Idempotency-Key (UUID): the same key returns the same return (200).
          */
         post: operations["create_3"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-returns/no-bill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a draft return without the bill
+         * @description Needs returns.sales.manage and the setting returns.no_bill_allowed. Every line is checked as in /no-bill/goods. No GST is reversed: a GST credit note must name its invoice. Posting needs returns.sales.nobill. Send an Idempotency-Key (UUID): the same key returns the same return (200).
+         */
+        post: operations["createNoBillReturn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales-returns/no-bill/goods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Medicines that may come back without the bill
+         * @description Needs returns.sales.manage and the setting returns.no_bill_allowed. The batches this branch sold over the counter in the last returns.no_bill_days days whose medicine name or batch number contains q (2+ characters). available is what was sold less what came back; refundEach is the lower of the last price paid, tax included, and the MRP. problem says why a batch can't come back without its bill.
+         */
+        get: operations["searchNoBillGoods"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -19078,8 +19282,12 @@ export interface paths {
          * One sales return with its lines
          * @description ETag = the version. invoice is null when the return names no invoice. Needs returns.sales.view.
          */
-        get: operations["get_13"];
-        put?: never;
+        get: operations["get_2"];
+        /**
+         * Change a draft sales return
+         * @description Needs returns.sales.manage and If-Match. Only a draft. The reason, the notes and the lines are replaced; the invoice, the number, the date and the branch stay. The same checks as a new return, with this draft's own quantities free again. An inspected line keeps its result while its quantity stays (restockState is not read); with another quantity it waits for inspection again. Another total withdraws the approval: posting asks for it again.
+         */
+        put: operations["updateSalesReturn"];
         post?: never;
         delete?: never;
         options?: never;
@@ -19118,7 +19326,7 @@ export interface paths {
         put?: never;
         /**
          * Post a draft sales return
-         * @description Needs returns.sales.manage and If-Match. Every line must be inspected. In one transaction the saleable lines go back to their batches, a credit note is raised with the chosen settlement and its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.
+         * @description Needs returns.sales.manage and If-Match, and returns.sales.nobill for a return without its bill. Every line must be inspected. In one transaction the saleable lines go back to their batches, a credit note is raised with the chosen settlement and its voucher is posted. Send an Idempotency-Key (UUID) to repeat safely.
          */
         post: operations["post_1"];
         delete?: never;
@@ -19749,7 +19957,7 @@ export interface paths {
          * One sales invoice with its lines
          * @description A posted or cancelled invoice of the tenant: header, customer (partyId null = walk-in), lines in entry order (a snapshot of what was sold), totals (tax = CGST + SGST + IGST + cess, net = total after round-off), posting and cancellation facts and actions (REPRINT, SHARE_WHATSAPP, SHARE_SMS, CANCEL, each with a reason when it can't be done). Money and quantities are decimal text with 4 decimals. ETag = version. A draft, an unknown id and another tenant's id are all 404. Needs sales.invoice.view.
          */
-        get: operations["get_12"];
+        get: operations["get_13"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21444,7 +21652,7 @@ export interface paths {
          * One batch
          * @description With the same batch (medicine, batch number, expiry date) in other branches or at other MRPs. ETag = the version. Needs inventory.stock.view.
          */
-        get: operations["get_11"];
+        get: operations["get_12"];
         put?: never;
         post?: never;
         delete?: never;
@@ -22133,7 +22341,7 @@ export interface paths {
          * The plan page: current plan, usage, trial rule and the plans on offer
          * @description Needs subscription.plan.view. ETag = the subscription version (absent while the business has no plan).
          */
-        get: operations["get_10"];
+        get: operations["get_11"];
         put?: never;
         post?: never;
         delete?: never;
@@ -24238,9 +24446,29 @@ export interface paths {
         put?: never;
         /**
          * Make the e-invoice (IRN and QR) of a posted invoice
-         * @description Needs sales.invoice.einvoice. Refused unless e-invoicing is switched on (einvoice.enabled, off by default) and a provider is chosen (einvoice.provider), the invoice is posted, the customer has a GSTIN and the invoice has everything the e-invoice schema needs (your GSTIN and address, the customer's address, an HSN on every medicine). Sends the invoice to the provider and stores the IRN, acknowledgement and signed QR on the invoice. Only the built-in TEST provider exists: its IRNs are not registered anywhere. Marunthagam prepares e-invoices; it does not claim to file anything.
+         * @description Needs sales.invoice.einvoice. Refused unless e-invoicing is switched on (einvoice.enabled, off by default) and a provider is chosen (einvoice.provider), the invoice is posted, the customer has a GSTIN and the invoice has everything the e-invoice schema needs (your GSTIN and address, the customer's address, an HSN on every medicine). Sends the invoice to the provider and stores the IRN, acknowledgement and signed QR on the invoice. The TEST provider's IRNs are not registered anywhere. Marunthagam prepares e-invoices; it does not claim to file anything.
          */
         post: operations["makeWholesaleEInvoice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/wholesale/invoices/{id}/einvoice/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel the e-invoice of an invoice within the portal's window
+         * @description Needs sales.invoice.einvoice. Goes to the provider that made it. The bill stays posted and keeps the IRN; make a credit note to take the sale back. The same number can't get another e-invoice.
+         */
+        post: operations["cancelWholesaleEInvoice"];
         delete?: never;
         options?: never;
         head?: never;
@@ -30481,6 +30709,14 @@ export interface components {
             message?: string;
             ok?: boolean;
         };
+        EInvoiceCancelReason: {
+            code?: string;
+            label?: string;
+        };
+        EInvoiceCancelRequest: {
+            reason: string;
+            remark: string;
+        };
         EInvoicePage: {
             items?: components["schemas"]["EInvoiceRow"][];
             /** Format: int32 */
@@ -30511,6 +30747,8 @@ export interface components {
         EInvoiceSummary: {
             applicable?: boolean;
             canMake?: boolean;
+            /** Format: int64 */
+            cancelled?: number;
             enabled?: boolean;
             /** Format: int64 */
             made?: number;
@@ -32407,9 +32645,11 @@ export interface components {
         };
         GspConnection: {
             authHeader?: string;
+            cancelUrl?: string;
             connected?: boolean;
             einvoiceUrl?: string;
             ewayUrl?: string;
+            extraHeaders?: string[];
             lastError?: string;
             /** Format: date-time */
             lastErrorAt?: string;
@@ -32420,9 +32660,15 @@ export interface components {
         };
         GspConnectionRequest: {
             authHeader: string;
+            cancelUrl?: string;
             einvoiceUrl: string;
             ewayUrl?: string;
+            extraHeaders?: components["schemas"]["GspHeader"][];
             key?: string;
+        };
+        GspHeader: {
+            name: string;
+            value?: string;
         };
         Gst: {
             cess?: string;
@@ -34397,6 +34643,49 @@ export interface components {
             /** Format: int32 */
             warrantyMonths?: number;
         };
+        /** @description What the model reads on one line. guessed lists the values that are not printed on it. */
+        ItemProposal: {
+            brand?: string;
+            composition?: string;
+            dosageForm?: string;
+            guessed?: string[];
+            hsnCode?: string;
+            manufacturer?: string;
+            name?: string;
+            packLabel?: string;
+            packQuantity?: string;
+            /** Format: int32 */
+            row?: number;
+        };
+        /** @description Whether bill lines may be read: assistantOn and enabled are the owner's switches, providerReady is the server's key. */
+        ItemProposalHome: {
+            assistantOn?: boolean;
+            enabled?: boolean;
+            explanation?: string;
+            /** Format: int32 */
+            linesPerQuestion?: number;
+            mayEnable?: boolean;
+            providerReady?: boolean;
+            /** Format: int32 */
+            questionsLeft?: number;
+        };
+        ItemProposalLineRequest: {
+            cells: string[];
+            /** Format: int32 */
+            row?: number;
+        };
+        ItemProposalRequest: {
+            headings: string[];
+            lines: components["schemas"]["ItemProposalLineRequest"][];
+        };
+        ItemProposalSwitch: {
+            enabled: boolean;
+        };
+        ItemProposals: {
+            items?: components["schemas"]["ItemProposal"][];
+            /** Format: int32 */
+            questionsLeft?: number;
+        };
         ItemRackPlace: {
             /** Format: uuid */
             branchId?: string;
@@ -35784,6 +36073,47 @@ export interface components {
             code: string;
             name: string;
         };
+        /** @description A batch this branch sold lately. problem says why it can't come back without its bill; null when it can. */
+        NoBillGoods: {
+            available?: string;
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            /** Format: date */
+            expiryDate?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            /** Format: date */
+            lastSoldOn?: string;
+            problem?: string;
+            refundEach?: string;
+        };
+        NoBillGoodsPage: {
+            items?: components["schemas"]["NoBillGoods"][];
+            /** Format: int32 */
+            limit?: number;
+            /** Format: date */
+            soldSince?: string;
+        };
+        NoBillReturnLineRequest: {
+            /** Format: uuid */
+            batchId: string;
+            qty: string;
+            /** @description SALEABLE, NOT_SALEABLE or PENDING (default) */
+            restockState?: string;
+        };
+        NoBillReturnRequest: {
+            /** Format: uuid */
+            branchId: string;
+            customerName: string;
+            lines: components["schemas"]["NoBillReturnLineRequest"][];
+            notes?: string;
+            /** @description A code from the reasons in /options */
+            reasonCode: string;
+            /** @description Must be true: every pack is sealed */
+            sealed: boolean;
+        };
         NonMovingClassTotal: {
             /** Format: int64 */
             rows?: number;
@@ -36161,6 +36491,22 @@ export interface components {
             /** Format: uuid */
             userId?: string;
         };
+        OfflineCatalogueChanges: {
+            catalogue?: components["schemas"]["OfflineCatalogue"];
+            parts?: components["schemas"]["OfflinePart"][];
+        };
+        OfflineCatalogueChangesRequest: {
+            /** Format: uuid */
+            branchId?: string;
+            /** Format: uuid */
+            deviceId?: string;
+            parts: components["schemas"]["OfflineHeldPart"][];
+        };
+        OfflineHeldPart: {
+            hash: string;
+            /** Format: int32 */
+            no?: number;
+        };
         OfflineItem: {
             barcodes?: string[];
             batches?: components["schemas"]["OfflineBatch"][];
@@ -36188,6 +36534,12 @@ export interface components {
         OfflineOption: {
             code?: string;
             label?: string;
+        };
+        OfflinePart: {
+            hash?: string;
+            items?: components["schemas"]["OfflineItem"][];
+            /** Format: int32 */
+            no?: number;
         };
         OfflineSaltPair: {
             otherSalt?: string;
@@ -36431,6 +36783,69 @@ export interface components {
             /** Format: date-time */
             receivedAt?: string;
             status?: string;
+        };
+        OnlinePayment: {
+            amount?: string;
+            /** Format: date-time */
+            askedAt?: string;
+            billed?: string;
+            /** Format: uuid */
+            branchId?: string;
+            branchName?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            invoiceId?: string;
+            invoiceNo?: string;
+            notes?: components["schemas"]["OnlineRefundNote"][];
+            /** Format: date-time */
+            paidAt?: string;
+            paymentId?: string;
+            refundable?: string;
+            refunded?: string;
+            refunds?: components["schemas"]["OnlineRefund"][];
+            status?: string;
+        };
+        OnlinePaymentPage: {
+            items?: components["schemas"]["OnlinePayment"][];
+            /** Format: int32 */
+            page?: number;
+            /** Format: int32 */
+            size?: number;
+            /** Format: int64 */
+            totalItems?: number;
+            /** Format: int32 */
+            totalPages?: number;
+        };
+        OnlineRefund: {
+            amount?: string;
+            /** Format: date-time */
+            createdAt?: string;
+            creditNoteNo?: string;
+            failure?: string;
+            /** Format: uuid */
+            id?: string;
+            providerRefundId?: string;
+            reason?: string;
+            status?: string;
+        };
+        OnlineRefundNote: {
+            /** Format: date */
+            date?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            left?: string;
+            total?: string;
+        };
+        OnlineRefundRequest: {
+            amount: string;
+            /**
+             * Format: uuid
+             * @description The posted credit note this pays out; needed for money that is on a bill
+             */
+            creditNoteId?: string;
+            reason: string;
         };
         OnlineRejectRequest: {
             reason: string;
@@ -37434,11 +37849,22 @@ export interface components {
             lastError?: string;
             /** Format: date-time */
             lastOkAt?: string;
+            /**
+             * Format: date-time
+             * @description When Razorpay last called with a good signature
+             */
+            webhookLastAt?: string;
+            /** @description Path Razorpay calls about payments; null until switched on */
+            webhookPath?: string;
         };
         PaymentGatewayRequest: {
             enabled?: boolean;
             keyId: string;
             keySecret: string;
+        };
+        PaymentGatewayWebhook: {
+            path?: string;
+            secret?: string;
         };
         PaymentLink: {
             url?: string;
@@ -42237,6 +42663,11 @@ export interface components {
             key?: "NEW_RETURN" | "EXCHANGE";
             reason?: string;
         };
+        SalesReturnBranchOption: {
+            /** Format: uuid */
+            id?: string;
+            name?: string;
+        };
         SalesReturnCancelRequest: {
             reason: string;
         };
@@ -42247,7 +42678,7 @@ export interface components {
             reasonCode: string;
             /**
              * Format: uuid
-             * @description A POSTED sales invoice; this build only returns against an invoice
+             * @description A POSTED sales invoice; without one use /no-bill
              */
             salesInvoiceId: string;
         };
@@ -42272,6 +42703,8 @@ export interface components {
             invoice?: components["schemas"]["SalesReturnInvoiceLink"];
             lines?: components["schemas"]["SalesReturnLine"][];
             net?: string;
+            /** @description Taken back without the bill: no GST is reversed */
+            noBill?: boolean;
             notes?: string;
             /** Format: uuid */
             partyId?: string;
@@ -42312,6 +42745,8 @@ export interface components {
             cgst?: string;
             gstRate?: string;
             igst?: string;
+            /** @description SALEABLE, DAMAGED or EXPIRED once a pharmacist looked at it */
+            inspectionResult?: string;
             /** Format: uuid */
             itemId?: string;
             itemName?: string;
@@ -42335,12 +42770,21 @@ export interface components {
             salesLineId: string;
         };
         SalesReturnOptions: {
+            /** @description The branches the person works at */
+            branches?: components["schemas"]["SalesReturnBranchOption"][];
             /** Format: int32 */
             cancelReasonMaxLength?: number;
             /** Format: int32 */
             invoiceSearchLimit?: number;
             /** Format: int32 */
             maxLines?: number;
+            /** @description The shop takes medicines back without the bill (setting returns.no_bill_allowed) */
+            noBillAllowed?: boolean;
+            /**
+             * Format: int32
+             * @description Then only what was sold in these days
+             */
+            noBillDays?: number;
             /** Format: int32 */
             notesMaxLength?: number;
             reasons?: components["schemas"]["SalesReturnReasonOption"][];
@@ -42406,6 +42850,8 @@ export interface components {
             /** Format: int32 */
             lineCount?: number;
             net?: string;
+            /** @description Taken back without the bill */
+            noBill?: boolean;
             /** Format: uuid */
             partyId?: string;
             /** Format: date-time */
@@ -42426,6 +42872,12 @@ export interface components {
             netTotal?: string;
             /** Format: int64 */
             returnCount?: number;
+        };
+        SalesReturnUpdateRequest: {
+            lines: components["schemas"]["SalesReturnLineRequest"][];
+            notes?: string;
+            /** @description A code from the reasons in /options */
+            reasonCode: string;
         };
         SalesSetup: {
             agentCommissionPercent?: string;
@@ -47279,7 +47731,14 @@ export interface components {
             ackAt?: string;
             ackNo?: string;
             applicable?: boolean;
+            canCancel?: boolean;
             canGenerate?: boolean;
+            cancelReason?: string;
+            cancelReasons?: components["schemas"]["EInvoiceCancelReason"][];
+            /** Format: date-time */
+            cancelUntil?: string;
+            /** Format: date-time */
+            cancelledAt?: string;
             enabled?: boolean;
             irn?: string;
             issuedBy?: string;
@@ -51102,6 +51561,74 @@ export interface operations {
             };
         };
     };
+    getItemProposalHome: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProposalHome"];
+                };
+            };
+        };
+    };
+    proposeItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemProposalRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProposals"];
+                };
+            };
+        };
+    };
+    setItemProposals: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ItemProposalSwitch"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ItemProposalHome"];
+                };
+            };
+        };
+    };
     rateAssistantAnswer: {
         parameters: {
             query?: never;
@@ -51131,7 +51658,7 @@ export interface operations {
             query?: {
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "CARD_TERMINAL" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "CARD_TERMINAL" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "ONLINE_REFUND" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 module?: "PEOPLE" | "SETUP" | "TAX" | "CATALOGUE" | "PARTIES" | "DOCUMENTS" | "COMPLIANCE" | "SALES" | "PURCHASING" | "INVENTORY" | "DATA" | "ACCOUNTS" | "DEVICES" | "OTHER";
                 entityId?: string;
                 from?: string;
@@ -51180,7 +51707,7 @@ export interface operations {
                 format?: "CSV" | "JSON";
                 userId?: string;
                 action?: "SIGN_IN" | "SIGN_OUT_ALL" | "PASSWORD_RESET" | "CREATE" | "UPDATE" | "ARCHIVE" | "DEACTIVATE" | "REACTIVATE" | "INVITE" | "RESEND" | "REVOKE" | "ACCEPT" | "GRANT" | "RESET" | "SKIP" | "GO_LIVE" | "APPROVE" | "DISCARD" | "REJECT" | "CANCEL" | "MERGE" | "EXPORT" | "ACTIVATE" | "POST" | "PRINT" | "CLEAR" | "REVERSE" | "SEND" | "DELETE";
-                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "CARD_TERMINAL" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
+                entityType?: "USER" | "AUDIT_LOG" | "AUDIT_STREAM" | "ROLE" | "PERMISSION" | "INVITATION" | "BUSINESS" | "COMPANY" | "LICENCE" | "BRANCH" | "BOOKS" | "SETTINGS" | "SUPPORT_TICKET" | "SUBSCRIPTION_PAYMENT" | "ONBOARDING" | "ITEM" | "MANUFACTURER" | "ITEM_CATEGORY" | "STORAGE_CONDITION" | "WAREHOUSE" | "WAREHOUSE_SETTING" | "SALT" | "COMPOSITION" | "BRAND" | "SCHEDULE_RULE" | "UNIT" | "UNIT_CONVERSION" | "NUMBER_SERIES" | "TAX_RATE" | "HSN_TAX" | "GST_RATE_CHANGE" | "FILE" | "IMPORT_JOB" | "BULK_UPDATE_JOB" | "SUPPLIER" | "PURCHASE_INBOX" | "CUSTOMER" | "DELIVERY_ORDER" | "RETENTION_POLICY" | "DATA_DELETION_REQUEST" | "PARTY_REGISTRATION" | "CUSTOMER_GROUP" | "CUSTOMER_CREDIT" | "PRICE_LIST" | "SUPPLIER_PRICE" | "RATE_CONTRACT" | "VOUCHER" | "LEDGER" | "POSTING_RULE" | "GOODS_RECEIPT" | "PURCHASE_ORDER" | "APPROVAL" | "INDENT" | "STOCK_TRANSFER" | "STOCK_VOUCHER" | "STOCK_JOURNAL" | "STOCK_COUNT" | "STOCK_RESERVATION" | "PURCHASE_INVOICE" | "SHORT_BOOK" | "STOCK_REQUEST" | "SUPPLIER_CLAIM" | "CUSTOMER_CLAIM" | "PURCHASE_RETURN" | "SALES_RETURN" | "FREE_QTY_SCHEME" | "TRADE_SCHEME" | "RACK" | "BATCH_CATEGORY" | "STOCK_ADJUSTMENT" | "STOCK_LOCATION_MOVE" | "ITEM_BRANCH_SETTING" | "BATCH" | "MRP_REVISION" | "STOCK_RECONCILIATION" | "IMPORT_TEMPLATE_JOB" | "PRESCRIPTION" | "PRESCRIPTION_ACCESS" | "PRESCRIPTION_ATTACHMENT" | "PRESCRIPTION_VAULT_POLICY" | "CUSTOMER_HEALTH" | "DEVICE" | "PRINTER_PROFILE" | "COUNTER" | "PRACTICE_SESSION" | "CALL_REQUEST" | "SUPPORT_ACCESS_GRANT" | "ALERT_RULE" | "EMAIL_SETTING" | "SMS_SETTING" | "SMS_TEMPLATE" | "SALESMAN" | "AGENT" | "TRANSPORTER" | "TERMS_CONDITION" | "NARRATION" | "PAYMENT_MODE" | "CARD_TERMINAL" | "SALES_ROUTE" | "CUSTOMER_SALES_SETUP" | "DOCTOR" | "PHARMACIST" | "HELD_BILL" | "QUOTATION" | "CASH_SHIFT" | "PRICE_RULE" | "COMPANY_DISCOUNT" | "OFFER" | "GIFT_VOUCHER" | "BANNED_DRUG" | "ITEM_BUNDLE" | "RETURN_INSPECTION" | "CEILING_PRICE" | "SALES_INVOICE" | "SALES_ORDER" | "DELIVERY_CHALLAN" | "DISPATCH_CHECK" | "GRN_CHECK" | "BANK_ACCOUNT" | "CHEQUE" | "RATE_NOTE" | "SALES_CREDIT_NOTE" | "PERIOD_LOCK" | "JOURNAL" | "COMMISSION_VOUCHER" | "DELIVERY_TRIP" | "SCHEME_CLAIM" | "TAX_SECTION" | "TAX_DEDUCTION" | "FIXED_ASSET" | "LOAN" | "SCHEDULE_X_COPY" | "GST_RETURN" | "CUSTOMER_OCCASION" | "FESTIVAL" | "CRM_MESSAGE_SETTING" | "CUSTOMER_FEEDBACK" | "FEEDBACK_SETTING" | "DOSE_PLAN" | "DOSE_SETTING" | "CUSTOMER_TICKET" | "ASSISTANT_SETTING" | "ASSISTANT_DOCUMENT" | "SSO_SETTING" | "HOSPITAL_ADMISSION" | "HOSPITAL_PAYER" | "HOSPITAL_CLAIM" | "EPRESCRIPTION" | "GSP_CONNECTION" | "ONLINE_ORDER" | "ONLINE_CHANNEL" | "FOLLOW_UP" | "WHATSAPP_CAMPAIGN" | "COMPLAINT" | "MEMBERSHIP_PLAN" | "MEMBERSHIP" | "CUSTOMER_SEGMENT" | "LOYALTY_ENTRY" | "LOYALTY_PROGRAM" | "FINANCIAL_YEAR" | "STOCK_DESTRUCTION" | "CHEQUE_BOUNCE" | "LICENSE" | "SUBSCRIPTION" | "SUPPLIER_PAYMENT" | "CUSTOMER_RECEIPT" | "ONLINE_REFUND" | "COLLECTION_SHEET" | "REPLACEMENT" | "EWAY_BILL" | "PARTY_ADJUSTMENT" | "LEDGER_ACCOUNT" | "ACCOUNTANT_ACCESS" | "PRINT_DESIGN" | "WHATSAPP_USAGE" | "OWNER_DIGEST" | "PASSKEY" | "FRAUD_ALERT" | "SECURITY_POLICY_SETTING" | "KEY_ROTATION" | "TENANT_EXIT" | "CENTRAL_PUSH" | "CUSTOM_FIELD" | "BRANCH_CLONE" | "CUSTOM_FIELD_VALUE" | "OUTLET_OVERRIDE" | "OUTLET_POLICY" | "FRAUD_RULE" | "SECURITY_POLICY" | "EXPORT_JOB" | "EXPORT_SCHEDULE" | "REPORT" | "SERVICE_ITEM" | "ADVANCE_TAX" | "FIELD_VISIT" | "SALESMAN_LOGIN" | "TRADE_CONNECTION" | "PORTAL_ACCESS" | "TRADE_ITEM_MATCH" | "TRADE_ORDER" | "SALES_TARGET" | "SUB_STOCKIST" | "SUB_STOCKIST_SALE" | "SUB_STOCKIST_SETTLEMENT" | "API_KEY" | "WEBHOOK";
                 entityId?: string;
                 from?: string;
                 to?: string;
@@ -55383,7 +55910,7 @@ export interface operations {
             };
         };
     };
-    get_9: {
+    get_10: {
         parameters: {
             query?: never;
             header?: never;
@@ -58866,7 +59393,7 @@ export interface operations {
             };
         };
     };
-    get_8: {
+    get_9: {
         parameters: {
             query?: never;
             header?: never;
@@ -63718,7 +64245,7 @@ export interface operations {
             };
         };
     };
-    get_7: {
+    get_8: {
         parameters: {
             query?: never;
             header?: never;
@@ -65147,7 +65674,7 @@ export interface operations {
             };
         };
     };
-    get_6: {
+    get_7: {
         parameters: {
             query?: never;
             header?: never;
@@ -65734,7 +66261,7 @@ export interface operations {
             };
         };
     };
-    get_5: {
+    get_6: {
         parameters: {
             query?: never;
             header?: never;
@@ -74018,6 +74545,105 @@ export interface operations {
             };
         };
     };
+    listOnlinePayments: {
+        parameters: {
+            query?: {
+                show?: string;
+                branchId?: string;
+                from?: string;
+                to?: string;
+                page?: number;
+                size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePaymentPage"];
+                };
+            };
+        };
+    };
+    getOnlinePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
+                };
+            };
+        };
+    };
+    recheckOnlinePayment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
+                };
+            };
+        };
+    };
+    refundOnlinePayment: {
+        parameters: {
+            query?: never;
+            header: {
+                "Idempotency-Key": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OnlineRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OnlinePayment"];
+                };
+            };
+        };
+    };
     getOwnerDigestSettings: {
         parameters: {
             query?: never;
@@ -75499,6 +76125,26 @@ export interface operations {
             };
         };
     };
+    makePaymentGatewayWebhook: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaymentGatewayWebhook"];
+                };
+            };
+        };
+    };
     listPeriodLocks: {
         parameters: {
             query?: {
@@ -76366,7 +77012,7 @@ export interface operations {
             };
         };
     };
-    get_4: {
+    get_5: {
         parameters: {
             query?: never;
             header?: never;
@@ -81252,6 +81898,39 @@ export interface operations {
             };
         };
     };
+    offlineCatalogueChanges: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OfflineCatalogueChangesRequest"];
+            };
+        };
+        responses: {
+            /** @description The settings and the changed parts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogueChanges"];
+                };
+            };
+            /** @description SYNC_DEVICE_NOT_FOUND or SALES_POS_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OfflineCatalogueChanges"];
+                };
+            };
+        };
+    };
     posOptions: {
         parameters: {
             query?: never;
@@ -84147,7 +84826,7 @@ export interface operations {
             };
         };
     };
-    get_3: {
+    get_4: {
         parameters: {
             query?: never;
             header?: never;
@@ -88996,7 +89675,7 @@ export interface operations {
             };
         };
     };
-    get_2: {
+    get_3: {
         parameters: {
             query?: never;
             header?: never;
@@ -89483,6 +90162,145 @@ export interface operations {
             };
         };
     };
+    createNoBillReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["NoBillReturnRequest"];
+            };
+        };
+        responses: {
+            /** @description Replay of an earlier create with the same Idempotency-Key */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description Created; Location and ETag set */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description Field errors, RETURNS_SALES_CUSTOMER_REQUIRED, RETURNS_NO_BILL_NOT_SEALED, RETURNS_SALES_* */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NO_BILL_OFF, TENANCY_NUMBER_SERIES_* */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_NO_BILL_NOT_SOLD_HERE, RETURNS_NO_BILL_NOT_ALLOWED, RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE, COMMON_IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+        };
+    };
+    searchNoBillGoods: {
+        parameters: {
+            query: {
+                branchId: string;
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The batches */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description RETURNS_SALES_SEARCH_TOO_SHORT */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description RETURNS_SALES_BRANCH_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+            /** @description RETURNS_NO_BILL_OFF */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NoBillGoodsPage"];
+                };
+            };
+        };
+    };
     options_1: {
         parameters: {
             query?: never;
@@ -89602,7 +90420,7 @@ export interface operations {
             };
         };
     };
-    get_13: {
+    get_2: {
         parameters: {
             query?: never;
             header?: never;
@@ -89633,6 +90451,88 @@ export interface operations {
             };
             /** @description RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+        };
+    };
+    updateSalesReturn: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesReturnUpdateRequest"];
+            };
+        };
+        responses: {
+            /** @description Changed; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description Field errors and RETURNS_SALES_* as for a new return */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_SALES_RETURN_NOT_FOUND (also another tenant's return), RETURNS_SALES_INVOICE_NOT_FOUND, RETURNS_SALES_LINE_NOT_ON_INVOICE */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT, RETURNS_SALES_NOT_EDITABLE, RETURNS_SALES_LINE_REPLACED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description RETURNS_QTY_EXCEEDS_SOLD, RETURNS_SALES_DUPLICATE_LINE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReturnDetail"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -89760,7 +90660,7 @@ export interface operations {
                     "application/json": components["schemas"]["SalesReturnDetail"];
                 };
             };
-            /** @description RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, RETURNS_SALES_INVOICE_NOT_POSTED, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_* */
+            /** @description RETURNS_NOT_POSTABLE, RETURNS_APPROVAL_PENDING, RETURNS_SALES_INVOICE_NOT_POSTED, RETURNS_NO_BILL_OFF, COMMON_VERSION_CONFLICT, TENANCY_NUMBER_SERIES_* */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -91072,7 +91972,7 @@ export interface operations {
             };
         };
     };
-    get_12: {
+    get_13: {
         parameters: {
             query?: never;
             header?: never;
@@ -94719,7 +95619,7 @@ export interface operations {
             };
         };
     };
-    get_11: {
+    get_12: {
         parameters: {
             query?: never;
             header?: never;
@@ -96590,7 +97490,7 @@ export interface operations {
             };
         };
     };
-    get_10: {
+    get_11: {
         parameters: {
             query?: never;
             header?: never;
@@ -102074,6 +102974,50 @@ export interface operations {
             };
             /** @description EINVOICE_NOT_ENABLED, EINVOICE_PROVIDER_NOT_SET, EINVOICE_BUYER_NOT_REGISTERED, EINVOICE_DATA_MISSING */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+        };
+    };
+    cancelWholesaleEInvoice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EInvoiceCancelRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+            /** @description EINVOICE_CANCEL_REASON_INVALID, EINVOICE_CANCEL_REMARK_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WholesaleEInvoice"];
+                };
+            };
+            /** @description EINVOICE_NOT_MADE, EINVOICE_CANCELLED, EINVOICE_CANCEL_TOO_LATE, EINVOICE_HAS_EWAY_BILL */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

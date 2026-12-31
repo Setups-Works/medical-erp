@@ -11,14 +11,14 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePostSalesReturn, useSalesReturn, useSalesReturnOptions } from "../salesReturnQueries";
-import { EXCHANGE, SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, customerLabel, exchangeBillHref, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
+import { EXCHANGE, NO_BILL, NO_BILL_POST_PERMISSION, SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, canEditReturn, customerLabel, editReturnHref, exchangeBillHref, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
 /**
  * Sales return details (/sales/returns/[id], RET-01), served at /sales/returns/detail?id= because the static
  * export can't pre-render ids (ADR-0003): the return's header (number, date, status, branch, customer or walk-in,
  * reason, notes, the invoice it goes against), every line with a mark of whether
- * it goes back to stock and the totals. A draft is posted here (returns.sales.manage). Needs returns.sales.view; the API
+ * it goes back to stock and the totals. A draft is posted or changed here (returns.sales.manage). Needs returns.sales.view; the API
  * checks every call. Esc goes back to the list.
  */
 export function SalesReturnDetailsScreen() {
@@ -164,6 +164,8 @@ function Summary({ ret: r }: { ret: SalesReturnDetail }) {
               <span className="font-mono">{r.invoice.docNo}</span>
               {r.invoice.docDate ? <span className="ml-2 text-ink-3">{formatDate(r.invoice.docDate)}</span> : null}
             </span>
+          ) : r.noBill ? (
+            <span data-testid="sr-nobill">{NO_BILL}</span>
           ) : (
             "None"
           )}
@@ -337,7 +339,9 @@ function ExchangeCard({ ret: r }: { ret: SalesReturnDetail }) {
 
 /** Post a draft: how the customer is settled, then stock back and the credit note. A posted return can't be changed. */
 function PostReturn({ ret: r, exchange }: { ret: SalesReturnDetail; exchange: boolean }) {
-  const canManage = usePermissions().has("returns.sales.manage");
+  const permissions = usePermissions();
+  const canManage = permissions.has("returns.sales.manage");
+  const canPostNoBill = permissions.has(NO_BILL_POST_PERMISSION);
   const options = useSalesReturnOptions(canManage);
   const post = usePostSalesReturn();
   const key = useIdempotencyKey();
@@ -349,9 +353,23 @@ function PostReturn({ ret: r, exchange }: { ret: SalesReturnDetail; exchange: bo
   const modes = (options.data?.settleModes ?? []).filter((m) => r.partyId || m.code === "REFUND" || m.code === EXCHANGE);
 
   if (!canManage) return null;
+  if (r.noBill && !canPostNoBill) {
+    return (
+      <Callout tone="warning">
+        <span data-testid="sr-nobill-wait">This return has no bill. The owner or a branch manager checks the goods and posts it.</span>
+      </Callout>
+    );
+  }
   return (
     <Card className="flex flex-col items-start gap-3" data-testid="sr-post">
-      <h2 className="text-[13.5px] font-medium text-ink">Post this return</h2>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[13.5px] font-medium text-ink">Post this return</h2>
+        {canEditReturn(r) && (
+          <Link href={editReturnHref(r.id ?? "")} className="text-[13px] text-ink underline" data-testid="sr-edit">
+            Edit return
+          </Link>
+        )}
+      </div>
       {pending ? (
         <p className="text-[13px] text-ink-2">
           Mark every line saleable or not saleable in{" "}
@@ -375,7 +393,7 @@ function PostReturn({ ret: r, exchange }: { ret: SalesReturnDetail; exchange: bo
         open={confirming}
         onOpenChange={setConfirming}
         title={`Post ${r.returnNo}?`}
-        description={`Saleable lines go back into stock and a credit note is raised.${settle === EXCHANGE ? " Its value is kept for the customer's next bill." : ""} A posted return can't be edited or deleted.`}
+        description={`Saleable lines go back into stock and a credit note is raised.${r.noBill ? " Its GST is not taken back, because there is no bill to name." : ""}${settle === EXCHANGE ? " Its value is kept for the customer's next bill." : ""} A posted return can't be edited or deleted.`}
         confirmLabel="Post return"
         pending={post.isPending}
         onConfirm={async () => {

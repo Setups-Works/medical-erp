@@ -161,6 +161,7 @@ public enum AuditEntity {
     SUBSCRIPTION("Subscription"),
     SUPPLIER_PAYMENT("Supplier payment"),
     CUSTOMER_RECEIPT("Customer receipt"),
+    ONLINE_REFUND("Online refund"),
     COLLECTION_SHEET("Collection sheet"),
     REPLACEMENT("Replacement"),
     EWAY_BILL("E-way bill"),

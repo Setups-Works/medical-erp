@@ -9,7 +9,24 @@ const PRINT_SILENT = "meno:print-silent";
 const PRINT_LIST = "meno:print-list";
 
 contextBridge.exposeInMainWorld("meno", {
-  app: { isDesktop: true, platform: process.platform },
+  app: {
+    isDesktop: true,
+    platform: process.platform,
+    /** The public addresses of the web app and of marunthagam-api: meno://app must never be printed or sent. `web` is null until it is set. */
+    addresses: (): { web: string | null; api: string | null } => ipcRenderer.sendSync("meno:addresses"),
+    /** Keeps the web app's address on this computer; "" removes it. Null when it isn't an http(s) address. */
+    setWebAddress: (url: string): Promise<{ web: string | null; api: string | null } | null> => ipcRenderer.invoke("meno:web-address-set", url),
+  },
+  /** Asks for a passkey in the computer's browser (SEC-13), since the app's own pages have no web address. */
+  passkey: {
+    ask: (request: { kind: "get" | "create"; options: unknown }): Promise<{ ok: boolean; reason?: string; answer?: Record<string, string> }> => ipcRenderer.invoke("meno:passkey-ask", request),
+    cancel: (): void => ipcRenderer.send("meno:passkey-cancel"),
+  },
+  /** Alerts while every window is closed (NTF-01); kept on this computer, off unless switched on. */
+  closedAlerts: {
+    get: (): Promise<boolean> => ipcRenderer.invoke("meno:closed-alerts-get"),
+    set: (on: boolean): Promise<boolean> => ipcRenderer.invoke("meno:closed-alerts-set", on),
+  },
   /** Silent printing (no system dialog) on the default printer or a named one the system lists; the bill's own CSS sets the paper. */
   print: {
     silent: (request?: { deviceName?: string; copies?: number }): Promise<{ ok: boolean; reason?: string }> =>
@@ -22,6 +39,10 @@ contextBridge.exposeInMainWorld("meno", {
     set: (config: unknown): Promise<unknown> => ipcRenderer.invoke("meno:hardware-set", config),
     openDrawer: (): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:drawer-open"),
     display: (first: string, second: string): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:display-show", [first, second]),
+    /** One label drawn in printer dots (1 bit each, rows padded to a byte), printed `count` times on the label printer (INV-15). */
+    /** What a label printer may speak; missing in an app that knows only ESC/POS. */
+    labelLanguages: ["escpos", "tspl", "zpl"],
+    printLabels: (job: { width: number; height: number; bits: Uint8Array; count: number }): Promise<{ ok: boolean; reason?: string }> => ipcRenderer.invoke("meno:label-print", job),
   },
   /** This computer's registration, kept encrypted by the OS keystore (DSK-05); wipe when the server retires it. */
   device: {
@@ -39,6 +60,8 @@ contextBridge.exposeInMainWorld("meno", {
   /** The read-only copy of the counter's branch for billing offline (DSK-02), kept encrypted on this computer. */
   catalogue: {
     save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-save", json),
+    /** Only the parts that changed. False when they don't fit what is kept: take the whole copy again. */
+    apply: (change: { head: string; parts: { no: number; hash: string; items: string }[]; hashes: Record<string, string>; reset: boolean }): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-apply", change),
     load: (): Promise<string | null> => ipcRenderer.invoke("meno:catalogue-load"),
     clear: (): Promise<boolean> => ipcRenderer.invoke("meno:catalogue-clear"),
   },

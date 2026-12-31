@@ -48,7 +48,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Rules: a purchase return's GST is the rate and split the supplier billed for that batch (a batch never bought from
  * them can't be posted); a sales return is posted only when every line is inspected, and only saleable lines go back to
  * stock; a credit note that reduces GST is refused after the configured last date following the invoice's financial
- * year (R-08, CGST section 34(2)).
+ * year (R-08, CGST section 34(2)). A return without its bill (RET-09) carries no GST and is posted by a manager.
  */
 @Service
 public class ReturnPostingService {
@@ -66,6 +66,7 @@ public class ReturnPostingService {
     private final StockReturns stock;
     private final DamagedStock damaged;
     private final ReturnCredits credits;
+    private final NoBillReturnService noBill;
     private final ReturnBranches branches;
     private final BranchFiscalYear years;
     private final NumberSeriesFacade numbers;
@@ -78,7 +79,7 @@ public class ReturnPostingService {
 
     ReturnPostingService(ReturnPostStore store, PurchaseReturnWriteStore purchaseWrites,
             SalesReturnWriteStore salesWrites, PurchaseReturnService purchaseReads, SalesReturnService salesReads,
-            RateNoteStore settlements, StockReturns stock, DamagedStock damaged, ReturnCredits credits, ReturnBranches branches, BranchFiscalYear years,
+            RateNoteStore settlements, StockReturns stock, DamagedStock damaged, ReturnCredits credits, NoBillReturnService noBill, ReturnBranches branches, BranchFiscalYear years,
             NumberSeriesFacade numbers, ApprovalGate approvals, ApplicationEventPublisher events,
             PermissionChecker permissions, AuditRecorder audit, Clock clock,
             @Value("${meno.returns.sales.credit-note-last-month-day:--11-30}") String creditNoteLastDay) {
@@ -91,6 +92,7 @@ public class ReturnPostingService {
         this.stock = stock;
         this.damaged = damaged;
         this.credits = credits;
+        this.noBill = noBill;
         this.branches = branches;
         this.years = years;
         this.numbers = numbers;
@@ -187,7 +189,9 @@ public class ReturnPostingService {
                         .setProperty("field", "settleMode"));
         var invoice = before.invoice() == null ? null
                 : store.invoice(tenantId, before.invoice().id()).orElse(null);
-        if (invoice == null || !"POSTED".equals(invoice.status())) {
+        if (before.noBill()) {
+            noBill.requirePosting();
+        } else if (invoice == null || !"POSTED".equals(invoice.status())) {
             throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_SALES_INVOICE_NOT_POSTED",
                     "The invoice of this return is no longer posted.");
         }
@@ -229,7 +233,8 @@ public class ReturnPostingService {
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal roundOff = grand.subtract(taxable).subtract(cgst).subtract(sgst).subtract(igst).subtract(cess);
         LocalDate today = today();
-        if (cgst.add(sgst).add(igst).add(cess).signum() > 0 && today.isAfter(lastCreditDate(invoice.docDate()))) {
+        if (cgst.add(sgst).add(igst).add(cess).signum() > 0 && invoice != null
+                && today.isAfter(lastCreditDate(invoice.docDate()))) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CREDIT_NOTE_TOO_LATE",
                     "The last date for a GST credit note on this invoice was " + lastCreditDate(invoice.docDate())
                             + ". Raise a financial note instead.");
@@ -249,7 +254,8 @@ public class ReturnPostingService {
         String docNo = numbers.next(before.branchId(), "CN", fyId, null).number();
         UUID noteId = store.insertCreditNote(new ReturnPostStore.Note(tenantId, before.branchId(), fyId, docNo, today,
                 before.partyId(), id, taxable, cgst, sgst, igst, cess, roundOff, grand, key, userId, now),
-                before.invoice().id(), before.customerName(), invoice.gstin(), settle);
+                invoice == null ? null : before.invoice().id(), before.customerName(),
+                invoice == null ? null : invoice.gstin(), settle);
         if (exchange) {
             credits.hold(tenantId, new ReturnCredits.NewCredit(before.branchId(), noteId, docNo, grand, before.partyId(), today));
         }

@@ -1,7 +1,6 @@
 "use client";
 
 import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
-import { env } from "@/config/env";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useApiKeys, useWebhooks } from "../queries";
@@ -9,6 +8,7 @@ import { PortalCalls } from "./PortalCalls";
 import { PortalMessages } from "./PortalMessages";
 import { PortalPractice } from "./PortalPractice";
 import { PortalStart } from "./PortalStart";
+import { publicApiOrigin } from "@/lib/publicAddress";
 
 /** /developers (INT-16, ADM-12): everything someone needs to connect a program to Marunthagam. */
 export function DeveloperPortalScreen() {
@@ -17,7 +17,7 @@ export function DeveloperPortalScreen() {
   const seesWebhooks = permissions.has("developer.webhook.view");
   const keys = useApiKeys(allowed);
   const webhooks = useWebhooks(allowed && seesWebhooks);
-  const origin = env.apiBaseUrl || (typeof window === "undefined" ? "" : window.location.origin);
+  const origin = publicApiOrigin();
   return (
     <div className="flex flex-col gap-4">
       <PageHeader eyebrow="Administration" title="Developer portal" description="Connect your web shop, accounting or other program to Marunthagam." className="mb-2" />

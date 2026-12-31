@@ -42,11 +42,61 @@ const watchSaves = (page: Page, problem?: { status: number; body: Record<string,
 const line = (page: Page, n: number) => page.getByTestId("srn-line").nth(n);
 
 test.describe("create sales return", () => {
-  test("with no posted invoices it says so, and that a return without a bill is not available", async ({ page }) => {
+  test("with no posted invoices it says so, and that the shop does not take returns without a bill", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/returns/new/");
     await expect(page.getByText("No posted sales invoices yet. Invoices appear once counter billing is live.")).toBeVisible();
-    await expect(page.getByTestId("srn-not-available")).toContainText("return without the original bill");
+    await expect(page.getByTestId("srn-nobill-note")).toContainText("doesn’t take medicines back without the bill");
+    await page.goto("/sales/returns/new/?nobill=1");
+    await expect(page.getByTestId("srn-nobill-off")).toBeVisible();
+  });
+
+  test("once the shop allows it, a sealed medicine comes back without the bill, with no GST", async ({ page }) => {
+    await signUpThroughForm(page);
+    // The owner's setting, through the API the settings page uses.
+    await page.goto("/admin/");
+    const allow = page.getByTestId("setting-returns.no_bill_allowed");
+    await expect(allow).not.toBeChecked();
+    await allow.check();
+    await page.getByTestId("save-settings").click();
+    await expect(page.getByText("Settings saved.")).toBeVisible();
+
+    await page.goto("/sales/returns/new/");
+    await page.getByTestId("srn-nobill").click();
+    await expect(page.getByTestId("nbr-form")).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+
+    // Nothing filled in: every rule speaks.
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByText("Write who brought it back: there is no bill to show it.")).toBeVisible();
+    await expect(page.getByText("Without the bill, only a sealed pack can come back.")).toBeVisible();
+    await expect(page.getByTestId("nbr-lines-error")).toContainText("Add at least one line");
+
+    // A prescription medicine is refused with its reason.
+    await page.getByTestId("nbr-picker-search").fill("Example Syrup");
+    await page.getByTestId("nbr-picker-results").getByRole("button", { name: /Example Syrup/ }).first().click();
+    await expect(page.getByTestId("nbr-pick-error")).toContainText("Ask for the bill");
+    await expect(page.getByTestId("nbr-line")).toHaveCount(0);
+
+    await page.getByTestId("nbr-picker-search").fill("Sample Tab");
+    // The old matches stay until the new ones arrive: pick by name.
+    await page.getByTestId("nbr-picker-results").getByRole("button", { name: /Sample Tab/ }).first().click();
+    await page.getByTestId("nbr-qty").fill("9");
+    await page.getByTestId("nbr-customer").fill("Test Customer");
+    await page.getByRole("combobox", { name: /^Reason/ }).click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("nbr-sealed").check();
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    await expect(page.getByText("Only 8 can come back without the bill.")).toBeVisible();
+    await page.getByTestId("nbr-qty").fill("2");
+    await expect(page.getByTestId("nbr-total")).toHaveText("₹22.40");
+    await page.getByRole("button", { name: "Save as draft" }).click();
+
+    await expect(page.getByTestId("sr-nobill")).toHaveText("Without a bill");
+    await expect(page.getByTestId("sr-customer")).toHaveText("Test Customer");
+    await expect(page.getByTestId("sr-net")).toHaveText("₹22.40");
+    // It can't be edited: there is no invoice to open.
+    await expect(page.getByTestId("sr-edit")).toHaveCount(0);
   });
 
   test("the list's New sales return button opens the form", async ({ page }) => {
@@ -117,6 +167,45 @@ test.describe("create sales return", () => {
     await expect(page.getByTestId("srn-saved")).toContainText("Stock has not moved and no credit note is raised");
     await page.getByTestId("srn-saved-link").click();
     await expect(page).toHaveURL(/\/sales\/returns\/?$/);
+  });
+
+  test("a saved draft can be changed under the same number, and a stale one can't", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "invoices");
+    await openInvoice(page);
+    await line(page, 0).getByTestId("srn-qty").fill("8");
+    await page.getByRole("combobox", { name: /Reason/ }).click();
+    await page.getByRole("option", { name: "Damaged" }).click();
+    await page.getByRole("button", { name: "Save as draft" }).click();
+    const no = (await page.getByTestId("srn-saved-no").textContent()) ?? "";
+    await page.getByTestId("srn-open").click();
+    await page.getByTestId("sr-edit").click();
+    await expect(page.getByRole("heading", { level: 1, name: `Edit ${no}` })).toBeVisible();
+    // Its own 8 are free again: what it says is what is left without this draft.
+    await expect(line(page, 0).getByTestId("srn-qty")).toHaveValue("8");
+    await expect(line(page, 0).getByTestId("srn-line-figures")).toContainText("Already returned 2 · Can return 8");
+    await expect(page.getByRole("button", { name: "Change invoice" })).toHaveCount(0);
+    await line(page, 0).getByTestId("srn-qty").fill("9");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(line(page, 0)).toContainText("Only 8 can still be returned.");
+    await line(page, 0).getByTestId("srn-qty").fill("3");
+    await line(page, 1).getByTestId("srn-qty").fill("1");
+    // Someone else saves first: nothing is overwritten and what was typed stays.
+    await page.evaluate(() => {
+      const all = JSON.parse(sessionStorage.getItem("meno.mock-sales-returns.v1") ?? "{}") as Record<string, { returns: { version: number }[] }>;
+      for (const t of Object.values(all)) t.returns[0]!.version = 1;
+      sessionStorage.setItem("meno.mock-sales-returns.v1", JSON.stringify(all));
+    });
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByTestId("srn-form")).toContainText("Someone else changed this");
+    await expect(line(page, 0).getByTestId("srn-qty")).toHaveValue("3");
+    await page.reload();
+    await line(page, 0).getByTestId("srn-qty").fill("3");
+    await line(page, 1).getByTestId("srn-qty").fill("1");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByTestId("sr-title")).toHaveText(no);
+    await expect(page.getByTestId("sr-line")).toHaveCount(2);
+    await expect(page.getByTestId("sr-lines")).toContainText("Example Syrup 100 ml");
   });
 
   test("an exchange: the returned goods pay for the new bill and only the difference is taken", async ({ page }) => {

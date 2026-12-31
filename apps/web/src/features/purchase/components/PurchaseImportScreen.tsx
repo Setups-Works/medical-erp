@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@marunthagam/ui";
@@ -18,6 +18,7 @@ import { readPdfTable } from "../pdfTable";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { codeKey, guessColumns, lineProblems, mapRows, parseCsv, templateCsv, toEntryLine } from "../importUtils";
 import { ImportCodeRow, type Chosen } from "./ImportCodeRow";
+import type { OnboardProps } from "./OnboardMedicines";
 import { SearchPicker } from "./SearchPicker";
 import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
@@ -37,7 +38,8 @@ function Steps({ at }: { at: number }) {
   );
 }
 
-function Wizard() {
+/** The bill wizard: file, columns, medicines, review and draft. {@code Medicines} replaces the matching list (MKT-09 adds new medicines there). */
+export function BillWizard({ Medicines }: { Medicines?: ComponentType<OnboardProps> }) {
   const [step, setStep] = useState(0);
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
   const [supplierText, setSupplierText] = useState("");
@@ -62,12 +64,13 @@ function Wizard() {
   const maxItems = mapping.data?.maxItems ?? 0;
   const headers = table?.[0] ?? [];
   const lines = table ? mapRows(table, columns) : [];
-  const codes = new Map<string, { code: string; name: string }>();
+  const codes = new Map<string, { code: string; name: string; row: number }>();
   for (const l of lines) {
     const key = codeKey(l.supplierCode ?? "");
-    if (key && !codes.has(key)) codes.set(key, { code: (l.supplierCode ?? "").trim(), name: l.itemName ?? "" });
+    if (key && !codes.has(key)) codes.set(key, { code: (l.supplierCode ?? "").trim(), name: l.itemName ?? "", row: Number(l.rowNumber) });
   }
   const unmatched = [...codes.keys()].filter((k) => !chosen[k]).length;
+  const choose = (key: string, v: Chosen | undefined) => setChosen((now) => { const next = { ...now }; if (v) next[key] = v; else delete next[key]; return next; });
   const missing = fields.filter((f) => f.required && !columns[f.key ?? ""]);
 
   const readFile = async (file: File | undefined) => {
@@ -237,11 +240,15 @@ function Wizard() {
           <p className="text-[13px] text-ink-3" data-testid="import-unmatched">
             {unmatched === 0 ? "Every item code has a medicine." : `${unmatched} of ${codes.size} item codes need a medicine. You can leave some and match them next time.`}
           </p>
+          {Medicines && table ? (
+            <Medicines codes={[...codes.entries()].map(([key, c]) => ({ key, ...c }))} table={table} columns={columns} chosen={chosen} onChoose={choose} />
+          ) : (
           <ul className="flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">
             {[...codes.entries()].map(([key, c], i) => (
-              <ImportCodeRow key={key} code={c.code} name={c.name} index={i} chosen={chosen[key]} onChoose={(v) => setChosen((now) => { const next = { ...now }; if (v) next[key] = v; else delete next[key]; return next; })} />
+              <ImportCodeRow key={key} code={c.code} name={c.name} index={i} chosen={chosen[key]} onChoose={(v) => choose(key, v)} />
             ))}
           </ul>
+          )}
           {maxItems > 0 && codes.size > maxItems && <Callout tone="warning">{`Up to ${maxItems} item codes can be saved at once. Split the file.`}</Callout>}
           {save.isError && <Callout tone="critical">{problemMessage(save.error, "Couldn't save the mapping.")}</Callout>}
           <div className="flex gap-2">
@@ -302,7 +309,7 @@ export function PurchaseImportScreen() {
       {permissions.isPending ? (
         <Skeleton className="h-40" />
       ) : allowed ? (
-        <Wizard />
+        <BillWizard />
       ) : (
         <Callout tone="warning">You don&rsquo;t have permission to import purchase bills. Ask the business owner if you need it.</Callout>
       )}

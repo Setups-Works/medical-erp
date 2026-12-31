@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { usePushStock, useSaveChannel } from "../queries";
 import { Listings } from "./Listings";
+import { NO_WEB_ADDRESS, publicWebOrigin } from "@/lib/publicAddress";
 
 const MARKET = ["ONDC", "AMAZON", "FLIPKART", "ECOMMERCE"];
 const HELP: Record<string, string> = {
@@ -26,7 +27,8 @@ export function ChannelCard({ channel: c, branches, canManage }: { channel: Onli
   const [form, setForm] = useState({ enabled: !!c.enabled, branchId: c.branchId ?? branches[0]?.id ?? "", rxAlways: c.rxAlways ?? true, rulesConfirmed: !!c.enabled, stockFeedUrl: c.stockFeedUrl ?? "", authHeader: c.authHeader ?? "", key: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const market = MARKET.includes(code);
-  const link = c.shopKey && c.enabled && typeof window !== "undefined" ? `${window.location.origin}/shop/?k=${c.shopKey}` : null;
+  const web = publicWebOrigin();
+  const link = c.shopKey && c.enabled && web ? `${web}/shop/?k=${c.shopKey}` : null;
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }));
   const submit = () => {
     const parsed = onlineChannelForm.safeParse(form);
@@ -65,6 +67,7 @@ export function ChannelCard({ channel: c, branches, canManage }: { channel: Onli
         </>
       )}
       {link && <p className="break-all" data-testid="shop-link">Your order page: <a className="underline" href={link} target="_blank" rel="noreferrer">{link}</a></p>}
+      {c.shopKey && c.enabled && !web && <p>{NO_WEB_ADDRESS}</p>}
       {canManage && (
         <div className="flex flex-wrap gap-2">
           <Button loading={save.isPending} onClick={submit} data-testid={`channel-${code}-save`}>Save</Button>

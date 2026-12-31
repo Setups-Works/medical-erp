@@ -1,30 +1,6 @@
 {
   "notices": [
     {
-      "file": "apps/web/src/features/catalog/components/BulkUpdateScreen.tsx",
-      "line": 44,
-      "text": "[\"Rack or location\", \"Category\", \"Discount caps\", \"Reorder levels\", \"Price list\", \"Salesman\", \"Customers and suppliers (the party masters are not built yet)\"];",
-      "routes": [
-        "/masters/bulk-update"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/catalog/components/ExportMedicinesScreen.tsx",
-      "line": 142,
-      "text": "The file is a CSV. It opens in Excel and in any spreadsheet app. An Excel (.xlsx) file is not available yet.",
-      "routes": [
-        "/masters/items/export"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/catalog/components/MedicineHistoryScreen.tsx",
-      "line": 149,
-      "text": "A history of price revisions is not built yet.",
-      "routes": [
-        "/masters/items/history"
-      ]
-    },
-    {
       "file": "apps/web/src/features/catalog/components/PrintLabelsPanel.tsx",
       "line": 93,
       "text": "thermal printer comes with the desktop app and QR labels are not built yet.",
@@ -41,46 +17,6 @@
       ]
     },
     {
-      "file": "apps/web/src/features/compliance/pharmacists.ts",
-      "line": 74,
-      "text": "Not built yet: linking a pharmacist to a login, signing the bill, and matching with the pharmacist in charge entered at onboarding.",
-      "routes": [
-        "/compliance/pharmacists"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/finance/components/LedgerGroupsScreen.tsx",
-      "line": 90,
-      "text": "The system’s groups can be renamed but never removed; a group of yours can sit under any group. Move and delete are not available yet.",
-      "routes": [
-        "/finance/account-groups"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/utils.ts",
-      "line": 362,
-      "text": "Putting medicines on racks is not built yet. For now this list only records the places in each branch.",
-      "routes": [
-        "/inventory/racks"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/utils.ts",
-      "line": 455,
-      "text": "Valued at each batch’s landed cost, rule to be confirmed. FIFO and weighted average are not built.",
-      "routes": [
-        "/inventory/valuation"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/onboarding/components/HelpCallCard.tsx",
-      "line": 25,
-      "text": "Handling call requests is not built into Marunthagam’s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.",
-      "routes": [
-        "/onboarding/help"
-      ]
-    },
-    {
       "file": "apps/web/src/features/onboarding/components/SetUpHelp.tsx",
       "line": 69,
       "text": "Chat is not available yet. Ask for a set-up call above instead.",
@@ -90,8 +26,8 @@
     },
     {
       "file": "apps/web/src/features/onboarding/help.ts",
-      "line": 8,
-      "text": "Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.",
+      "line": 19,
+      "text": "{ value: \"ASSIST\", label: \"Assist\", description: \"They can look, and later also make changes for you. Changing things is not built yet. Every action is listed below.\" },",
       "routes": [
         "/onboarding/help"
       ]
@@ -113,41 +49,8 @@
       ]
     },
     {
-      "file": "apps/web/src/features/purchase/components/OrderDrawer.tsx",
-      "line": 106,
-      "text": "Rates are before GST. Sending by email is not built yet.",
-      "routes": [
-        "/purchase/orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/purchase/components/PurchaseOrdersScreen.tsx",
-      "line": 126,
-      "text": "Open an issued order to send it on WhatsApp. Sending by email is not built yet. See Suppliers for each supplier’s agreed rates.",
-      "routes": [
-        "/purchase/orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/CustomerClaimsScreen.tsx",
-      "line": 123,
-      "text": "{CUSTOMER_CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and record it again.",
-      "routes": [
-        "/purchase/claims",
-        "/wholesale/claims"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/NewReturnScreen.tsx",
-      "line": 251,
-      "text": "Any batch of the branch with stock can be listed. A separate damaged-stock bucket is not built yet, so damaged stock is still counted in the batch’s balance. Tracking the supplier’s credit note is on",
-      "routes": [
-        "/purchase/returns/new"
-      ]
-    },
-    {
       "file": "apps/web/src/features/returns/components/NewSalesReturnForm.tsx",
-      "line": 249,
+      "line": 252,
       "text": "This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can’t be edited; cancel it and write it again. A return without the original bill and exchange are not available.",
       "routes": [
         "/sales/returns/new"
@@ -155,42 +58,10 @@
     },
     {
       "file": "apps/web/src/features/returns/components/NewSalesReturnScreen.tsx",
-      "line": 91,
-      "text": "Not available yet: a return without the original bill (the rule is not confirmed) and exchange.",
+      "line": 93,
+      "text": "Not available yet: a return without the original bill (the rule is not confirmed).",
       "routes": [
         "/sales/returns/new"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SalesCreditNoteDrawer.tsx",
-      "line": 72,
-      "text": "The settlement was chosen when the return was posted. Printing is not built yet. This credit note is read only.",
-      "routes": [
-        "/sales/credit-notes"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SalesCreditNotesScreen.tsx",
-      "line": 163,
-      "text": "A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.",
-      "routes": [
-        "/sales/credit-notes"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SalesReturnsScreen.tsx",
-      "line": 173,
-      "text": "A new return saves a draft. Open it to post it: saleable stock goes back and a credit note is raised. Exchange is not built yet.",
-      "routes": [
-        "/sales/returns"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SupplierClaimsScreen.tsx",
-      "line": 122,
-      "text": "{CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and raise it again.",
-      "routes": [
-        "/purchase/claims"
       ]
     },
     {
@@ -199,32 +70,6 @@
       "text": "Recording the result does not move stock: saleable lines go back when the return is posted. The damaged-stock bucket is not built yet.",
       "routes": [
         "/returns/inspection"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/sales-orders/components/SalesOrderDrawer.tsx",
-      "line": 101,
-      "text": "Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Editing a draft is not built yet.",
-      "routes": [
-        "/sales/orders",
-        "/wholesale/retailer-orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/sales-orders/components/SalesOrdersScreen.tsx",
-      "line": 121,
-      "text": "Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.",
-      "routes": [
-        "/sales/orders",
-        "/wholesale/retailer-orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/transfers/components/TransfersScreen.tsx",
-      "line": 202,
-      "text": "The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside Marunthagam.",
-      "routes": [
-        "/inventory/transfers"
       ]
     }
   ],

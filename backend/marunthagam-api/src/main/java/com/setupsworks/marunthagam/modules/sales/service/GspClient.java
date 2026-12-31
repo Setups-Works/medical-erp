@@ -12,6 +12,7 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.common.crypto.SensitiveFieldCipher;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.web.PublicUrlGuard;
+import com.setupsworks.marunthagam.modules.sales.domain.GspSecret;
 import com.setupsworks.marunthagam.modules.sales.repository.GspStore;
 import com.setupsworks.marunthagam.modules.sales.repository.GspStore.Connection;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -64,7 +65,25 @@ class GspClient {
             throw failed("The provider answered " + response.statusCode() + ": " + message(response.body()));
         }
         JsonNode root = tree(response.body());
-        return root.path("data").isObject() ? root.path("data") : root.path("result").isObject() ? root.path("result") : root;
+        // A refusal can come back as 200: Success "N" (ClearTax), Status 0 (the portal's own shape).
+        if ("N".equals(root.path("Success").asString("")) || "0".equals(root.path("Status").asString("")) || "0".equals(root.path("status").asString(""))) {
+            throw failed("The provider refused it: " + message(response.body()));
+        }
+        for (String wrapper : new String[] { "data", "Data", "result", "Result" }) {
+            JsonNode inner = root.path(wrapper);
+            if (inner.isString() && inner.asString().startsWith("{")) {
+                inner = tree(inner.asString());
+            }
+            if (inner.isObject()) {
+                return inner;
+            }
+        }
+        return root;
+    }
+
+    GspSecret secret(Connection c) {
+        UUID tenant = TenantContext.requireTenantId();
+        return GspSecret.parse(cipher.open(tenant, tenant, c.secretCipher(), c.secretNonce(), c.wrappedKey(), c.keyId()));
     }
 
     /** Reaches the address with the key without creating anything; only a refused key or no answer is a failure. */
@@ -100,10 +119,11 @@ class GspClient {
         if (problem != null) {
             throw failed(problem);
         }
-        UUID tenant = TenantContext.requireTenantId();
-        String key = cipher.open(tenant, tenant, c.secretCipher(), c.secretNonce(), c.wrappedKey(), c.keyId());
+        GspSecret secret = secret(c);
+        request.header(c.authHeader(), secret.key());
+        secret.headers().forEach(request::header);
         try {
-            return http.send(request.uri(URI.create(url)).timeout(properties.timeout()).header(c.authHeader(), key).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            return http.send(request.uri(URI.create(url)).timeout(properties.timeout()).build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
         } catch (IOException e) {
             throw failed("The provider could not be reached.");
         } catch (InterruptedException e) {
@@ -123,9 +143,12 @@ class GspClient {
     private String message(String body) {
         try {
             JsonNode root = json.readTree(body);
-            for (String field : new String[] { "message", "ErrorMessage", "error" }) {
-                if (root.path(field).isString()) {
-                    return root.path(field).asString();
+            JsonNode first = root.path("ErrorDetails").path(0);
+            for (JsonNode at : new JsonNode[] { first, root, root.path("error") }) {
+                for (String field : new String[] { "error_message", "ErrorMessage", "message", "error" }) {
+                    if (at.path(field).isString() && !at.path(field).asString().isBlank()) {
+                        return at.path(field).asString();
+                    }
                 }
             }
         } catch (RuntimeException ignored) {

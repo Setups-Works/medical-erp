@@ -216,6 +216,31 @@ test.describe("POS billing", () => {
     await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
   });
 
+  test("Razorpay on a split bill: the UPI part is asked for, stays paid when the dialog is closed, and pays its part", async ({ page }) => {
+    await razorpayOn(page);
+    await add(page, "cough");
+    await page.getByTestId("pos-mode-UPI").click();
+    await expect(page.getByTestId("pos-razorpay-ask")).toBeEnabled();
+    await page.getByTestId("pos-mode-CASH").click();
+    await page.getByTestId("pos-split").click();
+    await page.getByTestId("pos-pay-UPI").fill("50");
+    await page.getByTestId("pos-razorpay-ask").click();
+    await expect(page.getByRole("img", { name: "Razorpay QR code for ₹50.00" })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByTestId("pos-razorpay-dialog")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.getByRole("dialog").getByTestId("pos-online-paid")).toContainText("₹50.00 received through Razorpay");
+    await expect(page.getByTestId("pos-pay-UPI")).toHaveJSProperty("readOnly", true);
+    // Closing the dialog keeps the money on this bill.
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+    await expect(page.getByTestId("pos-payment-problem")).toContainText("already paid online");
+    await page.getByTestId("pos-split").click();
+    await expect(page.getByTestId("pos-pay-UPI")).toHaveValue("50.00");
+    await page.getByTestId("pos-pay-CASH").fill("34");
+    const posted = page.waitForRequest((r) => r.url().endsWith("/api/v1/pos/bills") && r.method() === "POST");
+    await page.getByTestId("pos-save-bill").click();
+    expect((await posted).postDataJSON().payments).toEqual([{ tender: "CASH", amount: "34" }, { tender: "UPI", amount: "50.00", reference: "pay_synthetic0001" }]);
+    await expect(page.getByRole("dialog")).toContainText("INV/26-27/");
+  });
+
   test("F1 opens the drug reference, ? the keys and F12 the sales return", async ({ page }) => {
     onCounter();
     await page.keyboard.press("?");

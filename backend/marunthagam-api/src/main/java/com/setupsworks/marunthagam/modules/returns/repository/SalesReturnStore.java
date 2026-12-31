@@ -30,12 +30,12 @@ public class SalesReturnStore {
             String reasonCode, String reasonLabel, String notes, String status, BigDecimal taxableTotal,
             BigDecimal cgstTotal, BigDecimal sgstTotal, BigDecimal igstTotal, BigDecimal cessTotal,
             BigDecimal roundOff, BigDecimal grandTotal, Instant postedAt, Instant cancelledAt, String cancelReason,
-            Instant createdAt, long version, int lineCount) {
+            Instant createdAt, long version, int lineCount, boolean noBill) {
     }
 
     public record Line(int lineNo, UUID salesLineId, UUID itemId, String itemName, UUID batchId, String batchNo,
             BigDecimal qty, BigDecimal rate, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst,
-            BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, String restockState) {
+            BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, String restockState, String inspectionResult) {
     }
 
     public record Reason(String code, String label) {
@@ -59,6 +59,12 @@ public class SalesReturnStore {
     public record InvoiceLine(UUID id, int lineNo, UUID itemId, String itemName, UUID batchId, String batchNo,
             LocalDate expiryDate, BigDecimal qty, BigDecimal rate, BigDecimal gstRate, BigDecimal taxable,
             BigDecimal cgst, BigDecimal sgst, BigDecimal igst, BigDecimal lineTotal, BigDecimal returnedQty) {
+
+        /** As if {@code own} of it had not been returned yet. */
+        public InvoiceLine without(BigDecimal own) {
+            return new InvoiceLine(id, lineNo, itemId, itemName, batchId, batchNo, expiryDate, qty, rate, gstRate, taxable, cgst,
+                    sgst, igst, lineTotal, returnedQty.subtract(own));
+        }
     }
 
     private static final String INVOICE_SELECT = """
@@ -83,7 +89,7 @@ public class SalesReturnStore {
                    si.doc_no as sales_invoice_no, si.doc_date as sales_invoice_date, r.reason_code,
                    lo.label as reason_label, r.notes, r.status, r.taxable_total, r.cgst_total, r.sgst_total,
                    r.igst_total, r.cess_total, r.round_off, r.grand_total, r.posted_at, r.cancelled_at,
-                   r.cancel_reason, r.created_at, r.version,
+                   r.cancel_reason, r.created_at, r.version, r.no_bill,
                    (select count(*) from sales_return_line l
                      where l.tenant_id = r.tenant_id and l.return_id = r.id) as line_count
             """;
@@ -102,7 +108,8 @@ public class SalesReturnStore {
     public List<Line> lines(UUID tenantId, UUID returnId) {
         return jdbc.query("""
                 select l.line_no, l.sales_line_id, l.item_id, l.item_name, l.batch_id, l.batch_no, l.qty, l.rate,
-                       l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst, l.line_total, l.restock_state
+                       l.gst_rate, l.taxable, l.cgst, l.sgst, l.igst, l.line_total, l.restock_state,
+                       l.inspection_result
                   from sales_return_line l
                  where l.tenant_id = :tenantId and l.return_id = :returnId order by l.line_no""",
                 tenant(tenantId).addValue("returnId", returnId),
@@ -111,7 +118,8 @@ public class SalesReturnStore {
                         rs.getObject("batch_id", UUID.class), rs.getString("batch_no"), rs.getBigDecimal("qty"),
                         rs.getBigDecimal("rate"), rs.getBigDecimal("gst_rate"), rs.getBigDecimal("taxable"),
                         rs.getBigDecimal("cgst"), rs.getBigDecimal("sgst"), rs.getBigDecimal("igst"),
-                        rs.getBigDecimal("line_total"), rs.getString("restock_state")));
+                        rs.getBigDecimal("line_total"), rs.getString("restock_state"),
+                        rs.getString("inspection_result")));
     }
 
     /** The reasons a return can have, in display order (platform list sales_return_reason). */
@@ -256,7 +264,7 @@ public class SalesReturnStore {
                 rs.getBigDecimal("sgst_total"), rs.getBigDecimal("igst_total"), rs.getBigDecimal("cess_total"),
                 rs.getBigDecimal("round_off"), rs.getBigDecimal("grand_total"), instant(rs, "posted_at"),
                 instant(rs, "cancelled_at"), rs.getString("cancel_reason"), instant(rs, "created_at"),
-                rs.getLong("version"), rs.getInt("line_count"));
+                rs.getLong("version"), rs.getInt("line_count"), rs.getBoolean("no_bill"));
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {
