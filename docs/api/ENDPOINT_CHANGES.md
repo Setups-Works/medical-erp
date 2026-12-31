@@ -7,8 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026), all 55 party endpoints and all 68 payment endpoints (31-12-2026) have
-moved.
+**Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
+have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -351,5 +351,128 @@ What a caller can notice in this module:
 - A missing `If-Match` now answers 428 before the record is looked for, so an unknown id without it is 428, not 404.
 - The provider's webhook, its signature check and its answers (204, 401, 400) are unchanged; it moved to a controller of
   its own because nobody is signed in there.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+
+## accounting
+
+Where the table joins two permissions with "and", both are needed, as before: the answer shows more than the first one
+alone allows to see.
+
+### Chart of accounts and posting rules: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/chart` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/ledger-groups` | `accounting.ledger.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledgers/{id}/opening` | `accounting.opening.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledgers/{id}` | `accounting.ledger.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledger-groups/{id}` | `accounting.ledger.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/ledger-groups/{id}/parent` | `accounting.ledger.manage` | same | same | same | none |
+| `DELETE /api/v1/accounting/ledger-groups/{id}` | `accounting.ledger.manage` | same | none | same | none |
+| `GET /api/v1/accounting/posting-rules` | `accounting.posting.view` | same | none | same | none |
+| `POST /api/v1/accounting/posting-rules` | `accounting.posting.manage` and `accounting.posting.view` | same | same | same | none |
+| `DELETE /api/v1/accounting/posting-rules/{id}` | `accounting.posting.manage` and `accounting.posting.view` | same | none | same | none |
+
+### Books, final accounts and opening check: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/ledgers` | `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/ledgers` | `accounting.ledger.manage` | same | same | same | none |
+| `GET /api/v1/accounting/ledgers/{id}/entries` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/vouchers/{id}` | `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/trial-balance` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/cash-book` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/bank-book` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/day-book` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/final-accounts` | `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/opening-balance-check` | `accounting.opening.view` | same | none | same | none |
+
+### Expenses, other income and the bank dashboard: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/cash-entries` | `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/cash-entries` | `accounting.ledger.manage` | same | same | same | none |
+| `POST /api/v1/accounting/cash-entries/{id}/reverse` | `accounting.ledger.manage` | same | same | same | none |
+| `GET /api/v1/accounting/bank-dashboard` | `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/bank-entries` | `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/bank-entries/clear` | `accounting.bankclear.manage` and `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/bank-entries/unclear` | `accounting.bankclear.manage` and `accounting.books.view` | same | same | same | none |
+
+### Manual vouchers and year closing: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/journal/options` | `accounting.journal.view` | same | none | same | none |
+| `GET /api/v1/accounting/journal` | `accounting.journal.view` | same | same | same | none |
+| `POST /api/v1/accounting/journal` | `accounting.journal.manage` | same | same | same | none |
+| `GET /api/v1/accounting/journal/{id}` | `accounting.journal.view` | same | none | same | none |
+| `POST /api/v1/accounting/journal/{id}/reverse` | `accounting.journal.manage` | same | same | same | none |
+| `GET /api/v1/accounting/journal/templates` | `accounting.journal.view` | same | none | same | none |
+| `POST /api/v1/accounting/journal/templates` | `accounting.journal.manage` | same | same | same | none |
+| `PUT /api/v1/accounting/journal/templates/{id}` | `accounting.journal.manage` | same | same | same | none |
+| `GET /api/v1/year-closing/years` | `accounting.yearclose.view` | same | none | same | none |
+| `POST /api/v1/year-closing/years` | `accounting.yearclose.manage` | same | same | same | none |
+| `GET /api/v1/year-closing/years/{id}/closing` | `accounting.yearclose.view` | same | none | same | none |
+| `POST /api/v1/year-closing/years/{id}/close` | `accounting.yearclose.manage` and `accounting.yearclose.view` | same | same | same | none |
+| `POST /api/v1/year-closing/years/{id}/reopen` | `accounting.yearclose.reopen` and `accounting.yearclose.view` | same | same | same | none |
+
+### Party adjustments and commission: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/party-adjustments` | `accounting.adjustment.view` | same | same | same | none |
+| `GET /api/v1/accounting/party-adjustments/{id}` | `accounting.adjustment.view` | same | none | same | none |
+| `GET /api/v1/accounting/party-adjustments/contra-available` | `accounting.adjustment.view` | same | same | same | none |
+| `POST /api/v1/accounting/party-adjustments/contra` | `accounting.adjustment.manage` | same | same | same | none |
+| `POST /api/v1/accounting/party-adjustments/interest-notes` | `accounting.adjustment.manage` | same | same | same | none |
+| `POST /api/v1/accounting/party-adjustments/{id}/reverse` | `accounting.adjustment.manage` | same | same | same | none |
+| `GET /api/v1/accounting/commission-vouchers` | `reporting.commission.view` | same | none | same | none |
+| `POST /api/v1/accounting/commission-vouchers` | `accounting.commission.post` | same | same | same | none |
+| `POST /api/v1/accounting/commission-vouchers/{id}/cancel` | `accounting.commission.post` | same | same | same | none |
+
+### Fixed assets, loans, TDS and TCS, income tax: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/tax-sections` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/tax-sections` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/tax-deductions` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/tax-deductions` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `GET /api/v1/accounting/assets` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/assets` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/assets/{id}/depreciation/{fyYear}` | `accounting.journal.manage` and `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/loans` | `accounting.books.view` | same | none | same | none |
+| `POST /api/v1/accounting/loans` | `accounting.journal.manage` and `accounting.books.view` | same | same | same | none |
+| `POST /api/v1/accounting/loans/{id}/instalments/{number}` | `accounting.journal.manage` and `accounting.books.view` | same | none | same | none |
+| `GET /api/v1/accounting/income-tax` | `accounting.incometax.view` | same | same | same | none |
+| `PUT /api/v1/accounting/income-tax/estimate` | `accounting.incometax.manage` | same | same | same | none |
+| `POST /api/v1/accounting/income-tax/payments` | `accounting.incometax.manage` | same | same | same | none |
+| `DELETE /api/v1/accounting/income-tax/payments/{id}` | `accounting.incometax.manage` | same | none | same | none |
+
+### Tally and Zoho Books: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/accounting/integrations/tally/masters` | `accounting.integration.export` | same | none | same | none |
+| `GET /api/v1/accounting/integrations/tally/vouchers` | `accounting.integration.export` | same | same | same | none |
+| `GET /api/v1/accounting/integrations/zoho` | `accounting.integration.manage` | same | none | same | none |
+| `PUT /api/v1/accounting/integrations/zoho` | `accounting.integration.manage` | same | same | same | none |
+| `POST /api/v1/accounting/integrations/zoho/sync` | `accounting.integration.manage` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- The permission is checked first on every path, so a person without it gets 403 where an unknown id, a wrong value or a
+  missing `If-Match` used to answer 404, 400 or 428.
+- A missing `If-Match` now answers 428 before the record is looked for. The income-tax estimate still asks for it only
+  when an estimate exists.
+- A business that gave one of its own ledgers the code of a system ledger gets the system ledger under that code with
+  `.S` added when it is first needed. It was a 500 before.
+- A ledger beyond the first 1,000 of the list can be opened.
+- `%` and `_` typed in a search are looked for as they are.
+- Two first postings at once wait for each other instead of one of them failing.
+- Placing a ledger in a group when the chart is first opened raises that ledger's version.
 
 The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
