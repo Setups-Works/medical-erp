@@ -41,7 +41,7 @@ export function registerDeviceHandlers(getWindow: () => BrowserWindow | null, id
   ipcMain.handle("meno:backup-export", async (_e, passphrase: unknown) => {
     const bills = outbox.pending();
     if (!goodPassphrase(passphrase)) return { ok: false, reason: "passphrase" };
-    const chosen = await dialog.showSaveDialog({ defaultPath: `meno-offline-${new Date().toISOString().slice(0, 10)}.menobackup` });
+    const chosen = await dialog.showSaveDialog({ defaultPath: `marunthagam-offline-${new Date().toISOString().slice(0, 10)}.menobackup` });
     if (chosen.canceled || !chosen.filePath) return { ok: false, reason: "cancelled" };
     writeFileSync(chosen.filePath, sealBackup(bills, passphrase, new Date()), { mode: 0o600 });
     return { ok: true, bills: bills.length };

@@ -29,4 +29,5 @@ SQLite built in (`node:sqlite`; checked in Electron 38: Node 22.19, SQLite 3.50)
 - `node:sqlite` is marked experimental by Node: check it at each Electron upgrade (`tests/localDb.test.ts`, `smoke`).
 - The server still reads the whole branch to work out the hashes, and the page still holds the copy in memory while open.
   The limit of 20,000 batches stays.
-- After an update to this version, going back to an older desktop app would not find bills still waiting. Send them first.
+- The waiting bills are kept twice, also in the file older versions read (31-12-2026): going back to an older desktop app
+  finds them, and so does this one when the database was damaged. A bill sent by both gets the same answer.

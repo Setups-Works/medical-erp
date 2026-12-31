@@ -33,6 +33,8 @@ export class LocalDb {
   /** A file with something in it that can't be read: it may hold bills, so it is kept. The person is told once. */
   setAside: string | null = null;
   private warned = false;
+  /** Off while the older file holds bills the database couldn't take: it must not be written over. */
+  private mirroring = true;
 
   constructor(
     private readonly dir: string,
@@ -87,10 +89,14 @@ export class LocalDb {
     this.setAside = to;
   }
 
-  /** What an older version kept as vault files. They go only once SQLite has them. */
+  /**
+   * What an older version kept as vault files. The bills' file stays: it is also kept up to date from here (`mirror`), so an
+   * older version finds the waiting bills, and so does this one when the database was damaged. A bill already sent by the
+   * other version is sent again and gets the same answer.
+   */
   private takeOver(db: DatabaseSync): void {
     const bills = this.vault.readSecret("outbox");
-    if (bills && this.addBills(JSON.parse(bills) as SignedBill[]) !== null) this.vault.removeSecret("outbox");
+    this.mirroring = !bills || this.addBills(JSON.parse(bills) as SignedBill[]) !== null;
     const copy = this.vault.readSecret("catalogue");
     if (copy && (db.prepare("select 1 from head").get() || this.replaceCopy(copy))) this.vault.removeSecret("catalogue");
   }
@@ -120,13 +126,27 @@ export class LocalDb {
     }
   }
 
+  /** The waiting bills as the file older versions read. The database is what counts, so a failure here changes nothing. */
+  private mirror(): void {
+    if (!this.mirroring) return;
+    try {
+      const bills = this.bills();
+      if (bills.length > 0) this.vault.writeSecret("outbox", JSON.stringify(bills));
+      else this.vault.removeSecret("outbox");
+    } catch {
+      /* written again with the next bill */
+    }
+  }
+
   /** How many were new; null when nothing could be kept. */
   addBills(bills: readonly SignedBill[]): number | null {
     const db = this.open();
     if (!db) return null;
     const insert = db.prepare("insert into bill (key, data) values (?, ?) on conflict (key) do nothing");
     try {
-      return this.whole(db, () => bills.reduce((n, b) => n + Number(insert.run(b.key, this.seal(`bill:${b.key}`, JSON.stringify(b))).changes), 0));
+      const added = this.whole(db, () => bills.reduce((n, b) => n + Number(insert.run(b.key, this.seal(`bill:${b.key}`, JSON.stringify(b))).changes), 0));
+      if (added > 0) this.mirror();
+      return added;
     } catch {
       return null; // a full disk, for one: the counter must not say "saved"
     }
@@ -149,6 +169,7 @@ export class LocalDb {
   removeBill(key: string): boolean {
     const db = this.open();
     db?.prepare("delete from bill where key = ?").run(key);
+    if (db) this.mirror();
     return db !== null;
   }
 
