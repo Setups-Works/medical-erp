@@ -39,7 +39,14 @@ class RequestFlowTest {
             "party.Credit", "party.Customer", "party.CustomerGroup", "party.GstinVerification", "party.LicenceScan",
             "party.PartyInterest", "party.PartyMerge", "party.PartyOptions", "party.PartyRegistration",
             "party.PartyRoleLink", "party.PartyTax", "party.PartyTerms", "party.PartyTransport",
-            "party.PartyWhatsappConsent", "party.PaymentReminder", "party.Supplier");
+            "party.PartyWhatsappConsent", "party.PaymentReminder", "party.Supplier",
+            "payment.BankAccount", "payment.Cheque", "payment.ChequeBounce", "payment.CollectionSheet",
+            "payment.CounterPayment", "payment.CustomerReceipt", "payment.GatewayPayment", "payment.PaymentGateway",
+            "payment.SupplierBank", "payment.SupplierPayment",
+            "accounting.AccountingIntegration", "accounting.BankDashboard", "accounting.Books",
+            "accounting.BooksReport", "accounting.CashEntry", "accounting.Chart", "accounting.CommissionVoucher",
+            "accounting.FinanceRegisters", "accounting.IncomeTax", "accounting.Journal", "accounting.OpeningCheck",
+            "accounting.PartyAdjustment", "accounting.PostingRule", "accounting.YearClosing");
 
     private static final String ROOT = "com.setupsworks.marunthagam.modules.";
 

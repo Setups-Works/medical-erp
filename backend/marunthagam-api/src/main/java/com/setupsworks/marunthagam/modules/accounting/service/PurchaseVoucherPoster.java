@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -20,7 +18,6 @@ import com.setupsworks.marunthagam.modules.purchase.api.PurchaseReversed;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -38,15 +35,15 @@ class PurchaseVoucherPoster {
     static final String REVERSAL = "PURCHASE_REVERSAL";
     private static final String EVENT = "PURCHASE";
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final SupplierLookup suppliers;
     private final AuditRecorder audit;
     private final Clock clock;
     private final PostingRuleService rules;
 
-    PurchaseVoucherPoster(VoucherStore store, SupplierLookup suppliers, AuditRecorder audit, Clock clock, PostingRuleService rules) {
+    PurchaseVoucherPoster(VoucherBook vouchers, SupplierLookup suppliers, AuditRecorder audit, Clock clock, PostingRuleService rules) {
         this.rules = rules;
-        this.store = store;
+        this.vouchers = vouchers;
         this.suppliers = suppliers;
         this.audit = audit;
         this.clock = clock;
@@ -54,25 +51,24 @@ class PurchaseVoucherPoster {
 
     @EventListener
     void onPosted(PurchasePosted e) {
-        if (store.exists(e.tenantId(), SOURCE, e.invoiceId(), POSTED)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.invoiceId(), POSTED)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
         var now = clock.instant();
-        var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
+        var supplier = suppliers.find(e.tenantId(), e.supplierId()).orElseThrow(AccountingErrors::supplierNotFound);
         List<Entry> entries = new ArrayList<>();
-        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "PURCHASE", e.docDate()), userId, now), "DR",
+        add(entries, vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "PURCHASE", e.docDate()), userId, now), "DR",
                 e.inputCredit() ? e.taxable() : e.taxable().add(e.cgst()).add(e.sgst()).add(e.igst()));
         if (e.inputCredit()) {
-        add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "FREIGHT_INWARD", e.docDate()), userId, now), "DR", e.charges());
-            add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_CGST", e.docDate()), userId, now), "DR", e.cgst());
-            add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_SGST", e.docDate()), userId, now), "DR", e.sgst());
-            add(entries, store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_IGST", e.docDate()), userId, now), "DR", e.igst());
+        add(entries, vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "FREIGHT_INWARD", e.docDate()), userId, now), "DR", e.charges());
+            add(entries, vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_CGST", e.docDate()), userId, now), "DR", e.cgst());
+            add(entries, vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_SGST", e.docDate()), userId, now), "DR", e.sgst());
+            add(entries, vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "INPUT_IGST", e.docDate()), userId, now), "DR", e.igst());
         }
-        UUID roundOff = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "ROUND_OFF", e.docDate()), userId, now);
+        UUID roundOff = vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), EVENT, "ROUND_OFF", e.docDate()), userId, now);
         add(entries, roundOff, e.roundOff().signum() >= 0 ? "DR" : "CR", e.roundOff().abs());
-        UUID party = store.partyLedger(e.tenantId(), supplier.id(), supplierCode(supplier), supplier.name(), userId, now);
+        UUID party = vouchers.supplierLedger(e.tenantId(), supplier.id(), supplierCode(supplier), supplier.name(), userId, now);
         add(entries, party, "CR", e.grandTotal());
         post(e.tenantId(), e.branchId(), POSTED, e.docDate(), e.invoiceId(), "Purchase " + e.docNo(), entries, userId,
                 now);
@@ -80,16 +76,14 @@ class PurchaseVoucherPoster {
 
     @EventListener
     void onReversed(PurchaseReversed e) {
-        if (store.exists(e.tenantId(), SOURCE, e.invoiceId(), REVERSAL)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.invoiceId(), REVERSAL)) {
             return;
         }
-        var original = store.find(e.tenantId(), SOURCE, e.invoiceId(), POSTED);
-        if (original.isEmpty()) {
+        var mirror = vouchers.mirror(e.tenantId(), SOURCE, e.invoiceId(), POSTED);
+        if (mirror.isEmpty()) {
             return; // posted before the books existed: nothing to mirror
         }
-        List<Entry> flipped = store.entries(e.tenantId(), original.get().id()).stream()
-                .map(x -> new Entry(x.ledgerId(), "DR".equals(x.side()) ? "CR" : "DR", x.amount())).toList();
-        post(e.tenantId(), e.branchId(), REVERSAL, e.on(), e.invoiceId(), "Reversal of purchase " + e.docNo(), flipped,
+        post(e.tenantId(), e.branchId(), REVERSAL, e.on(), e.invoiceId(), "Reversal of purchase " + e.docNo(), mirror.get(),
                 TenantContext.userId().orElse(null), clock.instant());
     }
 
@@ -101,7 +95,7 @@ class PurchaseVoucherPoster {
 
     private void post(UUID tenantId, UUID branchId, String type, java.time.LocalDate date, UUID invoiceId,
             String narration, List<Entry> entries, UUID userId, java.time.Instant now) {
-        UUID id = store.insert(tenantId, branchId, type, date, SOURCE, invoiceId, narration, entries, userId, now);
+        UUID id = vouchers.insert(tenantId, branchId, type, date, SOURCE, invoiceId, narration, entries, userId, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, id, narration)
                 .after(Map.of("type", type, "lines", entries.size())));
     }
@@ -109,7 +103,7 @@ class PurchaseVoucherPoster {
     private static void add(List<Entry> entries, UUID ledger, String side, BigDecimal amount) {
         if (amount != null && amount.signum() > 0) {
             if (ledger == null) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_LEDGER_MISSING",
+                throw AccountingErrors.refused("ACCOUNTING_LEDGER_MISSING",
                         "A ledger the books need is missing. Ask the owner to check the chart of accounts.");
             }
             entries.add(new Entry(ledger, side, amount));

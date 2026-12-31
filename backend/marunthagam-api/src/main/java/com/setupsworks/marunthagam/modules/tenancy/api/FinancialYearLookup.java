@@ -17,6 +17,9 @@ public interface FinancialYearLookup {
      */
     Optional<FinancialYearRef> forBranchOn(UUID branchId, LocalDate date);
 
+    /** The latest start on or before the day of any company's year; a default report period follows it. */
+    Optional<LocalDate> latestStart(UUID tenantId, LocalDate day);
+
     record FinancialYearRef(UUID id, LocalDate startDate, LocalDate endDate) {
     }
 }

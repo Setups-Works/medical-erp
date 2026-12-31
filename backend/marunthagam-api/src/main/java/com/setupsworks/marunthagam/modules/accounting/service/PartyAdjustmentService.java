@@ -2,42 +2,48 @@ package com.setupsworks.marunthagam.modules.accounting.service;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.HexFormat;
+import java.util.function.Function;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
+import com.setupsworks.marunthagam.common.money.Decimals;
+import com.setupsworks.marunthagam.modules.accounting.api.PartyBalances.ContraLimits;
+import com.setupsworks.marunthagam.modules.accounting.api.PartyBalances.InterestFigures;
 import com.setupsworks.marunthagam.modules.accounting.api.PartyBalances;
-import com.setupsworks.marunthagam.modules.accounting.repository.PartyAdjustmentStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.PartyAdjustmentStore.NewRow;
-import com.setupsworks.marunthagam.modules.accounting.repository.PartyAdjustmentStore.Row;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.domain.InterestSnapshot;
+import com.setupsworks.marunthagam.modules.accounting.domain.PartyAdjustment;
+import com.setupsworks.marunthagam.modules.accounting.domain.Voucher;
+import com.setupsworks.marunthagam.modules.accounting.dto.request.ContraRequest;
+import com.setupsworks.marunthagam.modules.accounting.dto.request.InterestNoteRequest;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.ContraAvailableResponse;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.PartyAdjustmentListResponse;
+import com.setupsworks.marunthagam.modules.accounting.dto.response.PartyAdjustmentResponse;
+import com.setupsworks.marunthagam.modules.accounting.mapper.AmountText;
+import com.setupsworks.marunthagam.modules.accounting.mapper.PartyAdjustmentMapper;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountRepository;
+import com.setupsworks.marunthagam.modules.accounting.repository.PartyAdjustmentRepository.Names;
+import com.setupsworks.marunthagam.modules.accounting.repository.PartyAdjustmentRepository;
+import com.setupsworks.marunthagam.modules.accounting.service.DocumentNumbers.Numbered;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.party.api.SupplierLookup.SupplierRef;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
-import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
-import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
-import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -55,240 +61,199 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PartyAdjustmentService {
 
-    public static final String VIEW = "accounting.adjustment.view";
-    public static final String MANAGE = "accounting.adjustment.manage";
-    static final String CONTRA = "CONTRA";
-    static final String INTEREST_NOTE = "INTEREST_NOTE";
+    private static final String CONTRA = PartyAdjustment.CONTRA;
+    private static final String INTEREST_NOTE = PartyAdjustment.INTEREST_NOTE;
+    private static final List<String> KINDS = List.of(CONTRA, INTEREST_NOTE);
     private static final String SOURCE = "PARTY_ADJUSTMENT";
+    private static final int TEXT_MAX = 200;
+    private static final Limit LISTED = Limit.of(200);
     private static final BigDecimal LIMIT = new BigDecimal("100000000000000");
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
 
-    private final PartyAdjustmentStore store;
-    private final VoucherStore vouchers;
+    /** {@code replayed}: the same Idempotency-Key was used before; the earlier document is returned. */
+    public record Created(PartyAdjustmentResponse document, boolean replayed) {
+    }
+
+    private final PartyAdjustmentRepository adjustments;
+    private final LedgerAccountRepository locks;
+    private final VoucherBook vouchers;
     private final PartyBalances balances;
     private final SupplierLookup suppliers;
     private final SettingsFacade settings;
-    private final PermissionChecker permissions;
-    private final BranchDirectory branches;
-    private final FinancialYearLookup years;
-    private final NumberSeriesFacade numbers;
+    private final DocumentNumbers numbers;
+    private final PostingRuleService rules;
+    private final PartyAdjustmentMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
-    private final PostingRuleService rules;
 
-    PartyAdjustmentService(PartyAdjustmentStore store, VoucherStore vouchers, PartyBalances balances,
-            SupplierLookup suppliers, SettingsFacade settings, PermissionChecker permissions, BranchDirectory branches,
-            FinancialYearLookup years, NumberSeriesFacade numbers, AuditRecorder audit, Clock clock, PostingRuleService rules) {
-        this.rules = rules;
-        this.store = store;
+    PartyAdjustmentService(PartyAdjustmentRepository adjustments, LedgerAccountRepository locks, VoucherBook vouchers,
+            PartyBalances balances, SupplierLookup suppliers, SettingsFacade settings, DocumentNumbers numbers,
+            PostingRuleService rules, PartyAdjustmentMapper mapper, AuditRecorder audit, Clock clock) {
+        this.adjustments = adjustments;
+        this.locks = locks;
         this.vouchers = vouchers;
         this.balances = balances;
         this.suppliers = suppliers;
         this.settings = settings;
-        this.permissions = permissions;
-        this.branches = branches;
-        this.years = years;
         this.numbers = numbers;
+        this.rules = rules;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
-    }
-
-    // ------------------------------------------------------------------ views
-
-    @Schema(name = "PartyAdjustmentLine")
-    public record LineView(String docNo, LocalDate dueDate, String openAmount, long daysOverdue, String interest) {
-    }
-
-    @Schema(name = "PartyAdjustment")
-    public record View(UUID id, String kind, String docNo, LocalDate docDate, UUID branchId, String branchName,
-            UUID customerId, String customerName, UUID supplierId, String supplierName, String amount, String status,
-            String narration, LocalDate interestAsOf, String interestPct, String interestBasis, List<LineView> lines,
-            Instant reversedAt, String reversalReason, List<String> notes) {
-    }
-
-    @Schema(name = "PartyAdjustmentList")
-    public record Page(List<View> items, boolean enabled) {
-    }
-
-    /** {@code replayed}: the same Idempotency-Key was used before; the earlier document is returned. */
-    public record Created(View view, boolean replayed) {
-    }
-
-    @Schema(name = "ContraAvailable")
-    public record Available(UUID customerId, String customerName, UUID supplierId, String supplierName, LocalDate asOf,
-            String receivable, String payable, String alreadySetOff, String available) {
     }
 
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public Page list(String kind, UUID customerId) {
-        permissions.require(VIEW);
-        if (kind != null && !CONTRA.equals(kind) && !INTEREST_NOTE.equals(kind)) {
-            throw bad("ACCOUNTING_ADJUSTMENT_KIND", "Choose CONTRA or INTEREST_NOTE.", "kind");
+    public PartyAdjustmentListResponse list(String kind, UUID customerId) {
+        if (kind != null && !KINDS.contains(kind)) {
+            throw refused("ACCOUNTING_ADJUSTMENT_KIND", "Choose CONTRA or INTEREST_NOTE.", "kind");
         }
         UUID tenantId = TenantContext.requireTenantId();
-        // "enabled": the tenant setting of the kind asked for, so a screen can hide what is switched off.
+        List<String> kinds = kind == null ? KINDS : List.of(kind);
+        List<PartyAdjustment> found = customerId == null ? adjustments.findLatest(tenantId, kinds, LISTED)
+                : adjustments.findLatestOf(tenantId, customerId, kinds, LISTED);
+        Map<UUID, Names> names = found.isEmpty() ? Map.of() : adjustments.findNames(tenantId,
+                found.stream().map(PartyAdjustment::getId).toList()).stream()
+                .collect(Collectors.toMap(Names::getId, Function.identity()));
         boolean on = CONTRA.equals(kind) ? settings.flag("party.contra_enabled")
                 : INTEREST_NOTE.equals(kind) && settings.flag("party.interest_note_enabled");
-        return new Page(store.list(tenantId, kind, customerId, 200).stream().map(this::view).toList(), on);
+        return new PartyAdjustmentListResponse(found.stream().map(a -> response(a, names.get(a.getId()))).toList(), on);
     }
 
     @Transactional(readOnly = true)
-    public View get(UUID id) {
-        permissions.require(VIEW);
-        return view(store.find(TenantContext.requireTenantId(), id).orElseThrow(PartyAdjustmentService::notFound));
+    public PartyAdjustmentResponse get(UUID id) {
+        return response(adjustments.findByTenantIdAndId(TenantContext.requireTenantId(), id)
+                .orElseThrow(PartyAdjustmentService::notFound));
     }
 
     /** How much of a linked business's two balances can still be set off. */
     @Transactional(readOnly = true)
-    public Available available(UUID partyId, LocalDate asOf) {
-        permissions.require(VIEW);
+    public ContraAvailableResponse available(UUID partyId, LocalDate asOf) {
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate day = asOf == null ? today() : asOf;
-        var l = balances.contraLimits(tenantId, partyId, day).orElseThrow(PartyAdjustmentService::notLinked);
-        BigDecimal done = store.postedTotal(tenantId, l.customerId(), CONTRA);
-        return new Available(l.customerId(), l.customerName(), l.supplierId(), l.supplierName(), day, money(l.receivable()),
-                money(l.payable()), money(done), money(room(l, done)));
+        ContraLimits limits = limits(tenantId, partyId, day);
+        return mapper.toAvailable(limits, day, alreadyPosted(tenantId, limits.customerId(), CONTRA), room(limits));
     }
 
     // ------------------------------------------------------------------ contra
 
     @Transactional
-    public Created contra(UUID partyId, UUID branchId, LocalDate date, String amountText, String narration, String key) {
-        permissions.require(MANAGE);
+    public Created contra(ContraRequest r, String key) {
         if (!settings.flag("party.contra_enabled")) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_CONTRA_OFF",
+            throw AccountingErrors.refused("ACCOUNTING_CONTRA_OFF",
                     "Setting one balance against the other is switched off. Turn it on in Settings first.");
         }
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = userId();
-        BigDecimal amount = amount(amountText);
-        String note = text(narration, "narration");
-        LocalDate day = date == null ? today() : date;
-        if (day.isAfter(today())) {
-            throw bad("ACCOUNTING_DATE_INVALID", "The date can't be in the future.", "date");
-        }
-        String hash = hash(CONTRA, partyId, branchId, day, amount.toPlainString(), note);
+        BigDecimal amount = amount(r.amount());
+        String note = note(r.narration());
+        LocalDate day = day(r.date(), "date");
+        String hash = hash(CONTRA, r.partyId(), r.branchId(), day, amount.toPlainString(), note);
         Optional<Created> replay = replay(tenantId, userId, key, hash);
         if (replay.isPresent()) {
             return replay.get();
         }
-        store.lock("party_adjustment:party:" + tenantId + ":" + partyId);
-        var l = balances.contraLimits(tenantId, partyId, day).orElseThrow(PartyAdjustmentService::notLinked);
+        lockParty(tenantId, r.partyId());
+        ContraLimits limits = limits(tenantId, r.partyId(), day);
         // Both ids of the pair share one lock, so a contra from either side cannot race.
-        store.lock("party_adjustment:party:" + tenantId + ":" + l.customerId());
-        BigDecimal room = room(l, store.postedTotal(tenantId, l.customerId(), CONTRA));
+        lockParty(tenantId, limits.customerId());
+        BigDecimal room = room(limits);
         if (amount.compareTo(room) > 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_CONTRA_EXCEEDS", room.signum() == 0
+            throw refused("ACCOUNTING_CONTRA_EXCEEDS", room.signum() == 0
                     ? "There is nothing to set off: one side of this business owes nothing."
-                    : "You can set off at most " + money(room) + ".").setProperty("field", "amount");
+                    : "You can set off at most " + AmountText.two(room) + ".", "amount");
         }
-        var supplier = suppliers.find(tenantId, l.supplierId()).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
-        UUID branch = branch(tenantId, branchId);
-        var fy = years.forBranchOn(branch, day).orElseThrow(PartyAdjustmentService::noYear);
-        String docNo = numbers.next(branch, "CNT", fy.id(), null).number();
+        SupplierRef supplier = suppliers.find(tenantId, limits.supplierId())
+                .orElseThrow(AccountingErrors::supplierNotFound);
+        Numbered number = numbers.next(branch(tenantId, r.branchId()), "CNT", day);
         Instant now = clock.instant();
-        UUID id = Uuids.v7();
-        store.insert(tenantId, new NewRow(id, branch, fy.id(), CONTRA, docNo, day, l.customerId(), l.supplierId(), amount,
-                null, null, null, null, note, key, key == null ? null : hash), userId, now);
-        UUID supplierLedger = vouchers.partyLedger(tenantId, supplier.id(), PurchaseVoucherPoster.supplierCode(supplier),
-                supplier.name(), userId, now);
-        UUID customerLedger = customerLedger(tenantId, l.customerId(), l.customerName(), userId, now);
-        postVoucher(tenantId, branch, "CONTRA", day, id, "Contra " + docNo,
+        PartyAdjustment contra = adjustments.saveAndFlush(new PartyAdjustment(tenantId, number.branchId(),
+                number.yearId(), CONTRA, number.docNo(), day, limits.customerId(), limits.supplierId(), amount, note, key,
+                key == null ? null : hash, userId, now));
+        UUID supplierLedger = vouchers.supplierLedger(tenantId, supplier.id(),
+                PurchaseVoucherPoster.supplierCode(supplier), supplier.name(), userId, now);
+        UUID customerLedger = customerLedger(tenantId, limits.customerId(), limits.customerName(), userId, now);
+        post(contra, CONTRA, day, "Contra " + contra.getDocNo(),
                 List.of(new Entry(supplierLedger, "DR", amount), new Entry(customerLedger, "CR", amount)), userId, now);
-        Map<String, Object> after = new LinkedHashMap<>();
-        after.put("docNo", docNo);
-        after.put("customerId", l.customerId());
-        after.put("supplierId", l.supplierId());
-        after.put("amount", amount.toPlainString());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PARTY_ADJUSTMENT, id,
-                "Contra " + docNo + " of " + money(amount) + " between " + l.customerName() + " and " + l.supplierName())
-                .after(after));
-        return new Created(view(store.find(tenantId, id).orElseThrow(PartyAdjustmentService::notFound)), false);
+        Map<String, Object> after = facts(contra);
+        after.put("supplierId", contra.getSupplierId());
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PARTY_ADJUSTMENT, contra.getId(),
+                "Contra " + contra.getDocNo() + " of " + AmountText.two(amount) + " between " + limits.customerName()
+                        + " and " + limits.supplierName()).after(after));
+        return new Created(response(contra), false);
     }
 
     // ------------------------------------------------------------------ interest note
 
     @Transactional
-    public Created interestNote(UUID customerId, UUID branchId, LocalDate asOf, String narration, String key) {
-        permissions.require(MANAGE);
+    public Created interestNote(InterestNoteRequest r, String key) {
         if (!settings.flag("party.interest_note_enabled")) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_INTEREST_NOTE_OFF",
+            throw AccountingErrors.refused("ACCOUNTING_INTEREST_NOTE_OFF",
                     "Interest debit notes are switched off. Turn them on in Settings first.");
         }
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = userId();
-        String note = text(narration, "narration");
-        LocalDate day = asOf == null ? today() : asOf;
-        if (day.isAfter(today())) {
-            throw bad("ACCOUNTING_DATE_INVALID", "The date can't be in the future.", "asOf");
-        }
-        String hash = hash(INTEREST_NOTE, customerId, branchId, day, "", note);
+        String note = note(r.narration());
+        LocalDate day = day(r.asOf(), "asOf");
+        String hash = hash(INTEREST_NOTE, r.customerId(), r.branchId(), day, "", note);
         Optional<Created> replay = replay(tenantId, userId, key, hash);
         if (replay.isPresent()) {
             return replay.get();
         }
-        store.lock("party_adjustment:party:" + tenantId + ":" + customerId);
-        var f = balances.interest(tenantId, customerId, day);
-        // What earlier notes charged is not charged twice: the note is the interest worked out now less what is already billed.
-        BigDecimal already = store.postedTotal(tenantId, customerId, INTEREST_NOTE);
-        BigDecimal amount = f.totalInterest().subtract(already).setScale(2, RoundingMode.HALF_UP);
+        lockParty(tenantId, r.customerId());
+        InterestFigures figures = balances.interest(tenantId, r.customerId(), day);
+        // What earlier notes charged is not charged twice: the note is the interest now less what is already billed.
+        BigDecimal already = alreadyPosted(tenantId, r.customerId(), INTEREST_NOTE);
+        BigDecimal amount = figures.totalInterest().subtract(already).setScale(2, RoundingMode.HALF_UP);
         if (amount.signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_INTEREST_NOTHING_NEW",
+            throw AccountingErrors.refused("ACCOUNTING_INTEREST_NOTHING_NEW",
                     "There is no interest to charge that earlier notes haven't already billed.");
         }
-        UUID branch = branch(tenantId, branchId);
-        var fy = years.forBranchOn(branch, day).orElseThrow(PartyAdjustmentService::noYear);
-        String docNo = numbers.next(branch, "INN", fy.id(), null).number();
+        Numbered number = numbers.next(branch(tenantId, r.branchId()), "INN", day);
         Instant now = clock.instant();
-        UUID id = Uuids.v7();
-        store.insert(tenantId, new NewRow(id, branch, fy.id(), INTEREST_NOTE, docNo, day, customerId, null, amount, day,
-                f.ratePct(), f.basis(), linesJson(f, already), note, key, key == null ? null : hash), userId, now);
-        UUID customerLedger = customerLedger(tenantId, customerId, f.customerName(), userId, now);
+        PartyAdjustment draft = new PartyAdjustment(tenantId, number.branchId(), number.yearId(), INTEREST_NOTE,
+                number.docNo(), day, r.customerId(), null, amount, note, key, key == null ? null : hash, userId, now);
+        draft.chargeInterest(day, figures.ratePct(), figures.basis(), new InterestSnapshot(AmountText.two(already),
+                AmountText.two(figures.totalInterest()), figures.lines().stream().map(mapper::toSnapshot).toList()));
+        PartyAdjustment document = adjustments.saveAndFlush(draft);
+        UUID customerLedger = customerLedger(tenantId, r.customerId(), figures.customerName(), userId, now);
         UUID income = vouchers.systemLedger(tenantId, rules.code(tenantId, "INTEREST_NOTE", "INCOME", day), userId, now);
-        postVoucher(tenantId, branch, "INTEREST_NOTE", day, id, "Interest note " + docNo,
+        post(document, INTEREST_NOTE, day, "Interest note " + document.getDocNo(),
                 List.of(new Entry(customerLedger, "DR", amount), new Entry(income, "CR", amount)), userId, now);
-        Map<String, Object> after = new LinkedHashMap<>();
-        after.put("docNo", docNo);
-        after.put("customerId", customerId);
-        after.put("amount", amount.toPlainString());
+        Map<String, Object> after = facts(document);
         after.put("asOf", day.toString());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PARTY_ADJUSTMENT, id,
-                "Interest note " + docNo + " of " + money(amount) + " to " + f.customerName()).after(after));
-        return new Created(view(store.find(tenantId, id).orElseThrow(PartyAdjustmentService::notFound)), false);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PARTY_ADJUSTMENT, document.getId(),
+                "Interest note " + document.getDocNo() + " of " + AmountText.two(amount) + " to "
+                        + figures.customerName()).after(after));
+        return new Created(response(document), false);
     }
 
     // ------------------------------------------------------------------ reverse
 
     @Transactional
-    public View reverse(UUID id, String reason) {
-        permissions.require(MANAGE);
+    public PartyAdjustmentResponse reverse(UUID id, String reasonText) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = userId();
-        String why = reason == null ? "" : reason.trim();
-        if (why.isEmpty() || why.length() > 200 || why.chars().anyMatch(Character::isISOControl)) {
-            throw bad("ACCOUNTING_REVERSAL_REASON", "Say why it is reversed, in up to 200 characters.", "reason");
+        String reason = reasonText == null ? "" : reasonText.trim();
+        if (reason.isEmpty() || !fits(reason)) {
+            throw refused("ACCOUNTING_REVERSAL_REASON", "Say why it is reversed, in up to 200 characters.", "reason");
         }
-        Row row = store.find(tenantId, id).orElseThrow(PartyAdjustmentService::notFound);
-        store.lock("party_adjustment:party:" + tenantId + ":" + row.customerId());
-        row = store.find(tenantId, id).orElseThrow(PartyAdjustmentService::notFound);
-        if ("REVERSED".equals(row.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "ACCOUNTING_ADJUSTMENT_REVERSED", "This document is already reversed.");
+        PartyAdjustment document = adjustments.findForUpdate(tenantId, id)
+                .orElseThrow(PartyAdjustmentService::notFound);
+        if (document.isReversed()) {
+            throw AccountingErrors.conflict("ACCOUNTING_ADJUSTMENT_REVERSED", "This document is already reversed.");
         }
         Instant now = clock.instant();
-        var original = vouchers.find(tenantId, SOURCE, id, row.kind());
-        if (original.isPresent()) {
-            List<Entry> flipped = vouchers.entries(tenantId, original.get().id()).stream()
-                    .map(e -> new Entry(e.ledgerId(), "DR".equals(e.side()) ? "CR" : "DR", e.amount())).toList();
-            postVoucher(tenantId, row.branchId(), row.kind() + "_REVERSAL", today(), id, "Reversal of " + row.docNo(), flipped,
-                    userId, now);
-        }
-        store.markReversed(tenantId, id, why, userId, now);
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PARTY_ADJUSTMENT, id, "Reversed " + row.docNo())
-                .before(Map.of("status", "POSTED")).after(Map.of("status", "REVERSED", "reason", why)));
-        return view(store.find(tenantId, id).orElseThrow(PartyAdjustmentService::notFound));
+        vouchers.mirror(tenantId, SOURCE, id, document.getKind()).ifPresent(mirror -> post(document,
+                document.getKind() + Voucher.REVERSAL, today(), "Reversal of " + document.getDocNo(), mirror, userId,
+                now));
+        document.reverse(reason, userId, now);
+        adjustments.flush();
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PARTY_ADJUSTMENT, id,
+                "Reversed " + document.getDocNo())
+                .before(Map.of("status", "POSTED")).after(Map.of("status", "REVERSED", "reason", reason)));
+        return response(document);
     }
 
     // ------------------------------------------------------------------ helpers
@@ -297,88 +262,77 @@ public class PartyAdjustmentService {
         if (key == null) {
             return Optional.empty();
         }
-        store.lock("party_adjustment:key:" + tenantId + ":" + userId + ":" + key);
-        return store.findByKey(tenantId, userId, key).map(earlier -> {
-            if (!hash.equals(earlier.requestHash())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMMON_IDEMPOTENCY_MISMATCH",
+        locks.lock("party_adjustment:key:" + tenantId + ":" + userId + ":" + key);
+        return adjustments.findByTenantIdAndCreatedByAndIdempotencyKey(tenantId, userId, key).map(earlier -> {
+            if (!hash.equals(earlier.getRequestHash())) {
+                throw AccountingErrors.refused("COMMON_IDEMPOTENCY_MISMATCH",
                         "This Idempotency-Key was already used for a different document.");
             }
-            return new Created(view(earlier), true);
+            return new Created(response(earlier), true);
         });
     }
 
+    /** Two documents cannot both use the same balance. */
+    private void lockParty(UUID tenantId, UUID partyId) {
+        locks.lock("party_adjustment:party:" + tenantId + ":" + partyId);
+    }
+
+    private ContraLimits limits(UUID tenantId, UUID partyId, LocalDate day) {
+        return balances.contraLimits(tenantId, partyId, day).orElseThrow(() ->
+                AccountingErrors.notFound("ACCOUNTING_CONTRA_NOT_LINKED",
+                        "This business is not linked as both a customer and a supplier."));
+    }
+
     /** Both balances are already after the contras posted so far (they are documents of both ledgers). */
-    private static BigDecimal room(PartyBalances.ContraLimits l, BigDecimal done) {
-        return l.receivable().min(l.payable()).max(BigDecimal.ZERO);
+    private static BigDecimal room(ContraLimits limits) {
+        return limits.receivable().min(limits.payable()).max(BigDecimal.ZERO);
+    }
+
+    private BigDecimal alreadyPosted(UUID tenantId, UUID customerId, String kind) {
+        return Decimals.orZero(adjustments.sumPosted(tenantId, customerId, kind));
     }
 
     private UUID customerLedger(UUID tenantId, UUID customerId, String name, UUID userId, Instant now) {
-        return vouchers.partyLedger(tenantId, customerId, "CUS-" + customerId.toString().substring(0, 8), name, "ASSET",
+        return vouchers.customerLedger(tenantId, customerId, "CUS-" + customerId.toString().substring(0, 8), name,
                 userId, now);
     }
 
-    private void postVoucher(UUID tenantId, UUID branchId, String type, LocalDate date, UUID sourceId, String narration,
-            List<Entry> entries, UUID userId, Instant now) {
-        UUID v = vouchers.insert(tenantId, branchId, type, date, SOURCE, sourceId, narration, entries, userId, now);
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, v, narration)
+    private void post(PartyAdjustment document, String type, LocalDate date, String narration, List<Entry> entries,
+            UUID userId, Instant now) {
+        UUID voucher = vouchers.insert(document.getTenantId(), document.getBranchId(), type, date, SOURCE,
+                document.getId(), narration, entries, userId, now);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, voucher, narration)
                 .after(Map.of("type", type, "lines", entries.size())));
     }
 
-    private UUID branch(UUID tenantId, UUID branchId) {
-        var all = branches.branches(tenantId);
-        if (branchId != null) {
-            return all.stream().filter(b -> b.id().equals(branchId)).findFirst().orElseThrow(() -> new MarunthagamException(
-                    HttpStatus.NOT_FOUND, "ACCOUNTING_BRANCH_NOT_FOUND", "This branch doesn't exist.")).id();
-        }
-        if (all.size() == 1) {
-            return all.get(0).id();
-        }
-        throw bad("ACCOUNTING_BRANCH_REQUIRED", "Choose the branch.", "branchId");
+    private UUID branch(UUID tenantId, UUID wanted) {
+        return numbers.branch(tenantId, wanted).orElseThrow(() ->
+                refused("ACCOUNTING_BRANCH_REQUIRED", "Choose the branch.", "branchId"));
     }
 
-    /** The snapshot kept on the note. Built by hand: every value is a number, a date or a document number, escaped. */
-    private static String linesJson(PartyBalances.InterestFigures f, BigDecimal already) {
-        StringBuilder sb = new StringBuilder("{\"alreadyCharged\":\"").append(money(already)).append("\",\"totalInterest\":\"")
-                .append(money(f.totalInterest())).append("\",\"lines\":[");
-        boolean first = true;
-        for (var l : f.lines()) {
-            if (!first) {
-                sb.append(',');
-            }
-            first = false;
-            sb.append("{\"docNo\":\"").append(escape(l.docNo())).append("\",\"dueDate\":\"").append(l.dueDate())
-                    .append("\",\"openAmount\":\"").append(money(l.openAmount())).append("\",\"daysOverdue\":")
-                    .append(l.daysOverdue()).append(",\"interest\":\"").append(money(l.interest())).append("\"}");
-        }
-        return sb.append("]}").toString();
+    private static Map<String, Object> facts(PartyAdjustment document) {
+        Map<String, Object> facts = new LinkedHashMap<>();
+        facts.put("docNo", document.getDocNo());
+        facts.put("customerId", document.getCustomerId());
+        facts.put("amount", document.getAmount().toPlainString());
+        return facts;
     }
 
-    private static String escape(String v) {
-        StringBuilder sb = new StringBuilder();
-        for (char c : v.toCharArray()) {
-            if (c == '"' || c == '\\') {
-                sb.append('\\').append(c);
-            } else if (c < 0x20) {
-                sb.append(String.format("\\u%04x", (int) c));
-            } else {
-                sb.append(c);
-            }
-        }
-        return sb.toString();
+    private PartyAdjustmentResponse response(PartyAdjustment document) {
+        return response(document, adjustments.findNames(document.getTenantId(), List.of(document.getId())).getFirst());
     }
 
-    private View view(Row r) {
-        List<LineView> lines = INTEREST_NOTE.equals(r.kind()) ? store.lines(TenantContext.requireTenantId(), r.id()).stream()
-                .map(x -> new LineView(x.docNo(), x.dueDate(), x.openAmount(), x.daysOverdue(), x.interest())).toList() : List.of();
-        String already = r.alreadyCharged();
-        List<String> notes = INTEREST_NOTE.equals(r.kind())
-                ? List.of("Interest only. GST on interest is not included: add it on the tax invoice until the rule is confirmed (R-06).",
-                        "Earlier notes already billed " + (already == null ? "0.00" : already) + " of this customer's interest.")
-                : List.of("Both balances fall by this amount. The two ledgers keep their own entries.");
-        return new View(r.id(), r.kind(), r.docNo(), r.docDate(), r.branchId(), r.branchName(), r.customerId(),
-                r.customerName(), r.supplierId(), r.supplierName(), money(r.amount()), r.status(), r.narration(),
-                r.interestAsOf(), r.interestPct() == null ? null : r.interestPct().stripTrailingZeros().toPlainString(),
-                r.interestBasis(), lines, r.reversedAt(), r.reversalReason(), notes);
+    private PartyAdjustmentResponse response(PartyAdjustment document, Names names) {
+        InterestSnapshot interest = document.getInterest();
+        if (interest == null) {
+            return mapper.toResponse(document, names, List.of(),
+                    List.of("Both balances fall by this amount. The two ledgers keep their own entries."));
+        }
+        String already = interest.alreadyCharged() == null ? "0.00" : interest.alreadyCharged();
+        return mapper.toResponse(document, names, mapper.toLines(interest.lines()),
+                List.of("Interest only. GST on interest is not included: add it on the tax invoice until the rule is "
+                        + "confirmed (R-06).",
+                        "Earlier notes already billed " + already + " of this customer's interest."));
     }
 
     private static BigDecimal amount(String text) {
@@ -386,36 +340,44 @@ public class PartyAdjustmentService {
         try {
             v = new BigDecimal(text == null ? "" : text.trim());
         } catch (NumberFormatException e) {
-            throw bad("ACCOUNTING_AMOUNT_INVALID", "Enter the amount as a number, like 1250.50.", "amount");
+            throw refused("ACCOUNTING_AMOUNT_INVALID", "Enter the amount as a number, like 1250.50.", "amount");
         }
         if (v.signum() <= 0 || v.scale() > 2 || v.compareTo(LIMIT) >= 0) {
-            throw bad("ACCOUNTING_AMOUNT_INVALID", "The amount must be above 0, with at most 2 decimals.", "amount");
+            throw refused("ACCOUNTING_AMOUNT_INVALID", "The amount must be above 0, with at most 2 decimals.", "amount");
         }
         return v.setScale(2, RoundingMode.UNNECESSARY);
     }
 
-    private static String text(String v, String field) {
-        if (v == null || v.isBlank()) {
-            return null;
+    private LocalDate day(LocalDate asked, String field) {
+        LocalDate day = asked == null ? today() : asked;
+        if (day.isAfter(today())) {
+            throw refused("ACCOUNTING_DATE_INVALID", "The date can't be in the future.", field);
         }
-        String t = v.trim();
-        if (t.length() > 200 || t.chars().anyMatch(Character::isISOControl)) {
-            throw bad("ACCOUNTING_NARRATION_INVALID", "The note can be up to 200 characters, without line breaks.", field);
-        }
-        return t;
+        return day;
     }
 
-    private static String hash(Object... parts) {
-        try {
-            var md = MessageDigest.getInstance("SHA-256");
-            StringBuilder sb = new StringBuilder();
-            for (Object p : parts) {
-                sb.append(p).append('\u001f');
-            }
-            return HexFormat.of().formatHex(md.digest(sb.toString().getBytes(StandardCharsets.UTF_8)));
-        } catch (java.security.NoSuchAlgorithmException e) {
-            throw new IllegalStateException(e);
+    private static String note(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
         }
+        if (!fits(text.trim())) {
+            throw refused("ACCOUNTING_NARRATION_INVALID",
+                    "The note can be up to 200 characters, without line breaks.", "narration");
+        }
+        return text.trim();
+    }
+
+    private static boolean fits(String text) {
+        return text.length() <= TEXT_MAX && text.chars().noneMatch(Character::isISOControl);
+    }
+
+    /** Documents made before keep theirs, so the order and separator here must stay. */
+    private static String hash(Object... parts) {
+        StringBuilder content = new StringBuilder();
+        for (Object part : parts) {
+            content.append(part).append('\u001f');
+        }
+        return Fingerprint.of(content.toString());
     }
 
     private static UUID userId() {
@@ -426,25 +388,11 @@ public class PartyAdjustmentService {
         return LocalDate.now(clock.withZone(BUSINESS_ZONE));
     }
 
-    private static String money(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static MarunthagamException bad(String code, String message, String field) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, code, message).setProperty("field", field);
+    private static MarunthagamException refused(String code, String message, String field) {
+        return AccountingErrors.refused(code, message).setProperty("field", field);
     }
 
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "ACCOUNTING_ADJUSTMENT_NOT_FOUND", "This document doesn't exist.");
-    }
-
-    private static MarunthagamException notLinked() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "ACCOUNTING_CONTRA_NOT_LINKED",
-                "This business is not linked as both a customer and a supplier.");
-    }
-
-    private static MarunthagamException noYear() {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_NO_FINANCIAL_YEAR",
-                "There is no financial year for that date. Ask the owner to set up the books.");
+        return AccountingErrors.notFound("ACCOUNTING_ADJUSTMENT_NOT_FOUND", "This document doesn't exist.");
     }
 }
