@@ -3,10 +3,12 @@
 #   bump      patch 0.2.3 -> 0.2.4 · minor -> 0.3.0 · major -> 1.0.0, counted from the last `desktop-vX.Y.Z` release.
 #   version   an exact version instead (must be above the last release).
 #   server    which marunthagam-api the installed app talks to: its address is built in (IT can still set another on a computer).
+#             staging runs from develop and production from main, as Deploy API does (the GitHub Environments' own rule).
+#             none: a test build from any branch, with no address built in.
 #   publish   on: a GitHub Release, which every installed app (Windows and Mac) finds within 4 hours and installs.
 #             off: a test build, the installers are files of this run (kept 14 days) and no version is used up.
 # A release always holds both systems: a release without one of them would leave its computers with a failing update check.
-#   gh workflow run "Desktop release" -f bump=minor -f server=production -f publish=true
+#   gh workflow run "Desktop release" --ref main -f bump=minor -f server=production -f publish=true
 # Server address: the variable DESKTOP_API_URL of the chosen GitHub Environment, else its App Service (AZURE_WEBAPP_NAME).
 # Web address (QR codes on bills, passkeys): the variable DESKTOP_WEB_URL there; without it each computer sets it under Devices.
 # Signing: none. Windows warns once at the first install ("More info", "Run anyway"); a Mac needs right-click -> Open or
@@ -37,7 +39,7 @@ on:
       server:
         description: "Server the app connects to"
         type: choice
-        options: [staging, production]
+        options: [none, staging, production]
         default: staging
       publish:
         description: "Release it to every installed app"
@@ -57,15 +59,9 @@ jobs:
     name: Version
     runs-on: ubuntu-24.04
     timeout-minutes: 5
-    # Only to read the environment's variables. No secret of it is used, and nothing is deployed there.
-    environment:
-      name: ${{ inputs.server }}
-      deployment: false
     outputs:
       version: ${{ steps.plan.outputs.version }}
       matrix: ${{ steps.plan.outputs.matrix }}
-      api: ${{ steps.plan.outputs.api }}
-      web: ${{ steps.plan.outputs.web }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - id: plan
@@ -75,14 +71,9 @@ jobs:
           EXACT: ${{ inputs.version }}
           SERVER: ${{ inputs.server }}
           PUBLISH: ${{ inputs.publish }}
-          API: ${{ vars.DESKTOP_API_URL }}
-          WEB: ${{ vars.DESKTOP_WEB_URL }}
-          WEBAPP: ${{ vars.AZURE_WEBAPP_NAME }}
         run: |
           if [ "$PUBLISH" = true ] && [ "$PLATFORM" != both ]; then echo "::error::A release needs both systems. Choose platform: both, or turn publish off."; exit 1; fi
-          [ -n "$API" ] || API="${WEBAPP:+https://$WEBAPP.azurewebsites.net}"
-          case "$API" in https://*) ;; *) echo "::error::No https server address for $SERVER. Set the variable DESKTOP_API_URL in that GitHub Environment."; exit 1 ;; esac
-          case "$WEB" in ""|https://*) ;; *) echo "::error::DESKTOP_WEB_URL must start with https://"; exit 1 ;; esac
+          if [ "$PUBLISH" = true ] && [ "$SERVER" = none ]; then echo "::error::A release needs a server. Choose staging (from develop) or production (from main)."; exit 1; fi
           VERSION=$(git ls-remote --tags origin 'desktop-v*' | cut -f2 | scripts/ci/next-desktop-version.sh "$BUMP" "$EXACT")
           [ "$PUBLISH" = true ] || VERSION="$VERSION-test.$GITHUB_RUN_NUMBER"
           case "$PLATFORM" in
@@ -90,12 +81,39 @@ jobs:
             windows) MATRIX='["windows-latest"]' ;;
             mac) MATRIX='["macos-latest"]' ;;
           esac
-          { echo "version=$VERSION"; echo "matrix=$MATRIX"; echo "api=$API"; echo "web=$WEB"; } >> "$GITHUB_OUTPUT"
-          echo "### Marunthagam desktop $VERSION for $API" >> "$GITHUB_STEP_SUMMARY"
+          { echo "version=$VERSION"; echo "matrix=$MATRIX"; } >> "$GITHUB_OUTPUT"
+          echo "### Marunthagam desktop $VERSION, server: $SERVER" >> "$GITHUB_STEP_SUMMARY"
+
+  server:
+    name: Server address
+    if: inputs.server != 'none'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    # Only to read the environment's variables. No secret of it is used, and nothing is deployed there.
+    environment:
+      name: ${{ inputs.server }}
+      deployment: false
+    outputs:
+      api: ${{ steps.address.outputs.api }}
+      web: ${{ steps.address.outputs.web }}
+    steps:
+      - id: address
+        env:
+          SERVER: ${{ inputs.server }}
+          API: ${{ vars.DESKTOP_API_URL }}
+          WEB: ${{ vars.DESKTOP_WEB_URL }}
+          WEBAPP: ${{ vars.AZURE_WEBAPP_NAME }}
+        run: |
+          [ -n "$API" ] || API="${WEBAPP:+https://$WEBAPP.azurewebsites.net}"
+          case "$API" in https://*) ;; *) echo "::error::No https server address for $SERVER. Set the variable DESKTOP_API_URL in that GitHub Environment."; exit 1 ;; esac
+          case "$WEB" in ""|https://*) ;; *) echo "::error::DESKTOP_WEB_URL must start with https://"; exit 1 ;; esac
+          { echo "api=$API"; echo "web=$WEB"; } >> "$GITHUB_OUTPUT"
+          echo "Server: $API" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Build ${{ matrix.os }}
-    needs: plan
+    needs: [plan, server]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.server.result != 'failure' }}
     strategy:
       fail-fast: false
       matrix:
@@ -121,8 +139,8 @@ jobs:
         working-directory: apps/desktop
         env:
           VERSION: ${{ needs.plan.outputs.version }}
-          API: ${{ needs.plan.outputs.api }}
-          WEB: ${{ needs.plan.outputs.web }}
+          API: ${{ needs.server.outputs.api }}
+          WEB: ${{ needs.server.outputs.web }}
           CSC_LINK: ${{ secrets.CSC_LINK }}
           CSC_KEY_PASSWORD: ${{ secrets.CSC_KEY_PASSWORD }}
           APPLE_ID: ${{ secrets.APPLE_ID }}
@@ -139,7 +157,8 @@ jobs:
           # "-": sealed without a certificate, so macOS opens it and the app can check that an update is whole.
           if [ "$RUNNER_OS" = macOS ] && [ -z "${CSC_LINK:-}" ]; then EXTRA+=(-c.mac.identity=-); fi
           [ -z "$WEB" ] || EXTRA+=("-c.extraMetadata.menoWebUrl=$WEB")
-          npx electron-builder --publish never -c.extraMetadata.version="$VERSION" -c.extraMetadata.menoApiUrl="$API" ${EXTRA[@]+"${EXTRA[@]}"}
+          [ -z "$API" ] || EXTRA+=("-c.extraMetadata.menoApiUrl=$API")
+          npx electron-builder --publish never -c.extraMetadata.version="$VERSION" ${EXTRA[@]+"${EXTRA[@]}"}
       - name: Everything a release needs is there
         shell: bash
         working-directory: apps/desktop/release
