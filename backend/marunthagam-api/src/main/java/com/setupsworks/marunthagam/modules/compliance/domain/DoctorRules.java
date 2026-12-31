@@ -1,8 +1,7 @@
 package com.setupsworks.marunthagam.modules.compliance.domain;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * Field rules of the Doctor master (PTY-05, PTY-32), shared by the request (layer 2), the service (layer 3) and the
@@ -64,6 +63,6 @@ public final class DoctorRules {
     }
 
     private static MarunthagamException incomplete(String code, String field, String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, code, message).setProperty("field", field);
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, code, message).setProperty("field", field);
     }
 }

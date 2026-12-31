@@ -184,6 +184,10 @@ class DoctorIntegrationTest {
             mvc.perform(put(URL + "/" + idA).header("Authorization", bearer).header("If-Match", "\"0\"")
                     .contentType(MediaType.APPLICATION_JSON).content("{\"name\":\"Dr. No\"}"))
                     .andExpect(status().isForbidden());
+            // The permission is checked before the body and the If-Match are looked at.
+            mvc.perform(put(URL + "/" + idA).header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"name\":\" \"}")).andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("COMMON_PERMISSION_DENIED"));
         }
     }
 

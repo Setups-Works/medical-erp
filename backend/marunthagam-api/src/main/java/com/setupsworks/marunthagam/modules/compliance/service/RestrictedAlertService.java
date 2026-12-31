@@ -13,12 +13,13 @@ import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.RestrictedItem;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ScheduleRule;
+import com.setupsworks.marunthagam.modules.compliance.domain.BannedDrug;
+import com.setupsworks.marunthagam.modules.compliance.domain.CeilingPrice;
 import com.setupsworks.marunthagam.modules.compliance.domain.RestrictedAlertRules;
 import com.setupsworks.marunthagam.modules.compliance.domain.RestrictedAlertRules.Recorded;
 import com.setupsworks.marunthagam.modules.compliance.domain.RestrictedAlertRules.Warning;
-import com.setupsworks.marunthagam.modules.compliance.repository.BannedDrugStore;
-import com.setupsworks.marunthagam.modules.compliance.repository.BannedDrugStore.Row;
-import com.setupsworks.marunthagam.modules.compliance.repository.CeilingPriceStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.BannedDrugRepository;
+import com.setupsworks.marunthagam.modules.compliance.repository.CeilingPriceRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -40,8 +41,8 @@ public class RestrictedAlertService {
     public static final String MODE_ADVISORY = "ADVISORY";
 
     private final CatalogFacade catalog;
-    private final BannedDrugStore banned;
-    private final CeilingPriceStore ceilings;
+    private final BannedDrugRepository banned;
+    private final CeilingPriceRepository ceilings;
     private final RestrictedAlertProperties props;
     private final PermissionChecker permissions;
     /** The business day is India's, so a ceiling that ended yesterday is gone after midnight IST, not after midnight UTC. */
@@ -49,7 +50,7 @@ public class RestrictedAlertService {
 
     private final Clock clock;
 
-    RestrictedAlertService(CatalogFacade catalog, BannedDrugStore banned, CeilingPriceStore ceilings,
+    RestrictedAlertService(CatalogFacade catalog, BannedDrugRepository banned, CeilingPriceRepository ceilings,
             RestrictedAlertProperties props, PermissionChecker permissions, Clock clock) {
         this.catalog = catalog;
         this.banned = banned;
@@ -130,8 +131,8 @@ public class RestrictedAlertService {
         var rows = catalog.restrictedItems(q == null ? null : q.toLowerCase(Locale.ROOT), schedule, only,
                 (int) Math.min(offset, Integer.MAX_VALUE), pageSize);
         Map<String, ScheduleRule> byCode = rules.stream().collect(Collectors.toMap(ScheduleRule::code, r -> r));
-        Map<UUID, List<Row>> matches = bannedFor(tenantId, rows.items().stream().map(RestrictedItem::id).toList());
-        Map<UUID, CeilingPriceStore.Row> caps = ceilings.effectiveForItems(tenantId,
+        Map<UUID, List<BannedDrug>> matches = bannedFor(tenantId, rows.items().stream().map(RestrictedItem::id).toList());
+        Map<UUID, CeilingPrice> caps = caps(tenantId,
                 rows.items().stream().map(RestrictedItem::id).toList(), today());
         List<RestrictedAlertRow> items = rows.items().stream()
                 .map(i -> alert(i, byCode.get(i.scheduleCode()), matches.get(i.id()), caps.get(i.id()))).toList();
@@ -158,9 +159,9 @@ public class RestrictedAlertService {
                 "COMPLIANCE_ALERT_ITEM_NOT_FOUND", "We couldn't find that medicine."));
         ScheduleRule rule = item.scheduleCode() == null ? null : catalog.scheduleRules().stream()
                 .filter(r -> r.code().equals(item.scheduleCode())).findFirst().orElse(null);
-        List<Row> match = bannedFor(tenantId, List.of(item.id())).get(item.id());
+        List<BannedDrug> match = bannedFor(tenantId, List.of(item.id())).get(item.id());
         return new RestrictedAlertCheck(item.id(), MODE_ADVISORY,
-                alert(item, rule, match, ceilings.effectiveForItems(tenantId, List.of(item.id()), today()).get(item.id())));
+                alert(item, rule, match, caps(tenantId, List.of(item.id()), today()).get(item.id())));
     }
 
     /**
@@ -174,8 +175,8 @@ public class RestrictedAlertService {
         Map<String, ScheduleRule> byCode = catalog.scheduleRules().stream()
                 .collect(Collectors.toMap(ScheduleRule::code, r -> r));
         List<UUID> ids = itemIds.stream().distinct().toList();
-        Map<UUID, List<Row>> matches = bannedFor(tenantId, ids);
-        Map<UUID, CeilingPriceStore.Row> caps = ceilings.effectiveForItems(tenantId, ids, today());
+        Map<UUID, List<BannedDrug>> matches = bannedFor(tenantId, ids);
+        Map<UUID, CeilingPrice> caps = caps(tenantId, ids, today());
         List<RestrictedAlertRow> out = new java.util.ArrayList<>();
         for (UUID id : ids) {
             catalog.classifiedItem(id).ifPresent(i -> out
@@ -202,26 +203,32 @@ public class RestrictedAlertService {
         return new RestrictedAlertSummary(total, catalog.countRestrictedAmong(bannedIds), unconfirmed);
     }
 
-    private Map<UUID, List<Row>> bannedFor(UUID tenantId, List<UUID> ids) {
-        Map<UUID, List<Row>> byItem = new HashMap<>();
-        for (Row r : banned.activeForItems(tenantId, ids)) {
-            byItem.computeIfAbsent(r.itemId(), k -> new java.util.ArrayList<>()).add(r);
+    /** The ceiling in force on the day for each medicine that has one. */
+    private Map<UUID, CeilingPrice> caps(UUID tenantId, List<UUID> ids, LocalDate day) {
+        return ceilings.effective(tenantId, ids, day).stream().collect(Collectors.toMap(c -> c.getItem().getId(), c -> c));
+    }
+
+    private Map<UUID, List<BannedDrug>> bannedFor(UUID tenantId, List<UUID> ids) {
+        Map<UUID, List<BannedDrug>> byItem = new HashMap<>();
+        for (BannedDrug r : banned.activeForItems(tenantId, ids)) {
+            byItem.computeIfAbsent(r.getItem().getId(), k -> new java.util.ArrayList<>()).add(r);
         }
         return byItem;
     }
 
-    private static RestrictedAlertRow alert(RestrictedItem i, ScheduleRule rule, List<Row> matches,
-            CeilingPriceStore.Row cap) {
+    private static RestrictedAlertRow alert(RestrictedItem i, ScheduleRule rule, List<BannedDrug> matches,
+            CeilingPrice cap) {
         List<Warning> w = i.restricted() ? RestrictedAlertRules.warnings(i.rxRequired(), recorded(rule)) : List.of();
         RestrictedAlertBanned b = null;
         if (matches != null && !matches.isEmpty()) {
-            Row first = matches.get(0); // newest notice first
-            b = new RestrictedAlertBanned(true, first.kind(), first.title(), first.batchNo(), first.referenceNo(),
+            BannedDrug first = matches.get(0); // newest notice first
+            b = new RestrictedAlertBanned(true, first.getKind().name(), first.getTitle(), first.getBatchNo(),
+                    first.getReferenceNo(),
                     matches.size());
         }
         RestrictedAlertCeiling c = cap == null ? null : new RestrictedAlertCeiling(
-                cap.ceilingPrice().setScale(4, java.math.RoundingMode.UNNECESSARY).toPlainString(), cap.validFrom(),
-                cap.validTo(), cap.notificationNo());
+                cap.getPrice().setScale(4, java.math.RoundingMode.UNNECESSARY).toPlainString(), cap.getValidFrom(),
+                cap.getValidTo(), cap.getNotificationNo());
         return new RestrictedAlertRow(i.id(), i.name(), i.genericName(), i.dosageForm(), i.packLabel(),
                 i.scheduleCode(), rule == null ? i.scheduleCode() : rule.label(), i.restricted(), i.rxRequired(),
                 w.stream().map(x -> new RestrictedAlertWarning(x.key(), x.status().name(), x.years(), x.text()))
