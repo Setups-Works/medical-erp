@@ -6,16 +6,10 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
-import com.fasterxml.jackson.annotation.JsonFormat;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
@@ -23,11 +17,19 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DeliveryBranchResponse;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+
+import com.fasterxml.jackson.annotation.JsonFormat;
+import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** Home delivery (POS-18, DLV-01): orders, riders, status, cash on delivery and rider settlement. */
 @Service
@@ -43,10 +45,6 @@ public class HomeDeliveryService {
             "ASSIGNED", Set.of("ASSIGNED", "OUT", "CANCELLED"),
             "OUT", Set.of("DELIVERED", "FAILED"),
             "FAILED", Set.of("ASSIGNED", "CANCELLED"));
-
-    @Schema(name = "DeliveryBranch")
-    public record BranchChoice(UUID id, String name) {
-    }
 
     @Schema(name = "DeliveryRider")
     public record Rider(UUID id, String name, String phone, boolean active,
@@ -69,7 +67,7 @@ public class HomeDeliveryService {
     }
 
     @Schema(name = "DeliveryBoard")
-    public record Board(List<BranchChoice> branches, List<Rider> riders, List<Order> orders) {
+    public record Board(List<DeliveryBranchResponse> branches, List<Rider> riders, List<Order> orders) {
     }
 
     public record NewOrder(UUID branchId, String billNo, String customerName, String phone, String address,
@@ -99,8 +97,8 @@ public class HomeDeliveryService {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         Set<UUID> mine = mine(tenantId);
-        List<BranchChoice> choices = branches.branches(tenantId).stream().filter(b -> mine.contains(b.id()))
-                .map(b -> new BranchChoice(b.id(), b.name())).toList();
+        List<DeliveryBranchResponse> choices = branches.branches(tenantId).stream().filter(b -> mine.contains(b.id()))
+                .map(b -> new DeliveryBranchResponse(b.id(), b.name())).toList();
         if (branchId == null) {
             return new Board(choices, List.of(), List.of());
         }

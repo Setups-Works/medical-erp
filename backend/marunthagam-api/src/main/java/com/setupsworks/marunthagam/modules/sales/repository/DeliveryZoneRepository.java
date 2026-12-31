@@ -1,0 +1,37 @@
+package com.setupsworks.marunthagam.modules.sales.repository;
+
+import java.util.List;
+import java.util.UUID;
+
+import com.setupsworks.marunthagam.modules.sales.domain.DeliveryZone;
+
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface DeliveryZoneRepository extends FleetRecordRepository<DeliveryZone> {
+
+    interface ZonePincode {
+
+        UUID getZoneId();
+
+        String getPincode();
+    }
+
+    @Query(nativeQuery = true, value = """
+            select zone_id as "zoneId", pincode from delivery_zone_pincode
+             where tenant_id = :tenantId and branch_id = :branchId order by pincode""")
+    List<ZonePincode> findPincodes(@Param("tenantId") UUID tenantId, @Param("branchId") UUID branchId);
+
+    @Modifying
+    @Query(nativeQuery = true, value = "delete from delivery_zone_pincode where tenant_id = :tenantId and zone_id = :zoneId")
+    void removePincodes(@Param("tenantId") UUID tenantId, @Param("zoneId") UUID zoneId);
+
+    /** 0 when another area of the branch already has the PIN code. */
+    @Modifying
+    @Query(nativeQuery = true, value = """
+            insert into delivery_zone_pincode (tenant_id, branch_id, pincode, zone_id)
+            select tenant_id, branch_id, :pincode, id from delivery_zone where tenant_id = :tenantId and id = :zoneId
+            on conflict (tenant_id, branch_id, pincode) do nothing""")
+    int addPincode(@Param("tenantId") UUID tenantId, @Param("zoneId") UUID zoneId, @Param("pincode") String pincode);
+}
