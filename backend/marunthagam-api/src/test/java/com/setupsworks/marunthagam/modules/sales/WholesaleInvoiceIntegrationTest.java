@@ -249,7 +249,7 @@ class WholesaleInvoiceIntegrationTest {
         String id = draft(o, freeBody(s, "5", "1", ""));
         call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
         assertThat(column(o, id, "grand_total")).isEqualByComparingTo("560");
-        assertThat(column(o, id, "(select sum(qty) from sales_line l where l.sales_invoice_id = sales_invoice.id)")).isEqualByComparingTo("6");
+        assertThat(column(o, id, "(select sum(qty) from sales_line l where l.invoice_id = sales_invoice.id)")).isEqualByComparingTo("6");
         assertThat(column(o, id, "(select qty from stock_balance b where b.batch_id = '" + s.amoxBatch() + "')")).isEqualByComparingTo("0");
     }
 
@@ -259,6 +259,7 @@ class WholesaleInvoiceIntegrationTest {
         SignedUp o = CrossTenantSupport.signUp(mvc, "wh-draft", "items-terms");
         SignedUp other = CrossTenantSupport.signUp(mvc, "wh-draft-b", "items-terms");
         Stock s = shop(o);
+        gst(o, s);
         String first = draft(o, freeBody(s, "3", "1", ",\"dispatch\":{\"orderNo\":\"PO-7\",\"cases\":2}"));
         call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV).param("status", "DRAFT"), o).andExpect(jsonPath("$.items[0].id").value(first)).andExpect(jsonPath("$.items[0].docNo").doesNotExist());
         call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV), o).andExpect(jsonPath("$.items.length()").value(0));
