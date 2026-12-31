@@ -9,6 +9,8 @@ import jakarta.persistence.Table;
 
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Immutable;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 
 /** A branch as sales shows it. Read only: tenancy keeps it. */
 @Entity
@@ -25,6 +27,13 @@ public class SaleBranch {
 
     private String name;
 
+    @Column(name = "company_id")
+    private UUID companyId;
+
+    @JdbcTypeCode(SqlTypes.CHAR)
+    @Column(name = "state_code")
+    private String stateCode;
+
     protected SaleBranch() {
     }
 
@@ -34,5 +43,13 @@ public class SaleBranch {
 
     public String getName() {
         return name;
+    }
+
+    public UUID getCompanyId() {
+        return companyId;
+    }
+
+    public String getStateCode() {
+        return stateCode;
     }
 }

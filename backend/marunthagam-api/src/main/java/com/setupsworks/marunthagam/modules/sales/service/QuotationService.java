@@ -22,6 +22,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup.CustomerRef;
+import com.setupsworks.marunthagam.modules.sales.domain.CounterBill;
 import com.setupsworks.marunthagam.modules.sales.domain.HeldBillRules;
 import com.setupsworks.marunthagam.modules.sales.domain.Quotation;
 import com.setupsworks.marunthagam.modules.sales.domain.Quotation.Status;
@@ -30,6 +31,8 @@ import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationCancelRequ
 import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationConvertRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationCreateRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosBillResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosQuoteResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.QuotationBranchResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.QuotationConvertedResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.QuotationDetailResponse;
@@ -177,7 +180,7 @@ public class QuotationService {
             throw new MarunthagamException(ErrorKind.INVALID, "SALES_QUOTATION_VALIDITY_INVALID", "Pick a date from today up to " + properties.maxValidityDays() + " days ahead.").setProperty("field", "validUntil");
         }
         // Priced and taxed by the counter bill's engine (refuses an unknown medicine, a bad quantity or a discount over the limit with the POS's own messages).
-        PosBillService.PosQuote quote = pos.quote(pos.withEarliestBatches(toBill(branchId, cmd.partyId(), customerName, cmd.billDiscountPct(), cmd.lines())), null);
+        PosQuoteResponse quote = pos.quote(pos.withEarliestBatches(toBill(branchId, cmd.partyId(), customerName, cmd.billDiscountPct(), cmd.lines())), null);
         UUID fyId = years.on(branchId, today).orElseThrow(() -> new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_QUOTATION_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
         String docNo = numbers.next(branchId, SERIES, fyId, null).number();
@@ -227,11 +230,11 @@ public class QuotationService {
         if (billKey == null) {
             throw new MarunthagamException(ErrorKind.INVALID, "COMMON_IDEMPOTENCY_KEY_REQUIRED", "Send an Idempotency-Key so a retry can't bill twice.");
         }
-        List<PosBillService.NewPayment> payments = in.payments() == null ? List.of() : in.payments().stream()
-                .map(p -> new PosBillService.NewPayment(p.tender(), p.amount(), p.reference(), p.terminalId())).toList();
-        PosBillService.NewBill bill = new PosBillService.NewBill(h.getBranchId(), h.getPartyId(), h.getPartyId() == null ? h.getCustomerName() : null, null, orNull(h.getBillDiscountPct()),
-                h.getLines().stream().map(l -> new PosBillService.NewLine(l.getItemId(), null, orNull(l.getQty()), orNull(l.getLooseQty()), orNull(l.getDiscountPct()), null)).toList(), payments);
-        PosBillService.PosBill posted = pos.post(pos.withEarliestBatches(bill).withSafetyConfirmed(in.safetyConfirmed()), billKey);
+        List<CounterBill.Payment> payments = in.payments() == null ? List.of() : in.payments().stream()
+                .map(p -> new CounterBill.Payment(p.tender(), p.amount(), p.reference(), p.terminalId())).toList();
+        CounterBill bill = CounterBill.ofQuotation(h.getBranchId(), h.getPartyId(), h.getPartyId() == null ? h.getCustomerName() : null, orNull(h.getBillDiscountPct()),
+                h.getLines().stream().map(l -> new CounterBill.Line(l.getItemId(), null, orNull(l.getQty()), orNull(l.getLooseQty()), orNull(l.getDiscountPct()), null, null)).toList(), payments);
+        PosBillResponse posted = pos.post(pos.withEarliestBatches(bill).withSafetyConfirmed(in.safetyConfirmed()), billKey);
         h.convert(posted.id(), posted.docNo(), TenantContext.userId().orElse(null), clock.instant());
         quotations.flush();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.QUOTATION, id, "Converted quotation " + h.getDocNo() + " to bill " + posted.docNo()));
@@ -241,9 +244,9 @@ public class QuotationService {
 
     // ------------------------------------------------------------------ helpers
 
-    private PosBillService.NewBill toBill(UUID branchId, UUID partyId, String customerName, String billDiscountPct, List<QuotationLineRequest> lines) {
-        return new PosBillService.NewBill(branchId, partyId, partyId == null ? customerName : null, null, billDiscountPct == null || billDiscountPct.isBlank() ? null : billDiscountPct,
-                lines.stream().map(l -> new PosBillService.NewLine(l.itemId(), null, l.qty(), l.looseQty(), l.discountPct(), null)).toList(), List.of());
+    private CounterBill toBill(UUID branchId, UUID partyId, String customerName, String billDiscountPct, List<QuotationLineRequest> lines) {
+        return CounterBill.ofQuotation(branchId, partyId, partyId == null ? customerName : null, billDiscountPct == null || billDiscountPct.isBlank() ? null : billDiscountPct,
+                lines.stream().map(l -> new CounterBill.Line(l.itemId(), null, l.qty(), l.looseQty(), l.discountPct(), null, null)).toList(), List.of());
     }
 
     private UUID usableBranch(UUID tenantId, UUID wanted) {

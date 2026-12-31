@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 150 of 182 have moved.
+60 have moved (31-12-2026). In sales, 168 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -1051,6 +1051,33 @@ The changes to routes, trips and scheme claims answer with the whole list, so th
 `POST /sales/held-bills/{id}/discard`: a missing or unreadable `If-Match` is now answered (428 or 400) before the bill is looked up.
 Holding or discarding a bill for an online order still needs `sales.held.view` and `sales.held.manage`, as before.
 
+### Counter bills and offline billing: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/pos/options` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/pos/items` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/pos/items/{itemId}/substitutes` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/pos/customers/{partyId}/last-bill` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/pos/customers/{partyId}/last-rates` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/pos/quote` | `sales.bill.create` | same | same | same | none |
+| `POST /api/v1/pos/bills` | `sales.bill.create` | same | same | same | none |
+| `GET /api/v1/pos/doctors` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/pos/conversions` | `sales.bill.convert` | same | same | same | none |
+| `POST /api/v1/pos/safety` | `sales.bill.create` | same | same | same | none |
+| `GET /api/v1/pos/unknown-barcode` | `sales.bill.create` | same | none | same | none |
+| `GET /api/v1/pos/repeat-walk-ins` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/pos/offline-bills` | `sales.bill.create` or `returns.sales.manage` | same | same | same | none |
+| `GET /api/v1/pos/offline-bills` | `sync.device.view` | same | none | same | none |
+| `POST /api/v1/pos/offline-bills/{id}/retry` | `sync.device.manage` | same | none | same | none |
+| `POST /api/v1/pos/offline-bills/{id}/dismiss` | `sync.device.manage` | same | same | same | none |
+| `GET /api/v1/pos/offline-catalogue` | `sales.bill.create` | same | none | same | none |
+| `POST /api/v1/pos/offline-catalogue/changes` | `sales.bill.create` | same | same | same | none |
+
+`POST /pos/offline-bills` needs `sales.bill.create` for a bill and `returns.sales.manage` for a return, as before: which one depends on the document.
+`POST /pos/conversions` also needs `sales.bill.create`, and `POST /pos/offline-bills/{id}/retry` the permission of the document, as before.
+Two requests with one `Idempotency-Key` at the same moment: the second now waits and gets the first one's bill (200) instead of 409 `COMMON_IDEMPOTENCY_IN_PROGRESS`.
+
 ### Sales: not moved yet
 
-The other sales endpoints (32).
+The other sales endpoints (14).

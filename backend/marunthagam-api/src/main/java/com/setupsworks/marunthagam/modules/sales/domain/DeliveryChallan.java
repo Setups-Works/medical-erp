@@ -55,7 +55,7 @@ public class DeliveryChallan extends TenantScopedEntity {
     /** The invoice that billed it; a cancelled one no longer counts ({@link #getInvoiceId}). */
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sales_invoice_id")
-    private SaleInvoice invoice;
+    private SalesInvoice invoice;
 
     @Column(name = "fy_id", nullable = false, updatable = false)
     private UUID fyId;
@@ -174,7 +174,7 @@ public class DeliveryChallan extends TenantScopedEntity {
     }
 
     /** The version moves, so an open page reloads. */
-    public void billed(SaleInvoice invoice, UUID by, Instant now) {
+    public void billed(SalesInvoice invoice, UUID by, Instant now) {
         touched(by, now);
         this.invoice = invoice;
         this.invoicedAt = getUpdatedAt();

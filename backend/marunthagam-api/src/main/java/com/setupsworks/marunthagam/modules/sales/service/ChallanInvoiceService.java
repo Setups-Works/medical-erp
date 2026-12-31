@@ -22,7 +22,7 @@ import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallan;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanLine;
 import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanStatus;
-import com.setupsworks.marunthagam.modules.sales.domain.SaleInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
 import com.setupsworks.marunthagam.modules.sales.dto.request.DeliveryChallanInvoiceRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceLineRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceRequest;
@@ -128,7 +128,7 @@ public class ChallanInvoiceService {
         OrderInvoicedResponse made = fulfilment.invoice(first.getOrderId(), new OrderInvoiceRequest(in.pharmacistId(), in.paymentMode(), lines), idempotencyKey);
         UUID userId = TenantContext.userId().orElse(null);
         Instant now = clock.instant();
-        SaleInvoice invoice = references.of(SaleInvoice.class, made.invoiceId());
+        SalesInvoice invoice = references.of(SalesInvoice.class, made.invoiceId());
         for (DeliveryChallan h : chosen) {
             h.billed(invoice, userId, now);
             audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_CHALLAN, h.getId(), "Invoiced delivery challan " + h.getDocNo() + " as " + made.invoiceNo())

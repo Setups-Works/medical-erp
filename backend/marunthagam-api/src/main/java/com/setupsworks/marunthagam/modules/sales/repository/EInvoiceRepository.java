@@ -5,7 +5,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.sales.domain.SaleInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -14,7 +14,7 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /** Posted wholesale invoices by the state of their e-invoice (WHS-06). */
-public interface EInvoiceRepository extends Repository<SaleInvoice, UUID> {
+public interface EInvoiceRepository extends Repository<SalesInvoice, UUID> {
 
     interface EInvoiceRow {
 

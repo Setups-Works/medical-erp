@@ -50,7 +50,7 @@ import com.setupsworks.marunthagam.modules.sales.mapper.GiftVoucherMapper;
 import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
 import com.setupsworks.marunthagam.modules.sales.repository.GiftVoucherRepository;
 import com.setupsworks.marunthagam.modules.sales.repository.GiftVoucherRepository.Totals;
-import com.setupsworks.marunthagam.modules.sales.repository.PosBillStore;
+import com.setupsworks.marunthagam.modules.sales.repository.SaleBranchRepository;
 import com.setupsworks.marunthagam.modules.sales.repository.SaleReferences;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
@@ -84,7 +84,7 @@ public class GiftVoucherService implements ReturnCredits {
     private final GiftVoucherRepository vouchers;
     private final GiftVoucherMapper mapper;
     private final SaleReferences references;
-    private final PosBillStore bills;
+    private final SaleBranchRepository saleBranches;
     private final BranchDirectory branches;
     private final BranchAccess access;
     private final CustomerLookup customers;
@@ -96,13 +96,13 @@ public class GiftVoucherService implements ReturnCredits {
     private final Clock clock;
     private final SecureRandom random = new SecureRandom();
 
-    GiftVoucherService(GiftVoucherRepository vouchers, GiftVoucherMapper mapper, SaleReferences references, PosBillStore bills, BranchDirectory branches,
+    GiftVoucherService(GiftVoucherRepository vouchers, GiftVoucherMapper mapper, SaleReferences references, SaleBranchRepository saleBranches, BranchDirectory branches,
             BranchAccess access, CustomerLookup customers, LookupLists lookups,
             SettingsFacade settings, PermissionChecker permissions, AuditRecorder audit, ApplicationEventPublisher events, Clock clock) {
         this.vouchers = vouchers;
         this.mapper = mapper;
         this.references = references;
-        this.bills = bills;
+        this.saleBranches = saleBranches;
         this.branches = branches;
         this.access = access;
         this.customers = customers;
@@ -414,7 +414,7 @@ public class GiftVoucherService implements ReturnCredits {
     }
 
     private UUID company(UUID tenantId, UUID branchId) {
-        return bills.companyOf(tenantId, branchId).orElseThrow();
+        return saleBranches.findByTenantIdAndId(tenantId, branchId).orElseThrow().getCompanyId();
     }
 
     private Set<UUID> mine(UUID tenantId) {

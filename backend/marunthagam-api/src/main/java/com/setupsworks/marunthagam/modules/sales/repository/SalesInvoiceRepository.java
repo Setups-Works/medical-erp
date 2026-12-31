@@ -1,0 +1,83 @@
+package com.setupsworks.marunthagam.modules.sales.repository;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.Collection;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
+
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
+
+public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, UUID> {
+
+    /** What a customer last paid for a medicine. */
+    interface LastRate {
+
+        UUID getItemId();
+
+        BigDecimal getRate();
+
+        BigDecimal getDiscountPct();
+
+        String getDocNo();
+
+        LocalDate getDocDate();
+    }
+
+    /** A walk-in mobile seen on more than one bill (POS-30). */
+    interface RepeatWalkIn {
+
+        String getMobile();
+
+        String getName();
+
+        long getVisits();
+
+        LocalDate getLastVisit();
+
+        BigDecimal getTotal();
+    }
+
+    Optional<SalesInvoice> findByTenantIdAndIdempotencyKey(UUID tenantId, UUID idempotencyKey);
+
+    boolean existsByTenantIdAndBranchIdAndFyIdAndDocNo(UUID tenantId, UUID branchId, UUID fyId, String docNo);
+
+    Optional<SalesInvoice> findFirstByTenantIdAndPartyIdAndStatusOrderByPostedAtDescIdDesc(UUID tenantId, UUID partyId, SalesInvoiceStatus status);
+
+    /** What the customer bought on posted bills from {@code from} on (PRC-15: offers for accumulated purchases). */
+    @Query("""
+            select coalesce(sum(i.totals.grandTotal), 0) from SalesInvoice i
+             where i.tenantId = :tenantId and i.partyId = :partyId and i.status = POSTED and i.docDate >= :from""")
+    BigDecimal sumSpentSince(@Param("tenantId") UUID tenantId, @Param("partyId") UUID partyId, @Param("from") LocalDate from);
+
+    /** MKT-05: for each of the medicines, the price and discount this customer last paid. */
+    @Query(nativeQuery = true, value = """
+            select distinct on (l.item_id) l.item_id as "itemId", l.rate as rate, l.discount_pct as "discountPct", s.doc_no as "docNo",
+                   s.doc_date as "docDate"
+              from sales_invoice s join sales_line l on l.tenant_id = s.tenant_id and l.invoice_id = s.id
+             where s.tenant_id = :tenantId and s.party_id = :partyId and s.status = 'POSTED' and l.item_id in (:items)
+             order by l.item_id, s.posted_at desc, s.id desc""")
+    List<LastRate> findLastRates(@Param("tenantId") UUID tenantId, @Param("partyId") UUID partyId, @Param("items") Collection<UUID> itemIds);
+
+    /** Mobiles with two or more posted bills at these branches that belong to no saved customer, most visits first. */
+    @Query(nativeQuery = true, value = """
+            select i.walkin_mobile as mobile, count(*) as visits, max(i.doc_date) as "lastVisit", sum(i.grand_total) as total,
+                   (array_agg(i.customer_name order by i.posted_at desc) filter (where i.customer_name is not null))[1] as name
+              from sales_invoice i
+             where i.tenant_id = :tenantId and i.branch_id in (:branches) and i.status = 'POSTED'
+               and i.party_id is null and i.walkin_mobile is not null
+               and not exists (select 1 from party p where p.tenant_id = i.tenant_id and p.phone = i.walkin_mobile)
+             group by i.walkin_mobile having count(*) >= 2
+             order by visits desc, "lastVisit" desc, i.walkin_mobile limit :limit""")
+    List<RepeatWalkIn> findRepeatWalkIns(@Param("tenantId") UUID tenantId, @Param("branches") Collection<UUID> branchIds, @Param("limit") int limit);
+
+    /** Lets one request with this key at a time go on, until its transaction ends. */
+    @Query(nativeQuery = true, value = "select 1 from pg_advisory_xact_lock(hashtextextended(:key, 0))")
+    int lockKey(@Param("key") String key);
+}

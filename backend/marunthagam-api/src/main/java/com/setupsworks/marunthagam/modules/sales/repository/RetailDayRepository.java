@@ -6,14 +6,14 @@ import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.sales.domain.SaleInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
 
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 /** One day's posted retail bills for the Retail dashboard, at the given branches (never none). */
-public interface RetailDayRepository extends Repository<SaleInvoice, UUID> {
+public interface RetailDayRepository extends Repository<SalesInvoice, UUID> {
 
     String BILLS = """
             \si.tenant_id = :tenantId and i.status = 'POSTED' and i.sale_type = 'RETAIL' and i.doc_date = :day and i.branch_id in (:branches)\s""";
