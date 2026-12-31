@@ -54,6 +54,10 @@ public interface PartyLicenceRepository extends JpaRepository<PartyLicence, UUID
     int moveToSurvivor(@Param("tenantId") UUID tenantId, @Param("keepId") UUID keepId,
             @Param("mergedId") UUID mergedId);
 
+    /** Every active business; read as the system (RLS bypassed) by the nightly job only. */
+    @Query(value = "select id from tenant where status = 'ACTIVE' order by id", nativeQuery = true)
+    List<UUID> activeTenantIds();
+
     /** 1 the first time; 0 when this reminder of this expiry date was sent before. */
     @Modifying
     @Query(value = """

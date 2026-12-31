@@ -5,6 +5,7 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.files.api.StoredFileContent;
 import com.setupsworks.marunthagam.modules.party.service.LicenceScanService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -40,6 +41,7 @@ class LicenceScanController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_LICENCE_NOT_FOUND (also another business's)")
     @PutMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @RequiresPermission({ "party.supplier.create", "party.customer.create" })
     ResponseEntity<Void> uploadLicenceScan(@PathVariable UUID partyId, @PathVariable UUID licenceId,
             @RequestPart("file") MultipartFile file) throws IOException {
         String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank() ? "licence"
@@ -52,6 +54,7 @@ class LicenceScanController {
     @ApiResponse(responseCode = "200", description = "The file")
     @ApiResponse(responseCode = "404", description = "PARTY_LICENCE_NOT_FOUND, PARTY_LICENCE_SCAN_NOT_FOUND")
     @GetMapping(produces = { "application/pdf", "image/jpeg", "image/png" })
+    @RequiresPermission({ "party.supplier.view", "party.customer.view" })
     ResponseEntity<byte[]> licenceScan(@PathVariable UUID partyId, @PathVariable UUID licenceId) {
         StoredFileContent file = service.open(partyId, licenceId);
         return ResponseEntity.ok()

@@ -3,21 +3,20 @@ package com.setupsworks.marunthagam.modules.party.web;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyMergeRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyMergeCandidatePageResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyMergePreviewResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyMergeResponse;
 import com.setupsworks.marunthagam.modules.party.service.PartyMergeService;
-import com.setupsworks.marunthagam.modules.party.service.PartyMergeService.CandidatePage;
-import com.setupsworks.marunthagam.modules.party.service.PartyMergeService.MergeCommand;
-import com.setupsworks.marunthagam.modules.party.service.PartyMergeService.MergeResult;
-import com.setupsworks.marunthagam.modules.party.service.PartyMergeService.Preview;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Party merge (PTY-31): the two pickers, the preview and the final merge. Tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/parties/merge", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("party.record.merge")
 @Tag(name = "Party merge", description = "Merge a duplicate supplier, customer or retailer into another (final).")
 class PartyMergeController {
 
@@ -48,7 +48,7 @@ class PartyMergeController {
     @ApiResponse(responseCode = "400", description = "PARTY_MERGE_KIND_INVALID, PARTY_SEARCH_TOO_SHORT")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/candidates")
-    CandidatePage candidates(@RequestParam String kind, @RequestParam(required = false) String q,
+    PartyMergeCandidatePageResponse candidates(@RequestParam String kind, @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
         return service.candidates(kind, q, page, size);
@@ -63,7 +63,7 @@ class PartyMergeController {
     @ApiResponse(responseCode = "422", description = "PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, "
             + "PARTY_MERGE_ALREADY_MERGED, PARTY_MERGE_INACTIVE")
     @GetMapping("/preview")
-    Preview preview(@RequestParam UUID keepId, @RequestParam UUID mergeId) {
+    PartyMergePreviewResponse preview(@RequestParam UUID keepId, @RequestParam UUID mergeId) {
         return service.preview(keepId, mergeId);
     }
 
@@ -82,21 +82,8 @@ class PartyMergeController {
     @ApiResponse(responseCode = "422", description = "PARTY_MERGE_SAME, PARTY_MERGE_KIND_MISMATCH, "
             + "PARTY_MERGE_ALREADY_MERGED, PARTY_MERGE_INACTIVE, PARTY_MERGE_GSTIN_MISMATCH, PARTY_MERGE_DOCUMENT_CLASH")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<MergeResult> mergeParties(@Valid @RequestBody PartyMergeRequest r) {
-        MergeResult result = service.merge(new MergeCommand(r.keepId(), r.mergeId(), r.keepVersion(),
-                r.mergeVersion(), Boolean.TRUE.equals(r.confirmGstinDiffers())));
+    ResponseEntity<PartyMergeResponse> mergeParties(@Valid @RequestBody PartyMergeRequest r) {
+        PartyMergeResponse result = service.merge(r);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(result.survivor().version())).body(result);
-    }
-
-    /** Ids and the versions the person saw; messages match the Zod schema {@code partyMergeForm}. */
-    @Schema(name = "PartyMergeRequest")
-    record PartyMergeRequest(
-            @NotNull(message = "Choose the party to keep.") UUID keepId,
-            @NotNull(message = "Choose the party to merge.") UUID mergeId,
-            @NotNull(message = "Reload the parties and try again.")
-            @Min(value = 0, message = "Reload the parties and try again.") Long keepVersion,
-            @NotNull(message = "Reload the parties and try again.")
-            @Min(value = 0, message = "Reload the parties and try again.") Long mergeVersion,
-            Boolean confirmGstinDiffers) {
     }
 }
