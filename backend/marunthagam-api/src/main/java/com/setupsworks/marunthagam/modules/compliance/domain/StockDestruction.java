@@ -18,14 +18,11 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
-import jakarta.persistence.Transient;
-
-import org.springframework.data.domain.Persistable;
 
 /** Stock that was destroyed (CMP-14), linked to the approved write-off that took it out of the books. Moves no stock. */
 @Entity
 @Table(name = "stock_destruction")
-public class StockDestruction extends TenantScopedEntity implements Persistable<UUID> {
+public class StockDestruction extends TenantScopedEntity {
 
     @Column(name = "branch_id", nullable = false, updatable = false)
     private UUID branchId;
@@ -81,9 +78,6 @@ public class StockDestruction extends TenantScopedEntity implements Persistable<
     @OrderBy("lineNo")
     private List<StockDestructionWitness> witnesses = new ArrayList<>();
 
-    @Transient
-    private boolean fresh;
-
     protected StockDestruction() {
     }
 
@@ -111,7 +105,6 @@ public class StockDestruction extends TenantScopedEntity implements Persistable<
         this.agency = p.agency();
         this.notes = p.notes();
         this.idempotencyKey = idempotencyKey;
-        this.fresh = true;
     }
 
     public void addLine(UUID adjustmentLineId, UUID batchId, UUID itemId, String itemName, String batchNo,
@@ -129,12 +122,6 @@ public class StockDestruction extends TenantScopedEntity implements Persistable<
         this.cancelReason = reason;
         this.cancelledAt = now.truncatedTo(ChronoUnit.MICROS); // what PostgreSQL keeps
         touched(by, now);
-    }
-
-    /** The key is always set, so Spring Data would otherwise merge a new record and look for its lines. */
-    @Override
-    public boolean isNew() {
-        return fresh;
     }
 
     public BigDecimal totalQty() {
