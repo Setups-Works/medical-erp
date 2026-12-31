@@ -526,7 +526,7 @@ class SalesRegisterReportIntegrationTest {
                     round_off, grand_total, posted_at, cancelled_at, cancel_reason, created_at, updated_at)
                 values (?, ?, ?, ?, ?, ?, ?::date, ?, ?, ?, 0, 0, 0, 0, 0, 0, 0, ?, ?, ?, now(), now())""",
                 id, who.tenantId(), branch, books.company(), books.fy(), docNo, date, party, customerName, status,
-                draft ? null : Timestamp.from(Instant.now()), cancelled ? Timestamp.from(Instant.now()) : null,
+                draft ? null : Timestamp.from(Instant.now()), cancelled ? Timestamp.from(LocalDate.parse(date).atTime(12, 0).atZone(ZoneId.of("Asia/Kolkata")).toInstant()) : null,
                 cancelled ? "Returned by the customer" : null));
         return id;
     }
