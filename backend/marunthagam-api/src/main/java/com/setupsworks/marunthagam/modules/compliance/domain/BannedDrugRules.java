@@ -7,9 +7,8 @@ import java.util.Arrays;
 import java.util.Locale;
 import java.util.Optional;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * Rules of the banned / recalled drug list (CAT-12, CMP-06), shared by the request (layer 2), the service (layer 3) and
@@ -88,7 +87,7 @@ public final class BannedDrugRules {
     /** Only a recall names a batch: a ban covers the medicine whatever its batch. */
     public static void batch(Kind kind, String batchNo) {
         if (batchNo != null && kind != Kind.RECALLED) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_BANNED_BATCH_ONLY_FOR_RECALL",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMPLIANCE_BANNED_BATCH_ONLY_FOR_RECALL",
                     "A batch number can only be given for a recall.").setProperty("field", "batchNo");
         }
     }
@@ -96,7 +95,7 @@ public final class BannedDrugRules {
     /** The notice date must be a real date that has happened. */
     public static void notifiedOn(LocalDate notifiedOn, LocalDate today) {
         if (notifiedOn == null || notifiedOn.isAfter(today)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_BANNED_NOTIFIED_DATE_INVALID",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMPLIANCE_BANNED_NOTIFIED_DATE_INVALID",
                     "The notice date can't be in the future.").setProperty("field", "notifiedOn");
         }
     }
@@ -104,11 +103,11 @@ public final class BannedDrugRules {
     /** Lifted on or after the notice date and not in the future. */
     public static void liftedOn(LocalDate liftedOn, LocalDate notifiedOn, LocalDate today) {
         if (liftedOn == null || liftedOn.isAfter(today)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_BANNED_LIFT_DATE_INVALID",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMPLIANCE_BANNED_LIFT_DATE_INVALID",
                     "The date it was lifted can't be in the future.").setProperty("field", "liftedOn");
         }
         if (liftedOn.isBefore(notifiedOn)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_BANNED_LIFT_DATE_INVALID",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMPLIANCE_BANNED_LIFT_DATE_INVALID",
                     "The date it was lifted can't be before the notice date.").setProperty("field", "liftedOn");
         }
     }

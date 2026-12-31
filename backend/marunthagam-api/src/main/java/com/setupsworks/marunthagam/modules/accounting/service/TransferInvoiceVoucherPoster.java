@@ -7,8 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -30,13 +29,13 @@ class TransferInvoiceVoucherPoster {
     private static final String EVENT = "BRANCH_TRANSFER";
     private static final String SOURCE = "TRANSFER_INVOICE";
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final PostingRuleService rules;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    TransferInvoiceVoucherPoster(VoucherStore store, PostingRuleService rules, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    TransferInvoiceVoucherPoster(VoucherBook vouchers, PostingRuleService rules, AuditRecorder audit, Clock clock) {
+        this.vouchers = vouchers;
         this.rules = rules;
         this.audit = audit;
         this.clock = clock;
@@ -65,18 +64,18 @@ class TransferInvoiceVoucherPoster {
         if (amount.signum() <= 0) {
             return;
         }
-        UUID ledger = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), event, role, e.docDate()), TenantContext.userId().orElse(null), clock.instant());
+        UUID ledger = vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), event, role, e.docDate()), TenantContext.userId().orElse(null), clock.instant());
         to.add(new Entry(ledger, e.cancelled() ? ("DR".equals(side) ? "CR" : "DR") : side, amount));
     }
 
     private void post(TransferInvoicePosted e, UUID branchId, String type, List<Entry> entries) {
         String voucherType = e.cancelled() ? type + "_REVERSAL" : type;
-        if (store.exists(e.tenantId(), SOURCE, e.invoiceId(), voucherType)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.invoiceId(), voucherType)) {
             return;
         }
         Instant now = clock.instant();
         String narration = (e.cancelled() ? "Cancelled transfer tax invoice " : "Transfer tax invoice ") + e.docNo();
-        UUID id = store.insert(e.tenantId(), branchId, voucherType, e.docDate(), SOURCE, e.invoiceId(), narration, entries, TenantContext.userId().orElse(null), now);
+        UUID id = vouchers.insert(e.tenantId(), branchId, voucherType, e.docDate(), SOURCE, e.invoiceId(), narration, entries, TenantContext.userId().orElse(null), now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, id, narration));
     }
 }

@@ -16,11 +16,14 @@ import javax.crypto.SecretKey;
 import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.setupsworks.marunthagam.common.crypto.TenantKeys;
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 
-import com.setupsworks.marunthagam.common.crypto.TenantKeys;
+import jakarta.persistence.Column;
+import jakarta.persistence.Embeddable;
+
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -40,7 +43,11 @@ public final class BankAccountCipher {
     private final SecureRandom random = new SecureRandom();
     private final TenantKeys tenantKeys;
 
-    public record Sealed(byte[] ciphertext, byte[] nonce, byte[] wrappedKey, String keyId) {
+    @Embeddable
+    public record Sealed(@Column(name = "account_ciphertext", nullable = false) byte[] ciphertext,
+            @Column(name = "account_nonce", nullable = false) byte[] nonce,
+            @Column(name = "account_wrapped_key", nullable = false) byte[] wrappedKey,
+            @Column(name = "key_id", nullable = false) String keyId) {
     }
 
     public BankAccountCipher(String keyring, String keyId) {
@@ -90,7 +97,7 @@ public final class BankAccountCipher {
             return new String(crypt(Cipher.DECRYPT_MODE, dataKey, sealed.nonce(), aad, sealed.ciphertext()),
                     StandardCharsets.UTF_8);
         } catch (GeneralSecurityException e) {
-            throw new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED",
+            throw new MarunthagamException(ErrorKind.UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED",
                     "Bank accounts are temporarily unavailable. Contact your administrator.");
         }
     }
@@ -119,7 +126,7 @@ public final class BankAccountCipher {
             out.writeBytes(crypt(Cipher.ENCRYPT_MODE, wrapping, keyNonce, aad, dataKey));
             return out.toByteArray();
         } catch (GeneralSecurityException e) {
-            throw new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED", "Bank accounts are temporarily unavailable. Contact your administrator.");
+            throw new MarunthagamException(ErrorKind.UNAVAILABLE, "PAYMENT_VAULT_DECRYPT_FAILED", "Bank accounts are temporarily unavailable. Contact your administrator.");
         }
     }
 
@@ -139,7 +146,7 @@ public final class BankAccountCipher {
     }
 
     private static MarunthagamException notConfigured() {
-        return new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "PAYMENT_VAULT_NOT_CONFIGURED",
+        return new MarunthagamException(ErrorKind.UNAVAILABLE, "PAYMENT_VAULT_NOT_CONFIGURED",
                 "Secure bank account storage isn't set up. Contact your administrator.");
     }
 

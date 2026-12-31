@@ -51,6 +51,25 @@ public class FinancialYear extends TenantAudited {
         booksStartDate = booksStart;
     }
 
+    /** Year-end closing: the books of the year are done. */
+    public void close(UUID by, Instant now) {
+        status = "CLOSED";
+        touched(by, now);
+    }
+
+    public void reopen(UUID by, Instant now) {
+        status = "OPEN";
+        touched(by, now);
+    }
+
+    public UUID getCompanyId() {
+        return companyId;
+    }
+
+    public String getStatus() {
+        return status;
+    }
+
     public UUID getId() {
         return id;
     }

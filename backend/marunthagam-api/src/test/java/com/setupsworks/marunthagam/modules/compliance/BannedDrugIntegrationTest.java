@@ -12,8 +12,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
@@ -230,6 +235,27 @@ class BannedDrugIntegrationTest {
         call(post(URL).header("Idempotency-Key", key).contentType(MediaType.APPLICATION_JSON)
                 .content(entry("BANNED", "Another", null, null, "GSR 6(E)", TODAY)), owner)
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("COMMON_IDEMPOTENCY_MISMATCH"));
+        call(get(URL), owner).andExpect(jsonPath("$.totalItems").value(1));
+    }
+
+    /** A double click or a retry that overtakes the first request: both wait their turn, one entry is made. */
+    @Test
+    void theSameRequestTwiceAtOnceMakesOneEntry() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "bandtwice", "items-terms");
+        UUID key = UUID.randomUUID();
+        String body = entry("BANNED", "Test Twice", null, null, "GSR 20(E)", TODAY);
+        List<Integer> answers = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
+            List<Future<Integer>> sent = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                sent.add(pool.submit(() -> call(post(URL).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body), owner).andReturn().getResponse().getStatus()));
+            }
+            for (Future<Integer> f : sent) {
+                answers.add(f.get(60, TimeUnit.SECONDS));
+            }
+        }
+        assertThat(answers).containsExactlyInAnyOrder(201, 200, 200, 200);
         call(get(URL), owner).andExpect(jsonPath("$.totalItems").value(1));
     }
 

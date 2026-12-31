@@ -1,40 +1,45 @@
 package com.setupsworks.marunthagam.modules.payment.service;
 
 import java.math.BigDecimal;
-import java.sql.Date;
 import java.time.LocalDate;
+import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.money.Decimals;
 import com.setupsworks.marunthagam.modules.payment.api.ChequeStatusTotals;
-import com.setupsworks.marunthagam.modules.payment.repository.ChequeStore;
+import com.setupsworks.marunthagam.modules.payment.domain.ChequeLeaf.Status;
+import com.setupsworks.marunthagam.modules.payment.repository.ChequeLeafRepository;
+import com.setupsworks.marunthagam.modules.payment.repository.ChequeLeafRepository.StatusSum;
+import com.setupsworks.marunthagam.modules.payment.repository.CustomerReceiptRepository;
 
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link ChequeStatusTotals} over the cheque register and {@code customer_receipt}, under the RLS tenant. */
+/** {@link ChequeStatusTotals} over the cheque register and the customer receipts made by cheque. */
 @Service
 class ChequeStatusTotalsService implements ChequeStatusTotals {
 
-    private final ChequeStore cheques;
-    private final NamedParameterJdbcTemplate jdbc;
+    private final ChequeLeafRepository leaves;
+    private final CustomerReceiptRepository receipts;
 
-    ChequeStatusTotalsService(ChequeStore cheques, NamedParameterJdbcTemplate jdbc) {
-        this.cheques = cheques;
-        this.jdbc = jdbc;
+    ChequeStatusTotalsService(ChequeLeafRepository leaves, CustomerReceiptRepository receipts) {
+        this.leaves = leaves;
+        this.receipts = receipts;
     }
 
     @Override
     @Transactional(readOnly = true)
     public Totals totals(UUID tenantId, LocalDate today) {
-        Object[] out = cheques.registerSummary(tenantId);
-        return jdbc.queryForObject("""
-                select count(*) filter (where status = 'RECORDED'), coalesce(sum(amount) filter (where status = 'RECORDED'), 0),
-                       count(*) filter (where status = 'RECORDED' and cheque_date > :today), coalesce(sum(amount) filter (where status = 'RECORDED' and cheque_date > :today), 0),
-                       count(*) filter (where status = 'CLEARED')
-                  from customer_receipt where tenant_id = :tenantId and cheque_no is not null""",
-                new MapSqlParameterSource("tenantId", tenantId).addValue("today", Date.valueOf(today)),
-                (rs, n) -> new Totals((long) out[0], (BigDecimal) out[3], (long) out[1], (long) out[2], rs.getLong(1), rs.getBigDecimal(2), rs.getLong(3), rs.getBigDecimal(4), rs.getLong(5)));
+        List<StatusSum> written = leaves.sumByStatus(tenantId);
+        BigDecimal outstanding = written.stream().filter(s -> s.getStatus() == Status.ISSUED).map(StatusSum::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        CustomerReceiptRepository.ChequeTotals received = receipts.sumCheques(tenantId, today);
+        return new Totals(count(written, Status.ISSUED), outstanding, count(written, Status.CLEARED),
+                count(written, Status.CANCELLED), received.getWaiting(), Decimals.orZero(received.getWaitingAmount()),
+                received.getPostDated(), Decimals.orZero(received.getPostDatedAmount()), received.getCleared());
+    }
+
+    private static long count(List<StatusSum> sums, Status status) {
+        return sums.stream().filter(s -> s.getStatus() == status).mapToLong(StatusSum::getLeaves).sum();
     }
 }

@@ -4,8 +4,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -30,29 +29,27 @@ class ChequeBounceVoucherPoster {
     static final String CHARGE = "BOUNCE_CHARGE";
     private static final String RECOVERED_IN = "BANK_CHARGES";
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ChequeBounceVoucherPoster(VoucherStore store, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    ChequeBounceVoucherPoster(VoucherBook vouchers, AuditRecorder audit, Clock clock) {
+        this.vouchers = vouchers;
         this.audit = audit;
         this.clock = clock;
     }
 
     @EventListener
     void onBounced(ChequeBounced e) {
-        if (store.exists(e.tenantId(), SOURCE, e.bounceId(), CHARGE)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.bounceId(), CHARGE)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
         var now = clock.instant();
-        String id = e.customerId().toString().replace("-", "");
-        String name = e.customerName().length() > 120 ? e.customerName().substring(0, 120) : e.customerName();
-        UUID party = store.partyLedger(e.tenantId(), e.customerId(), "CUS-" + id.substring(20), name, "ASSET", userId, now);
-        UUID charges = store.systemLedger(e.tenantId(), RECOVERED_IN, userId, now);
+        UUID party = vouchers.customerLedger(e.tenantId(), e.customerId(), e.customerName(), userId, now);
+        UUID charges = vouchers.systemLedger(e.tenantId(), RECOVERED_IN, userId, now);
         String narration = "Bank charge of the bounced cheque of receipt " + e.receiptDocNo();
-        UUID voucher = store.insert(e.tenantId(), e.branchId(), CHARGE, e.on(), SOURCE, e.bounceId(), narration,
+        UUID voucher = vouchers.insert(e.tenantId(), e.branchId(), CHARGE, e.on(), SOURCE, e.bounceId(), narration,
                 List.of(new Entry(party, "DR", e.charge()), new Entry(charges, "CR", e.charge())), userId, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, voucher, narration).after(Map.of("type", CHARGE, "lines", 2)));
     }

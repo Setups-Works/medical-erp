@@ -5,9 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -17,7 +15,6 @@ import com.setupsworks.marunthagam.modules.payment.api.CustomerReceiptReversed;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -31,55 +28,49 @@ class CustomerReceiptVoucherPoster {
     static final String PAID = "RECEIPT";
     static final String REVERSAL = "RECEIPT_REVERSAL";
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    CustomerReceiptVoucherPoster(VoucherStore store, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    CustomerReceiptVoucherPoster(VoucherBook vouchers, AuditRecorder audit, Clock clock) {
+        this.vouchers = vouchers;
         this.audit = audit;
         this.clock = clock;
     }
 
     @EventListener
     void onRecorded(CustomerReceiptRecorded e) {
-        if (store.exists(e.tenantId(), SOURCE, e.receiptId(), PAID)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.receiptId(), PAID)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
         var now = clock.instant();
-        String settles = store.modeLedger(e.tenantId(), e.modeCode());
-        UUID money = settles == null ? null : store.systemLedger(e.tenantId(), settles, userId, now);
+        String settles = vouchers.modeLedger(e.tenantId(), e.modeCode());
+        UUID money = settles == null ? null : vouchers.systemLedger(e.tenantId(), settles, userId, now);
         if (money == null) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "ACCOUNTING_LEDGER_MISSING",
-                    "The books don't know which cash or bank ledger this payment mode uses. Ask the owner to check it.");
+            throw AccountingErrors.modeLedgerMissing();
         }
-        // The same ledger code as the customer's sales use.
-        String id = e.customerId().toString().replace("-", "");
-        String name = e.customerName().length() > 120 ? e.customerName().substring(0, 120) : e.customerName();
-        UUID party = store.partyLedger(e.tenantId(), e.customerId(), "CUS-" + id.substring(20), name, "ASSET", userId, now);
+        UUID party = vouchers.customerLedger(e.tenantId(), e.customerId(), e.customerName(), userId, now);
         post(e.tenantId(), e.branchId(), PAID, e.receiptDate(), e.receiptId(), "Receipt " + e.docNo(),
                 List.of(new Entry(money, "DR", e.amount()), new Entry(party, "CR", e.amount())), userId, now);
     }
 
     @EventListener
     void onReversed(CustomerReceiptReversed e) {
-        if (store.exists(e.tenantId(), SOURCE, e.receiptId(), REVERSAL)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.receiptId(), REVERSAL)) {
             return;
         }
-        var original = store.find(e.tenantId(), SOURCE, e.receiptId(), PAID);
-        if (original.isEmpty()) {
+        var mirror = vouchers.mirror(e.tenantId(), SOURCE, e.receiptId(), PAID);
+        if (mirror.isEmpty()) {
             return; // recorded before the books existed: nothing to mirror
         }
-        List<Entry> flipped = store.entries(e.tenantId(), original.get().id()).stream()
-                .map(x -> new Entry(x.ledgerId(), "DR".equals(x.side()) ? "CR" : "DR", x.amount())).toList();
-        post(e.tenantId(), e.branchId(), REVERSAL, e.on(), e.receiptId(), "Reversal of receipt " + e.docNo(), flipped,
+        post(e.tenantId(), e.branchId(), REVERSAL, e.on(), e.receiptId(), "Reversal of receipt " + e.docNo(), mirror.get(),
                 TenantContext.userId().orElse(null), clock.instant());
     }
 
     private void post(UUID tenantId, UUID branchId, String type, java.time.LocalDate date, UUID receiptId,
             String narration, List<Entry> entries, UUID userId, java.time.Instant now) {
-        UUID id = store.insert(tenantId, branchId, type, date, SOURCE, receiptId, narration, entries, userId, now);
+        UUID id = vouchers.insert(tenantId, branchId, type, date, SOURCE, receiptId, narration, entries, userId, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, id, narration)
                 .after(Map.of("type", type, "lines", entries.size())));
     }
