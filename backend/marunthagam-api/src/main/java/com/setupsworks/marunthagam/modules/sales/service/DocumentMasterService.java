@@ -2,29 +2,37 @@ package com.setupsworks.marunthagam.modules.sales.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.gst.Gstin;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.sales.domain.DocumentMaster;
+import com.setupsworks.marunthagam.modules.sales.domain.MasterDetails;
 import com.setupsworks.marunthagam.modules.sales.domain.MasterKind;
 import com.setupsworks.marunthagam.modules.sales.domain.MasterKind.Field;
-import com.setupsworks.marunthagam.modules.sales.repository.DocumentMasterStore;
-import com.setupsworks.marunthagam.modules.sales.repository.DocumentMasterStore.Values;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DocumentMasterUpdateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.NewDocumentMasterRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DocumentMasterPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DocumentMasterResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.DocumentMasterMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.DocumentMasterRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import jakarta.persistence.PersistenceException;
+
+import org.springframework.core.NestedExceptionUtils;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -40,9 +48,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class DocumentMasterService {
 
-    public static final String VIEW = "sales.master.view";
-    public static final String MANAGE = "sales.master.manage";
-
     private static final Pattern CODE = Pattern.compile("^[A-Z0-9]{1,10}$");
     private static final Pattern MOBILE = Pattern.compile("^[6-9][0-9]{9}$");
     private static final Pattern EMAIL = Pattern.compile("^[^@\\s]+@[^@\\s]+$");
@@ -51,96 +56,95 @@ public class DocumentMasterService {
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final int BODY_MAX = 2000;
 
-    private final DocumentMasterStore store;
-    private final PermissionChecker permissions;
+    private final DocumentMasterRepository masters;
+    private final DocumentMasterMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    DocumentMasterService(DocumentMasterStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
-        this.permissions = permissions;
+    DocumentMasterService(DocumentMasterRepository masters, DocumentMasterMapper mapper, AuditRecorder audit, Clock clock) {
+        this.masters = masters;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** One master as the API returns it; fields the kind doesn't carry are null. The commission is exact text. */
-    public record DocumentMaster(UUID id, String code, String name, String mobile, String email,
-            String commissionPercent, String gstin, String body, boolean active, Instant updatedAt, long version,
-            String pan) {
+    /** The whole set of values as the client sent them. */
+    private record MasterChange(String code, String name, String mobile, String email, String commissionPercent,
+            String gstin, String body, boolean active, String pan) {
     }
 
-    /** API_GUIDELINES.md page envelope. */
-    public record DocumentMasterPage(List<DocumentMaster> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    /** The whole set of values (create and PUT) as the client sent them; the service tidies and checks them. */
-    public record MasterChange(String code, String name, String mobile, String email, String commissionPercent,
-            String gstin, String body, boolean active, long version, String pan) {
-    }
-
+    /** {@code path}: the list's name in the URL (salesmen, transporters...). */
     @Transactional(readOnly = true)
-    public DocumentMasterPage list(MasterKind kind, String q, Boolean active, int page, int size) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
+    public DocumentMasterPageResponse list(String path, String q, Boolean active, int page, int size) {
         String term = q == null || q.isBlank() ? null : tidy(q);
-        // long maths: page * size from the query string must not wrap; past the end is simply empty.
-        long offset = (long) page * size;
-        DocumentMasterStore.Page rows = store.page(kind, tenantId, term, active,
-                (int) Math.min(offset, Integer.MAX_VALUE), size);
-        int totalPages = (int) ((rows.total() + size - 1) / size);
-        return new DocumentMasterPage(rows.rows().stream().map(DocumentMasterService::view).toList(), page, size,
-                rows.total(), totalPages);
+        Page<DocumentMaster> found = masters.find(kind(path), TenantContext.requireTenantId(), term, active,
+                Paging.at(page, size));
+        return new DocumentMasterPageResponse(found.map(mapper::toResponse).getContent(), page, size,
+                found.getTotalElements(), found.getTotalPages());
     }
 
     @Transactional
-    public DocumentMaster create(MasterKind kind, MasterChange c) {
-        permissions.require(MANAGE);
+    public DocumentMasterResponse create(String path, NewDocumentMasterRequest r) {
+        MasterKind kind = kind(path);
         UUID tenantId = TenantContext.requireTenantId();
-        Values v = values(kind, c);
-        checkFree(kind, tenantId, v, null);
-        UUID id;
-        try {
-            id = store.insert(kind, tenantId, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw duplicate(kind, e); // another save took the code or name between the check and the insert
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, kind.auditEntity(), id, "Added " + kind.noun() + " " + v.name())
-                .after(auditValues(v)));
-        return view(store.find(kind, tenantId, id, false).orElseThrow(() -> notFound(kind)));
+        MasterDetails d = details(kind, new MasterChange(r.code(), r.name(), r.mobile(), r.email(),
+                r.commissionPercent(), r.gstin(), r.body(), true, r.pan()));
+        checkFree(kind, tenantId, d, null);
+        DocumentMaster made = kind.make(tenantId, d, TenantContext.userId().orElse(null), clock.instant());
+        save(kind, made);
+        audit.record(AuditEvent.of(AuditAction.CREATE, kind.auditEntity(), made.getId(),
+                "Added " + kind.noun() + " " + d.name()).after(auditValues(d)));
+        return mapper.toResponse(made);
     }
 
     @Transactional
-    public DocumentMaster update(MasterKind kind, UUID id, MasterChange c) {
-        permissions.require(MANAGE);
+    public DocumentMasterResponse update(String path, UUID id, DocumentMasterUpdateRequest r, long version) {
+        MasterKind kind = kind(path);
         UUID tenantId = TenantContext.requireTenantId();
-        DocumentMasterStore.Row current = store.find(kind, tenantId, id, true).orElseThrow(() -> notFound(kind));
-        if (current.version() != c.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        DocumentMaster current = masters.findForUpdate(kind, tenantId, id).orElseThrow(() -> notFound(kind));
+        if (current.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Values next = values(kind, c);
-        Map<String, Object> before = auditValues(current.values());
+        MasterDetails next = details(kind, new MasterChange(r.code(), r.name(), r.mobile(), r.email(),
+                r.commissionPercent(), r.gstin(), r.body(), r.active(), r.pan()));
+        Map<String, Object> before = auditValues(current.details());
         Map<String, Object> after = auditValues(next);
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         after.keySet().retainAll(before.keySet());
         if (before.isEmpty()) {
-            return view(current); // nothing changed: no new version, no audit entry
+            return mapper.toResponse(current); // nothing changed: no new version, no audit entry
         }
         checkFree(kind, tenantId, next, id);
-        try {
-            store.update(kind, tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw duplicate(kind, e);
-        }
+        current.change(next, TenantContext.userId().orElse(null), clock.instant());
+        save(kind, current);
         audit.record(AuditEvent.of(AuditAction.UPDATE, kind.auditEntity(), id,
                 "Changed " + kind.noun() + " " + next.name()).before(before).after(after));
-        return view(store.find(kind, tenantId, id, false).orElseThrow(() -> notFound(kind)));
+        return mapper.toResponse(current);
+    }
+
+    private static MasterKind kind(String path) {
+        return MasterKind.fromPath(path).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND,
+                "SALES_MASTER_KIND_UNKNOWN", "This list doesn't exist."));
+    }
+
+    /** Another save can take the code or name after the check: the unique index that fired decides the message. */
+    private void save(MasterKind kind, DocumentMaster master) {
+        try {
+            masters.save(master);
+        } catch (PersistenceException | DataIntegrityViolationException e) {
+            String cause = String.valueOf(NestedExceptionUtils.getMostSpecificCause(e).getMessage());
+            if (!cause.contains("duplicate key")) {
+                throw e;
+            }
+            throw cause.contains("_code") ? codeTaken(kind) : nameTaken(kind);
+        }
     }
 
     // ---------------------------------------------------------------- rules
 
     /** Tidies and checks every field this kind carries; the ones it doesn't are dropped. */
-    static Values values(MasterKind kind, MasterChange c) {
+    private static MasterDetails details(MasterKind kind, MasterChange c) {
         String name = c.name() == null ? "" : tidy(c.name());
         if (name.isEmpty()) {
             throw bad("SALES_MASTER_NAME_REQUIRED", "Enter " + nameLabel(kind) + ".");
@@ -164,7 +168,7 @@ public class DocumentMasterService {
         String gstin = kind.has(Field.GSTIN) ? gstin(c.gstin()) : null;
         String body = kind.has(Field.BODY) ? body(c.body()) : null;
         String pan = kind.has(Field.PAN) ? pan(c.pan(), gstin) : null;
-        return new Values(code, name, mobile, email, commission, gstin, body, c.active(), pan);
+        return new MasterDetails(code, name, mobile, email, commission, gstin, body, c.active(), pan);
     }
 
     private static String nameLabel(MasterKind kind) {
@@ -258,23 +262,18 @@ public class DocumentMasterService {
         return b;
     }
 
-    private void checkFree(MasterKind kind, UUID tenantId, Values v, UUID exceptId) {
-        if (kind.has(Field.CODE) && store.codeTaken(kind, tenantId, v.code(), exceptId)) {
+    private void checkFree(MasterKind kind, UUID tenantId, MasterDetails v, UUID exceptId) {
+        if (kind.has(Field.CODE) && masters.codeTaken(kind, tenantId, v.code(), exceptId)) {
             throw codeTaken(kind);
         }
-        if (store.nameTaken(kind, tenantId, v.name(), exceptId)) {
+        if (masters.nameTaken(kind, tenantId, v.name(), exceptId)) {
             throw nameTaken(kind);
         }
     }
 
-    /** The unique index that fired decides the message: the code or the name. */
-    private static MarunthagamException duplicate(MasterKind kind, DuplicateKeyException e) {
-        return String.valueOf(e.getMessage()).contains("_code") ? codeTaken(kind) : nameTaken(kind);
-    }
-
     // ---------------------------------------------------------------- views
 
-    private static Map<String, Object> auditValues(Values v) {
+    private static Map<String, Object> auditValues(MasterDetails v) {
         Map<String, Object> m = new LinkedHashMap<>();
         put(m, "code", v.code());
         m.put("name", v.name());
@@ -294,29 +293,22 @@ public class DocumentMasterService {
         }
     }
 
-    private static DocumentMaster view(DocumentMasterStore.Row r) {
-        Values v = r.values();
-        return new DocumentMaster(r.id(), v.code(), v.name(), v.mobile(), v.email(),
-                v.commissionPercent() == null ? null : v.commissionPercent().toPlainString(), v.gstin(), v.body(),
-                v.active(), r.updatedAt(), r.version(), v.pan());
-    }
-
     private static MarunthagamException bad(String code, String message) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        return new MarunthagamException(ErrorKind.INVALID, code, message);
     }
 
     private static MarunthagamException notFound(MasterKind kind) {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_" + kind.errorKey() + "_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_" + kind.errorKey() + "_NOT_FOUND",
                 "This " + kind.noun() + " doesn't exist.");
     }
 
     private static MarunthagamException codeTaken(MasterKind kind) {
-        return new MarunthagamException(HttpStatus.CONFLICT, "SALES_" + kind.errorKey() + "_CODE_TAKEN",
+        return new MarunthagamException(ErrorKind.CONFLICT, "SALES_" + kind.errorKey() + "_CODE_TAKEN",
                 "Another " + kind.noun() + " already has this code.");
     }
 
     private static MarunthagamException nameTaken(MasterKind kind) {
-        return new MarunthagamException(HttpStatus.CONFLICT, "SALES_" + kind.errorKey() + "_NAME_TAKEN",
+        return new MarunthagamException(ErrorKind.CONFLICT, "SALES_" + kind.errorKey() + "_NAME_TAKEN",
                 "A " + kind.noun() + " with this " + (kind == MasterKind.TERMS ? "title" : kind == MasterKind.NARRATIONS
                         ? "text" : "name") + " already exists.");
     }

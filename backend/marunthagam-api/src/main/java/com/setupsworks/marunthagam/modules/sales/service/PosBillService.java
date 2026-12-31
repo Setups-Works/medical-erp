@@ -1,6 +1,5 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
-import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -9,6 +8,7 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -20,6 +20,7 @@ import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.gst.GstCalculator.PriceMode;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
@@ -35,6 +36,7 @@ import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
+import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup.CustomerRef;
 import com.setupsworks.marunthagam.modules.pricing.api.DiscountLimit;
@@ -44,30 +46,31 @@ import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts.DoctorRef;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts.Warning;
 import com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck;
+import com.setupsworks.marunthagam.modules.sales.api.SalePosted;
+import com.setupsworks.marunthagam.modules.sales.domain.CardTerminal;
 import com.setupsworks.marunthagam.modules.sales.domain.CounterChoices;
 import com.setupsworks.marunthagam.modules.sales.domain.GiftVoucherRules;
 import com.setupsworks.marunthagam.modules.sales.domain.HeldBillRules;
 import com.setupsworks.marunthagam.modules.sales.domain.PosMaths;
-import com.setupsworks.marunthagam.modules.sales.repository.CardTerminalStore;
+import com.setupsworks.marunthagam.modules.sales.domain.ServiceItem;
+import com.setupsworks.marunthagam.modules.sales.repository.CardTerminalRepository;
 import com.setupsworks.marunthagam.modules.sales.repository.PosBillStore;
-import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemStore;
-import com.setupsworks.marunthagam.common.gst.GstCalculator.PriceMode;
+import com.setupsworks.marunthagam.modules.sales.repository.SellerTaxStore.SellerTax;
+import com.setupsworks.marunthagam.modules.sales.repository.ServiceItemRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchFiscalYear;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.modules.sales.api.SalePosted;
-import com.setupsworks.marunthagam.modules.sales.repository.SellerTaxStore.SellerTax;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
-import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -117,7 +120,7 @@ public class PosBillService {
     private final ApplicationEventPublisher events;
     private final com.setupsworks.marunthagam.modules.inventory.api.StockReservations reservations;
     private final DispensingFacts facts;
-    private final ServiceItemStore serviceItems;
+    private final ServiceItemRepository serviceItems;
 
     private final com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade tenants;
     private final Offers offers;
@@ -126,7 +129,7 @@ public class PosBillService {
 
     private final SellerTaxes sellerTax;
     private final ProhibitedStock prohibited;
-    private final CardTerminalStore terminals;
+    private final CardTerminalRepository terminals;
     private final com.setupsworks.marunthagam.modules.notification.api.AlertRecipients recipients;
     private final InAppNotifier notifier;
 
@@ -136,10 +139,10 @@ public class PosBillService {
             SettingsFacade settings, LookupLists lookups, PermissionChecker permissions, AuditRecorder audit,
             Clock clock,
             ApplicationEventPublisher events, com.setupsworks.marunthagam.modules.inventory.api.StockReservations reservations,
-            DispensingFacts facts, ServiceItemStore serviceItems,
+            DispensingFacts facts, ServiceItemRepository serviceItems,
             com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers,
             BluetoothPrinterProperties printer, SellerTaxes sellerTax, ProhibitedStock prohibited,
-            CardTerminalStore terminals, com.setupsworks.marunthagam.modules.notification.api.AlertRecipients recipients,
+            CardTerminalRepository terminals, com.setupsworks.marunthagam.modules.notification.api.AlertRecipients recipients,
             InAppNotifier notifier) {
         this.recipients = recipients;
         this.notifier = notifier;
@@ -345,7 +348,8 @@ public class PosBillService {
                 tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null), printer,
                 pharmacists.stream().map(p -> new PosPharmacist(p.id(), p.name(), p.regNo(), p.branchId())).toList(),
                 pharmacists.stream().filter(p -> me != null && me.equals(p.userId())).map(PosBillStore.Pharmacist::id).findFirst().orElse(null),
-                terminals.all(tenantId, true).stream().map(c -> new PosCardTerminal(c.id(), c.values().name(), c.values().branchId())).toList());
+                terminals.findInOrder(tenantId).stream().filter(CardTerminal::isActive)
+                        .map(c -> new PosCardTerminal(c.getId(), c.getName(), c.getBranchId())).toList());
     }
 
     /** Settings under which anyone who bills may go on. */
@@ -1014,21 +1018,20 @@ public class PosBillService {
     /** POS-26: the price and GST come from the service, and the bill discount is for medicines only. Adds to {@code priced}. */
     private List<PosBillStore.ServiceLine> services(UUID tenantId, List<NewService> wanted, PriceMode mode, boolean intraState,
             SellerTax seller, List<PosMaths.Priced> priced) {
-        Map<UUID, ServiceItemStore.Row> found = serviceItems.find(tenantId, wanted.stream().map(NewService::serviceId).distinct().toList())
-                .stream().filter(r -> r.values().active()).collect(Collectors.toMap(ServiceItemStore.Row::id, Function.identity()));
+        Map<UUID, ServiceItem> found = serviceItems.findByTenantIdAndActiveTrueAndIdIn(tenantId, wanted.stream().map(NewService::serviceId).distinct().toList())
+                .stream().collect(Collectors.toMap(ServiceItem::getId, Function.identity()));
         List<PosBillStore.ServiceLine> out = new ArrayList<>();
         for (int i = 0; i < wanted.size(); i++) {
-            ServiceItemStore.Row row = found.get(wanted.get(i).serviceId());
+            ServiceItem row = found.get(wanted.get(i).serviceId());
             if (row == null) {
                 throw new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_POS_SERVICE_NOT_FOUND",
                         "This service doesn't exist or is switched off.").setProperty("field", "services[" + i + "].serviceId");
             }
-            ServiceItemStore.Values v = row.values();
             BigDecimal qty = quantity(wanted.get(i).qty(), "services[" + i + "].qty");
-            PosMaths.Priced p = PosMaths.price(new PosMaths.Line(v.rate(), v.rate(), null, qty, null, BigDecimal.ZERO, BigDecimal.ZERO,
-                    seller.rate(v.gstRate()), BigDecimal.ZERO), mode, intraState);
+            PosMaths.Priced p = PosMaths.price(new PosMaths.Line(row.getRate(), row.getRate(), null, qty, null, BigDecimal.ZERO, BigDecimal.ZERO,
+                    seller.rate(row.getGstRate()), BigDecimal.ZERO), mode, intraState);
             priced.add(p);
-            out.add(new PosBillStore.ServiceLine(row.id(), v.name(), v.sacCode(), qty, v.rate(), seller.rate(v.gstRate()), v.gstExempt(), p.taxable(),
+            out.add(new PosBillStore.ServiceLine(row.getId(), row.getName(), row.getSacCode(), qty, row.getRate(), seller.rate(row.getGstRate()), row.isGstExempt(), p.taxable(),
                     p.cgst(), p.sgst(), p.igst(), p.total()));
         }
         return out;
@@ -1082,7 +1085,7 @@ public class PosBillService {
         if (p.terminalId() == null) {
             return null;
         }
-        if (!"CARD".equals(p.tender()) || terminals.find(tenantId, p.terminalId(), false).filter(t -> t.values().branchId().equals(branchId)).isEmpty()) {
+        if (!"CARD".equals(p.tender()) || !terminals.existsByTenantIdAndIdAndBranchId(tenantId, p.terminalId(), branchId)) {
             throw bad("SALES_POS_TERMINAL_INVALID", at + "terminalId", "Choose a card machine of this branch.");
         }
         return p.terminalId();

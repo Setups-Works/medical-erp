@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026).
+60 have moved (31-12-2026). In sales, 18 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -844,3 +844,34 @@ What a caller can notice in this module:
 
 The tax arithmetic, the GSTR files, the OpenAPI schema names and the operation ids are unchanged, so `packages/api-client`
 should not change.
+
+## sales
+
+### Service items, card machines, document masters, customer sales setup and print designs: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/service-items` | `sales.bill.create` or `sales.service.manage` | same | none | same | none |
+| `POST /api/v1/service-items` | `sales.service.manage` | same | same | same | none |
+| `PUT /api/v1/service-items/{id}` | `sales.service.manage` | same | same | same | none |
+| `GET /api/v1/card-terminals` | `sales.master.view` | same | none | same | none |
+| `POST /api/v1/card-terminals` | `sales.master.manage` | same | same | same | none |
+| `PUT /api/v1/card-terminals/{id}` | `sales.master.manage` | same | same | same | none |
+| `GET /api/v1/document-masters/{kind}` | `sales.master.view` | same | none | same | none |
+| `POST /api/v1/document-masters/{kind}` | `sales.master.manage` | same | same | same | none |
+| `PUT /api/v1/document-masters/{kind}/{id}` | `sales.master.manage` | same | same | same | none |
+| `GET /api/v1/customers/{customerId}/sales-setup` | `party.customer.view` | same | none | same | none |
+| `PUT /api/v1/customers/{customerId}/sales-setup` | `party.customer.create` | same | same | same | none |
+| `GET /api/v1/print-designs/options` | `sales.printdesign.view` | same | none | same | none |
+| `GET /api/v1/print-designs/{docType}` | `sales.printdesign.view` | same | none | same | none |
+| `PUT /api/v1/print-designs/{docType}` | `sales.printdesign.manage` | same | same | same | none |
+| `DELETE /api/v1/print-designs/{docType}` | `sales.printdesign.manage` | same | none | same | none |
+| `POST /api/v1/print-designs/{docType}/logo` | `sales.printdesign.manage` | same | none | same | none |
+| `DELETE /api/v1/print-designs/{docType}/logo` | `sales.printdesign.manage` | same | none | same | none |
+| `GET /api/v1/print-designs/{docType}/logo` | `sales.printdesign.view` or `sales.invoice.print` | same | none | same | none |
+
+`GET /api/v1/service-items`: `sales.bill.create` opens the services in use, `active=false` needs `sales.service.manage`. Without the permission an unknown document master list now gets 403 instead of 404.
+
+### Sales: not moved yet
+
+The other sales endpoints (164).

@@ -1,32 +1,34 @@
 package com.setupsworks.marunthagam.modules.sales.domain;
 
+import java.time.Instant;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 
 /**
  * The document masters (DOC-04) that share one API and one screen: what sales and purchase documents pick from. Each
- * kind has its own table; this says which table and columns, which optional fields it carries, how long its name may be
+ * kind has its own table and entity; this says which, the optional fields it carries, how long its name may be
  * and the words used in messages. The list is code, not data: adding a kind needs a table and a migration.
  */
 public enum MasterKind {
 
-    SALESMEN("salesmen", "salesman", "name", "SALESMAN", "salesman or agent", AuditEntity.SALESMAN, 100,
+    SALESMEN("salesmen", Salesman.class, Salesman::new, "SALESMAN", "salesman or agent", AuditEntity.SALESMAN, 100,
             EnumSet.of(Field.CODE, Field.MOBILE, Field.EMAIL, Field.COMMISSION)),
-    TRANSPORTERS("transporters", "transporter", "name", "TRANSPORTER", "transporter", AuditEntity.TRANSPORTER, 200,
+    TRANSPORTERS("transporters", Transporter.class, Transporter::new, "TRANSPORTER", "transporter", AuditEntity.TRANSPORTER, 200,
             EnumSet.of(Field.GSTIN, Field.MOBILE)),
-    TERMS("terms-and-conditions", "terms_condition", "title", "TERMS", "terms and conditions entry",
+    TERMS("terms-and-conditions", TermsCondition.class, TermsCondition::new, "TERMS", "terms and conditions entry",
             AuditEntity.TERMS_CONDITION, 100, EnumSet.of(Field.BODY)),
-    NARRATIONS("narrations", "narration", "text", "NARRATION", "narration", AuditEntity.NARRATION, 200,
+    NARRATIONS("narrations", Narration.class, Narration::new, "NARRATION", "narration", AuditEntity.NARRATION, 200,
             EnumSet.noneOf(Field.class)),
-    PAYMENT_MODES("payment-modes", "payment_mode", "name", "PAYMENT_MODE", "payment mode", AuditEntity.PAYMENT_MODE, 60,
+    PAYMENT_MODES("payment-modes", PaymentMode.class, PaymentMode::new, "PAYMENT_MODE", "payment mode", AuditEntity.PAYMENT_MODE, 60,
             EnumSet.of(Field.CODE)),
-    ROUTES("routes", "sales_route", "name", "ROUTE", "route", AuditEntity.SALES_ROUTE, 100,
+    ROUTES("routes", SalesRoute.class, SalesRoute::new, "ROUTE", "route", AuditEntity.SALES_ROUTE, 100,
             EnumSet.noneOf(Field.class)),
-    AGENTS("agents", "agent", "name", "AGENT", "agent", AuditEntity.AGENT, 100,
+    AGENTS("agents", SalesAgent.class, SalesAgent::new, "AGENT", "agent", AuditEntity.AGENT, 100,
             EnumSet.of(Field.CODE, Field.MOBILE, Field.EMAIL, Field.COMMISSION, Field.GSTIN, Field.PAN));
 
     /** The optional columns a kind may carry besides its name and active flag. */
@@ -34,20 +36,25 @@ public enum MasterKind {
         CODE, MOBILE, EMAIL, COMMISSION, GSTIN, BODY, PAN
     }
 
+    private interface Maker {
+
+        DocumentMaster make(UUID tenantId, UUID by, Instant now);
+    }
+
     private final String path;
-    private final String table;
-    private final String nameColumn;
+    private final Class<? extends DocumentMaster> type;
+    private final Maker maker;
     private final String errorKey;
     private final String noun;
     private final AuditEntity auditEntity;
     private final int nameMax;
     private final Set<Field> fields;
 
-    MasterKind(String path, String table, String nameColumn, String errorKey, String noun, AuditEntity auditEntity,
+    MasterKind(String path, Class<? extends DocumentMaster> type, Maker maker, String errorKey, String noun, AuditEntity auditEntity,
             int nameMax, Set<Field> fields) {
         this.path = path;
-        this.table = table;
-        this.nameColumn = nameColumn;
+        this.type = type;
+        this.maker = maker;
         this.errorKey = errorKey;
         this.noun = noun;
         this.auditEntity = auditEntity;
@@ -64,14 +71,14 @@ public enum MasterKind {
         return path;
     }
 
-    /** Table name; a constant of this enum, never user input, so it is safe to put in SQL. */
-    public String table() {
-        return table;
+    public Class<? extends DocumentMaster> type() {
+        return type;
     }
 
-    /** The column holding the name (a title or the text for terms and narrations). */
-    public String nameColumn() {
-        return nameColumn;
+    public DocumentMaster make(UUID tenantId, MasterDetails details, UUID by, Instant now) {
+        DocumentMaster made = maker.make(tenantId, by, now);
+        made.write(details);
+        return made;
     }
 
     /** Part of the error codes: {@code SALES_<key>_NOT_FOUND}, {@code _CODE_TAKEN}, {@code _NAME_TAKEN}. */
@@ -94,10 +101,5 @@ public enum MasterKind {
 
     public boolean has(Field field) {
         return fields.contains(field);
-    }
-
-    /** The optional fields of this kind in a stable order. */
-    public java.util.List<Field> fieldList() {
-        return fields.stream().sorted().toList();
     }
 }

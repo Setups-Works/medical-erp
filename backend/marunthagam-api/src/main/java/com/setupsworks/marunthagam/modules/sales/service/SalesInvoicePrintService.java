@@ -1,9 +1,13 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
@@ -14,8 +18,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.tenancy.api.PracticeCompanies;
-import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PrintDesignResponse;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Letterhead;
@@ -23,6 +26,8 @@ import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Prin
 import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.PrintTemplateOption;
+import com.setupsworks.marunthagam.modules.tenancy.api.PracticeCompanies;
+import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -80,7 +85,7 @@ public class SalesInvoicePrintService {
     /** {@code trade}: what the wholesale paper adds (DOC-07); null on a retail bill. */
     @Schema(name = "SalesPrintView")
     public record PrintView(InvoiceDetail invoice, PrintLetterhead letterhead, PrintWording wording, String upiUri,
-            PrintEInvoice einvoice, PrintDesignService.View design, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
+            PrintEInvoice einvoice, PrintDesignResponse design, List<PrintTemplateOption> templates, String suggestedTemplate, String verifyToken,
             int printCount, int nextCopyNo, List<TaxRow> taxSummary, List<PrintCopy> history, boolean practice,
             TradeInvoiceFacts.Trade trade) {}
 
