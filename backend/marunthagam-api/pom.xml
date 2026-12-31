@@ -21,10 +21,10 @@
 		<!-- CVE-2026-118028 (critical): remove once the Spring Boot parent ships 11.0.29 or later -->
 		<tomcat.version>11.0.29</tomcat.version>
 		<!-- CVE-2026-8763 (critical) in 1.84, which OpenSAML brings in: remove once OpenSAML ships 1.85 or later -->
-		<bouncycastle.version>1.85</bouncycastle.version>
+		<bouncycastle.version>1.87</bouncycastle.version>
 		<spring-modulith.version>2.2.0</spring-modulith.version>
 		<!-- 3.2.1 is the first springdoc line built against Spring Boot 4.2 -->
-		<springdoc.version>3.3.0</springdoc.version>
+		<springdoc.version>3.3.1</springdoc.version>
 		<!-- Data import (PLT-16): a CSV parser and a small read-only XLSX reader (no Apache POI) -->
 		<commons-csv.version>1.14.1</commons-csv.version>
 		<!-- Reading emailed PDF bills (PUR-21), Apache 2.0 -->

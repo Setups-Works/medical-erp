@@ -172,9 +172,10 @@ export function createApiClient(config: ApiClientConfig) {
 
     if (res.status === 401 && token && config.refreshOnUnauthorized === false) {
       config.onUnauthorized?.();
-    } else if (res.status === 401 && !retried && !NO_REFRESH.has(path) && token) {
-      const renewed = await refresh();
-      if (renewed) return send(method, path, opts, true);
+    } else if (res.status === 401 && !retried && !NO_REFRESH.has(path) && config.refreshOnUnauthorized !== false && (token || config.isSignedIn?.())) {
+      // Signed in without a token yet (restarted with no connection): the first calls after it returns go out without one. If
+      // another call has renewed the session meanwhile, its token is used.
+      if ((!token && config.getAccessToken()) || (await refresh())) return send(method, path, opts, true);
     }
     if (res.status === 204 || (res.status === 202 && res.headers.get("content-length") === "0")) return undefined;
     // A file keeps its bytes (and the server's file name) instead of becoming a string.

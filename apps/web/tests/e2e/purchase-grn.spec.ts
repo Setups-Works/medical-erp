@@ -141,8 +141,8 @@ test.describe("goods received notes", () => {
     await createNote(page, { received: "10", damaged: "2" });
     await page.getByTestId("grn-invoice").click();
     await expect(page).toHaveURL(/\/purchase\/invoices\/new\/\?grn=/);
-    await expect(page.getByTestId("purchase-from-grn")).toContainText("Filled from goods received note HO/");
-    await expect(page.getByTestId("purchase-supplier-name")).toHaveText("Sample Distributors");
+    await expect(page.getByRole("dialog").getByTestId("purchase-from-grn")).toContainText("Filled from goods received note HO/");
+    await expect(page.getByRole("dialog").getByTestId("purchase-supplier-name")).toHaveText("Sample Distributors");
     await page.getByTestId("purchase-number").fill("SI-GRN-1");
     await page.getByTestId("purchase-start").click();
     await expect(page.getByTestId("line-0-batchNo")).toHaveValue("B101");
