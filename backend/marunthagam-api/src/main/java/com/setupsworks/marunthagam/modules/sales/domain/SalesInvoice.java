@@ -37,6 +37,7 @@ import org.hibernate.type.SqlTypes;
 public class SalesInvoice extends TenantScopedEntity {
 
     private static final String STANDARD_TEMPLATE = "A4";
+    private static final String UNNUMBERED = "DRAFT-";
 
     /** Where the bill belongs and its number. */
     public record Place(UUID branchId, UUID companyId, UUID fyId, String docNo, LocalDate docDate) {
@@ -121,13 +122,13 @@ public class SalesInvoice extends TenantScopedEntity {
     @Column(name = "company_id", nullable = false, updatable = false)
     private UUID companyId;
 
-    @Column(name = "fy_id", nullable = false, updatable = false)
+    @Column(name = "fy_id", nullable = false)
     private UUID fyId;
 
-    @Column(name = "doc_no", nullable = false, updatable = false)
+    @Column(name = "doc_no", nullable = false)
     private String docNo;
 
-    @Column(name = "doc_date", nullable = false, updatable = false)
+    @Column(name = "doc_date", nullable = false)
     private LocalDate docDate;
 
     @Enumerated(EnumType.STRING)
@@ -278,6 +279,25 @@ public class SalesInvoice extends TenantScopedEntity {
         draft.salesOrderId = salesOrderId;
         draft.status = SalesInvoiceStatus.DRAFT;
         return draft;
+    }
+
+    /** What stands in for the number until the invoice is posted, so a draft never uses one up. */
+    public static String placeholderNo(UUID id) {
+        return UNNUMBERED + id.toString().replace("-", "");
+    }
+
+    public boolean isNumbered() {
+        return !docNo.startsWith(UNNUMBERED);
+    }
+
+    /** Gives a draft its place in the series, on the day it is posted. */
+    public void number(String number, UUID yearId, LocalDate on) {
+        if (status != SalesInvoiceStatus.DRAFT || isNumbered()) {
+            throw new IllegalStateException("Only a draft without a number can be numbered.");
+        }
+        docNo = number;
+        fyId = yearId;
+        docDate = on;
     }
 
     public void post(UUID by, Instant now) {

@@ -13,9 +13,9 @@ import { useSaleCheck } from "../queries";
  * The customer of the bill (optional; none is a walk-in). Choosing one runs the sale check (PTY-15): a GSTIN the GST portal
  * last showed as cancelled or suspended gives a warning above the bill. It only warns; the sale is never blocked.
  */
-export function PosCustomerPicker({ onPick }: { onPick: (customer: { id: string; name: string } | null) => void }) {
+export function PosCustomerPicker({ initial = null, onPick }: { initial?: { id: string; name: string } | null; onPick: (customer: { id: string; name: string } | null) => void }) {
   const [text, setText] = useState("");
-  const [picked, setPicked] = useState<{ id: string; name: string } | null>(null);
+  const [picked, setPicked] = useState<{ id: string; name: string } | null>(initial);
   const q = searchTerm(useDebouncedValue(text));
   const hits = useCustomers({ q, active: true }, 0);
   const check = useSaleCheck(picked?.id ?? "");

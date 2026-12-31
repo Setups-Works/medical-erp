@@ -57,7 +57,7 @@ export function tileNote(tile: RetailTile): string | undefined {
 export const SALES_INVOICE_PERMISSION = "sales.invoice.view";
 export const WALK_IN_CUSTOMER = "Walk-in customer";
 export const SALES_INVOICE_EMPTY = "No sales invoices yet. Bills from the counter and new invoices appear here.";
-export const WHOLESALE_INVOICE_EMPTY = "No wholesale invoices yet. Make one with Bulk billing or from a confirmed sales order.";
+export const WHOLESALE_INVOICE_EMPTY = "No wholesale invoices yet. Make one with New wholesale invoice or from a confirmed sales order.";
 export const SALES_INVOICE_EMPTY_FILTERED = "No sales invoices match.";
 export const SALES_INVOICES_HREF = "/sales/invoices/";
 
@@ -66,6 +66,9 @@ export const salesInvoiceHref = (id: string): string => `/sales/invoices/detail/
 
 /** The wholesale invoice page (dispatch, charges, combined bill, e-invoice) of the same document. */
 export const wholesaleInvoiceHref = (id: string): string => `/wholesale/invoices/detail/?id=${encodeURIComponent(id)}`;
+
+/** A saved draft opened in the form it was typed in. */
+export const draftHref = (id: string, saleType: string | undefined): string => `${saleType === "WHOLESALE" ? "/wholesale/billing/" : "/sales/invoices/new/"}?draft=${encodeURIComponent(id)}`;
 
 /** True when an API money text is not zero ("0.0000" and blanks are zero), by digits only so no number maths touches money. */
 export const hasAmount = (value: string | null | undefined): boolean => /[1-9]/.test(value ?? "");
@@ -80,6 +83,8 @@ export function salesInvoiceStatus(status: string | undefined): { label: string;
       return { label: "Posted", tint: "green" };
     case "CANCELLED":
       return { label: "Cancelled", tint: "red" };
+    case "DRAFT":
+      return { label: "Draft", tint: "slate" };
     default: {
       const t = (status ?? "").toLowerCase();
       return { label: t ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown", tint: "slate" };

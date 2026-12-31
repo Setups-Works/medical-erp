@@ -2,7 +2,7 @@
 
 import { Card } from "@marunthagam/ui";
 
-type Props = { rows?: { label: string; value: string }[]; label: string; value: string; note?: React.ReactNode; valueTestId?: string; noteTestId?: string };
+type Props = { rows?: { label: string; value: string; testId?: string }[]; label: string; value: string; note?: React.ReactNode; valueTestId?: string; noteTestId?: string };
 
 /** The totals card beside a document being typed. Every figure is worked out by the screen; nothing is calculated here. */
 export function DocumentTotals({ rows = [], label, value, note, valueTestId, noteTestId }: Props) {
@@ -13,7 +13,7 @@ export function DocumentTotals({ rows = [], label, value, note, valueTestId, not
         {rows.map((r) => (
           <div key={r.label} className="flex justify-between gap-3 py-1 text-[13px] text-ink-3">
             <dt>{r.label}</dt>
-            <dd className="font-mono tabular-nums text-ink">{r.value}</dd>
+            <dd className="font-mono tabular-nums text-ink" data-testid={r.testId}>{r.value}</dd>
           </div>
         ))}
       </dl>

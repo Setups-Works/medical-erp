@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { dispatchForm } from "./wholesaleInvoice";
 
 // ---------------------------------------------------------------- sales invoice list filter (POS-20, /sales/invoices)
 
@@ -9,8 +10,8 @@ export const SALES_INVOICE_RANGE_MESSAGE = "The 'from' date can't be after the '
 export const SALES_INVOICE_DATE_MESSAGE = "Pick a date.";
 export const SALES_INVOICE_SEARCH_MESSAGE = "Type at least 2 letters to search.";
 
-/** The statuses the list can be narrowed to. DRAFT is not one: the API never lists drafts. */
-export const SALES_INVOICE_STATUS_FILTERS = ["ALL", "POSTED", "CANCELLED"] as const;
+/** The statuses the list can be narrowed to. ALL leaves drafts out; they are listed only when asked for. */
+export const SALES_INVOICE_STATUS_FILTERS = ["ALL", "POSTED", "CANCELLED", "DRAFT"] as const;
 
 const day = z
   .string()
@@ -38,6 +39,7 @@ export type SalesInvoiceFilterValues = z.input<typeof salesInvoiceFilter>;
 
 const decimalQty = z.string().trim().refine((v) => /^\d{1,9}(\.\d{1,3})?$/.test(v) && Number(v) > 0,
   "Enter quantity with up to 3 decimals.");
+const freeQty = z.string().trim().refine((v) => v === "" || /^\d{1,9}(\.\d{1,3})?$/.test(v), "Enter the free quantity with up to 3 decimals, or leave it blank.");
 const percent = z.string().trim().refine((v) => v === "" || (/^\d{1,3}(\.\d{1,2})?$/.test(v) && Number(v) <= 100),
   "Enter a percentage from 0 to 100, with up to 2 decimals.");
 const amount = z.string().trim().refine((v) => v === "" || /^\d{1,9}(\.\d{1,2})?$/.test(v),
@@ -50,6 +52,8 @@ export const salesInvoiceCreateLine = z.object({
   discountPct: percent,
   cashDiscountPct: percent,
   specialDiscountPct: percent,
+  /** Goods given free with the line: they leave the same batch and cost nothing. */
+  freeQty: freeQty.optional(),
   replacement: z.boolean().optional(),
 });
 
@@ -68,5 +72,9 @@ export const salesInvoiceCreate = z.object({
   lines: z.array(salesInvoiceCreateLine).min(1, "Add at least one line."),
   /** DOC-06: additional charges by kind code (freight, insurance, packing, other); empty means none. */
   charges: z.record(z.string(), amount).optional(),
+  dispatch: dispatchForm.optional(),
 });
+
+/** An invoice to a retailer: there is always a buyer. */
+export const wholesaleInvoiceCreate = salesInvoiceCreate.extend({ partyId: z.string().uuid("Choose the retailer.") });
 export type SalesInvoiceCreateValues = z.infer<typeof salesInvoiceCreate>;

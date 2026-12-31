@@ -20,20 +20,19 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory;
-import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory.TransporterRef;
-import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanRules;
+import com.setupsworks.marunthagam.modules.sales.api.PaymentModeLookup;
 import com.setupsworks.marunthagam.modules.sales.domain.InvoiceCharge;
 import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDispatch;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesLine;
-import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
 import com.setupsworks.marunthagam.modules.sales.dto.request.EInvoiceCancelRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.WholesaleDispatchRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillDocumentResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillSectionResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.EInvoiceCancelReasonResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.InvoicePaymentModeResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleChargeResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleDispatchResponse;
@@ -77,7 +76,11 @@ public class WholesaleInvoiceService {
     private final SalesInvoiceService invoices;
     private final WholesaleInvoiceProperties properties;
     private final GspProperties gsp;
-    private final TransporterDirectory transporters;
+    private static final String ON_ACCOUNT = "CREDIT";
+    private static final String COUNTER_ONLY = "VOUCHER";
+
+    private final DispatchDetails dispatchDetails;
+    private final PaymentModeLookup paymentModes;
     private final LookupLists lookups;
     private final SettingsFacade settings;
     private final List<EInvoiceProvider> providers;
@@ -85,7 +88,7 @@ public class WholesaleInvoiceService {
     private final PermissionChecker permissions;
     private final Clock clock;
 
-    WholesaleInvoiceService(SalesInvoiceRepository invoiceRows, InvoiceReadRepository reads, InvoiceDispatchRepository dispatches, WholesaleInvoiceMapper mapper, SalesInvoiceService invoices, WholesaleInvoiceProperties properties, GspProperties gsp, TransporterDirectory transporters, LookupLists lookups, SettingsFacade settings,
+    WholesaleInvoiceService(SalesInvoiceRepository invoiceRows, InvoiceReadRepository reads, InvoiceDispatchRepository dispatches, WholesaleInvoiceMapper mapper, SalesInvoiceService invoices, WholesaleInvoiceProperties properties, GspProperties gsp, DispatchDetails dispatchDetails, PaymentModeLookup paymentModes, LookupLists lookups, SettingsFacade settings,
             List<EInvoiceProvider> providers, AuditRecorder audit, PermissionChecker permissions, Clock clock) {
         this.invoiceRows = invoiceRows;
         this.reads = reads;
@@ -94,7 +97,8 @@ public class WholesaleInvoiceService {
         this.invoices = invoices;
         this.properties = properties;
         this.gsp = gsp;
-        this.transporters = transporters;
+        this.dispatchDetails = dispatchDetails;
+        this.paymentModes = paymentModes;
         this.lookups = lookups;
         this.settings = settings;
         this.providers = providers;
@@ -106,7 +110,18 @@ public class WholesaleInvoiceService {
     /** What the invoice form needs: the kinds of additional charge and how GST is treated on them (the setting billing.charges_gst). */
     @Transactional(readOnly = true)
     public WholesaleInvoiceOptionsResponse options() {
-        return new WholesaleInvoiceOptionsResponse(lookups.options("invoice_charge_kind").stream().map(mapper::toChargeKind).toList(), settings.option("billing.charges_gst"));
+        return new WholesaleInvoiceOptionsResponse(lookups.options("invoice_charge_kind").stream().map(mapper::toChargeKind).toList(), settings.option("billing.charges_gst"),
+                paymentModes(TenantContext.requireTenantId()));
+    }
+
+    /** Left on account first, then the business's own payment modes and the usual ones. A gift voucher is only taken at the counter. */
+    private List<InvoicePaymentModeResponse> paymentModes(UUID tenantId) {
+        Map<String, String> labels = new LinkedHashMap<>();
+        var usual = lookups.options("pos_tender");
+        usual.stream().filter(o -> ON_ACCOUNT.equals(o.code())).forEach(o -> labels.put(o.code(), o.label()));
+        paymentModes.activeModes(tenantId).forEach(m -> labels.put(m.code(), m.name()));
+        usual.stream().filter(o -> !COUNTER_ONLY.equals(o.code())).forEach(o -> labels.putIfAbsent(o.code(), o.label()));
+        return labels.entrySet().stream().map(e -> new InvoicePaymentModeResponse(e.getKey(), e.getValue(), ON_ACCOUNT.equals(e.getKey()))).toList();
     }
 
     @Transactional(readOnly = true)
@@ -140,53 +155,12 @@ public class WholesaleInvoiceService {
         if (dispatch != null && version != dispatch.getVersion()) {
             throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        String orderNo = SalesOrderRules.clean(cmd.orderNo());
-        if (orderNo != null && orderNo.length() > 40) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_DISPATCH_ORDER_NO_INVALID", "The order number can be at most 40 characters.").setProperty("field", "orderNo");
-        }
-        if (cmd.orderDate() != null && cmd.orderDate().isAfter(invoice.getDocDate())) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_DISPATCH_ORDER_DATE_INVALID", "The order date can't be after the invoice date.").setProperty("field", "orderDate");
-        }
-        if (cmd.orderDate() != null && orderNo == null) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_DISPATCH_ORDER_NO_INVALID", "Enter the order number as well, or leave the order date out.").setProperty("field", "orderNo");
-        }
-        String lr = DeliveryChallanRules.lrNo(cmd.lrNo());
-        DeliveryChallanRules.checkLrDate(cmd.lrDate(), invoice.getDocDate());
-        if (cmd.lrDate() != null && lr == null) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_CHALLAN_LR_INVALID", "Enter the L.R. number as well, or leave the L.R. date out.").setProperty("field", "lrNo");
-        }
-        String vehicle = DeliveryChallanRules.vehicle(cmd.vehicleNo());
-        String transporterName = SalesOrderRules.clean(cmd.transporterName());
-        if (cmd.transporterId() != null) {
-            TransporterRef t = transporters.find(tenantId, cmd.transporterId()).orElseThrow(() -> new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_DISPATCH_TRANSPORTER_INVALID",
-                    "This transporter doesn't exist.").setProperty("field", "transporterId"));
-            if (!t.active()) {
-                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_DISPATCH_TRANSPORTER_INVALID", t.name() + " is not active. Choose another transporter.").setProperty("field", "transporterId");
-            }
-            transporterName = t.name();
-        } else if (transporterName != null && transporterName.length() > 200) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_DISPATCH_TRANSPORTER_INVALID", "The transporter name can be at most 200 characters.").setProperty("field", "transporterName");
-        }
-        if (cmd.cases() != null && (cmd.cases() < 1 || cmd.cases() > 100000)) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_DISPATCH_CASES_INVALID", "Enter the number of cases, 1 to 100000.").setProperty("field", "cases");
-        }
-        BigDecimal weight = null;
-        if (cmd.weightKg() != null && !cmd.weightKg().isBlank()) {
-            try {
-                weight = new BigDecimal(cmd.weightKg().trim());
-            } catch (NumberFormatException e) {
-                weight = null;
-            }
-            if (weight == null || weight.signum() <= 0 || weight.scale() > 3 || weight.compareTo(new BigDecimal("999999.999")) > 0) {
-                throw new MarunthagamException(ErrorKind.INVALID, "SALES_DISPATCH_WEIGHT_INVALID", "Enter the weight in kg, above 0 with up to 3 decimals.").setProperty("field", "weightKg");
-            }
-        }
+        InvoiceDispatch.Details details = dispatchDetails.check(tenantId, mapper.toTyped(cmd), invoice.getDocDate());
         InvoiceDispatch saved = dispatch == null ? new InvoiceDispatch(invoice) : dispatch;
-        saved.change(new InvoiceDispatch.Details(orderNo, cmd.orderDate(), lr, cmd.lrDate(), cmd.transporterId(), transporterName, vehicle, cmd.cases(), weight),
-                TenantContext.userId().orElse(null), clock.instant());
+        saved.change(details, TenantContext.userId().orElse(null), clock.instant());
         dispatches.saveAndFlush(saved);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Set the dispatch details of " + invoice.getDocNo()
-                + (vehicle == null ? "" : ", vehicle " + vehicle) + (lr == null ? "" : ", L.R. " + lr)));
+                + (details.vehicleNo() == null ? "" : ", vehicle " + details.vehicleNo()) + (details.lrNo() == null ? "" : ", L.R. " + details.lrNo())));
         return mapper.toDispatch(saved);
     }
 

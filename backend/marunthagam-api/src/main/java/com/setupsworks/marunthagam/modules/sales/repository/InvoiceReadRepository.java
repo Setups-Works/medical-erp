@@ -53,6 +53,14 @@ public interface InvoiceReadRepository extends Repository<SalesInvoice, UUID> {
         BigDecimal getNet();
 
         Instant getPostedAt();
+
+        String getPaymentMode();
+
+        boolean getOnCredit();
+
+        LocalDate getDueDate();
+
+        boolean getInterState();
     }
 
     /** Over the whole filtered set. {@code netTotal} leaves cancelled invoices out. */
@@ -200,15 +208,20 @@ public interface InvoiceReadRepository extends Repository<SalesInvoice, UUID> {
         String getCompanyName();
     }
 
-    /** Never a draft. {@code status} and {@code saleType}: "" = every one; {@code pattern}: "%" finds all. */
+    /** Left on the customer's account, by the same names the ledger knows; a mode of the business's own counts as money received. */
+    String ON_CREDIT = """
+            (i.party_id is not null and (coalesce(btrim(i.payment_mode_label), '') = '' or upper(btrim(i.payment_mode_label)) = 'CREDIT'))""";
+
+    /** A draft only when DRAFT is asked for. {@code status} and {@code saleType}: "" = every one; {@code pattern}: "%" finds all. */
     String CHOSEN = """
             \sfrom sales_invoice i
               join branch b on b.id = i.branch_id and b.tenant_id = i.tenant_id
               left join party p on p.id = i.party_id and p.tenant_id = i.tenant_id
-             where i.tenant_id = :tenantId and i.status <> 'DRAFT' and (:status = '' or i.status = :status)
+             where i.tenant_id = :tenantId and (i.status = :status or (:status = '' and i.status <> 'DRAFT'))
                and (:saleType = '' or i.sale_type = :saleType) and (:anyCustomer or i.party_id = :partyId)
                and (:anyBranch or i.branch_id = :branchId) and i.doc_date between :from and :to
-               and (:pattern = '%' or lower(i.doc_no) like :pattern escape '!'
+               and (not :creditOnly or """ + ON_CREDIT + """
+            ) and (:pattern = '%' or lower(i.doc_no) like :pattern escape '!'
                     or lower(coalesce(i.customer_name, p.name)) like :pattern escape '!'
                     or lower(i.customer_gstin) like :pattern escape '!' or i.walkin_mobile like :pattern escape '!')\s""";
 
@@ -217,7 +230,8 @@ public interface InvoiceReadRepository extends Repository<SalesInvoice, UUID> {
                    count(*) filter (where i.status = 'CANCELLED') as "cancelledCount\"""" + CHOSEN)
     ListTotals sum(@Param("tenantId") UUID tenantId, @Param("status") String status, @Param("saleType") String saleType,
             @Param("anyCustomer") boolean anyCustomer, @Param("partyId") UUID partyId, @Param("anyBranch") boolean anyBranch,
-            @Param("branchId") UUID branchId, @Param("pattern") String pattern, @Param("from") LocalDate from, @Param("to") LocalDate to);
+            @Param("branchId") UUID branchId, @Param("pattern") String pattern, @Param("from") LocalDate from, @Param("to") LocalDate to,
+            @Param("creditOnly") boolean creditOnly);
 
     /** Newest first by invoice date, ties by id (UUIDv7, time-ordered) so pages never overlap. */
     @Query(nativeQuery = true, value = """
@@ -227,11 +241,12 @@ public interface InvoiceReadRepository extends Repository<SalesInvoice, UUID> {
                    (select count(*) from sales_line l where l.tenant_id = i.tenant_id and l.invoice_id = i.id) as "lineCount",
                    i.gross_total as gross, i.discount_total as discount, i.taxable_total as taxable,
                    i.cgst_total + i.sgst_total + i.igst_total + i.cess_total as tax, i.round_off as "roundOff", i.grand_total as net,
-                   i.posted_at as "postedAt\"""" + CHOSEN + "order by i.doc_date desc, i.id desc offset :offset limit :limit")
+                   i.posted_at as "postedAt", i.payment_mode_label as "paymentMode", i.due_date as "dueDate", i.igst_total > 0 as "interState",
+                   """ + ON_CREDIT + " as \"onCredit\"" + CHOSEN + "order by i.doc_date desc, i.id desc offset :offset limit :limit")
     List<InvoiceRow> findPage(@Param("tenantId") UUID tenantId, @Param("status") String status, @Param("saleType") String saleType,
             @Param("anyCustomer") boolean anyCustomer, @Param("partyId") UUID partyId, @Param("anyBranch") boolean anyBranch,
             @Param("branchId") UUID branchId, @Param("pattern") String pattern, @Param("from") LocalDate from, @Param("to") LocalDate to,
-            @Param("offset") long offset, @Param("limit") int limit);
+            @Param("creditOnly") boolean creditOnly, @Param("offset") long offset, @Param("limit") int limit);
 
     @Query(nativeQuery = true, value = """
             select b.name as "branchName", c.legal_name as "companyName", coalesce(i.customer_name, p.name) as "customerName",

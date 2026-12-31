@@ -75,6 +75,21 @@ public interface SalesInvoiceRepository extends JpaRepository<SalesInvoice, UUID
     int cancelEInvoice(@Param("tenantId") UUID tenantId, @Param("id") UUID id, @Param("irn") String irn, @Param("at") Instant at,
             @Param("code") String code, @Param("remark") String remark, @Param("by") UUID by, @Param("now") Instant now);
 
+    Optional<SalesInvoice> findByTenantIdAndIdAndStatus(UUID tenantId, UUID id, SalesInvoiceStatus status);
+
+    /** A draft holds no stock, money or number, so it is really removed. Children first; then {@link #deleteDraft}. */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = """
+            with d as (select id from sales_invoice where tenant_id = :tenantId and id = :id and status = 'DRAFT'),
+                 c as (delete from sales_invoice_charge x using d where x.tenant_id = :tenantId and x.invoice_id = d.id),
+                 t as (delete from sales_invoice_dispatch x using d where x.tenant_id = :tenantId and x.invoice_id = d.id)
+            delete from sales_line x using d where x.tenant_id = :tenantId and x.invoice_id = d.id""")
+    void deleteDraftParts(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
+
+    @Modifying(clearAutomatically = true)
+    @Query(nativeQuery = true, value = "delete from sales_invoice where tenant_id = :tenantId and id = :id and status = 'DRAFT'")
+    int deleteDraft(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
+
     Optional<SalesInvoice> findByTenantIdAndIdempotencyKey(UUID tenantId, UUID idempotencyKey);
 
     boolean existsByTenantIdAndBranchIdAndFyIdAndDocNo(UUID tenantId, UUID branchId, UUID fyId, String docNo);

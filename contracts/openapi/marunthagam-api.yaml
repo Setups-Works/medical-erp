@@ -41,6 +41,9 @@ tags:
 - description: "Turnover and profit of the books in a tax year, and advance tax out\
     \ of the business's own estimate."
   name: Income-tax overview
+- description: "Counter and wholesale invoices. Status: POSTED, CANCELLED or DRAFT\
+    \ (listed only when asked for). Money is decimal text with 4 decimals."
+  name: Sales invoices
 - description: "How sales went: item-wise first."
   name: Sales reports
 - description: "Which system ledger each part of a sale, purchase, return and interest\
@@ -474,9 +477,6 @@ tags:
   name: Fraud alerts
 - description: Invite staff with a role and branches; resend or revoke open invitations.
   name: Team
-- description: "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts\
-    \ are never listed). Money is decimal text with 4 decimals."
-  name: Sales invoices
 - description: "A practice company of its own with sample data, and the guided tour."
   name: Practice mode
 - description: "What is owed to one supplier: posted purchase invoices and debit notes."
@@ -44465,10 +44465,11 @@ paths:
     get:
       description: "Invoices of every branch of the tenant, newest invoice date first.\
         \ Filters (all optional): q (document number, customer name or customer GSTIN,\
-        \ 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL\
-        \ = posted and cancelled, drafts are never listed), saleType (RETAIL or WHOLESALE;\
-        \ default both), partyId (a customer), branchId, from / to (invoice date,\
-        \ yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days\
+        \ 2+ characters), status (POSTED, CANCELLED, DRAFT or ALL, any case; default\
+        \ ALL = posted and cancelled; DRAFT lists only drafts, whose docNo is null),\
+        \ onCredit (true = only those left on a customer's account), saleType (RETAIL\
+        \ or WHOLESALE; default both), partyId (a customer), branchId, from / to (invoice\
+        \ date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days\
         \ days apart when both are given). customerName is the name kept on the invoice\
         \ (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net\
         \ is the invoice total after round-off. summary covers the whole filtered\
@@ -44522,6 +44523,12 @@ paths:
         schema:
           type: string
           format: date
+      - in: query
+        name: onCredit
+        required: false
+        schema:
+          type: boolean
+          default: false
       - in: query
         name: page
         required: false
@@ -44592,6 +44599,52 @@ paths:
           description: OK
       tags:
       - Sales invoices
+  /api/v1/sales/invoices/drafts/{id}:
+    delete:
+      description: "A draft has no number and holds no stock, so it is removed for\
+        \ good. Needs sales.invoice.create."
+      operationId: discard_1
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "204":
+          description: Removed
+        "409":
+          description: "SALES_DRAFT_GONE, SALES_DRAFT_NUMBERED"
+      summary: Throw a draft away
+      tags:
+      - Sales invoices
+    get:
+      description: Saving it again sends its id as replacesDraftId. Needs sales.invoice.create.
+      operationId: draft
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDraft"
+          description: The draft
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceDraft"
+          description: SALES_DRAFT_NOT_FOUND
+      summary: "A saved draft, as the invoice form opens it"
+      tags:
+      - Sales invoices
   /api/v1/sales/invoices/print-options:
     get:
       operationId: printOptions
@@ -44604,6 +44657,29 @@ paths:
                 items:
                   $ref: "#/components/schemas/PrintTemplateOption"
           description: OK
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/quote:
+    post:
+      description: "The same sums as posting: the rate of each line (price list, margin\
+        \ rule, PTR), GST, charges and round-off, and what the retailer's record decides\
+        \ (due date, salesman, route, price list, licences). Saves nothing. A quantity\
+        \ may be 0 and stock is not checked. Needs sales.invoice.create."
+      operationId: quote
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SalesInvoiceQuoteRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SalesInvoiceQuote"
+          description: OK
+      summary: What an invoice being typed comes to
       tags:
       - Sales invoices
   /api/v1/sales/invoices/{id}:
@@ -44892,6 +44968,47 @@ paths:
                 $ref: "#/components/schemas/QuotationOptions"
           description: OK
       summary: "Branches, statuses and limits for the quotations screen"
+      tags:
+      - Quotations
+  /api/v1/sales/quotations/quote:
+    post:
+      description: "The same prices, GST and totals as making it, from the counter\
+        \ engine. Saves nothing and takes no number. Needs sales.quotation.manage\
+        \ and sales.bill.create."
+      operationId: quoteQuotation
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuotationCreateRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: "SALES_QUOTATION_LINES_REQUIRED, SALES_QUOTATION_BRANCH_INVALID,\
+            \ plus the counter's line errors (SALES_POS_*)"
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: SALES_QUOTATION_PARTY_NOT_FOUND (also another business's)
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PosQuote"
+          description: "SALES_QUOTATION_PARTY_INACTIVE, SALES_QUOTATION_TOO_MANY_LINES"
+      summary: What a quotation being typed comes to
       tags:
       - Quotations
   /api/v1/sales/quotations/{id}:
@@ -63134,6 +63251,10 @@ components:
           minItems: 0
         compositionScheme:
           type: boolean
+        dispatch:
+          $ref: "#/components/schemas/WholesaleDispatchRequest"
+          description: "The buyer's order, transport and load, printed on a wholesale\
+            \ invoice; may be filled in later instead."
         lines:
           type: array
           items:
@@ -63154,6 +63275,11 @@ components:
           type: string
           maxLength: 30
           minLength: 0
+        replacesDraftId:
+          type: string
+          format: uuid
+          description: The draft this one takes the place of; it is removed in the
+            same step.
         saleType:
           type: string
           maxLength: 10
@@ -63234,6 +63360,12 @@ components:
         discountPct:
           type: string
           maxLength: 6
+          minLength: 0
+        freeQty:
+          type: string
+          description: "Goods given free from the same batch, decimal text; leave\
+            \ out for none. They go on the invoice as their own line at 100% discount."
+          maxLength: 13
           minLength: 0
         itemId:
           type: string
@@ -64977,6 +65109,9 @@ components:
           type: string
         overdue:
           type: string
+        overdueCount:
+          type: integer
+          format: int64
         unappliedCredit:
           type: string
     CustomerPage:
@@ -75408,6 +75543,15 @@ components:
           format: uuid
       required:
       - invoiceId
+    InvoicePaymentMode:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+        onAccount:
+          type: boolean
     InvoiceShareRequest:
       type: object
       properties:
@@ -91147,6 +91291,88 @@ components:
           type: string
         taxable:
           type: string
+    SalesInvoiceDraft:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        charges:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceDraftCharge"
+        compositionScheme:
+          type: boolean
+        dispatch:
+          $ref: "#/components/schemas/WholesaleDispatch"
+        id:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceDraftLine"
+        partyId:
+          type: string
+          format: uuid
+        partyName:
+          type: string
+        paymentMode:
+          type: string
+        pharmacistId:
+          type: string
+          format: uuid
+        printTemplate:
+          type: string
+        saleType:
+          type: string
+        tcsAmount:
+          type: string
+        tcsPct:
+          type: string
+        tdsAmount:
+          type: string
+        tdsPct:
+          type: string
+    SalesInvoiceDraftCharge:
+      type: object
+      properties:
+        amount:
+          type: string
+        kind:
+          type: string
+    SalesInvoiceDraftLine:
+      type: object
+      properties:
+        batchId:
+          type: string
+          format: uuid
+        batchNo:
+          type: string
+        cashDiscountPct:
+          type: string
+        discountPct:
+          type: string
+        expiryDate:
+          type: string
+          format: date
+        freeQty:
+          type: string
+        itemId:
+          type: string
+          format: uuid
+        itemName:
+          type: string
+        mrp:
+          type: string
+        onHand:
+          type: string
+        qty:
+          type: string
+        replacement:
+          type: boolean
+        specialDiscountPct:
+          type: string
     SalesInvoicePage:
       type: object
       properties:
@@ -91172,6 +91398,133 @@ components:
         totalPages:
           type: integer
           format: int32
+    SalesInvoiceQuote:
+      type: object
+      properties:
+        billOfSupply:
+          type: boolean
+        buyer:
+          $ref: "#/components/schemas/SalesInvoiceQuoteBuyer"
+        cgst:
+          type: string
+        charges:
+          type: string
+        chargesGst:
+          type: string
+        discount:
+          type: string
+        docDate:
+          type: string
+          format: date
+        gross:
+          type: string
+        igst:
+          type: string
+        interState:
+          type: boolean
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceQuoteLine"
+        net:
+          type: string
+        roundOff:
+          type: string
+        sellerLicence:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
+        taxes:
+          type: array
+          items:
+            $ref: "#/components/schemas/SalesInvoiceQuoteTax"
+    SalesInvoiceQuoteBuyer:
+      type: object
+      properties:
+        creditDays:
+          type: integer
+          format: int32
+        dueDate:
+          type: string
+          format: date
+        gstin:
+          type: string
+        licenceValidTo:
+          type: string
+          format: date
+        licences:
+          type: string
+        placeOfSupply:
+          type: string
+        priceListName:
+          type: string
+        routeName:
+          type: string
+        salesmanName:
+          type: string
+    SalesInvoiceQuoteLine:
+      type: object
+      properties:
+        gstRate:
+          type: string
+        rate:
+          type: string
+        schemeFreeQty:
+          type: string
+        tax:
+          type: string
+        taxable:
+          type: string
+        total:
+          type: string
+    SalesInvoiceQuoteRequest:
+      type: object
+      properties:
+        branchId:
+          type: string
+          format: uuid
+        charges:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoiceChargeRequest"
+          maxItems: 10
+          minItems: 0
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/CreateLineRequest"
+          maxItems: 500
+          minItems: 0
+        partyId:
+          type: string
+          format: uuid
+        saleType:
+          type: string
+          maxLength: 10
+          minLength: 0
+        tcsAmount:
+          type: string
+          maxLength: 12
+          minLength: 0
+      required:
+      - branchId
+      - lines
+      - saleType
+    SalesInvoiceQuoteTax:
+      type: object
+      properties:
+        cgst:
+          type: string
+        gstRate:
+          type: string
+        igst:
+          type: string
+        sgst:
+          type: string
+        taxable:
+          type: string
     SalesInvoiceSummary:
       type: object
       properties:
@@ -91191,19 +91544,28 @@ components:
           format: date
         docNo:
           type: string
+        dueDate:
+          type: string
+          format: date
         gross:
           type: string
         id:
           type: string
           format: uuid
+        interState:
+          type: boolean
         lineCount:
           type: integer
           format: int64
         net:
           type: string
+        onCredit:
+          type: boolean
         partyId:
           type: string
           format: uuid
+        paymentMode:
+          type: string
         postedAt:
           type: string
           format: date-time
@@ -101787,6 +102149,10 @@ components:
             $ref: "#/components/schemas/WholesaleChargeKind"
         chargesGst:
           type: string
+        paymentModes:
+          type: array
+          items:
+            $ref: "#/components/schemas/InvoicePaymentMode"
     WholesaleReceivables:
       type: object
       properties:

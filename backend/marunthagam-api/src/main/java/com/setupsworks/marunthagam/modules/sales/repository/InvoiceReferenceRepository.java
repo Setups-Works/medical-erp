@@ -96,6 +96,8 @@ public interface InvoiceReferenceRepository extends Repository<SalesPrintTemplat
         String getSalesmanName();
 
         String getSalesmanMobile();
+
+        String getRouteName();
     }
 
     /** An active customer or retailer. */
@@ -155,6 +157,7 @@ public interface InvoiceReferenceRepository extends Repository<SalesPrintTemplat
     /** The billing address first, else the oldest one; the drug licences still valid on {@code on}. */
     @Query(nativeQuery = true, value = """
             select p.code, a.address, a.pincode, p.phone, s.id as "salesmanId", s.name as "salesmanName", s.mobile as "salesmanMobile",
+                   (select r.name from sales_route r where r.tenant_id = c.tenant_id and r.id = c.route_id) as "routeName",
                    (select left(string_agg(l.number, ', ' order by l.form, l.number), 300) from party_licence l
                      where l.tenant_id = p.tenant_id and l.party_id = p.id and l.kind = 'DRUG' and l.valid_to >= :on) as licences
               from party p
