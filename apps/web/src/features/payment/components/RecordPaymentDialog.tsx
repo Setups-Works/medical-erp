@@ -270,7 +270,7 @@ function PaymentForm({ options, initialSupplierId, onClose }: { options: Supplie
           <Controller control={form.control} name="modeCode" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={modes.map((m) => ({ value: m.code ?? "", label: m.name ?? "" }))} placeholder={modes.length === 0 ? "No payment modes yet" : "Choose a mode"} />} />
         </Field>
       </div>
-      {modes.length === 0 && <Callout tone="warning">No payment modes are set up. Ask the owner to add them in Document masters, Payment modes.</Callout>}
+      {modes.length === 0 && <Callout tone="warning">No payment modes are set up. Ask the owner to add them in Settings Home, Payment settings.</Callout>}
 
       <Field label="Reference" optional error={errors.reference?.message} hint="A bank reference, UTR or note.">
         <Input autoComplete="off" data-testid="payment-reference" {...form.register("reference")} />

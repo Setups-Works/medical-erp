@@ -242,7 +242,7 @@ function CollectForm({ customer, options, onBack, onRecorded }: { customer: Cust
         <Button type="button" variant="outline" size="sm" onClick={onBack}>Change</Button>
       </div>
       {formError && <Callout tone="critical" data-testid="collect-error">{formError}</Callout>}
-      {modes.length === 0 && <Callout tone="warning">No receipt modes are set up. Ask the owner to add them in Document masters, Payment modes.</Callout>}
+      {modes.length === 0 && <Callout tone="warning">No receipt modes are set up. Ask the owner to add them in Settings Home, Payment settings.</Callout>}
       {branches.length === 0 && <Callout tone="warning">You are not assigned to a branch yet. Ask the owner to add you to one.</Callout>}
       {branches.length > 1 && (
         <Field label="Branch" required error={errors.branchId?.message}>
