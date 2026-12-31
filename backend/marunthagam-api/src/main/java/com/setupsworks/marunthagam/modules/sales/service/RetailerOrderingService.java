@@ -21,6 +21,7 @@ import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderLine;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCreateRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DistributorRateResponse;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -75,7 +76,7 @@ class RetailerOrderingService implements RetailerOrdering {
                 .forEach(b -> onHand.merge(b.itemId(), b.onHandQty(), BigDecimal::add));
         List<Quote> out = new ArrayList<>();
         for (Ask a : asks) {
-            DistributorRateService.Result r = rates.resolve(tenantId, customerId, a.itemId());
+            DistributorRateResponse r = rates.resolve(tenantId, customerId, a.itemId());
             BigDecimal pct = BigDecimal.ZERO;
             String why = null;
             SaleSchemes.ItemDiscount s = scheme.discounts().get(a.itemId());

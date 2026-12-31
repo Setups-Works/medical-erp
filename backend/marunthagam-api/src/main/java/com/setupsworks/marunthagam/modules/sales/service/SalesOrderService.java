@@ -50,6 +50,7 @@ import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCreateReq
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderFilter;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderLineRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderUpdateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DistributorRateResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesCustomerRateResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesCustomerTermsResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesOrderBranchResponse;
@@ -393,7 +394,7 @@ public class SalesOrderService {
     public SalesCustomerRateResponse customerRate(UUID customerId, UUID itemId) {
         UUID tenantId = TenantContext.requireTenantId();
         // PRC-02 / PRC-03 / PRC-11: the list's explicit rate, else its margin rule; and the manufacturer's company discount as a default line discount.
-        DistributorRateService.Result r = distributorRates.resolve(tenantId, customerId, itemId);
+        DistributorRateResponse r = distributorRates.resolve(tenantId, customerId, itemId);
         return new SalesCustomerRateResponse(r.priceListName(), r.rate(), r.companyDiscountPct(), r.source());
     }
 
