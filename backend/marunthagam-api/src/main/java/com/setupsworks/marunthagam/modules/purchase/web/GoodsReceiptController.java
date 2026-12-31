@@ -35,6 +35,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -136,17 +137,41 @@ class GoodsReceiptController {
     ResponseEntity<GoodsReceiptDetail> create(@Valid @RequestBody GoodsReceiptCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(new GoodsReceiptService.NewReceipt(r.supplierId(), r.branchId(),
-                r.challanNo(), r.challanDate(), r.notes(),
-                r.lines().stream().map(l -> new GoodsReceiptService.NewLine(l.itemId(), l.batchNo(), l.mfgDate(),
-                        l.expiryDate(), l.mrp(), l.receivedQty(), l.freeQty(), l.shortQty(), l.excessQty(),
-                        l.damagedQty(), l.notes())).toList(), r.purchaseOrderIds()),
+        Created created = service.create(content(r),
                 idempotencyKey);
         GoodsReceiptDetail receipt = created.receipt();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/goods-receipts/" + receipt.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(receipt.version())).body(receipt);
+    }
+
+    @Operation(summary = "Change a draft goods received note",
+            description = "Only while DRAFT and before its check-in is completed. Supplier, challan, notes and lines are "
+                    + "replaced; the number, the receipt date, the branch and the linked purchase orders stay "
+                    + "(branchId and purchaseOrderIds are not read). Same checks as recording it. No stock moves. "
+                    + "If-Match = the version. Needs purchase.grn.manage.")
+    @ApiResponse(responseCode = "200", description = "Changed; ETag = the new version")
+    @ApiResponse(responseCode = "400", description = "Field errors and PURCHASE_GRN_* as when recording a note")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @ApiResponse(responseCode = "404", description = "The note, the supplier or a medicine does not exist")
+    @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_GRN_NOT_EDITABLE")
+    @ApiResponse(responseCode = "422", description = "Business rules as when recording a note")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<GoodsReceiptDetail> update(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody GoodsReceiptCreateRequest r) {
+        GoodsReceiptDetail receipt = service.update(id, content(r), ifMatch);
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(receipt.version())).body(receipt);
+    }
+
+    private static GoodsReceiptService.NewReceipt content(GoodsReceiptCreateRequest r) {
+        return new GoodsReceiptService.NewReceipt(r.supplierId(), r.branchId(),
+                r.challanNo(), r.challanDate(), r.notes(),
+                r.lines().stream().map(l -> new GoodsReceiptService.NewLine(l.itemId(), l.batchNo(), l.mfgDate(),
+                        l.expiryDate(), l.mrp(), l.receivedQty(), l.freeQty(), l.shortQty(), l.excessQty(),
+                        l.damagedQty(), l.notes())).toList(), r.purchaseOrderIds());
     }
 
     @Operation(summary = "Cancel a goods received note",

@@ -98,6 +98,22 @@ export function useRecordBannedDrug() {
   });
 }
 
+/** Medicines with the same salts as a notice on the official list. A 404 is an older server without the list. */
+export const useBannedMatches = (enabled: boolean) =>
+  useQuery({
+    queryKey: keys.compliance.bannedMatches,
+    queryFn: () => api.get("/api/v1/compliance/banned-drugs/matches"),
+    enabled,
+  });
+
+export function useDismissBannedMatch() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { noticeId: string; itemId: string; note: string }) => api.post("/api/v1/compliance/banned-drugs/matches/dismiss", { body }),
+    onSuccess: () => client.invalidateQueries({ queryKey: keys.compliance.bannedMatches }),
+  });
+}
+
 export function useLiftBannedDrug() {
   const client = useQueryClient();
   const reload = () => client.invalidateQueries({ queryKey: keys.compliance.all });
@@ -223,6 +239,21 @@ export function usePrescriptionGate(args: { branchId: string; itemIds: string[];
     queryFn: () => api.post("/api/v1/compliance/prescription-gate/check", { body: args }),
     enabled: enabled && args.itemIds.length > 0,
     retry: false,
+  });
+}
+
+/** Takes the prescription off a sale it was linked to by mistake; the old link comes back in `removedLinks`. */
+export function useUnlinkPrescriptionInvoice(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: ({ reason, version }: { reason: string; version: number }) =>
+      api.post("/api/v1/prescriptions/{id}/invoice-unlink", { params: { id }, body: { reason }, ifMatch: version }),
+    onSuccess: (view: PrescriptionBillingView) => client.setQueryData(keys.prescriptions.billing(id), view),
+    onSettled: () => {
+      void client.invalidateQueries({ queryKey: keys.prescriptions.billing(id) });
+      void client.invalidateQueries({ queryKey: ["prescriptions", "list"] });
+      void client.invalidateQueries({ queryKey: ["prescriptions", "detail", id] });
+    },
   });
 }
 

@@ -4,6 +4,7 @@
  * Written by an AI and not yet read by a native speaker. Leave out a word that means two things on two screens ("Open", "Returns").
  */
 export const PHRASES = `en|ta|hi
+Show Razorpay QR|Razorpay QR காட்டு|Razorpay QR दिखाएं
 Dashboard|முகப்பு|डैशबोर्ड
 Sales|விற்பனை|बिक्री
 Purchase|கொள்முதல்|खरीद
@@ -81,6 +82,7 @@ Fast-moving Stock|வேகமாக விற்கும் இருப்ப
 Non-moving Stock|விற்காத இருப்பு|न बिकने वाला स्टॉक
 Stock Audit|இருப்பு தணிக்கை|स्टॉक ऑडिट
 Medicine Master|மருந்து பட்டியல்|दवा मास्टर
+Add from a Bill|பில்லிலிருந்து சேர்|बिल से जोड़ें
 Generic / Salt|மூலப்பொருள் / சால்ட்|जेनेरिक / सॉल्ट
 Brands|பிராண்டுகள்|ब्रांड
 Brand|பிராண்டு|ब्रांड
@@ -111,7 +113,7 @@ Retailer Orders|சில்லறை வியாபாரி ஆர்டர�
 Scheme Claims|திட்ட உரிமைக்கோரல்கள்|स्कीम क्लेम
 Delivery Planning|விநியோகத் திட்டம்|डिलीवरी योजना
 Routes|வழித்தடங்கள்|रूट
-Wholesale Invoice|மொத்த விற்பனை பில்|थोक बिल
+Wholesale Invoices|மொத்த விற்பனை பில்கள்|थोक बिल
 Bulk Billing|மொத்தமாக பில்லிங்|एक साथ बिलिंग
 Distributor Pricing|விநியோகஸ்தர் விலை|वितरक मूल्य
 Price Lists|விலைப் பட்டியல்கள்|मूल्य सूचियाँ
@@ -739,6 +741,7 @@ Assistant documents|உதவியாளர் ஆவணங்கள்|सह�
 Single sign-on|ஒற்றை உள்நுழைவு|सिंगल साइन-ऑन
 Hospital pharmacy|மருத்துவமனை மருந்தகம்|अस्पताल फ़ार्मेसी
 Online Orders|இணையவழி ஆர்டர்கள்|ऑनलाइन ऑर्डर
+Online Payments|இணையவழி பணம் செலுத்தல்கள்|ऑनलाइन भुगतान
 Received prescriptions|பெறப்பட்ட மருந்துச் சீட்டுகள்|प्राप्त पर्चे
 Developer Portal|டெவலப்பர் தளம்|डेवलपर पोर्टल
 Fleet and riders|வாகனங்களும் விநியோகிப்பவர்களும்|वाहन और डिलीवरी कर्मी

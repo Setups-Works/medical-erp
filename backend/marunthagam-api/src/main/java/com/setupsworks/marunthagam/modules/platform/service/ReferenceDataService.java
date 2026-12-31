@@ -21,6 +21,7 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
+import com.setupsworks.marunthagam.modules.platform.domain.BannedDrugFile;
 import com.setupsworks.marunthagam.modules.platform.domain.CsvReader;
 import com.setupsworks.marunthagam.modules.platform.domain.IfscFile;
 import com.setupsworks.marunthagam.modules.platform.domain.PincodeFile;
@@ -196,13 +197,21 @@ public class ReferenceDataService {
                 IfscFile.Result r = IfscFile.parse(csv);
                 yield new Parsed(r.rows().size(), r.report(), () -> rows.replaceIfsc(r.rows()));
             }
+            case "BANNED_DRUG" -> {
+                BannedDrugFile.Result r = BannedDrugFile.parse(csv, LocalDate.now(clock.withZone(INDIA)));
+                yield new Parsed(r.rows().size(), r.report(), () -> rows.replaceBannedDrugs(r.rows()));
+            }
             default -> throw new MarunthagamException(HttpStatus.CONFLICT, "REFERENCE_DATASET_NOT_LOADABLE",
                     "This list can't be loaded here yet.");
         };
     }
 
     private int currentCount(String code) {
-        return tx.execute(s -> "PINCODE".equals(code) ? rows.countPincodes() : rows.countIfsc());
+        return tx.execute(s -> switch (code) {
+            case "PINCODE" -> rows.countPincodes();
+            case "IFSC" -> rows.countIfsc();
+            default -> rows.countBannedDrugs();
+        });
     }
 
     private MarunthagamException reject(ReferenceDataset dataset, Upload upload, String hash, LocalDate sourceDate, UUID by,

@@ -119,7 +119,7 @@ function LoadForm({ lists, onClose, onLoaded }: Omit<Props, "open">) {
             searching={hits.isFetching}
             active={Boolean(searchTerm(text))}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
-            emptyText="No active supplier matches. Add them under Suppliers first."
+            emptyText="No active supplier matches." emptyAdd="supplier"
             required
             onPick={(id) => {
               setSupplier({ id, name: hits.data?.items?.find((s) => s.id === id)?.name ?? "" });

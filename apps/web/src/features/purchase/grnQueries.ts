@@ -42,6 +42,16 @@ export function useCreateGoodsReceipt() {
   });
 }
 
+/** Changes a draft note under the version the person saw (If-Match). Number, date, branch and linked orders stay. */
+export function useUpdateGoodsReceipt() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: GoodsReceiptRequest }) => api.put("/api/v1/goods-receipts/{id}", { params: { id }, ifMatch: version, body }),
+    // Settled, not success: a stale-version answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.goodsReceipts.all }),
+  });
+}
+
 /** DRAFT to CANCELLED with a reason, under the version the person saw (If-Match). */
 export function useCancelGoodsReceipt() {
   const qc = useQueryClient();

@@ -4,9 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * Field rules of a bundle / kit (CAT-26), pure and unit-tested. The limits are the builder's choices (Prakalya to
@@ -43,7 +42,7 @@ public final class BundleRules {
     /** Parses a quantity; {@code field} (e.g. {@code components[1].qty}) tells the screen which input to mark. */
     public static BigDecimal qty(String text, String field) {
         if (text == null || !QTY.matcher(text.trim()).matches() || new BigDecimal(text.trim()).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_BUNDLE_QTY_INVALID", QTY_MESSAGE)
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_BUNDLE_QTY_INVALID", QTY_MESSAGE)
                     .setProperty("field", field);
         }
         return new BigDecimal(text.trim()).setScale(QTY_SCALE, RoundingMode.UNNECESSARY);

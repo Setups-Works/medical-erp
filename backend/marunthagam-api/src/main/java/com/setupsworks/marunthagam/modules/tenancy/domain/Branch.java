@@ -47,6 +47,9 @@ public class Branch extends TenantAudited {
     @Column(name = "state_code", nullable = false, columnDefinition = "bpchar(2)")
     private String stateCode;
 
+    @Column(name = "is_active", nullable = false)
+    private boolean active = true;
+
     private String phone;
 
     private String email;
@@ -105,6 +108,14 @@ public class Branch extends TenantAudited {
 
     public boolean isHeadOffice() {
         return headOffice;
+    }
+
+    public boolean isActive() {
+        return active;
+    }
+
+    public void setActive(boolean active) {
+        this.active = active;
     }
 
     public String getCode() {

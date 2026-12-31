@@ -35,7 +35,7 @@ test.describe("batch stock", () => {
     // No cost recorded is said in words, never shown as 0; a blocked batch is flagged.
     await expect(rows(page).filter({ hasText: "AMX-01" })).toContainText("No cost recorded");
     await expect(rows(page).filter({ hasText: "CSY-12" })).toContainText("Blocked");
-    await expect(page.getByTestId("batch-valuation-note")).toHaveText("Valued at each batch’s landed cost, else its purchase rate (rule to be confirmed).");
+    await expect(page.getByTestId("batch-valuation-note")).toHaveText("Valued at each batch’s landed cost, else its purchase rate.");
   });
 
   test("search finds a batch by its number, and needs two letters", async ({ page }) => {

@@ -52,7 +52,9 @@ class EmailVerificationService implements EmailVerification {
                 %s%s
 
                 The link works for %d hours. If you did not create a Marunthagam account, ignore this email.
-                """.formatted(user.getFullName(), properties.emailLinkBase(), token, properties.emailTtl().toHours()));
+                """.formatted(user.getFullName(), properties.emailLinkBase(), token, properties.emailTtl().toHours()))
+                .using("EMAIL_VERIFICATION", EmailSender.values("name", user.getFullName(), "hours", properties.emailTtl().toHours()),
+                        properties.emailLinkBase() + token);
         afterCommit(() -> emailSender.send(email));
     }
 

@@ -138,7 +138,7 @@ export function LicenseInvoices({ licence, canManage }: { licence: SoldLicense; 
       <h3 className="text-[13.5px] font-medium text-ink">Invoices</h3>
       {invoices.isError && <Callout tone="critical">{problemMessage(invoices.error, "Couldn't load the invoices.")}</Callout>}
       {invoices.isPending && <Skeleton className="h-10" />}
-      {invoices.data && !invoices.data.ready && <Callout tone="warning">Enter MENO&rsquo;s billing details before raising an invoice.</Callout>}
+      {invoices.data && !invoices.data.ready && <Callout tone="warning">Enter Marunthagam&rsquo;s billing details before raising an invoice.</Callout>}
       {invoices.data && list.length === 0 && <p className="text-[12.5px] text-ink-3">No invoice yet.</p>}
       <ul className="flex flex-col divide-y divide-line text-[12.5px]">
         {list.map((i) => (

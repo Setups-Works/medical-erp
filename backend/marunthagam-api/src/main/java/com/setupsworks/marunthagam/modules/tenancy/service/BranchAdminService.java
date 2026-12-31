@@ -25,6 +25,7 @@ import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
 import com.setupsworks.marunthagam.modules.tenancy.domain.Branch;
 import com.setupsworks.marunthagam.modules.tenancy.domain.Company;
 import com.setupsworks.marunthagam.modules.tenancy.domain.Licence;
+import com.setupsworks.marunthagam.modules.tenancy.repository.BranchCloseStore;
 import com.setupsworks.marunthagam.modules.tenancy.repository.BranchRepository;
 import com.setupsworks.marunthagam.modules.tenancy.repository.CompanyRepository;
 import com.setupsworks.marunthagam.modules.tenancy.repository.LicenceRepository;
@@ -44,8 +45,9 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>Rules (the first two are from onboarding; the rest are the builder's, Prakalya to confirm): a branch is in its
  * firm's state (so its state follows the firm and isn't sent); the branch code is unique in the business; a branch's
  * firm and head-office flag are fixed; new branches go only to an active firm; a licence of a branch follows the
- * firm's licence rules (drug licences need a future expiry, FSSAI is 14 digits). Not built: switching a branch off
- * (needs stock and open-document checks from modules that don't exist yet), the IP allowlist (PLT-20) and per-branch
+ * firm's licence rules (drug licences need a future expiry, FSSAI is 14 digits). A branch is switched off only
+ * when it holds no stock and has nothing open; it then takes no new number and no stock, and its history stays. The head
+ * office cannot be switched off. Not built: the IP allowlist (PLT-20) and per-branch
  * values of the business settings.
  */
 @Service
@@ -57,17 +59,23 @@ public class BranchAdminService {
     private final BranchRepository branches;
     private final CompanyRepository companies;
     private final LicenceRepository licences;
+    private final BranchCloseStore closing;
     private final TenantFacade tenants;
     private final EntitlementGuard entitlements;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    BranchAdminService(BranchRepository branches, CompanyRepository companies, LicenceRepository licences,
-            TenantFacade tenants, EntitlementGuard entitlements, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    private final DefaultNumberSeries defaultSeries;
+
+    BranchAdminService(BranchRepository branches, CompanyRepository companies, LicenceRepository licences, BranchCloseStore closing,
+            TenantFacade tenants, EntitlementGuard entitlements, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            DefaultNumberSeries defaultSeries) {
+        this.defaultSeries = defaultSeries;
         this.branches = branches;
         this.companies = companies;
         this.licences = licences;
+        this.closing = closing;
         this.tenants = tenants;
         this.entitlements = entitlements;
         this.permissions = permissions;
@@ -81,7 +89,7 @@ public class BranchAdminService {
     public record BranchSettingsView(UUID id, UUID companyId, String firmName, String firmGstin, boolean headOffice,
             String name, String code, String addressLine1, String addressLine2, String pin, String city,
             String district, String stateCode, String stateName, String phone, String email,
-            List<BranchLicence> licences, Instant updatedAt, long version) {
+            List<BranchLicence> licences, boolean active, Instant updatedAt, long version) {
     }
 
     /** API_GUIDELINES.md page envelope. */
@@ -153,7 +161,7 @@ public class BranchAdminService {
                     "This firm is switched off. Switch it on to add branches.");
         }
         requireCodeFree(tenantId, in.code(), null);
-        entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.BRANCHES, branches.countByTenantId(tenantId));
+        entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.BRANCHES, branches.countByTenantIdAndActiveTrue(tenantId));
         Instant now = clock.instant();
         boolean first = branches.findByTenantIdOrderByCreatedAtAsc(tenantId).isEmpty();
         Branch b = Branch.of(tenantId, firm.getId(), first, TenantContext.userId().orElse(null), now);
@@ -164,6 +172,7 @@ public class BranchAdminService {
         after.put("firm", firmName(firm));
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BRANCH, b.getId(), "Added branch " + in.name())
                 .after(after));
+        defaultSeries.addMissing(tenantId);
         return view(b, Map.of(firm.getId(), firm), List.of());
     }
 
@@ -191,6 +200,39 @@ public class BranchAdminService {
                     .before(before).after(after));
         }
         return view(b, firms, licences.findByTenantIdAndBranchId(tenantId, b.getId()));
+    }
+
+    /** Switches a branch off (nothing may be open in it) or on again (the plan must have room for it). */
+    @Transactional
+    public BranchSettingsView setActive(UUID id, boolean active, long version) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        closing.lock(tenantId, id);
+        Branch b = find(id, tenantId);
+        checkVersion(b.getVersion(), version);
+        if (b.isActive() != active) {
+            if (active) {
+                entitlements.requireRoomForOneMore(EntitlementGuard.Capacity.BRANCHES, branches.countByTenantIdAndActiveTrue(tenantId));
+            } else {
+                if (b.isHeadOffice()) {
+                    throw new MarunthagamException(HttpStatus.CONFLICT, "TENANCY_BRANCH_IS_HEAD_OFFICE",
+                            "The head office can't be switched off.");
+                }
+                List<String> open = closing.open(tenantId, id);
+                if (!open.isEmpty()) {
+                    throw new MarunthagamException(HttpStatus.CONFLICT, "TENANCY_BRANCH_IN_USE",
+                            "Finish or cancel these in the branch first. " + String.join(", ", open) + ".")
+                            .setProperty("open", open);
+                }
+            }
+            b.setActive(active);
+            b.touched(TenantContext.userId().orElse(null), clock.instant());
+            save(b);
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BRANCH, id,
+                    (active ? "Switched on branch " : "Switched off branch ") + b.details().name())
+                    .before(Map.of("active", !active)).after(Map.of("active", active)));
+        }
+        return view(b, firms(tenantId), licences.findByTenantIdAndBranchId(tenantId, id));
     }
 
     /** Replaces the branch's own licences with the given set (a kind left out is removed). */
@@ -342,7 +384,7 @@ public class BranchAdminService {
         return new BranchSettingsView(b.getId(), b.getCompanyId(), firm == null ? null : firmName(firm),
                 firm == null ? null : firm.details().gstin(), b.isHeadOffice(), d.name(), d.code(), d.addressLine1(),
                 d.addressLine2(), d.pin(), d.city(), d.district(), d.stateCode(),
-                tenants.stateName(d.stateCode()).orElse(d.stateCode()), b.getPhone(), b.getEmail(), lic,
+                tenants.stateName(d.stateCode()).orElse(d.stateCode()), b.getPhone(), b.getEmail(), lic, b.isActive(),
                 b.getUpdatedAt(), b.getVersion());
     }
 

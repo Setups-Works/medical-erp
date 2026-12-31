@@ -21,16 +21,21 @@ public class AuditLogStore {
 
     /** One stored entry; {@code before} / {@code after} are JSON text. */
     public record Row(UUID id, UUID tenantId, UUID userId, String action, String entityType, String entityId,
-            String summary, String before, String after, String ip, Instant at) {
+            String summary, String before, String after, String ip, Instant at, UUID branchId) {
     }
 
     /** {@code entityTypes}, when not null, keeps only entries about one of those kinds of record. */
     public record Filter(UUID tenantId, UUID userId, String action, String entityType, String entityId,
-            Instant from, Instant to, List<String> entityTypes) {
+            Instant from, Instant to, List<String> entityTypes, UUID branchId) {
+
+        public Filter(UUID tenantId, UUID userId, String action, String entityType, String entityId, Instant from,
+                Instant to, List<String> entityTypes) {
+            this(tenantId, userId, action, entityType, entityId, from, to, entityTypes, null);
+        }
 
         public Filter(UUID tenantId, UUID userId, String action, String entityType, String entityId, Instant from,
                 Instant to) {
-            this(tenantId, userId, action, entityType, entityId, from, to, null);
+            this(tenantId, userId, action, entityType, entityId, from, to, null, null);
         }
     }
 
@@ -43,28 +48,28 @@ public class AuditLogStore {
     public void insert(Row r) {
         jdbc.update("""
                 insert into audit_log (id, tenant_id, user_id, action, entity_type, entity_id, summary, before, after,
-                                       ip, at)
+                                       ip, at, branch_id)
                 values (:id, :tenantId, :userId, :action, :entityType, :entityId, :summary, cast(:before as jsonb),
-                        cast(:after as jsonb), :ip, :at)""", new MapSqlParameterSource()
+                        cast(:after as jsonb), :ip, :at, :branchId)""", new MapSqlParameterSource()
                 .addValue("id", r.id()).addValue("tenantId", r.tenantId()).addValue("userId", r.userId())
                 .addValue("action", r.action()).addValue("entityType", r.entityType())
                 .addValue("entityId", r.entityId()).addValue("summary", r.summary())
                 .addValue("before", r.before()).addValue("after", r.after()).addValue("ip", r.ip())
-                .addValue("at", Timestamp.from(r.at())));
+                .addValue("at", Timestamp.from(r.at())).addValue("branchId", r.branchId(), java.sql.Types.OTHER));
     }
 
     /** One round trip for many entries (a bulk change writes one per medicine). */
     public void insertAll(List<Row> rows) {
         jdbc.batchUpdate("""
                 insert into audit_log (id, tenant_id, user_id, action, entity_type, entity_id, summary, before, after,
-                                       ip, at)
+                                       ip, at, branch_id)
                 values (:id, :tenantId, :userId, :action, :entityType, :entityId, :summary, cast(:before as jsonb),
-                        cast(:after as jsonb), :ip, :at)""", rows.stream().map(r -> new MapSqlParameterSource()
+                        cast(:after as jsonb), :ip, :at, :branchId)""", rows.stream().map(r -> new MapSqlParameterSource()
                 .addValue("id", r.id()).addValue("tenantId", r.tenantId()).addValue("userId", r.userId())
                 .addValue("action", r.action()).addValue("entityType", r.entityType())
                 .addValue("entityId", r.entityId()).addValue("summary", r.summary())
                 .addValue("before", r.before()).addValue("after", r.after()).addValue("ip", r.ip())
-                .addValue("at", Timestamp.from(r.at()))).toArray(MapSqlParameterSource[]::new));
+                .addValue("at", Timestamp.from(r.at())).addValue("branchId", r.branchId(), java.sql.Types.OTHER)).toArray(MapSqlParameterSource[]::new));
     }
 
     public long count(Filter f) {
@@ -77,13 +82,14 @@ public class AuditLogStore {
     public List<Row> page(Filter f, int offset, int limit) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String sql = "select id, tenant_id, user_id, action, entity_type, entity_id, summary, before::text as b, "
-                + "after::text as a, ip, at from audit_log where " + where(f, params)
+                + "after::text as a, ip, at, branch_id from audit_log where " + where(f, params)
                 + " order by at desc, id desc offset :offset limit :limit";
         params.addValue("offset", offset).addValue("limit", limit);
         return jdbc.query(sql, params, (rs, i) -> new Row(rs.getObject("id", UUID.class),
                 rs.getObject("tenant_id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("action"),
                 rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("summary"), rs.getString("b"),
-                rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant()));
+                rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant(),
+                rs.getObject("branch_id", UUID.class)));
     }
 
     /** As {@link #count} but leaving out the given kinds of record (the "Other" area of the Activity timeline). */
@@ -99,13 +105,14 @@ public class AuditLogStore {
     public List<Row> pageExcluding(Filter f, List<String> excluded, int offset, int limit) {
         MapSqlParameterSource params = new MapSqlParameterSource();
         String sql = "select id, tenant_id, user_id, action, entity_type, entity_id, summary, before::text as b, "
-                + "after::text as a, ip, at from audit_log where " + where(f, params)
+                + "after::text as a, ip, at, branch_id from audit_log where " + where(f, params)
                 + " and entity_type not in (:excluded) order by at desc, id desc offset :offset limit :limit";
         params.addValue("excluded", excluded).addValue("offset", offset).addValue("limit", limit);
         return jdbc.query(sql, params, (rs, i) -> new Row(rs.getObject("id", UUID.class),
                 rs.getObject("tenant_id", UUID.class), rs.getObject("user_id", UUID.class), rs.getString("action"),
                 rs.getString("entity_type"), rs.getString("entity_id"), rs.getString("summary"), rs.getString("b"),
-                rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant()));
+                rs.getString("a"), rs.getString("ip"), rs.getTimestamp("at").toInstant(),
+                rs.getObject("branch_id", UUID.class)));
     }
 
     /** A month {@link #ensureMonths} created, or could not create because the default partition holds its rows. */
@@ -151,6 +158,10 @@ public class AuditLogStore {
         if (f.entityId() != null) {
             clauses.add("entity_id = :entityId");
             params.addValue("entityId", f.entityId());
+        }
+        if (f.branchId() != null) {
+            clauses.add("branch_id = :branchId");
+            params.addValue("branchId", f.branchId());
         }
         if (f.from() != null) {
             clauses.add("at >= :from");

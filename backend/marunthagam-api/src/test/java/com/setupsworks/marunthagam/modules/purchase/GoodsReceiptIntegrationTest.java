@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -269,6 +270,44 @@ class GoodsReceiptIntegrationTest {
         call(post(BASE).contentType(JSON).content(json), owner).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("TENANCY_NUMBER_SERIES_INACTIVE"));
         assertThat(jdbcCount(owner, "select count(*) from goods_receipt")).isZero();
+    }
+
+    @Test
+    void aDraftNoteCanBeChangedUnderItsVersionAndACancelledOneCannot() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "grn-edit", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "grn-edit-two", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "GRN");
+        UUID alpha = party(owner, "SUPPLIER", "Alpha Distributors", true);
+        UUID beta = party(owner, "SUPPLIER", "Beta Pharma", true);
+        UUID amox = item(owner, "Amoxicillin 250", true);
+        String id = createReceipt(owner, alpha, line(amox, "B1", null, future(), "10", "5", null, null, null, null, null));
+        String url = "/api/v1/goods-receipts/" + id;
+        String no = JsonPath.read(call(get(url), owner).andReturn().getResponse().getContentAsString(), "$.docNo");
+        String change = body(beta, null, "CH-9", null, "Counted again",
+                line(amox, "B2", null, future(), "11", "4", null, null, null, "1", null),
+                line(amox, "B3", null, future(), "12", "2", null, null, null, null, null));
+
+        call(put(url).contentType(JSON).content(change), owner).andExpect(status().isPreconditionRequired());
+        call(put(url).header("If-Match", "\"4\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        call(put(url).header("If-Match", "\"0\"").contentType(JSON).content(change), other)
+                .andExpect(status().isNotFound());
+        call(put(url).header("If-Match", "\"0\"").contentType(JSON).content(body(beta, null, null, null, null,
+                line(amox, "B2", null, future(), "11", "1", null, null, null, "2", null))), owner)
+                .andExpect(status().isUnprocessableEntity());
+        call(put(url).header("If-Match", "\"0\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.docNo").value(no)).andExpect(jsonPath("$.supplier.name").value("Beta Pharma"))
+                .andExpect(jsonPath("$.challanNo").value("CH-9")).andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].batchNo").value("B2")).andExpect(jsonPath("$.receivedQty").value("6.000"));
+        assertThat(auditCount(owner)).isEqualTo(2);
+        assertThat(jdbcCount(owner, "select count(*) from inventory_movement")).isZero();
+
+        call(post(url + "/cancel").contentType(JSON).header("If-Match", "\"1\"").content("{\"reason\":\"Twice\"}"), owner)
+                .andExpect(status().isOk());
+        call(put(url).header("If-Match", "\"2\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PURCHASE_GRN_NOT_EDITABLE"));
     }
 
     @Test

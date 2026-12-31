@@ -23,7 +23,7 @@ test.describe("app shell", () => {
     await expect(menu.getByRole("link", { name: "Quotations" })).toHaveAttribute("href", "/sales/quotations/");
     await menu.getByRole("button", { name: "Finance" }).click();
     await expect(menu.getByRole("link", { name: "Fixed Assets" })).toHaveAttribute("href", "/finance/assets/");
-    // Rows without a screen yet say so and can't be opened. Fewer are left with every page, so none is named here.
+    // Every menu row has a screen now; one added without a page must say "Soon" and not open.
     await menu.getByRole("button", { name: "CRM & Engagement" }).click();
     for (const row of await menu.locator("[aria-disabled=true]").all()) {
       await expect(row).toContainText("Soon");

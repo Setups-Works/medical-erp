@@ -6,7 +6,7 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.modules.party.api.PartiesMerged;
 import com.setupsworks.marunthagam.modules.party.api.PartyLinkCounter;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesPartyLinkStore;
-import com.setupsworks.marunthagam.modules.sales.repository.SubStockistStore;
+import com.setupsworks.marunthagam.modules.sales.repository.SubStockistRepository;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -20,9 +20,9 @@ import org.springframework.stereotype.Component;
 class SalesPartyMergeListener implements PartyLinkCounter {
 
     private final SalesPartyLinkStore store;
-    private final SubStockistStore subStockists;
+    private final SubStockistRepository subStockists;
 
-    SalesPartyMergeListener(SalesPartyLinkStore store, SubStockistStore subStockists) {
+    SalesPartyMergeListener(SalesPartyLinkStore store, SubStockistRepository subStockists) {
         this.store = store;
         this.subStockists = subStockists;
     }
@@ -45,6 +45,6 @@ class SalesPartyMergeListener implements PartyLinkCounter {
                 new Link("gift_voucher", "Gift vouchers", store.countVouchers(tenantId, partyId), true),
                 new Link("held_bill", "Held bills", store.countHeldBills(tenantId, partyId), true),
                 new Link("customer_sales_setup", "Route and salesman", store.countSetups(tenantId, partyId), true),
-                new Link("sub_stockist", "Sub-stockist", subStockists.countForParty(tenantId, partyId), true));
+                new Link("sub_stockist", "Sub-stockist", subStockists.countByTenantIdAndParty_Id(tenantId, partyId), true));
     }
 }

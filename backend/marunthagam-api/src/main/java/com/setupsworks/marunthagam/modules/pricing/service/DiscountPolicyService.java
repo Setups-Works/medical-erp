@@ -7,25 +7,25 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.pricing.api.DiscountLimit;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogDiscountCaps;
 import com.setupsworks.marunthagam.modules.identity.api.RoleDiscountLimits;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts.Defaults;
+import com.setupsworks.marunthagam.modules.pricing.api.DiscountLimit;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.DiscountPolicyRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.DiscountPolicyResponse;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Evaluates configured caps without changing an invoice; sales posting is not implemented yet. */
+/** Evaluates configured caps without changing an invoice; the controller checks the permission. */
 @Service
 public class DiscountPolicyService implements DiscountLimit {
 
-    static final String EVALUATE = "pricing.discount.evaluate";
     private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
@@ -33,22 +33,13 @@ public class DiscountPolicyService implements DiscountLimit {
     private final PartyDiscounts parties;
     private final RoleDiscountLimits roles;
     private final SettingsFacade settings;
-    private final PermissionChecker permissions;
 
     DiscountPolicyService(CatalogDiscountCaps catalog, PartyDiscounts parties, RoleDiscountLimits roles,
-            SettingsFacade settings, PermissionChecker permissions) {
+            SettingsFacade settings) {
         this.catalog = catalog;
         this.parties = parties;
         this.roles = roles;
         this.settings = settings;
-        this.permissions = permissions;
-    }
-
-    public record Request(UUID itemId, UUID partyId, String discountPct) {
-    }
-
-    public record Result(boolean enabled, String requestedDiscountPct, String maxDiscountPct,
-            boolean allowed, boolean approvalRequired) {
     }
 
     /**
@@ -88,16 +79,15 @@ public class DiscountPolicyService implements DiscountLimit {
     }
 
     @Transactional(readOnly = true)
-    public Result evaluate(Request request) {
-        permissions.require(EVALUATE);
+    public DiscountPolicyResponse evaluate(DiscountPolicyRequest request) {
         BigDecimal requested = percent(request.discountPct());
         if (!settings.flag("pricing.discount_caps_enabled")) {
-            return new Result(false, text(requested), null, true, false);
+            return new DiscountPolicyResponse(false, text(requested), null, true, false);
         }
 
         UUID tenantId = TenantContext.requireTenantId();
         CatalogDiscountCaps.ItemCaps item = catalog.forItem(tenantId, request.itemId())
-                .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PRICING_ITEM_NOT_FOUND",
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "PRICING_ITEM_NOT_FOUND",
                         "This medicine doesn't exist."));
         List<BigDecimal> caps = new ArrayList<>();
         if (item.maxDiscountPct() != null) {
@@ -105,7 +95,7 @@ public class DiscountPolicyService implements DiscountLimit {
         }
         if (request.partyId() != null) {
             Defaults party = parties.of(tenantId, request.partyId())
-                    .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PRICING_PARTY_NOT_FOUND",
+                    .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "PRICING_PARTY_NOT_FOUND",
                             "This customer doesn't exist."));
             if (party.maxDiscountPct() != null) {
                 caps.add(party.maxDiscountPct());
@@ -116,7 +106,7 @@ public class DiscountPolicyService implements DiscountLimit {
 
         BigDecimal maximum = caps.stream().min(BigDecimal::compareTo).orElse(HUNDRED);
         boolean allowed = requested.compareTo(maximum) <= 0;
-        return new Result(true, text(requested), text(maximum), allowed, !allowed);
+        return new DiscountPolicyResponse(true, text(requested), text(maximum), allowed, !allowed);
     }
 
     private static BigDecimal percent(String raw) {
@@ -136,7 +126,7 @@ public class DiscountPolicyService implements DiscountLimit {
     }
 
     private static MarunthagamException invalid() {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, "PRICING_DISCOUNT_INVALID",
+        return new MarunthagamException(ErrorKind.INVALID, "PRICING_DISCOUNT_INVALID",
                 "Enter a discount from 0 to 100, with up to 2 decimals.")
                 .setProperty("field", "discountPct");
     }

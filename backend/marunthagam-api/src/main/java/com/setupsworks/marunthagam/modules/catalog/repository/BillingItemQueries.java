@@ -107,6 +107,22 @@ class BillingItemQueries implements BillingItems {
 
     @Override
     @Transactional(readOnly = true)
+    public java.util.Map<UUID, String> racks(UUID tenantId, UUID branchId, Collection<UUID> itemIds) {
+        java.util.Map<UUID, String> out = new java.util.HashMap<>();
+        if (!itemIds.isEmpty()) {
+            jdbc.query("""
+                    select k.item_id, r.code from item_rack k join rack r on r.id = k.rack_id and r.tenant_id = k.tenant_id
+                     where k.tenant_id = :tenantId and k.branch_id = :branchId and k.item_id in (:ids)""",
+                    new MapSqlParameterSource("tenantId", tenantId).addValue("branchId", branchId).addValue("ids", itemIds),
+                    rs -> {
+                        out.put(rs.getObject("item_id", UUID.class), rs.getString("code"));
+                    });
+        }
+        return out;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
     public List<Item> all(UUID tenantId, int limit) {
         return jdbc.query(SELECT + " and i.discontinued_at is null order by lower(i.name), i.id limit :limit",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("limit", limit).addValue("q", ""),

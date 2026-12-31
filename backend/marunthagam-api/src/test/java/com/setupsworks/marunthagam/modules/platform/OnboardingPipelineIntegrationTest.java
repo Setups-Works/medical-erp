@@ -59,6 +59,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class OnboardingPipelineIntegrationTest {
 
     private static final String BASE = "/api/v1/platform/onboarding";
+    private static final String CALLS = "/api/v1/platform/onboarding/calls";
 
     @Autowired
     MockMvc mvc;
@@ -132,6 +133,53 @@ class OnboardingPipelineIntegrationTest {
                 .andExpect(jsonPath("$.code").value("PLATFORM_ONBOARDING_PERIOD_INVALID"));
         send(get(BASE + "/businesses?stage=NOPE"), staff, null).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("PLATFORM_ONBOARDING_STAGE_INVALID"));
+    }
+
+    @Test
+    void staffArrangeAndFinishASetUpCall() throws Exception {
+        SignedUp a = signUp("onbcall");
+        String today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata")).toString();
+        String help = "/api/v1/onboarding/help";
+        send(post(help + "/call-requests"), a.bearer(), "{\"preferredDate\":\"" + today + "\",\"window\":\"MORNING\",\"phone\":\"9876543210\",\"note\":\"After lunch\"}")
+                .andExpect(status().isCreated());
+        String calls = send(get(CALLS + "?size=100"), staff, null).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String mine = "$.items[?(@.businessId=='" + a.tenantId() + "')]";
+        String id = ((List<String>) JsonPath.read(calls, mine + ".id")).getFirst();
+        assertThat((List<String>) JsonPath.read(calls, mine + ".phone")).containsExactly("+919876543210");
+        // A business can neither see nor arrange calls.
+        send(get(CALLS + ""), a.bearer(), null).andExpect(status().is4xxClientError());
+
+        String helper = JsonPath.read(overview(), "$.helpers[0].id");
+        String day = java.time.LocalDate.parse(today).plusDays(2).toString();
+        String body = "{\"helperId\":\"" + helper + "\",\"date\":\"%s\",\"time\":\"%s\"}";
+        String url = CALLS + "/" + id;
+        send(put(url + "/schedule"), staff, body.formatted(day, "15:30")).andExpect(status().isPreconditionRequired());
+        send(put(url + "/schedule").header("If-Match", "\"0\""), staff, body.formatted("2020-01-01", "15:30")).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("PLATFORM_HELP_CALL_TIME_INVALID"));
+        send(put(url + "/schedule").header("If-Match", "\"0\""), staff, body.formatted(day, "25:00")).andExpect(status().isBadRequest());
+        send(put(url + "/schedule").header("If-Match", "\"9\""), staff, body.formatted(day, "15:30")).andExpect(status().isConflict());
+        verify(emails, never()).send(org.mockito.ArgumentMatchers.argThat(m -> m != null && m.subject().contains("set-up call")));
+        send(put(url + "/schedule").header("If-Match", "\"0\""), staff, body.formatted(day, "15:30")).andExpect(status().isOk())
+                .andExpect(jsonPath("$.call.status").value("SCHEDULED")).andExpect(jsonPath("$.emailedTo").value(org.hamcrest.Matchers.containsString("***")));
+        verify(emails, times(1)).send(org.mockito.ArgumentMatchers.argThat(m -> m != null && m.subject().contains("set-up call") && m.subject().contains("3:30")));
+
+        // The owner sees who calls and when, and can't ask twice.
+        send(get(help), a.bearer(), null).andExpect(jsonPath("$.callRequest.status").value("SCHEDULED"))
+                .andExpect(jsonPath("$.callRequest.helperName").value("Onboarding Person")).andExpect(jsonPath("$.callRequest.scheduledAt").value(day + "T10:00:00Z"));
+        send(post(help + "/call-requests"), a.bearer(), "{\"preferredDate\":\"" + today + "\",\"window\":\"MORNING\",\"phone\":\"9876543210\"}").andExpect(status().isConflict());
+
+        send(post(url + "/close").header("If-Match", "\"1\""), staff, "{\"outcome\":\" \"}").andExpect(status().isBadRequest());
+        send(post(url + "/close").header("If-Match", "\"1\""), staff, "{\"outcome\":\"Helped with the price list\"}").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("DONE"));
+        send(post(url + "/close").header("If-Match", "\"2\""), staff, "{\"outcome\":\"Again\"}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PLATFORM_HELP_CALL_CLOSED"));
+        send(get(help), a.bearer(), null).andExpect(jsonPath("$.callRequest").doesNotExist());
+
+        // One the owner cancels disappears from the staff list.
+        String again = send(post(help + "/call-requests"), a.bearer(), "{\"preferredDate\":\"" + today + "\",\"window\":\"MORNING\",\"phone\":\"9876543210\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        String second = JsonPath.read(again, "$.callRequest.id");
+        send(put(CALLS + "/" + second + "/schedule").header("If-Match", "\"0\""), staff, body.formatted(day, "09:00")).andExpect(status().isOk());
+        send(post(help + "/call-requests/" + second + "/cancel").header("If-Match", "\"1\""), a.bearer(), "").andExpect(status().isOk());
+        send(put(CALLS + "/" + second + "/schedule").header("If-Match", "\"2\""), staff, body.formatted(day, "09:00")).andExpect(status().isNotFound());
     }
 
     @Test

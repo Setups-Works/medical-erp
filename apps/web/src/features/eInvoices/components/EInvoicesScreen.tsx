@@ -12,7 +12,7 @@ import { problemMessage } from "@/lib/problem";
 import { EINVOICE_PAGE_SIZE, useEInvoices, useMakeEInvoices } from "../queries";
 
 const ALL = "ALL";
-const STATUS: Record<string, { label: string; tint: Tint }> = { PENDING: { label: "To make", tint: "amber" }, MADE: { label: "Made", tint: "green" }, NOT_REGISTERED: { label: "Not needed", tint: "slate" } };
+const STATUS: Record<string, { label: string; tint: Tint }> = { PENDING: { label: "To make", tint: "amber" }, MADE: { label: "Made", tint: "green" }, NOT_REGISTERED: { label: "Not needed", tint: "slate" }, CANCELLED: { label: "Cancelled", tint: "slate" } };
 
 /**
  * E-invoice management (/gst/e-invoices, WHS-06 / GST-06): the posted wholesale invoices and where each stands: made (has an IRN), to make (a registered
@@ -83,7 +83,7 @@ export function EInvoicesScreen() {
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput value={search} onChange={reset(setSearch)} placeholder="Search invoice number or customer" label="Search e-invoices" data-testid="ei-search" />
-            <Segmented aria-label="State" value={status} onValueChange={reset(setStatus)} options={[{ value: "PENDING", label: "To make" }, { value: "MADE", label: "Made" }, { value: "NOT_REGISTERED", label: "Not needed" }, { value: ALL, label: "All" }]} />
+            <Segmented aria-label="State" value={status} onValueChange={reset(setStatus)} options={[{ value: "PENDING", label: "To make" }, { value: "MADE", label: "Made" }, { value: "NOT_REGISTERED", label: "Not needed" }, ...(s?.cancelled ? [{ value: "CANCELLED", label: "Cancelled" }] : []), { value: ALL, label: "All" }]} />
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Field label="From"><DatePicker value={from} onChange={reset(setFrom)} max={to || undefined} placeholder="Any date" /></Field>

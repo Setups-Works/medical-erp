@@ -4,44 +4,40 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
-import com.setupsworks.marunthagam.modules.party.repository.CustomerQueries;
-import com.setupsworks.marunthagam.modules.party.repository.PartyMergeStore;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link CustomerLookup} over the customer read queries. No permission check: the caller's module does that. */
+/** {@link CustomerLookup}. No permission check: the caller's module does that. */
 @Service
+@Transactional(readOnly = true)
 class CustomerLookupService implements CustomerLookup {
 
-    private final CustomerQueries queries;
-    private final PartyMergeStore merges;
+    private final PartyRepository parties;
 
-    CustomerLookupService(CustomerQueries queries, PartyMergeStore merges) {
-        this.queries = queries;
-        this.merges = merges;
+    CustomerLookupService(PartyRepository parties) {
+        this.parties = parties;
     }
 
     @Override
-    @Transactional(readOnly = true)
     public Optional<CustomerRef> find(UUID tenantId, UUID id) {
-        return queries.findById(tenantId, id).map(d -> new CustomerRef(d.row().id(), d.row().name(), d.row().active(),
-                merges.mergedInto(tenantId, id).isPresent()));
+        return parties.findCustomer(tenantId, id)
+                .map(p -> new CustomerRef(p.getId(), p.getName(), p.isActive(), p.isMerged()));
     }
 
     @Override
-    @Transactional(readOnly = true)
     public boolean isRetail(UUID tenantId, UUID id) {
-        return queries.findById(tenantId, id).map(d -> "CUSTOMER".equals(d.row().type())).orElse(false);
+        return parties.findCustomer(tenantId, id).map(p -> p.getType() == PartyType.CUSTOMER).orElse(false);
     }
 
     /** The first two digits of a GSTIN are its state; without one, the state on the customer's own record. */
     @Override
-    @Transactional(readOnly = true)
     public Optional<TaxPlace> taxPlace(UUID tenantId, UUID id) {
-        return queries.findById(tenantId, id).map(d -> {
-            String gstin = d.row().gstin();
-            return new TaxPlace(gstin, gstin != null && gstin.length() > 2 ? gstin.substring(0, 2) : d.row().stateCode());
+        return parties.findCustomer(tenantId, id).map(p -> {
+            String gstin = p.getGstin();
+            return new TaxPlace(gstin, gstin != null && gstin.length() > 2 ? gstin.substring(0, 2) : p.getStateCode());
         });
     }
 }

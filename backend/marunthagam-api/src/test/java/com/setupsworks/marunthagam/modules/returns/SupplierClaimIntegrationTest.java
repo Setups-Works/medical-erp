@@ -1,8 +1,10 @@
 package com.setupsworks.marunthagam.modules.returns;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -14,6 +16,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Callable;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
@@ -27,6 +35,7 @@ import com.setupsworks.marunthagam.support.TestcontainersConfiguration;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -78,6 +87,41 @@ class SupplierClaimIntegrationTest {
     EmailSender emailSender;
 
     private record Books(UUID company, UUID branch, UUID fy) {
+    }
+
+    @Test
+    void anOpenClaimCanBeChangedUnderItsVersionAndAClosedOneCannot() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sup-edit", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "sup-edit-two", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "EDT");
+        UUID party1 = party(owner, "First Party", true);
+        UUID party2 = party(owner, "Second Party", true);
+        UUID item1 = item(owner, "Test Edit Tablet", true);
+        String id = createClaim(owner, party1, item1);
+        String change = body(party2, null, "BREAKAGE", "Changed", line(item1, "NEW-1", expiry(), "2", "5", null), line(item1, "NEW-2", expiry(), "1", "2.5", null));
+
+        call(put("/api/v1/supplier-claims/" + id).contentType(JSON).content(change), owner)
+                .andExpect(status().isPreconditionRequired());
+        call(put(BASE + "/" + id).header("If-Match", "\"7\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        call(put(BASE + "/" + id).header("If-Match", "\"0\"").contentType(JSON).content(change), other)
+                .andExpect(status().isNotFound());
+        call(put(BASE + "/" + id).header("If-Match", "\"0\"").contentType(JSON).content(
+                body(party2, null, "BREAKAGE", "Changed", line(item1, "B-1", expiry(), "0", "5", null))), owner).andExpect(status().isBadRequest());
+        String no = JsonPath.read(call(get(BASE + "/" + id), owner).andReturn().getResponse().getContentAsString(), "$.docNo");
+        call(put(BASE + "/" + id).header("If-Match", "\"0\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.docNo").value(no)).andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.supplier.name").value("Second Party"))
+                .andExpect(jsonPath("$.claimType").value("BREAKAGE")).andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].batchNo").value("NEW-1")).andExpect(jsonPath("$.claimedTotal").value("12.5000"));
+        assertThat(auditCount(owner)).isEqualTo(2);
+
+        call(act(id, "submit", "1", null), owner).andExpect(status().isOk());
+        call(put(BASE + "/" + id).header("If-Match", "\"2\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RETURNS_CLAIM_NOT_EDITABLE"));
     }
 
     @Test
@@ -325,6 +369,32 @@ class SupplierClaimIntegrationTest {
         if (jdbcCount(owner, "select count(*) from supplier_claim") != 1) {
             throw new AssertionError("a replay makes no second claim");
         }
+    }
+
+    @Test
+    void theSameKeySentTwiceAtOnceMakesOneClaimAndBothCallsAnswerWithIt() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "clm-twice", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "TWC");
+        String json = body(party(owner, "Alpha Distributors", true), null, "EXPIRY", null,
+                line(item(owner, "Amoxicillin 250", true), "B1", expiry(), "10", "5", null));
+        String key = UUID.randomUUID().toString();
+        CyclicBarrier together = new CyclicBarrier(2);
+        Callable<MockHttpServletResponse> send = () -> {
+            together.await(20, TimeUnit.SECONDS);
+            return call(post(BASE).contentType(JSON).header("Idempotency-Key", key).content(json), owner)
+                    .andReturn().getResponse();
+        };
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<MockHttpServletResponse> one = pool.submit(send);
+            Future<MockHttpServletResponse> two = pool.submit(send);
+            MockHttpServletResponse a = one.get(60, TimeUnit.SECONDS);
+            MockHttpServletResponse b = two.get(60, TimeUnit.SECONDS);
+            assertThat(List.of(a.getStatus(), b.getStatus())).containsExactlyInAnyOrder(201, 200);
+            assertThat((String) JsonPath.read(a.getContentAsString(), "$.id"))
+                    .isEqualTo(JsonPath.read(b.getContentAsString(), "$.id"));
+        }
+        assertThat(jdbcCount(owner, "select count(*) from supplier_claim")).isEqualTo(1);
     }
 
     @Test

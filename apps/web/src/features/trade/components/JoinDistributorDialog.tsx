@@ -89,7 +89,7 @@ function JoinForm({ onClose }: { onClose: () => void }) {
             searching={hits.isFetching}
             active={Boolean(q)}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
-            emptyText="No active supplier matches. Add them under Suppliers first."
+            emptyText="No active supplier matches." emptyAdd="supplier"
             fieldError={errors.supplierId?.message}
             required
             onPick={(id) => {

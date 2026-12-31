@@ -6,41 +6,49 @@ import { useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
+import { d, fixed } from "@marunthagam/billing-engine";
 import { isApiError, type ReturnableInvoiceDetail, type SalesReturnDetail, type SalesReturnOptions } from "@marunthagam/api-client";
 import { Button, Callout, Card, ConfirmDialog, Field, Input, Select, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
-import { isUnreturned, salesReturnFormFor, type SalesReturnForm, type SalesReturnValues } from "@marunthagam/validation";
+import { SALES_RETURN_QTY_PATTERN, isUnreturned, salesReturnFormFor, type SalesReturnForm, type SalesReturnValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { DocumentForm, countProblems } from "@/components/DocumentForm";
 import { DocumentLines } from "@/components/DocumentLines";
 import { DocumentTotals } from "@/components/DocumentTotals";
 import { LinesTable } from "@/components/LinesTable";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
-import { useCreateSalesReturn } from "../salesReturnQueries";
-import { SALES_RETURNS_HREF, customerLabel, estimatedLineRefund, estimatedRefundTotal, plainNumber, restockChoiceLabel, salesReturnErrorMessage } from "../salesReturnUtils";
+import { useCreateSalesReturn, useUpdateSalesReturn } from "../salesReturnQueries";
+import { SALES_RETURNS_HREF, customerLabel, estimatedLineRefund, estimatedRefundTotal, plainNumber, restockChoiceLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 
-const NUMBER_SERIES_HREF = "/admin/number-series/";
-const header = (
+const header = (last: string) => (
   <>
     Sales /{" "}
     <Link href={SALES_RETURNS_HREF} className="hover:text-ink">
       Sales returns
     </Link>{" "}
-    / New
+    / {last}
   </>
 );
 
-type Props = { options: SalesReturnOptions; detail: ReturnableInvoiceDetail; onChangeInvoice: () => void };
+/** What this draft holds itself is free again while it is changed. */
+const withoutOwn = (detail: ReturnableInvoiceDetail, own: SalesReturnDetail | undefined) =>
+  (detail.lines ?? []).map((l) => {
+    const mine = own?.lines?.find((x) => x.salesLineId === l.salesLineId)?.qty;
+    return mine ? { ...l, returnedQty: fixed(d(l.returnedQty ?? "0").minus(mine), 4), returnableQty: fixed(d(l.returnableQty ?? "0").plus(mine), 4) } : l;
+  });
+
+type Props = { /** A saved draft to change; its invoice stays. */ editing?: SalesReturnDetail; options: SalesReturnOptions; detail: ReturnableInvoiceDetail; /** Goods for goods (POS-12): once posted, the value pays for the next bill. */ exchange?: boolean; onChangeInvoice: () => void };
 
 /**
  * Step 2 of a new sales return: every line of the chosen invoice with what was sold, already returned and can still come
  * back, a quantity (blank or 0 = not returned, never more than can still be returned) and what happens to the stock. The
  * estimate is exact decimal maths from the invoice rate and GST; the API sets the real amounts when the return is posted,
- * which is not built yet, so this only saves a draft. Ctrl+Enter saves, Esc leaves. Lists and limits come from the API.
+ * so this only saves a draft, or changes one (`editing`). Ctrl+Enter saves, Esc leaves. Lists and limits come from the API.
  */
-export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) {
+export function NewSalesReturnForm({ editing, options, detail, exchange = false, onChangeInvoice }: Props) {
   const router = useRouter();
   const invoice = detail.invoice ?? {};
-  const invoiceLines = useMemo(() => detail.lines ?? [], [detail.lines]);
+  const invoiceLines = useMemo(() => withoutOwn(detail, editing), [detail, editing]);
   const reasons = options.reasons ?? [];
   const restockStates = options.restockStates ?? [];
   const maxLines = options.maxLines ?? 200;
@@ -51,9 +59,12 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
     resolver: zodResolver(schema),
     defaultValues: {
       salesInvoiceId: invoice.id ?? "",
-      reasonCode: "",
-      notes: "",
-      lines: invoiceLines.map((l) => ({ salesLineId: l.salesLineId ?? "", itemName: l.itemName ?? "", batchNo: l.batchNo ?? "", returnableQty: l.returnableQty ?? "0", qty: "", restockState: defaultRestock })),
+      reasonCode: editing?.reasonCode ?? "",
+      notes: editing?.notes ?? "",
+      lines: invoiceLines.map((l) => {
+        const was = editing?.lines?.find((x) => x.salesLineId === l.salesLineId);
+        return { salesLineId: l.salesLineId ?? "", itemName: l.itemName ?? "", batchNo: l.batchNo ?? "", returnableQty: l.returnableQty ?? "0", qty: plainNumber(was?.qty), restockState: was?.restockState ?? defaultRestock };
+      }),
     },
   });
   const { fields } = useFieldArray({ control: form.control, name: "lines" });
@@ -62,10 +73,13 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
   const notes = useWatch({ control: form.control, name: "notes" });
 
   const create = useCreateSalesReturn();
+  const update = useUpdateSalesReturn();
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState<"list" | "invoice" | null>(null);
+  const back = editing ? salesReturnHref(editing.id ?? "") : SALES_RETURNS_HREF;
   const [saved, setSaved] = useState<SalesReturnDetail | null>(null);
 
   const onSubmit = form.handleSubmit(async (v) => {
@@ -74,17 +88,24 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
     // The request holds only the lines with a quantity; `sent` remembers where each one sat on the form for field errors.
     const sent = v.lines.map((l, i) => ({ l, i })).filter(({ l }) => !isUnreturned(l.qty));
     try {
-      const result = await create.mutateAsync({
-        body: { salesInvoiceId: v.salesInvoiceId, reasonCode: v.reasonCode, notes: v.notes.trim() || undefined, lines: sent.map(({ l }) => ({ salesLineId: l.salesLineId, qty: l.qty, restockState: l.restockState })) },
-        idempotencyKey: key.get(),
-      });
+      const body = { reasonCode: v.reasonCode, notes: v.notes.trim() || undefined, lines: sent.map(({ l }) => ({ salesLineId: l.salesLineId, qty: l.qty, restockState: l.restockState })) };
+      if (editing) {
+        const changed = await update.mutateAsync({ id: editing.id ?? "", version: editing.version ?? 0, body });
+        toast.success(`Draft return ${changed.returnNo} changed.`);
+        return router.push(back);
+      }
+      const result = await create.mutateAsync({ body: { salesInvoiceId: v.salesInvoiceId, ...body }, idempotencyKey: key.get() });
       key.reset();
       toast.success(`Draft return ${result.returnNo} saved.`);
       setSaved(result);
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the return. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (e.code.startsWith("TENANCY_NUMBER_SERIES")) return setSeriesError(salesReturnErrorMessage(e, "Numbering for sales returns isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(salesReturnErrorMessage(e, "Numbering for sales returns isn't set up."));
+      }
       const place = (field: string, message: string) => {
         const m = /^lines(?:\[|\.)(\d+)\]?\.(\w+)$/.exec(field);
         const at = m ? sent[Number(m[1])]?.i : undefined;
@@ -110,7 +131,10 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
           <span data-testid="srn-saved-no">{saved.returnNo}</span> is a draft against invoice {invoice.docNo}. Stock has not moved and no credit note is raised. Open it to inspect and post it.
         </Callout>
         <div className="flex flex-wrap gap-2">
-          <Link href={SALES_RETURNS_HREF} className="inline-flex h-9 items-center rounded-ctl bg-accent px-4 text-[13.5px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10" data-testid="srn-saved-link">
+          <Link href={`${salesReturnHref(saved.id ?? "")}${exchange ? "&exchange=1" : ""}`} className="inline-flex h-9 items-center rounded-ctl bg-accent px-4 text-[13.5px] font-medium text-paper hover:opacity-90 pointer-coarse:h-10" data-testid="srn-open">
+            {exchange ? "Post it and start the new bill" : "Open this return"}
+          </Link>
+          <Link href={SALES_RETURNS_HREF} className="inline-flex h-9 items-center rounded-ctl border border-line px-4 text-[13.5px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="srn-saved-link">
             View in sales returns
           </Link>
           <Button type="button" variant="outline" onClick={onChangeInvoice} data-testid="srn-another">
@@ -122,20 +146,24 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
   }
 
   const nothingLeft = (i: number) => !/[1-9]/.test(invoiceLines[i]?.returnableQty ?? "0");
+  // The inspection decides the stock of a line it has seen, not this form.
+  const was = (i: number) => editing?.lines?.find((x) => x.salesLineId === invoiceLines[i]?.salesLineId);
+  const inspected = (i: number) => was(i)?.inspectionResult;
+  const sameQty = (i: number) => plainNumber(was(i)?.qty) === (SALES_RETURN_QTY_PATTERN.test(lines?.[i]?.qty?.trim() ?? "") ? plainNumber(lines?.[i]?.qty?.trim()) : "");
   const estimates = invoiceLines.map((l, i) => estimatedLineRefund(lines?.[i]?.qty ?? "", l.rate, l.gstRate));
   const total = estimatedRefundTotal(estimates);
   const returning = (lines ?? []).filter((l) => !isUnreturned(l.qty ?? "")).length;
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
-  const leave = (to: "list" | "invoice") => (isDirty ? setLeaving(to) : to === "list" ? router.push(SALES_RETURNS_HREF) : onChangeInvoice());
+  const leave = (to: "list" | "invoice") => (isDirty ? setLeaving(to) : to === "list" ? router.push(back) : onChangeInvoice());
 
   return (
     <>
       <DocumentForm
-        eyebrow={header}
-        title="Create sales return"
+        eyebrow={header(editing?.returnNo ?? "New")}
+        title={editing ? `Edit ${editing.returnNo}` : exchange ? "Exchange goods" : "Create sales return"}
         onSubmit={(e) => void onSubmit(e)}
         onCancel={() => leave("list")}
-        submitLabel="Save as draft"
+        submitLabel={editing ? "Save changes" : "Save as draft"}
         saving={isSubmitting}
         dirty={isDirty}
         problems={countProblems(errors)}
@@ -144,12 +172,9 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
         data-testid="srn-form"
       >
         {seriesError && (
-          <Callout tone="critical" title="Numbering isn't set up">
-            <span data-testid="srn-series-error">{seriesError}</span>{" "}
-            <Link href={NUMBER_SERIES_HREF} className="underline">
-              Open Number series
-            </Link>
-          </Callout>
+          <SetupNotice tone="critical" title={setupNeed === "numbering" ? "Numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={invoice.branchId} onAdded={() => setSeriesError(null)}>
+            <span data-testid="srn-series-error">{seriesError}</span>
+          </SetupNotice>
         )}
 
         <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4">
@@ -157,7 +182,7 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
             <span className="text-[12.5px] font-medium text-ink-2">Invoice</span>
             <div className="flex min-h-9 items-center justify-between gap-2 rounded-ctl pr-1 pl-3 shadow-[inset_0_0_0_1px_var(--line-2)]">
               <span className="min-w-0 truncate font-mono text-[14px] font-medium text-ink">{invoice.docNo}</span>
-              <Button type="button" variant="ghost" size="sm" onClick={() => leave("invoice")}>Change invoice</Button>
+              {!editing && <Button type="button" variant="ghost" size="sm" onClick={() => leave("invoice")}>Change invoice</Button>}
             </div>
             <span className="text-[12.5px] text-ink-3">
               {[customerLabel(invoice.customerName), invoice.docDate ? formatDate(invoice.docDate) : null, invoice.branchName, invoice.grandTotal ? formatMoney(invoice.grandTotal) : null].filter(Boolean).join(" · ")}
@@ -225,9 +250,14 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
                       control={form.control}
                       name={`lines.${i}.restockState`}
                       render={({ field }) => (
-                        <Select value={field.value} onValueChange={field.onChange} options={restockStates.map((s) => ({ value: s, label: restockChoiceLabel(s) }))} disabled={nothingLeft(i)} aria-label={`Stock for ${f.itemName}`} className="min-w-40" />
+                        <Select value={field.value} onValueChange={field.onChange} options={restockStates.map((s) => ({ value: s, label: restockChoiceLabel(s) }))} disabled={nothingLeft(i) || Boolean(inspected(i))} aria-label={`Stock for ${f.itemName}`} className="min-w-40" />
                       )}
                     />
+                    {inspected(i) && (
+                      <p className="mt-1 text-[12px] text-ink-3" data-testid="srn-inspected">
+                        {sameQty(i) ? "Set by the inspection." : "Another quantity: it will be inspected again."}
+                      </p>
+                    )}
                     {errors.lines?.[i]?.restockState?.message && <p role="alert" className="mt-1 text-[12px] text-critical">{errors.lines[i]?.restockState?.message}</p>}
                   </>
                 ),
@@ -246,17 +276,17 @@ export function NewSalesReturnForm({ options, detail, onChangeInvoice }: Props) 
           <DocumentTotals label="Estimated refund" value={formatMoney(total)} valueTestId="srn-total" note="Estimated refund: quantity x rate plus GST. Final amounts are set when the return is posted." noteTestId="srn-estimate-note" />
         </div>
         <p className="text-[12.5px] text-ink-3" data-testid="srn-draft-note">
-          This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can&rsquo;t be edited; cancel it and write it again. A return without the original bill and exchange are not available.
+          {editing ? "This return stays a draft." : "This saves a draft."} Stock and the credit note are not touched until the return is posted. {editing ? "The invoice, the number, the date and the branch stay as they are." : "A draft can be changed until it is posted."}
         </p>
       </DocumentForm>
       <ConfirmDialog
         open={leaving !== null}
         onOpenChange={(open) => !open && setLeaving(null)}
         title="Leave without saving?"
-        description="The return you started is not saved. It will be lost."
+        description={editing ? "Your changes are not saved. The return stays as it was." : "The return you started is not saved. It will be lost."}
         confirmLabel="Leave"
         tone="destructive"
-        onConfirm={() => (leaving === "invoice" ? onChangeInvoice() : router.push(SALES_RETURNS_HREF))}
+        onConfirm={() => (leaving === "invoice" ? onChangeInvoice() : router.push(back))}
       />
     </>
   );

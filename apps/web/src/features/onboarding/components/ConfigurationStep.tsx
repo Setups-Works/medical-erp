@@ -142,7 +142,7 @@ function ConfigurationFormView({ options, current, save, onError }: { options: O
           </fieldset>
         ))}
         <p className="text-[12.5px] text-ink-3">
-          A discount limit for each role is set in Settings. Logo and signature images come in a later release. Everything here can be changed in Settings at any time.
+          A discount limit for each role is set in Settings. Your logo and how a bill looks are set in the print designer. Everything here can be changed in Settings at any time.
         </p>
       </form>
       <GstSetupSection />

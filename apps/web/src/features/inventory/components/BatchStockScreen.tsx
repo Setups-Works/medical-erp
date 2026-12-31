@@ -27,7 +27,7 @@ import {
 } from "../utils";
 import { StockItemSheet } from "./StockItemSheet";
 
-const VALUATION_NOTE = "Valued at each batch’s landed cost, else its purchase rate (rule to be confirmed).";
+const VALUATION_NOTE = "Valued at each batch’s landed cost, else its purchase rate.";
 
 type SelectedItem = { itemId?: string; itemName?: string; itemCode?: string };
 

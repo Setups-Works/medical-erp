@@ -79,7 +79,7 @@ function MedicineSearch({ error, onPick }: SearchProps) {
       searching={hits.isFetching}
       active={Boolean(q)}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the medicines.") : null}
-      emptyText="No active medicine matches."
+      emptyText="No active medicine matches." emptyAdd="medicine"
       fieldError={error}
       required
       onPick={(id) => onPick(id, hits.data?.items?.find((i) => i.id === id)?.name ?? "")}

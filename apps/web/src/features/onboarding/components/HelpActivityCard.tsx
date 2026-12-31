@@ -4,7 +4,7 @@ import { useState } from "react";
 import type { HelpView } from "@marunthagam/api-client";
 import { Button, Callout, Card } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
-import { NOT_USABLE_YET, formatInstantInZone } from "../help";
+import { formatInstantInZone } from "../help";
 import { useSupportEvents } from "../queries";
 
 const STEP = 20;
@@ -24,7 +24,6 @@ export function HelpActivityCard({ help }: { help: HelpView }) {
         <h2 className="text-[15px] font-medium text-ink">What support did</h2>
         <p className="mt-1 text-[13.5px] text-ink-2">Everything support does with your access is listed here, with who did it and when.</p>
       </div>
-      <p className="text-[13px] text-ink-3">{NOT_USABLE_YET}</p>
       {events.length === 0 ? (
         <p className="rounded-tile px-4 py-3 text-[13.5px] text-ink-2 shadow-[inset_0_0_0_1px_var(--line)]" data-testid="help-activity-empty">
           No support activity yet.

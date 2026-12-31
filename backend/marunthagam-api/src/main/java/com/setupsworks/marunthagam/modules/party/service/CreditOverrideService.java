@@ -1,8 +1,5 @@
 package com.setupsworks.marunthagam.modules.party.service;
 
-import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
-import com.setupsworks.marunthagam.common.money.CreditRules;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
@@ -15,22 +12,28 @@ import java.util.Optional;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.money.CreditRules;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
-import com.setupsworks.marunthagam.modules.party.repository.CreditStore;
-import com.setupsworks.marunthagam.modules.party.repository.CreditStore.Customer;
-import com.setupsworks.marunthagam.modules.party.repository.CreditStore.OverrideRow;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
+import com.setupsworks.marunthagam.modules.party.domain.CreditOverride;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditOverrideResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditStandingResponse;
+import com.setupsworks.marunthagam.modules.party.mapper.CreditMapper;
+import com.setupsworks.marunthagam.modules.party.mapper.TwoDecimals;
+import com.setupsworks.marunthagam.modules.party.repository.CreditOverrideRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
+import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,108 +49,122 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CreditOverrideService implements CreditGate {
 
-    public static final String GRANT = "credit.override.grant";
-
     private static final Pattern MONEY = Pattern.compile("^\\d{1,12}(\\.\\d{1,2})?$");
 
-    private final CreditStore store;
+    private final PartyRepository parties;
+    private final CreditOverrideRepository overrides;
+    private final CreditMapper mapper;
     private final CreditProperties properties;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final AuditPeople people;
     private final Clock clock;
     private final CustomerDues dues;
     private final SettingsFacade settings;
 
-    CreditOverrideService(CreditStore store, CreditProperties properties, PermissionChecker permissions,
-            AuditRecorder audit, AuditPeople people, Clock clock,
-            CustomerDues dues, SettingsFacade settings) {
-        this.dues = dues;
-        this.settings = settings;
-        this.store = store;
+    CreditOverrideService(PartyRepository parties, CreditOverrideRepository overrides, CreditMapper mapper,
+            CreditProperties properties, AuditRecorder audit, AuditPeople people, Clock clock, CustomerDues dues,
+            SettingsFacade settings) {
+        this.parties = parties;
+        this.overrides = overrides;
+        this.mapper = mapper;
         this.properties = properties;
-        this.permissions = permissions;
         this.audit = audit;
         this.people = people;
         this.clock = clock;
+        this.dues = dues;
+        this.settings = settings;
     }
 
-    /** {@code status}: ACTIVE (can still be used now), USED, REVOKED or EXPIRED. Money is a decimal string. */
-    @Schema(name = "CreditOverride")
-    public record OverrideView(UUID id, String amount, Instant validUntil, String reason, String status,
-            String grantedBy, Instant grantedAt, String revokedBy, Instant revokedAt, Instant usedAt,
-            UUID usedDocumentId, String usedAmount) {
-    }
-
+    /** The caller has checked {@code credit.override.grant}. */
     @Transactional
-    public OverrideView grant(UUID customerId, String amountText, Instant validUntil, String reasonText) {
-        permissions.require(GRANT);
+    public CreditOverrideResponse grant(UUID customerId, String amountText, Instant validUntil, String reasonText) {
         UUID tenantId = TenantContext.requireTenantId();
-        Customer customer = store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
-        if (customer.merged()) {
-            throw PartyMergeService.merged();
+        Party customer = customer(tenantId, customerId);
+        if (customer.isMerged()) {
+            throw PartyErrors.merged();
         }
         // Credit days alone stop nothing unless the business blocks on overdue bills.
-        if (customer.effective().limit() == null && customer.maxOpenBills() == null
-                && customer.maxBillAgeDays() == null && !blocksOnOverdue(customer)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_CREDIT_NO_LIMIT",
+        if (customer.effectiveCredit().limit() == null && customer.getCreditMaxOpenBills() == null
+                && customer.getCreditMaxBillAgeDays() == null && !blocksOnOverdue(customer)) {
+            throw PartyErrors.refused("PARTY_CREDIT_NO_LIMIT",
                     "This customer has no credit rule, so there is nothing to override.");
         }
         BigDecimal amount = amount(amountText);
         String reason = CreditTermsService.reason(reasonText);
-        Instant now = store.databaseNow();
+        Instant now = overrides.databaseNow();
         if (validUntil == null || !validUntil.isAfter(now)
                 || validUntil.isAfter(now.plus(properties.overrideMaxHours(), ChronoUnit.HOURS))) {
-            throw CreditTermsService.bad("PARTY_CREDIT_OVERRIDE_UNTIL_INVALID",
+            throw PartyErrors.invalid("PARTY_CREDIT_OVERRIDE_UNTIL_INVALID",
                     "Choose a time in the future, at most " + properties.overrideMaxHours() + " hours from now.");
         }
         UUID by = TenantContext.userId().orElse(null);
-        store.expireStale(tenantId, customerId, by, now);
-        UUID id = CreditStore.newId();
-        if (!store.insertOverride(tenantId, id, customerId, amount, validUntil, reason, by, now)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_CREDIT_OVERRIDE_EXISTS",
-                    "This customer already has an override in force. Revoke it before granting another.");
+        CreditOverride active = overrides.findActiveForUpdate(tenantId, customerId).orElse(null);
+        if (active != null) {
+            if (active.isLive(now)) {
+                throw alreadyInForce();
+            }
+            active.expire(by, now);
+            overrides.flush(); // before the insert: the unique index allows one ACTIVE row
+        }
+        CreditOverride granted;
+        try {
+            granted = overrides.saveAndFlush(new CreditOverride(customer, amount, validUntil, reason, by, now));
+        } catch (DataIntegrityViolationException e) {
+            throw alreadyInForce();
         }
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("kind", "OVERRIDE_GRANTED");
-        after.put("amount", CreditTermsService.text(amount));
+        after.put("amount", TwoDecimals.text(amount));
         after.put("validUntil", validUntil.toString());
         after.put("reason", reason);
         audit.record(AuditEvent.of(AuditAction.GRANT, AuditEntity.CUSTOMER_CREDIT, customerId,
-                "Allowed one bill above the credit limit of " + customer.name()).after(after));
-        return view(store.override(tenantId, customerId, id).orElseThrow(), names(tenantId));
+                "Allowed one bill above the credit limit of " + customer.getName()).after(after));
+        return view(granted, now, people.names(tenantId));
     }
 
     @Transactional
-    public OverrideView revoke(UUID customerId, UUID overrideId) {
-        permissions.require(GRANT);
+    public CreditOverrideResponse revoke(UUID customerId, UUID overrideId) {
         UUID tenantId = TenantContext.requireTenantId();
-        Customer customer = store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
-        OverrideRow existing = store.override(tenantId, customerId, overrideId).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PARTY_CREDIT_OVERRIDE_NOT_FOUND", "This override doesn't exist."));
-        if (!store.revoke(tenantId, customerId, overrideId, TenantContext.userId().orElse(null), clock.instant())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_CREDIT_OVERRIDE_NOT_ACTIVE",
+        Party customer = customer(tenantId, customerId);
+        CreditOverride override = overrides.findForUpdate(tenantId, customerId, overrideId)
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_CREDIT_OVERRIDE_NOT_FOUND",
+                        "This override doesn't exist."));
+        Instant now = overrides.databaseNow();
+        if (!override.isLive(now)) {
+            throw PartyErrors.conflict("PARTY_CREDIT_OVERRIDE_NOT_ACTIVE",
                     "This override is already used, revoked or expired.");
         }
-        Map<String, Object> before = new LinkedHashMap<>();
-        before.put("amount", CreditTermsService.text(existing.amount()));
+        override.revoke(TenantContext.userId().orElse(null), clock.instant());
+        overrides.saveAndFlush(override);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("kind", "OVERRIDE_REVOKED");
-        after.put("amount", CreditTermsService.text(existing.amount()));
-        after.put("reason", existing.reason());
+        after.put("amount", TwoDecimals.text(override.getAmount()));
+        after.put("reason", override.getReason());
         audit.record(AuditEvent.of(AuditAction.REVOKE, AuditEntity.CUSTOMER_CREDIT, customerId,
-                "Took back the credit override of " + customer.name()).before(before).after(after));
-        return view(store.override(tenantId, customerId, overrideId).orElseThrow(), names(tenantId));
+                "Took back the credit override of " + customer.getName())
+                .before(Map.of("amount", TwoDecimals.text(override.getAmount()))).after(after));
+        return view(override, now, people.names(tenantId));
     }
 
     /** Newest first, including used, revoked and expired ones. */
     @Transactional(readOnly = true)
-    public List<OverrideView> list(UUID customerId) {
-        permissions.require(CreditTermsService.VIEW);
+    public List<CreditOverrideResponse> list(UUID customerId) {
         UUID tenantId = TenantContext.requireTenantId();
-        store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
-        Map<UUID, String> names = names(tenantId);
-        return store.overrides(tenantId, customerId).stream().map(o -> view(o, names)).toList();
+        customer(tenantId, customerId);
+        Map<UUID, String> names = people.names(tenantId);
+        Instant now = overrides.databaseNow();
+        return overrides.findOfParty(tenantId, customerId).stream().map(o -> view(o, now, names)).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public CreditStandingResponse standing(UUID customerId) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Party c = customer(tenantId, customerId);
+        CustomerDues.Dues d = dues.of(tenantId, customerId);
+        List<String> warnings = CreditRules.breaches(c.effectiveCredit().limit(), d.outstanding(), blocksOnOverdue(c),
+                d.overdue(), c.getCreditMaxOpenBills(), d.openBills(), c.getCreditMaxBillAgeDays(), d.oldestBillDays())
+                .stream().map(b -> "Customer is " + b.words() + ".").toList();
+        return mapper.toStanding(c, d, warnings, live(tenantId, customerId).orElse(null));
     }
 
     // ---------------------------------------------------------------- CreditGate (the sales posting)
@@ -156,106 +173,89 @@ public class CreditOverrideService implements CreditGate {
     @Transactional
     public Decision enforce(UUID tenantId, UUID customerId, BigDecimal outstanding, BigDecimal unposted,
             BigDecimal bill, UUID documentId) {
-        Customer customer = store.customer(tenantId, customerId).orElse(null);
+        Party customer = parties.findCustomer(tenantId, customerId).orElse(null);
         // PTY-12: the customer's own limit, else their group's.
-        BigDecimal limit = customer == null ? null : customer.effective().limit();
+        BigDecimal limit = customer == null ? null : customer.effectiveCredit().limit();
         BigDecimal exposure = outstanding.add(unposted).add(bill);
-        BigDecimal shown = limit == null ? null : scale(limit);
+        BigDecimal shown = limit == null ? null : twoPlaces(limit);
         if (customer == null || bill.signum() == 0) {
-            return new Decision(true, false, scale(exposure), shown, List.of());
+            return new Decision(true, false, twoPlaces(exposure), shown, List.of());
         }
         List<CreditRules.Breach> broken = breaches(tenantId, customer, exposure);
         if (broken.isEmpty()) {
-            return new Decision(true, false, scale(exposure), shown, broken);
+            return new Decision(true, false, twoPlaces(exposure), shown, broken);
         }
-        Optional<OverrideRow> used = store.consume(tenantId, customerId, bill, documentId,
-                TenantContext.userId().orElse(null), clock.instant());
-        if (used.isEmpty()) {
-            return new Decision(false, false, scale(exposure), shown, broken);
+        Instant now = overrides.databaseNow();
+        CreditOverride override = overrides.findActiveForUpdate(tenantId, customerId)
+                .filter(o -> o.isLive(now) && o.covers(bill)).orElse(null);
+        if (override == null) {
+            return new Decision(false, false, twoPlaces(exposure), shown, broken);
         }
+        override.use(bill, documentId, TenantContext.userId().orElse(null), clock.instant());
+        overrides.saveAndFlush(override);
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("kind", "OVERRIDE_USED");
-        after.put("amount", CreditTermsService.text(used.get().amount()));
-        after.put("billValue", CreditTermsService.text(bill));
+        after.put("amount", TwoDecimals.text(override.getAmount()));
+        after.put("billValue", TwoDecimals.text(bill));
         after.put("documentId", documentId == null ? null : documentId.toString());
-        after.put("reason", used.get().reason());
+        after.put("reason", override.getReason());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.CUSTOMER_CREDIT, customerId,
-                "A bill went past the credit rules of " + customer.name() + " on an override").after(after));
-        return new Decision(true, true, scale(exposure), shown, broken);
+                "A bill went past the credit rules of " + customer.getName() + " on an override").after(after));
+        return new Decision(true, true, twoPlaces(exposure), shown, broken);
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<ActiveOverride> activeOverride(UUID tenantId, UUID customerId) {
-        return Optional.ofNullable(store.live(tenantId, List.of(customerId)).get(customerId))
-                .map(o -> new ActiveOverride(o.id(), o.amount(), o.validUntil(), o.reason()));
-    }
-
-    /** Where a customer stands against their credit rules, for the billing screens. */
-    @Schema(name = "CreditStanding")
-    public record Standing(String outstanding, String overdue, String creditLimit, Integer creditDays, int openBills,
-            Integer maxOpenBills, Long oldestBillDays, Integer maxBillAgeDays, Integer averagePaymentDays,
-            List<String> warnings, String overrideAmount, Instant overrideUntil) {
-    }
-
-    @Transactional(readOnly = true)
-    public Standing standing(UUID customerId) {
-        if (!permissions.has(CreditTermsService.VIEW) && !permissions.has("sales.order.manage")
-                && !permissions.has("sales.invoice.create")) {
-            permissions.require(CreditTermsService.VIEW);
-        }
-        UUID tenantId = TenantContext.requireTenantId();
-        Customer c = store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
-        CustomerDues.Dues d = dues.of(tenantId, customerId);
-        var terms = c.effective();
-        List<String> warnings = CreditRules.breaches(terms.limit(), d.outstanding(), blocksOnOverdue(c),
-                d.overdue(), c.maxOpenBills(), d.openBills(), c.maxBillAgeDays(), d.oldestBillDays()).stream()
-                .map(b -> "Customer is " + b.words() + ".").toList();
-        OverrideRow live = store.live(tenantId, List.of(customerId)).get(customerId);
-        return new Standing(CreditTermsService.text(d.outstanding()), CreditTermsService.text(d.overdue()),
-                CreditTermsService.text(terms.limit()), terms.days(), d.openBills(), c.maxOpenBills(),
-                d.oldestBillDays(), c.maxBillAgeDays(), d.averagePaymentDays(), warnings,
-                live == null ? null : CreditTermsService.text(live.amount()), live == null ? null : live.validUntil());
-    }
-
-    private boolean blocksOnOverdue(Customer c) {
-        return c.effective().days() != null && settings.flag("credit.block_on_overdue");
-    }
-
-    /** The dues are only read when a rule beyond the value limit applies. */
-    private List<CreditRules.Breach> breaches(UUID tenantId, Customer c, BigDecimal exposure) {
-        boolean overdue = blocksOnOverdue(c);
-        CustomerDues.Dues d = overdue || c.maxOpenBills() != null || c.maxBillAgeDays() != null
-                ? dues.of(tenantId, c.id()) : null;
-        return CreditRules.breaches(c.effective().limit(), exposure, overdue,
-                d == null ? BigDecimal.ZERO : d.overdue(), c.maxOpenBills(), d == null ? 0 : d.openBills(),
-                c.maxBillAgeDays(), d == null ? null : d.oldestBillDays());
+        return live(tenantId, customerId)
+                .map(o -> new ActiveOverride(o.getId(), o.getAmount(), o.getValidUntil(), o.getReason()));
     }
 
     // ---------------------------------------------------------------- helpers
+
+    private Party customer(UUID tenantId, UUID customerId) {
+        return parties.findCustomer(tenantId, customerId).orElseThrow(PartyErrors::customerNotFound);
+    }
+
+    private Optional<CreditOverride> live(UUID tenantId, UUID customerId) {
+        return overrides.findLive(tenantId, List.of(customerId), overrides.databaseNow()).stream().findFirst();
+    }
+
+    private boolean blocksOnOverdue(Party c) {
+        return c.effectiveCredit().days() != null && settings.flag("credit.block_on_overdue");
+    }
+
+    /** The dues are only read when a rule beyond the value limit applies. */
+    private List<CreditRules.Breach> breaches(UUID tenantId, Party c, BigDecimal exposure) {
+        boolean overdue = blocksOnOverdue(c);
+        CustomerDues.Dues d = overdue || c.getCreditMaxOpenBills() != null || c.getCreditMaxBillAgeDays() != null
+                ? dues.of(tenantId, c.getId()) : null;
+        return CreditRules.breaches(c.effectiveCredit().limit(), exposure, overdue,
+                d == null ? BigDecimal.ZERO : d.overdue(), c.getCreditMaxOpenBills(), d == null ? 0 : d.openBills(),
+                c.getCreditMaxBillAgeDays(), d == null ? null : d.oldestBillDays());
+    }
 
     private BigDecimal amount(String text) {
         String raw = text == null ? "" : text.trim();
         if (!MONEY.matcher(raw).matches() || new BigDecimal(raw).signum() <= 0
                 || new BigDecimal(raw).compareTo(properties.maxLimit()) > 0) {
-            throw CreditTermsService.bad("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID",
+            throw PartyErrors.invalid("PARTY_CREDIT_OVERRIDE_AMOUNT_INVALID",
                     "Enter the bill value you allow, above 0, with up to 2 decimals.");
         }
         return new BigDecimal(raw);
     }
 
-    private Map<UUID, String> names(UUID tenantId) {
-        return people.names(tenantId);
+    private CreditOverrideResponse view(CreditOverride o, Instant now, Map<UUID, String> names) {
+        return mapper.toOverride(o, o.statusAt(now), names.get(o.getGrantedBy()),
+                o.getRevokedBy() == null ? null : names.get(o.getRevokedBy()));
     }
 
-    private static OverrideView view(OverrideRow o, Map<UUID, String> names) {
-        return new OverrideView(o.id(), CreditTermsService.text(o.amount()), o.validUntil(), o.reason(),
-                o.effectiveStatus(), names.get(o.grantedBy()), o.grantedAt(),
-                o.revokedBy() == null ? null : names.get(o.revokedBy()), o.revokedAt(), o.usedAt(),
-                o.usedDocumentId(), CreditTermsService.text(o.usedAmount()));
-    }
-
-    private static BigDecimal scale(BigDecimal v) {
+    private static BigDecimal twoPlaces(BigDecimal v) {
         return v.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    private static MarunthagamException alreadyInForce() {
+        return PartyErrors.conflict("PARTY_CREDIT_OVERRIDE_EXISTS",
+                "This customer already has an override in force. Revoke it before granting another.");
     }
 }

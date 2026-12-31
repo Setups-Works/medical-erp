@@ -47,7 +47,7 @@ function MatchForm({ offer, onClose }: { offer: OfferRef; onClose: () => void })
           searching={hits.isFetching}
           active={Boolean(q)}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search your medicines.") : null}
-          emptyText="None of your medicines match. Add it under Medicines first."
+          emptyText="None of your medicines match." emptyAdd="medicine"
           disabled={match.isPending}
           onPick={(itemId) => match.mutate({ id: offer.id, itemId }, { onSuccess: onClose })}
         />

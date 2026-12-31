@@ -1,6 +1,5 @@
 package com.setupsworks.marunthagam.modules.catalog.domain;
 
-import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.OutputStreamWriter;
@@ -19,7 +18,7 @@ import org.apache.commons.csv.CSVPrinter;
  * tab or carriage return, gets a leading apostrophe so Excel shows it as text instead of running it as a formula.
  * The same rule as the import's error file (kept here because modules may not use each other's domain classes).
  */
-public final class MedicineCsv implements Closeable {
+public final class MedicineCsv implements MedicineFile {
 
     /** The byte-order mark as a character; written once, before the header. */
     public static final char BOM = '﻿';
@@ -37,8 +36,14 @@ public final class MedicineCsv implements Closeable {
     }
 
     /** One medicine; a null cell is an empty cell. */
+    @Override
     public void row(List<String> cells) throws IOException {
         printer.printRecord(cells.stream().map(MedicineCsv::safe).toList());
+    }
+
+    @Override
+    public void finish() throws IOException {
+        printer.flush();
     }
 
     @Override

@@ -15,10 +15,10 @@ function basePrefix(code: string): string {
   return text.slice(0, PREFIX_MAX);
 }
 
-/** One editable suggestion per document type without a series; no prefix repeats one already in use. */
-export function suggestSeries(types: { code?: string; label?: string }[], existing: { docType?: string; prefix?: string }[]): SeriesSuggestion[] {
+/** One editable suggestion per document type without a series; no prefix repeats one already in use, in this branch or in `usedPrefixes` of the others. */
+export function suggestSeries(types: { code?: string; label?: string }[], existing: { docType?: string; prefix?: string }[], usedPrefixes: readonly string[] = []): SeriesSuggestion[] {
   const have = new Set(existing.map((s) => s.docType));
-  const taken = new Set(existing.map((s) => (s.prefix ?? "").toUpperCase()));
+  const taken = new Set([...existing.map((s) => s.prefix ?? ""), ...usedPrefixes].map((p) => p.toUpperCase()));
   const out: SeriesSuggestion[] = [];
   for (const t of types) {
     if (!t.code || have.has(t.code)) continue;

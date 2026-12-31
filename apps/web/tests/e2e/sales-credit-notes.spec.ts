@@ -2,11 +2,10 @@ import { expect, test, type Page } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Credit notes (RET-02, read only) on the MSW mocks: the honest empty state, thirty made-up notes over two pages with the
+ * Credit notes (RET-02) on the MSW mocks: the honest empty state, thirty made-up notes over two pages with the
  * figures of the whole filtered set, the search, status, settlement and date filters, the date-range message, a details
- * drawer with the totals, "New credit note" disabled as "Not built yet" with the API's reason plus the refund / adjust /
- * carry forward block, a failed load with Try again, a person without the permission and the keyboard. Nothing can be
- * created here: no posted sales return exists.
+ * drawer with the totals, "New credit note" opening the sales return form, the "where these are done" block, printing with
+ * copy numbers, a failed load with Try again, a person without the permission and the keyboard.
  */
 const rowsOf = (page: Page) => page.locator('[data-testid="scn-table"] tbody tr, [data-testid="scn-row"]');
 const setFlag = (page: Page, value: string | null) =>
@@ -14,15 +13,15 @@ const setFlag = (page: Page, value: string | null) =>
 const figures = (page: Page) => page.getByTestId("report-figures");
 
 test.describe("sales credit notes", () => {
-  test("an empty list says no credit notes yet, shows zero figures and the disabled action", async ({ page }) => {
+  test("an empty list says no credit notes yet, shows zero figures and how one is made", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/sales/credit-notes/");
     await expect(page.getByRole("heading", { level: 1, name: "Credit notes" })).toBeVisible();
-    await expect(page.getByText("No credit notes yet. Credit notes appear here once counter billing and returns are in.")).toBeVisible();
+    await expect(page.getByText("No credit notes yet. Posting a sales return makes one.")).toBeVisible();
     await expect(figures(page)).toContainText("Credit notes");
     await expect(figures(page)).toContainText("₹0.00");
-    await expect(page.getByTestId("scn-not-built")).toContainText("raised by posting a sales return");
-    await expect(page.getByTestId("scn-header-actions").getByRole("button", { name: "New credit note" })).toBeDisabled();
+    await expect(page.getByTestId("scn-how")).toContainText("raised by posting a sales return");
+    await expect(page.getByTestId("scn-header-actions").getByRole("button", { name: "New credit note" })).toBeEnabled();
   });
 
   test("notes show words for status and settlement, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {
@@ -127,9 +126,47 @@ test.describe("sales credit notes", () => {
     await expect(drawer.getByTestId("scn-drawer-totals")).toContainText("SGST");
     await expect(drawer.getByTestId("scn-drawer-totals")).not.toContainText("IGST");
     await expect(drawer.getByTestId("scn-drawer-net")).toContainText("₹");
-    await expect(drawer.getByTestId("scn-drawer-not-built")).toContainText("Printing is not built yet");
+    await expect(drawer.getByTestId("scn-print")).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(drawer).toBeHidden();
+  });
+
+  test("a posted note prints: the first is the original, the next says duplicate copy 2", async ({ page }) => {
+    await page.addInitScript(() => {
+      window.print = () => void sessionStorage.setItem("e2e.printed", String(Number(sessionStorage.getItem("e2e.printed") ?? 0) + 1));
+    });
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto("/sales/credit-notes/");
+    await page.getByTestId("scn-search").fill("4030");
+    await expect(rowsOf(page)).toHaveCount(1);
+    await rowsOf(page).first().getByTestId("scn-open").click();
+    await page.getByTestId("scn-print").click();
+    await expect(page).toHaveURL(/\/sales\/credit-notes\/print\/\?id=/);
+    const sheet = page.getByTestId("credit-note-sheet");
+    await expect(sheet).toContainText("CREDIT NOTE");
+    await expect(sheet).toContainText("CN/26-27/4030");
+    await expect(sheet).toContainText("INV/26-27/2030");
+    await expect(sheet).toContainText("GSTIN 33AAAAA0000A1Z5");
+    await expect(sheet).toContainText("5 Sample Road");
+    await expect(sheet).toContainText("Sample Tablet 500");
+    await expect(sheet).toContainText("Authorised signature");
+    await expect(page.getByTestId("scn-print-status")).toContainText("Not printed yet");
+    await page.getByTestId("scn-print-button").click();
+    await expect(page.getByTestId("scn-print-status")).toContainText("Printed as the original.");
+    await expect(sheet).not.toContainText("Duplicate copy");
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("e2e.printed"))).toBe("1");
+    await page.reload();
+    await page.getByRole("button", { name: "Print duplicate copy 2" }).click();
+    await expect(page.getByTestId("scn-print-status")).toContainText("Printed as duplicate copy 2.");
+    await expect(sheet.getByTestId("scn-duplicate-mark")).toContainText("Duplicate copy 2");
+    await page.keyboard.press("Escape");
+    await expect(page).toHaveURL(/\/sales\/credit-notes\/$/);
+    // A draft (10th letter 5) has nothing to print, and an unknown note says so.
+    await page.goto("/sales/credit-notes/print/?id=00000000-0000-4000-8000-000000070005");
+    await expect(page.getByTestId("scn-print-error")).toContainText("Only a posted credit note can be printed.");
+    await page.goto("/sales/credit-notes/print/?id=00000000-0000-4000-8000-0000000000ff");
+    await expect(page.getByTestId("scn-print-missing")).toBeVisible();
   });
 
   test("New credit note and the settlement actions say where they are done", async ({ page }) => {
@@ -137,12 +174,14 @@ test.describe("sales credit notes", () => {
     await setFlag(page, "many");
     await page.goto("/sales/credit-notes/");
     const actions = page.getByTestId("scn-actions");
-    await expect(page.getByTestId("scn-header-actions").getByRole("button", { name: "New credit note" })).toBeDisabled();
+    await expect(page.getByTestId("scn-header-actions").getByRole("button", { name: "New credit note" })).toBeEnabled();
     await expect(actions).toContainText("Where these are done");
-    await expect(actions.getByTestId("scn-action-new_credit_note")).toContainText("raised from a posted sales return");
+    await expect(actions.getByTestId("scn-action-new_credit_note")).toContainText("raised by posting a sales return");
     await expect(actions.getByTestId("scn-action-refund")).toContainText("The settlement is chosen when the sales return is posted");
     await expect(actions.getByTestId("scn-action-adjust_outstanding")).toContainText("Adjust against outstanding");
     await expect(actions.getByTestId("scn-action-carry_forward")).toContainText("Use on future bills");
+    await page.getByRole("button", { name: "New credit note" }).click();
+    await expect(page).toHaveURL(/\/sales\/returns\/new\/$/);
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

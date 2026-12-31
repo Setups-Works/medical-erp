@@ -7,14 +7,15 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.modules.sales.api.FieldSelling;
+import com.setupsworks.marunthagam.modules.sales.api.RetailerOrdering;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderRepository;
+
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
-import com.setupsworks.marunthagam.modules.sales.api.FieldSelling;
-import com.setupsworks.marunthagam.modules.sales.api.RetailerOrdering;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderStore;
 
 /** {@link FieldSelling}: bound parameters, tenant filter plus RLS. */
 @Service
@@ -22,9 +23,9 @@ class FieldSellingService implements FieldSelling {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final SalesOrderService orders;
-    private final SalesOrderStore store;
+    private final SalesOrderRepository store;
 
-    FieldSellingService(NamedParameterJdbcTemplate jdbc, SalesOrderService orders, SalesOrderStore store) {
+    FieldSellingService(NamedParameterJdbcTemplate jdbc, SalesOrderService orders, SalesOrderRepository store) {
         this.jdbc = jdbc;
         this.orders = orders;
         this.store = store;
@@ -71,7 +72,7 @@ class FieldSellingService implements FieldSelling {
     @Override
     @Transactional(readOnly = true)
     public Map<UUID, RetailerOrdering.OrderView> orders(UUID tenantId, Collection<UUID> orderIds) {
-        return store.findAll(tenantId, orderIds).stream()
-                .collect(Collectors.toMap(SalesOrderStore.Header::id, o -> RetailerOrderingService.view(o, List.of())));
+        return store.findByTenantIdAndIdIn(tenantId, orderIds).stream()
+                .collect(Collectors.toMap(SalesOrder::getId, o -> RetailerOrderingService.view(o, List.of())));
     }
 }

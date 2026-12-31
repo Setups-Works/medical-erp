@@ -1,28 +1,27 @@
 package com.setupsworks.marunthagam.modules.party.web;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.party.dto.request.CreditOverrideAskRequest;
+import com.setupsworks.marunthagam.modules.party.dto.request.CreditOverrideRequest;
+import com.setupsworks.marunthagam.modules.party.dto.request.CreditTermsRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditHistoryResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditOverrideAskResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditOverrideResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditStandingResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.CreditTermsResponse;
 import com.setupsworks.marunthagam.modules.party.service.CreditOverrideRequestService;
 import com.setupsworks.marunthagam.modules.party.service.CreditOverrideService;
-import com.setupsworks.marunthagam.modules.party.service.CreditOverrideService.OverrideView;
 import com.setupsworks.marunthagam.modules.party.service.CreditTermsService;
-import com.setupsworks.marunthagam.modules.party.service.CreditTermsService.CreditTerms;
-import com.setupsworks.marunthagam.modules.party.service.CreditTermsService.HistoryEntry;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,35 +38,16 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Credit limit page, write side (PTY-07): change a customer's credit limit and days with a reason, read the history,
- * grant / list / revoke an override. The list itself is in reporting (it needs the outstanding). Permissions in the
- * services; tenant from the token only.
+ * grant / list / revoke an override. The list itself is in reporting (it needs the outstanding). Permissions are
+ * checked here; tenant from the token only.
  */
 @RestController
 @RequestMapping(path = "/api/v1/credit/customers", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Credit limit", description = "A customer's credit limit, credit days and overrides.")
 class CreditController {
 
-    private static final String LIMIT_MESSAGE = "Enter a credit limit with up to 2 decimals, or leave it empty.";
-
-    @Schema(name = "CreditTermsRequest")
-    record TermsRequest(
-            @Size(max = 20) @Pattern(regexp = "^$|^\\d{1,12}(\\.\\d{1,2})?$", message = LIMIT_MESSAGE) String creditLimit,
-            @Min(value = 0, message = "Enter credit days from 0 to 365.") Integer creditDays,
-            @Min(1) @jakarta.validation.constraints.Max(1000) Integer maxOpenBills,
-            @Min(1) @jakarta.validation.constraints.Max(3660) Integer maxBillAgeDays,
-            @NotBlank(message = "Give a reason of 3 to 200 characters.")
-            @Size(min = 3, max = 200, message = "Give a reason of 3 to 200 characters.") String reason) {
-    }
-
-    @Schema(name = "CreditOverrideRequest")
-    record OverrideRequest(
-            @NotBlank(message = "Enter the bill value you allow, above 0, with up to 2 decimals.") @Size(max = 20)
-            @Pattern(regexp = "^\\d{1,12}(\\.\\d{1,2})?$", message = "Enter the bill value you allow, above 0, with up to 2 decimals.")
-            String amount,
-            @NotNull(message = "Choose a time in the future.") Instant validUntil,
-            @NotBlank(message = "Give a reason of 3 to 200 characters.")
-            @Size(min = 3, max = 200, message = "Give a reason of 3 to 200 characters.") String reason) {
-    }
+    private static final String VIEW = "party.outstanding.view";
+    private static final String GRANT = "credit.override.grant";
 
     private final CreditTermsService terms;
     private final CreditOverrideService overrides;
@@ -88,12 +68,11 @@ class CreditController {
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND (also a supplier, a doctor or another tenant's customer)")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PARTY_MERGED")
     @PutMapping(path = "/{id}/terms", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CreditTerms> setTerms(@PathVariable UUID id,
+    @RequiresPermission("party.credit.manage")
+    ResponseEntity<CreditTermsResponse> setTerms(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody TermsRequest r) {
-        CreditTerms saved = terms.setTerms(id, r.creditLimit(), r.creditDays(), r.maxOpenBills(),
-                r.maxBillAgeDays(), r.reason(),
-                Versions.fromIfMatch(ifMatch));
+            @Valid @RequestBody CreditTermsRequest r) {
+        CreditTermsResponse saved = terms.setTerms(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(saved.version())).body(saved);
     }
 
@@ -104,7 +83,8 @@ class CreditController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
     @GetMapping("/{id}/standing")
-    CreditOverrideService.Standing standing(@PathVariable UUID id) {
+    @RequiresPermission({ VIEW, "sales.order.manage", "sales.invoice.create" })
+    CreditStandingResponse standing(@PathVariable UUID id) {
         return overrides.standing(id);
     }
 
@@ -115,7 +95,8 @@ class CreditController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
     @GetMapping("/{id}/history")
-    List<HistoryEntry> history(@PathVariable UUID id) {
+    @RequiresPermission(VIEW)
+    List<CreditHistoryResponse> history(@PathVariable UUID id) {
         return terms.history(id);
     }
 
@@ -130,13 +111,10 @@ class CreditController {
     @ApiResponse(responseCode = "409", description = "PARTY_CREDIT_OVERRIDE_EXISTS, PARTY_MERGED")
     @ApiResponse(responseCode = "422", description = "PARTY_CREDIT_NO_LIMIT")
     @PostMapping(path = "/{id}/overrides", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OverrideView> grant(@PathVariable UUID id, @Valid @RequestBody OverrideRequest r) {
-        OverrideView granted = overrides.grant(id, r.amount(), r.validUntil(), r.reason());
+    @RequiresPermission(GRANT)
+    ResponseEntity<CreditOverrideResponse> grant(@PathVariable UUID id, @Valid @RequestBody CreditOverrideRequest r) {
+        CreditOverrideResponse granted = overrides.grant(id, r.amount(), r.validUntil(), r.reason());
         return ResponseEntity.status(HttpStatus.CREATED).body(granted);
-    }
-
-    @Schema(name = "CreditOverrideAskRequest")
-    record AskRequest(String amount, String note) {
     }
 
     @Operation(operationId = "askCustomerCreditOverride", summary = "Ask a manager to let one bill go above the credit limit",
@@ -147,8 +125,9 @@ class CreditController {
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PARTY_CREDIT_OVERRIDE_REQUESTED, PARTY_MERGED")
     @PostMapping(path = "/{id}/override-requests", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<CreditOverrideRequestService.Asked> ask(@PathVariable UUID id, @RequestBody AskRequest r) {
-        return ResponseEntity.status(HttpStatus.CREATED).body(overrideRequests.ask(id, r.amount(), r.note()));
+    @RequiresPermission("approval.credit.request")
+    ResponseEntity<CreditOverrideAskResponse> ask(@PathVariable UUID id, @RequestBody CreditOverrideAskRequest r) {
+        return ResponseEntity.status(HttpStatus.CREATED).body(overrideRequests.ask(id, r));
     }
 
     @Operation(operationId = "listCustomerCreditOverrides", summary = "A customer's overrides, newest first",
@@ -157,7 +136,8 @@ class CreditController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND")
     @GetMapping("/{id}/overrides")
-    List<OverrideView> listOverrides(@PathVariable UUID id) {
+    @RequiresPermission(VIEW)
+    List<CreditOverrideResponse> listOverrides(@PathVariable UUID id) {
         return overrides.list(id);
     }
 
@@ -167,7 +147,8 @@ class CreditController {
     @ApiResponse(responseCode = "404", description = "PARTY_CUSTOMER_NOT_FOUND, PARTY_CREDIT_OVERRIDE_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PARTY_CREDIT_OVERRIDE_NOT_ACTIVE")
     @PostMapping("/{id}/overrides/{overrideId}/revoke")
-    OverrideView revoke(@PathVariable UUID id, @PathVariable UUID overrideId) {
+    @RequiresPermission(GRANT)
+    CreditOverrideResponse revoke(@PathVariable UUID id, @PathVariable UUID overrideId) {
         return overrides.revoke(id, overrideId);
     }
 }

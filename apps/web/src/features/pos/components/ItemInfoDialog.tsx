@@ -11,7 +11,7 @@ export function ItemInfoDialog({ item, onClose, onClosed }: { item: PosItem; onC
   const batches = item.batches ?? [];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[620px]" title={item.name ?? ""} description={[item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ") || "No composition recorded"} onCloseAutoFocus={(e) => { e.preventDefault(); onClosed(); }}>
+      <DialogContent className="sm:max-w-[620px]" title={item.name ?? ""} description={[item.rack && `Rack ${item.rack}`, item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ") || "No composition recorded"} onCloseAutoFocus={(e) => { e.preventDefault(); onClosed(); }}>
         <div className="flex max-h-[65dvh] flex-col gap-4 overflow-y-auto" data-testid="pos-item-info">
           <p className="flex flex-wrap items-center gap-2 text-[13px] text-ink-3">
             {item.schedule && <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge>}

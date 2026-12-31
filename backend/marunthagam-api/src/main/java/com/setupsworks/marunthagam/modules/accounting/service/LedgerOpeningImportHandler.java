@@ -9,7 +9,9 @@ import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountStore;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
+import com.setupsworks.marunthagam.modules.accounting.domain.LedgerAccount;
+import com.setupsworks.marunthagam.modules.accounting.repository.LedgerAccountRepository;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -20,6 +22,8 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportHandler;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.LookupItem;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Component;
@@ -40,12 +44,14 @@ class LedgerOpeningImportHandler implements ImportHandler {
     private static final Pattern CODE = Pattern.compile("^[A-Za-z0-9][A-Za-z0-9._/-]{0,19}$");
     private static final Pattern MONEY = Pattern.compile("^\\d{1,12}(\\.\\d{1,2})?$");
 
-    private final LedgerAccountStore store;
+    private final LedgerAccountRepository ledgers;
+    private final LookupLists lists;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    LedgerOpeningImportHandler(LedgerAccountStore store, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    LedgerOpeningImportHandler(LedgerAccountRepository ledgers, LookupLists lists, AuditRecorder audit, Clock clock) {
+        this.ledgers = ledgers;
+        this.lists = lists;
         this.audit = audit;
         this.clock = clock;
     }
@@ -102,17 +108,17 @@ class LedgerOpeningImportHandler implements ImportHandler {
         if (code == null || !CODE.matcher(code).matches()) {
             errors.add(new RowError("code", "ACCOUNTING_LEDGER_CODE_INVALID",
                     "Enter a code of up to 20 letters, digits or . _ / - ."));
-        } else if (system(tenantId, row) == null && store.codeTaken(tenantId, code)) {
+        } else if (system(tenantId, row) == null && ledgers.codeTaken(tenantId, code)) {
             errors.add(new RowError("code", "ACCOUNTING_LEDGER_CODE_TAKEN", "An account with this code already exists."));
         }
         String name = row.text("name");
         if (name == null || name.length() > 120 || name.chars().anyMatch(Character::isISOControl)) {
             errors.add(new RowError("name", "ACCOUNTING_LEDGER_NAME_INVALID",
                     "Enter the account's name, up to 120 characters."));
-        } else if (system(tenantId, row) == null && store.nameTaken(tenantId, name)) {
+        } else if (system(tenantId, row) == null && ledgers.nameTaken(tenantId, name, null)) {
             errors.add(new RowError("name", "ACCOUNTING_LEDGER_NAME_TAKEN", "An account with this name already exists."));
         }
-        if (row.text("kind") == null || store.kindCode(row.text("kind")) == null) {
+        if (kindCode(row) == null) {
             errors.add(new RowError("kind", "ACCOUNTING_LEDGER_KIND_UNKNOWN",
                     "Choose Asset, Liability, Capital and reserves, Income or Expense."));
         }
@@ -131,19 +137,18 @@ class LedgerOpeningImportHandler implements ImportHandler {
     public UUID create(ImportRow row) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID seeded = system(tenantId, row);
-        if (seeded == null && (store.codeTaken(tenantId, row.text("code")) || store.nameTaken(tenantId, row.text("name")))) {
+        if (seeded == null && (ledgers.codeTaken(tenantId, row.text("code"))
+                || ledgers.nameTaken(tenantId, row.text("name"), null))) {
             throw new ImportRowRejected(List.of(new RowError("code", "ACCOUNTING_LEDGER_CODE_TAKEN",
                     "An account with this code or name was added meanwhile.")));
         }
         BigDecimal amount = new BigDecimal(row.text("amount"));
         UUID by = TenantContext.userId().orElse(null);
-        UUID id = seeded;
-        if (id == null) {
-            id = store.insert(tenantId, row.text("code"), row.text("name"), store.kindCode(row.text("kind")), amount,
-                    side(row), by, clock.instant());
-        } else {
-            store.setOpening(tenantId, id, amount, side(row), by, clock.instant());
-        }
+        LedgerAccount ledger = seeded != null ? ledgers.findForUpdate(tenantId, seeded).orElseThrow()
+                : LedgerAccount.own(tenantId, row.text("code"), SearchText.tidy(row.text("name")), kindCode(row), null,
+                        by, clock.instant());
+        ledger.setOpening(amount, side(row), by, clock.instant());
+        UUID id = ledgers.saveAndFlush(ledger).getId();
         audit.record(AuditEvent.of(seeded == null ? AuditAction.CREATE : AuditAction.UPDATE, AuditEntity.LEDGER_ACCOUNT, id,
                 "Recorded a ledger account's opening balance from an import")
                 .after(java.util.Map.of("code", row.text("code"), "amount",
@@ -153,11 +158,25 @@ class LedgerOpeningImportHandler implements ImportHandler {
 
     /** The default-chart ledger this row names, if its opening is still to be recorded; else null. */
     private UUID system(UUID tenantId, ImportRow row) {
-        String kind = row.text("kind") == null ? null : store.kindCode(row.text("kind"));
+        String kind = kindCode(row);
+
         if (kind == null || row.text("code") == null || row.text("name") == null) {
             return null;
         }
-        return store.seededWithoutOpening(tenantId, row.text("code"), row.text("name"), kind);
+        List<UUID> found = ledgers.findSeededWithoutOpening(tenantId, row.text("code"),
+                SearchText.tidy(row.text("name")), kind);
+        return found.size() == 1 ? found.getFirst() : null;
+    }
+
+    /** The option code for a group given as its code or its label (any case), else null. */
+    private String kindCode(ImportRow row) {
+        if (row.text("kind") == null) {
+            return null;
+        }
+        String text = row.text("kind").trim();
+        return lists.options("ledger_kind").stream()
+                .filter(o -> o.code().equalsIgnoreCase(text) || o.label().equalsIgnoreCase(text))
+                .map(LookupItem::code).findFirst().orElse(null);
     }
 
     private static String side(ImportRow row) {

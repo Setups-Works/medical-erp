@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCustomerClaim } from "../customerClaimQueries";
-import { CUSTOMER_CLAIM_NOT_BUILT, canAnswerCustomerClaim, customerClaimStatus } from "../customerClaimUtils";
+import { CUSTOMER_CLAIM_NOT_BUILT, canAnswerCustomerClaim, customerClaimStatus, editCustomerClaimHref } from "../customerClaimUtils";
 import type { CustomerClaimDialogMode, CustomerClaimRef } from "./CustomerClaimActionDialog";
 
 /**
@@ -41,6 +42,9 @@ export function CustomerClaimDrawer({ id, onClose, canManage, onDialog }: { id: 
                 <Button size="sm" onClick={() => onDialog("resolve", { id: c.id ?? "", docNo: c.docNo ?? "", version: c.version ?? 0, docDate: c.docDate ?? "" })} data-testid="ccl-drawer-resolve">
                   Resolve with credit note
                 </Button>
+                <Link href={editCustomerClaimHref(c.id ?? "")} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="ccl-drawer-edit">
+                  Edit claim
+                </Link>
                 <Button size="sm" variant="outline" onClick={() => onDialog("reject", { id: c.id ?? "", docNo: c.docNo ?? "", version: c.version ?? 0, docDate: c.docDate ?? "" })} data-testid="ccl-drawer-reject">
                   Refuse claim
                 </Button>

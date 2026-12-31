@@ -1,10 +1,11 @@
 "use client";
 
+import Link from "next/link";
 import type { SupplierClaimDetail } from "@marunthagam/api-client";
 import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useClaim, useClaimAction } from "../claimQueries";
-import { CLAIM_NOT_BUILT, canAnswerClaim, canCancelClaim, canSendClaim, claimErrorMessage, claimStatus } from "../claimUtils";
+import { CLAIM_NOT_BUILT, canAnswerClaim, canCancelClaim, canEditClaim, canSendClaim, claimErrorMessage, claimStatus, editClaimHref } from "../claimUtils";
 import type { ClaimDialogMode, ClaimRef } from "./ClaimActionDialog";
 
 const ref = (c: SupplierClaimDetail): ClaimRef => ({ id: c.id ?? "", docNo: c.docNo ?? "", version: c.version ?? 0, docDate: c.docDate ?? "" });
@@ -12,7 +13,7 @@ const ref = (c: SupplierClaimDetail): ClaimRef => ({ id: c.id ?? "", docNo: c.do
 /**
  * One supplier claim in the side drawer: who and where, the batches claimed (an Expired badge when the batch was already
  * past expiry on the claim date), the total, the credit note once it arrives, and for people who can manage claims the
- * next step: Mark as sent, then Record credit note or Supplier refused; Cancel while it is still open. Fetched only while open.
+ * next step: Mark as sent, then Record credit note or Supplier refused; Edit and Cancel while it is still open. Fetched only while open.
  */
 export function ClaimDrawer({ id, onClose, canManage, onDialog, onSent }: { id: string | null; onClose: () => void; canManage: boolean; onDialog: (mode: ClaimDialogMode, claim: ClaimRef) => void; onSent: (docNo: string) => void }) {
   const claim = useClaim(id);
@@ -64,6 +65,11 @@ export function ClaimDrawer({ id, onClose, canManage, onDialog, onSent }: { id: 
                       Supplier refused
                     </Button>
                   </>
+                )}
+                {canEditClaim(c.status) && (
+                  <Link href={editClaimHref(c.id ?? "")} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="clm-drawer-edit">
+                    Edit claim
+                  </Link>
                 )}
                 {canCancelClaim(c.status) && (
                   <Button size="sm" variant="outline" onClick={() => onDialog("cancel", ref(c))} data-testid="clm-drawer-cancel">

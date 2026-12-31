@@ -1,28 +1,36 @@
 package com.setupsworks.marunthagam.modules.catalog.domain;
 
+import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import java.util.Arrays;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 
 import jakarta.validation.ConstraintViolation;
 import jakarta.validation.Validator;
 
-import org.springframework.http.HttpStatus;
 
 /**
- * The domain rule for what a bulk update may write: 1 to 3 fields from {@link BulkItemField}, one new value each
+ * The domain rule for what a bulk update may write: one or more fields from {@link BulkItemField}, one new value each
  * (the same value for every matched medicine). A blank or null value clears the field. Each value must pass the exact
- * constraints of {@link ItemFieldRules.Fields}, the Edit medicine form's rules.
+ * constraints of {@link ItemFieldRules.Fields}, the Edit medicine form's rules; the maximum discount is 0 to 100 with
+ * up to 2 decimals. That a category exists is checked by the service.
  */
 public final class BulkItemChanges {
+
+    /** Two names of 100 and the sign between them. */
+    private static final int CATEGORY_MAX = 203;
+    private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
+    private static final BigDecimal HUNDRED = new BigDecimal("100");
 
     private BulkItemChanges() {
     }
@@ -38,7 +46,7 @@ public final class BulkItemChanges {
         }
         for (String key : raw.keySet()) {
             if (BulkItemField.byKey(key).isEmpty()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "BULK_FIELD_NOT_ALLOWED",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "BULK_FIELD_NOT_ALLOWED",
                         "You can't change \"" + key + "\" in bulk. You can change: " + allowedLabels() + ".");
             }
         }
@@ -50,6 +58,10 @@ public final class BulkItemChanges {
             }
             // Checked as typed, before trimming, exactly like the Edit form's request (a tab at the end is refused).
             String typed = raw.get(field.key());
+            if (field == BulkItemField.MAX_DISCOUNT || field == BulkItemField.CATEGORY) {
+                changes.put(field, ownRule(field, typed, errors));
+                continue;
+            }
             if (typed != null) {
                 for (ConstraintViolation<ItemFieldRules.Fields> v : validator.validateValue(ItemFieldRules.Fields.class,
                         field.key(), typed)) {
@@ -63,6 +75,26 @@ public final class BulkItemChanges {
             throw invalid(errors);
         }
         return changes;
+    }
+
+    /** The fields that are not in {@link ItemFieldRules.Fields}. The discount comes back without trailing zeros. */
+    private static String ownRule(BulkItemField field, String typed, List<Map<String, String>> errors) {
+        String v = typed == null ? "" : typed.trim();
+        if (v.isEmpty()) {
+            return null;
+        }
+        if (field == BulkItemField.CATEGORY) {
+            if (v.length() > CATEGORY_MAX || !v.matches(ItemFieldRules.NO_CONTROL)) {
+                errors.add(error("changes.category", "INVALID", "Choose one of your categories."));
+            }
+            return v;
+        }
+        if (!PERCENT.matcher(v).matches() || new BigDecimal(v).compareTo(HUNDRED) > 0) {
+            errors.add(error("changes.maxDiscountPct", "INVALID", "Enter 0 to 100, with up to 2 decimals."));
+            return v;
+        }
+        BigDecimal n = new BigDecimal(v);
+        return n.signum() == 0 ? "0" : n.stripTrailingZeros().toPlainString();
     }
 
     /** {@code {"hsnCode": "3004"}} for the audit entries and the stored job: the field keys with their values. */
@@ -87,7 +119,7 @@ public final class BulkItemChanges {
     }
 
     private static MarunthagamException invalid(List<Map<String, String>> errors) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", "Some request values are not valid.")
+        return new MarunthagamException(ErrorKind.INVALID, "COMMON_VALIDATION_FAILED", "Some request values are not valid.")
                 .setProperty("errors", errors);
     }
 }

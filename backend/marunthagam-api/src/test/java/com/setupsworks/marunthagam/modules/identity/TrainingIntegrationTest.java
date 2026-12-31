@@ -51,6 +51,21 @@ class TrainingIntegrationTest {
     private static final String CERTIFICATE = "/api/v1/training/certificate";
     private static final String STAFF = "/api/v1/training/staff";
 
+    /** V202612320300: texts seeded under the product's earlier name; codes and license keys keep it. */
+    @Test
+    void seededTextsSayTheProductsName() {
+        List<String> old = TenantContext.callAsSystem(() -> jdbc.queryForList("""
+                select t from (
+                    select description as t from permission union all select label from platform_permission
+                    union all select label from lookup_option union all select description from alert_rule_type
+                    union all select subject || body from onboarding_nudge_template union all select body from ai_notice
+                    union all select description from api_scope union all select summary from api_scope_endpoint
+                    union all select title || summary || array_to_string(steps, ' ') from training_lesson
+                    union all select question || explanation || array_to_string(options, ' ') from training_question) x
+                 where t ~ 'MENO'""", String.class));
+        assertThat(old).isEmpty();
+    }
+
     @Test
     void lessonsFollowPermissionsAndTheCertificateNeedsThemAll() throws Exception {
         SignedUp a = CrossTenantSupport.signUp(mvc, "traina", "items-terms");

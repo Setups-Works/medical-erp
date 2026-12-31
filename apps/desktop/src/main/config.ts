@@ -2,7 +2,7 @@ import { app } from "electron";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-/** Used only when nothing is configured: a marunthagam-api on this machine (developers). Never a hosted address. */
+/** Used only when nothing is configured or built in: a marunthagam-api on this machine (developers). Never a hosted address. */
 export const DEFAULT_API_URL = "http://localhost:8080";
 
 /** Accepts an http(s) origin only; returns it without path or trailing slash, or null. */
@@ -19,7 +19,8 @@ export function parseApiOrigin(value: unknown): string | null {
 
 /**
  * Where marunthagam-api lives. Order: MENO_API_URL env, then `config.json` in the app's user-data folder
- * (`{ "apiUrl": "https://…" }`, written by IT or the installer), then the local default. No secrets here.
+ * (`{ "apiUrl": "https://…" }`, written by IT or the installer), then the address the release was built for, then the
+ * local default. No secrets here.
  */
 /** Minutes of no keyboard or mouse before the app signs out (SEC-09). `config.json` `idleLockMinutes`; 0 switches it off. */
 export function parseIdleLockMinutes(value: unknown): number {
@@ -36,6 +37,15 @@ export function loadIdleLockMinutes(): number {
   }
 }
 
+/** What the release build put in the app's package.json (`-c.extraMetadata.…`): which server this installer is for. */
+export function builtIn(name: "menoApiUrl" | "menoWebUrl"): string | null {
+  try {
+    return parseApiOrigin((JSON.parse(readFileSync(join(app.getAppPath(), "package.json"), "utf8")) as Record<string, unknown>)[name]);
+  } catch {
+    return null;
+  }
+}
+
 export function loadApiOrigin(): string {
   const fromEnv = parseApiOrigin(process.env.MENO_API_URL);
   if (fromEnv) return fromEnv;
@@ -48,5 +58,5 @@ export function loadApiOrigin(): string {
       /* unreadable config: fall through to the default rather than failing to start */
     }
   }
-  return DEFAULT_API_URL;
+  return builtIn("menoApiUrl") ?? DEFAULT_API_URL;
 }

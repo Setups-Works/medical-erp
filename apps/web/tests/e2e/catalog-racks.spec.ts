@@ -3,7 +3,7 @@ import { signUpThroughForm } from "./fixtures";
 
 /**
  * Rack management happy path (CAT-07) on the MSW mocks: the list, search and filters, adding a rack, a repeated code in
- * the same branch, edit and deactivate, the "not built yet" note and the no-permission notice. The racks are synthetic.
+ * the same branch, edit and deactivate, putting medicines on a rack and the no-permission notice. The racks are synthetic.
  */
 async function openRacks(page: Page) {
   await page.goto("/inventory/racks/");
@@ -14,13 +14,12 @@ async function openRacks(page: Page) {
 const rows = (page: Page) => page.getByTestId("rack-list").locator("li");
 
 test.describe("rack management", () => {
-  test("owner sees the racks, searches and filters, and is told assigning is not built", async ({ page }) => {
+  test("owner sees the racks, searches and filters", async ({ page }) => {
     await signUpThroughForm(page);
     await openRacks(page);
     await expect(rows(page)).toHaveCount(4); // the inactive one is hidden under Active
     await expect(rows(page).filter({ hasText: "Front shelf" })).toContainText("A-01");
     await expect(rows(page).filter({ hasText: "Back store" })).toContainText("Anna Nagar shop");
-    await expect(page.getByTestId("rack-not-built")).toContainText("Putting medicines on racks is not built yet");
 
     await page.getByTestId("rack-search").fill("fridge");
     await expect(rows(page)).toHaveCount(1);
@@ -86,6 +85,52 @@ test.describe("rack management", () => {
     await expect(rows(page).filter({ hasText: "Door shelf" })).toHaveCount(0);
     await page.getByRole("radio", { name: "Inactive" }).click();
     await expect(rows(page).filter({ hasText: "Door shelf" })).toContainText("Inactive");
+  });
+
+  test("medicines are put on a rack, moved, seen on the medicine and taken off", async ({ page }) => {
+    await signUpThroughForm(page);
+    await openRacks(page);
+    await page.getByRole("button", { name: "Medicines on rack A-01" }).click();
+    const sheet = page.getByTestId("rack-items");
+    await expect(sheet.getByTestId("rack-items-empty")).toBeVisible();
+    await sheet.getByTestId("rack-item").fill("para");
+    const first = sheet.getByTestId("rack-item-results").getByRole("option").first();
+    await first.click();
+    const name = (await sheet.getByTestId("rack-chosen").locator("li span").first().textContent()) ?? "";
+    await sheet.getByTestId("rack-place").click();
+    await expect(sheet.getByTestId("rack-items-list")).toContainText(name);
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("button", { name: "Medicines on rack A-01" })).toHaveText("1 medicine");
+
+    // A rack with medicines can't be made inactive.
+    await page.getByRole("button", { name: "Edit rack A-01" }).click();
+    await page.getByTestId("rack-form").getByRole("checkbox", { name: "Active" }).uncheck();
+    await page.getByTestId("rack-form").getByRole("button", { name: "Save" }).click();
+    await expect(page.getByTestId("rack-form")).toContainText("This rack still holds 1 medicine.");
+    await page.keyboard.press("Escape");
+
+    // Putting it on another rack of the branch moves it; then it comes off.
+    await page.getByRole("button", { name: "Medicines on rack A-02" }).click();
+    await sheet.getByTestId("rack-item").fill(name.slice(0, 12));
+    await sheet.getByTestId("rack-item-results").getByRole("option", { name }).first().click();
+    await sheet.getByTestId("rack-place").click();
+    await expect(sheet.getByTestId("rack-items-list")).toContainText(name);
+    await page.getByRole("button", { name: `Take ${name} off this rack` }).click();
+    await expect(sheet.getByTestId("rack-items-empty")).toBeVisible();
+  });
+
+  test("a medicine's own page sets its rack", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/masters/items/");
+    await page.getByTestId("items-list").getByRole("link").or(page.getByRole("link", { name: /Paracetamol/ })).first().click();
+    const card = page.getByTestId("item-racks");
+    await expect(card).toContainText("No rack set yet.");
+    await card.getByTestId("item-rack-select").click();
+    await page.getByRole("option", { name: /A-02/ }).click();
+    await card.getByTestId("item-rack-save").click();
+    await expect(card).toContainText("Counter drawer · Main shop");
+    await card.getByRole("button", { name: "Take off rack A-02" }).click();
+    await expect(card).toContainText("No rack set yet.");
   });
 
   test("Esc closes the drawer and the form is keyboard friendly", async ({ page }) => {

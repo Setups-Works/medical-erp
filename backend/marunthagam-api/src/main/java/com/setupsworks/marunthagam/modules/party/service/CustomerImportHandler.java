@@ -16,7 +16,9 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
 import com.setupsworks.marunthagam.modules.party.domain.CustomerFieldRules;
-import com.setupsworks.marunthagam.modules.party.repository.CustomerStore;
+import com.setupsworks.marunthagam.modules.party.domain.PartyDetails;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -53,16 +55,16 @@ class CustomerImportHandler implements ImportHandler {
 
     static final String TYPE = "customers";
     static final String TYPE_MESSAGE = "Type must be Customer or Retailer.";
-    static final String PERMISSION = "party.customer.create";
+    static final String PERMISSION = PartyPermissions.CUSTOMER_CREATE;
 
-    private final CustomerStore store;
-    private final CustomerCreateService creator;
+    private final PartyRepository parties;
+    private final PartyCreateService creator;
     private final TenantFacade tenants;
     private final Validator validator;
 
-    CustomerImportHandler(CustomerStore store, CustomerCreateService creator, TenantFacade tenants,
+    CustomerImportHandler(PartyRepository parties, PartyCreateService creator, TenantFacade tenants,
             Validator validator) {
-        this.store = store;
+        this.parties = parties;
         this.creator = creator;
         this.tenants = tenants;
         this.validator = validator;
@@ -162,13 +164,15 @@ class CustomerImportHandler implements ImportHandler {
             errors.add(new RowError("stateCode", "PARTY_STATE_UNKNOWN", "This is not a state code we support."));
         }
 
-        if (type != null && f.name() != null && !bad.contains("name") && store.nameTaken(tenantId, type, f.name())) {
+        if (type != null && f.name() != null && !bad.contains("name")
+                && parties.nameTaken(tenantId, PartyType.valueOf(type), f.name(), null)) {
             errors.add(new RowError("name", "PARTY_CUSTOMER_NAME_TAKEN", CustomerFieldRules.NAME_TAKEN_MESSAGE));
         }
-        if (type != null && f.gstin() != null && !bad.contains("gstin") && store.gstinTaken(tenantId, type, f.gstin())) {
+        if (type != null && f.gstin() != null && !bad.contains("gstin")
+                && parties.existsByTenantIdAndTypeAndGstin(tenantId, PartyType.valueOf(type), f.gstin())) {
             errors.add(new RowError("gstin", "PARTY_CUSTOMER_GSTIN_TAKEN", CustomerFieldRules.GSTIN_TAKEN_MESSAGE));
         }
-        if (f.code() != null && !bad.contains("code") && store.codeTaken(tenantId, f.code())) {
+        if (f.code() != null && !bad.contains("code") && parties.codeTaken(tenantId, f.code())) {
             errors.add(new RowError("code", "PARTY_CODE_TAKEN", CustomerFieldRules.CODE_TAKEN_MESSAGE));
         }
         return errors;
@@ -178,10 +182,11 @@ class CustomerImportHandler implements ImportHandler {
     public UUID create(ImportRow row) {
         CustomerFieldRules.Fields f = fields(row);
         String state = f.gstin() != null ? Gstin.stateCode(f.gstin()) : f.stateCode();
-        CustomerStore.Values values = new CustomerStore.Values(partyType(row.text("type")), f.code(), f.name(), f.printName(), f.gstin(), state,
-                f.phone(), f.creditDays() == null ? null : Integer.valueOf(f.creditDays()));
+        PartyDetails details = new PartyDetails(PartyType.valueOf(partyType(row.text("type"))), null, f.code(), f.name(),
+                f.printName(), null, f.gstin(), state, f.phone(), null,
+                f.creditDays() == null ? null : Integer.valueOf(f.creditDays()), null);
         try {
-            return creator.create(values);
+            return creator.create(details);
         } catch (DataIntegrityViolationException e) {
             // Another row or user took the name, GSTIN or code since the check: the unique index is the last line.
             throw new ImportRowRejected(List.of(new RowError("name", "PARTY_CUSTOMER_DUPLICATE",

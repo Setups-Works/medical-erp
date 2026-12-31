@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@marunthagam/api-client";
-import { canCancel, canIssue, isNumberSeriesMissing, lineAmount, orderErrorMessage, orderStatus, orderSubtotal, trimDecimal } from "@/features/purchase/utils";
+import { canCancel, canIssue, lineAmount, orderErrorMessage, orderStatus, orderSubtotal, trimDecimal } from "@/features/purchase/utils";
 
 const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });
 
@@ -41,7 +41,6 @@ describe("purchase order utils", () => {
     expect(orderErrorMessage(problem("COMMON_VERSION_CONFLICT"), "x")).toMatch(/Someone else changed/);
     expect(orderErrorMessage(problem("SOMETHING_NEW"), "Couldn't save.")).toBe("Couldn't save.");
     expect(orderErrorMessage(problem("CATALOG_ITEM_DISCONTINUED", "Sample is discontinued, so it can't be ordered.", 422), "x")).toBe("Sample is discontinued, so it can't be ordered.");
-    expect(isNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING"))).toBe(true);
   });
 });
 

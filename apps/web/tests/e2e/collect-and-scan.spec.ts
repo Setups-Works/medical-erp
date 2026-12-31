@@ -11,22 +11,24 @@ test.describe("collect payments", () => {
     await signUpThroughForm(page);
     await page.goto("/wholesale/collect/");
     await expect(page.getByRole("heading", { level: 1, name: "Collect payments" })).toBeVisible();
-    await page.getByTestId("collect-search").fill("Demo Regular");
-    await page.getByRole("button", { name: /Demo Regular Customer/ }).click();
-
-    await page.getByTestId("collect-review-button").click();
-    await expect(page.getByTestId("collect-form").getByRole("alert").first()).toBeVisible();
-
-    const form = page.getByTestId("collect-form");
-    const branch = form.getByRole("combobox", { name: "Branch" });
+    await page.getByTestId("collect-new").click();
+    const details = page.getByTestId("collect-details");
+    await details.getByTestId("collect-picker-search").fill("Demo Regular");
+    await details.getByRole("button", { name: /Demo Regular Customer/ }).click();
+    const branch = details.getByRole("combobox", { name: "Branch" });
     if (await branch.isVisible()) {
       await branch.click();
       await page.getByRole("option", { name: "Main shop" }).click();
     }
+    await expect(page.getByTestId("collect-due")).toContainText("INV000041");
+    await page.getByTestId("collect-start").click();
+    const form = page.getByTestId("collect-form");
+    await page.getByTestId("collect-review-button").click();
+    await expect(form.getByRole("alert").first()).toBeVisible();
     await page.getByTestId("collect-amount").fill("250");
     await page.getByTestId("collect-oldest-first").click();
     await expect(page.getByLabel("Amount for invoice INV000041")).toHaveValue("250");
-    await form.getByRole("combobox", { name: "Received by" }).click();
+    await form.getByRole("combobox", { name: "Payment mode" }).click();
     await page.getByRole("option", { name: "Cash" }).click();
     expect(await page.evaluate(noSideScroll)).toBeLessThanOrEqual(0);
     await page.getByTestId("collect-review-button").press("Enter");
@@ -36,8 +38,8 @@ test.describe("collect payments", () => {
     await expect(page.getByTestId("collect-receipt-text")).toContainText("Invoice INV000041");
     await page.getByTestId("collect-share").click();
     await expect(page.getByRole("link", { name: "Send on WhatsApp" })).toHaveAttribute("href", /wa\.me/);
-    await page.getByTestId("collect-next").click();
-    await expect(page.getByTestId("collect-today")).toContainText("RCT000001");
+    await page.getByTestId("collect-done").click();
+    await expect(page.getByTestId("receipt-list")).toContainText("RCT000001");
   });
 });
 

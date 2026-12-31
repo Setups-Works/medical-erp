@@ -12,7 +12,7 @@ test.describe("print barcode labels", () => {
     await page.goto("/masters/barcodes/");
     await page.getByRole("tab", { name: "Print labels" }).click();
     await expect(page.getByTestId("print-labels")).toBeVisible();
-    await expect(page.getByText("QR labels are not built yet")).toBeVisible();
+    await expect(page.getByText("needs the Marunthagam desktop app")).toBeVisible();
 
     // Nothing to preview until a medicine is chosen.
     await expect(page.getByTestId("label-preview-empty")).toBeVisible();
@@ -76,6 +76,55 @@ test.describe("print barcode labels", () => {
     expect(await frame!.evaluate(() => document.querySelector("style")?.textContent ?? "")).toContain("size:50mm 25mm");
 
     // No sideways scroll on the page itself.
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  });
+
+  test("a QR label, straight to the label printer in the desktop app", async ({ page }) => {
+    // The desktop app's bridge, recording what would go to the printer.
+    await page.addInitScript(() => {
+      const w = window as unknown as { meno: unknown; __jobs: unknown[]; __printerOk: boolean };
+      w.__jobs = [];
+      w.__printerOk = false;
+      w.meno = {
+        hardware: {
+          get: async () => ({ drawer: { kind: "off" }, display: { kind: "off" }, label: { kind: "network", host: "192.168.1.60", dotsPerMm: 8, paper: "gap" } }),
+          set: async (c: unknown) => c,
+          openDrawer: async () => ({ ok: true }),
+          display: async () => ({ ok: true }),
+          printLabels: async (job: { width: number; height: number; bits: Uint8Array; count: number }) => {
+            w.__jobs.push({ width: job.width, height: job.height, bytes: job.bits.length, count: job.count, black: job.bits.reduce((n, b) => n + b.toString(2).replaceAll("0", "").length, 0) });
+            return { ok: w.__printerOk };
+          },
+        },
+      };
+    });
+    await signUpThroughForm(page);
+    await page.goto("/masters/barcodes/");
+    await page.getByRole("tab", { name: "Print labels" }).click();
+    await expect(page.getByTestId("label-how")).toContainText("straight to the label printer");
+    await page.getByTestId("label-item-search").fill("Paracetamol 650");
+    await expect(page.getByTestId("label-item-results")).toBeVisible();
+    await page.getByTestId("label-item-search").press("Enter");
+    await page.getByRole("combobox", { name: /^Print the code as/ }).click();
+    await page.getByRole("option", { name: "QR code" }).click();
+    await expect(page.getByTestId("label-preview-item").first().locator("svg[data-symbol='QR']")).toBeVisible();
+    await page.getByTestId("label-count").fill("3");
+
+    // The printer does not answer: say so, and nothing claims to be printed.
+    await page.getByTestId("label-print").click();
+    await expect(page.getByTestId("label-direct-error")).toContainText("didn't answer");
+    await expect(page.getByTestId("label-sent")).toHaveCount(0);
+    await page.evaluate(() => ((window as unknown as { __printerOk: boolean }).__printerOk = true));
+    await page.getByTestId("label-print").click();
+    await expect(page.getByTestId("label-sent")).toHaveText("Sent to the printer.");
+    await expect(page.getByTestId("label-direct-error")).toHaveCount(0);
+
+    // 38 x 25 mm at 8 dots per mm, with ink on it.
+    const jobs = await page.evaluate(() => (window as unknown as { __jobs: { width: number; height: number; bytes: number; count: number; black: number }[] }).__jobs);
+    expect(jobs).toHaveLength(2);
+    expect(jobs[1]).toMatchObject({ width: 304, height: 200, bytes: 38 * 200, count: 3 });
+    expect(jobs[1]!.black).toBeGreaterThan(1000);
+    expect(jobs[1]!.black).toBeLessThan(304 * 200 / 2);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   });
 

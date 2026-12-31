@@ -1,32 +1,37 @@
 package com.setupsworks.marunthagam.modules.taxation.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.taxation.domain.HsnTax;
+import com.setupsworks.marunthagam.modules.taxation.domain.TaxRate;
 import com.setupsworks.marunthagam.modules.taxation.domain.TaxRules;
-import com.setupsworks.marunthagam.modules.taxation.repository.HsnRateStore;
-import com.setupsworks.marunthagam.modules.taxation.repository.TaxRateStore;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.CreateHsnRateRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.HsnRatePageResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.HsnRateResponse;
+import com.setupsworks.marunthagam.modules.taxation.mapper.TaxRateMapper;
+import com.setupsworks.marunthagam.modules.taxation.repository.HsnTaxRepository;
+import com.setupsworks.marunthagam.modules.taxation.repository.TaxRateRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * HSN to GST rate mapping (/gst/settings, GST-09). Needs {@code taxation.settings.manage}. Rules (this task's own,
+ * HSN to GST rate mapping (/gst/settings, GST-09). The controller checks the permission. Rules (this task's own,
  * Prakalya to confirm): an HSN is 4, 6 or 8 digits (free digits, there is no HSN master yet); a mapping points at one
  * of the tenant's rates and starts inside that rate's period; one HSN has at most one mapping on any day; a saved
  * mapping is never edited, only its end date can change (end it and add a new one for a rate change); no delete.
@@ -34,121 +39,113 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class HsnRateService {
 
-    private static final String MANAGE = TaxRateService.MANAGE;
+    private static final String START_KEY = "uq_hsn_tax_start";
+    /** Stands for "any rate" where a query needs a value. */
+    private static final UUID NONE = new UUID(0, 0);
 
-    private final HsnRateStore store;
-    private final TaxRateStore rates;
-    private final PermissionChecker permissions;
+    private final HsnTaxRepository codes;
+    private final TaxRateRepository rates;
+    private final TaxRateMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApprovalGate approvals;
 
-    HsnRateService(HsnRateStore store, TaxRateStore rates, PermissionChecker permissions, AuditRecorder audit,
-            Clock clock, ApprovalGate approvals) {
-        this.approvals = approvals;
-        this.store = store;
+    HsnRateService(HsnTaxRepository codes, TaxRateRepository rates, TaxRateMapper mapper, AuditRecorder audit, Clock clock,
+            ApprovalGate approvals) {
+        this.codes = codes;
         this.rates = rates;
-        this.permissions = permissions;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
-    }
-
-    public record HsnRate(UUID id, String hsn, UUID taxRateId, String rate, String cess, LocalDate validFrom,
-            LocalDate validTo, Instant updatedAt, long version) {
-    }
-
-    /** API_GUIDELINES.md page envelope. */
-    public record HsnRatePage(List<HsnRate> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    public record NewMapping(String hsn, UUID taxRateId, LocalDate validFrom, LocalDate validTo) {
+        this.approvals = approvals;
     }
 
     @Transactional(readOnly = true)
-    public HsnRatePage list(String q, UUID taxRateId, Boolean active, int page, int size) {
-        permissions.require(MANAGE);
-        long offset = (long) page * size;
-        String digits = q == null || q.isBlank() ? null : q.trim();
-        HsnRateStore.Page rows = store.page(TenantContext.requireTenantId(), digits, taxRateId, active,
-                LocalDate.now(clock), (int) Math.min(offset, Integer.MAX_VALUE), size);
-        int totalPages = (int) ((rows.total() + size - 1) / size);
-        return new HsnRatePage(rows.rows().stream().map(HsnRateService::view).toList(), page, size, rows.total(),
-                totalPages);
+    public HsnRatePageResponse list(String q, UUID taxRateId, Boolean active, int page, int size) {
+        UUID tenantId = TenantContext.requireTenantId();
+        String digits = q == null ? "" : q.trim();
+        boolean anyRate = taxRateId == null;
+        UUID rateId = anyRate ? NONE : taxRateId;
+        String state = TaxRateService.state(active);
+        LocalDate today = LocalDate.now(clock);
+        long total = codes.countMatching(tenantId, "%" + digits + "%", anyRate, rateId, state, today);
+        List<HsnTax> found = codes.findMatching(tenantId, "%" + digits + "%", anyRate, rateId, state, today, digits + "%",
+                Paging.at(page, size));
+        return new HsnRatePageResponse(found.stream().map(mapper::toResponse).toList(), page, size, total,
+                (int) ((total + size - 1) / size));
     }
 
     @Transactional
-    public HsnRate create(NewMapping c) {
-        permissions.require(MANAGE);
+    public HsnRateResponse create(CreateHsnRateRequest c) {
         UUID tenantId = TenantContext.requireTenantId();
         String hsn = TaxRules.hsn(c.hsn());
         TaxRules.period(c.validFrom(), c.validTo());
-        TaxRateStore.Row rate = rates.find(tenantId, c.taxRateId(), false).orElseThrow(
-                () -> new MarunthagamException(HttpStatus.BAD_REQUEST, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.")
+        TaxRate rate = rates.findByTenantIdAndId(tenantId, c.taxRateId()).orElseThrow(
+                () -> new MarunthagamException(ErrorKind.INVALID, "TAX_RATE_NOT_FOUND", "Choose one of your tax rates.")
                         .setProperty("field", "taxRateId"));
-        if (!TaxRules.covers(rate.validFrom(), rate.validTo(), c.validFrom())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "TAX_RATE_PERIOD_MISMATCH",
-                    "This rate applies from " + rate.validFrom()
-                            + (rate.validTo() == null ? "" : " to " + rate.validTo())
+        if (!rate.covers(c.validFrom())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "TAX_RATE_PERIOD_MISMATCH",
+                    "This rate applies from " + rate.getValidFrom()
+                            + (rate.getValidTo() == null ? "" : " to " + rate.getValidTo())
                             + ". Start the HSN rate inside that period.").setProperty("field", "validFrom");
         }
-        if (store.startTaken(tenantId, hsn, c.validFrom()) || store.overlaps(tenantId, hsn, c.validFrom(), c.validTo(), null)) {
+        if (codes.overlaps(tenantId, hsn, c.validFrom(), TaxRateService.last(c.validTo()), UUID.randomUUID())) {
             throw overlap();
         }
         approvals.requireSecondPerson("SETTING_TAX", "HSN|" + hsn + "|" + c.taxRateId() + "|" + c.validFrom() + "|" + c.validTo(),
-                "Set HSN " + hsn + " to " + TaxRules.show(rate.rate()) + "%, cess " + TaxRules.show(rate.cess()) + "%, from " + c.validFrom() + (c.validTo() == null ? "" : " to " + c.validTo()));
-        UUID id;
+                "Set HSN " + hsn + " to " + TaxRules.show(rate.getRate()) + "%, cess " + TaxRules.show(rate.getCess()) + "%, from " + c.validFrom() + (c.validTo() == null ? "" : " to " + c.validTo()));
+        HsnTax saved;
         try {
-            id = store.insert(tenantId, hsn, c.taxRateId(), c.validFrom(), c.validTo(),
-                    TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw overlap(); // another save took it between the check and the insert
+            saved = codes.saveAndFlush(new HsnTax(rate, hsn, c.validFrom(), c.validTo(),
+                    TenantContext.userId().orElse(null), clock.instant()));
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains(START_KEY)) {
+                throw overlap(); // another save took it between the check and the insert
+            }
+            throw e;
         }
         Map<String, Object> after = new LinkedHashMap<>();
         after.put("hsn", hsn);
-        after.put("rate", TaxRules.show(rate.rate()));
-        after.put("cess", TaxRules.show(rate.cess()));
+        after.put("rate", TaxRules.show(rate.getRate()));
+        after.put("cess", TaxRules.show(rate.getCess()));
         after.put("validFrom", c.validFrom().toString());
         after.put("validTo", c.validTo() == null ? null : c.validTo().toString());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.HSN_TAX, id,
-                "Set HSN " + hsn + " to " + TaxRules.show(rate.rate()) + "% from " + c.validFrom()).after(after));
-        return view(store.find(tenantId, id, false).orElseThrow(HsnRateService::notFound));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.HSN_TAX, saved.getId(),
+                "Set HSN " + hsn + " to " + TaxRules.show(rate.getRate()) + "% from " + c.validFrom()).after(after));
+        return mapper.toResponse(saved);
     }
 
     @Transactional
-    public HsnRate endDate(UUID id, LocalDate validTo, long version) {
-        permissions.require(MANAGE);
+    public HsnRateResponse endDate(UUID id, LocalDate validTo, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        HsnRateStore.Row current = store.find(tenantId, id, true).orElseThrow(HsnRateService::notFound);
-        if (current.version() != version) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        HsnTax current = codes.findForUpdate(tenantId, id).orElseThrow(HsnRateService::notFound);
+        if (current.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        if (validTo.equals(current.validTo())) {
-            return view(current); // nothing changed: no new version, no audit entry
+        if (validTo.equals(current.getValidTo())) {
+            return mapper.toResponse(current); // nothing changed: no new version, no audit entry
         }
-        TaxRules.period(current.validFrom(), validTo);
-        if (store.overlaps(tenantId, current.hsn(), current.validFrom(), validTo, id)) {
+        TaxRules.period(current.getValidFrom(), validTo);
+        if (codes.overlaps(tenantId, current.getHsn(), current.getValidFrom(), validTo, id)) {
             throw overlap();
         }
-        approvals.requireSecondPerson("SETTING_TAX", "HSN_END|" + id + "|" + version + "|" + validTo, "End HSN " + current.hsn() + " rate on " + validTo);
-        store.updateValidTo(tenantId, id, validTo, TenantContext.userId().orElse(null), clock.instant());
+        approvals.requireSecondPerson("SETTING_TAX", "HSN_END|" + id + "|" + version + "|" + validTo, "End HSN " + current.getHsn() + " rate on " + validTo);
+        LocalDate before = current.getValidTo();
+        current.endOn(validTo, TenantContext.userId().orElse(null), clock.instant());
+        codes.flush();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.HSN_TAX, id,
-                "Ended HSN " + current.hsn() + " rate on " + validTo)
-                .before(Map.of("validTo", String.valueOf(current.validTo()))).after(Map.of("validTo", validTo.toString())));
-        return view(store.find(tenantId, id, false).orElseThrow(HsnRateService::notFound));
-    }
-
-    private static HsnRate view(HsnRateStore.Row r) {
-        return new HsnRate(r.id(), r.hsn(), r.taxRateId(), TaxRules.show(r.rate()), TaxRules.show(r.cess()),
-                r.validFrom(), r.validTo(), r.updatedAt(), r.version());
+                "Ended HSN " + current.getHsn() + " rate on " + validTo)
+                .before(Map.of("validTo", String.valueOf(before))).after(Map.of("validTo", validTo.toString())));
+        return mapper.toResponse(current);
     }
 
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "TAX_HSN_RATE_NOT_FOUND", "This HSN rate doesn't exist.");
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "TAX_HSN_RATE_NOT_FOUND", "This HSN rate doesn't exist.");
     }
 
     private static MarunthagamException overlap() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "TAX_HSN_OVERLAP",
+        return new MarunthagamException(ErrorKind.CONFLICT, "TAX_HSN_OVERLAP",
                 "This HSN already has a rate in part of this period. End the earlier one first.");
     }
 }

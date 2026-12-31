@@ -2,11 +2,16 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.compliance.dto.request.DeletionDecisionRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.DeletionOpenRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.RetentionPolicyRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RetentionOverviewResponse;
+import com.setupsworks.marunthagam.modules.compliance.service.RetentionService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
+
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,28 +24,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.setupsworks.marunthagam.modules.compliance.service.RetentionService;
-
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.tags.Tag;
-
 @Tag(name = "Data retention")
 @RestController
 @RequestMapping(path = "/api/v1/compliance/retention", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("compliance.retention.view")
 class RetentionController {
-
-    @Schema(name = "RetentionPolicyRequest")
-    record PolicyRequest(@Min(1) @Max(30) int keepYears, boolean legalHold) {
-    }
-
-    @Schema(name = "DeletionOpenRequest")
-    record OpenRequest(@NotNull(message = "Choose the customer.") UUID customerId, @Size(max = 500) String note) {
-    }
-
-    @Schema(name = "DeletionDecisionRequest")
-    record DecisionRequest(boolean done, @Size(max = 500) String note) {
-    }
 
     private final RetentionService service;
 
@@ -50,28 +38,31 @@ class RetentionController {
 
     @Operation(summary = "Retention periods and deletion requests")
     @GetMapping
-    RetentionService.Overview getRetention() {
+    RetentionOverviewResponse getRetention() {
         return service.overview();
     }
 
     @Operation(summary = "Set a record type's period and legal hold")
+    @RequiresPermission("compliance.retention.manage")
     @PutMapping(path = "/policies/{code}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void saveRetentionPolicy(@PathVariable String code, @Valid @RequestBody PolicyRequest r) {
-        service.savePolicy(code, r.keepYears(), r.legalHold());
+    void saveRetentionPolicy(@PathVariable String code, @Valid @RequestBody RetentionPolicyRequest r) {
+        service.savePolicy(code, r);
     }
 
     @Operation(summary = "Record a patient's deletion request")
+    @RequiresPermission("compliance.retention.manage")
     @PostMapping(path = "/requests", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    void openDeletionRequest(@Valid @RequestBody OpenRequest r) {
-        service.open(r.customerId(), r.note());
+    void openDeletionRequest(@Valid @RequestBody DeletionOpenRequest r) {
+        service.open(r);
     }
 
     @Operation(summary = "Complete or refuse a deletion request")
+    @RequiresPermission("compliance.retention.manage")
     @PostMapping(path = "/requests/{id}/decision", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void decideDeletionRequest(@PathVariable UUID id, @Valid @RequestBody DecisionRequest r) {
-        service.decide(id, r.done(), r.note());
+    void decideDeletionRequest(@PathVariable UUID id, @Valid @RequestBody DeletionDecisionRequest r) {
+        service.decide(id, r);
     }
 }

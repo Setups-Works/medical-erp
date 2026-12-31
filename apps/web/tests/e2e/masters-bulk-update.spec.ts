@@ -23,8 +23,8 @@ async function pickTablets(page: Page) {
 test.describe("master bulk update", () => {
   test("owner filters, changes, previews and applies from the keyboard", async ({ page }) => {
     await openPage(page);
-    await expect(page.getByTestId("bulk-rules")).toContainText("Only HSN code, brand and dosage form");
-    await expect(page.getByTestId("bulk-not-built")).toContainText("Rack or location");
+    await expect(page.getByTestId("bulk-rules")).toContainText("Only HSN code, brand, dosage form, category and maximum discount");
+    await expect(page.getByTestId("bulk-elsewhere").getByRole("link", { name: "Reorder level" })).toHaveAttribute("href", /inventory\/low-stock/);
     await expect(page.getByTestId("bulk-jobs")).toContainText("No bulk updates yet.");
 
     // Nothing ticked yet: the form says so and the Apply button is off.
@@ -70,6 +70,25 @@ test.describe("master bulk update", () => {
     await expect(page.getByTestId("bulk-summary")).toContainText("0 medicines will change");
     await expect(page.getByTestId("bulk-summary")).toContainText("4 already have these values");
     await expect(page.getByTestId("bulk-apply")).toBeDisabled();
+  });
+
+  test("a maximum discount is checked and applied; the category can be cleared", async ({ page }) => {
+    await openPage(page);
+    await pickTablets(page);
+    await page.getByTestId("bulk-use-maxDiscountPct").check();
+    await page.getByTestId("bulk-value-maxDiscountPct").fill("120");
+    await page.getByTestId("bulk-preview-button").click();
+    await expect(page.getByText("Enter 0 to 100, with up to 2 decimals.")).toBeVisible();
+    await page.getByTestId("bulk-value-maxDiscountPct").fill("12.5");
+    await page.getByTestId("bulk-use-category").check();
+    await expect(page.getByRole("combobox", { name: /New Category/ })).toContainText("No category");
+    await page.getByTestId("bulk-preview-button").click();
+    await expect(page.getByTestId("bulk-summary")).toContainText("4 medicines will change");
+    await expect(page.getByTestId("bulk-sample")).toContainText("12.5");
+    await page.getByTestId("bulk-apply").click();
+    await page.getByRole("dialog").getByTestId("confirm-action").click();
+    await expect(page.getByTestId("bulk-notice")).toContainText("4 medicines changed.");
+    await expect(page.getByTestId("bulk-job-list")).toContainText("Maximum discount %: 12.5");
   });
 
   test("a bigger update waits for another owner; the creator cannot approve it", async ({ page }) => {

@@ -9,6 +9,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -32,6 +33,7 @@ import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptRules.Qua
 import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptStatus;
 import com.setupsworks.marunthagam.modules.purchase.domain.OrderAllocation;
 import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptStore;
+import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore;
 import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptStore.Header;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
@@ -85,6 +87,7 @@ public class GoodsReceiptService {
 
     private final GoodsReceiptStore store;
     private final ReceiptOrders orders;
+    private final GrnCheckStore checks;
     private final SupplierLookup suppliers;
     private final CatalogFacade catalog;
     private final BranchDirectory branches;
@@ -96,11 +99,12 @@ public class GoodsReceiptService {
     private final GoodsReceiptProperties properties;
     private final Clock clock;
 
-    GoodsReceiptService(GoodsReceiptStore store, ReceiptOrders orders, SupplierLookup suppliers, CatalogFacade catalog,
+    GoodsReceiptService(GoodsReceiptStore store, ReceiptOrders orders, GrnCheckStore checks, SupplierLookup suppliers, CatalogFacade catalog,
             BranchDirectory branches, UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
             PermissionChecker permissions, AuditRecorder audit, GoodsReceiptProperties properties, Clock clock) {
         this.store = store;
         this.orders = orders;
+        this.checks = checks;
         this.suppliers = suppliers;
         this.catalog = catalog;
         this.branches = branches;
@@ -239,7 +243,7 @@ public class GoodsReceiptService {
         GoodsReceiptRules.checkChallanDate(cmd.challanDate(), docDate);
         String notes = notes(cmd.notes());
         SupplierRef supplier = activeSupplier(tenantId, cmd.supplierId());
-        checkItems(cmd.lines());
+        checkItems(cmd.lines(), Set.of());
         UUID branchId = branch(tenantId, cmd.branchId());
         List<OrderAllocation.Share> shares = orders.plan(tenantId,
                 orders.chosen(cmd.purchaseOrderIds(), properties.maxOrders()), supplier.id(), branchId, counted(lines));
@@ -267,6 +271,48 @@ public class GoodsReceiptService {
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.GOODS_RECEIPT, id,
                 "Goods received note " + docNo + " from " + supplier.name()).after(snapshot(receipt)));
         return new Created(receipt, false);
+    }
+
+    /**
+     * Changes a DRAFT note, which is a record only and moved no stock: supplier, challan, notes and lines (replaced). The
+     * number, the receipt date, the branch and the purchase orders stay; what the note counted against its orders is
+     * worked out again. A note whose check-in is completed is fixed: the goods were put away by those figures.
+     */
+    @Transactional
+    public GoodsReceiptDetail update(UUID id, NewReceipt cmd, String ifMatch) {
+        permissions.require(MANAGE);
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID userId = TenantContext.userId().orElse(null);
+        Header receipt = find(tenantId, id, true);
+        checkVersion(receipt, ifMatch);
+        if (status(receipt.status()) != GoodsReceiptStatus.DRAFT) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_GRN_NOT_EDITABLE",
+                    "This goods received note is cancelled, so it can't be changed.");
+        }
+        if (checks.findByReceipt(tenantId, id).filter(c -> "COMPLETED".equals(c.status())).isPresent()) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_GRN_NOT_EDITABLE",
+                    "These goods were already checked and put away, so the note can't be changed.");
+        }
+        branch(tenantId, receipt.branchId());
+        GoodsReceiptDetail before = detail(tenantId, receipt);
+        List<GoodsReceiptStore.NewLine> lines = checkLines(cmd.lines(), receipt.docDate());
+        String challanNo = challanNo(cmd.challanNo());
+        GoodsReceiptRules.checkChallanDate(cmd.challanDate(), receipt.docDate());
+        String notes = notes(cmd.notes());
+        if (!receipt.supplierId().equals(cmd.supplierId())) {
+            activeSupplier(tenantId, cmd.supplierId());
+        }
+        checkItems(cmd.lines(), before.lines().stream().map(GoodsReceiptLine::itemId).collect(Collectors.toSet()));
+        orders.release(tenantId, id);
+        List<OrderAllocation.Share> shares = orders.plan(tenantId,
+                before.orders().stream().map(GoodsReceiptOrder::id).collect(Collectors.toCollection(LinkedHashSet::new)),
+                cmd.supplierId(), receipt.branchId(), counted(lines));
+        store.update(tenantId, id, cmd.supplierId(), challanNo, cmd.challanDate(), notes, lines, userId, clock.instant());
+        orders.record(tenantId, id, shares, userId, clock.instant());
+        GoodsReceiptDetail after = detail(tenantId, find(tenantId, id, false));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.GOODS_RECEIPT, id,
+                "Changed goods received note " + receipt.docNo()).before(snapshot(before)).after(snapshot(after)));
+        return after;
     }
 
     /** DRAFT to CANCELLED, with a reason; the GRN stays on record. {@code ifMatch} is the version the screen read. */
@@ -391,12 +437,16 @@ public class GoodsReceiptService {
         return t;
     }
 
-    private void checkItems(List<NewLine> lines) {
+    /** {@code already}: medicines on the note before the change stay allowed, even when no longer sold. */
+    private void checkItems(List<NewLine> lines, Set<UUID> already) {
         for (int i = 0; i < lines.size(); i++) {
             String field = "lines[" + i + "].itemId";
             ItemRef item = catalog.findItem(lines.get(i).itemId()).orElseThrow(() -> new MarunthagamException(
                     HttpStatus.NOT_FOUND, "PURCHASE_GRN_ITEM_NOT_FOUND", "This medicine doesn't exist.")
                     .setProperty("field", field));
+            if (already.contains(item.id())) {
+                continue;
+            }
             if (!item.active()) {
                 throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_ITEM_INACTIVE",
                         item.name() + " is not active, so it can't be received.").setProperty("field", field);

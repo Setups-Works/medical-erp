@@ -53,7 +53,7 @@ export function BannedDrugForm({ options, onClose }: { options: BannedDrugOption
     <Dialog open onOpenChange={(o) => !o && !isSubmitting && onClose()}>
       <DialogContent
         title="Add a banned or recalled drug"
-        description="Record it from the official notice. This list is for your records and the checks Marunthagam will make later."
+        description="Record it from the official notice. While it is active, the linked medicine can’t be sold or bought."
         footer={
           <>
             <Button variant="outline" onClick={onClose} disabled={isSubmitting}>

@@ -5,32 +5,26 @@ import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.party.api.PartyAreas;
+import com.setupsworks.marunthagam.modules.party.repository.PartyAddressRepository;
 
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** {@link PartyAreas} over {@code party_address}, under the RLS tenant. */
+/** {@link PartyAreas}: the city of each party's first recorded address. */
 @Service
-@Transactional(readOnly = true)
 class PartyAreasService implements PartyAreas {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private final PartyAddressRepository addresses;
 
-    PartyAreasService(NamedParameterJdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    PartyAreasService(PartyAddressRepository addresses) {
+        this.addresses = addresses;
     }
 
     @Override
+    @Transactional(readOnly = true)
     public Map<UUID, String> cities(UUID tenantId) {
         Map<UUID, String> result = new LinkedHashMap<>();
-        // UUIDv7 ids are time-ordered, so the lowest id is the first recorded address.
-        jdbc.query("select distinct on (party_id) party_id, btrim(city) as city from party_address "
-                + "where tenant_id = :tenantId order by party_id, id",
-                new MapSqlParameterSource("tenantId", tenantId), rs -> {
-                    result.put(rs.getObject("party_id", UUID.class), rs.getString("city"));
-                });
+        addresses.firstCities(tenantId).forEach(c -> result.put(c.getPartyId(), c.getCity()));
         return result;
     }
 }

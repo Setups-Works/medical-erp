@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import type { BranchSettingsView } from "@marunthagam/api-client";
-import { Badge, Button, Callout, EmptyState, Field, PageHeader, Pagination, Select, Skeleton } from "@marunthagam/ui";
+import { Badge, Button, Callout, ConfirmDialog, EmptyState, Field, PageHeader, Pagination, Select, Skeleton } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { BRANCH_PAGE_SIZE, useBranchOptions, useBranches } from "../queries";
+import { BRANCH_PAGE_SIZE, useBranchOptions, useBranches, useSetBranchStatus } from "../queries";
 import { BranchForm } from "./BranchForm";
 import { BranchLicencesForm } from "./BranchLicencesForm";
 import { StorePageForm } from "./StorePageForm";
@@ -17,7 +17,7 @@ const ANY = "ANY";
 /**
  * Branch settings (/admin/branches, PLT-03): every shop and warehouse with its firm, address, contact details and its
  * own licences. Add and edit in a side form; filter by firm. Needs tenancy.branch.view to look and tenancy.branch.manage
- * to change (a branch manager may look); the API checks every call. Switching a branch off is not built yet.
+ * to change (a branch manager may look); the API checks every call. A branch with no stock and nothing open can be switched off and on again.
  */
 export function BranchesScreen() {
   const permissions = usePermissions();
@@ -47,6 +47,9 @@ export function BranchesScreen() {
   useEffect(() => setPage(0), [firm]);
 
   // Drops ?new=1 so the menu can open the form again.
+  const [switching, setSwitching] = useState<BranchSettingsView | null>(null);
+  const status = useSetBranchStatus();
+  const off = switching?.active !== false;
   const closeNew = () => {
     setAdding(false);
     if (wantsNew) router.replace("/admin/branches/");
@@ -95,6 +98,23 @@ export function BranchesScreen() {
         {storing && <StorePageForm branch={storing} onDone={() => setStoreId(null)} />}
       </FormSheet>
 
+      <ConfirmDialog
+        open={switching !== null}
+        onOpenChange={(o) => !o && setSwitching(null)}
+        title={`Switch ${off ? "off" : "on"} ${switching?.name ?? "this branch"}?`}
+        description={
+          status.isError
+            ? problemMessage(status.error, "Couldn't change the branch.")
+            : off
+              ? "The branch takes no new bills, purchases or stock. Its history and reports stay, and you can switch it on again. It must have no stock and nothing open."
+              : "The branch can bill, buy and hold stock again."
+        }
+        confirmLabel={off ? "Switch off" : "Switch on"}
+        tone={off ? "destructive" : "default"}
+        pending={status.isPending}
+        onConfirm={() => status.mutate({ id: switching?.id ?? "", active: !off, version: switching?.version ?? 0 }, { onSuccess: () => setSwitching(null) })}
+      />
+
       {branches.isError || options.isError ? (
         <Callout
           tone="critical"
@@ -114,7 +134,7 @@ export function BranchesScreen() {
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="branch-list">
           {list.map((b) => (
             <li key={b.id} className="px-4 py-3" data-testid="branch-row">
-              <BranchRow branch={b} canManage={canManage} onEdit={() => setEditingId(b.id ?? null)} onLicences={() => setLicencesId(b.id ?? null)} onStorePage={() => setStoreId(b.id ?? null)} />
+              <BranchRow branch={b} canManage={canManage} onEdit={() => setEditingId(b.id ?? null)} onLicences={() => setLicencesId(b.id ?? null)} onStorePage={() => setStoreId(b.id ?? null)} onSwitch={() => { status.reset(); setSwitching(b); }} />
             </li>
           ))}
         </ul>
@@ -124,7 +144,7 @@ export function BranchesScreen() {
   );
 }
 
-function BranchRow({ branch, canManage, onEdit, onLicences, onStorePage }: { branch: BranchSettingsView; canManage: boolean; onEdit: () => void; onLicences: () => void; onStorePage: () => void }) {
+function BranchRow({ branch, canManage, onEdit, onLicences, onStorePage, onSwitch }: { branch: BranchSettingsView; canManage: boolean; onEdit: () => void; onLicences: () => void; onStorePage: () => void; onSwitch: () => void }) {
   const licences = branch.licences ?? [];
   return (
     <div className="flex min-h-9 flex-wrap items-center gap-x-4 gap-y-2">
@@ -132,6 +152,7 @@ function BranchRow({ branch, canManage, onEdit, onLicences, onStorePage }: { bra
         <span className="flex flex-wrap items-center gap-2 text-[13.5px] font-medium text-ink">
           {branch.name} <span className="font-mono text-[12px] font-normal text-ink-3">{branch.code}</span>
           {branch.headOffice && <Badge tint="blue">Head office</Badge>}
+          {branch.active === false && <Badge tint="slate">Switched off</Badge>}
         </span>
         <span className="text-[12.5px] text-ink-3">
           {branch.firmName} · {branch.city}, {branch.stateName}
@@ -142,13 +163,18 @@ function BranchRow({ branch, canManage, onEdit, onLicences, onStorePage }: { bra
         </span>
       </span>
       {canManage && (
-        <span className="ml-auto flex items-center gap-1">
+        <span className="ml-auto flex flex-wrap items-center gap-1">
           <Button variant="ghost" size="sm" onClick={onStorePage} aria-label={`Store page of ${branch.name}`}>
             Store page
           </Button>
           <Button variant="ghost" size="sm" onClick={onLicences} aria-label={`Licences of ${branch.name}`}>
             Licences
           </Button>
+          {!branch.headOffice && branch.active !== undefined && (
+            <Button variant="ghost" size="sm" onClick={onSwitch} aria-label={`Switch ${branch.active ? "off" : "on"} ${branch.name}`}>
+              {branch.active ? "Switch off" : "Switch on"}
+            </Button>
+          )}
           <Button variant="ghost" size="sm" onClick={onEdit} aria-label={`Edit ${branch.name}`}>
             Edit
           </Button>

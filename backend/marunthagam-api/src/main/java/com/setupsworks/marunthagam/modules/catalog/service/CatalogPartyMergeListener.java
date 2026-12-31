@@ -3,7 +3,7 @@ package com.setupsworks.marunthagam.modules.catalog.service;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.catalog.repository.CatalogPartyLinkStore;
+import com.setupsworks.marunthagam.modules.catalog.repository.PreferredSupplierRepository;
 import com.setupsworks.marunthagam.modules.party.api.PartiesMerged;
 import com.setupsworks.marunthagam.modules.party.api.PartyLinkCounter;
 
@@ -14,23 +14,23 @@ import org.springframework.stereotype.Component;
 @Component
 class CatalogPartyMergeListener implements PartyLinkCounter {
 
-    private final CatalogPartyLinkStore store;
+    private final PreferredSupplierRepository suppliers;
 
-    CatalogPartyMergeListener(CatalogPartyLinkStore store) {
-        this.store = store;
+    CatalogPartyMergeListener(PreferredSupplierRepository suppliers) {
+        this.suppliers = suppliers;
     }
 
     @EventListener
     void on(PartiesMerged e) {
         if ("SUPPLIER".equals(e.kind())) {
             e.moved("item_preferred_supplier", "Preferred supplier entries",
-                    store.repointPreferred(e.tenantId(), e.keepId(), e.mergedId()));
+                    suppliers.repoint(e.tenantId(), e.keepId(), e.mergedId()));
         }
     }
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
         return List.of(new Link("item_preferred_supplier", "Preferred supplier entries",
-                store.countPreferred(tenantId, partyId), true));
+                suppliers.countByTenantIdAndSupplierId(tenantId, partyId), true));
     }
 }

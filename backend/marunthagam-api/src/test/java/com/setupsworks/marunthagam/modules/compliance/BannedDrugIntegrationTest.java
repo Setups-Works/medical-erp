@@ -12,7 +12,13 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
@@ -20,6 +26,8 @@ import com.setupsworks.marunthagam.modules.identity.domain.AppUser;
 import com.setupsworks.marunthagam.modules.identity.repository.AppUserRepository;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.security.TenantContext;
+import com.setupsworks.marunthagam.modules.platform.domain.BannedDrugFile;
+import com.setupsworks.marunthagam.modules.platform.domain.CsvReader;
 import com.setupsworks.marunthagam.support.CrossTenantSupport;
 import com.setupsworks.marunthagam.support.CrossTenantSupport.SignedUp;
 import com.setupsworks.marunthagam.support.TestcontainersConfiguration;
@@ -61,6 +69,9 @@ class BannedDrugIntegrationTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    @Autowired
+    TestcontainersConfiguration.AdminSql admin;
 
     @Autowired
     AppUserRepository users;
@@ -227,6 +238,27 @@ class BannedDrugIntegrationTest {
         call(get(URL), owner).andExpect(jsonPath("$.totalItems").value(1));
     }
 
+    /** A double click or a retry that overtakes the first request: both wait their turn, one entry is made. */
+    @Test
+    void theSameRequestTwiceAtOnceMakesOneEntry() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "bandtwice", "items-terms");
+        UUID key = UUID.randomUUID();
+        String body = entry("BANNED", "Test Twice", null, null, "GSR 20(E)", TODAY);
+        List<Integer> answers = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(4)) {
+            List<Future<Integer>> sent = new ArrayList<>();
+            for (int i = 0; i < 4; i++) {
+                sent.add(pool.submit(() -> call(post(URL).header("Idempotency-Key", key)
+                        .contentType(MediaType.APPLICATION_JSON).content(body), owner).andReturn().getResponse().getStatus()));
+            }
+            for (Future<Integer> f : sent) {
+                answers.add(f.get(60, TimeUnit.SECONDS));
+            }
+        }
+        assertThat(answers).containsExactlyInAnyOrder(201, 200, 200, 200);
+        call(get(URL), owner).andExpect(jsonPath("$.totalItems").value(1));
+    }
+
     @Test
     void theDatabaseHoldsTheRulesToo() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "banddb", "items-terms");
@@ -298,6 +330,95 @@ class BannedDrugIntegrationTest {
     }
 
     // ---------------------------------------------------------------- helpers
+
+    @Test
+    void officialListIsMatchedBySaltsAndEachMatchIsDecided() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "banlist", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "banlisttwo", "items-terms");
+        UUID same = composed(owner, "Test Combi A", "Testsalt B12 (30mg) + Examplol (500mg/5ml)");
+        UUID reordered = composed(owner, "Test Combi B", "EXAMPLOL IP 125 mg and testsalt b12 1.5 mcg");
+        composed(owner, "Test Single", "Examplol (500mg)");
+        UUID foreign = composed(other, "Other Combi", "Examplol + Testsalt B12");
+        UUID notice = UUID.randomUUID();
+        admin.jdbc().update("insert into ref_banned_drug (id, title, composition, salt_key, reference_no, notified_on) values ('" + notice
+                + "', 'Test FDC', 'Examplol + Testsalt B12', drug_salt_key('Examplol + Testsalt B12'), 'TEST S.O. 1(E)', '2024-08-02')");
+        admin.jdbc().update("update reference_dataset set loaded_at = now(), source_date = '2024-08-02', row_count = 1 where code = 'BANNED_DRUG'");
+
+        call(get("/api/v1/compliance/banned-drugs/matches"), owner).andExpect(status().isOk())
+                .andExpect(jsonPath("$.listLoaded").value(true)).andExpect(jsonPath("$.total").value(2))
+                .andExpect(jsonPath("$.items[0].itemId").value(same.toString()))
+                .andExpect(jsonPath("$.items[1].itemId").value(reordered.toString()));
+        // A match blocks nothing until someone decides.
+        call(get(URL + "/check?itemId=" + same), owner).andExpect(jsonPath("$.blocked").value(false));
+
+        // One notice, two medicines: both can be recorded, each once.
+        postJson(owner, entry("BANNED", "Test FDC", same, null, "TEST S.O. 1(E)", TODAY.minusDays(9))).andExpect(status().isCreated());
+        postJson(owner, entry("BANNED", "Test FDC", same, null, "TEST S.O. 1(E)", TODAY.minusDays(9))).andExpect(status().isConflict());
+        call(get(URL + "/check?itemId=" + same), owner).andExpect(jsonPath("$.blocked").value(true));
+        call(get(URL + "/matches"), owner).andExpect(jsonPath("$.total").value(1));
+
+        dismiss(owner, notice, reordered, "x").andExpect(status().isBadRequest());
+        // Another business's medicine is not a match of this one, and theirs is untouched.
+        dismiss(owner, notice, foreign, "Not the same").andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_BANNED_MATCH_NOT_FOUND"));
+        dismiss(owner, notice, reordered, "Strength is allowed").andExpect(status().isNoContent());
+        dismiss(owner, notice, reordered, "Strength is allowed").andExpect(status().isNotFound());
+        call(get(URL + "/matches"), owner).andExpect(jsonPath("$.total").value(0));
+        call(get(URL + "/matches"), other).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].itemId").value(foreign.toString()));
+        String cashier = staffBearer(owner, "CASHIER");
+        mvc.perform(get(URL + "/matches").header("Authorization", cashier)).andExpect(status().isForbidden());
+    }
+
+    /** The seeded list is the file in contracts, row for row, and is compared by drug, not by salt form or spelling. */
+    @Test
+    void theOfficialListShipsLoadedAndMatchesTheWayMedicinesAreTyped() throws Exception {
+        BannedDrugFile.Result file;
+        try (var csv = java.nio.file.Files.newBufferedReader(java.nio.file.Path.of("../../contracts/reference-data/section-26a-notices.csv"))) {
+            file = BannedDrugFile.parse(new CsvReader(csv), LocalDate.of(2026, 12, 30));
+        }
+        assertThat(file.report().rowsSkipped()).isZero();
+        // Another test may have added its own TEST notice.
+        List<String> seeded = admin.jdbc().query("select id, title, composition, reference_no, notified_on from ref_banned_drug where reference_no not like 'TEST%'",
+                (rs, n) -> rs.getString(1) + "|" + rs.getString(2) + "|" + rs.getString(3) + "|" + rs.getString(4) + "|" + rs.getString(5));
+        assertThat(seeded).hasSizeGreaterThan(600).containsExactlyInAnyOrderElementsOf(file.rows().stream()
+                .map(r -> r.id() + "|" + r.title() + "|" + r.composition() + "|" + r.referenceNo() + "|" + r.notifiedOn()).toList());
+
+        for (String[] same : new String[][] {
+                { "Cetirizine HCl + Paracetamol + Phenylephrine HCl", "Paracetamol IP 325mg + Phenylephrine Hydrochloride 5 mg + Cetirizine 5mg" },
+                { "Diclofenac Potassium + Acetaminophen", "diclofenac sodium and paracetamol" },
+                { "Amoxycillin Trihydrate + Potassium Clavulanate", "Amoxicillin (500mg) + Clavulanic Acid (125mg)" },
+                { "Vitamin B6 + Guaiphenesin", "Pyridoxine Hydrochloride + Guaifenesin" } }) {
+            assertThat(key(same[0])).as(same[0]).isEqualTo(key(same[1]));
+        }
+        assertThat(key("Zinc Sulphate")).isNotEqualTo(key("Zinc Gluconate"));
+        assertThat(key("Sodium Citrate")).isNotEqualTo(key("Sodium Chloride"));
+        assertThat(key("Cilnidipine + Metoprolol Succinate")).isNotEqualTo(key("Cilnidipine + Metoprolol Succinate + Metoprolol Tartrate"));
+
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "banseed", "items-terms");
+        UUID banned = composed(owner, "Test Cold Tablet", "Paracetamol 325mg + Phenylephrine 5mg + Cetirizine 5mg");
+        composed(owner, "Test Plain", "Paracetamol 650mg");
+        call(get(URL + "/matches"), owner).andExpect(jsonPath("$.listLoaded").value(true)).andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.items[0].itemId").value(banned.toString()))
+                .andExpect(jsonPath("$.items[0].referenceNo").value("S.O. 3385(E)"));
+        call(get(URL + "/check?itemId=" + banned), owner).andExpect(jsonPath("$.blocked").value(false));
+    }
+
+    private String key(String composition) {
+        return admin.jdbc().queryForObject("select drug_salt_key(?)", String.class, composition);
+    }
+
+    private ResultActions dismiss(SignedUp who, UUID notice, UUID item, String note) throws Exception {
+        return call(post("/api/v1/compliance/banned-drugs/matches/dismiss").contentType(MediaType.APPLICATION_JSON)
+                .content("{\"noticeId\":\"%s\",\"itemId\":\"%s\",\"note\":\"%s\"}".formatted(notice, item, note)), who);
+    }
+
+    private UUID composed(SignedUp who, String name, String composition) {
+        UUID id = item(who, name);
+        TenantContext.callAs(who.tenantId(), who.userId(),
+                () -> jdbc.update("update item set composition = ? where id = ?", composition, id));
+        return id;
+    }
 
     private static String entry(String kind, String title, UUID itemId, String batchNo, String ref, LocalDate notified) {
         return "{\"kind\":\"%s\",\"title\":\"%s\",%s%s\"referenceNo\":\"%s\",\"notifiedOn\":\"%s\"}".formatted(kind, title,

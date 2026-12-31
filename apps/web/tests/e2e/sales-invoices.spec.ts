@@ -2,10 +2,9 @@ import { expect, test, type Page } from "@playwright/test";
 import { signUpThroughForm } from "./fixtures";
 
 /**
- * Sales invoice list (POS-20, read only) on the MSW mocks: the honest empty state, thirty made-up invoices over two pages
- * with the figures of the whole filtered set, the status, search and date filters, the API's date-range message, Reprint /
- * Share / Cancel shown disabled with what to do instead, a failed load with Try again, a person without the permission and the
- * keyboard. Counter billing is not built, so nothing can be created here.
+ * Sales invoice list (POS-20) on the MSW mocks: the honest empty state, thirty made-up invoices over two pages with the
+ * headline figures, the pills, search and date filters, the API's date-range message, a failed load with Try again, a person
+ * without the permission and the keyboard.
  */
 const rowsOf = (page: Page) => page.locator('[data-testid="si-table"] tbody tr, [data-testid="si-row"]');
 const setFlag = (page: Page, value: string | null) =>
@@ -17,23 +16,21 @@ test.describe("sales invoices", () => {
     await signUpThroughForm(page);
     await page.goto("/sales/invoices/");
     await expect(page.getByRole("heading", { level: 1, name: "Sales invoices" })).toBeVisible();
-    await expect(page.getByText("No sales invoices yet. Invoices appear here once counter billing is in.")).toBeVisible();
-    await expect(figures(page)).toContainText("Invoices");
+    await expect(page.getByText("No sales invoices yet. Bills from the counter and new invoices appear here.")).toBeVisible();
+    await expect(figures(page)).toContainText("Today's sales");
     await expect(figures(page)).toContainText("₹0.00");
     await expect(page.getByTestId("si-note")).toContainText("Open an invoice by its number");
     await page.getByTestId("si-new").click();
-    await expect(page).toHaveURL(/\/sales\/invoices\/new\/$/);
+    await expect(page).toHaveURL(/\/wholesale\/billing\/$/);
   });
 
-  test("invoices show words for status, walk-in customers, money from the API text and the figures of the whole set", async ({ page }) => {
+  test("invoices show words for status, walk-in customers, money from the API text and the headline figures", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto("/sales/invoices/");
     await expect(rowsOf(page)).toHaveCount(25);
-    // 30 invoices, 3 cancelled (10, 20, 30); net = sum of the 27 others, cancelled ones left out.
-    await expect(figures(page)).toContainText("30");
-    await expect(figures(page)).toContainText("Net sales");
-    await expect(figures(page)).toContainText("Cancelled invoices left out");
+    await expect(figures(page)).toContainText("Today's sales");
+    await expect(figures(page)).toContainText("Wholesale this month");
     const first = rowsOf(page).first();
     await expect(first).toContainText("INV/26-27/2030");
     await expect(first).toContainText("Posted");
@@ -58,8 +55,6 @@ test.describe("sales invoices", () => {
     await page.getByRole("button", { name: "Next", exact: true }).click();
     await expect(rowsOf(page)).toHaveCount(5);
     await expect(rowsOf(page).first()).toContainText("INV/26-27/2005");
-    // The figures cover the whole filtered set, not the page.
-    await expect(figures(page)).toContainText("30");
   });
 
   test("status, search and date filters narrow the list", async ({ page }) => {
@@ -70,8 +65,6 @@ test.describe("sales invoices", () => {
     await page.getByRole("radio", { name: "Cancelled" }).click();
     await expect(rowsOf(page)).toHaveCount(3);
     await expect(rowsOf(page).first()).toContainText("Cancelled");
-    await page.getByRole("radio", { name: "Posted" }).click();
-    await expect(rowsOf(page)).toHaveCount(25);
     await page.getByRole("radio", { name: "All" }).click();
     await page.getByTestId("si-search").fill("zzzz");
     await expect(page.getByText("No sales invoices match.")).toBeVisible();
@@ -159,6 +152,6 @@ test.describe("sales invoices", () => {
     // Status is a radio group: arrow keys move through it.
     await page.getByRole("radio", { name: "All" }).focus();
     await page.keyboard.press("ArrowRight");
-    await expect(page.getByRole("radio", { name: "Posted" })).toBeChecked();
+    await expect(page.getByRole("radio", { name: "Retail (POS)" })).toBeChecked();
   });
 });

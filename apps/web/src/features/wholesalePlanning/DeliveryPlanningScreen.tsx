@@ -53,7 +53,7 @@ function Body({ canManage }: { canManage: boolean }) {
           {(t.challans ?? []).map((c) => <p key={c.id} className="text-[13px] text-ink-2">{c.docNo} · {c.customerName}</p>)}
           {(t.pickList ?? []).length > 0 && <h3 className="text-[13px] font-medium text-ink">Pick list</h3>}
           {(t.pickList ?? []).map((p) => (
-            <p key={p.itemName} className="flex justify-between gap-2 text-[13px] text-ink"><span>{p.itemName}</span><span className="tabular-nums">{p.qty}</span></p>
+            <p key={p.itemName} className="flex justify-between gap-2 text-[13px] text-ink"><span>{p.itemName}{p.rack && <span className="text-ink-3">{` · Rack ${p.rack}`}</span>}</span><span className="tabular-nums">{p.qty}</span></p>
           ))}
           {canManage && t.status === "PLANNED" && (
             <div>

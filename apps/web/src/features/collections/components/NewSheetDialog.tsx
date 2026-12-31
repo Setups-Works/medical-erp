@@ -1,14 +1,14 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { d, fixed } from "@marunthagam/billing-engine";
 import { Button, Callout, Dialog, DialogContent, Field, Select, Textarea, formatMoney } from "@marunthagam/ui";
 import { COLLECTION_NOTES_DEFAULT_MAX, newCollectionSheetFormFor, type NewCollectionSheetForm } from "@marunthagam/validation";
+import { SetupFix } from "@/components/SetupFix";
 import { useCollectionOptions, useCreateCollectionSheet } from "../queries";
-import { NUMBER_SERIES_HREF, collectionError, isSeriesMissing } from "../utils";
+import { collectionError, isSeriesMissing } from "../utils";
 import { BillPicker, type PickedBill } from "./BillPicker";
 
 /**
@@ -69,9 +69,8 @@ function Form({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     >
       <form id="col-new-form" onSubmit={(e) => void submit(e)} noValidate className="flex flex-col gap-4" data-testid="col-new-form">
         {error && (
-          <Callout tone="critical">
+          <Callout tone="critical" action={seriesMissing && <SetupFix need="numbering" branchId={form.getValues("branchId")} onAdded={() => { setError(null); setSeriesMissing(false); }} />}>
             {error}
-            {seriesMissing && <> <Link href={NUMBER_SERIES_HREF} className="underline">Set up the numbering</Link>.</>}
           </Callout>
         )}
         {options.isError && <Callout tone="critical">Couldn&rsquo;t load the salesmen and branches. Close this and try again.</Callout>}

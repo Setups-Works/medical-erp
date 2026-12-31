@@ -9,6 +9,7 @@ import { cancelQuotationForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { searchTerm } from "@/features/catalog/utils";
 import { PaymentDialog } from "@/features/pos/components/PaymentDialog";
+import { machinesAt } from "@/features/pos/payment";
 import { SafetyDialog } from "@/features/pos/components/SafetyDialog";
 import { usePosOptions, usePosSafety } from "@/features/pos/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -188,7 +189,7 @@ function QuotationSheet({ id, canManage }: { id: string; canManage: boolean }) {
         />
       )}
       {pos.data && (
-        <PaymentDialog branchId={d.branchId} open={paying} onOpenChange={setPaying} onClosed={() => undefined} total={d.grandTotal ?? "0"} tenders={pos.data.tenders ?? []} hasCustomer={Boolean(d.partyId)} pending={convert.isPending} error={payError} onSave={pay} />
+        <PaymentDialog branchId={d.branchId} open={paying} onOpenChange={setPaying} onClosed={() => undefined} total={d.grandTotal ?? "0"} tenders={pos.data.tenders ?? []} machines={machinesAt(pos.data, d.branchId)} hasCustomer={Boolean(d.partyId)} pending={convert.isPending} error={payError} onSave={pay} />
       )}
       <ConfirmDialog
         open={cancelling}

@@ -7,8 +7,10 @@ import type { SalesInvoiceDetailLine, SalesPrintCopy, SalesPrintTrade, SalesPrin
 import { formatDate, formatMoney } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
+import { withFreeGoods } from "../freeGoods";
 import { PAPER_PAGE, amountInWords, billTitle, expiryMonth, tradePages, verifyPath } from "../printUtils";
 import { InvoiceQr } from "./InvoiceQr";
+import { publicWebOrigin } from "@/lib/publicAddress";
 
 type TradeLine = NonNullable<SalesPrintTrade["lines"]>[number];
 type Column = { title: string; width?: string; right?: boolean; value: (l: SalesInvoiceDetailLine, t: TradeLine | undefined) => ReactNode };
@@ -22,23 +24,25 @@ const isZero = (amount: string | undefined | null) => Number(amount ?? 0) === 0;
 /**
  * The wholesale invoice as the trade prints it (DOC-07): one ruled A4 form with the seller, the buyer, the document box, the
  * goods, the GST table, the totals, the bank details and the signature, on as many pages as the goods need. The PDF sent by
- * message (`TradeInvoicePdf` in the API) draws the same form from the same facts. Every figure is the API's text; nothing is
- * added up here. Black on white whatever the theme, because it is paper.
+ * message (`TradeInvoicePdf` in the API) draws the same form from the same facts. Every figure is the API's text; only free
+ * goods are moved onto the line they came with (`withFreeGoods`). Black on white whatever the theme, because it is paper.
  */
 export function TradeInvoiceSheet({ view, trade, copy, token, logoUrl, copyLabel }: { view: SalesPrintView; trade: SalesPrintTrade; copy: SalesPrintCopy | null; token: string | null; logoUrl?: string | null; copyLabel?: string | null }) {
-  const inv = view.invoice;
-  if (!inv) return null;
+  if (!view.invoice) return null;
+  const inv = withFreeGoods(view.invoice);
   const show = (code: string) => !view.design || (view.design.fields ?? []).includes(code);
   const head = view.letterhead;
   const t = inv.totals;
   const extras = new Map((trade.lines ?? []).map((l) => [l.lineNo, l]));
-  const columns = tradeColumns(show, inv.billOfSupply ?? false);
+  const serial = new Map((inv.lines ?? []).map((l, i) => [l.lineNo, i + 1]));
+  const columns = tradeColumns(show, inv.billOfSupply ?? false, serial);
   const pages = tradePages(inv.lines ?? []);
   const seller = head?.tradeName || head?.companyName;
   const terms = show("TERMS") ? view.design?.terms || view.wording?.terms : null;
   const declaration = show("DECLARATION") ? view.wording?.declaration : null;
   const bank = show("BANK_DETAILS") ? view.wording?.bankDetails : null;
-  const verify = token && show("VERIFY_QR") && !view.practice && typeof window !== "undefined" ? `${window.location.origin}${verifyPath(token)}` : null;
+  const web = publicWebOrigin();
+  const verify = token && show("VERIFY_QR") && !view.practice && web ? `${web}${verifyPath(token)}` : null;
   const credited = !isZero(trade.creditNotes);
 
   return pages.map((page, index) => (
@@ -145,7 +149,7 @@ export function TradeInvoiceSheet({ view, trade, copy, token, logoUrl, copyLabel
               <div className="flex min-w-0 flex-col">
                 <p className="flex gap-10 px-2 py-1">
                   <span>Total Qty: {formatQty(trade.totalQty)}</span>
-                  <span>Total Items: {trade.totalItems}</span>
+                  <span>Total Items: {inv.lines?.length ?? 0}</span>
                 </p>
                 {show("TAX_SUMMARY") && !inv.billOfSupply && <GstTable view={view} rates={trade.gstRates ?? []} />}
                 {show("OUTSTANDING") && trade.outstanding != null && (
@@ -218,9 +222,9 @@ export function TradeInvoiceSheet({ view, trade, copy, token, logoUrl, copyLabel
   ));
 }
 
-function tradeColumns(show: (code: string) => boolean, billOfSupply: boolean): Column[] {
+function tradeColumns(show: (code: string) => boolean, billOfSupply: boolean, serial: Map<number | undefined, number>): Column[] {
   const all: (Column | false)[] = [
-    { title: "No", width: "6mm", right: true, value: (l) => l.lineNo },
+    { title: "No", width: "6mm", right: true, value: (l) => serial.get(l.lineNo) },
     { title: "Product name", value: (l) => l.itemName },
     show("PACK") && { title: "Pack", width: "13mm", value: (_, t) => t?.pack },
     show("MANUFACTURER") && { title: "Mfr", width: "9mm", value: (_, t) => <span title={t?.makerName}>{t?.maker}</span> },

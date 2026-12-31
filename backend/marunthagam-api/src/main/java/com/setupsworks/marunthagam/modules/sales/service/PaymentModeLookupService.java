@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
 import java.util.List;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -35,5 +36,13 @@ class PaymentModeLookupService implements PaymentModeLookup {
         return jdbc.query("select code, name from payment_mode where tenant_id = :tenantId and code = :code "
                 + "and is_active", new MapSqlParameterSource("tenantId", tenantId).addValue("code", code),
                 (rs, n) -> new ModeRef(rs.getString("code"), rs.getString("name"))).stream().findFirst();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<String> ledgerCode(UUID tenantId, String code) {
+        return jdbc.query("select ledger_system_code from payment_mode where tenant_id = :tenantId and code = :code",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("code", code), (rs, n) -> rs.getString(1))
+                .stream().filter(Objects::nonNull).findFirst();
     }
 }

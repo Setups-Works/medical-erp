@@ -44,7 +44,7 @@ export type MockTenant = {
 };
 
 /** Set-up help state (AUT-14). `seeded` remembers which `meno.mock.help` switches were already applied. */
-export type MockHelpCall = { id: string; status: "REQUESTED" | "CANCELLED"; preferredDate: string; window: string; phone: string; language?: string; note?: string; requestedAt: string; version: number };
+export type MockHelpCall = { id: string; status: "REQUESTED" | "SCHEDULED" | "CANCELLED"; helperName?: string; scheduledAt?: string; preferredDate: string; window: string; phone: string; language?: string; note?: string; requestedAt: string; version: number };
 export type MockHelpGrant = {
   id: string; scope: "VIEW" | "ASSIST"; grantedToKind: "SUPPORT" | "PARTNER"; partnerCode?: string; status: "ACTIVE" | "REVOKED"; durationHours: number; note?: string;
   grantedAt: string; grantedByName: string; expiresAt: string; revokedAt?: string; revokedByName?: string; version: number;

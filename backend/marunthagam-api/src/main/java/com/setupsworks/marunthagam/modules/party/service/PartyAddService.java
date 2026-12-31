@@ -11,31 +11,43 @@ import java.util.Set;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.integrations.api.GstinVerifier;
 import com.setupsworks.marunthagam.common.gst.Gstin;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.party.domain.PartyInput;
-import com.setupsworks.marunthagam.modules.party.repository.CustomerStore;
-import com.setupsworks.marunthagam.modules.party.repository.PartyMasterStore;
-import com.setupsworks.marunthagam.modules.party.repository.PartyMasterStore.RegistrationType;
-import com.setupsworks.marunthagam.modules.party.repository.SupplierStore;
+import com.setupsworks.marunthagam.modules.integrations.api.GstinVerifier;
+import com.setupsworks.marunthagam.modules.party.domain.ContactPerson;
+import com.setupsworks.marunthagam.modules.party.domain.GstFacts;
+import com.setupsworks.marunthagam.modules.party.domain.Party;
+import com.setupsworks.marunthagam.modules.party.domain.PartyAddress;
+import com.setupsworks.marunthagam.modules.party.domain.PartyDetails;
+import com.setupsworks.marunthagam.modules.party.domain.PartyLicence;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.domain.RegistrationType;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyAddressRequest;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyContactRequest;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyCreateRequest;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyLicenceRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyCreatedResponse;
+import com.setupsworks.marunthagam.modules.party.mapper.PartyInputMapper;
+import com.setupsworks.marunthagam.modules.party.repository.ContactPersonRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyAddressRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyLicenceRepository;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
+import com.setupsworks.marunthagam.modules.party.repository.RegistrationTypeRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Add supplier and Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24): creates the party with its contacts,
- * addresses and licences in ONE transaction and records it in the audit trail. The permission is checked here
- * ({@code party.supplier.create} / {@code party.customer.create}); the tenant comes from the token only.
+ * addresses and licences in ONE transaction and records it in the audit trail. The tenant
+ * comes from the token only.
  *
  * <p>Rules (the builder's unless a document is named; Prakalya to confirm the ones marked "mine"):
  * <ul>
@@ -58,65 +70,59 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PartyAddService {
 
-    public static final String SUPPLIER_CREATE = "party.supplier.create";
-    public static final String CUSTOMER_CREATE = "party.customer.create";
-
     /** Option lists that {@code kind} comes from, per party type family. */
     static final String SUPPLIER_TYPES = "vendor_type";
     static final String CUSTOMER_TYPES = "customer_type";
     static final String RETAILER_KIND = "RETAILER";
     static final String DOCTOR_KIND = "DOCTOR";
-    static final String PRIMARY = "PRIMARY";
-    static final String BILLING = "BILLING";
     static final String DRUG = "DRUG";
     static final String FSSAI = "FSSAI";
 
-    /** The created party: enough for the page to open it. */
-    @io.swagger.v3.oas.annotations.media.Schema(name = "PartyCreated")
-    public record Created(UUID id, String type, String code, String name, long version) {
-    }
-
-    private final PartyMasterStore master;
-    private final SupplierStore suppliers;
-    private final CustomerStore customers;
+    private final PartyRepository parties;
+    private final ContactPersonRepository contactPeople;
+    private final PartyAddressRepository addressBook;
+    private final PartyLicenceRepository licenceBook;
+    private final RegistrationTypeRepository registrationTypes;
+    private final PartyInputMapper inputs;
     private final LookupLists lookups;
     private final TenantFacade tenants;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
     private final GstinVerificationService gstins;
 
-    PartyAddService(PartyMasterStore master, SupplierStore suppliers, CustomerStore customers, LookupLists lookups,
-            TenantFacade tenants, PermissionChecker permissions, AuditRecorder audit, Clock clock, GstinVerificationService gstins) {
+    PartyAddService(PartyRepository parties, ContactPersonRepository contactPeople, PartyAddressRepository addressBook,
+            PartyLicenceRepository licenceBook, RegistrationTypeRepository registrationTypes, PartyInputMapper inputs,
+            LookupLists lookups, TenantFacade tenants, AuditRecorder audit, Clock clock,
+            GstinVerificationService gstins) {
+        this.parties = parties;
+        this.contactPeople = contactPeople;
+        this.addressBook = addressBook;
+        this.licenceBook = licenceBook;
+        this.registrationTypes = registrationTypes;
+        this.inputs = inputs;
         this.gstins = gstins;
-        this.master = master;
-        this.suppliers = suppliers;
-        this.customers = customers;
         this.lookups = lookups;
         this.tenants = tenants;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional
-    public Created addSupplier(PartyInput.Create in) {
-        permissions.require(SUPPLIER_CREATE);
-        return add(in, "SUPPLIER", SUPPLIER_TYPES, AuditEntity.SUPPLIER, "supplier");
+    public PartyCreatedResponse addSupplier(PartyCreateRequest in) {
+        return add(in, PartyType.SUPPLIER, SUPPLIER_TYPES, AuditEntity.SUPPLIER, "supplier");
     }
 
     @Transactional
-    public Created addCustomer(PartyInput.Create in) {
-        permissions.require(CUSTOMER_CREATE);
+    public PartyCreatedResponse addCustomer(PartyCreateRequest in) {
         if (DOCTOR_KIND.equals(in.kind())) {
             throw invalid("kind", "Doctors are added on the Doctors page.");
         }
         // A customer of the Retailer type is a RETAILER party (a wholesale customer); the other types are CUSTOMER.
-        String type = RETAILER_KIND.equals(in.kind()) ? "RETAILER" : "CUSTOMER";
+        PartyType type = RETAILER_KIND.equals(in.kind()) ? PartyType.RETAILER : PartyType.CUSTOMER;
         return add(in, type, CUSTOMER_TYPES, AuditEntity.CUSTOMER, "customer");
     }
 
-    private Created add(PartyInput.Create in, String partyType, String kindList, AuditEntity entity, String noun) {
+    private PartyCreatedResponse add(PartyCreateRequest in, PartyType type, String kindList, AuditEntity entity, String noun) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         var now = clock.instant();
@@ -126,7 +132,7 @@ public class PartyAddService {
         String code = blank(in.code());
 
         option(kindList, in.kind(), "kind", "Choose the " + noun + " type from the list.");
-        RegistrationType registration = master.registrationType(in.registrationType()).orElseThrow(
+        RegistrationType registration = registrationTypes.findByCodeAndActiveTrue(in.registrationType()).orElseThrow(
                 () -> invalid("registrationType", "Choose the GST registration type from the list."));
         if (in.rateMode() != null) {
             option("rate_tax_mode", in.rateMode(), "rateMode", "Choose how rates are given on their bills.");
@@ -135,77 +141,69 @@ public class PartyAddService {
         checkGstin(gstin, registration);
         GstinVerifier.GstinDetails portal = gstin == null ? null : portalFacts(gstin, tenantId, userId);
         if (portal != null && "CANCELLED".equals(portal.status())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_CANCELLED",
+            throw PartyErrors.refused("PARTY_GSTIN_CANCELLED",
                     "The GST portal shows this GSTIN as cancelled, so it can't be saved. Check the GSTIN on the "
                             + "certificate, or save the " + noun + " without one.").setProperty("field", "gstin");
         }
-        List<PartyInput.Contact> contacts = in.contacts();
-        List<PartyInput.Address> addresses = in.addresses();
-        List<PartyInput.Licence> licences = in.licences() == null ? List.of() : in.licences();
+        List<PartyContactRequest> contacts = in.contacts();
+        List<PartyAddressRequest> addresses = in.addresses();
+        List<PartyLicenceRequest> licences = in.licences() == null ? List.of() : in.licences();
         String primaryMobile = checkContacts(contacts);
         // POS-31: a person with no GSTIN may be saved without any address. A started address is still checked in full.
-        boolean noAddress = addresses.isEmpty() && "CUSTOMER".equals(partyType) && gstin == null;
-        PartyInput.Address billing = noAddress ? null : checkAddresses(addresses, gstin);
+        boolean noAddress = addresses.isEmpty() && type == PartyType.CUSTOMER && gstin == null;
+        PartyAddressRequest billing = noAddress ? null : checkAddresses(addresses, gstin);
         String stateCode = billing == null ? null : billing.stateCode();
         checkLicences(licences);
 
-        boolean supplier = "SUPPLIER".equals(partyType);
-        if (supplier ? suppliers.nameTaken(tenantId, name) : customers.nameTaken(tenantId, partyType, name)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT,
-                    supplier ? "PARTY_SUPPLIER_NAME_TAKEN" : "PARTY_CUSTOMER_NAME_TAKEN",
+        boolean supplier = type == PartyType.SUPPLIER;
+        if (parties.nameTaken(tenantId, type, name, null)) {
+            throw PartyErrors.conflict(supplier ? "PARTY_SUPPLIER_NAME_TAKEN" : "PARTY_CUSTOMER_NAME_TAKEN",
                     "A " + noun + " with this name already exists.").setProperty("field", "name");
         }
-        if (gstin != null && (supplier ? suppliers.gstinTaken(tenantId, gstin)
-                : customers.gstinTaken(tenantId, partyType, gstin))) {
-            throw new MarunthagamException(HttpStatus.CONFLICT,
-                    supplier ? "PARTY_SUPPLIER_GSTIN_TAKEN" : "PARTY_CUSTOMER_GSTIN_TAKEN",
+        if (gstin != null && parties.existsByTenantIdAndTypeAndGstin(tenantId, type, gstin)) {
+            throw PartyErrors.conflict(supplier ? "PARTY_SUPPLIER_GSTIN_TAKEN" : "PARTY_CUSTOMER_GSTIN_TAKEN",
                     "A " + noun + " with this GSTIN already exists.").setProperty("field", "gstin");
         }
-        if (code != null && suppliers.codeTaken(tenantId, code)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_CODE_TAKEN", "This code is already used. Pick another.")
+        if (code != null && parties.codeTaken(tenantId, code)) {
+            throw PartyErrors.conflict("PARTY_CODE_TAKEN", "This code is already used. Pick another.")
                     .setProperty("field", "code");
         }
         if (code == null) {
-            code = freeCode(tenantId, partyType, userId);
+            code = freeCode(tenantId, type, userId);
         }
 
         BigDecimal creditLimit = blank(in.creditLimit()) == null ? null : new BigDecimal(in.creditLimit());
-        UUID id;
+        Party unsaved = new Party(tenantId, new PartyDetails(type, in.kind(), code, name, blank(in.printName()),
+                registration.getCode(), gstin, stateCode, primaryMobile, in.rateMode(), in.creditDays(), creditLimit),
+                userId, now);
+        if (portal != null && List.of("ACTIVE", "SUSPENDED").contains(portal.status())) {
+            unsaved.recordGst(new GstFacts(portal.status(), portal.legalName(), portal.cancelledOn(), portal.fetchedAt(),
+                    portal.source()));
+        }
+        Party party;
         try {
-            id = master.insertParty(tenantId, new PartyMasterStore.NewParty(partyType, in.kind(), code, name,
-                    blank(in.printName()), registration.code(), gstin, stateCode, primaryMobile,
-                    in.rateMode(), in.creditDays(), creditLimit), userId, now);
-            if (portal != null && List.of("ACTIVE", "SUSPENDED").contains(portal.status())) {
-                master.saveGstFacts(tenantId, id, new PartyMasterStore.GstFacts(portal.status(), portal.legalName(),
-                        portal.cancelledOn(), portal.fetchedAt(), portal.source()));
-            }
-            for (PartyInput.Contact c : contacts) {
-                master.insertContact(tenantId, id, new PartyMasterStore.NewContact(c.type(), c.person().trim(),
-                        blank(c.designation()), blank(c.email()) == null ? null : c.email().trim().toLowerCase(Locale.ROOT),
-                        blank(c.mobile()), blank(c.officeNo())), userId, now);
-            }
-            for (PartyInput.Address a : addresses) {
-                master.insertAddress(tenantId, id, new PartyMasterStore.NewAddress(a.type(), blank(a.name()),
-                        a.line1().trim(), blank(a.line2()), a.pincode(), a.stateCode(), blank(a.district()),
-                        a.city().trim()), userId, now);
-            }
-            for (PartyInput.Licence l : licences) {
-                master.insertLicence(tenantId, id, new PartyMasterStore.NewLicence(l.kind(), blank(l.form()),
-                        l.number().trim(), l.validFrom(), l.validTo()), userId, now);
-            }
+            Party saved = parties.saveAndFlush(unsaved); // only the returned one is managed
+            contactPeople.saveAll(contacts.stream()
+                    .map(c -> new ContactPerson(saved, inputs.toDetails(c), userId, now)).toList());
+            addressBook.saveAll(addresses.stream()
+                    .map(a -> new PartyAddress(saved, inputs.toDetails(a), userId, now)).toList());
+            licenceBook.saveAll(licences.stream()
+                    .map(l -> new PartyLicence(saved, inputs.toDetails(l), userId, now)).toList());
+            parties.flush();
+            party = saved;
         } catch (DataIntegrityViolationException e) {
             // Someone took the name, GSTIN or code since the checks above: the unique index is the last line.
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_DUPLICATE",
+            throw PartyErrors.conflict("PARTY_DUPLICATE",
                     "A " + noun + " with this name, GSTIN or code was added a moment ago. Check the list.");
         }
 
         Map<String, Object> after = new LinkedHashMap<>();
-        after.put("type", partyType);
+        after.put("type", type.name());
         after.put("kind", in.kind());
         after.put("code", code);
         after.put("name", name);
         after.put("printName", blank(in.printName()));
-        after.put("registrationType", registration.code());
+        after.put("registrationType", registration.getCode());
         after.put("gstin", gstin);
         if (portal != null && !"UNKNOWN".equals(portal.status())) {
             after.put("gstStatus", portal.status());
@@ -218,8 +216,8 @@ public class PartyAddService {
         after.put("contacts", contacts.size());
         after.put("addresses", addresses.size());
         after.put("licences", licences.size());
-        audit.record(AuditEvent.of(AuditAction.CREATE, entity, id, "Added " + noun + " " + name).after(after));
-        return new Created(id, partyType, code, name, 0);
+        audit.record(AuditEvent.of(AuditAction.CREATE, entity, party.getId(), "Added " + noun + " " + name).after(after));
+        return new PartyCreatedResponse(party.getId(), type.name(), code, name, party.getVersion());
     }
 
     /**
@@ -235,31 +233,31 @@ public class PartyAddService {
     }
 
     /** The counter's next code that no party uses yet (an imported or typed code may already hold the number). */
-    private String freeCode(UUID tenantId, String partyType, UUID userId) {
+    private String freeCode(UUID tenantId, PartyType type, UUID userId) {
+        String prefix = lookups.options("party_code_prefix").stream().filter(o -> type.name().equals(o.code()))
+                .map(LookupLists.LookupItem::label).findFirst().orElseThrow(() ->
+                        PartyErrors.refused("PARTY_CODE_SERIES_MISSING", "Couldn't make a code for this party. Type one."));
         for (int attempt = 0; attempt < 1000; attempt++) {
-            String next = master.nextCode(tenantId, partyType, userId, clock.instant()).orElseThrow(() ->
-                    new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_CODE_SERIES_MISSING",
-                            "Couldn't make a code for this party. Type one."));
-            if (!suppliers.codeTaken(tenantId, next)) {
+            String next = parties.nextCode(tenantId, type.name(), prefix, userId, clock.instant());
+            if (!parties.codeTaken(tenantId, next)) {
                 return next;
             }
         }
-        throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_CODE_SERIES_BUSY",
+        throw PartyErrors.conflict("PARTY_CODE_SERIES_BUSY",
                 "Couldn't find a free code. Type one.").setProperty("field", "code");
     }
 
     private void checkGstin(String gstin, RegistrationType registration) {
-        String rule = registration.gstinRule();
         if (gstin == null) {
-            if ("REQUIRED".equals(rule)) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_REQUIRED",
-                        "A " + registration.label() + " party needs a GSTIN.").setProperty("field", "gstin");
+            if (registration.needsGstin()) {
+                throw PartyErrors.refused("PARTY_GSTIN_REQUIRED",
+                        "A " + registration.getLabel() + " party needs a GSTIN.").setProperty("field", "gstin");
             }
             return;
         }
-        if ("NOT_ALLOWED".equals(rule)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_NOT_ALLOWED",
-                    "A " + registration.label() + " party has no GSTIN. Clear it or change the registration type.")
+        if (registration.forbidsGstin()) {
+            throw PartyErrors.refused("PARTY_GSTIN_NOT_ALLOWED",
+                    "A " + registration.getLabel() + " party has no GSTIN. Clear it or change the registration type.")
                     .setProperty("field", "gstin");
         }
         if (!Gstin.hasValidPan(gstin)) {
@@ -274,32 +272,31 @@ public class PartyAddService {
     }
 
     private static MarunthagamException gstinProblem(String failedCheck, String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_INVALID", message)
+        return PartyErrors.refused("PARTY_GSTIN_INVALID", message)
                 .setProperty("failedCheck", failedCheck).setProperty("field", "gstin");
     }
 
     /** One primary contact, with a mobile; every type from the list. Returns the primary contact's mobile. */
-    private String checkContacts(List<PartyInput.Contact> contacts) {
+    private String checkContacts(List<PartyContactRequest> contacts) {
         String primaryMobile = null;
         int primaries = 0;
         for (int i = 0; i < contacts.size(); i++) {
-            PartyInput.Contact c = contacts.get(i);
+            PartyContactRequest c = contacts.get(i);
             option("party_contact_type", c.type(), "contacts." + i + ".type", "Choose the contact type from the list.");
-            if (PRIMARY.equals(c.type())) {
+            if (ContactPerson.PRIMARY.equals(c.type())) {
                 if (++primaries > 1) {
-                    throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_PRIMARY_CONTACT_DUPLICATE",
+                    throw PartyErrors.refused("PARTY_PRIMARY_CONTACT_DUPLICATE",
                             "Only one contact can be the primary contact.").setProperty("field", "contacts");
                 }
                 primaryMobile = blank(c.mobile());
                 if (primaryMobile == null) {
-                    throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_CONTACT_MOBILE_REQUIRED",
+                    throw PartyErrors.refused("PARTY_CONTACT_MOBILE_REQUIRED",
                             "The primary contact needs a mobile number.").setProperty("field", "contacts." + i + ".mobile");
                 }
             }
         }
         if (primaries != 1) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    primaries == 0 ? "PARTY_PRIMARY_CONTACT_REQUIRED" : "PARTY_PRIMARY_CONTACT_DUPLICATE",
+            throw PartyErrors.refused(primaries == 0 ? "PARTY_PRIMARY_CONTACT_REQUIRED" : "PARTY_PRIMARY_CONTACT_DUPLICATE",
                     primaries == 0 ? "Add one primary contact." : "Only one contact can be the primary contact.")
                     .setProperty("field", "contacts");
         }
@@ -307,39 +304,38 @@ public class PartyAddService {
     }
 
     /** One billing address; every state in force; the billing state matches the GSTIN. Returns the billing address. */
-    private PartyInput.Address checkAddresses(List<PartyInput.Address> addresses, String gstin) {
-        PartyInput.Address billing = null;
+    private PartyAddressRequest checkAddresses(List<PartyAddressRequest> addresses, String gstin) {
+        PartyAddressRequest billing = null;
         int billings = 0;
         for (int i = 0; i < addresses.size(); i++) {
-            PartyInput.Address a = addresses.get(i);
+            PartyAddressRequest a = addresses.get(i);
             option("party_address_type", a.type(), "addresses." + i + ".type", "Choose the address type from the list.");
             if (!tenants.isActiveState(a.stateCode())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_STATE_UNKNOWN",
+                throw PartyErrors.refused("PARTY_STATE_UNKNOWN",
                         "This is not a state we support.").setProperty("field", "addresses." + i + ".stateCode");
             }
-            if (BILLING.equals(a.type())) {
+            if (PartyAddress.BILLING.equals(a.type())) {
                 billings++;
                 billing = a;
                 if (gstin != null && !a.stateCode().equals(Gstin.stateCode(gstin))) {
-                    throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_GSTIN_STATE_MISMATCH",
+                    throw PartyErrors.refused("PARTY_GSTIN_STATE_MISMATCH",
                             "The billing address state doesn't match the GSTIN state.")
                             .setProperty("field", "addresses." + i + ".stateCode");
                 }
             }
         }
         if (billings != 1) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY,
-                    billings == 0 ? "PARTY_BILLING_ADDRESS_REQUIRED" : "PARTY_BILLING_ADDRESS_DUPLICATE",
+            throw PartyErrors.refused(billings == 0 ? "PARTY_BILLING_ADDRESS_REQUIRED" : "PARTY_BILLING_ADDRESS_DUPLICATE",
                     billings == 0 ? "Add the billing address." : "A party has one billing address.")
                     .setProperty("field", "addresses");
         }
         return billing;
     }
 
-    private void checkLicences(List<PartyInput.Licence> licences) {
+    private void checkLicences(List<PartyLicenceRequest> licences) {
         Set<String> seen = new HashSet<>();
         for (int i = 0; i < licences.size(); i++) {
-            PartyInput.Licence l = licences.get(i);
+            PartyLicenceRequest l = licences.get(i);
             String at = "licences." + i + ".";
             option("party_licence_kind", l.kind(), at + "kind", "Choose the licence kind from the list.");
             if (DRUG.equals(l.kind())) {
@@ -352,15 +348,15 @@ public class PartyAddService {
             }
             String number = l.number().trim();
             if (FSSAI.equals(l.kind()) && !number.matches("^[0-9]{14}$")) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_LICENCE_INVALID",
+                throw PartyErrors.refused("PARTY_LICENCE_INVALID",
                         "FSSAI licence numbers have 14 digits.").setProperty("field", at + "number");
             }
             if (l.validFrom() != null && l.validFrom().isAfter(l.validTo())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_LICENCE_INVALID",
+                throw PartyErrors.refused("PARTY_LICENCE_INVALID",
                         "A licence can't start after it ends.").setProperty("field", at + "validTo");
             }
             if (!seen.add(l.kind() + "|" + blank(l.form()) + "|" + number.toLowerCase(Locale.ROOT))) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_LICENCE_DUPLICATE",
+                throw PartyErrors.refused("PARTY_LICENCE_DUPLICATE",
                         "This licence is listed twice.").setProperty("field", at + "number");
             }
         }
@@ -373,7 +369,7 @@ public class PartyAddService {
     }
 
     private static MarunthagamException invalid(String field, String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_OPTION_INVALID", message)
+        return PartyErrors.refused("PARTY_OPTION_INVALID", message)
                 .setProperty("field", field);
     }
 

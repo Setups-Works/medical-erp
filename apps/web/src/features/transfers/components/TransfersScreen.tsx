@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -11,9 +12,10 @@ import { ItemPicker } from "@/features/catalog/components/ItemPicker";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { TRANSFER_PAGE_SIZE, useCancelTransfer, useCreateTransfer, useReceiveTransfer, useTransfer, useTransferOptions, useTransfers } from "../queries";
+import { TRANSFER_PAGE_SIZE, useCancelTransfer, useCreateTransfer, useMakeTransferInvoice, useReceiveTransfer, useTransfer, useTransferOptions, useTransfers } from "../queries";
 
 const ANY = "ANY";
+const transferInvoiceHref = (id: string) => `/inventory/transfers/invoice/?id=${encodeURIComponent(id)}`;
 const STATUS: Record<string, { label: string; tint: Tint }> = {
   IN_TRANSIT: { label: "In transit", tint: "amber" },
   RECEIVED: { label: "Received", tint: "green" },
@@ -25,8 +27,8 @@ const STATUS_OPTIONS = [{ value: ANY, label: "Any status" }, ...Object.entries(S
 /**
  * Stock transfers (/inventory/transfers, INV-08): send stock from one branch to another (it leaves the sender at once, earliest
  * expiry first), follow it in transit, receive it at the other branch or cancel it from the sender while it is on the way. Each
- * transfer prints as a GST delivery challan. A transfer between two GSTINs is a supply and says a tax invoice is needed (the
- * invoice itself is not built). Needs inventory.transfer.view; sending, receiving and cancelling need .manage and work at the
+ * transfer prints as a GST delivery challan. A transfer between two GSTINs is a supply: its tax invoice is made from here and
+ * printed at /inventory/transfers/invoice. Needs inventory.transfer.view; sending, receiving and cancelling need .manage and work at the
  * branch concerned. The API checks every call.
  */
 export function TransfersScreen() {
@@ -158,6 +160,31 @@ function TransferForm({ onDone }: { onDone: (id: string) => void }) {
   );
 }
 
+/** Between two GSTINs: the tax invoice that must travel with the goods, or the button that makes it. */
+function TaxInvoiceNote({ id, docNo, canMake, cancelled }: { id: string; docNo?: string; canMake: boolean; cancelled: boolean }) {
+  const router = useRouter();
+  const make = useMakeTransferInvoice();
+  const href = transferInvoiceHref(id);
+  if (docNo)
+    return (
+      <Callout tone="success" title={`Tax invoice ${docNo}`} data-testid="transfer-supply" action={<Button size="sm" variant="outline" onClick={() => router.push(href)} data-testid="transfer-invoice-open">Open and print</Button>}>
+        The two branches have different GSTINs, so the goods travel with this tax invoice.
+      </Callout>
+    );
+  if (cancelled) return null;
+  return (
+    <Callout
+      tone="warning"
+      title="Needs a tax invoice"
+      data-testid="transfer-supply"
+      action={canMake ? <Button size="sm" loading={make.isPending} onClick={() => make.mutate(id, { onSuccess: (v) => { toast.success(`Tax invoice ${v.docNo} made.`); router.push(href); } })} data-testid="transfer-invoice-make">Make tax invoice</Button> : undefined}
+    >
+      The two branches have different GSTINs, so this is a supply. The tax invoice should travel with the goods.
+      {make.isError && <span className="mt-1 block text-critical" data-testid="transfer-invoice-error">{problemMessage(make.error, "Couldn’t make the tax invoice.")}</span>}
+    </Callout>
+  );
+}
+
 /** One transfer as its delivery challan: consignor, consignee, every batch with its HSN, quantity and value, and what to do next. Print uses the browser's print of the drawer. */
 function TransferDetail({ id }: { id: string }) {
   const permissions = usePermissions();
@@ -198,9 +225,7 @@ function TransferDetail({ id }: { id: string }) {
       </div>
       {error && <Callout tone="critical">{error}</Callout>}
       {t.taxInvoiceNeeded && (
-        <Callout tone="warning" title="Between two GST registrations" data-testid="transfer-supply">
-          The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside Marunthagam.
-        </Callout>
+        <TaxInvoiceNote id={id} docNo={t.taxInvoiceNo} canMake={canManage && t.status !== "CANCELLED" && mine(t.fromBranchId)} cancelled={t.status === "CANCELLED"} />
       )}
       <h3 className="text-[13.5px] font-semibold text-ink">Delivery challan</h3>
       <dl className="grid gap-x-4 gap-y-3 text-[13px] sm:grid-cols-2">
@@ -225,7 +250,7 @@ function TransferDetail({ id }: { id: string }) {
         ))}
       </ul>
       <p className="text-right text-[13px] text-ink" data-testid="challan-total">{`Value of goods ₹${t.totalValue}`}</p>
-      <p className="text-[12px] text-ink-3">Moved between branches, not sold: no tax is charged on this challan. The value is the batch&rsquo;s purchase rate.</p>
+      <p className="text-[12px] text-ink-3">{t.taxInvoiceNeeded ? "The tax is on the tax invoice, not on this challan." : "Moved between branches, not sold: no tax is charged on this challan."} The value is the batch&rsquo;s purchase rate.</p>
       {t.notes && <p className="text-[13px] text-ink-2">{t.notes}</p>}
       {t.cancelReason && <Callout tone="warning">{`Cancelled: ${t.cancelReason}`}</Callout>}
       <ConfirmDialog

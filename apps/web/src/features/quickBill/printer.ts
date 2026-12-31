@@ -4,6 +4,7 @@
  * configuration (ADR-0031). The desktop counter prints through the operating system instead.
  */
 import type { PosOptions } from "@marunthagam/api-client";
+import { appBridge } from "@/lib/publicAddress";
 import type { ReceiptLine } from "./receipt";
 
 export type PrinterConfig = NonNullable<PosOptions["bluetoothPrinter"]>;
@@ -16,7 +17,7 @@ type Device = { name?: string; gatt?: { connected: boolean; connect: () => Promi
 type Bluetooth = { requestDevice: (options: { acceptAllDevices: boolean; optionalServices: string[] }) => Promise<Device> };
 
 const bluetooth = () => (typeof navigator === "undefined" ? undefined : (navigator as unknown as { bluetooth?: Bluetooth }).bluetooth);
-export const bluetoothSupported = () => Boolean(bluetooth());
+export const bluetoothSupported = () => Boolean(bluetooth()) && !appBridge()?.isDesktop;
 
 const ESC = 0x1b;
 const GS = 0x1d;

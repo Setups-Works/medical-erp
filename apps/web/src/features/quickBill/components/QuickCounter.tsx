@@ -5,9 +5,11 @@ import { isApiError, isNoAnswerStatus, type PosBill, type PosItem, type PosOptio
 import { Button, Callout, Field, Input, Kbd, formatMoney } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { billBody, validPct, type CartLine, type PosBatchRef } from "@/features/pos/cart";
+import { RazorpayQr, type RazorpayQrHandle } from "@/features/pos/components/RazorpayQr";
 import { SafetyDialog } from "@/features/pos/components/SafetyDialog";
-import { AMOUNT, tenderPayments, upiLink, type Tender } from "@/features/pos/payment";
+import { AMOUNT, CARD, machinesAt, onlyMachine, tenderPayments, upiLink, type Tender } from "@/features/pos/payment";
 import { usePosQuote, usePosSafety, usePostBill } from "@/features/pos/queries";
+import { warnPaid } from "@/features/pos/warnPaid";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -15,6 +17,7 @@ import { problemMessage } from "@/lib/problem";
 import { useSessionUser } from "@/lib/session";
 import { useReachable } from "@/stores/connection";
 import { usePractising } from "@/stores/practice";
+import { CardMachineSelect } from "@/features/pos/components/CardMachineSelect";
 import { enqueue, queueBlock, useQueuedBills } from "../queue";
 import { QuickFind } from "./QuickFind";
 import { QuickLine } from "./QuickLine";
@@ -27,12 +30,15 @@ const COUNTER_ONLY = ["CREDIT", "VOUCHER"];
 /** The phone's bill: medicines, payment, save. F2 goes to the search box, F10 saves. */
 export function QuickCounter({ branchId, options }: { branchId: string | undefined; options: PosOptions }) {
   const tenders = (options.tenders ?? []).filter((t) => !COUNTER_ONLY.includes(t.code ?? ""));
+  const machines = machinesAt(options, branchId);
   const blank: Tender = { code: tenders[0]?.code ?? "", received: "", reference: "" };
   const [lines, setLines] = useState<CartLine[]>([]);
   const [discount, setDiscount] = useState("");
   const [name, setName] = useState("");
   const [askName, setAskName] = useState(false);
   const [tender, setTender] = useState<Tender>(blank);
+  const [billNo, setBillNo] = useState(0);
+  const razorpay = useRef<RazorpayQrHandle>(null);
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [safetyOpen, setSafetyOpen] = useState<"view" | "save" | null>(null);
   const [saved, setSaved] = useState<PosBill | null>(null);
@@ -78,6 +84,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
     setName("");
     setAskName(false);
     setTender(blank);
+    setBillNo((n) => n + 1);
     setConfirmed([]);
   };
   const add = (item: PosItem, batch: PosBatchRef) => {
@@ -86,10 +93,22 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
     change([...lines, { key: crypto.randomUUID(), item, batch, qty: "1", loose: false, discountPct: "", fefoReason: "" }]);
   };
 
-  const save = async (read = confirmed) => {
-    if (!body || !canSave || !("payments" in tendered)) return;
+  /** Save: a UPI bill goes to the Razorpay QR first, when that is on. */
+  const saveNow = () => {
+    if (canSave && tender.code === "UPI" && razorpay.current?.ask()) return;
+    void save();
+  };
+  const onPaid = (paid: string, reference: string) => {
+    const next: Tender = { code: "UPI", received: "", reference, paid };
+    setTender(next);
+    edited();
+    void save(confirmed, tenderPayments(next, total ?? "0", false));
+  };
+
+  const save = async (read = confirmed, paying = tendered) => {
+    if (!body || total === undefined || post.isPending || !("payments" in paying)) return;
     if (warnings.some((w) => !read.includes(w.key ?? ""))) return setSafetyOpen("save");
-    const request = { ...body, payments: tendered.payments, safetyConfirmed: read.length > 0 ? read : undefined };
+    const request = { ...body, payments: paying.payments, safetyConfirmed: read.length > 0 ? read : undefined };
     const billKey = key.get();
     setNotKept("");
     try {
@@ -125,7 +144,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
       if (saved || safetyOpen || e.defaultPrevented) return;
       if (e.key === "F2") focusSearch();
       else if (e.key === "F10") {
-        if (!e.repeat) void save();
+        if (!e.repeat) saveNow();
       } else return;
       e.preventDefault();
     };
@@ -135,6 +154,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
 
   const due = "payments" in tendered && /[1-9]/.test(tendered.change) ? tendered.change : "";
   const link = tender.code === "UPI" ? upiLink(options.upiId, options.upiName, total) : null;
+  const plainQr = link ? <div className="self-center" data-testid="quick-upi-qr"><InvoiceQr value={link} size={160} label={`UPI QR code for ${formatMoney(total)}`} /></div> : null;
   const rule = post.isError && !(isApiError(post.error) && isNoAnswerStatus(post.error.status));
 
   return (
@@ -184,7 +204,7 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
             </p>
             <div role="group" aria-label="Payment" className="grid grid-cols-3 gap-2">
               {tenders.map((t) => (
-                <Button key={t.code} type="button" variant={tender.code === t.code ? "default" : "outline"} className="h-11" aria-pressed={tender.code === t.code} onClick={() => { setTender({ code: t.code ?? "", received: "", reference: "" }); edited(); }}>
+                <Button key={t.code} type="button" variant={tender.code === t.code ? "default" : "outline"} className="h-11" aria-pressed={tender.code === t.code} disabled={Boolean(tender.paid) && tender.code !== t.code} onClick={() => { if (tender.paid) return; setTender({ code: t.code ?? "", received: "", reference: "", terminalId: t.code === CARD ? onlyMachine(machines) : undefined }); edited(); }}>
                   {t.label}
                 </Button>
               ))}
@@ -195,9 +215,12 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
               </Field>
             ) : (
               <>
-                {link && <div className="self-center" data-testid="quick-upi-qr"><InvoiceQr value={link} size={160} label={`UPI QR code for ${formatMoney(total)}`} /></div>}
+                {tender.code === "UPI" && (reachable && !practising
+                  ? <RazorpayQr key={billNo} ref={razorpay} branchId={branchId} total={total} paid={tender.paid} reference={tender.reference} onPaid={onPaid} onSkip={() => void save()} fallback={plainQr} />
+                  : plainQr)}
+                {tender.code === CARD && <CardMachineSelect machines={machines} value={tender.terminalId} onChange={(terminalId) => { setTender({ ...tender, terminalId }); edited(); }} />}
                 <Field label="Reference (optional)">
-                  <Input value={tender.reference} maxLength={40} onChange={(e) => { setTender({ ...tender, reference: e.target.value }); edited(); }} />
+                  <Input value={tender.reference} maxLength={40} readOnly={Boolean(tender.paid)} onChange={(e) => { setTender({ ...tender, reference: e.target.value }); edited(); }} />
                 </Field>
               </>
             )}
@@ -212,10 +235,10 @@ export function QuickCounter({ branchId, options }: { branchId: string | undefin
         )}
         {rule && <Callout tone="critical"><span data-testid="quick-save-error">{problemMessage(post.error, "Couldn't save the bill.")} <a className="underline underline-offset-2" href="/sales/pos/">Prescriptions and customers are on the counter screen.</a></span></Callout>}
         {notKept && <Callout tone="critical"><span data-testid="quick-not-kept">Not saved: no connection. {notKept} Press Save again when connected; it won&rsquo;t be billed twice.</span></Callout>}
-        <Button className="h-12 text-[15px]" onClick={() => void save()} disabled={!canSave} loading={post.isPending} data-testid="quick-save">
+        <Button className="h-12 text-[15px]" onClick={saveNow} disabled={!canSave} loading={post.isPending} data-testid="quick-save">
           Save bill <Kbd className="text-paper">F10</Kbd>
         </Button>
-        {lines.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { clear(); focusSearch(); }}>Clear bill</Button>}
+        {lines.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { warnPaid(tender); clear(); focusSearch(); }}>Clear bill</Button>}
         {lines.length === 0 && saved === null && <p className="text-center text-[12px] text-ink-3"><Kbd>F2</Kbd> search</p>}
       </section>
 

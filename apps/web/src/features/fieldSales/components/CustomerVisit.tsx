@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { FieldMe } from "@marunthagam/api-client";
 import { Button, Callout, Card, PageHeader, Segmented, Select, Skeleton, formatMoney } from "@marunthagam/ui";
+import { SetupNotice } from "@/components/SetupFix";
 import { setOfflineWorkOpen } from "@/lib/offlinePage";
 import { problemMessage } from "@/lib/problem";
 import { useStoredBranch } from "@/stores/activeBranch";
@@ -40,7 +41,7 @@ export function CustomerVisit({ customer, me, onClose }: { customer: { id: strin
           </Button>
         }
       />
-      {branches.length === 0 && <Callout tone="warning">You are not assigned to a branch yet. Ask the owner to add you to one.</Callout>}
+      {branches.length === 0 && <SetupNotice need="staff-access">You are not assigned to a branch yet.</SetupNotice>}
       {sheet.isError && (
         <Callout
           tone="warning"

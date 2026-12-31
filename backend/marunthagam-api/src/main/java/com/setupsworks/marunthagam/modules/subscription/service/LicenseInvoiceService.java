@@ -209,7 +209,13 @@ public class LicenseInvoiceService {
                             + v.description() + "\nSAC " + v.sacCode() + "\nTaxable value: Rs " + money(v.taxable())
                             + "\nCGST: Rs " + money(v.cgst()) + "\nSGST/UTGST: Rs " + money(v.sgst()) + "\nIGST: Rs "
                             + money(v.igst()) + "\nGST rate: " + v.gstRate() + "%\nTotal: Rs " + money(v.total())
-                            + "\nTax payable on reverse charge: No\n"));
+                            + "\nTax payable on reverse charge: No\n")
+                    .using("LICENSE_INVOICE", EmailSender.values("invoiceNo", v.number(), "date", v.issuedOn(),
+                            "supplier", v.supplierName(), "supplierAddress", v.supplierAddress(), "supplierGstin", v.supplierGstin(),
+                            "buyer", v.buyerName(), "buyerAddress", v.buyerAddress(), "buyerGstin", v.buyerGstin(),
+                            "placeOfSupply", v.buyerStateName() + " (" + v.buyerStateCode() + ")", "description", v.description(),
+                            "sac", v.sacCode(), "taxable", money(v.taxable()), "cgst", money(v.cgst()), "sgst", money(v.sgst()),
+                            "igst", money(v.igst()), "gstRate", v.gstRate(), "total", money(v.total()))));
         } catch (RuntimeException e) {
             log.warn("Could not email invoice {}: {}", v.number(), e.getClass().getSimpleName());
         }

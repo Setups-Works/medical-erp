@@ -7,17 +7,18 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiFunction;
 import java.util.stream.Collectors;
 
-import com.setupsworks.marunthagam.modules.sales.repository.SalesPrintStore.Letterhead;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoicePrintService.TaxRow;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.DetailLine;
-import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService.InvoiceDetail;
-import com.setupsworks.marunthagam.modules.sales.service.TradeInvoiceFacts.Trade;
-import com.setupsworks.marunthagam.modules.sales.service.TradeInvoiceFacts.TradeLine;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintLetterheadResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTaxRowResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTradeLineResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTradeResponse;
 
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
@@ -49,10 +50,10 @@ final class TradeInvoicePdf {
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final DateTimeFormatter EXPIRY = DateTimeFormatter.ofPattern("MM/yy");
 
-    private record Column(String title, float width, boolean number, BiFunction<DetailLine, TradeLine, String> value) {
+    private record Column(String title, float width, boolean number, BiFunction<SalesInvoiceLineResponse, SalesPrintTradeLineResponse, String> value) {
     }
 
-    private record Row(DetailLine line, List<String> name) {
+    private record Row(SalesInvoiceLineResponse line, List<String> name) {
         float height() {
             return name.size() * LINE + 2;
         }
@@ -61,8 +62,9 @@ final class TradeInvoicePdf {
     private final PDFont plain = new PDType1Font(Standard14Fonts.FontName.HELVETICA);
     private final PDFont bold = new PDType1Font(Standard14Fonts.FontName.HELVETICA_BOLD);
     private final SalesBillPdf.Data d;
-    private final InvoiceDetail inv;
-    private final Trade trade;
+    private final SalesInvoiceDetailResponse inv;
+    private final FreeGoods.Lines goods;
+    private final SalesPrintTradeResponse trade;
     private final List<Column> columns;
     private final float nameWidth;
     private PDPageContentStream out;
@@ -70,6 +72,7 @@ final class TradeInvoicePdf {
     private TradeInvoicePdf(SalesBillPdf.Data d) {
         this.d = d;
         this.inv = d.invoice();
+        this.goods = FreeGoods.onTheirLines(inv.lines());
         this.trade = d.trade();
         List<Column> rest = columns(d);
         this.nameWidth = RIGHT - LEFT - (float) rest.stream().mapToDouble(Column::width).sum();
@@ -122,7 +125,7 @@ final class TradeInvoicePdf {
     }
 
     private void draw(PDDocument doc) throws IOException {
-        Map<Integer, TradeLine> extras = trade.lines().stream().collect(Collectors.toMap(TradeLine::lineNo, t -> t));
+        Map<Integer, SalesPrintTradeLineResponse> extras = trade.lines().stream().collect(Collectors.toMap(SalesPrintTradeLineResponse::lineNo, t -> t));
         List<List<Row>> pages = pages();
         for (int i = 0; i < pages.size(); i++) {
             PDPage page = new PDPage(PDRectangle.A4);
@@ -148,7 +151,7 @@ final class TradeInvoicePdf {
         List<List<Row>> pages = new ArrayList<>();
         List<Row> page = new ArrayList<>();
         float used = 0;
-        for (DetailLine l : inv.lines()) {
+        for (SalesInvoiceLineResponse l : goods.lines()) {
             Row row = new Row(l, wrap(plain, SMALL, l.itemName(), nameWidth - 5));
             if (!page.isEmpty() && used + row.height() > room) {
                 pages.add(page);
@@ -169,7 +172,7 @@ final class TradeInvoicePdf {
     // ---------------------------------------------------------------- blocks
 
     private void seller() throws IOException {
-        Letterhead h = d.letterhead();
+        SalesPrintLetterheadResponse h = d.letterhead();
         box(LEFT, TOP - SELLER_HEIGHT, RIGHT, TOP);
         float y = TOP - 16;
         text(bold, 14, LEFT + 6, y, first(h.tradeName(), h.companyName()));
@@ -272,7 +275,7 @@ final class TradeInvoicePdf {
         }
     }
 
-    private void goods(List<Row> rows, Map<Integer, TradeLine> extras) throws IOException {
+    private void goods(List<Row> rows, Map<Integer, SalesPrintTradeLineResponse> extras) throws IOException {
         float top = bodyTop();
         box(LEFT, BODY_BOTTOM, RIGHT, top);
         line(LEFT, top - HEAD_ROW, RIGHT, top - HEAD_ROW);
@@ -287,9 +290,9 @@ final class TradeInvoicePdf {
         float y = top - HEAD_ROW - 10;
         for (Row row : rows) {
             x = LEFT;
-            TradeLine extra = extras.get(row.line().lineNo());
+            SalesPrintTradeLineResponse extra = extras.get(row.line().lineNo());
             for (Column c : columns) {
-                String value = fit(c.value().apply(row.line(), extra), c.width() - 3);
+                String value = c == columns.get(0) ? String.valueOf(goods.lines().indexOf(row.line()) + 1) : fit(c.value().apply(row.line(), extra), c.width() - 3);
                 if (c.number()) {
                     right(plain, SMALL, x + c.width() - 2, y, value);
                 } else {
@@ -314,7 +317,7 @@ final class TradeInvoicePdf {
         line(totalsLeft, netBottom, totalsLeft, BODY_BOTTOM);
         line(totalsLeft, netTop, RIGHT, netTop);
         text(plain, TEXT, LEFT + 6, BODY_BOTTOM - 13, "Total Qty: " + trade.totalQty());
-        text(plain, TEXT, LEFT + 130, BODY_BOTTOM - 13, "Total Items: " + trade.totalItems());
+        text(plain, TEXT, LEFT + 130, BODY_BOTTOM - 13, "Total Items: " + goods.lines().size());
         if (d.shows("TAX_SUMMARY") && !inv.billOfSupply()) {
             gstTable(BODY_BOTTOM - 20, totalsLeft);
         }
@@ -323,7 +326,7 @@ final class TradeInvoicePdf {
             text(plain, TEXT, LEFT + 220, netBottom + 7, "Due bills: " + trade.dueBills());
         }
 
-        var t = inv.totals();
+        var t = FreeGoods.without(goods.worth(), inv);
         float y = BODY_BOTTOM - 12;
         y = total(totalsLeft, y, "Sub Total", t.gross());
         y = total(totalsLeft, y, "Discount", t.discount());
@@ -384,7 +387,7 @@ final class TradeInvoicePdf {
         float row = 14;
         float label = 44;
         List<String> rates = trade.gstRates();
-        Map<BigDecimal, TaxRow> byRate = d.taxSummary().stream()
+        Map<BigDecimal, SalesPrintTaxRowResponse> byRate = d.taxSummary().stream()
                 .collect(Collectors.toMap(r -> new BigDecimal(r.gstRate()).stripTrailingZeros(), r -> r));
         float width = (edge - LEFT - label) / Math.max(1, rates.size());
         List<String> names = List.of("Sales", "IGST", "CGST", "SGST");
@@ -400,7 +403,7 @@ final class TradeInvoicePdf {
             line(x, bottom, x, top);
             BigDecimal rate = new BigDecimal(rates.get(c)).stripTrailingZeros();
             centre(bold, SMALL, x + width / 2, top - row + 4, "GST-" + rate.toPlainString() + "%");
-            TaxRow r = byRate.get(rate);
+            SalesPrintTaxRowResponse r = byRate.get(rate);
             if (r != null) {
                 List<String> values = List.of(r.taxable(), r.igst(), r.cgst(), r.sgst());
                 for (int i = 0; i < values.size(); i++) {

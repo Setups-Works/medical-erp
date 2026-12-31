@@ -20,6 +20,8 @@ import com.setupsworks.marunthagam.modules.inventory.repository.StockStore.Stock
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,7 +57,8 @@ public class StockService {
 
     /** Quantities and money are exact decimal strings with 4 dp ("10.0000"), never JSON numbers. */
     public record StockLine(UUID itemId, String itemCode, String itemName, String onHandQty, long batchCount,
-            String stockValue, LocalDate earliestExpiry, boolean hasExpired, boolean hasNearExpiry) {
+            String stockValue, LocalDate earliestExpiry, boolean hasExpired, boolean hasNearExpiry,
+            @Schema(description = "Rack it is kept on; several codes when branches differ") String racks) {
     }
 
     /** Over the whole filtered set, not just the page. */
@@ -223,7 +226,7 @@ public class StockService {
     private static StockLine line(StockRow r) {
         return new StockLine(r.itemId(), r.itemCode(), r.itemName(), StockRules.text(r.onHand()), r.batchCount(),
                 StockRules.text(r.stockValue()), r.earliestExpiry(), r.expiredBatches() > 0,
-                r.nearExpiryBatches() > 0);
+                r.nearExpiryBatches() > 0, r.racks());
     }
 
     private StockBatch batch(BatchRow b, LocalDate today) {

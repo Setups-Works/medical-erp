@@ -25,6 +25,13 @@ test.describe("activity timeline", () => {
     await page.getByRole("button", { name: "Clear filters" }).click();
     await expect(rows).toHaveCount(all);
 
+    await page.getByRole("combobox", { name: "Branch" }).click();
+    await page.getByRole("option", { name: "Head office" }).click();
+    await expect(page.getByText("work from before branches were recorded")).toBeVisible();
+    await expect(page.getByTestId("activity-list").getByText(`${OWNER.name} signed in`)).toHaveCount(0);
+    await page.getByRole("button", { name: "Clear filters" }).click();
+    await expect(rows).toHaveCount(all);
+
     await page.getByRole("combobox", { name: "Person" }).click();
     await page.getByRole("option", { name: OWNER.name }).click();
     await expect(rows).toHaveCount(all);

@@ -28,6 +28,7 @@ const FNS: Record<string, (input: never) => unknown> = {
   suggestedPtr: engine.suggestedPtr,
   margin: engine.margin,
   weightedAverage: engine.weightedAverage,
+  stockValuation: engine.stockValuation,
   allocatePayment: engine.allocatePayment,
   changeDue: engine.changeDue,
   creditCheck: engine.creditCheck,

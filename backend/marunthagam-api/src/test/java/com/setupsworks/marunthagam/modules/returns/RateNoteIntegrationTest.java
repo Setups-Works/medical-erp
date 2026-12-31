@@ -109,6 +109,11 @@ class RateNoteIntegrationTest {
         call(get(BASE + "?side=PURCHASE&q=sample"), a).andExpect(jsonPath("$.totalItems").value(1));
         call(get(BASE + "?status=CANCELLED"), a).andExpect(jsonPath("$.totalItems").value(0));
         call(get(BASE + "?status=NOPE"), a).andExpect(status().isBadRequest());
+        call(get(BASE + "?side=SALE&status=POSTED&q=asha"), a).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(noteId.toString()));
+        call(get(BASE + "?status=CANCELLED"), a).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "?q=100%25"), a).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "?to=2000-01-01"), a).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(BASE + "?page=5"), a).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0)).andExpect(jsonPath("$.totalItems").value(2));
         call(get(BASE + "/SALE/" + noteId), a).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(1));
 
         // Cancel: needs If-Match and a reason; the mirror voucher posts and the room comes back; cancelling twice is refused.

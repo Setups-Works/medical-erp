@@ -54,6 +54,18 @@ test.describe("branch settings", () => {
     await expect(licences).toBeHidden();
     await expect(list).toContainText("FSSAI licence 12345678901234");
 
+    // Switching off: refused while something is open, allowed for an empty branch, and it can come back.
+    await page.getByRole("button", { name: "Switch off Anna Nagar" }).click();
+    await page.getByTestId("confirm-action").click();
+    await expect(page.getByText("batches in stock: 3")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Switch off Velachery" }).click();
+    await page.getByTestId("confirm-action").click();
+    await expect(list.getByTestId("branch-row").filter({ hasText: "Velachery" })).toContainText("Switched off");
+    await page.getByRole("button", { name: "Switch on Velachery" }).click();
+    await page.getByTestId("confirm-action").click();
+    await expect(page.getByRole("button", { name: "Switch off Velachery" })).toBeVisible();
+
     // Esc closes a form.
     await page.getByRole("button", { name: "Edit Velachery" }).click();
     await expect(form).toBeVisible();

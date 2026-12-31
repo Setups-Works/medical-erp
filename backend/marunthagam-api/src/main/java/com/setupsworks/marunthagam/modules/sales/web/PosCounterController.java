@@ -1,23 +1,20 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
-import java.util.List;
-import java.util.UUID;
-
 import com.setupsworks.marunthagam.modules.catalog.api.UnknownBarcode;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts;
+import com.setupsworks.marunthagam.modules.sales.dto.request.PosConvertRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.PosSafetyRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosConversionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosDoctorsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosRepeatWalkInsResponse;
 import com.setupsworks.marunthagam.modules.sales.service.PosBillService;
-import com.setupsworks.marunthagam.modules.sales.service.PosBillService.ConvertLine;
-import com.setupsworks.marunthagam.modules.sales.service.PosBillService.PosConversions;
 import com.setupsworks.marunthagam.modules.sales.service.PosCounterService;
-import com.setupsworks.marunthagam.modules.sales.service.PosCounterService.PosDoctors;
-import com.setupsworks.marunthagam.modules.sales.service.PosCounterService.PosRepeatWalkIns;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -34,6 +31,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @Validated
 @RequestMapping(path = "/api/v1/pos", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.bill.create")
 @Tag(name = "Counter billing")
 class PosCounterController {
 
@@ -45,19 +43,10 @@ class PosCounterController {
         this.bills = bills;
     }
 
-    record PosConvertLine(@NotNull UUID itemId, @NotNull UUID batchId, @Size(max = 14) String qty, @Size(max = 10) String looseQty) {
-    }
-
-    record PosConvertRequest(UUID branchId, @NotEmpty @Size(max = 100) List<@Valid PosConvertLine> lines) {
-    }
-
-    record PosSafetyRequest(UUID partyId, @NotEmpty @Size(max = 100) List<@NotNull UUID> itemIds) {
-    }
-
     @Operation(summary = "Doctors for the bill (POS-05)", description = "Active doctors by name, registration number, clinic or phone; up to 10.")
     @ApiResponse(responseCode = "200", description = "The doctors")
     @GetMapping("/doctors")
-    PosDoctors posDoctors(@RequestParam(required = false) @Size(max = 100) String q) {
+    PosDoctorsResponse posDoctors(@RequestParam(required = false) @Size(max = 100) String q) {
         return service.doctors(q);
     }
 
@@ -66,10 +55,10 @@ class PosCounterController {
                     + "unless the business allows it. Changes nothing: send convertedFromItemId on the line to bill the switch.")
     @ApiResponse(responseCode = "200", description = "One entry per line that can switch")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("sales.bill.convert")
     @PostMapping(path = "/conversions", consumes = MediaType.APPLICATION_JSON_VALUE)
-    PosConversions posConversions(@Valid @RequestBody PosConvertRequest body) {
-        return bills.conversions(body.branchId(), body.lines().stream()
-                .map(l -> new ConvertLine(l.itemId(), l.batchId(), l.qty(), l.looseQty())).toList());
+    PosConversionsResponse posConversions(@Valid @RequestBody PosConvertRequest body) {
+        return bills.conversions(body.branchId(), body.lines());
     }
 
     @Operation(summary = "Patient safety warnings for the medicines on a bill (CMP-13)",
@@ -79,7 +68,7 @@ class PosCounterController {
     @ApiResponse(responseCode = "404", description = "SALES_POS_CUSTOMER_NOT_FOUND")
     @PostMapping(path = "/safety", consumes = MediaType.APPLICATION_JSON_VALUE)
     DispensingFacts.Safety posSafety(@Valid @RequestBody PosSafetyRequest body) {
-        return service.safety(body.partyId(), body.itemIds());
+        return service.safety(body);
     }
 
     @Operation(summary = "What is known about a barcode the counter can't find (CAT-22)")
@@ -92,7 +81,7 @@ class PosCounterController {
     @Operation(summary = "Walk-in mobiles with two or more bills, to save as customers (POS-30)")
     @ApiResponse(responseCode = "200", description = "Up to 50, most visits first")
     @GetMapping("/repeat-walk-ins")
-    PosRepeatWalkIns posRepeatWalkIns() {
+    PosRepeatWalkInsResponse posRepeatWalkIns() {
         return service.repeatWalkIns();
     }
 }

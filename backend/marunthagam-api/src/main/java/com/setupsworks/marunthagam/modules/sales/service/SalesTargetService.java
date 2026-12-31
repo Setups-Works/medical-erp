@@ -15,10 +15,13 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -26,33 +29,46 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.sales.api.SalesmanLookup;
 import com.setupsworks.marunthagam.modules.sales.domain.IncentiveType;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleBranch;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleItem;
+import com.setupsworks.marunthagam.modules.sales.domain.SaleManufacturer;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesTarget;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesTargetRules;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesTargetRules.Slab;
+import com.setupsworks.marunthagam.modules.sales.domain.Salesman;
 import com.setupsworks.marunthagam.modules.sales.domain.TargetMeasure;
+import com.setupsworks.marunthagam.modules.sales.domain.TargetProgress;
 import com.setupsworks.marunthagam.modules.sales.domain.TargetScope;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore.Achieved;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore.Filter;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore.Row;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore.Subject;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore.Terms;
+import com.setupsworks.marunthagam.modules.sales.domain.TargetState;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetScopeFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetSlabRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesTargetUpdateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetChoiceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetLeaderResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetLeaderboardResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetOptionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesTargetResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesTargetMapper;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
+import com.setupsworks.marunthagam.modules.sales.repository.SaleReferences;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetRepository.Achieved;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
-
-import io.swagger.v3.oas.annotations.media.Schema;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Sales targets and incentives (/wholesale/targets, WHS-22): a target for a salesman, an area, a company or a medicine
  * between two dates, how much of it is sold, what its slabs pay the salesman, and the salesmen ranked by achievement.
- * Reading needs {@code sales.target.view}, changing {@code sales.target.manage}. The incentive is a figure to pay from; it
+ * The incentive is a figure to pay from; it
  * posts nothing. What a target is about is fixed once saved; its number, dates, slabs and notes can change.
  */
 @Service
@@ -62,185 +78,143 @@ public class SalesTargetService {
     public record Properties(@DefaultValue("732") int maxDays) {
     }
 
-    public static final String VIEW = "sales.target.view";
-    public static final String MANAGE = "sales.target.manage";
-
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final int MIN_SEARCH = 2;
 
-    public enum TargetState {
-        UPCOMING, CURRENT, ENDED
+    /** The dates and words a list is narrowed to. */
+    private record Filter(LocalDate from, LocalDate to, String pattern) {
     }
 
-    @Schema(name = "SalesTargetSlab")
-    public record SlabView(String fromPercent, String reward) {
-    }
-
-    /** Money and packs are decimal text. {@code incentive} is null when the target pays none; before the last day it is the figure so far. */
-    @Schema(name = "SalesTarget")
-    public record View(UUID id, TargetScope scope, String name, UUID salesmanId, String salesmanName, UUID branchId, String branchName,
-            TargetMeasure measure, String target, LocalDate from, LocalDate to, TargetState state, String achieved, String percent,
-            boolean reached, String netSales, IncentiveType incentiveType, List<SlabView> slabs, String incentive, String notes, long version) {
-    }
-
-    @Schema(name = "SalesTargetPage")
-    public record TargetPage(LocalDate from, LocalDate to, List<View> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    /** {@code averagePercent}: the plain average of the salesman's target percents. Equal averages share a rank. */
-    @Schema(name = "SalesTargetLeader")
-    public record Leader(int rank, UUID salesmanId, String name, int targets, int reached, String averagePercent, String incentive) {
-    }
-
-    @Schema(name = "SalesTargetLeaderboard")
-    public record Leaderboard(LocalDate from, LocalDate to, List<Leader> items, String incentiveTotal) {
-    }
-
-    @Schema(name = "SalesTargetChoice")
-    public record Choice(UUID id, String name) {
-    }
-
-    @Schema(name = "SalesTargetOptions")
-    public record Options(List<Choice> salesmen, List<Choice> branches, List<String> areas) {
-    }
-
-    public record SubjectInput(TargetScope scope, UUID salesmanId, String area, UUID manufacturerId, UUID itemId, UUID branchId, TargetMeasure measure) {
-    }
-
-    public record SlabInput(String fromPercent, String reward) {
-    }
-
-    public record TermsInput(String target, LocalDate from, LocalDate to, IncentiveType incentiveType, List<SlabInput> slabs, String notes) {
-    }
-
-    private final SalesTargetStore store;
+    private final SalesTargetRepository targets;
+    private final SalesTargetMapper mapper;
+    private final SaleReferences references;
     private final SalesmanLookup salesmen;
     private final CatalogFacade catalog;
     private final BranchDirectory branches;
     private final Properties properties;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    SalesTargetService(SalesTargetStore store, SalesmanLookup salesmen, CatalogFacade catalog, BranchDirectory branches, Properties properties,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    SalesTargetService(SalesTargetRepository targets, SalesTargetMapper mapper, SaleReferences references, SalesmanLookup salesmen,
+            CatalogFacade catalog, BranchDirectory branches, Properties properties, AuditRecorder audit, Clock clock) {
+        this.targets = targets;
+        this.mapper = mapper;
+        this.references = references;
         this.salesmen = salesmen;
         this.catalog = catalog;
         this.branches = branches;
         this.properties = properties;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
-    public TargetPage list(LocalDate from, LocalDate to, TargetScope scope, UUID salesmanId, String q, int page, int size) {
-        permissions.require(VIEW);
+    public SalesTargetPageResponse list(LocalDate from, LocalDate to, SalesTargetScopeFilter scope, UUID salesmanId, String q, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        Filter f = filter(from, to, scope, salesmanId, q);
-        long total = store.count(tenantId, f);
-        List<View> items = views(tenantId, store.page(tenantId, f, (long) page * size, size));
-        return new TargetPage(f.from(), f.to(), items, page, size, total, (int) ((total + size - 1) / size));
+        Filter f = filter(from, to, q);
+        Page<SalesTarget> found = targets.search(tenantId, f.from(), f.to(), scope == null ? List.of(TargetScope.values()) : List.of(TargetScope.valueOf(scope.name())),
+                salesmanId == null, salesmanId == null ? SalesTargetRepository.ANYONE : salesmanId, f.pattern(), Paging.at(page, size));
+        return new SalesTargetPageResponse(f.from(), f.to(), views(tenantId, found.getContent()), page, size, found.getTotalElements(),
+                found.getTotalPages());
     }
 
     @Transactional(readOnly = true)
-    public View get(UUID id) {
-        permissions.require(VIEW);
+    public SalesTargetResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return view(tenantId, find(tenantId, id));
+        return view(tenantId, targets.findByTenantIdAndId(tenantId, id).orElseThrow(SalesTargetService::missing));
     }
 
     @Transactional(readOnly = true)
-    public Options options() {
-        permissions.require(VIEW);
+    public SalesTargetOptionsResponse options() {
         UUID tenantId = TenantContext.requireTenantId();
-        return new Options(salesmen.activeSalesmen(tenantId).stream().map(s -> new Choice(s.id(), s.name())).toList(),
-                branches.branches(tenantId).stream().map(b -> new Choice(b.id(), b.name())).toList(), store.areas(tenantId));
+        return new SalesTargetOptionsResponse(salesmen.activeSalesmen(tenantId).stream().map(s -> new SalesTargetChoiceResponse(s.id(), s.name())).toList(),
+                branches.open(tenantId).stream().map(b -> new SalesTargetChoiceResponse(b.id(), b.name())).toList(), targets.findAreas(tenantId));
     }
 
     /** Salesmen with a target touching the dates, best average first. Each target counts over its own whole period. */
     @Transactional(readOnly = true)
-    public Leaderboard leaderboard(LocalDate from, LocalDate to) {
-        permissions.require(VIEW);
+    public SalesTargetLeaderboardResponse leaderboard(LocalDate from, LocalDate to) {
         UUID tenantId = TenantContext.requireTenantId();
-        Filter f = filter(from, to, null, null, null);
-        Map<UUID, List<View>> bySalesman = new LinkedHashMap<>();
-        views(tenantId, store.withSalesman(tenantId, f)).forEach(v -> bySalesman.computeIfAbsent(v.salesmanId(), k -> new ArrayList<>()).add(v));
-        record Score(View first, int targets, int reached, BigDecimal average, BigDecimal incentive) {
+        Filter f = filter(from, to, null);
+        Map<UUID, List<SalesTargetResponse>> bySalesman = new LinkedHashMap<>();
+        views(tenantId, targets.findWithSalesman(tenantId, f.from(), f.to())).forEach(v -> bySalesman.computeIfAbsent(v.salesmanId(), k -> new ArrayList<>()).add(v));
+        record Score(SalesTargetResponse first, int targets, int reached, BigDecimal average, BigDecimal incentive) {
         }
         List<Score> scores = new ArrayList<>(bySalesman.values().stream().map(vs -> {
             BigDecimal sum = vs.stream().map(v -> new BigDecimal(v.percent())).reduce(BigDecimal.ZERO, BigDecimal::add);
             BigDecimal pays = vs.stream().filter(v -> v.incentive() != null).map(v -> new BigDecimal(v.incentive())).reduce(BigDecimal.ZERO, BigDecimal::add);
-            return new Score(vs.getFirst(), vs.size(), (int) vs.stream().filter(View::reached).count(),
+            return new Score(vs.getFirst(), vs.size(), (int) vs.stream().filter(SalesTargetResponse::reached).count(),
                     sum.divide(BigDecimal.valueOf(vs.size()), 2, RoundingMode.DOWN), pays);
         }).toList());
         // Stable: salesmen on the same average stay in name order.
         scores.sort(Comparator.comparing(Score::average).reversed());
-        List<Leader> items = new ArrayList<>();
+        List<SalesTargetLeaderResponse> items = new ArrayList<>();
         BigDecimal total = BigDecimal.ZERO;
         for (int i = 0; i < scores.size(); i++) {
             Score s = scores.get(i);
             int rank = i > 0 && scores.get(i - 1).average().compareTo(s.average()) == 0 ? items.get(i - 1).rank() : i + 1;
-            items.add(new Leader(rank, s.first().salesmanId(), s.first().salesmanName(), s.targets(), s.reached(), s.average().toPlainString(), two(s.incentive())));
+            items.add(new SalesTargetLeaderResponse(rank, s.first().salesmanId(), s.first().salesmanName(), s.targets(), s.reached(), s.average().toPlainString(), two(s.incentive())));
             total = total.add(s.incentive());
         }
-        return new Leaderboard(f.from(), f.to(), items, two(total));
+        return new SalesTargetLeaderboardResponse(f.from(), f.to(), items, two(total));
     }
 
     @Transactional
-    public View create(SubjectInput in, TermsInput input) {
-        permissions.require(MANAGE);
+    public SalesTargetResponse create(SalesTargetCreateRequest in) {
         UUID tenantId = TenantContext.requireTenantId();
-        Subject subject = subject(tenantId, in);
-        Terms terms = terms(subject, input);
-        UUID id = Uuids.v7();
-        try {
-            store.insert(tenantId, id, subject, terms, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw duplicate();
-        }
-        Row saved = find(tenantId, id);
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_TARGET, id, "Set a sales target for " + saved.subjectName()).after(snapshot(saved)));
-        return view(tenantId, saved);
+        SalesTarget.Subject subject = subject(tenantId, in);
+        SalesTarget made = new SalesTarget(tenantId, subject, terms(in.salesmanId(), in.measure(), in.target(), in.from(), in.to(),
+                in.incentiveType(), in.slabs(), in.notes()), TenantContext.userId().orElse(null), clock.instant());
+        save(made);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SALES_TARGET, made.getId(), "Set a sales target for " + made.getName())
+                .after(snapshot(made)));
+        return view(tenantId, made);
     }
 
     @Transactional
-    public View update(UUID id, String ifMatch, TermsInput input) {
-        permissions.require(MANAGE);
+    public SalesTargetResponse update(UUID id, SalesTargetUpdateRequest in, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Row before = current(tenantId, id, ifMatch);
-        Terms terms = terms(before.subject(), input);
-        if (snapshot(before.terms()).equals(snapshot(terms))) {
-            return view(tenantId, before); // nothing changed: no new version, no audit entry
+        SalesTarget target = current(tenantId, id, version);
+        SalesTarget.Terms next = terms(target.getSalesmanId(), target.getMeasure(), in.target(), in.from(), in.to(), in.incentiveType(),
+                in.slabs(), in.notes());
+        if (snapshot(target.terms()).equals(snapshot(next))) {
+            return view(tenantId, target); // nothing changed: no new version, no audit entry
         }
+        Map<String, Object> before = snapshot(target);
+        target.change(next, TenantContext.userId().orElse(null), clock.instant());
+        save(target);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_TARGET, id, "Changed the sales target for " + target.getName())
+                .before(before).after(snapshot(target)));
+        return view(tenantId, target);
+    }
+
+    @Transactional
+    public void delete(UUID id, long version) {
+        SalesTarget target = current(TenantContext.requireTenantId(), id, version);
+        Map<String, Object> before = snapshot(target);
+        targets.delete(target);
+        targets.flush();
+        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.SALES_TARGET, id, "Removed the sales target for " + before.get("for"))
+                .before(before));
+    }
+
+    private void save(SalesTarget target) {
         try {
-            if (!store.update(tenantId, id, before.version(), before.subject().salesmanId(), terms, TenantContext.userId().orElse(null), clock.instant())) {
-                throw conflict();
+            if (target.isNew()) {
+                targets.save(target);
             }
-        } catch (DuplicateKeyException e) {
-            throw duplicate();
+            targets.flush();
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("ux_sales_target_same")) {
+                throw duplicate();
+            }
+            throw e;
         }
-        Row after = find(tenantId, id);
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_TARGET, id, "Changed the sales target for " + after.subjectName())
-                .before(snapshot(before)).after(snapshot(after)));
-        return view(tenantId, after);
-    }
-
-    @Transactional
-    public void delete(UUID id, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        Row before = current(tenantId, id, ifMatch);
-        if (!store.delete(tenantId, id, before.version())) {
-            throw conflict();
-        }
-        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.SALES_TARGET, id, "Removed the sales target for " + before.subjectName()).before(snapshot(before)));
     }
 
     // ---------------------------------------------------------------- rules
 
-    private Subject subject(UUID tenantId, SubjectInput in) {
+    private SalesTarget.Subject subject(UUID tenantId, SalesTargetCreateRequest in) {
         TargetScope scope = in.scope();
         if (scope == TargetScope.SALESMAN && in.salesmanId() == null) {
             throw invalid("SALES_TARGET_SALESMAN_INVALID", "Choose a salesman.", "salesmanId");
@@ -257,7 +231,7 @@ public class SalesTargetService {
         String area = null;
         if (scope == TargetScope.AREA) {
             String asked = in.area() == null ? "" : in.area().trim();
-            area = store.areas(tenantId).stream().filter(a -> a.equalsIgnoreCase(asked)).findFirst()
+            area = targets.findAreas(tenantId).stream().filter(a -> a.equalsIgnoreCase(asked)).findFirst()
                     .orElseThrow(() -> invalid("SALES_TARGET_AREA_INVALID", "Choose an area where you have customers.", "area"));
         }
         if (scope == TargetScope.COMPANY && (in.manufacturerId() == null || catalog.manufacturerName(in.manufacturerId()).isEmpty())) {
@@ -266,38 +240,40 @@ public class SalesTargetService {
         if (scope == TargetScope.PRODUCT && (in.itemId() == null || !catalog.findItem(in.itemId()).map(CatalogFacade.ItemRef::active).orElse(false))) {
             throw invalid("SALES_TARGET_ITEM_INVALID", "Choose an active medicine.", "itemId");
         }
-        return new Subject(scope, in.salesmanId(), area, scope == TargetScope.COMPANY ? in.manufacturerId() : null,
-                scope == TargetScope.PRODUCT ? in.itemId() : null, in.branchId(), in.measure());
+        return new SalesTarget.Subject(scope, references.of(Salesman.class, in.salesmanId()), area,
+                references.of(SaleManufacturer.class, scope == TargetScope.COMPANY ? in.manufacturerId() : null),
+                references.of(SaleItem.class, scope == TargetScope.PRODUCT ? in.itemId() : null),
+                references.of(SaleBranch.class, in.branchId()), in.measure());
     }
 
-    private Terms terms(Subject subject, TermsInput in) {
-        BigDecimal target = SalesTargetRules.amount(in.target());
+    private SalesTarget.Terms terms(UUID salesmanId, TargetMeasure measure, String amount, LocalDate from, LocalDate to,
+            IncentiveType incentive, List<SalesTargetSlabRequest> slabs, String note) {
+        BigDecimal target = SalesTargetRules.amount(amount);
         if (target == null) {
             throw invalid("SALES_TARGET_AMOUNT_INVALID", SalesTargetRules.AMOUNT_MESSAGE, "target");
         }
-        if (in.to().isBefore(in.from())) {
+        if (to.isBefore(from)) {
             throw invalid("SALES_TARGET_DATES_INVALID", "The last day can't be before the first day.", "to");
         }
-        if (days(in.from(), in.to()) > properties.maxDays()) {
+        if (days(from, to) > properties.maxDays()) {
             throw invalid("SALES_TARGET_DATES_INVALID", "A target can run for at most " + properties.maxDays() + " days.", "to");
         }
-        String notes = in.notes() == null || in.notes().isBlank() ? null : in.notes().trim();
-        return new Terms(target, in.from(), in.to(), in.incentiveType(), slabs(subject, in), notes);
+        String notes = note == null || note.isBlank() ? null : note.trim();
+        return new SalesTarget.Terms(target, from, to, incentive, slabs(salesmanId, measure, incentive, slabs), notes);
     }
 
-    private static List<Slab> slabs(Subject subject, TermsInput in) {
-        List<SlabInput> asked = in.slabs() == null ? List.of() : in.slabs();
-        IncentiveType type = in.incentiveType();
+    private static List<Slab> slabs(UUID salesmanId, TargetMeasure measure, IncentiveType type, List<SalesTargetSlabRequest> given) {
+        List<SalesTargetSlabRequest> asked = given == null ? List.of() : given;
         if (type == null) {
             if (!asked.isEmpty()) {
                 throw invalid("SALES_TARGET_INCENTIVE_INVALID", "Choose how the incentive is worked out.", "incentiveType");
             }
             return List.of();
         }
-        if (subject.salesmanId() == null) {
+        if (salesmanId == null) {
             throw invalid("SALES_TARGET_INCENTIVE_INVALID", "An incentive needs a salesman to pay it to.", "incentiveType");
         }
-        if (type == IncentiveType.PERCENT_BAND && subject.measure() == TargetMeasure.QTY) {
+        if (type == IncentiveType.PERCENT_BAND && measure == TargetMeasure.QTY) {
             throw invalid("SALES_TARGET_INCENTIVE_INVALID", "A percent per slab needs a target in rupees.", "incentiveType");
         }
         if (asked.isEmpty()) {
@@ -325,7 +301,7 @@ public class SalesTargetService {
     }
 
     /** The dates default to this calendar month in India. */
-    private Filter filter(LocalDate fromDate, LocalDate toDate, TargetScope scope, UUID salesmanId, String q) {
+    private Filter filter(LocalDate fromDate, LocalDate toDate, String q) {
         LocalDate from = fromDate != null ? fromDate : (toDate == null ? today() : toDate).withDayOfMonth(1);
         LocalDate to = toDate != null ? toDate : from.withDayOfMonth(from.lengthOfMonth());
         if (from.isAfter(to)) {
@@ -338,7 +314,7 @@ public class SalesTargetService {
         if (search != null && search.length() < MIN_SEARCH) {
             throw invalid("SALES_TARGET_SEARCH_TOO_SHORT", "Type at least " + MIN_SEARCH + " letters to search.", "q");
         }
-        return new Filter(from, to, scope, salesmanId, search);
+        return new Filter(from, to, search == null ? "%" : SearchText.contains(search));
     }
 
     private static long days(LocalDate from, LocalDate to) {
@@ -349,53 +325,52 @@ public class SalesTargetService {
         return LocalDate.now(clock.withZone(INDIA));
     }
 
-    private Row find(UUID tenantId, UUID id) {
-        return store.find(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_TARGET_NOT_FOUND", "This target doesn't exist."));
-    }
-
-    private Row current(UUID tenantId, UUID id, String ifMatch) {
-        Row row = find(tenantId, id);
-        if (Versions.fromIfMatch(ifMatch) != row.version()) {
+    private SalesTarget current(UUID tenantId, UUID id, long version) {
+        SalesTarget target = targets.findForUpdate(tenantId, id).orElseThrow(SalesTargetService::missing);
+        if (target.getVersion() != version) {
             throw conflict();
         }
-        return row;
+        return target;
     }
 
-    private View view(UUID tenantId, Row row) {
-        return views(tenantId, List.of(row)).getFirst();
+    private static MarunthagamException missing() {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_TARGET_NOT_FOUND", "This target doesn't exist.");
     }
 
-    private List<View> views(UUID tenantId, List<Row> rows) {
-        Map<UUID, Achieved> sold = store.achieved(tenantId, rows.stream().map(Row::id).toList());
+    private SalesTargetResponse view(UUID tenantId, SalesTarget target) {
+        return views(tenantId, List.of(target)).getFirst();
+    }
+
+    private List<SalesTargetResponse> views(UUID tenantId, List<SalesTarget> found) {
+        if (found.isEmpty()) {
+            return List.of();
+        }
+        Map<UUID, Achieved> sold = targets.findAchieved(tenantId, found.stream().map(SalesTarget::getId).toList()).stream()
+                .collect(Collectors.toMap(Achieved::getId, Function.identity()));
         LocalDate today = today();
-        return rows.stream().map(r -> {
-            Terms v = r.terms();
-            Subject s = r.subject();
-            Achieved a = sold.getOrDefault(r.id(), new Achieved(BigDecimal.ZERO, BigDecimal.ZERO));
-            BigDecimal achieved = s.measure() == TargetMeasure.QTY ? a.qty() : a.value();
+        return found.stream().map(t -> {
+            Achieved a = sold.get(t.getId());
+            BigDecimal achieved = t.getMeasure() == TargetMeasure.QTY ? a.getQty() : a.getValue();
+            SalesTarget.Terms v = t.terms();
             TargetState state = v.from().isAfter(today) ? TargetState.UPCOMING : v.to().isBefore(today) ? TargetState.ENDED : TargetState.CURRENT;
-            return new View(r.id(), s.scope(), r.subjectName(), s.salesmanId(), r.salesmanName(), s.branchId(), r.branchName(), s.measure(),
-                    two(v.target()), v.from(), v.to(), state, two(achieved), SalesTargetRules.percent(achieved, v.target()).toPlainString(),
-                    SalesTargetRules.reached(achieved, v.target()), two(a.value()), v.incentiveType(),
-                    v.slabs().stream().map(x -> new SlabView(two(x.fromPercent()), two(x.reward()))).toList(),
-                    v.incentiveType() == null ? null
-                            : SalesTargetRules.incentive(v.incentiveType(), v.slabs(), v.target(), achieved, a.value()).toPlainString(),
-                    v.notes(), r.version());
+            return mapper.toResponse(t, v, new TargetProgress(state, achieved, SalesTargetRules.percent(achieved, v.target()),
+                    SalesTargetRules.reached(achieved, v.target()), a.getValue(), v.incentiveType() == null ? null
+                            : SalesTargetRules.incentive(v.incentiveType(), v.slabs(), v.target(), achieved, a.getValue())));
         }).toList();
     }
 
-    private static Map<String, Object> snapshot(Row r) {
+    private static Map<String, Object> snapshot(SalesTarget t) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("scope", r.subject().scope().name());
-        m.put("for", r.subjectName());
-        m.put("salesman", r.salesmanName());
-        m.put("branch", r.branchName());
-        m.put("measure", r.subject().measure().name());
-        m.putAll(snapshot(r.terms()));
+        m.put("scope", t.getScope().name());
+        m.put("for", t.getName());
+        m.put("salesman", t.getSalesmanName());
+        m.put("branch", t.getBranchName());
+        m.put("measure", t.getMeasure().name());
+        m.putAll(snapshot(t.terms()));
         return m;
     }
 
-    private static Map<String, Object> snapshot(Terms v) {
+    private static Map<String, Object> snapshot(SalesTarget.Terms v) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("target", two(v.target()));
         m.put("from", v.from().toString());
@@ -407,18 +382,18 @@ public class SalesTargetService {
     }
 
     private static String two(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return SalesText.amount(v);
     }
 
     private static MarunthagamException invalid(String code, String message, String field) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
+        return new MarunthagamException(ErrorKind.INVALID, code, message).setProperty("field", field);
     }
 
     private static MarunthagamException duplicate() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "SALES_TARGET_DUPLICATE", "There is already a target for the same thing and the same dates. Change that one instead.");
+        return new MarunthagamException(ErrorKind.CONFLICT, "SALES_TARGET_DUPLICATE", "There is already a target for the same thing and the same dates. Change that one instead.");
     }
 
     private static MarunthagamException conflict() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        return new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
     }
 }

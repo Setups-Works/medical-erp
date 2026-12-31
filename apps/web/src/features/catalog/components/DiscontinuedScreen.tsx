@@ -17,21 +17,25 @@ import { DiscontinueDialog } from "./DiscontinueDialog";
 const MEDICINES = "/masters/items/";
 const COLUMNS = "grid-cols-[minmax(0,1.8fr)_minmax(0,1.3fr)_104px_minmax(0,1.8fr)_minmax(0,1.4fr)_auto]";
 
-/** What is built and what is not, said plainly (rules are the developer's until the business analyst confirms them). */
+/** The rules, said plainly (rules are the developer's until the business analyst confirms them). */
 const RULES = [
   "A discontinued medicine stays in use and in search, with a Discontinued badge.",
   "The date can't be in the future and the reason is 3 to 200 characters.",
   "The replacement is optional: another active medicine that is not itself discontinued.",
 ];
-const NOT_BUILT = ["Blocking new purchases and purchase orders", "Blocking sales at the counter", "The \"returns allowed\" setting"];
+const EFFECTS = [
+  "Purchase orders, indents and goods received notes refuse a discontinued medicine.",
+  "A supplier's bill for it can still be entered, because it records what you were charged.",
+  "Stock you already have can still be sold, returned and counted.",
+];
 
 type Dialog = { row?: DiscontinuedItem } | null;
 
 /**
  * Discontinued items (/masters/items/discontinued, CAT-28): medicines the pharmacy no longer buys, with the date, the reason
  * and an optional replacement. Search (2+ letters), server paging. With catalog.item.discontinue you can mark a medicine,
- * edit a row or put it back in use; reading needs catalog.item.view. Today this only flags and records: no purchase, order
- * or sale exists yet to block, and the page says so. Rules are provisional until the business analyst confirms them.
+ * edit a row or put it back in use; reading needs catalog.item.view. Orders, indents and goods receipts refuse
+ * such a medicine; selling what is in stock stays allowed. Rules are provisional until the business analyst confirms them.
  */
 export function DiscontinuedScreen() {
   const permissions = usePermissions();
@@ -123,14 +127,13 @@ export function DiscontinuedScreen() {
           </ul>
           <p className="text-[13px] text-ink-3">These rules are waiting for the business analyst to confirm them.</p>
         </Card>
-        <Card className="flex flex-col gap-2" data-testid="discontinued-not-built">
-          <h2 className="text-[13.5px] font-medium text-ink">Not built yet</h2>
+        <Card className="flex flex-col gap-2" data-testid="discontinued-effects">
+          <h2 className="text-[13.5px] font-medium text-ink">What it changes</h2>
           <ul className="list-disc pl-5 text-[13px] text-ink-2">
-            {NOT_BUILT.map((n) => (
+            {EFFECTS.map((n) => (
               <li key={n}>{n}</li>
             ))}
           </ul>
-          <p className="text-[13px] text-ink-3">There are no purchases, orders or sales yet, so today this only flags and records the medicine.</p>
         </Card>
       </div>
 

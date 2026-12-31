@@ -17,6 +17,8 @@ function useBooksWrite<T>(fn: (body: T) => Promise<unknown>) {
 }
 
 export const useAddGroup = () => useBooksWrite((body: { parentId: string; name: string }) => api.post("/api/v1/accounting/ledger-groups", { body }));
+export const useMoveGroup = () => useBooksWrite(({ id, parentId }: { id: string; parentId: string }) => api.put("/api/v1/accounting/ledger-groups/{id}/parent", { params: { id }, body: { parentId } }));
+export const useDeleteGroup = () => useBooksWrite((id: string) => api.delete("/api/v1/accounting/ledger-groups/{id}", { params: { id } }));
 export const useAddGroupLedger = () => useBooksWrite((body: { groupId: string; kind: string; name: string }) => api.post("/api/v1/accounting/ledgers", { body }));
 export const useSetOpening = () => useBooksWrite(({ id, ...body }: { id: string; amount: string; side?: string }) => api.put("/api/v1/accounting/ledgers/{id}/opening", { params: { id }, body }));
 

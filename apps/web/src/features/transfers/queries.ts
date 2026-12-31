@@ -40,3 +40,28 @@ export function useCancelTransfer() {
   const refresh = useRefresh();
   return useMutation({ mutationFn: ({ id, version, reason }: { id: string; version: number; reason: string }) => api.post("/api/v1/stock-transfers/{id}/cancel", { params: { id }, body: { reason }, ifMatch: version }), onSettled: refresh });
 }
+
+/** The tax invoice of a transfer between two GSTINs: the live one, else the last cancelled. */
+export const useTransferInvoice = (id: string) =>
+  useQuery({ queryKey: keys.transfers.invoice(id), queryFn: () => api.get("/api/v1/stock-transfers/{id}/tax-invoice", { params: { id } }), enabled: Boolean(id), retry: false });
+
+/** Making it posts to the books and the GST returns of both registrations, so those reload too. */
+function useRefreshInvoice() {
+  const refresh = useRefresh();
+  const qc = useQueryClient();
+  return () => {
+    refresh();
+    void qc.invalidateQueries({ queryKey: ["gst"] });
+    void qc.invalidateQueries({ queryKey: ["accounting"] });
+  };
+}
+
+export function useMakeTransferInvoice() {
+  const refresh = useRefreshInvoice();
+  return useMutation({ mutationFn: (id: string) => api.post("/api/v1/stock-transfers/{id}/tax-invoice", { params: { id } }), onSettled: refresh });
+}
+
+export function useCancelTransferInvoice() {
+  const refresh = useRefreshInvoice();
+  return useMutation({ mutationFn: ({ id, reason }: { id: string; reason: string }) => api.post("/api/v1/stock-transfers/{id}/tax-invoice/cancel", { params: { id }, body: { reason } }), onSettled: refresh });
+}
