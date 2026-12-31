@@ -67,6 +67,8 @@ tags:
   name: Payment reminders
 - description: Headline numbers for a distributor.
   name: Wholesale dashboard
+- description: Marunthagam staff change the wording of the emails the system sends.
+  name: Platform email templates
 - description: Public policy and security.txt; staff manage the hall of fame.
   name: Security disclosure
 - description: Godowns and cold rooms of a branch.
@@ -28790,6 +28792,262 @@ paths:
       summary: Platform dashboard totals
       tags:
       - Platform customers
+  /api/v1/platform/email-templates:
+    get:
+      description: "Marunthagam staff, platform.email.manage."
+      operationId: listEmailTemplates
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplateList"
+          description: "The emails in menu order, and the footer they share"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplateList"
+          description: COMMON_PERMISSION_DENIED
+      summary: Every email with its current wording
+      tags:
+      - Platform email templates
+  /api/v1/platform/email-templates/layout:
+    put:
+      description: "If-Match: the layout's version."
+      operationId: updateEmailLayout
+      parameters:
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailLayoutRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailLayout"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailLayout"
+          description: "Field errors, EMAIL_TEMPLATE_INVALID"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailLayout"
+          description: COMMON_PERMISSION_DENIED
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailLayout"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailLayout"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change the lines under every email
+      tags:
+      - Platform email templates
+  /api/v1/platform/email-templates/{code}:
+    put:
+      description: "If-Match: the email's version."
+      operationId: updateEmailTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTemplateDraft"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: Saved; ETag = the new version
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: "Field errors, EMAIL_TEMPLATE_INVALID, EMAIL_TEMPLATE_VARIABLE_UNKNOWN,\
+            \ EMAIL_TEMPLATE_VARIABLE_REQUIRED"
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: EMAIL_TEMPLATE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Change the wording of an email
+      tags:
+      - Platform email templates
+  /api/v1/platform/email-templates/{code}/preview:
+    post:
+      description: Saves and sends nothing.
+      operationId: previewEmailTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTemplateDraft"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailPreview"
+          description: "Subject, HTML page and plain text"
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailPreview"
+          description: As when saving
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailPreview"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailPreview"
+          description: EMAIL_TEMPLATE_NOT_FOUND
+      summary: "The finished email for a draft, with sample values"
+      tags:
+      - Platform email templates
+  /api/v1/platform/email-templates/{code}/reset:
+    post:
+      description: "If-Match: the email's version."
+      operationId: resetEmailTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      - in: header
+        name: If-Match
+        required: false
+        schema:
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: The original wording; ETag = the new version
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: EMAIL_TEMPLATE_NOT_FOUND
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: COMMON_VERSION_CONFLICT
+        "428":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EmailTemplate"
+          description: COMMON_PRECONDITION_REQUIRED (no If-Match)
+      summary: Use the original wording again
+      tags:
+      - Platform email templates
+  /api/v1/platform/email-templates/{code}/test:
+    post:
+      operationId: testEmailTemplate
+      parameters:
+      - in: path
+        name: code
+        required: true
+        schema:
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/EmailTemplateTest"
+        required: true
+      responses:
+        "204":
+          description: The mail server took it
+        "400":
+          description: As when saving
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: EMAIL_TEMPLATE_NOT_FOUND
+        "409":
+          description: EMAIL_NOT_CONFIGURED
+        "502":
+          description: EMAIL_SEND_FAILED
+      summary: "Send a draft to one address, with sample values"
+      tags:
+      - Platform email templates
   /api/v1/platform/keys:
     get:
       operationId: getKeyInventory
@@ -67873,6 +68131,39 @@ components:
       required:
       - actionCode
       - reason
+    EmailLayout:
+      type: object
+      properties:
+        footerText:
+          type: string
+        supportEmail:
+          type: string
+        version:
+          type: integer
+          format: int64
+    EmailLayoutRequest:
+      type: object
+      properties:
+        footerText:
+          type: string
+          maxLength: 500
+          minLength: 3
+        supportEmail:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+      required:
+      - footerText
+    EmailPreview:
+      type: object
+      properties:
+        html:
+          type: string
+        subject:
+          type: string
+        text:
+          type: string
     EmailSettingRequest:
       type: object
       properties:
@@ -67925,6 +68216,97 @@ components:
         version:
           type: integer
           format: int64
+    EmailTemplate:
+      type: object
+      properties:
+        body:
+          type: string
+        buttonLabel:
+          type: string
+        category:
+          type: string
+        code:
+          type: string
+        customised:
+          type: boolean
+        description:
+          type: string
+        hasButton:
+          type: boolean
+        heading:
+          type: string
+        label:
+          type: string
+        subject:
+          type: string
+        updatedAt:
+          type: string
+          format: date-time
+        variables:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailTemplateVariable"
+        version:
+          type: integer
+          format: int64
+    EmailTemplateDraft:
+      type: object
+      properties:
+        body:
+          type: string
+          maxLength: 5000
+          minLength: 10
+        buttonLabel:
+          type: string
+          maxLength: 40
+          minLength: 0
+        heading:
+          type: string
+          maxLength: 150
+          minLength: 2
+        subject:
+          type: string
+          maxLength: 200
+          minLength: 3
+      required:
+      - body
+      - heading
+      - subject
+    EmailTemplateList:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: "#/components/schemas/EmailTemplate"
+        layout:
+          $ref: "#/components/schemas/EmailLayout"
+        sendingEnabled:
+          type: boolean
+    EmailTemplateTest:
+      type: object
+      properties:
+        draft:
+          $ref: "#/components/schemas/EmailTemplateDraft"
+        to:
+          type: string
+          format: email
+          maxLength: 254
+          minLength: 0
+      required:
+      - draft
+      - to
+    EmailTemplateVariable:
+      type: object
+      properties:
+        label:
+          type: string
+        name:
+          type: string
+        required:
+          type: boolean
+        sample:
+          type: string
     EmailTestRequest:
       type: object
       properties:

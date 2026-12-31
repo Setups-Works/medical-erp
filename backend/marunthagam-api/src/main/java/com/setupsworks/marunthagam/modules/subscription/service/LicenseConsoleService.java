@@ -176,7 +176,9 @@ public class LicenseConsoleService {
             email.send(new EmailSender.OutgoingEmail(l.buyerEmail(), "Your Marunthagam license key",
                     "Hello " + l.buyerName() + ",\n\nYour Marunthagam license key (" + l.planName() + ", valid until "
                             + l.expiresAt() + ") is:\n\n    " + key
-                            + "\n\nEnter it in Marunthagam under License. Keep this email: the key is not shown again.\n"));
+                            + "\n\nEnter it in Marunthagam under License. Keep this email: the key is not shown again.\n")
+                    .using("LICENSE_KEY", EmailSender.values("name", l.buyerName(), "licenseKey", key, "plan", l.planName(),
+                            "validUntil", l.expiresAt())));
             return true;
         } catch (RuntimeException e) {
             log.warn("Could not email the license ending {}: {}", l.keyLast4(), e.getClass().getSimpleName());

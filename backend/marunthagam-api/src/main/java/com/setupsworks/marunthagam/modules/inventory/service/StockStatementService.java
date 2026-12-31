@@ -192,7 +192,8 @@ public class StockStatementService {
         email.send(new OutgoingEmail(company.email(), "Stock and sales statement for " + month,
                 "Please find attached the stock and sales statement for " + month + " (" + items + " medicines).\n"
                         + "Columns: opening stock, purchase, purchase return, sales, sales return, free, other movements and closing stock, in units.",
-                null, null, List.of(new Attachment(file[0], "text/csv", bytes.toByteArray()))));
+                null, null, List.of(new Attachment(file[0], "text/csv", bytes.toByteArray())))
+                .using("STOCK_STATEMENT", EmailSender.values("month", month, "count", items)));
         audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.REPORT, null,
                 "Emailed the stock and sales statement for " + month + " to " + company.name()).after(
                         java.util.Map.of("month", month, "manufacturerId", manufacturerId, "rows", items)));
