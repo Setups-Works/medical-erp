@@ -266,12 +266,14 @@ The Electron app shows a native menu bar (Windows: under the title bar, opened w
 
 | Menu | Items |
 |---|---|
-| **File** | Switch company… · Switch branch… `Ctrl+Alt+B` · Sync now `Ctrl+Alt+S` · Sync issues… `Ctrl+Alt+Y` · Printer profiles… · Export offline backup… (DSK-06) · Lock screen `Ctrl+Alt+L` · Sign out · Exit |
-| **Edit** | Undo · Redo · Cut · Copy · Paste · Select all · Find `Ctrl+F` |
+| **File** | Switch company… · Switch branch… `Ctrl+Alt+B` · Printer profiles… · Save `Ctrl+S` · Export this list… `Ctrl+E` · Print this page… `Ctrl+P` · Save page as PDF… · Export offline backup… (DSK-06) · Lock screen `Ctrl+Alt+L` · Sign out · Exit |
+| **Edit** | Undo · Redo · Cut · Copy · Paste · Paste as plain text · Delete · Select all · Find `Ctrl+F` |
 | **View** | Command search `Ctrl+K` · Show / hide sidebar `Ctrl+B` · Light / Dark `Ctrl+Alt+T` · Zoom in / out / reset · Full screen `F11` |
 | **Go** | Dashboard, then one submenu per sidebar group (Sales, Purchase, Inventory, Masters with its three sections, Wholesale, Finance, CRM & Engagement, Reports, GST & Compliance, Administration), each item showing its `G` shortcut · Back `Alt+←` · Forward `Alt+→` |
 | **New** | The `N` create actions: POS bill, sales invoice, sales order, purchase order, purchase invoice, stock transfer, receipt, payment, expense, journal, medicine, customer, supplier, ledger |
-| **Window** | New window `Ctrl+Shift+N` · Minimise · Close window |
-| **Help** | Keyboard shortcuts `Ctrl+/` · Help centre `F1` · Check for updates · Show log folder (for support) · About Marunthagam |
+| **Vouchers** | The Tally keys: contra `F4`, payment `F5`, receipt `F6`, journal `F7`, sales `F8`, purchase `F9` and the rest of [KEYBOARD_SHORTCUTS.md](KEYBOARD_SHORTCUTS.md) "Tally keys" |
+| **Tools** | Sync now `Ctrl+Alt+S` · Sync issues… `Ctrl+Alt+Y` · Held bills · Counter closing · Labels · Devices and printers… · Settings… · My keyboard shortcuts… · My counter PIN… |
+| **Window** | New window `Ctrl+Shift+N` · Next window `Ctrl+Tab` · Previous window `Ctrl+Shift+Tab` · Minimise · Zoom and Bring all to front (Mac) · Close window |
+| **Help** | Keyboard shortcuts `Ctrl+/` · Help centre `F1` · Training · Check for updates · Show log folder (for support) · About Marunthagam |
 
 Rules: the menu updates when the user switches branch, edition or role; items the user can't open are hidden (not greyed). Wholesale-only items appear only for wholesale-edition companies. The web app has no menu bar; the same commands are in the user menu and command search.

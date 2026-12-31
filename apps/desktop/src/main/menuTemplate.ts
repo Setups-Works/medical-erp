@@ -6,7 +6,7 @@ import type { MenuItemConstructorOptions } from "electron";
  */
 
 export type MenuEntry = { label: string; route: string; shortcut?: string };
-export type MenuData = { go: { label: string; sections: { name: string | null; items: MenuEntry[] }[] }[]; create: MenuEntry[] };
+export type MenuData = { go: { label: string; sections: { name: string | null; items: MenuEntry[] }[] }[]; create: MenuEntry[]; vouchers: MenuEntry[] };
 
 export type MenuActions = {
   go: (route: string) => void;
@@ -14,8 +14,12 @@ export type MenuActions = {
   back: () => void;
   forward: () => void;
   newWindow: () => void;
+  /** 1: the next open window, -1: the one before. */
+  otherWindow: (by: 1 | -1) => void;
   checkForUpdates: () => void;
   showLogs: () => void;
+  print: () => void;
+  savePdf: () => void;
   lightGraphics: (on: boolean) => void;
 };
 
@@ -49,12 +53,16 @@ export function parseMenuData(raw: unknown): MenuData | null {
         .filter((s) => s.items.length),
     }))
     .filter((g) => g.sections.length);
-  return { go, create: entries(data.create) };
+  return { go, create: entries(data.create), vouchers: entries(data.vouchers) };
 }
 
 export function buildTemplate(data: MenuData | null, actions: MenuActions, opts: { mac: boolean; isDev: boolean; lightGraphics?: boolean }): MenuItemConstructorOptions[] {
   const open = (e: MenuEntry): MenuItemConstructorOptions => ({ label: e.shortcut ? `${e.label}\t${e.shortcut}` : e.label, click: () => actions.go(e.route) });
   const cmd = (label: string, command: string, accelerator?: string): MenuItemConstructorOptions => ({ label, accelerator, click: () => actions.command(command) });
+  // Answered by the page itself (the key works there, under its rules), so the key is only shown: on a Mac an accelerator would
+  // fire as well.
+  const keyed = (label: string, shortcut: string, keys: string): MenuItemConstructorOptions =>
+    cmd(`${label}\t${opts.mac ? keys.replace("Ctrl+", "\u2318").replace("Alt+", "\u2325") : keys}`, `shortcut:${shortcut}`);
   const separator: MenuItemConstructorOptions = { type: "separator" };
   const signedIn = data !== null;
 
@@ -74,8 +82,13 @@ export function buildTemplate(data: MenuData | null, actions: MenuActions, opts:
 
   const file: MenuItemConstructorOptions[] = [
     ...(signedIn
-      ? [cmd("Switch branch…", "switch-branch", "Ctrl+Alt+B"), ...page("Switch company…", "/admin/firms/"), ...page("Printer profiles…", "/admin/printing/"), cmd("Export offline backup…", "offline-backup"), separator, cmd("Sign out", "sign-out"), separator]
+      ? [cmd("Switch branch…", "switch-branch", "Ctrl+Alt+B"), ...page("Switch company…", "/admin/firms/"), ...page("Printer profiles…", "/admin/printing/"), separator]
       : []),
+    ...(signedIn ? [keyed("Save", "form.save-draft", "Ctrl+S"), keyed("Export this list…", "list.export-the-current", "Ctrl+E")] : []),
+    { label: "Print this page…", accelerator: "CmdOrCtrl+P", click: actions.print },
+    { label: "Save page as PDF…", click: actions.savePdf },
+    separator,
+    ...(signedIn ? [cmd("Export offline backup…", "offline-backup"), separator, keyed("Lock screen", "global.lock-screen-pin", "Ctrl+Alt+L"), cmd("Sign out", "sign-out"), separator] : []),
     { role: opts.mac ? "close" : "quit" },
   ];
 
@@ -99,8 +112,24 @@ export function buildTemplate(data: MenuData | null, actions: MenuActions, opts:
     { role: "cut" },
     { role: "copy" },
     { role: "paste" },
+    { role: "pasteAndMatchStyle", label: "Paste as plain text" },
+    { role: "delete" },
     { role: "selectAll" },
     ...(signedIn ? [separator, cmd("Find", "find", "CmdOrCtrl+F")] : []),
+  ];
+
+  const tools: MenuItemConstructorOptions[] = [
+    keyed("Sync now", "desktop.sync-now-dsk", "Ctrl+Alt+S"),
+    keyed("Sync issues…", "desktop.open-sync-issues", "Ctrl+Alt+Y"),
+    separator,
+    ...(routes.has("/sales/pos/") ? [{ label: "Held bills", click: () => actions.go("/sales/pos/held/") }] : []),
+    ...page("Counter closing", "/sales/counter-closing/"),
+    ...page("Labels", "/sales/labels/"),
+    separator,
+    ...page("Devices and printers…", "/admin/devices/"),
+    ...page("Settings…", "/admin/"),
+    { label: "My keyboard shortcuts…", click: () => actions.go("/me/shortcuts/") },
+    { label: "My counter PIN…", click: () => actions.go("/me/counter-pin/") },
   ];
 
   // Spelled out: the ready-made one says the app's internal name (see setName in index.ts).
@@ -122,11 +151,13 @@ export function buildTemplate(data: MenuData | null, actions: MenuActions, opts:
         ]
       : []),
     ...(data?.create.length ? [{ label: "&New", submenu: data.create.map(open) }] : []),
-    { label: "&Window", submenu: [{ label: "New window", accelerator: "CmdOrCtrl+Shift+N", click: actions.newWindow }, { role: "minimize" }, { role: "close" }] },
+    ...(data?.vouchers.length ? [{ label: "V&ouchers", submenu: data.vouchers.map(open) }] : []),
+    ...(signedIn ? [{ label: "&Tools", submenu: tools }] : []),
+    { label: "&Window", submenu: [{ label: "New window", accelerator: "CmdOrCtrl+Shift+N", click: actions.newWindow }, { label: "Next window", accelerator: "Ctrl+Tab", click: () => actions.otherWindow(1) }, { label: "Previous window", accelerator: "Ctrl+Shift+Tab", click: () => actions.otherWindow(-1) }, { role: "minimize" }, ...(opts.mac ? ([{ role: "zoom" }, { role: "front" }] as MenuItemConstructorOptions[]) : []), { role: "close" }] },
     {
       label: "&Help",
       submenu: [
-        ...(signedIn ? [cmd("Keyboard shortcuts", "shortcuts", "CmdOrCtrl+/"), { label: "Help centre", accelerator: "F1", click: () => actions.go("/help/") }, separator] : []),
+        ...(signedIn ? [cmd("Keyboard shortcuts", "shortcuts", "CmdOrCtrl+/"), { label: "Help centre", accelerator: "F1", click: () => actions.go("/help/") }, ...page("Training", "/help/training/"), separator] : []),
         { label: "Check for updates…", click: actions.checkForUpdates },
         { label: "Show log folder", click: actions.showLogs },
         { role: "about" },

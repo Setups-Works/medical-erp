@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useThisDevice } from "@/features/devices/sessionQueries";
+import { useMyEdition } from "@/features/edition/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { deviceBridge } from "@/lib/desktopDevice";
@@ -32,6 +33,7 @@ export function OfflineAgent() {
   const device = useThisDevice();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: [...keys.me, user?.id ?? ""], queryFn: () => api.get("/api/v1/auth/me"), enabled: false });
+  const edition = useMyEdition().data;
   const active = Boolean(bridge?.catalogue && user && device.data && !practising && permissions.has("sales.bill.create"));
 
   useEffect(() => {
@@ -41,8 +43,8 @@ export function OfflineAgent() {
   useEffect(() => {
     // A locked counter (PLT-10) must not open by restarting it without a connection.
     if (locked) void forgetOfflineSession();
-    else if (bridge?.session && user && me.data && reachable && !practising && sessionStore.accessToken()) void rememberOfflineSession({ user, me: me.data, savedAt: Date.now() });
-  }, [bridge, user, me.data, me.dataUpdatedAt, reachable, practising, locked]);
+    else if (bridge?.session && user && me.data && reachable && !practising && sessionStore.accessToken()) void rememberOfflineSession({ user, me: me.data, edition, savedAt: Date.now() });
+  }, [bridge, user, me.data, me.dataUpdatedAt, edition, reachable, practising, locked]);
 
   useEffect(() => {
     if (!active || !reachable) return;

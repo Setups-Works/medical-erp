@@ -12,15 +12,41 @@ import { sessionStore } from "@/lib/session";
 import { forgetPractice, isPractising } from "@/stores/practice";
 import { counterLock, languageHold } from "@/stores/counterLock";
 
-/** The desktop counter, restarted without a connection, carries on as the person still signed in (DSK-02). */
-async function offlineSession(qc: QueryClient) {
-  if (!api.isUnreachable() || isPractising()) return null;
+let opened = false;
+
+/**
+ * The desktop app opens as the person still signed in on this computer, without waiting for the server (ADR-0035); it did so
+ * before only when there was no connection (DSK-02). Only the frame and the menu come from here: every call waits for the token
+ * the server is asked for at the same moment, and a refusal ends the session. Once per start.
+ */
+async function keptSession(qc: QueryClient) {
+  if (opened || isPractising() || counterLock.isLocked()) return null;
+  opened = true;
   const kept = await restoreOfflineSession();
   if (!kept) return null;
-  const tokens = { user: kept.user };
-  sessionStore.set(tokens);
-  qc.setQueryData([...keys.me, kept.user.id ?? ""], kept.me);
-  return tokens;
+  const session = { user: kept.user };
+  sessionStore.set(session);
+  // Marked as out of date, so both are asked for again as soon as the token is there.
+  const from = { updatedAt: 0 };
+  qc.setQueryData([...keys.me, kept.user.id ?? ""], kept.me, from);
+  if (kept.edition) qc.setQueryData(keys.myEdition, kept.edition, from);
+  void confirmKept(qc, kept.user);
+  return session;
+}
+
+async function confirmKept(qc: QueryClient, user: { id?: string; tenantId?: string }) {
+  const tokens = await api.refresh();
+  if (tokens) {
+    if (tokens.user?.id === user.id && tokens.user?.tenantId === user.tenantId) return void qc.setQueryData(keys.session, tokens);
+    // The sign-in cookie is another person's: nothing of the one kept here may stay on the screen.
+    await forgetOfflineSession();
+    window.location.replace("/");
+    return;
+  }
+  if (api.isUnreachable()) return; // carries on offline, as before
+  qc.removeQueries({ queryKey: keys.me });
+  qc.removeQueries({ queryKey: keys.myEdition });
+  qc.setQueryData(keys.session, null);
 }
 
 /** Restores the session on load from the meno_refresh cookie (one refresh call per page load). */
@@ -28,7 +54,7 @@ export function useSession() {
   const qc = useQueryClient();
   return useQuery({
     queryKey: keys.session,
-    queryFn: async () => sessionStore.get() ?? (await api.refresh()) ?? (await offlineSession(qc)),
+    queryFn: async () => sessionStore.get() ?? (await keptSession(qc)) ?? (await api.refresh()),
     staleTime: Infinity,
     retry: false,
     // Without a connection it must answer "nobody", not wait: a page that works offline then opens.

@@ -78,6 +78,8 @@ contextBridge.exposeInMainWorld("meno", {
   session: {
     save: (json: string): Promise<boolean> => ipcRenderer.invoke("meno:session-save", json),
     load: (): Promise<string | null> => ipcRenderer.invoke("meno:session-load"),
+    /** The same, with whose offline copy this computer holds, so a start needn't read the whole copy. */
+    kept: (): Promise<{ session: string; copy: { tenantId?: unknown; userId?: unknown; maxAgeHours?: unknown } } | null> => ipcRenderer.invoke("meno:session-kept"),
     clear: (): Promise<boolean> => ipcRenderer.invoke("meno:session-clear"),
   },
   /** The latest time the server told this computer (LIC-07), in milliseconds. */

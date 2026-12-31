@@ -14,7 +14,7 @@ Sections 1 to 8 are the design. This is what the code does today (ADR-0029, ADR-
 - **Returns:** against bills of the last 7 days that were paid in money, and bills still waiting on this computer. Cash refund only, needs `returns.sales.manage`. Sent to the same endpoint as bills with `"kind":"RETURN"` and posted by the ordinary return services on the day it was taken.
 - **Held bills:** F6 and F7 work on bills held on this computer; they go to the branch's held bills when the connection returns. Bills held online can't be recalled offline.
 - **Bill:** signed, kept in the outbox, printed as a provisional slip with its number. The server applies no offers to a bill priced offline, and holds it back (quarantine) if its total differs.
-- **Restart without a connection:** stays signed in as before (no offline password).
+- **Restart without a connection:** stays signed in as before (no offline password). With a connection the app opens from the same kept session, and the server confirms it meanwhile (ADR-0035).
 - **Status bar:** online/offline, the copy's time, waiting bills, Sync now (Ctrl+Alt+S), sync issues (Ctrl+Alt+Y).
 - **Not built:** `/sync/push`, offline day-end, the other conflict policies of §5 (a document the server can't post is quarantined for a manager), PIN sign-in.
 

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, net, protocol, session, shell, systemPreferences, type WebContents } from "electron";
+import { app, BrowserWindow, ipcMain, nativeTheme, net, protocol, session, shell, systemPreferences, type WebContents } from "electron";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { loadApiOrigin, loadIdleLockMinutes } from "./config";
@@ -11,7 +11,7 @@ import { askPasskey, cancelPasskey, parsePasskeyRequest } from "./passkey";
 import { installMenu } from "./menu";
 import { allowsPermission, CSP, openingOf } from "./security";
 import { openSignIn, signInKey } from "./signIn";
-import { readSettings } from "./settings";
+import { readSettings, writeSetting } from "./settings";
 import { contentType, resolveStaticFile } from "./staticPath";
 import { loadWebOrigin, registerWebAddress } from "./webAddress";
 
@@ -77,6 +77,8 @@ function registerAppProtocol(apiOrigin: string, serverTime: (header: string | nu
   });
 }
 
+/** The page's own background (packages/ui tokens, --paper), so the window can show before the page has drawn. */
+const PAPER = { light: "#fbfbfa", dark: "#111213" };
 const isAppUrl = (u: string) => u.startsWith(`${ORIGIN}/`) || (devUrl !== undefined && u.startsWith(devUrl));
 
 function createWindow(start?: string): void {
@@ -85,7 +87,7 @@ function createWindow(start?: string): void {
     height: 900,
     minWidth: 1024,
     minHeight: 640,
-    show: false,
+    backgroundColor: readSettings().dark === true || (readSettings().dark === undefined && nativeTheme.shouldUseDarkColors) ? PAPER.dark : PAPER.light,
     title: "Marunthagam",
     webPreferences: {
       preload: join(__dirname, "..", "preload", "index.js"),
@@ -97,7 +99,12 @@ function createWindow(start?: string): void {
     },
   });
   mainWindow = win;
-  win.once("ready-to-show", () => win.show());
+  // The page keeps its light or dark choice for itself; the next window needs it before there is a page.
+  win.webContents.on("did-finish-load", () => {
+    void win.webContents.executeJavaScript(`document.documentElement.classList.contains("dark")`).then((dark: unknown) => {
+      if (readSettings().dark !== dark) writeSetting("dark", dark === true);
+    }, () => undefined);
+  });
   win.on("focus", () => (mainWindow = win));
   win.on("closed", () => {
     if (mainWindow === win) mainWindow = BrowserWindow.getAllWindows().find((w) => w !== win) ?? null;
@@ -158,6 +165,8 @@ app.whenReady().then(() => {
   ipcMain.on("meno:passkey-cancel", (e) => fromApp(e.sender) && cancelPasskey());
   registerWebAddress(fromApp, loadApiOrigin());
   registerAppProtocol(loadApiOrigin(), (header) => device.clock.note(header));
+  // The secure connection to the server is made while the page loads, so its first question doesn't wait for it.
+  session.defaultSession.preconnect({ url: loadApiOrigin(), numSockets: 2 });
   createWindow();
   // After the window is up: checking for an update can wait, the counter can't.
   setTimeout(() => void initUpdater(() => mainWindow), 10_000).unref();

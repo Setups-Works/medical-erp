@@ -31,6 +31,15 @@ function store(keys: Keystore = keystore) {
 }
 
 describe("the offline copy on disk", () => {
+  it("says who is signed in and whose copy it holds without the medicines, and nothing when either is missing", async () => {
+    const s = store();
+    await s.call("meno:session-save", session);
+    expect(await s.call("meno:session-kept")).toBeNull();
+    await s.call("meno:catalogue-save", JSON.stringify({ catalogue: { tenantId: id, branchId: id, userId: id, maxAgeHours: 72, items: [{ name: "Paracetamol" }] } }));
+    expect(await s.call("meno:session-kept")).toEqual({ session, copy: { tenantId: id, userId: id, maxAgeHours: 72 } });
+    await s.call("meno:session-clear");
+    expect(await s.call("meno:session-kept")).toBeNull();
+  });
   it("is encrypted, comes back whole, can be cleared, and goes with a wipe", async () => {
     const s = store();
     expect(await s.call("meno:catalogue-save", catalogue)).toBe(true);

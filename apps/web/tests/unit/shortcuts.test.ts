@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ALL_SHORTCUTS, combosOf, isSequence, matchesCombo, shortcutById, shortcutKeys, shortcutsIn, withShortcut } from "@/config/shortcuts";
+import { ALL_SHORTCUTS, combosOf, conflictFor, isSequence, matchesCombo, shortcutById, shortcutKeys, shortcutsIn, withShortcut } from "@/config/shortcuts";
 import { goToKeys } from "@/config/nav";
 
 const ev = (key: string, mods: Partial<{ ctrlKey: boolean; metaKey: boolean; altKey: boolean; shiftKey: boolean }> = {}) => ({ key, ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...mods });
@@ -46,5 +46,13 @@ describe("shortcut registry (NAV-04)", () => {
   it("never takes keys the browser reserves (rule 4)", () => {
     const reserved = ["Ctrl+N", "Ctrl+T", "Ctrl+W", "Ctrl+Tab", "Ctrl+Shift+N", "Ctrl+Shift+T", "Ctrl+Shift+W"];
     for (const s of ALL_SHORTCUTS.filter((x) => x.group !== "desktop")) for (const c of combosOf(s.keys)) expect(reserved, s.id).not.toContain(c);
+  });
+
+  it("offers Tally's voucher keys, each on a screen that exists, and gives way to every other shortcut", () => {
+    const tally = shortcutsIn("tally");
+    expect(tally.find((s) => s.keys === "F8")?.route).toBe("/sales/invoices/new");
+    expect(tally.filter((s) => s.route).every((s) => s.live)).toBe(true);
+    expect(new Set(tally.map((s) => s.keys)).size).toBe(tally.length);
+    expect(conflictFor("grid.new-line", "F7")).toBeNull();
   });
 });

@@ -64,6 +64,12 @@ type Ipc = { handle(channel: string, listener: (event: unknown, value: unknown) 
 export function registerOfflineStore(ipc: Ipc, vault: Vault, db: LocalDb): void {
   ipc.handle("meno:session-save", (_e, value) => (isStorable("session", value) ? vault.writeSecret("session", value) : false));
   ipc.handle("meno:session-load", () => vault.readSecret("session"));
+  // At every start: who is signed in and whose copy this is, without reading out the medicines (several megabytes).
+  ipc.handle("meno:session-kept", () => {
+    const session = vault.readSecret("session");
+    const head = session ? db.head() : null;
+    return session && head ? { session, copy: { tenantId: head.tenantId, userId: head.userId, maxAgeHours: head.maxAgeHours } } : null;
+  });
   ipc.handle("meno:session-clear", () => {
     vault.removeSecret("session");
     return true;

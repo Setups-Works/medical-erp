@@ -24,6 +24,7 @@ const GROUPS = [
   [/^Forms and documents/, "form"],
   [/^Transaction grids/, "grid"],
   [/^Desktop only/, "desktop"],
+  [/^Tally keys/, "tally"],
 ];
 
 const strip = (s) => s.replaceAll("`", "").trim();
