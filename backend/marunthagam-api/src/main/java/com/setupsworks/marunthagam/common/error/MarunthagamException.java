@@ -18,6 +18,24 @@ public class MarunthagamException extends RuntimeException {
         this.code = code;
     }
 
+    /** The form services use, so the business layer names no HTTP class. */
+    public MarunthagamException(ErrorKind kind, String code, String message) {
+        this(statusOf(kind), code, message);
+    }
+
+    private static HttpStatus statusOf(ErrorKind kind) {
+        return switch (kind) {
+            case INVALID -> HttpStatus.BAD_REQUEST;
+            case FORBIDDEN -> HttpStatus.FORBIDDEN;
+            case NOT_FOUND -> HttpStatus.NOT_FOUND;
+            case CONFLICT -> HttpStatus.CONFLICT;
+            case RULE_VIOLATION -> HttpStatus.UNPROCESSABLE_ENTITY;
+            case VERSION_REQUIRED -> HttpStatus.PRECONDITION_REQUIRED;
+            case TOO_MANY_REQUESTS -> HttpStatus.TOO_MANY_REQUESTS;
+            case UNAVAILABLE -> HttpStatus.SERVICE_UNAVAILABLE;
+        };
+    }
+
     public HttpStatus status() {
         return status;
     }

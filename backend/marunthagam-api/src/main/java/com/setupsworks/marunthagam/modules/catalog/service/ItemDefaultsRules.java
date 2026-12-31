@@ -6,10 +6,11 @@ import java.util.List;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemDefaultsStore.Defaults;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemDefaults;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.ItemDefaultsRequest;
 
-import org.springframework.http.HttpStatus;
 
 /** The checks on a new medicine's price and stock defaults (PRC-12, PRC-13, CAT-27). Percentages are decimal text. */
 public final class ItemDefaultsRules {
@@ -19,17 +20,11 @@ public final class ItemDefaultsRules {
     private static final BigDecimal HUNDRED = new BigDecimal("100");
     private static final BigDecimal THOUSAND = new BigDecimal("1000");
 
-    /** As typed; a blank percentage is not set. */
-    public record Typed(String purchaseDiscountPct, String saleDiscountPct, String maxDiscountPct, String minMarkupPct,
-            String maxMarkupPct, String commissionPct, Integer leadTimeDays, List<UUID> preferredSupplierIds,
-            UUID defaultInWarehouseId, UUID defaultOutWarehouseId) {
-    }
-
     private ItemDefaultsRules() {
     }
 
     /** The values to store, or null when nothing was given. */
-    static Defaults check(Typed t) {
+    static ItemDefaults check(ItemDefaultsRequest t) {
         if (t == null) {
             return null;
         }
@@ -54,7 +49,7 @@ public final class ItemDefaultsRules {
         if (lead != null && (lead < 0 || lead > 365)) {
             throw bad("CATALOG_LEAD_TIME_INVALID", "Enter a lead time from 0 to 365 days.");
         }
-        return new Defaults(purchase, sale, max, low, high, commission, lead, List.copyOf(suppliers),
+        return new ItemDefaults(purchase, sale, max, low, high, commission, lead, List.copyOf(suppliers),
                 t.defaultInWarehouseId(), t.defaultOutWarehouseId());
     }
 
@@ -71,6 +66,6 @@ public final class ItemDefaultsRules {
     }
 
     private static MarunthagamException bad(String code, String message) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        return new MarunthagamException(ErrorKind.INVALID, code, message);
     }
 }

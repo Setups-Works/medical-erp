@@ -1,40 +1,40 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
-import java.util.List;
+import java.util.UUID;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemSearchQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemSearchQueries.Hit;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemSearchResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.ItemMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.BarcodeRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemSpecifications;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Type-ahead medicine search for pickers and the counter ({@code catalog.item.view}). Read only. */
+/** Type-ahead medicine search for pickers and the counter. Read only; the controller checks the permission. */
 @Service
 public class ItemSearchService {
 
-    private final ItemSearchQueries queries;
-    private final PermissionChecker permissions;
+    private final ItemRepository items;
+    private final BarcodeRepository barcodes;
+    private final ItemMapper mapper;
 
-    ItemSearchService(ItemSearchQueries queries, PermissionChecker permissions) {
-        this.queries = queries;
-        this.permissions = permissions;
-    }
-
-    public record ItemHits(List<Hit> items) {
+    ItemSearchService(ItemRepository items, BarcodeRepository barcodes, ItemMapper mapper) {
+        this.items = items;
+        this.barcodes = barcodes;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
-    public ItemHits search(String q, int limit) {
-        permissions.require(ItemListService.VIEW);
-        String text = ItemListService.searchText(q);
+    public ItemSearchResponse search(String q, int limit) {
+        String text = ItemTexts.search(q);
         if (text == null) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_SEARCH_TOO_SHORT",
-                    "Type at least 2 letters to search.");
+            throw ItemTexts.searchTooShort();
         }
-        return new ItemHits(queries.search(TenantContext.requireTenantId(), text, limit));
+        UUID tenantId = TenantContext.requireTenantId();
+        UUID scanned = barcodes.findByCode(tenantId, text).map(b -> b.getItem().getId()).orElse(null);
+        return new ItemSearchResponse(items.findRange(ItemSpecifications.typeAhead(tenantId, text, scanned), 0, limit)
+                .stream().map(i -> mapper.toHit(i, i.getId().equals(scanned))).toList());
     }
 }

@@ -14,30 +14,32 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.catalog.api.DrugReference.Interaction;
 import com.setupsworks.marunthagam.modules.catalog.api.DrugReference.Medicine;
-import com.setupsworks.marunthagam.modules.catalog.repository.DrugReferenceQueries;
+import com.setupsworks.marunthagam.modules.catalog.domain.DrugName;
+import com.setupsworks.marunthagam.modules.catalog.mapper.MedicineReferenceMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.DrugNameRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference.Failure;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference.Label;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference.LabelLookupException;
 import com.setupsworks.marunthagam.modules.integrations.api.DrugLabelReference.Leaflet;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 
 /** Labels are asked for by the US name, kept, and never asked for while a bill is being posted (CAT-21, CMP-13). */
 class DrugReferenceServiceTest {
 
     private static final Instant NOW = Instant.parse("2026-12-23T06:00:00Z");
-    private final DrugReferenceQueries queries = mock(DrugReferenceQueries.class);
+    private final DrugNameRepository names = mock(DrugNameRepository.class);
     private final DrugLabelReference labels = mock(DrugLabelReference.class);
-    private final DrugReferenceService service = new DrugReferenceService(queries, labels, mock(PermissionChecker.class),
-            Clock.fixed(NOW, ZoneOffset.UTC));
+    private final DrugReferenceService service = new DrugReferenceService(mock(ItemRepository.class), names, labels,
+            Mappers.getMapper(MedicineReferenceMapper.class), Clock.fixed(NOW, ZoneOffset.UTC));
     private final Medicine fever = new Medicine(UUID.randomUUID(), "Feverfix", List.of("paracetamol"));
     private final Medicine thinner = new Medicine(UUID.randomUUID(), "Thintest", List.of("warfarin"));
 
@@ -48,7 +50,10 @@ class DrugReferenceServiceTest {
 
     @BeforeEach
     void names() {
-        when(queries.usNames(any())).thenReturn(Map.of("paracetamol", "acetaminophen"));
+        DrugName paracetamol = mock(DrugName.class);
+        when(paracetamol.getInnName()).thenReturn("paracetamol");
+        when(paracetamol.getUsName()).thenReturn("acetaminophen");
+        when(names.findByInnNameIn(any())).thenReturn(List.of(paracetamol));
         when(labels.search(eq("acetaminophen"), anyInt())).thenReturn(List.of(label("ACETAMINOPHEN AND CODEINE", "wrong one"),
                 label("ACETAMINOPHEN", null)));
         when(labels.search(eq("warfarin"), anyInt())).thenReturn(List.of(label("WARFARIN SODIUM", "Acetaminophen may raise INR.")));

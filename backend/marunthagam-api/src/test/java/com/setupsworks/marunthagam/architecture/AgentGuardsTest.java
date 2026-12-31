@@ -44,6 +44,7 @@ class AgentGuardsTest {
     /** Services that write but have nothing a tenant would audit, with why. */
     private static final Map<String, String> NOT_AUDITED = Map.ofEntries(
             Map.entry("audit.service.AuditRecorderService", "it is the audit trail"),
+            Map.entry("catalog.service.ItemMastersService", "only delegates to the brand, manufacturer, category, unit, salt and composition services, which audit each master they add"),
             Map.entry("sales.service.OfflineCatalogueService", "a read for the desktop counter; its only write is the computer's own last-synced time (sync::api)"),
             Map.entry("sales.service.RetailerOrderingService", "every write goes through SalesOrderService, which records it"),
             Map.entry("subscription.service.LicenseConsoleService", "Marunthagam staff realm: every change goes to license_event (insert-only, with staff and reason) and platform_change"),

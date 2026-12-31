@@ -1,7 +1,6 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -9,161 +8,189 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.catalog.repository.UnitStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.UnitStore.Values;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.domain.Unit;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.CreateUnitRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.UpdateUnitRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.UnitPageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.UnitResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.UnitMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.UnitRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.UnitSpecifications;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The Unit master (/masters/units, CAT-17): the units stock is counted and sold in, and whether a quantity in one may
- * have decimals. Read needs {@code catalog.item.view}, change needs {@code catalog.item.manage}. The code is stored
- * upper-case and is unique per tenant; the name is unique per tenant ignoring case and extra spaces. Never deleted, only
- * made inactive. Audited; updates are optimistic (If-Match = version). Conversions between units are P4.
+ * have decimals. The controller checks the permission. The code is stored upper-case and is unique per tenant; the name
+ * is unique per tenant ignoring case and extra spaces. Never deleted, only made inactive. Audited; updates are
+ * optimistic (If-Match = version).
  */
 @Service
 public class UnitService {
 
-    private final UnitStore store;
-    private final PermissionChecker permissions;
+    private static final int CODE_MAX = 10;
+    private static final String CODE_INDEX = "uq_unit_tenant_code";
+    private static final String NAME_INDEX = "ux_unit_tenant_name";
+
+    private final UnitRepository units;
+    private final UnitMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    UnitService(UnitStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
-        this.permissions = permissions;
+    UnitService(UnitRepository units, UnitMapper mapper, AuditRecorder audit, Clock clock) {
+        this.units = units;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
     }
 
-    public record Unit(UUID id, String code, String name, boolean allowsDecimal, boolean active, Instant updatedAt,
-            long version) {
-    }
-
-    /** API_GUIDELINES.md page envelope. */
-    public record UnitPage(List<Unit> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    /** The whole set of values (create and PUT), as the client sent them; the service tidies code and name. */
-    public record UnitChange(String code, String name, boolean allowsDecimal, boolean active, long version) {
-    }
-
     @Transactional(readOnly = true)
-    public UnitPage list(String q, Boolean active, int page, int size) {
-        permissions.require(ItemListService.VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        String term = q == null || q.isBlank() ? null : tidyName(q);
-        // long maths: page * size from the query string must not wrap; past the end is simply empty.
-        long offset = (long) page * size;
-        UnitStore.Page rows = store.page(tenantId, term, active, (int) Math.min(offset, Integer.MAX_VALUE), size);
-        int totalPages = (int) ((rows.total() + size - 1) / size);
-        return new UnitPage(rows.rows().stream().map(UnitService::view).toList(), page, size, rows.total(), totalPages);
+    public UnitPageResponse list(String q, Boolean active, int page, int size) {
+        String term = q == null || q.isBlank() ? null : SearchText.tidy(q);
+        Page<Unit> found = units.findAll(UnitSpecifications.matching(TenantContext.requireTenantId(), term, active),
+                Paging.at(page, size));
+        return new UnitPageResponse(found.getContent().stream().map(mapper::toResponse).toList(), page, size,
+                found.getTotalElements(), found.getTotalPages());
     }
 
     @Transactional
-    public Unit create(UnitChange c) {
-        permissions.require(ItemEditService.MANAGE);
+    public UnitResponse create(CreateUnitRequest request) {
         UUID tenantId = TenantContext.requireTenantId();
-        Values v = values(c);
-        checkFree(tenantId, v, null);
-        UUID id;
-        try {
-            id = store.insert(tenantId, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw duplicate(e); // another save took the code or name between the check and the insert
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.UNIT, id, "Added unit " + v.name())
-                .after(auditValues(v)));
-        return view(store.find(tenantId, id, false).orElseThrow(UnitService::notFound));
+        String code = normaliseCode(request.code());
+        String name = SearchText.tidy(request.name());
+        checkFree(tenantId, code, name, UUID.randomUUID());
+        return mapper.toResponse(add(tenantId, code, name, request.allowsDecimal()));
     }
 
     @Transactional
-    public Unit update(UUID id, UnitChange c) {
-        permissions.require(ItemEditService.MANAGE);
+    public UnitResponse update(UUID id, UpdateUnitRequest request, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        UnitStore.Row current = store.find(tenantId, id, true).orElseThrow(UnitService::notFound);
-        if (current.version() != c.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        Unit unit = units.findForUpdate(tenantId, id)
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "CATALOG_UNIT_NOT_FOUND",
+                        "This unit doesn't exist."));
+        if (unit.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Values next = values(c);
-        Map<String, Object> before = auditValues(current.values());
-        Map<String, Object> after = auditValues(next);
+        String code = normaliseCode(request.code());
+        String name = SearchText.tidy(request.name());
+        Map<String, Object> before = auditValues(unit.getCode(), unit.getName(), unit.isAllowsDecimal(),
+                unit.isActive());
+        Map<String, Object> after = auditValues(code, name, request.allowsDecimal(), request.active());
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         after.keySet().retainAll(before.keySet());
         if (before.isEmpty()) {
-            return view(current); // nothing changed: no new version, no audit entry
+            return mapper.toResponse(unit); // nothing changed: no new version, no audit entry
         }
-        checkFree(tenantId, next, id);
-        try {
-            store.update(tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw duplicate(e);
-        }
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.UNIT, id, "Changed unit " + next.name())
+        checkFree(tenantId, code, name, id);
+        unit.change(code, name, request.allowsDecimal(), request.active(), userId(), clock.instant());
+        save(unit);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.UNIT, id, "Changed unit " + name)
                 .before(before).after(after));
-        return view(store.find(tenantId, id, false).orElseThrow(UnitService::notFound));
+        return mapper.toResponse(unit);
     }
 
-    /** Code trimmed and upper-cased, name trimmed with runs of spaces collapsed: what is stored and compared. */
-    static Values values(UnitChange c) {
-        return new Values(normaliseCode(c.code()), tidyName(c.name()), c.allowsDecimal(), c.active());
+    /**
+     * The unit a medicine names, by name or code, inside that medicine's transaction; when there is none, a new
+     * whole-number one with a code made from the name.
+     */
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Unit findOrAdd(String rawName) {
+        UUID tenantId = TenantContext.requireTenantId();
+        String name = SearchText.tidy(rawName);
+        String letters = name.toUpperCase(Locale.ROOT).replaceAll("[^A-Z0-9]", "");
+        if (letters.isEmpty()) {
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_UNIT_NAME_INVALID",
+                    "Use letters or digits in the unit name.");
+        }
+        List<Unit> existing = units.findByNameOrCode(tenantId, name);
+        if (!existing.isEmpty()) {
+            Unit unit = existing.getFirst();
+            if (!unit.isActive()) {
+                throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_UNIT_INACTIVE",
+                        unit.getName() + " is in your list but inactive. Make it active first, or choose another.");
+            }
+            return unit;
+        }
+        for (int n = 1; n <= 99; n++) {
+            // The code may belong to a unit with another name: STRIP, then STRIP2, STRIP3...
+            String suffix = n == 1 ? "" : String.valueOf(n);
+            String code = letters.substring(0, Math.min(letters.length(), CODE_MAX - suffix.length())) + suffix;
+            if (!units.codeTaken(tenantId, code, UUID.randomUUID())) {
+                return add(tenantId, code, name, false);
+            }
+        }
+        throw new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_UNIT_CODE_TAKEN",
+                "Add this unit under Units first: its short code is already used.");
     }
 
-    static String normaliseCode(String code) {
-        return code.trim().toUpperCase(Locale.ROOT);
+    private Unit add(UUID tenantId, String code, String name, boolean allowsDecimal) {
+        Unit unit = save(new Unit(tenantId, code, name, allowsDecimal, userId(), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.UNIT, unit.getId(), "Added unit " + name)
+                .after(auditValues(code, name, allowsDecimal, true)));
+        return unit;
     }
 
-    static String tidyName(String s) {
-        return s.trim().replaceAll("\\s+", " ");
+    /** Writes at once, so a code or name another save took since the check is answered here. */
+    private Unit save(Unit unit) {
+        try {
+            return units.saveAndFlush(unit);
+        } catch (DataIntegrityViolationException e) {
+            String cause = String.valueOf(e.getMostSpecificCause().getMessage());
+            if (cause.contains(CODE_INDEX)) {
+                throw codeTaken();
+            }
+            if (cause.contains(NAME_INDEX)) {
+                throw nameTaken();
+            }
+            throw e;
+        }
     }
 
-    private void checkFree(UUID tenantId, Values v, UUID exceptId) {
-        if (store.codeTaken(tenantId, v.code(), exceptId)) {
+    private void checkFree(UUID tenantId, String code, String name, UUID exceptId) {
+        if (units.codeTaken(tenantId, code, exceptId)) {
             throw codeTaken();
         }
-        if (store.nameTaken(tenantId, v.name(), exceptId)) {
+        if (units.nameTaken(tenantId, name, exceptId)) {
             throw nameTaken();
         }
     }
 
-    /** The unique index that fired decides the message: the code or the name. */
-    private static MarunthagamException duplicate(DuplicateKeyException e) {
-        return String.valueOf(e.getMessage()).contains("uq_unit_tenant_code") ? codeTaken() : nameTaken();
+    private static String normaliseCode(String code) {
+        return code.trim().toUpperCase(Locale.ROOT);
     }
 
-    private static Map<String, Object> auditValues(Values v) {
+    private static Map<String, Object> auditValues(String code, String name, boolean allowsDecimal, boolean active) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("code", v.code());
-        m.put("name", v.name());
-        m.put("allowsDecimal", v.allowsDecimal());
-        m.put("active", v.active());
+        m.put("code", code);
+        m.put("name", name);
+        m.put("allowsDecimal", allowsDecimal);
+        m.put("active", active);
         return m;
     }
 
-    private static Unit view(UnitStore.Row r) {
-        Values v = r.values();
-        return new Unit(r.id(), v.code(), v.name(), v.allowsDecimal(), v.active(), r.updatedAt(), r.version());
-    }
-
-    private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "CATALOG_UNIT_NOT_FOUND", "This unit doesn't exist.");
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
     }
 
     private static MarunthagamException codeTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_UNIT_CODE_TAKEN", "Another unit already has this code.");
+        return new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_UNIT_CODE_TAKEN", "Another unit already has this code.");
     }
 
     private static MarunthagamException nameTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
+        return new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_UNIT_NAME_TAKEN", "A unit with this name already exists.");
     }
 }

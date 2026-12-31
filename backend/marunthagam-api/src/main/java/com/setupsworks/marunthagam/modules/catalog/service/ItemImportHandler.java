@@ -1,13 +1,6 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
 import com.setupsworks.marunthagam.modules.imports.api.NewMaster;
-import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
-import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
-import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
-import java.util.Map;
-import java.time.Instant;
-import java.time.Clock;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
@@ -17,8 +10,11 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemDetails;
+import com.setupsworks.marunthagam.modules.catalog.domain.Manufacturer;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemSpecifications;
+import com.setupsworks.marunthagam.modules.catalog.repository.ManufacturerRepository;
 import com.setupsworks.marunthagam.modules.imports.api.DuplicateKey;
 import com.setupsworks.marunthagam.modules.imports.api.ImportColumn;
 import com.setupsworks.marunthagam.modules.imports.api.ImportHandler;
@@ -58,19 +54,19 @@ class ItemImportHandler implements ImportHandler {
     private static final Set<String> YES = Set.of("yes", "y", "true", "1");
     private static final Set<String> NO = Set.of("no", "n", "false", "0");
 
-    private final ItemStore store;
-    private final ItemQueries queries;
+    private final ItemRepository items;
+    private final ManufacturerRepository companies;
+    private final ManufacturerService masters;
+    private final DrugScheduleList schedules;
     private final ItemCreateService creator;
-    private final AuditRecorder audit;
-    private final Clock clock;
     private final Validator validator;
 
-    ItemImportHandler(ItemStore store, ItemQueries queries, ItemCreateService creator, Validator validator,
-            AuditRecorder audit, Clock clock) {
-        this.audit = audit;
-        this.clock = clock;
-        this.store = store;
-        this.queries = queries;
+    ItemImportHandler(ItemRepository items, ManufacturerRepository companies, ManufacturerService masters,
+            DrugScheduleList schedules, ItemCreateService creator, Validator validator) {
+        this.items = items;
+        this.companies = companies;
+        this.masters = masters;
+        this.schedules = schedules;
         this.creator = creator;
         this.validator = validator;
     }
@@ -87,7 +83,7 @@ class ItemImportHandler implements ImportHandler {
 
     @Override
     public String permission() {
-        return ItemEditService.MANAGE;
+        return "catalog.item.manage";
     }
 
     @Override
@@ -127,9 +123,9 @@ class ItemImportHandler implements ImportHandler {
         if (name == null) {
             return List.of();
         }
-        return List.of(new DuplicateKey("name", "name:" + ItemStore.normalise(name) + "|"
-                + ItemStore.normalise(row.text("packType")) + "|" + ItemStore.normalise(row.text("packQuantity"))
-                + "|" + ItemStore.normalise(row.text("packLabel"))));
+        return List.of(new DuplicateKey("name", "name:" + ItemSpecifications.normalise(name) + "|"
+                + ItemSpecifications.normalise(row.text("packType")) + "|" + ItemSpecifications.normalise(row.text("packQuantity"))
+                + "|" + ItemSpecifications.normalise(row.text("packLabel"))));
     }
 
     @Override
@@ -153,7 +149,7 @@ class ItemImportHandler implements ImportHandler {
 
         String schedule = f.schedule() == null ? null : f.schedule().toUpperCase(Locale.ROOT);
         if (schedule != null && !bad.contains("schedule")
-                && queries.schedules().stream().noneMatch(s -> s[0].equals(schedule))) {
+                && !schedules.contains(schedule)) {
             errors.add(new RowError("schedule", "CATALOG_SCHEDULE_UNKNOWN", ItemFieldRules.SCHEDULE_UNKNOWN_MESSAGE));
         }
         BigDecimal quantity = null;
@@ -168,23 +164,24 @@ class ItemImportHandler implements ImportHandler {
             errors.add(new RowError("rxRequired", "CATALOG_RX_REQUIRED_INVALID", "Rx required must be Yes or No."));
         }
         if (f.manufacturerName() != null && !bad.contains("manufacturerName")) {
-            ItemStore.ManufacturerRef m = store.manufacturerByName(tenantId, f.manufacturerName()).orElse(null);
+            Manufacturer m = companies.findByName(tenantId, f.manufacturerName()).orElse(null);
             if (m == null && !row.createMissing()) {
                 errors.add(new RowError("manufacturerName", "CATALOG_MANUFACTURER_UNKNOWN",
                         "There is no manufacturer named \"" + f.manufacturerName()
                                 + "\" in your masters. Add it first, then run the import again."));
-            } else if (m != null && !m.active()) {
+            } else if (m != null && !m.isActive()) {
                 errors.add(new RowError("manufacturerName", "CATALOG_MANUFACTURER_INACTIVE",
                         "This manufacturer is inactive. Make it active first, or choose another."));
             }
         }
         if (f.code() != null && !bad.contains("code")) {
-            if (store.codeTaken(tenantId, f.code(), new UUID(0, 0))) {
+            if (items.codeInUse(tenantId, f.code())) {
                 errors.add(new RowError("code", "CATALOG_ITEM_CODE_TAKEN", ItemFieldRules.CODE_TAKEN_MESSAGE));
             }
         } else if (f.code() == null && f.name() != null && !bad.contains("name") && !bad.contains("packType")
                 && !bad.contains("packLabel") && !bad.contains("packQuantity")
-                && store.namePackTaken(tenantId, f.name(), f.packType(), quantity, f.packLabel())) {
+                && items.exists(ItemSpecifications.sameNameAndPack(tenantId, f.name(), f.packType(), quantity,
+                        f.packLabel()))) {
             errors.add(new RowError("name", "CATALOG_ITEM_DUPLICATE",
                     "A medicine with this name and pack already exists. Give it a code if it is a different one."));
         }
@@ -200,7 +197,7 @@ class ItemImportHandler implements ImportHandler {
     public List<NewMaster> newMasters(ImportRow row) {
         String name = row.text("manufacturerName");
         if (!row.createMissing() || name == null
-                || store.manufacturerByName(TenantContext.requireTenantId(), name).isPresent()) {
+                || companies.findByName(TenantContext.requireTenantId(), name).isPresent()) {
             return List.of();
         }
         // The same name however it is spaced is one manufacturer.
@@ -211,38 +208,26 @@ class ItemImportHandler implements ImportHandler {
     public UUID create(ImportRow row) {
         UUID tenantId = TenantContext.requireTenantId();
         ItemFieldRules.Fields f = fields(row);
-        ItemStore.ManufacturerRef m = null;
+        Manufacturer m = null;
         if (f.manufacturerName() != null) {
-            m = store.manufacturerByName(tenantId, row.createMissing() ? oneSpace(f.manufacturerName())
-                    : f.manufacturerName()).orElse(null);
-            if (m == null && row.createMissing()) {
-                Instant now = clock.instant();
-                ItemStore.Manufacturer added = store.findOrAddManufacturer(tenantId, oneSpace(f.manufacturerName()),
-                        TenantContext.userId().orElse(null), now);
-                if (added.created()) {
-                    audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.MANUFACTURER, added.id(),
-                            "Added manufacturer " + added.name() + " from an import")
-                            .after(Map.of("name", added.name())));
-                }
-                m = store.manufacturerByName(tenantId, oneSpace(f.manufacturerName())).orElse(null);
-            }
-            if (m == null || !m.active()) {
+            m = row.createMissing() ? masters.findOrAddFromImport(oneSpace(f.manufacturerName()))
+                    : companies.findByName(tenantId, f.manufacturerName()).orElse(null);
+            if (m == null || !m.isActive()) {
                 throw new ImportRowRejected(List.of(new RowError("manufacturerName", "CATALOG_MANUFACTURER_UNKNOWN",
                         "This manufacturer is no longer available.")));
             }
         }
-        ItemStore.Values values = new ItemStore.Values(f.code(), f.name(), f.printName(), f.brand(), f.genericName(),
-                f.composition(), m == null ? null : m.id(), f.dosageForm(), f.packType(),
+        ItemDetails details = new ItemDetails(f.code(), f.name(), f.printName(), f.brand(), f.genericName(),
+                f.composition(), m, f.dosageForm(), f.packType(),
                 f.packQuantity() == null ? null : new BigDecimal(f.packQuantity()), f.packLabel(),
                 f.schedule() == null ? null : f.schedule().toUpperCase(Locale.ROOT), rx(row.text("rxRequired")),
                 f.hsnCode(), true, null);
         try {
-            return creator.create(values, m == null ? null : m.name());
+            return creator.create(details);
         } catch (MarunthagamException e) {
             throw new ImportRowRejected(List.of(new RowError("code", e.code(), e.getMessage())));
         }
     }
-
     private static ItemFieldRules.Fields fields(ImportRow r) {
         return new ItemFieldRules.Fields(r.text("code"), r.text("name"), r.text("printName"), r.text("brand"),
                 r.text("genericName"), r.text("composition"), r.text("manufacturerName"), r.text("dosageForm"),

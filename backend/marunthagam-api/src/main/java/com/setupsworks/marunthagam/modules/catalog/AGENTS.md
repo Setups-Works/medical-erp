@@ -9,7 +9,7 @@ Item (medicine) master, manufacturers, compositions, HSN, units, barcodes, categ
 item_bundle, item_bundle_line (built, CAT-26), item, manufacturer, composition, item_composition, hsn, category, unit, rack (built), barcode, item_branch_setting, substitute_group, banned_drug
 
 ## Public API (`catalog.api`)
-CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemHsnQueries`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); `scheduleRules()`, `restrictedItems(...)`, `restrictedGroups()`, `countRestrictedAmong(ids)`, `classifiedItem(id)` (built, read side of compliance "Restricted medicine alerts" CMP-09, over `RestrictedItemQueries`; "restricted" = active medicine with a schedule other than `UNSCHEDULED_CODE` ("OTC", the platform list's no-schedule code) or `rx_required` true); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
+CatalogFacade.isDiscontinued(id) (built, CAT-28); hsnInUse() / itemsWithoutHsn(limit) / countItemsWithoutHsn() (built, GST-11 masters check, over `ItemRepository`); `scheduleRetention(code)` / `drugSchedules()` (prescription capture); `scheduleRules()`, `restrictedItems(...)`, `restrictedGroups()`, `countRestrictedAmong(ids)`, `classifiedItem(id)` (built, read side of compliance "Restricted medicine alerts" CMP-09, over `RestrictedItemQueries`; "restricted" = active medicine with a schedule other than `UNSCHEDULED_CODE` ("OTC", the platform list's no-schedule code) or `rx_required` true); findItem(id), search(q), itemSnapshot(id) (planned); `ItemsMerged` event (built)
 
 ## Events published
 ItemChanged (planned); **ItemsMerged(tenantId, keepId, mergedId)** (built, `catalog.api`, Spring `ApplicationEvent` published inside the merge transaction)
@@ -38,7 +38,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - `GET /api/v1/items/{id}` (`catalog.item.view`; `ETag` = version), `GET /api/v1/items/form-options`
   (`catalog.item.manage`: every active manufacturer, dosage forms in use, schedules) and `PUT /api/v1/items/{id}`
   (`catalog.item.manage`; whole set of values, `If-Match` = version, blank text clears a field). `ItemEditService` +
-  `ItemStore` (JDBC, row locked `for update` while the version is compared).
+  `ItemRepository` (row locked while the version is compared).
 - `manufacturerName` picks the tenant's manufacturer by name ignoring case, or adds it (`on conflict` on
   `ux_manufacturer_tenant_name`; audited CREATE MANUFACTURER).
 - Audit: one UPDATE ITEM entry per save with only the changed values before / after (manufacturer by name). Saving
@@ -60,7 +60,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   No new permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
 - `GET|POST /api/v1/item-categories` and `PUT /api/v1/item-categories/{id}` (name, active; If-Match = version; the whole
   tree comes back in one list, not paged); `GET|POST /api/v1/storage-conditions` and `PUT …/{id}` (whole set of values).
-  `CategoryService` / `StorageConditionService` + `CategoryStore` / `StorageConditionStore` (JDBC).
+  `CategoryService` + `CategoryRepository`; `StorageConditionService` + `StorageConditionRepository` (both JPA flow, like Brand).
 - Rules (mine, from catalog rule 3 and the two-level tree of CAT-25): never deleted, only inactive; a name is unique under
   its parent ignoring case; a sub-group needs an active top-level parent of the same kind; a parent can't become inactive
   while it has active sub-groups, and a sub-group can't become active under an inactive parent. Unchanged save = no new
@@ -76,7 +76,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - `GET /api/v1/salts/options` (units), `GET|POST /api/v1/salts`, `PUT /api/v1/salts/{id}` (name, active; If-Match);
   `GET|POST /api/v1/compositions`, `PUT /api/v1/compositions/{id}` (only `active`; If-Match). Lists are page envelopes with
   `q` (salt name contains it, names starting with it first; compositions: has such a salt) and `active`.
-  `SaltService`, `CompositionService`, `SaltStore` (JDBC).
+  `SaltService` + `SaltRepository`, `CompositionService` + `CompositionRepository` (JPA flow, like Brand).
 - Rules (mine, from the feature text and catalog rule 3; Prakalya to confirm): a salt name is unique per tenant ignoring
   case and extra spaces; a composition has 1 to 10 salts, each once, strength above zero with up to 3 decimals, a unit from
   the list; the same set of salt + strength + unit is refused (409 CATALOG_COMPOSITION_EXISTS) in any line order; compositions
@@ -94,7 +94,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   permission: everything needs `catalog.item.manage` (OW BM IM, the page's roles).
 - `GET /api/v1/brands/options` (active manufacturers), `GET|POST /api/v1/brands`, `PUT /api/v1/brands/{id}` (whole set of values;
   If-Match). The list is a page envelope: `q` (name contains it, names starting with it first), `companyId` (manufacturer OR
-  marketer), `active`. Each brand carries `itemCount`, the medicines whose brand text equals its name. `BrandService` + `BrandStore`.
+  marketer), `active`. Each brand carries `itemCount`, the medicines whose brand text equals its name. First resource on the DTO / mapper / JPA flow (`docs/api/ENDPOINT_CHANGES.md`): `dto/`, `BrandMapper`, `Brand`, `BrandRepository`; the permission is on `BrandController`.
 - Rules (mine, from catalog rule 3; Prakalya to confirm): a name is unique per tenant ignoring case and extra spaces; manufacturer and
   marketer are optional, must be the tenant's own, and a company that is inactive can't be newly chosen (a brand keeps one it already
   has); never deleted, only inactive. Audit entity BRAND with companies by name; an unchanged save writes nothing.
@@ -106,7 +106,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - `GET|POST /api/v1/manufacturers`, `PUT /api/v1/manufacturers/{id}` (whole set of values; If-Match). The list is a page envelope: `q`
   (name, GSTIN or contact person contains it, names starting with it first), `role` MANUFACTURER | MARKETER, `active`. Each company
   carries `brandCount` (brands it makes or sells) and `itemCount` (medicines naming it as manufacturer). `ManufacturerService`,
-  `ManufacturerStore`; `catalog` now depends on `tenancy::api` (the GSTIN's state code).
+  `ManufacturerRepository` (JPA flow, like Brand); `catalog` now depends on `tenancy::api` (the GSTIN's state code).
 - Rules (mine, from the feature text; Prakalya to confirm): a name is unique per tenant ignoring case; at least one of manufacturer /
   marketer; the GSTIN gets the shape, PAN (chars 3–12), check-character and state-code checks of GSTIN_FETCH.md §4 and belongs to one
   company per tenant (fetching details from the GST portal is PTY-15, not here); phone is an Indian mobile number; email is stored
@@ -122,7 +122,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   operators and managers don't get it). RLS, version (1 on the first save), audit columns.
 - `GET /api/v1/drug-schedules` (the six platform schedules in list order, each with what was recorded, `itemCount` and the
   tenant's `unclassifiedItemCount`; not paged) and `PUT /api/v1/drug-schedules/{code}` (whole set of values; If-Match = version, 0
-  while nothing is recorded). `ScheduleRuleService` + `ScheduleRuleStore`.
+  while nothing is recorded). `DrugScheduleService` + `ScheduleRuleRepository` (JPA flow, like Brand).
 - **No statutory value is shipped or hard-coded** (root AGENTS.md §9; RULES_TO_CONFIRM: schedule_rule ⚠). Every value starts as
   "not confirmed yet"; the pharmacy records what its pharmacist confirmed and the source. Nothing blocks or changes a sale on these
   values yet: enforcement at POS (F4 prescription check, H1 / X register, CMP-10) comes only after the BA confirms the rules in
@@ -139,7 +139,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   pharmacy's to add until the BA confirms a default list (same stance as categories).
 - `GET /api/v1/units?q&active&page&size` (page envelope; q = code or name contains it, those starting with it first),
   `POST /api/v1/units` (`{ code, name, allowsDecimal }`, 201 + ETag) and `PUT /api/v1/units/{id}` (whole set of values
-  `{ code, name, allowsDecimal, active }`; If-Match = version). `UnitService` + `UnitStore` (JDBC).
+  `{ code, name, allowsDecimal, active }`; If-Match = version). `UnitService` + `UnitRepository` (JPA flow, like Brand).
 - Rules (mine, Prakalya to confirm): the code is 1–10 letters or digits, trimmed and stored upper-case, unique per tenant in any case
   (409 CATALOG_UNIT_CODE_TAKEN, checked before the name); the name is unique per tenant ignoring case and extra spaces (409
   CATALOG_UNIT_NAME_TAKEN); both are checked first and caught from the unique indexes on a race; `allowsDecimal` = quantities in the
@@ -169,16 +169,16 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 ## Built so far (P3, Medicine reference, Hub #761 CAT-24 / #762 INT-12, 07-12-2026)
 
 - `GET /api/v1/medicine-reference/search?q=&limit=` (2 to 80 characters, limit 1 to 20, `Cache-Control: no-store`) and `GET /api/v1/medicine-reference/products/{DDID…}` (`MedicineReferenceService`, `catalog.item.manage`, via `integrations::api` `MedicineReference`; the browser never calls the provider). Errors: `CATALOG_REFERENCE_QUERY_INVALID` / `_ID_INVALID` 400, `_NOT_FOUND` 404, `_RATE_LIMITED` 429 (per tenant, `meno.catalog.medicine-reference.lookups-per-minute-per-tenant` = 60 ⚠ Prakalya; `retryAfterSeconds` when the provider sent one), `_UNAVAILABLE` 503 (also when no provider is set: the form works by hand). Nothing is stored by these calls.
-- `POST /items` takes an optional `referenceId` (DDID…, pattern-checked): the item is saved with `source = DRUGDB`, `source_id`, `source_fetched_at` (`ItemStore.markReference`, same transaction) and the audit entry carries `source` / `sourceId`. Without it the source stays MANUAL. HSN, GST, schedule, Rx and barcodes are never filled from the reference; MRP is a hint on screen only.
+- `POST /items` takes an optional `referenceId` (DDID…, pattern-checked): the item is saved with `source = DRUGDB`, `source_id`, `source_fetched_at` (`Item.filledFrom`, same transaction) and the audit entry carries `source` / `sourceId`. Without it the source stays MANUAL. HSN, GST, schedule, Rx and barcodes are never filled from the reference; MRP is a hint on screen only.
 - Test: `MedicineReferenceIntegrationTest` (stub provider; search, bad input never reaches the provider, error codes, per-tenant limit, tenant isolation, source saved).
 
 ## Built so far (P2, Add medicine + Barcodes, Hub BE #1176 / FE #1177, 07-12-2026) — partial
 
-- `POST /api/v1/items` (`ItemAddService`, `catalog.item.manage`, 201 + ETag + Location, body `Created{item, profile}`, audited CREATE incl. the new fields): name, code, print name, brand, generic, composition, manufacturer (found or added by name), dosage form, pack, schedule / Rx (empty until confirmed), HSN, plus CAT-25 identity: department and nature (lookup lists `item_department`, `item_nature`), category, therapeutic class, storage condition, shelf life and warranty (1 to 600 months, sanity bounds), pack and loose unit, own GST rate, tax inclusive, barcode / batch enabled, remarks, and up to 20 barcodes (+ optional own-label one). `ItemStore.insert(..., Extras, ...)`; the old `insert` (import) uses `Extras.DEFAULT`.
+- `POST /api/v1/items` (`ItemAddService`, `catalog.item.manage`, 201 + ETag + Location, body `Created{item, profile}`, audited CREATE incl. the new fields): name, code, print name, brand, generic, composition, manufacturer (found or added by name), dosage form, pack, schedule / Rx (empty until confirmed), HSN, plus CAT-25 identity: department and nature (lookup lists `item_department`, `item_nature`), category, therapeutic class, storage condition, shelf life and warranty (1 to 600 months, sanity bounds), pack and loose unit, own GST rate, tax inclusive, barcode / batch enabled, remarks, and up to 20 barcodes (+ optional own-label one). The import uses `ItemProductFields.DEFAULT` for these.
 - Also `GET /items/add-options` (lists for the form, `maxBarcodes`), `GET /items/hsn-tax?hsn=` (the GST the HSN carries today), `GET /items/{id}/profile` (`ItemProfileService`: department, units, GST in force, barcodes).
 - GST rule (builder's, Prakalya to confirm): never a number on the item. The HSN mapping (`hsn_tax`, effective today, Asia/Kolkata) wins; only a **non-pharma** (department set and not PHARMA) item whose HSN has no mapping may carry its own `tax_rate_id`. Port: `catalog.api.TaxRateDirectory`, implemented by `taxation.service.TaxRateDirectoryService` (dependency inversion: taxation already depends on catalog).
 - Other rules (builder's): PHARMA is always batch-enabled; a loose unit needs a pack unit, a different unit and a conversion (`UnitConversions.factor`); a duplicate name + pack is refused (`CATALOG_ITEM_DUPLICATE`); HSN and GST are not required at save.
-- Barcodes (`BarcodeService`, `BarcodeRules`, `BarcodeStore`, V202612071540): kind detected from the code: 8 / 12 / 13 / 14 digits need a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); 13 digits starting with 2 is the pharmacy's own label; other 3 to 48 of `[A-Za-z0-9._/-]` is OTHER. Unique per business ignoring case; max `meno.catalog.barcode.max-per-item` (20). Own label = `2` + 11-digit per-tenant counter (`barcode_counter`, atomic) + check digit. Endpoints: `GET /api/v1/barcodes` (q, kind, page, size <= 100), `/barcodes/kinds`, `/barcodes/lookup?code=`, `GET|POST /items/{id}/barcodes`, `POST /items/{id}/barcodes/generate`, `DELETE /items/{id}/barcodes/{barcodeId}` (audited as ITEM UPDATE / DELETE). Barcodes of a merged-away medicine move to the survivor (`ItemsMerged` listener, before commit).
+- Barcodes (`BarcodeService`, `BarcodeRules`, `BarcodeRepository`, JPA flow like Brand, V202612071540): kind detected from the code: 8 / 12 / 13 / 14 digits need a right GS1 check digit (EAN-8, UPC-A, EAN-13, GTIN-14); 13 digits starting with 2 is the pharmacy's own label; other 3 to 48 of `[A-Za-z0-9._/-]` is OTHER. Unique per business ignoring case; max `meno.catalog.barcode.max-per-item` (20). Own label = `2` + 11-digit per-tenant counter (`barcode_counter`, atomic) + check digit. Endpoints: `GET /api/v1/barcodes` (q, kind, page, size <= 100), `/barcodes/kinds`, `/barcodes/lookup?code=`, `GET|POST /items/{id}/barcodes`, `POST /items/{id}/barcodes/generate`, `DELETE /items/{id}/barcodes/{barcodeId}` (audited as ITEM UPDATE / DELETE). Barcodes of a merged-away medicine move to the survivor (`ItemsMerged` listener, before commit).
 - Error codes: `CATALOG_BARCODE_INVALID`, `CATALOG_DUPLICATE_BARCODE`, `CATALOG_BARCODE_NOT_FOUND`, `CATALOG_BARCODE_LIMIT`, `CATALOG_BARCODE_KIND_UNKNOWN`, `CATALOG_BARCODE_GENERATE_FAILED`, `CATALOG_DEPARTMENT_UNKNOWN`, `CATALOG_NATURE_UNKNOWN`, `CATALOG_CLASS_NOT_FOUND`, `CATALOG_ITEM_BATCH_REQUIRED`, `CATALOG_ITEM_TAX_FROM_HSN`, `CATALOG_ITEM_OWN_GST_NOT_ALLOWED`, `CATALOG_ITEM_UNIT_PACK_REQUIRED`, `CATALOG_ITEM_UNIT_SAME`, `CATALOG_ITEM_UNIT_NO_CONVERSION`, `CATALOG_ITEM_DUPLICATE`.
 - Not built: editing the new fields after creation (the Edit medicine PUT is unchanged); CAT-27, PRC-12, PRC-13; CAT-10, CAT-13, CAT-23, CAT-24, INT-10 to INT-12 (rules / licensing pending); INV-14; structured composition and brand links; "GST required before sale"; Idempotency-Key on create (unique name + pack and code checks stop a replay).
 
@@ -186,7 +186,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
 - No table changes. `catalog` now depends on `imports::api` (one-way; `imports` knows nothing of medicines). Allowed dependencies: audit::api, tenancy::api, imports::api.
 - `ItemFieldRules` (domain): the single source of the medicine field limits, patterns and messages. The Edit medicine request and the import use it, so a value is accepted or
   refused the same way in both, with the same messages.
-- `ItemCreateService` (+ `ItemStore.insert`): **the first way a medicine is added** (the Add medicine page doesn't exist yet and will call it). Code must be free (409
+- `ItemCreateService`: **the first way a medicine is added** (the Add medicine page doesn't exist yet and will call it). Code must be free (409
   CATALOG_ITEM_CODE_TAKEN), stores the item (source MANUAL, active) and audits CREATE ITEM with its values. It does **no permission check** on purpose: the caller checked
   `catalog.item.manage` (the Import centre does at upload and approve; the worker thread has no sign-in of its own).
 - `ItemImportHandler` (`type` = `items`, label Medicines, permission `catalog.item.manage`): columns name (the only required one), code, printName, brand, genericName, composition,
@@ -205,7 +205,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   preview, create, list, read) and `catalog.bulk.approve` (OWNER: approve, reject). Audit gained entity BULK_UPDATE_JOB, action REJECT and `AuditRecorder.recordAll` (one batched insert).
 - Code: `domain/BulkItemField` (the ONE allow-list: `hsnCode`, `brand`, `dosageForm`), `domain/BulkItemChanges` (1..3 fields, one new value each; values checked with the exact `ItemFieldRules.Fields`
   constraints of the Edit medicine form, before trimming; blank / null clears, all three columns are nullable), `service/BulkUpdateService`, `service/BulkUpdateProperties`
-  (`meno.catalog.bulk-update.*`: `approval-threshold` 50, `max-rows` 5000, `batch-size` 500, `sample-size` 20, `job-prefix` BU, `job-digits` 6), `repository/BulkUpdateStore` (JDBC), `web/BulkUpdateController`.
+  (`meno.catalog.bulk-update.*`: `approval-threshold` 50, `max-rows` 5000, `batch-size` 500, `sample-size` 20, `job-prefix` BU, `job-digits` 6), `domain/BulkUpdateJob` + `repository/BulkUpdateJobRepository`, `web/BulkUpdateController`.
   The Medicine list's filter validation moved to `ItemListService.filter(...)`, shared with the list.
 - `POST /api/v1/bulk-updates/preview` `{entity:'ITEM', filter:{q,manufacturerId,dosageForm,schedule,status}, changes:{hsnCode?,brand?,dosageForm?}}` -> 200 `{affectedCount, unchangedCount, approvalRequired, threshold, maxRows, sample[first N by name: id,name,code,before,after]}`, writes nothing.
   `POST /api/v1/bulk-updates` (same + `expectedCount` = the previewed affectedCount) -> 201 job (ETag = version): APPLIED at once when affectedCount <= threshold, else PENDING_APPROVAL (nothing changed).
@@ -233,7 +233,7 @@ audit::api (records item / manufacturer changes); tenancy::api (`TenantFacade.is
   `PUT /api/v1/items/{id}/discontinuation` (`{ discontinuedAt, reason, replacementItemId? }`, sets or changes; `If-Match` = version; answers with the
   medicine and its new ETag) and `POST /api/v1/items/{id}/resume` (clears the three values; `If-Match`). The Medicine list rows carry
   `discontinued: boolean`; the medicine detail carries `discontinuedAt`, `discontinuedReason` and `replacement{id,name}`.
-  `ItemDiscontinuationService` + `DiscontinuationRules` (domain) + `ItemStore` / `ItemQueries` (JDBC).
+  `ItemDiscontinuationService` + `DiscontinuationRules` (domain) + `ItemRepository` / `ItemSpecifications`.
 - Rules (mine, Prakalya to confirm): the date is required and not after today in India (IST; there is no per-tenant time zone setting yet,
   so the server's UTC date is not used); the reason is required, 3 to 200 characters after trimming, free text; a replacement is optional and must be
   another medicine of the same tenant that is active and not itself discontinued (422 CATALOG_ITEM_REPLACEMENT_INVALID, the same answer for
@@ -277,11 +277,11 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
 ## Built so far (P3, Medicine export, Hub BE #1082, 03-12-2026)
 - `V202612030900__catalog_item_export.sql`: permission `catalog.item.export` ("Download the medicine list as a file"; OW IM, the page's roles
   in PAGES.md; branch manager and pharmacist see the list but cannot take the whole master out as a file). No table changes.
-- `GET /api/v1/items/export?q&manufacturerId&dosageForm&schedule&status` (`ItemExportService`, called from `ItemController`): the same filters
+- `GET /api/v1/items/export?q&manufacturerId&dosageForm&schedule&status` (`ItemExportService`, called from `ItemExportController`): the same filters
   and the same validation as the list (`ItemListService.filter`, so a file holds what the filtered list shows), no paging. `200 text/csv;charset=UTF-8`,
   `Content-Disposition: attachment; filename="medicines-yyyyMMdd.csv"` (date = the India day for now, from the injected `Clock`; no tenant time-zone
   setting exists yet), `Cache-Control: no-store`. Sorted by name then id (also with a search; the list's "starts with first" order is not used, so
-  batches never overlap). Rows are read `batch-size` at a time (`ItemQueries.exportBatch`) and written straight to the response in the request thread
+  batches never overlap). Rows are read `batch-size` at a time (`ItemRepository.findRange`) and written straight to the response in the request thread
   (the tenant is a thread-local), so memory is one batch, not the list.
 - Cap: more than `meno.catalog.export.max-rows` (50,000) medicines is `422 CATALOG_EXPORT_TOO_LARGE` before the first byte, asking the person to narrow
   the filters. Both limits are configuration (`ItemExportProperties`, `MENO_CATALOG_EXPORT_MAX_ROWS` / `_BATCH_SIZE`).
@@ -302,7 +302,7 @@ All rules here are **mine, Prakalya to confirm** (no business rule for CAT-11 ex
 - Not built: exporting other masters, a background job for very large files. The page (Hub FE) is pending.
 
 ## Built so far (P3, Rack management, Hub BE #1136, 05-12-2026)
-- `V202612051100__catalog_rack.sql`: `rack(id, tenant_id, branch_id, code, name, shelf_note, is_active, audit cols, version)`; code stored upper-case (`^[A-Z0-9/-]{1,20}$`), name 1-80, note 0-200 (blank = none, no control characters, no padding), `unique (tenant_id, branch_id, code)`, composite FK to `branch (id, tenant_id)`, RLS, `(tenant_id, branch_id, is_active)` index. Code: `RackStore` (JDBC, reads `branch` for name and existence like inventory does), `RackService`, `RackController`.
+- `V202612051100__catalog_rack.sql`: `rack(id, tenant_id, branch_id, code, name, shelf_note, is_active, audit cols, version)`; code stored upper-case (`^[A-Z0-9/-]{1,20}$`), name 1-80, note 0-200 (blank = none, no control characters, no padding), `unique (tenant_id, branch_id, code)`, composite FK to `branch (id, tenant_id)`, RLS, `(tenant_id, branch_id, is_active)` index. Code (JPA flow, like Brand): `RackController`, `RackService`, `RackRepository`, `ItemRackRepository`; branch names and existence come from `tenancy::api` `BranchDirectory`.
 - Permissions (`V202612051300`, builder's choice, Prakalya to confirm): `catalog.rack.view` OWNER, BRANCH_MANAGER, INVENTORY_MANAGER, PHARMACIST; `catalog.rack.manage` OWNER, INVENTORY_MANAGER.
 - `GET /api/v1/racks?branchId&q&active&page&size` (page envelope, default size 50, max 200; q over code and name, those starting with it first; sorted by branch name then code), `POST /api/v1/racks` (body `branchId, code, name, note?`; 201 + ETag), `PUT /api/v1/racks/{id}` (whole set: `code, name, note?, active`; `If-Match`; the branch never changes; an unchanged save keeps the version and writes no audit). A rack is never deleted, only made inactive (`active: false`); there are no separate activate / deactivate endpoints. Audited as `RACK` (CREATE, UPDATE with only the changed values).
 - Error codes: `CATALOG_RACK_NOT_FOUND` (404, also another tenant's rack), `CATALOG_BRANCH_NOT_FOUND` (404, also another tenant's branch), `CATALOG_RACK_CODE_TAKEN` (409, code unique per branch in any case), plus `COMMON_VERSION_CONFLICT` (409), `COMMON_PRECONDITION_REQUIRED` (428), `COMMON_IF_MATCH_INVALID` (400).
@@ -353,7 +353,7 @@ Also follow `backend/marunthagam-api/AGENTS.md` (module template) and root `AGEN
 ## Built: Bundles / kits (CAT-26, Hub BE #1292, 14-12-2026) — the master only
 - `V202612141000__catalog_item_bundle.sql` (`item_bundle` header + `item_bundle_line`, see DATA_MODEL.md) and `V202612141001__catalog_bundle_permissions.sql`:
   `catalog.bundle.view` / `catalog.bundle.manage` for OWNER and INVENTORY_MANAGER (PAGES.md roles OW IM). Config `meno.catalog.bundle.min-components` (2) /
-  `max-components` (20) (`BundleProperties`, env `MENO_CATALOG_BUNDLE_*`). Code: `BundleRules` (domain), `BundleService`, `BundleStore` (JDBC), `BundleController`.
+  `max-components` (20) (`BundleProperties`, env `MENO_CATALOG_BUNDLE_*`). Code: `BundleRules` (domain), `BundleService`, `BundleRepository` (JPA flow, like Brand), `BundleController`.
 - **Model choice (mine): a separate header + line table, not a flagged `item` row.** An item carries schedule, HSN, pack, barcodes and appears in the Medicine
   list, search, import / export and bulk update; a kit fits none of that and would need an "is bundle" flag on every one of those queries. As its own table it can
   never be a component (no nesting, no self-reference) by construction, and `item` is untouched. This replaces the planned `item_bundle(bundle_item_id, ...)`

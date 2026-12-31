@@ -4,19 +4,17 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.CreateCategoryRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.UpdateCategoryRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.CategoryResponse;
 import com.setupsworks.marunthagam.modules.catalog.service.CategoryService;
-import com.setupsworks.marunthagam.modules.catalog.service.CategoryService.Category;
-import com.setupsworks.marunthagam.modules.catalog.service.CategoryService.CategoryChange;
-import com.setupsworks.marunthagam.modules.catalog.service.CategoryService.NewCategory;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -33,13 +31,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Medicine categories and therapeutic classes (/masters/categories, CAT-06). Permission checked in the service. */
+/** Medicine categories and therapeutic classes (/masters/categories, CAT-06). Permission checked here. */
 @RestController
 @RequestMapping(path = "/api/v1/item-categories", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("catalog.item.manage")
 @Tag(name = "Medicine categories", description = "Categories and therapeutic classes: two levels each.")
 class CategoryController {
-
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
 
     private final CategoryService service;
 
@@ -54,7 +51,7 @@ class CategoryController {
     @ApiResponse(responseCode = "400", description = "CATALOG_CATEGORY_KIND_UNKNOWN")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    List<Category> listCategories(@RequestParam(required = false) @Size(max = 30) String kind,
+    List<CategoryResponse> listCategories(@RequestParam(required = false) @Size(max = 30) String kind,
             @RequestParam(required = false) Boolean active) {
         return service.list(kind, active);
     }
@@ -69,9 +66,10 @@ class CategoryController {
     @ApiResponse(responseCode = "404", description = "CATALOG_CATEGORY_NOT_FOUND (parent)")
     @ApiResponse(responseCode = "409", description = "CATALOG_CATEGORY_NAME_TAKEN")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Category> createCategory(@Valid @RequestBody NewCategoryRequest r) {
-        Category c = service.create(new NewCategory(r.kind(), r.parentId(), r.name().trim(), r.maxDiscountPct()));
-        return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
+    ResponseEntity<CategoryResponse> createCategory(@Valid @RequestBody CreateCategoryRequest request) {
+        CategoryResponse group = service.create(request);
+        return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(group.version()))
+                .body(group);
     }
 
     @Operation(summary = "Change a group or its discount cap", description = "If-Match: its version. "
@@ -83,25 +81,10 @@ class CategoryController {
             + "CATALOG_CATEGORY_HAS_ACTIVE_CHILDREN, CATALOG_CATEGORY_PARENT_INACTIVE, COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Category> updateCategory(@PathVariable UUID id,
+    ResponseEntity<CategoryResponse> updateCategory(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody CategoryUpdateRequest r) {
-        long version = Versions.fromIfMatch(ifMatch);
-        Category c = service.update(id, new CategoryChange(r.name().trim(), r.active(), r.maxDiscountPct(), version));
-        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(c.version())).body(c);
-    }
-
-    /** Limits follow item_category (V202612011400): name 1–100, no control characters. */
-    record NewCategoryRequest(
-            @NotBlank @Pattern(regexp = "CATEGORY|THERAPEUTIC_CLASS", message = "Choose category or therapeutic class.")
-            String kind,
-            UUID parentId,
-            @NotBlank @Size(max = 100) @Pattern(regexp = NO_CONTROL) String name,
-            @Size(max = 6) String maxDiscountPct) {
-    }
-
-    record CategoryUpdateRequest(
-            @NotBlank @Size(max = 100) @Pattern(regexp = NO_CONTROL) String name,
-            @NotNull Boolean active, @Size(max = 6) String maxDiscountPct) {
+            @Valid @RequestBody UpdateCategoryRequest request) {
+        CategoryResponse group = service.update(id, request, Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(group.version())).body(group);
     }
 }

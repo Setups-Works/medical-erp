@@ -1,14 +1,9 @@
 package com.setupsworks.marunthagam.modules.catalog.web;
 
-import java.math.BigDecimal;
-import java.time.Instant;
-import java.util.List;
-
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ReferenceProductResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ReferenceSearchResponse;
 import com.setupsworks.marunthagam.modules.catalog.service.MedicineReferenceService;
-import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.Hit;
-import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.Notes;
-import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.Product;
-import com.setupsworks.marunthagam.modules.integrations.api.MedicineReference.SearchResult;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -23,9 +18,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Medicine reference for the Add medicine form (CAT-24): marunthagam-api is the only caller of the data provider. */
+/** Medicine reference for the Add medicine form (CAT-24): marunthagam-api is the only caller of the data provider. Permission checked here; tenant from the token only. */
+// No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/medicine-reference", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("catalog.item.manage")
 @Tag(name = "Medicine reference", description = "Search an Indian medicine data source to pre-fill the Add medicine form.")
 class MedicineReferenceController {
 
@@ -44,12 +41,8 @@ class MedicineReferenceController {
     @ApiResponse(responseCode = "429", description = "CATALOG_REFERENCE_RATE_LIMITED")
     @ApiResponse(responseCode = "503", description = "CATALOG_REFERENCE_UNAVAILABLE (also when no provider is set)")
     @GetMapping("/search")
-    ResponseEntity<ReferenceSearch> search(@RequestParam String q, @RequestParam(required = false) Integer limit) {
-        SearchResult r = service.search(q, limit);
-        Notes n = r.notes();
-        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(new ReferenceSearch(r.query(), r.total(),
-                r.hits().stream().map(MedicineReferenceController::hit).toList(),
-                new ReferenceNotes(n.fuzzy(), n.searchedAs(), n.unitIgnored(), n.ignored()), service.source()));
+    ResponseEntity<ReferenceSearchResponse> search(@RequestParam String q, @RequestParam(required = false) Integer limit) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(service.search(q, limit));
     }
 
     @Operation(summary = "One medicine from the reference, by its reference id (DDID…)")
@@ -60,30 +53,7 @@ class MedicineReferenceController {
     @ApiResponse(responseCode = "429", description = "CATALOG_REFERENCE_RATE_LIMITED")
     @ApiResponse(responseCode = "503", description = "CATALOG_REFERENCE_UNAVAILABLE")
     @GetMapping("/products/{productId}")
-    ReferenceProduct product(@PathVariable String productId) {
-        Product p = service.product(productId);
-        return new ReferenceProduct(p.productId(), p.name(), p.composition(), p.dosageForm(), p.manufacturer(),
-                p.packType(), p.packQuantity(), p.packaging(), p.mrp(), p.status(), p.primaryUse(), p.therapeuticClass(),
-                p.source(), p.fetchedAt());
-    }
-
-    private static ReferenceHit hit(Hit h) {
-        return new ReferenceHit(h.productId(), h.name(), h.composition(), h.dosageForm(), h.manufacturer(),
-                h.packaging(), h.mrp());
-    }
-
-    record ReferenceSearch(String query, int total, List<ReferenceHit> hits, ReferenceNotes notes, String source) {
-    }
-
-    record ReferenceNotes(boolean fuzzy, String searchedAs, boolean unitIgnored, List<String> ignored) {
-    }
-
-    record ReferenceHit(String productId, String name, String composition, String dosageForm, String manufacturer,
-            String packaging, BigDecimal mrp) {
-    }
-
-    record ReferenceProduct(String productId, String name, String composition, String dosageForm, String manufacturer,
-            String packType, BigDecimal packQuantity, String packaging, BigDecimal mrp, String status,
-            List<String> primaryUse, String therapeuticClass, String source, Instant fetchedAt) {
+    ReferenceProductResponse product(@PathVariable String productId) {
+        return service.product(productId);
     }
 }

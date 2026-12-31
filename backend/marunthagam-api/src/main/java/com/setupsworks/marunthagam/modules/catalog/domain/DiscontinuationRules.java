@@ -4,9 +4,9 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 
-import org.springframework.http.HttpStatus;
 
 /**
  * The rules of flagging a medicine discontinued (CAT-28). One source for the limits and messages: the request record,
@@ -53,13 +53,13 @@ public final class DiscontinuationRules {
     /** The date and reason the request must carry; the web layer already checks the shape, this is the safety net. */
     public static void checkDateAndReason(LocalDate date, String reason, LocalDate today) {
         if (date == null) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", DATE_REQUIRED_MESSAGE);
+            throw new MarunthagamException(ErrorKind.INVALID, "COMMON_VALIDATION_FAILED", DATE_REQUIRED_MESSAGE);
         }
         if (reason == null || reason.length() < REASON_MIN || reason.length() > REASON_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED", REASON_MESSAGE);
+            throw new MarunthagamException(ErrorKind.INVALID, "COMMON_VALIDATION_FAILED", REASON_MESSAGE);
         }
         if (date.isAfter(today)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_ITEM_DISCONTINUE_DATE_FUTURE",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "CATALOG_ITEM_DISCONTINUE_DATE_FUTURE",
                     DATE_FUTURE_MESSAGE);
         }
     }
@@ -67,7 +67,7 @@ public final class DiscontinuationRules {
     /** Only an active medicine can be flagged (a discontinued medicine stays active: it is a flag, not a deactivation). */
     public static void ensureCanBeFlagged(boolean active) {
         if (!active) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_ITEM_DISCONTINUE_INACTIVE",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "CATALOG_ITEM_DISCONTINUE_INACTIVE",
                     INACTIVE_MESSAGE);
         }
     }
@@ -98,6 +98,6 @@ public final class DiscontinuationRules {
     }
 
     private static MarunthagamException invalidReplacement(String message) {
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "CATALOG_ITEM_REPLACEMENT_INVALID", message);
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, "CATALOG_ITEM_REPLACEMENT_INVALID", message);
     }
 }

@@ -1,31 +1,25 @@
 package com.setupsworks.marunthagam.modules.catalog.web;
 
-import java.util.Map;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.catalog.domain.BulkStatus;
-import com.setupsworks.marunthagam.modules.catalog.domain.ItemFieldRules;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.BulkStatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.CreateBulkUpdateRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.PreviewBulkUpdateRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.RejectBulkUpdateRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkPreviewResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkUpdatePageResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.BulkUpdateResponse;
 import com.setupsworks.marunthagam.modules.catalog.service.BulkUpdateService;
-import com.setupsworks.marunthagam.modules.catalog.service.BulkUpdateService.BulkFilter;
-import com.setupsworks.marunthagam.modules.catalog.service.BulkUpdateService.BulkJobPage;
-import com.setupsworks.marunthagam.modules.catalog.service.BulkUpdateService.BulkJobView;
-import com.setupsworks.marunthagam.modules.catalog.service.BulkUpdateService.BulkPreview;
-import com.setupsworks.marunthagam.modules.catalog.service.BulkUpdateService.BulkRequest;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.StatusFilter;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -41,10 +35,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Master bulk update (/masters/bulk-update, PLT-25): preview a change to many medicines, start it, and approve or
- * reject the large ones. Permissions are checked in the service; the tenant is from the token only.
+ * Master bulk update (/masters/bulk-update, PLT-25): preview, start, approve or reject. Permission checked here; tenant
+ * from the token only.
  */
-// No @Validated, like ItemController: Spring MVC's own parameter validation answers a bad page / size with a 400.
+// No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/bulk-updates", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Bulk update", description = "Change a few fields of many medicines at once, with preview and approval.")
@@ -66,9 +60,10 @@ class BulkUpdateController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "422", description = "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, "
             + "BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY")
+    @RequiresPermission("catalog.bulk.update")
     @PostMapping(path = "/preview", consumes = MediaType.APPLICATION_JSON_VALUE)
-    BulkPreview preview(@Valid @RequestBody PreviewRequest r) {
-        return service.preview(r.toRequest());
+    BulkPreviewResponse preview(@Valid @RequestBody PreviewBulkUpdateRequest request) {
+        return service.preview(request);
     }
 
     @Operation(summary = "Start a bulk change",
@@ -82,9 +77,10 @@ class BulkUpdateController {
     @ApiResponse(responseCode = "409", description = "BULK_SELECTION_CHANGED")
     @ApiResponse(responseCode = "422", description = "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, "
             + "BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY")
+    @RequiresPermission("catalog.bulk.update")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<BulkJobView> create(@Valid @RequestBody CreateRequest r) {
-        BulkJobView job = service.create(r.toRequest(), r.expectedCount());
+    ResponseEntity<BulkUpdateResponse> create(@Valid @RequestBody CreateBulkUpdateRequest request) {
+        BulkUpdateResponse job = service.create(request);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(job.version()))
                 .body(job);
     }
@@ -92,8 +88,9 @@ class BulkUpdateController {
     @Operation(operationId = "listBulkUpdates", summary = "Bulk updates, newest first (page envelope)")
     @ApiResponse(responseCode = "200", description = "One page of jobs")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("catalog.bulk.update")
     @GetMapping
-    BulkJobPage list(@RequestParam(required = false) BulkStatus status,
+    BulkUpdatePageResponse list(@RequestParam(required = false) BulkStatusFilter status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return service.list(status, page, size);
@@ -103,9 +100,10 @@ class BulkUpdateController {
     @ApiResponse(responseCode = "200", description = "The job")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "BULK_JOB_NOT_FOUND (also another tenant's job)")
+    @RequiresPermission("catalog.bulk.update")
     @GetMapping("/{id}")
-    ResponseEntity<BulkJobView> get(@PathVariable UUID id) {
-        BulkJobView job = service.get(id);
+    ResponseEntity<BulkUpdateResponse> get(@PathVariable UUID id) {
+        BulkUpdateResponse job = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(job.version())).body(job);
     }
 
@@ -120,10 +118,11 @@ class BulkUpdateController {
             + "BULK_SELECTION_CHANGED (the job stays waiting)")
     @ApiResponse(responseCode = "422", description = "BULK_SELF_APPROVAL_NOT_ALLOWED, BULK_TOO_MANY")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("catalog.bulk.approve")
     @PostMapping("/{id}/approve")
-    ResponseEntity<BulkJobView> approve(@PathVariable UUID id,
+    ResponseEntity<BulkUpdateResponse> approve(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        BulkJobView job = service.approve(id, Versions.fromIfMatch(ifMatch));
+        BulkUpdateResponse job = service.approve(id, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(job.version())).body(job);
     }
 
@@ -136,49 +135,12 @@ class BulkUpdateController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, BULK_JOB_NOT_PENDING")
     @ApiResponse(responseCode = "422", description = "BULK_SELF_APPROVAL_NOT_ALLOWED")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("catalog.bulk.approve")
     @PostMapping("/{id}/reject")
-    ResponseEntity<BulkJobView> reject(@PathVariable UUID id,
+    ResponseEntity<BulkUpdateResponse> reject(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody(required = false) RejectRequest r) {
-        BulkJobView job = service.reject(id, Versions.fromIfMatch(ifMatch), r == null ? null : r.reason());
+            @Valid @RequestBody(required = false) RejectBulkUpdateRequest request) {
+        BulkUpdateResponse job = service.reject(id, Versions.fromIfMatch(ifMatch), request);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(job.version())).body(job);
-    }
-
-    /** The Medicine list's filters; limits follow the list's own parameters. */
-    record FilterRequest(
-            @Size(max = 100) String q,
-            UUID manufacturerId,
-            @Size(max = ItemFieldRules.DOSAGE_FORM_MAX) String dosageForm,
-            @Size(max = ItemFieldRules.SCHEDULE_MAX) String schedule,
-            StatusFilter status) {
-
-        BulkFilter toFilter() {
-            return new BulkFilter(q, manufacturerId, dosageForm, schedule, status);
-        }
-    }
-
-    /** {@code changes}: field name to new value; each value is checked against the Edit medicine form's rules. */
-    record PreviewRequest(
-            @NotBlank @Size(max = 30) String entity,
-            @Valid FilterRequest filter,
-            @NotEmpty Map<String, String> changes) {
-
-        BulkRequest toRequest() {
-            return new BulkRequest(entity, filter == null ? null : filter.toFilter(), changes);
-        }
-    }
-
-    record CreateRequest(
-            @NotBlank @Size(max = 30) String entity,
-            @Valid FilterRequest filter,
-            @NotEmpty Map<String, String> changes,
-            @NotNull @Min(1) Integer expectedCount) {
-
-        BulkRequest toRequest() {
-            return new BulkRequest(entity, filter == null ? null : filter.toFilter(), changes);
-        }
-    }
-
-    record RejectRequest(@Size(max = 200) @Pattern(regexp = ItemFieldRules.NO_CONTROL) String reason) {
     }
 }

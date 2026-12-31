@@ -19,12 +19,17 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.export.ReportExporter;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries.Row;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemListService.StatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemDetails;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemGroups;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemProductFields;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.ItemStatusFilter;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemFilter;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.modules.imports.api.ImportColumn;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -32,6 +37,8 @@ import com.setupsworks.marunthagam.security.TenantContext;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.mockito.ArgumentMatchers;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.PlatformTransactionManager;
 
@@ -39,11 +46,11 @@ import org.springframework.transaction.PlatformTransactionManager;
 class ItemExportServiceTest {
 
     private static final UUID TENANT = UUID.randomUUID();
-    private static final ItemQueries.Filter FILTER = new ItemQueries.Filter(TENANT, null, null, null, null, true);
+    private static final ItemFilter FILTER = new ItemFilter(TENANT, null, null, null, null, true);
     private static final ItemExportService.Request REQUEST = new ItemExportService.Request(null, null, null, null,
-            StatusFilter.ACTIVE);
+            ItemStatusFilter.ACTIVE);
 
-    private final ItemQueries queries = mock(ItemQueries.class);
+    private final ItemRepository items = mock(ItemRepository.class);
     private final ItemListService list = mock(ItemListService.class);
     private final ItemImportHandler columns = mock(ItemImportHandler.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
@@ -53,39 +60,38 @@ class ItemExportServiceTest {
 
     @BeforeEach
     void setUp() {
-        when(list.filter(eq(TENANT), any(), any(), any(), any(), any())).thenReturn(FILTER);
+        when(list.filter(any(), any(), any(), any(), any())).thenReturn(FILTER);
         when(columns.columns()).thenReturn(List.of(
                 new ImportColumn("name", "Medicine name", true, "", ""),
                 new ImportColumn("packQuantity", "Pack quantity", false, "", ""),
                 new ImportColumn("rxRequired", "Rx required", false, "", "")));
-        when(queries.schedules()).thenReturn(List.of());
     }
 
     private ItemExportService service(int maxRows, int batchSize) {
-        return new ItemExportService(queries, list, columns, new ItemExportProperties(maxRows, batchSize),
+        return new ItemExportService(items, list, columns, new ItemExportProperties(maxRows, batchSize),
                 permissions, audit, clock, mock(PlatformTransactionManager.class));
     }
 
-    private static Row row(String name, String quantity, Boolean rx) {
-        return new Row(UUID.randomUUID(), null, name, null, null, null, null, null, null, null, null,
-                quantity == null ? null : new BigDecimal(quantity), null, null, rx, null, "MANUAL", true, false,
-                Instant.now());
+    private static Item row(String name, String quantity, Boolean rx) {
+        return new Item(TENANT, new ItemDetails(null, name, null, null, null, null, null, null, null,
+                quantity == null ? null : new BigDecimal(quantity), null, null, rx, null, true, null),
+                ItemGroups.NONE, ItemProductFields.DEFAULT, null, Instant.EPOCH);
     }
 
     @Test
-    void permissionIsCheckedFirstAndNothingIsOpenedOrCounted() {
+    void theExportCentresPermissionIsCheckedFirstAndNothingIsOpenedOrCounted() {
         org.mockito.Mockito.doThrow(new MarunthagamException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
                 .when(permissions).require("catalog.item.export");
-        ItemExportService.Sink sink = mock(ItemExportService.Sink.class);
+        ReportExporter.Sink sink = mock(ReportExporter.Sink.class);
 
-        assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export(REQUEST, ItemExportService.Format.CSV, sink)))
+        assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export("", sink)))
                 .isInstanceOfSatisfying(MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("COMMON_PERMISSION_DENIED"));
-        verify(queries, never()).count(any());
+        verify(items, never()).count(ArgumentMatchers.<Specification<Item>>any());
     }
 
     @Test
     void moreThanTheCapIsRefusedBeforeAnyByteOrAuditEntry() throws Exception {
-        when(queries.count(FILTER)).thenReturn(11L);
+        when(items.count(ArgumentMatchers.<Specification<Item>>any())).thenReturn(11L);
         ItemExportService.Sink sink = mock(ItemExportService.Sink.class);
 
         assertThatThrownBy(() -> TenantContext.callAs(TENANT, UUID.randomUUID(), () -> service(10, 5).export(REQUEST, ItemExportService.Format.CSV, sink)))
@@ -99,9 +105,9 @@ class ItemExportServiceTest {
 
     @Test
     void writesHeaderAndRowsInBatchesAuditsAndNamesTheFileByTheLocalDay() throws Exception {
-        when(queries.count(FILTER)).thenReturn(3L);
-        when(queries.exportBatch(FILTER, 0, 2)).thenReturn(List.of(row("A", "10.000", true), row("B", null, false)));
-        when(queries.exportBatch(FILTER, 2, 1)).thenReturn(List.of(row("C", "0.500", null)));
+        when(items.count(ArgumentMatchers.<Specification<Item>>any())).thenReturn(3L);
+        when(items.findRange(any(), eq(0), eq(2))).thenReturn(List.of(row("A", "10.000", true), row("B", null, false)));
+        when(items.findRange(any(), eq(2), eq(1))).thenReturn(List.of(row("C", "0.500", null)));
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         String[] name = new String[1];
 
@@ -118,6 +124,6 @@ class ItemExportServiceTest {
         verify(audit).record(event.capture());
         assertThat(event.getValue().action()).isEqualTo(AuditAction.EXPORT);
         assertThat(event.getValue().summary()).contains("3 medicines");
-        verify(queries, never()).exportBatch(any(), eq(3), anyInt());
+        verify(items, never()).findRange(any(), eq(3), anyInt());
     }
 }

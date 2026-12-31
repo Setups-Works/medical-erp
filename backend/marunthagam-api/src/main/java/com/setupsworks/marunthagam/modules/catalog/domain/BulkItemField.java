@@ -21,35 +21,17 @@ public enum BulkItemField {
     BRAND("brand", "brand", "Brand"),
     DOSAGE_FORM("dosageForm", "dosage_form", "Dosage form"),
     /** By name; a sub-category as "Parent > Name", which is unique, unlike the name alone. */
-    CATEGORY("category", "category_id", "Category",
-            "(select coalesce(p.name || '" + BulkItemField.PATH + "', '') || c.name from item_category c"
-                    + " left join item_category p on p.id = c.parent_id and p.tenant_id = c.tenant_id"
-                    + " where c.id = i.category_id and c.tenant_id = i.tenant_id)",
-            "(select c.id from item_category c left join item_category p on p.id = c.parent_id and p.tenant_id = c.tenant_id"
-                    + " where c.tenant_id = i.tenant_id and c.kind = 'CATEGORY'"
-                    + " and coalesce(p.name || '" + BulkItemField.PATH + "', '') || c.name = cast(%s as varchar))"),
-    MAX_DISCOUNT("maxDiscountPct", "max_discount_pct", "Maximum discount %",
-            "cast(trim_scale(i.max_discount_pct) as varchar)", "cast(%s as numeric(5,2))");
-
-    /** Between a category and its sub-category. */
-    public static final String PATH = " > ";
+    CATEGORY("category", "category_id", "Category"),
+    MAX_DISCOUNT("maxDiscountPct", "max_discount_pct", "Maximum discount %");
 
     private final String key;
     private final String column;
     private final String label;
-    private final String shown;
-    private final String value;
 
     BulkItemField(String key, String column, String label) {
-        this(key, column, label, "i." + column, "cast(%s as varchar)");
-    }
-
-    BulkItemField(String key, String column, String label, String shown, String value) {
         this.key = key;
         this.column = column;
         this.label = label;
-        this.shown = shown;
-        this.value = value;
     }
 
     public String key() {
@@ -58,16 +40,6 @@ public enum BulkItemField {
 
     public String column() {
         return column;
-    }
-
-    /** SQL: the value as a person reads it, of the medicine {@code i}. */
-    public String shown() {
-        return shown;
-    }
-
-    /** SQL: the column value for the text in this named parameter, for the medicine {@code i}. */
-    public String value(String parameter) {
-        return value.formatted(parameter);
     }
 
     public String label() {
