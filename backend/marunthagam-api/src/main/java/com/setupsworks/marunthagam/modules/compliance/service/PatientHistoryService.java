@@ -90,8 +90,6 @@ public class PatientHistoryService {
     /** Appends access events, so it is writable; nothing is logged when there is no consent or nothing to show. */
     @Transactional
     public PatientHistoryResponse history(UUID customerId, String purposeText, Integer page, Integer size) {
-        permissions.require(CustomerHealthService.READ);
-        permissions.require(PrescriptionService.VIEW);
         permissions.require(PrescriptionService.VIEW); // the second of two: the controller asks for compliance.patient.read
         UUID tenantId = TenantContext.requireTenantId();
         UUID actor = TenantContext.userId().orElseThrow();
