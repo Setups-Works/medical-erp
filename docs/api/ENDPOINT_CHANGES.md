@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 144 of 182 have moved.
+60 have moved (31-12-2026). In sales, 150 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -1037,6 +1037,20 @@ The changes to routes, trips and scheme claims answer with the whole list, so th
 
 `POST /gst-provider/eway-bills/{id}` also needs `sales.eway.view`, as before: its answer shows the bill.
 
+### Held bills, rate check and retail dashboard: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales/held-bills` | `sales.held.view` | same | none | same | none |
+| `GET /api/v1/sales/held-bills/{id}` | `sales.held.view` | same | none | same | none |
+| `POST /api/v1/sales/held-bills` | `sales.held.manage` | same | same | same | none |
+| `POST /api/v1/sales/held-bills/{id}/discard` | `sales.held.manage` | same | none | same | none |
+| `GET /api/v1/pricing/rate-check` | `pricing.rule.view` | same | none | same | none |
+| `GET /api/v1/dashboard/retail` | `sales.dashboard.view` | same | none | same | none |
+
+`POST /sales/held-bills/{id}/discard`: a missing or unreadable `If-Match` is now answered (428 or 400) before the bill is looked up.
+Holding or discarding a bill for an online order still needs `sales.held.view` and `sales.held.manage`, as before.
+
 ### Sales: not moved yet
 
-The other sales endpoints (38).
+The other sales endpoints (32).
