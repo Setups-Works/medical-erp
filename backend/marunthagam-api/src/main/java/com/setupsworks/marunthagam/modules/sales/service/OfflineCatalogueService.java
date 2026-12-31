@@ -42,8 +42,8 @@ import tools.jackson.databind.ObjectMapper;
 /**
  * The read-only copy of one branch's counter that the desktop app keeps to bill when the server can't be reached
  * (DSK-02, POS-15). It carries the settings and limits of the person asking, the medicines with sellable stock and what
- * would stop each one from being sold offline. It writes nothing but the computer's last-synced time, and holds no
- * customer, patient or cost data.
+ * would stop each one from being sold offline. It writes nothing but the computer's last-synced time. It holds no patient
+ * or cost data; customers and recent bills travel separately ({@link OfflineExtrasService}).
  */
 @Service
 public class OfflineCatalogueService {
@@ -94,9 +94,10 @@ public class OfflineCatalogueService {
     public record Part(int no, String hash, List<Item> items) {
     }
 
-    /** What changed: {@code catalogue} without its medicines, and the parts that differ. A part with no medicines is gone. */
+    /** What changed: {@code catalogue} without its medicines, and the parts that differ. A part with no medicines is gone.
+     * {@code extras} is null for an app that did not ask for it. */
     @Schema(name = "OfflineCatalogueChanges")
-    public record Changes(Catalogue catalogue, List<Part> parts) {
+    public record Changes(Catalogue catalogue, List<Part> parts, OfflineExtrasService.Extras extras) {
     }
 
     private final PosBillService posBills;
@@ -119,6 +120,7 @@ public class OfflineCatalogueService {
     private final int maxAgeHours;
     private final int parts;
     private final ObjectMapper json;
+    private final OfflineExtrasService extras;
 
     OfflineCatalogueService(PosBillService posBills, BillingItems items, SaleStock stock, StockReservations reservations,
             TaxRateDirectory taxRates, DiscountLimit discounts, DispensingFacts facts, DrugReference reference,
@@ -126,7 +128,8 @@ public class OfflineCatalogueService {
             @Value("${meno.sync.offline-catalogue-max-batches:20000}") int maxBatches,
             @Value("${meno.sync.offline-catalogue-refresh-seconds:300}") int refreshSeconds,
             @Value("${meno.sync.offline-catalogue-max-age-hours:72}") int maxAgeHours,
-            @Value("${meno.sync.offline-catalogue-parts:256}") int parts, ObjectMapper json) {
+            @Value("${meno.sync.offline-catalogue-parts:256}") int parts, ObjectMapper json, OfflineExtrasService extras) {
+        this.extras = extras;
         this.posBills = posBills;
         this.items = items;
         this.stock = stock;
@@ -218,7 +221,7 @@ public class OfflineCatalogueService {
      * computer says which hash it holds for each part, so a lost or repeated answer can't put the two out of step.
      */
     @Transactional
-    public Changes changes(UUID deviceId, UUID branchId, Map<Integer, String> held) {
+    public Changes changes(UUID deviceId, UUID branchId, Map<Integer, String> held, String customersHash, String returnsHash) {
         Catalogue all = catalogue(deviceId, branchId);
         Map<Integer, List<Item>> byPart = new java.util.TreeMap<>();
         all.items().stream().sorted(java.util.Comparator.comparing(Item::id))
@@ -231,10 +234,12 @@ public class OfflineCatalogueService {
             }
         });
         held.keySet().stream().filter(no -> !byPart.containsKey(no)).sorted().forEach(no -> changed.add(new Part(no, "", List.of())));
-        return new Changes(all.withoutItems(), changed);
+        return new Changes(all.withoutItems(), changed, customersHash == null || returnsHash == null ? null
+                : extras.extras(deviceId, all.branchId(), maxAgeHours,
+                        options("pos_tender").stream().filter(o -> "CREDIT".equals(o.code())).findFirst().orElse(null), new OfflineExtrasService.Held(customersHash, returnsHash), this::hash));
     }
 
-    private String hash(List<Item> medicines) {
+    private String hash(Object medicines) {
         try {
             byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(json.writeValueAsBytes(medicines));
             return java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(java.util.Arrays.copyOf(digest, 16));

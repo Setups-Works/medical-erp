@@ -187,6 +187,32 @@ public class NumberSeriesStore {
                         rs.getDate("end_date").toLocalDate())).stream().findFirst();
     }
 
+    /** Makes a computer's series unless the scope or the prefix is taken; false then. */
+    public Optional<UUID> insertForDevice(UUID tenantId, UUID branchId, String docType, UUID fyId, UUID deviceId, String prefix,
+            int padding, UUID userId, Instant now) {
+        UUID id = Uuids.v7();
+        int made = jdbc.update("""
+                insert into number_series (id, tenant_id, branch_id, doc_type, fy_id, device_id, prefix, padding, next_value,
+                                           is_active, created_at, created_by, updated_at, updated_by)
+                values (:id, :tenantId, :branchId, :docType, :fyId, :deviceId, :prefix, :padding, :nextValue, :active, :now,
+                        :userId, :now, :userId) on conflict do nothing""",
+                values(tenantId, id, new Values(prefix, padding, 1, true), userId, now).addValue("branchId", branchId)
+                        .addValue("docType", docType).addValue("fyId", fyId).addValue("deviceId", deviceId));
+        return made == 1 ? Optional.of(id) : Optional.empty();
+    }
+
+    /** Notes a number a computer gave out itself: the next one is never at or below it. */
+    public Optional<UUID> noteIssued(UUID tenantId, UUID branchId, String docType, UUID fyId, UUID deviceId, long sequence, Instant now) {
+        return jdbc.queryForList("""
+                update number_series set next_value = greatest(next_value, :seq + 1), issued_count = issued_count + 1,
+                       last_issued_at = :now
+                 where tenant_id = :tenantId and branch_id = :branchId and doc_type = :docType and fy_id = :fyId
+                   and device_id = :deviceId
+                returning id""", new MapSqlParameterSource("tenantId", tenantId).addValue("branchId", branchId)
+                        .addValue("docType", docType).addValue("fyId", fyId).addValue("deviceId", deviceId)
+                        .addValue("seq", sequence).addValue("now", Timestamp.from(now)), UUID.class).stream().findFirst();
+    }
+
     /** The series of a scope (any state), to explain why {@link #take} found nothing. */
     public Optional<Values> findScope(UUID tenantId, UUID branchId, String docType, UUID fyId, UUID deviceId) {
         return jdbc.query("""

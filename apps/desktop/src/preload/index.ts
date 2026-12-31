@@ -54,8 +54,17 @@ contextBridge.exposeInMainWorld("meno", {
   /** Bills that could not reach the server (SEC-02): signed and kept encrypted until the server answers. */
   offline: {
     add: (bill: { key: string; payload: string }): Promise<boolean> => ipcRenderer.invoke("meno:offline-add", { key: bill.key, payload: bill.payload }),
+    /** As add, numbered from this computer's own series; docType is INV or CN. Null: nothing was kept. */
+    issue: (bill: { key: string; payload: string; docType: string }): Promise<{ docNo: string | null } | null> =>
+      ipcRenderer.invoke("meno:offline-issue", { key: bill.key, payload: bill.payload, docType: bill.docType }),
     pending: (): Promise<{ deviceId: string; key: string; issuedAt: string; payload: string; signature: string }[]> => ipcRenderer.invoke("meno:offline-pending"),
     remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:offline-remove", key),
+  },
+  /** Bills put on hold without a connection, kept encrypted on this computer. */
+  held: {
+    put: (bill: { key: string; json: string }): Promise<boolean> => ipcRenderer.invoke("meno:held-put", { key: bill.key, json: bill.json }),
+    list: (): Promise<{ key: string; json: string }[]> => ipcRenderer.invoke("meno:held-list"),
+    remove: (key: string): Promise<boolean> => ipcRenderer.invoke("meno:held-remove", key),
   },
   /** The read-only copy of the counter's branch for billing offline (DSK-02), kept encrypted on this computer. */
   catalogue: {

@@ -17,6 +17,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.tenancy.api.BranchFiscalYear;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.modules.tenancy.repository.BranchCloseStore;
@@ -58,8 +59,14 @@ public class NumberSeriesService implements NumberSeriesFacade {
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApprovalGate approvals;
+    private final BranchFiscalYear years;
+    private final DeviceSeriesProperties deviceSeries;
+
     NumberSeriesService(NumberSeriesStore store, BranchCloseStore closing, LookupLists lookups, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock, ApprovalGate approvals) {
+            AuditRecorder audit, Clock clock, ApprovalGate approvals,
+            BranchFiscalYear years, DeviceSeriesProperties deviceSeries) {
+        this.years = years;
+        this.deviceSeries = deviceSeries;
         this.approvals = approvals;
         this.store = store;
         this.closing = closing;
@@ -236,6 +243,78 @@ public class NumberSeriesService implements NumberSeriesFacade {
                 .orElseThrow(() -> whyNotIssued(tenantId, branchId, docType, fyId, deviceId));
     }
 
+    @Override
+    @Transactional
+    public List<DeviceSeries> forDevice(UUID branchId, UUID deviceId, java.util.Collection<String> docTypes, LocalDate from, LocalDate to) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Map<UUID, BranchFiscalYear.YearRef> touching = new LinkedHashMap<>();
+        java.util.stream.Stream.of(from, to).flatMap(d -> years.on(branchId, d).stream()).forEach(y -> touching.putIfAbsent(y.id(), y));
+        List<DeviceSeries> out = new java.util.ArrayList<>();
+        for (BranchFiscalYear.YearRef year : touching.values()) {
+            for (String type : docTypes) {
+                if (store.findScope(tenantId, branchId, type, year.id(), null).filter(Values::active).isEmpty()) {
+                    continue;
+                }
+                store.findScope(tenantId, branchId, type, year.id(), deviceId)
+                        .or(() -> addForDevice(tenantId, branchId, type, year.id(), deviceId))
+                        .filter(v -> v.active() && v.nextValue() < Math.pow(10, v.padding()))
+                        .ifPresent(v -> out.add(new DeviceSeries(type, year.startDate(), year.endDate(),
+                                start(v.prefix(), year.startDate(), year.endDate()), v.padding(), v.nextValue())));
+            }
+        }
+        return out;
+    }
+
+    /** Empty when no prefix is free: the computer's slips then stay without a number, as before. */
+    private java.util.Optional<Values> addForDevice(UUID tenantId, UUID branchId, String type, UUID fyId, UUID deviceId) {
+        String letters = deviceSeries.prefixes().get(type);
+        if (letters == null) {
+            return java.util.Optional.empty();
+        }
+        int longest = MAX_LENGTH - FIXED_LENGTH - deviceSeries.padding();
+        for (int n = 1; (letters + n).length() <= longest; n++) {
+            String prefix = letters + n;
+            if (store.prefixTaken(tenantId, prefix, fyId, null)) {
+                continue;
+            }
+            UUID id = store.insertForDevice(tenantId, branchId, type, fyId, deviceId, prefix, deviceSeries.padding(),
+                    TenantContext.userId().orElse(null), clock.instant()).orElse(null);
+            if (id != null) {
+                audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.NUMBER_SERIES, id,
+                        "Added series " + prefix + " for a computer's offline documents")
+                        .after(auditValues(new Values(prefix, deviceSeries.padding(), 1, true))));
+            }
+            java.util.Optional<Values> now = store.findScope(tenantId, branchId, type, fyId, deviceId);
+            if (now.isPresent()) {
+                return now;
+            }
+        }
+        return java.util.Optional.empty();
+    }
+
+    @Override
+    @Transactional(propagation = Propagation.MANDATORY)
+    public IssuedNumber issued(UUID branchId, String docType, UUID fyId, UUID deviceId, String number) {
+        UUID tenantId = TenantContext.requireTenantId();
+        Values v = store.findScope(tenantId, branchId, docType, fyId, deviceId).orElseThrow(NumberSeriesService::notOfDevice);
+        NumberSeriesStore.FyOption year = store.financialYear(tenantId, fyId).orElseThrow(NumberSeriesService::notOfDevice);
+        String start = start(v.prefix(), year.start(), year.end());
+        if (!number.startsWith(start) || !number.substring(start.length()).matches("[0-9]{" + v.padding() + "}")) {
+            throw notOfDevice();
+        }
+        long sequence = Long.parseLong(number.substring(start.length()));
+        if (sequence < 1) {
+            throw notOfDevice();
+        }
+        UUID id = store.noteIssued(tenantId, branchId, docType, fyId, deviceId, sequence, clock.instant()).orElseThrow(NumberSeriesService::notOfDevice);
+        return new IssuedNumber(id, number, sequence);
+    }
+
+    private static MarunthagamException notOfDevice() {
+        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "TENANCY_DEVICE_NUMBER_INVALID",
+                "The number on this document is not one of this computer's own.");
+    }
+
     private MarunthagamException whyNotIssued(UUID tenantId, UUID branchId, String docType, UUID fyId, UUID deviceId) {
         Values s = store.findScope(tenantId, branchId, docType, fyId, deviceId).orElse(null);
         if (s == null) {
@@ -255,7 +334,11 @@ public class NumberSeriesService implements NumberSeriesFacade {
 
     /** {@code AM/26-27/000001}: prefix, the financial year's two-digit years, the zero-padded sequence. */
     static String format(String prefix, LocalDate fyStart, LocalDate fyEnd, int padding, long sequence) {
-        return prefix + "/" + yy(fyStart) + "-" + yy(fyEnd) + "/" + String.format("%0" + padding + "d", sequence);
+        return start(prefix, fyStart, fyEnd) + String.format("%0" + padding + "d", sequence);
+    }
+
+    private static String start(String prefix, LocalDate fyStart, LocalDate fyEnd) {
+        return prefix + "/" + yy(fyStart) + "-" + yy(fyEnd) + "/";
     }
 
     /** "2026-27" for a year that starts in 2026 and ends in 2027. */

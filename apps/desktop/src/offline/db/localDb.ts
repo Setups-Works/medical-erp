@@ -24,6 +24,11 @@ const SCHEMA = `
   create table bill (seq integer primary key autoincrement, key text not null unique, data blob not null) strict;
   pragma user_version = 1;`;
 
+/** Added later. An older version of the app leaves them alone, so the version number stays the same. */
+const ADDED = `
+  create table if not exists counter (series text primary key, next integer not null) strict;
+  create table if not exists held (seq integer primary key autoincrement, key text not null unique, data blob not null) strict;`;
+
 /** SQLITE_CORRUPT and SQLITE_NOTADB. */
 const isDamaged = (e: unknown) => [11, 26].includes(((e as { errcode?: number }).errcode ?? 0) & 0xff);
 
@@ -76,6 +81,7 @@ export class LocalDb {
       db.exec("pragma journal_mode = wal; pragma synchronous = full; pragma secure_delete = on;");
       if ((db.prepare("pragma quick_check(1)").get() as { quick_check: string }).quick_check !== "ok") throw Object.assign(new Error("damaged"), { errcode: 11 });
       if ((db.prepare("pragma user_version").get() as { user_version: number }).user_version === 0) db.exec(SCHEMA);
+      db.exec(ADDED);
       return db;
     } catch (e) {
       db.close();
@@ -150,6 +156,73 @@ export class LocalDb {
     } catch {
       return null; // a full disk, for one: the counter must not say "saved"
     }
+  }
+
+  /**
+   * Keeps one document and gives it its number in the same step, so a number is never given twice or lost to a power cut.
+   * `make` gets the next number of `series`, never below `atLeast`; null from it keeps nothing. The same key again changes
+   * nothing. Returns the kept document.
+   */
+  issue(key: string, series: string, atLeast: number, make: (next: number) => SignedBill | null): SignedBill | null {
+    const db = this.open();
+    if (!db) return null;
+    try {
+      const kept = this.whole(db, () => {
+        const old = db.prepare("select data from bill where key = ?").get(key) as { data: Uint8Array } | undefined;
+        if (old) return JSON.parse(this.unseal(`bill:${key}`, old.data)) as SignedBill;
+        const last = db.prepare("select next from counter where series = ?").get(series) as { next: number } | undefined;
+        const next = Math.max(atLeast, last?.next ?? 1);
+        const bill = make(next);
+        if (!bill) return null;
+        db.prepare("insert into counter (series, next) values (?, ?) on conflict (series) do update set next = excluded.next").run(series, next + 1);
+        db.prepare("insert into bill (key, data) values (?, ?)").run(key, this.seal(`bill:${key}`, JSON.stringify(bill)));
+        return bill;
+      });
+      if (kept) this.mirror();
+      return kept;
+    } catch {
+      return null;
+    }
+  }
+
+  /** The settings of the copy (everything but the medicines), or null. */
+  head(): Record<string, unknown> | null {
+    try {
+      const row = this.open()?.prepare("select data from head").get() as { data: Uint8Array } | undefined;
+      return row ? (JSON.parse(this.unseal("head", row.data)) as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  // ---- bills put on hold while there is no connection: not signed and not sent as sales.
+
+  putHeld(key: string, json: string): boolean {
+    const db = this.open();
+    if (!db) return false;
+    try {
+      db.prepare("insert into held (key, data) values (?, ?) on conflict (key) do update set data = excluded.data").run(key, this.seal(`held:${key}`, json));
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  held(): { key: string; json: string }[] {
+    const rows = (this.open()?.prepare("select key, data from held order by seq").all() ?? []) as { key: string; data: Uint8Array }[];
+    return rows.flatMap((r) => {
+      try {
+        return [{ key: r.key, json: this.unseal(`held:${r.key}`, r.data) }];
+      } catch {
+        return [];
+      }
+    });
+  }
+
+  removeHeld(key: string): boolean {
+    const db = this.open();
+    db?.prepare("delete from held where key = ?").run(key);
+    return db !== null;
   }
 
   /** Oldest first. A row that can't be read is left where it is and skipped, so it never holds up the others. */

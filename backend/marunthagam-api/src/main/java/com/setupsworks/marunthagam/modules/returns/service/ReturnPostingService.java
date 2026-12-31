@@ -55,7 +55,7 @@ public class ReturnPostingService {
 
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
     private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-    private static final String APPROVAL_TYPE = "RETURN";
+    static final String APPROVAL_TYPE = "RETURN";
 
     private final ReturnPostStore store;
     private final PurchaseReturnWriteStore purchaseWrites;
@@ -169,8 +169,17 @@ public class ReturnPostingService {
         return purchaseReads.read(tenantId, id);
     }
 
+    /** A return taken offline: the day, and the credit note number the computer gave it ({@code number} null: the branch's next). */
+    public record Offline(LocalDate day, UUID deviceId, String number) {
+    }
+
     @Transactional
     public SalesReturnService.ReturnDetail postSales(UUID id, String settleText, String ifMatch, UUID key) {
+        return postSales(id, settleText, ifMatch, key, null);
+    }
+
+    @Transactional
+    public SalesReturnService.ReturnDetail postSales(UUID id, String settleText, String ifMatch, UUID key, Offline offline) {
         permissions.require(SalesReturnDraftService.MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
         if (!salesWrites.lock(tenantId, id)) {
@@ -232,7 +241,7 @@ public class ReturnPostingService {
         BigDecimal cess = lines.stream().map(ReturnPostStore.SaleLine::cess).filter(Objects::nonNull)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal roundOff = grand.subtract(taxable).subtract(cgst).subtract(sgst).subtract(igst).subtract(cess);
-        LocalDate today = today();
+        LocalDate today = offline == null ? today() : offline.day();
         if (cgst.add(sgst).add(igst).add(cess).signum() > 0 && invoice != null
                 && today.isAfter(lastCreditDate(invoice.docDate()))) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CREDIT_NOTE_TOO_LATE",
@@ -251,7 +260,12 @@ public class ReturnPostingService {
                 .map(l -> new DamagedStock.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
         store.markSalesReturnPosted(tenantId, id, cess, roundOff, userId, now);
         UUID fyId = financialYear(before.branchId(), today);
-        String docNo = numbers.next(before.branchId(), "CN", fyId, null).number();
+        if (offline != null && offline.number() != null && store.creditNoteNoUsed(tenantId, before.branchId(), fyId, offline.number())) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_OFFLINE_NUMBER_USED",
+                    "Credit note number " + offline.number() + " is already on another credit note.");
+        }
+        String docNo = (offline == null || offline.number() == null ? numbers.next(before.branchId(), "CN", fyId, null)
+                : numbers.issued(before.branchId(), "CN", fyId, offline.deviceId(), offline.number())).number();
         UUID noteId = store.insertCreditNote(new ReturnPostStore.Note(tenantId, before.branchId(), fyId, docNo, today,
                 before.partyId(), id, taxable, cgst, sgst, igst, cess, roundOff, grand, key, userId, now),
                 invoice == null ? null : before.invoice().id(), before.customerName(),

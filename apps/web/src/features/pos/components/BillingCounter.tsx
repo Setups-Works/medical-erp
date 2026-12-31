@@ -22,7 +22,12 @@ import { NEW_SALES_RETURN_HREF, SALES_RETURN_MANAGE_PERMISSION } from "@/feature
 import { applyConversions, billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type BillService, type CartLine } from "../cart";
 import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePosSafety, usePostBill, useShareBill } from "../queries";
 import { keepBillForLater, keepOfflineBill } from "../offlineQueue";
+import { creditProblem, customerInCopy, offlineTenders, searchCustomers } from "../offline/customers";
 import { offlineQuote, offlineWarnings, searchOffline } from "../offline/engine";
+import { canHoldHere, heldCart, holdHere, takeHeld } from "../offline/held";
+import { useOfflineState } from "@/features/offline/store";
+import type { LocalHeld } from "@/features/offline/types";
+import { OfflineReturnDialog } from "./OfflineReturnDialog";
 import type { OfflineCounter } from "../offline/useOfflineCounter";
 import { ProvisionalSlipDialog, type ProvisionalSlip } from "./ProvisionalSlipDialog";
 import { VOUCHER, machinesAt, paise, rupees, tenderPayments, type Payment, type Tender } from "../payment";
@@ -58,7 +63,7 @@ import { UnknownBarcodeDialog } from "./UnknownBarcodeDialog";
 /** The API keeps up to 200 characters of notes on a held bill. */
 const HELD_NOTES_MAX = 200;
 
-type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "repeat-walk-ins" | "split" | "recall" | "services" | "convert" | "safety" | "help" | null;
+type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "repeat-walk-ins" | "split" | "recall" | "return" | "services" | "convert" | "safety" | "help" | null;
 
 /**
  * The bill being made (docs/design/mockups/dashboard-demo.html, POS): the lines on the left, the customer, prescription, totals
@@ -76,7 +81,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const params = useSearchParams();
   const router = useRouter();
   const permissions = usePermissions();
-  const tenders = (local ? local.catalogue.tenders : options.tenders) ?? [];
+  const tenders = (local ? offlineTenders(local.catalogue) : options.tenders) ?? [];
   const machines = local ? [] : machinesAt(options, branchId);
   const blankTender: Tender = { code: tenders[0]?.code ?? "", received: "", reference: "" };
 
@@ -92,7 +97,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const [prescriptionId, setPrescriptionId] = useState(params.get("prescription") ?? "");
   const [walkIn, setWalkIn] = useState<WalkInDetails>(NO_WALK_IN);
   const [chosenTender, setTender] = useState<Tender>(blankTender);
-  // Credit and gift vouchers aren't offered offline: a choice made before the connection dropped falls back.
+  // Gift vouchers aren't offered offline: a choice made before the connection dropped falls back.
   const tender = tenders.some((t) => t.code === chosenTender.code) ? chosenTender : blankTender;
   const [billNo, setBillNo] = useState(0);
   const practising = usePractising();
@@ -130,10 +135,16 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const rates = useLastRates(local ? "" : customer.id, [...new Set(lines.map((l) => l.item.id ?? ""))].sort());
   const lastRates = customer.id && !local ? new Map((rates.data?.items ?? []).map((r) => [r.itemId ?? "", r])) : undefined;
 
-  const canHold = !local && permissions.has("sales.held.manage");
+  // POS-15: cut off, a bill is held on this computer and goes to the branch's held bills later.
+  const canHold = permissions.has("sales.held.manage") && (!local || canHoldHere());
   const canRecall = canHold && permissions.has("sales.held.view");
-  const held = useBranchHeldBills(branchId, canRecall);
-  const heldCount = held.data?.summary?.openCount ?? 0;
+  const held = useBranchHeldBills(branchId, canRecall && !local);
+  const copy = useOfflineState();
+  const heldHere = copy.catalogue ? copy.held.filter((h) => h.request.branchId === (branchId ?? copy.catalogue?.branchId)) : [];
+  const heldCount = (local ? 0 : (held.data?.summary?.openCount ?? 0)) + heldHere.length;
+  /** The bill that saving was last tried with online: the server may have it, so it gets no number of this computer's own. */
+  const triedKey = useRef("");
+  const offlineCustomers = Boolean(local?.catalogue.extras?.customers);
 
   const priceable = billBody(branchId, lines, discount, customer.id, customer.name, services);
   const details = customer.id ? undefined : walkInBody(walkIn);
@@ -231,15 +242,19 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     if (local) {
       // Nothing is sent: the bill, already checked by the offline quote, is signed and kept until the server answers.
       if (!localQuote?.ok || !total || keeping.current) return;
+      const over = creditProblem(local.catalogue, local.waiting.map((w) => w.payload), request);
+      if (over) return void toast.error(over);
       keeping.current = true;
       try {
-        if (await keepOfflineBill(request, billKey, total)) kept(billKey, payments, localQuote.quote);
+        const done = await keepOfflineBill(request, billKey, total, localQuote.quote, triedKey.current === billKey);
+        if (done) kept(billKey, payments, localQuote.quote, done.docNo);
       } finally {
         keeping.current = false;
       }
       return;
     }
     try {
+      triedKey.current = billKey;
       const bill = await post.mutateAsync({ body: request, key: billKey });
       setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length + services.length });
       afterBill(hasCashDrawer, payments, bill.changeDue);
@@ -259,17 +274,18 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           return setLayer("safety");
         }
       }
-      if (!(await keepBillForLater(error, request, billKey, total))) return; // shown from post.error
-      if (priced) kept(billKey, payments, priced);
+      if (!(await keepBillForLater(error, request, billKey, total, priced))) return; // shown from post.error
+      if (priced) kept(billKey, payments, priced, null);
       if (benefit?.points) toast.warning("Take the used points off on the loyalty transactions page once you are online.");
     }
   };
   /** A bill kept on this computer: the drawer, a provisional slip and a clean counter. */
-  const kept = (billKey: string, payments: Payment[], quoted: PosQuote) => {
+  const kept = (billKey: string, payments: Payment[], quoted: PosQuote, docNo: string | null) => {
     const change = "payments" in tendered ? tendered.change : "0.00";
     setSlip({
       shop: options.branches?.find((b) => b.code === branchId)?.label ?? "",
       reference: billKey,
+      docNo,
       at: formatInstantInZone(new Date().toISOString(), "Asia/Kolkata"),
       customer: customerName(customer.name),
       quote: quoted,
@@ -315,6 +331,12 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     const lost = [coupon ? `Coupon was ${coupon}.` : "", discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : "", doctor && !prescriptionId ? `Doctor was ${doctor.name}.` : "", services.length > 0 ? `Services were ${services.map((s) => `${s.name} (${s.qty})`).join(", ")}.` : ""].filter(Boolean).join(" ");
     const request = validPct(discount) ? holdRequest(branchId, lines, customer, lost.slice(0, HELD_NOTES_MAX)) : null;
     if (!request) return void toast.error("Fix the highlighted quantity or discount before holding this bill.");
+    if (local) {
+      if (!(await holdHere(holdKey.get(), { ...request, branchId: request.branchId ?? local.catalogue.branchId }, customer))) return void toast.error("This bill couldn't be held on this computer.");
+      clear();
+      toast.success("Bill held on this computer. Press F7 to recall it.");
+      return focusSearch();
+    }
     try {
       await hold.mutateAsync({ body: request, key: holdKey.get() });
       clear();
@@ -329,6 +351,19 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     if (lines.length > 0) toast.info("Hold or finish this bill before recalling another.");
     else setLayer("recall");
   };
+  /** A bill held on this computer, on the stock and prices of its copy. */
+  const recallHere = async (h: LocalHeld) => {
+    if (!copy.catalogue) return;
+    const found = heldCart(h, copy.catalogue, local?.taken ?? new Map(), new Date());
+    if (found.lines.length === 0) return void toast.error("None of these medicines is in stock here now. The bill is still on hold.");
+    if (!(await takeHeld(h.key))) return void toast.info("This bill has gone to the branch's held bills. Recall it from there.");
+    clear();
+    setLines(found.lines);
+    setCurrent(found.lines[0]?.key ?? "");
+    setCustomer(h.customer);
+    setNotes([...recallNotes({ lines: h.request.lines, notes: h.request.notes }, found.lines), ...(found.missing.length ? [`Not in stock here now: ${found.missing.join(", ")}.`] : [])]);
+    setLayer(null);
+  };
   /** `typed`: a mobile or a name from the search box; what was typed about the walk-in goes along (POS-31). */
   const newCustomer = (typed: string, more: CustomerSeed = {}) => {
     if (local) return void needsConnection("A customer record");
@@ -340,9 +375,10 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   };
   const needsConnection = (what: string) => toast.info(`${what} needs the connection.`);
   const salesReturn = () => {
-    if (local) return void needsConnection("A sales return");
     if (!permissions.has(SALES_RETURN_MANAGE_PERMISSION)) return void toast.info("You don't have permission to take sales returns.");
+    if (local && !local.catalogue.extras?.returns) return void needsConnection("A sales return");
     if (lines.length > 0 || services.length > 0) return void toast.info("Hold or finish this bill before taking a return.");
+    if (local) return setLayer("return");
     router.push(NEW_SALES_RETURN_HREF);
   };
   const openConversions = () => {
@@ -392,7 +428,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const empty = !typing || (e.target as HTMLInputElement).value === "";
       // These all ask the server something.
-      if (local && (["F1", "F3", "F4", "F6", "F7"].includes(e.key) || (e.altKey && ["KeyS", "KeyV"].includes(e.code)))) needsConnection(e.altKey ? "That" : e.key);
+      if (local && (["F1", "F4", ...(offlineCustomers ? [] : ["F3"]), ...(canHoldHere() ? [] : ["F6", "F7"])].includes(e.key) || (e.altKey && ["KeyS", "KeyV"].includes(e.code)))) needsConnection(e.altKey ? "That" : e.key);
       else if (e.key === "?" && empty) setLayer("help");
       else if (e.key === "F1") {
         if (line) setInfo(line.item);
@@ -456,7 +492,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
         {local && (
           <div className="border-b border-line px-4 py-2.5 sm:px-5">
             <Callout tone="warning">
-              <span data-testid="pos-offline-note">Offline. Stock and prices are from this computer&rsquo;s copy. Walk-in bills only: prescriptions, schedule registers, offers, customer terms, credit, vouchers, services and held bills need the connection.</span>
+              <span data-testid="pos-offline-note">Offline. Stock and prices are from this computer&rsquo;s copy. Prescriptions, schedule registers, offers, vouchers and services need the connection{offlineCustomers ? "" : ", and so do saved customers and credit"}.</span>
             </Callout>
           </div>
         )}
@@ -533,7 +569,9 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onChange={chooseCustomer}
             open={layer === "customer"}
             onOpenChange={toggle("customer")}
-            canSearch={!local && permissions.has("party.customer.view")}
+            canSearch={(!local || offlineCustomers) && permissions.has("party.customer.view")}
+            searchHere={local && offlineCustomers ? (text) => searchCustomers(local.catalogue, text) ?? [] : undefined}
+            unknownHere={Boolean(local && customer.id && !customerInCopy(local.catalogue, customer.id))}
             canAdd={!local && permissions.has("party.customer.create")}
             onNew={newCustomer}
             onDone={focusSearch}
@@ -700,12 +738,37 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           looseSale={Boolean(options.looseSale)}
           onClose={() => setLayer(null)}
           onClosed={focusSearch}
+          cutOff={Boolean(local)}
+          here={heldHere}
+          onRecallHere={(h) => void recallHere(h)}
           onRecalled={(bill, recalled) => {
             clear();
             setLines(recalled);
             setCurrent(recalled[0]?.key ?? "");
             setCustomer({ id: bill.partyId ?? "", name: bill.customerName ?? "" });
             setNotes(recallNotes(bill, recalled));
+            setLayer(null);
+          }}
+        />
+      )}
+      {layer === "return" && local && (
+        <OfflineReturnDialog
+          offline={local}
+          onClose={() => setLayer(null)}
+          onClosed={focusSearch}
+          onKept={(returnKey, docNo, bill, refund) => {
+            setSlip({
+              kind: "RETURN",
+              shop: options.branches?.find((b) => b.code === branchId)?.label ?? "",
+              reference: returnKey,
+              docNo,
+              against: bill.docNo,
+              at: formatInstantInZone(new Date().toISOString(), "Asia/Kolkata"),
+              customer: customerName(bill.customer),
+              quote: { lines: refund.lines.map((l) => ({ itemName: l.name, batchNo: l.batchNo, qty: l.qty, total: l.amount })), totals: { grandTotal: refund.total } },
+              change: refund.total,
+            });
+            afterBill(hasCashDrawer, [{ tender: "CASH", amount: refund.total }], refund.total);
             setLayer(null);
           }}
         />

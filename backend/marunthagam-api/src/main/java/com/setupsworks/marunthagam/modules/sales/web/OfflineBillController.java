@@ -60,7 +60,7 @@ class OfflineBillController {
 
     @Schema(name = "OfflineBill")
     record View(UUID id, UUID deviceId, Instant issuedAt, Instant receivedAt, String status, String reasonCode,
-            String reasonText, String docNo, boolean retryable, String resolution) {
+            String reasonText, String docNo, boolean retryable, String resolution, String kind) {
     }
 
     @Schema(name = "OfflineBillList")
@@ -68,12 +68,12 @@ class OfflineBillController {
     }
 
     @Operation(summary = "Send one bill made offline",
-            description = "payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total} block: a bill priced offline gets no offers, and a different server total quarantines it. Replays return the same result.")
+            description = "payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total,docNo} block: a bill priced offline gets no offers, a different server total quarantines it, and docNo is the number the computer printed from its own series. With kind RETURN it is a sales return taken offline: {kind,branchId,invoiceId or billKey,reasonCode,returnLines[{lineNo,qty,saleable}],offline{total,docNo}}, refunded in cash; it needs returns.sales.manage. Replays return the same result.")
     @ApiResponse(responseCode = "200", description = "POSTED, or QUARANTINED with the reason")
     @PostMapping
     View sendOfflineBill(@Valid @RequestBody SendRequest body) {
         return view(service.receive(new Envelope(body.deviceId(), body.key(), body.issuedAt(), body.payload(),
-                body.signature()), read(body.payload()), atCounter(body.payload())));
+                body.signature(), kind(body.payload())), read(body.payload()), atCounter(body.payload())));
     }
 
     @Operation(summary = "Offline bills by status")
@@ -110,12 +110,25 @@ class OfflineBillController {
 
     private static final java.util.regex.Pattern MONEY = java.util.regex.Pattern.compile("\\d{1,9}(\\.\\d{1,2})?");
 
+    private static final java.util.regex.Pattern NUMBER = java.util.regex.Pattern.compile("[A-Z0-9/-]{1,16}");
+
+    /** What the document says it is; a bill unless it names one of the other kinds. */
+    private String kind(String payload) {
+        try {
+            return "RETURN".equals(json.readTree(payload).path("kind").asString("")) ? "RETURN" : "BILL";
+        } catch (JacksonException e) {
+            return "BILL";
+        }
+    }
+
     /** The optional {@code offline} block of the signed payload; anything unreadable counts as not priced offline. */
     private AtCounter atCounter(String payload) {
         try {
             JsonNode offline = json.readTree(payload).path("offline");
             String total = offline.path("total").asString("");
-            return new AtCounter(offline.path("priced").asBoolean(false), MONEY.matcher(total).matches() ? new BigDecimal(total) : null);
+            String docNo = offline.path("docNo").asString("");
+            return new AtCounter(offline.path("priced").asBoolean(false), MONEY.matcher(total).matches() ? new BigDecimal(total) : null,
+                    NUMBER.matcher(docNo).matches() ? docNo : null);
         } catch (JacksonException e) {
             return AtCounter.UNKNOWN;
         }
@@ -133,6 +146,6 @@ class OfflineBillController {
 
     private static View view(Received r) {
         return new View(r.id(), r.deviceId(), r.issuedAt(), r.receivedAt(), r.status(), r.reasonCode(), r.reasonText(),
-                r.docNo(), r.status().equals("QUARANTINED") && r.signatureOk(), r.resolution());
+                r.docNo(), r.status().equals("QUARANTINED") && r.signatureOk(), r.resolution(), r.kind());
     }
 }

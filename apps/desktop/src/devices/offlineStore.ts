@@ -55,6 +55,10 @@ export function parseCopyChange(raw: unknown): CopyChange | null {
   return { head: c.head, parts: c.parts as CopyChange["parts"], hashes: c.hashes as Record<string, string>, reset: c.reset };
 }
 
+/** A bill on hold holds at most 100 lines; one counter never has many of them. */
+const MAX_HELD_BYTES = 200_000;
+const MAX_HELD = 200;
+
 type Ipc = { handle(channel: string, listener: (event: unknown, value: unknown) => unknown): void };
 
 export function registerOfflineStore(ipc: Ipc, vault: Vault, db: LocalDb): void {
@@ -64,6 +68,13 @@ export function registerOfflineStore(ipc: Ipc, vault: Vault, db: LocalDb): void 
     vault.removeSecret("session");
     return true;
   });
+  ipc.handle("meno:held-put", (_e, value) => {
+    const v = isObject(value) ? value : {};
+    if (!uuid(v.key) || typeof v.json !== "string" || Buffer.byteLength(v.json, "utf8") > MAX_HELD_BYTES) return false;
+    return db.held().length < MAX_HELD && db.putHeld(v.key as string, v.json);
+  });
+  ipc.handle("meno:held-list", () => db.held());
+  ipc.handle("meno:held-remove", (_e, key) => uuid(key) && db.removeHeld(key as string));
   ipc.handle("meno:catalogue-save", (_e, value) => (isStorable("catalogue", value) ? db.replaceCopy(value) : false));
   ipc.handle("meno:catalogue-apply", (_e, value) => {
     const change = parseCopyChange(value);

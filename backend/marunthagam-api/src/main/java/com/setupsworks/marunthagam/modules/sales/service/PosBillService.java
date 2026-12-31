@@ -33,6 +33,7 @@ import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
+import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier;
 import com.setupsworks.marunthagam.modules.party.api.CreditGate;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup.CustomerRef;
@@ -126,6 +127,8 @@ public class PosBillService {
     private final SellerTaxes sellerTax;
     private final ProhibitedStock prohibited;
     private final CardTerminalStore terminals;
+    private final com.setupsworks.marunthagam.modules.notification.api.AlertRecipients recipients;
+    private final InAppNotifier notifier;
 
     PosBillService(PosBillStore store, BillingItems items, SaleStock stock, TaxRateDirectory taxRates,
             DiscountLimit discounts, ApprovalGate approvals, PrescriptionCheck prescriptions, CustomerLookup customers, CreditGate credit, CustomerDues dues,
@@ -136,7 +139,10 @@ public class PosBillService {
             DispensingFacts facts, ServiceItemStore serviceItems,
             com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade tenants, Offers offers, GiftVoucherService giftVouchers,
             BluetoothPrinterProperties printer, SellerTaxes sellerTax, ProhibitedStock prohibited,
-            CardTerminalStore terminals) {
+            CardTerminalStore terminals, com.setupsworks.marunthagam.modules.notification.api.AlertRecipients recipients,
+            InAppNotifier notifier) {
+        this.recipients = recipients;
+        this.notifier = notifier;
         this.terminals = terminals;
         this.prohibited = prohibited;
         this.sellerTax = sellerTax;
@@ -645,29 +651,29 @@ public class PosBillService {
 
     @Transactional
     public PosBill post(NewBill bill, UUID idempotencyKey) {
-        return post(bill, idempotencyKey, now(), true, null);
+        return post(bill, idempotencyKey, now(), true, null, null);
     }
 
-    /** A bill issued offline earlier is dated that day: its number, financial year and offers follow that moment. */
-    @Transactional
-    public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt) {
-        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, null);
+    /** The number a computer already printed on a bill, from its own series. */
+    public record OfflineNumber(UUID deviceId, String docNo) {
     }
 
     /**
-     * As {@link #post(NewBill, UUID, Instant)}, refused with {@code SALES_POS_OFFLINE_TOTAL_MISMATCH} when the server
+     * A bill issued offline earlier is dated that day: its number, financial year and offers follow that moment. Its number
+     * is {@code printed}, or the branch's next when null. With a {@code counterTotal} it is refused with {@code SALES_POS_OFFLINE_TOTAL_MISMATCH} when the server
      * does not come to the total the counter took from the customer.
      */
     @Transactional
-    public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt, BigDecimal counterTotal) {
-        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, counterTotal);
+    public PosBill post(NewBill bill, UUID idempotencyKey, Instant issuedAt, BigDecimal counterTotal, OfflineNumber printed) {
+        return post(bill, idempotencyKey, LocalDateTime.ofInstant(issuedAt, INDIA), false, counterTotal, printed);
     }
 
     /**
      * {@code atCounter} false: the medicines were already handed over offline, so nobody can confirm a safety warning or
      * ask the patient's name any more. What was missed goes in the audit entry instead of blocking the bill.
      */
-    private PosBill post(NewBill bill, UUID idempotencyKey, LocalDateTime issuedAt, boolean atCounter, BigDecimal counterTotal) {
+    private PosBill post(NewBill bill, UUID idempotencyKey, LocalDateTime issuedAt, boolean atCounter, BigDecimal counterTotal,
+            OfflineNumber printed) {
         LocalDate docDate = issuedAt.toLocalDate();
         permissions.require(CREATE);
         UUID tenantId = TenantContext.requireTenantId();
@@ -712,7 +718,11 @@ public class PosBillService {
         if (money.credit().signum() > 0) {
             CreditGate.Decision d = credit.enforce(tenantId, customer.id(), dues.of(tenantId, customer.id()).outstanding(),
                     BigDecimal.ZERO, money.credit(), id);
-            if (!d.allowed()) {
+            if (!d.allowed() && !atCounter) {
+                // The goods left the shop: the debt is real, so it is recorded and the people who manage credit are told.
+                missed.add("Past the credit rules of " + customer.name());
+                overCredit(tenantId, customer.name(), d.refusal(customer.name()));
+            } else if (!d.allowed()) {
                 throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CREDIT_LIMIT_EXCEEDED",
                         d.refusal(customer.name()))
                         .setProperty("field", "payments");
@@ -722,7 +732,12 @@ public class PosBillService {
                 HttpStatus.CONFLICT, "SALES_POS_NO_FINANCIAL_YEAR",
                 "There is no financial year for today. Ask the owner to add it."));
         // Allocated last: a refused bill rolls the whole transaction back, so the series has no gap.
-        String docNo = numbers.next(branchId, SERIES, year.id(), null).number();
+        if (printed != null && store.docNoUsed(tenantId, branchId, year.id(), printed.docNo())) {
+            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_POS_OFFLINE_NUMBER_USED",
+                    "Bill number " + printed.docNo() + " is already on another bill.");
+        }
+        String docNo = (printed == null ? numbers.next(branchId, SERIES, year.id(), null)
+                : numbers.issued(branchId, SERIES, year.id(), printed.deviceId(), printed.docNo())).number();
 
         List<PosBillStore.Line> lines = new ArrayList<>();
         List<SaleStock.Take> takes = new ArrayList<>();
@@ -769,6 +784,12 @@ public class PosBillService {
                 .after(snapshot(docNo, t, lines, money, priced.services(), warnings, missed, priced.offers().applied())));
         return new PosBill(id, docNo, docDate, amount(t.grandTotal()), amount(money.tendered()), amount(money.change()),
                 money.label(), false);
+    }
+
+    private void overCredit(UUID tenantId, String customer, String why) {
+        String title = "Offline credit sale past the limit";
+        recipients.holdersOf(tenantId, "credit.override.grant").forEach(user -> notifier.notify(user,
+                new InAppNotifier.Notice("OFFLINE_CREDIT", InAppNotifier.Severity.WARNING, title, cut(customer + ": " + why, 500), "/wholesale/credit")));
     }
 
     /**

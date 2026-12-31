@@ -8,6 +8,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
@@ -115,6 +116,12 @@ public class ApprovalService implements ApprovalGate {
     }
 
     // ------------------------------------------------------------------ the gate other modules call
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<BigDecimal> approvalAbove(String type) {
+        return store.rule(TenantContext.requireTenantId(), type).filter(Rule::enabled).map(Rule::threshold);
+    }
 
     @Override
     @Transactional(propagation = Propagation.REQUIRES_NEW)

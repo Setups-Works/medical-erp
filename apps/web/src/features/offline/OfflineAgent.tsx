@@ -12,6 +12,7 @@ import { sessionStore, useSessionUser } from "@/lib/session";
 import { connectionStore, useReachable } from "@/stores/connection";
 import { useCounterLocked } from "@/stores/counterLock";
 import { usePractising } from "@/stores/practice";
+import { useOfflineState } from "./store";
 import { loadOffline, syncNow } from "./sync";
 
 const PASS_MS = 30_000;
@@ -54,6 +55,12 @@ export function OfflineAgent() {
     const timer = setInterval(pass, PASS_MS);
     return () => clearInterval(timer);
   }, [active, reachable, qc]);
+
+  // Bills held here went to the branch's held bills, or came off them.
+  const heldHere = useOfflineState().held.length;
+  useEffect(() => {
+    void qc.invalidateQueries({ queryKey: keys.heldBills.all });
+  }, [heldHere, qc]);
 
   // While cut off, ask now and then: any answer at all marks the server as back (lib/api.ts).
   useEffect(() => {

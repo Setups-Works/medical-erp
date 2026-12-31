@@ -164,7 +164,7 @@ jobs:
         working-directory: apps/desktop/release
         run: |
           # latest*.yml is what an installed app reads to find, check and install the new version.
-          case "$RUNNER_OS" in Windows) NEED="latest.yml *.exe *.exe.blockmap" ;; *) NEED="latest-mac.yml *arm64.dmg *arm64.zip" ;; esac
+          case "$RUNNER_OS" in Windows) NEED="latest.yml *.exe *.exe.blockmap" ;; *) NEED="latest-mac.yml *arm64.dmg *arm64-mac.zip" ;; esac
           if [ "${{ inputs.publish }}" != true ]; then NEED=$(echo "$NEED" | sed -E 's/latest(-mac)?\.yml//'); fi
           for f in $NEED; do compgen -G "$f" > /dev/null || { echo "::error::Missing $f"; ls; exit 1; }; done
           ls -lh

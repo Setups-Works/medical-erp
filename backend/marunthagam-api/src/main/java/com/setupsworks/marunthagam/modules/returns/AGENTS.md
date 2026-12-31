@@ -122,3 +122,7 @@ Also follow `backend/marunthagam-api/AGENTS.md` (module template) and root `AGEN
 ## Exchange (POS-12)
 
 A return settled by `EXCHANGE` (list `credit_note_settle_mode`) posts its credit note as usual and, in the same transaction, keeps the value as a voucher through `sales.api.ReturnCredits` (`gift_voucher.sales_credit_note_id`, entry kind `RETURN`, no money moved). The next bill spends it as tender `VOUCHER`; a bill that costs more takes the rest any other way, and what is left can be paid out under Gift vouchers at any time. In the books the note credits the vouchers-outstanding ledger (rule `GIFT_VOUCHER` / `OUTSTANDING`), which the bill then debits. The value is rounded to paise, the difference in the note's round off. It works for a walk-in, never touches the customer's balance, and is refused for a rate-difference note. `SalesReturnDetail.exchange.code` is as good as cash: only `returns.sales.manage` sees it, and it is never in a URL or the audit log.
+
+## Returns taken offline (RET-01, ADR-0034)
+
+`OfflineReturnService` posts a signed `kind: RETURN` document through `SalesReturnDraftService` and `ReturnPostingService` on the day it was taken, cash refund only. The refund is checked against the server's before anything is saved, because a draft already counts as goods taken back.

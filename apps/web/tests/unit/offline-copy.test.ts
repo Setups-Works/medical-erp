@@ -36,11 +36,25 @@ describe("the offline copy in parts (ADR-0033)", () => {
   it("sends the hashes it holds and stores only what changed", async () => {
     api.post.mockResolvedValue({ catalogue: head, parts: [{ no: 3, hash: "a2", items: [{ id: "1b" }] }] });
     await syncNow(true);
-    expect(api.post.mock.calls[0]![1]).toEqual({ body: { deviceId: "d", parts: [{ no: 3, hash: "a" }, { no: 8, hash: "b" }] } });
+    expect(api.post.mock.calls[0]![1]).toEqual({ body: { deviceId: "d", parts: [{ no: 3, hash: "a" }, { no: 8, hash: "b" }], customersHash: "", returnsHash: "" } });
     expect(names()).toEqual(["1b", "2", "3"]);
     expect(api.get).not.toHaveBeenCalled();
     await syncNow(true);
     expect(api.post.mock.calls[1]![1].body.parts[0]).toEqual({ no: 3, hash: "a2" });
+  });
+
+  it("keeps the customers and bills it holds until their hash changes, and drops them for an older server", async () => {
+    const extras = (over: object) => ({ catalogue: head, parts: [], extras: { series: [], customersHash: "c1", customers: [{ id: "x" }], returnsHash: "", returns: null, ...over } });
+    api.post.mockResolvedValueOnce(extras({})).mockResolvedValueOnce(extras({ customers: null })).mockResolvedValueOnce(extras({ customersHash: "", customers: null })).mockResolvedValueOnce({ catalogue: head, parts: [] });
+    await syncNow(true);
+    await syncNow(true);
+    expect(api.post.mock.calls[1]![1].body).toMatchObject({ customersHash: "c1", returnsHash: "" });
+    expect(offlineStore.get().catalogue?.extras?.customers).toEqual([{ id: "x" }]);
+    expect(JSON.parse(kept.apply!.mock.calls[1]![0].head).extras.customers).toEqual([{ id: "x" }]);
+    await syncNow(true);
+    expect(offlineStore.get().catalogue?.extras?.customers).toBeUndefined();
+    await syncNow(true);
+    expect(offlineStore.get().catalogue?.extras).toBeUndefined();
   });
 
   it("takes the whole copy again when the disk holds something else", async () => {
