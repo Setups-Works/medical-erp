@@ -6,8 +6,7 @@ test.describe("purchase payment entry", () => {
   test("opens the supplier payment form and returns to the list", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/payments/new/?type=supplier");
-    await expect(page.getByRole("heading", { level: 1, name: "Record payment" })).toBeVisible();
-    await expect(page.getByRole("dialog")).toBeVisible();
+    await expect(page.getByRole("dialog", { name: "Record payment" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page).toHaveURL(/\/finance\/payments\/$/);
   });
