@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Icon, formatInstantInZone } from "@meno/ui";
+import { Icon, formatInstantInZone } from "@marunthagam/ui";
 import { useServiceStatus } from "@/features/status/queries";
 
 const ZONE = "Asia/Kolkata";

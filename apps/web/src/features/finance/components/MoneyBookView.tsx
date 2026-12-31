@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { MoneyBookEntry } from "@meno/api-client";
-import { Button, Callout, Card, DataTable, DatePicker, Field, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
+import type { MoneyBookEntry } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataTable, DatePicker, Field, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useMoneyBook } from "../booksQueries";
 import { showBalance } from "./BooksGate";

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Eprescription } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, Field, Input, PageHeader, Pagination, Select, Skeleton, formatDate } from "@meno/ui";
+import type { Eprescription } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, Field, Input, PageHeader, Pagination, Select, Skeleton, formatDate } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useBillingBranches, useDispense, usePrescriptions, useRejectPrescription } from "../queries";

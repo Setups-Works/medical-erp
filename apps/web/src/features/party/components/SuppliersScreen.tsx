@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import type { Supplier } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Skeleton } from "@meno/ui";
+import type { Supplier } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Segmented, Skeleton } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { RiderPerformance } from "@meno/api-client";
-import { Callout, DataTable, DatePicker, Field, formatCount, formatMoney, type TableColumn } from "@meno/ui";
+import type { RiderPerformance } from "@marunthagam/api-client";
+import { Callout, DataTable, DatePicker, Field, formatCount, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { successText } from "../fleet";
 import { useRiderPerformance } from "../queries";

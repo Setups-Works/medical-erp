@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { isApiError, type Composition } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Pagination, SearchInput, Skeleton } from "@meno/ui";
+import { isApiError, type Composition } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Pagination, SearchInput, Skeleton } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { SALT_PAGE_SIZE, useCompositions, useSetCompositionActive } from "../queries";

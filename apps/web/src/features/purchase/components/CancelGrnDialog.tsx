@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Textarea } from "@meno/ui";
-import { cancelGoodsReceiptFormFor, type CancelGoodsReceiptForm } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Textarea } from "@marunthagam/ui";
+import { cancelGoodsReceiptFormFor, type CancelGoodsReceiptForm } from "@marunthagam/validation";
 import { useCancelGoodsReceipt } from "../grnQueries";
 import { grnErrorMessage, isGrnStale } from "../grnUtils";
 

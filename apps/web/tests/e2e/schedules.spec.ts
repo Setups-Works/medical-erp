@@ -11,7 +11,7 @@ test.describe("drug classification", () => {
     await signUpThroughForm(page);
     await page.goto("/masters/schedules/");
     await expect(page.getByRole("heading", { name: "Drug classification" })).toBeVisible();
-    await expect(page.getByText("MENO doesn’t come with the legal rules")).toBeVisible();
+    await expect(page.getByText("Marunthagam doesn’t come with the legal rules")).toBeVisible();
 
     const list = page.getByTestId("schedule-list");
     await expect(list.getByRole("listitem")).toHaveCount(6);

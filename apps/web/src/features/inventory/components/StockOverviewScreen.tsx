@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { StockLine } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { StockLine } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -13,7 +13,7 @@ import { STOCK_PAGE_SIZE, useStock, type StockView } from "../queries";
 import { STOCK_PERMISSION, STOCK_VIEW_OPTIONS, batchValueText, formatQty, isSearchTooShort, parseStockView, rowExpiryBadge } from "../utils";
 import { StockItemSheet } from "./StockItemSheet";
 
-const VALUATION_NOTE = "Valued at each batch’s landed cost (rule to be confirmed).";
+const VALUATION_NOTE = "Valued at each batch’s landed cost.";
 
 /**
  * Stock overview (/inventory/stock, RPT-04 current stock + INV-10 valuation): every medicine with stock on hand, how many
@@ -140,7 +140,7 @@ export const STOCK_COLUMNS: DataColumn<StockLine>[] = [
     cell: (l) => (
       <>
         <span className="block truncate text-[13.5px] font-medium text-ink">{l.itemName}</span>
-        <span className="block font-mono text-[12px] text-ink-3">{l.itemCode}</span>
+        <span className="block font-mono text-[12px] text-ink-3">{[l.itemCode, l.racks && `Rack ${l.racks}`].filter(Boolean).join(" · ")}</span>
       </>
     ),
   },
@@ -158,7 +158,7 @@ export function stockStacked(l: StockLine) {
         <span className="shrink-0 text-[13px] tabular-nums text-ink">{formatQty(l.onHandQty)} on hand</span>
       </span>
       <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-3">
-        <span className="font-mono">{l.itemCode}</span>
+        <span className="font-mono">{[l.itemCode, l.racks && `Rack ${l.racks}`].filter(Boolean).join(" · ")}</span>
         <span>
           {formatCount(l.batchCount)} {l.batchCount === 1 ? "batch" : "batches"}
         </span>

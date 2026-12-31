@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Callout, formatMoney } from "@meno/ui";
+import { Button, Callout, formatMoney } from "@marunthagam/ui";
 import { formatStamp } from "@/features/purchase/utils";
 import { keys } from "@/lib/query/keys";
 import { fromEarlierDay, removeQueued, type QueuedBill } from "../queue";
@@ -17,7 +17,7 @@ export function WaitingBills({ bills }: { bills: QueuedBill[] }) {
   return (
     <section aria-label="Waiting bills" className="flex flex-col gap-2" data-testid="quick-waiting">
       <Callout tone="warning">
-        {bills.length === 1 ? "1 bill is kept on this phone and isn't saved in MENO yet." : `${bills.length} bills are kept on this phone and aren't saved in MENO yet.`} Don&rsquo;t clear the browser&rsquo;s data.
+        {bills.length === 1 ? "1 bill is kept on this phone and isn't saved in Marunthagam yet." : `${bills.length} bills are kept on this phone and aren't saved in Marunthagam yet.`} Don&rsquo;t clear the browser&rsquo;s data.
       </Callout>
       <ul className="flex flex-col divide-y divide-line rounded-tile border border-line bg-raised px-3">
         {bills.map((b) => {

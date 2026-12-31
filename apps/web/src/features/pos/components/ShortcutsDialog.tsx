@@ -1,6 +1,6 @@
 "use client";
 
-import { Dialog, DialogContent, Kbd } from "@meno/ui";
+import { Dialog, DialogContent, Kbd } from "@marunthagam/ui";
 import { ALL_KEYS } from "../shortcuts";
 
 /** "?": every key of the counter (docs/design/POS_KEYBOARD.md). */

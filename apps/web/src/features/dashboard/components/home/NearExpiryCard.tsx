@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, formatCount, formatDate } from "@meno/ui";
+import { EmptyState, formatCount, formatDate } from "@marunthagam/ui";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { useExpiry } from "@/features/inventory/queries";
 import { formatQty } from "@/features/inventory/utils";

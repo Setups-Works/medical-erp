@@ -1,6 +1,6 @@
 /**
  * Firms (/admin/firms, PLT-02) and branch settings (/admin/branches, PLT-03): mirror FirmController.FirmRequest and
- * BranchController.BranchSettingsRequest / BranchLicencesRequest in meno-api and the company / branch / licence
+ * BranchController.BranchSettingsRequest / BranchLicencesRequest in marunthagam-api and the company / branch / licence
  * constraints (V202611262300, V202612073000). Which registration type needs a GSTIN, the editions and the month the
  * financial year starts come from the API (GET /firms/options), never from here. Whether a GSTIN or branch code is
  * already used is the API's answer (TENANCY_FIRM_GSTIN_TAKEN, TENANCY_BRANCH_CODE_TAKEN).

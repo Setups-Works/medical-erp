@@ -4,6 +4,7 @@
  * Written by an AI and not yet read by a native speaker. Leave out a word that means two things on two screens ("Open", "Returns").
  */
 export const PHRASES = `en|ta|hi
+Show Razorpay QR|Razorpay QR காட்டு|Razorpay QR दिखाएं
 Dashboard|முகப்பு|डैशबोर्ड
 Sales|விற்பனை|बिक्री
 Purchase|கொள்முதல்|खरीद
@@ -81,6 +82,7 @@ Fast-moving Stock|வேகமாக விற்கும் இருப்ப
 Non-moving Stock|விற்காத இருப்பு|न बिकने वाला स्टॉक
 Stock Audit|இருப்பு தணிக்கை|स्टॉक ऑडिट
 Medicine Master|மருந்து பட்டியல்|दवा मास्टर
+Add from a Bill|பில்லிலிருந்து சேர்|बिल से जोड़ें
 Generic / Salt|மூலப்பொருள் / சால்ட்|जेनेरिक / सॉल्ट
 Brands|பிராண்டுகள்|ब्रांड
 Brand|பிராண்டு|ब्रांड
@@ -111,7 +113,7 @@ Retailer Orders|சில்லறை வியாபாரி ஆர்டர�
 Scheme Claims|திட்ட உரிமைக்கோரல்கள்|स्कीम क्लेम
 Delivery Planning|விநியோகத் திட்டம்|डिलीवरी योजना
 Routes|வழித்தடங்கள்|रूट
-Wholesale Invoice|மொத்த விற்பனை பில்|थोक बिल
+Wholesale Invoices|மொத்த விற்பனை பில்கள்|थोक बिल
 Bulk Billing|மொத்தமாக பில்லிங்|एक साथ बिलिंग
 Distributor Pricing|விநியோகஸ்தர் விலை|वितरक मूल्य
 Price Lists|விலைப் பட்டியல்கள்|मूल्य सूचियाँ
@@ -205,6 +207,7 @@ GST Reconciliation|GST ஒத்திசைவு|GST मिलान
 Invoice Management|பில் மேலாண்மை|इनवॉइस प्रबंधन
 Reverse Charge|ரிவர்ஸ் சார்ஜ்|रिवर्स चार्ज
 GSTR-9 Summary|GSTR-9 சுருக்கம்|GSTR-9 सारांश
+Composition Returns|காம்போசிஷன் வரி அறிக்கைகள்|कंपोज़िशन रिटर्न
 E-invoice & E-way Bill|இ-இன்வாய்ஸ் மற்றும் இ-வே பில்|ई-इनवॉइस और ई-वे बिल
 Statutory Registers|சட்டப்பூர்வ பதிவேடுகள்|वैधानिक रजिस्टर
 Schedule X Records|அட்டவணை X பதிவுகள்|शेड्यूल X रिकॉर्ड
@@ -257,6 +260,12 @@ Backups|காப்பு நகல்கள்|बैकअप
 Help & Support|உதவி|मदद और सहायता
 Data Retention|தரவு வைத்திருத்தல்|डेटा रखने की अवधि
 Billing & Invoices|கட்டணங்கள் மற்றும் பில்கள்|बिलिंग और इनवॉइस
+Pay online|ஆன்லைனில் செலுத்துக|ऑनलाइन भुगतान करें
+Open payment page|பணம் செலுத்தும் பக்கத்தைத் திற|भुगतान पेज खोलें
+Check payment|கட்டணத்தைச் சரிபார்|भुगतान जाँचें
+Online payment is in test mode: no real money moves.|ஆன்லைன் கட்டணம் சோதனை முறையில் உள்ளது: உண்மையான பணம் நகராது.|ऑनलाइन भुगतान टेस्ट मोड में है: असली पैसा नहीं जाता।
+You paid more than was due. Marunthagam will refund the difference.|செலுத்த வேண்டியதை விட அதிகமாகச் செலுத்தியுள்ளீர்கள். Marunthagam வித்தியாசத்தைத் திருப்பித் தரும்.|आपने देय राशि से अधिक भुगतान किया है। Marunthagam अंतर लौटाएगा।
+Couldn't reach the payment provider.|கட்டண சேவை வழங்குநரைத் தொடர்பு கொள்ள முடியவில்லை.|भुगतान सेवा से संपर्क नहीं हो सका।
 Integrations|இணைப்புகள்|इंटीग्रेशन
 SMS Integration|SMS இணைப்பு|SMS इंटीग्रेशन
 Subscriptions|சந்தாக்கள்|सदस्यता योजना
@@ -584,6 +593,8 @@ Keep the bill|பில்லை வைத்திரு|बिल रखें
 Clear bill|பில்லை அழி|बिल साफ़ करें
 New bill (Enter)|புதிய பில் (Enter)|नया बिल (Enter)
 Bill saved|பில் சேமிக்கப்பட்டது|बिल सहेजा गया
+Sending the bill on WhatsApp…|பில் WhatsApp-இல் அனுப்பப்படுகிறது…|बिल WhatsApp पर भेजा जा रहा है…
+Bill sent on WhatsApp.|பில் WhatsApp-இல் அனுப்பப்பட்டது.|बिल WhatsApp पर भेज दिया गया।
 Save bill (F10)|பில்லைச் சேமி (F10)|बिल सहेजें (F10)
 Confirm and save the bill|உறுதிசெய்து பில்லைச் சேமி|पुष्टि करके बिल सहेजें
 Continue billing|பில்லிங்கைத் தொடரவும்|बिलिंग जारी रखें
@@ -661,7 +672,7 @@ You don’t have permission to see the books. Ask the business owner if you need
 Search medicine, bill, party…|மருந்து, பில், தரப்பினரைத் தேடு…|दवा, बिल, पार्टी खोजें…
 Search medicine, bill, party...|மருந்து, பில், தரப்பினரைத் தேடு…|दवा, बिल, पार्टी खोजें…
 Retail and wholesale|சில்லறை மற்றும் மொத்த விற்பனை|खुदरा और थोक
-How your business is named across MENO.|MENO முழுவதும் உங்கள் வணிகம் இந்தப் பெயரில் காட்டப்படும்.|MENO में हर जगह आपके व्यवसाय का यही नाम दिखेगा।
+How your business is named across Marunthagam.|Marunthagam முழுவதும் உங்கள் வணிகம் இந்தப் பெயரில் காட்டப்படும்.|Marunthagam में हर जगह आपके व्यवसाय का यही नाम दिखेगा।
 Choose the kind|வகையைத் தேர்ந்தெடுக்கவும்|प्रकार चुनें
 Choose how many|எத்தனை எனத் தேர்ந்தெடுக்கவும்|कितनी, चुनें
 Choose a range|வரம்பைத் தேர்ந்தெடுக்கவும்|सीमा चुनें
@@ -689,6 +700,7 @@ Scan a barcode or press F2 and type a medicine or salt name.|பார்கோ�
 Previous|முந்தையது|पिछला
 Next|அடுத்தது|अगला
 Choose your branch|உங்கள் கிளையைத் தேர்ந்தெடுக்கவும்|अपनी शाखा चुनें
+No GSTIN|GSTIN இல்லை|GSTIN नहीं
 Customer and product intelligence|வாடிக்கையாளர் மற்றும் மருந்து நுண்ணறிவு|ग्राहक और उत्पाद जानकारी
 Refills|மறு கொள்முதல்கள்|दोबारा खरीद
 Usual gap|வழக்கமான இடைவெளி|सामान्य अंतराल
@@ -729,6 +741,7 @@ Assistant documents|உதவியாளர் ஆவணங்கள்|सह�
 Single sign-on|ஒற்றை உள்நுழைவு|सिंगल साइन-ऑन
 Hospital pharmacy|மருத்துவமனை மருந்தகம்|अस्पताल फ़ार्मेसी
 Online Orders|இணையவழி ஆர்டர்கள்|ऑनलाइन ऑर्डर
+Online Payments|இணையவழி பணம் செலுத்தல்கள்|ऑनलाइन भुगतान
 Received prescriptions|பெறப்பட்ட மருந்துச் சீட்டுகள்|प्राप्त पर्चे
 Developer Portal|டெவலப்பர் தளம்|डेवलपर पोर्टल
 Fleet and riders|வாகனங்களும் விநியோகிப்பவர்களும்|वाहन और डिलीवरी कर्मी

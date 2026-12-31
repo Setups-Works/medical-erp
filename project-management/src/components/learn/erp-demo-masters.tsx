@@ -246,7 +246,7 @@ const partyGuide = (role: "supplier" | "customer"): Guide => {
     agent: { tab: "Others", label: "Agent / salesman", what: "Agent or salesman and commission %.", rule: "From the agent / salesman master; 0–100%.", why: "Commission reports." },
     credit: { tab: "Others", label: "Credit limit / days", what: "How much and how long credit is given (or taken).", rule: "Limit ≥ 0 (0 = cash only); days 0–365. Crossing the limit needs approval.", why: "Stops bad debt at the counter." },
     interest: { tab: "Others", label: "Interest on overdue", what: "Interest % and basis for late payment.", rule: "0–100% per year; basis from a list.", why: "Interest report and optional interest debit note." },
-    opening: { tab: "Others", label: "Opening balance", what: "Balance on the day you start with MENO.", rule: role === "supplier" ? "Amount, Cr (we owe them)." : "Amount, Dr (they owe us).", why: "Ledger and outstanding start right." },
+    opening: { tab: "Others", label: "Opening balance", what: "Balance on the day you start with Marunthagam.", rule: role === "supplier" ? "Amount, Cr (we owe them)." : "Amount, Dr (they owe us).", why: "Ledger and outstanding start right." },
     active: { tab: "Others", label: "Active", what: "Inactive parties can't be picked on new documents.", rule: "Deactivate, never delete, once used.", why: "Posted documents keep their history." },
     patient: { tab: "Patient", label: "Patient profile", what: "Date of birth, gender, allergies, chronic conditions.", rule: "Health data: only roles with permission see it; never logged; consent recorded ⚠.", why: "Pharmacist sees allergy warnings; refill reminders for chronic medicines." },
   };
@@ -299,7 +299,7 @@ function validateParty(p: PartyForm, role: "supplier" | "customer", pins: PinDir
   set("creditDays", "Others", /^\d{1,3}$/.test(p.creditDays) && Number(p.creditDays) <= 365 ? undefined : "0 to 365 days.");
   set("opening", "Others", RX.amount.test(p.opening || "0") ? undefined : "Amount like 2500.00");
   const warn: string[] = [];
-  // ⚠ The MSME payment limit is a statutory value to confirm with the CA; MENO reads it from settings, the demo shows 45.
+  // ⚠ The MSME payment limit is a statutory value to confirm with the CA; Marunthagam reads it from settings, the demo shows 45.
   if (role === "supplier" && ["Micro", "Small"].includes(p.msme) && Number(p.creditDays) > 45) warn.push("MSME supplier with credit days above the payment limit in settings (45 in the demo ⚠).");
   if (p.gstStatus === "Suspended") warn.push("GSTIN is suspended: purchases will warn until it is active again.");
   return { errs: e, tabOf, warn };
@@ -535,7 +535,7 @@ export function PartyStep({
               <F k="dl" label="Drug licence nos." value={p.dl} onChange={set("dl")} setActive={setActive} error={show("dl")} mono required />
               <F k="dl" label="Valid to (MM/YYYY)" value={p.dlExpiry} onChange={set("dlExpiry")} setActive={setActive} error={show("dlExpiry")} mono required />
               <F k="fssai" label="FSSAI licence no." value={p.fssai} onChange={set("fssai")} setActive={setActive} error={show("fssai")} mono hint="Only for food / nutraceutical items" />
-              <p className="text-[12px] text-ink-4 sm:col-span-2">In MENO each licence is a row with a scan upload, and MENO reminds 30, 15 and 7 days before expiry.</p>
+              <p className="text-[12px] text-ink-4 sm:col-span-2">In Marunthagam each licence is a row with a scan upload, and Marunthagam reminds 30, 15 and 7 days before expiry.</p>
             </div>
           )}
 
@@ -939,7 +939,7 @@ export function ProductStep({
                 <F k="markup" label="Max mark-up %" value={p.maxMarkup} onChange={set("maxMarkup")} setActive={setActive} error={show("maxMarkup")} mono />
                 <F k="markup" label="Mark-up at sales price" value={`${markup.toFixed(2)} %`} readOnly setActive={setActive} mono />
               </div>
-              {markupWarn && <p className="at-amber tint rounded-ctl px-3 py-2 text-[12px]">⚠ Mark-up at the sales price is below the minimum: MENO warns at billing.</p>}
+              {markupWarn && <p className="at-amber tint rounded-ctl px-3 py-2 text-[12px]">⚠ Mark-up at the sales price is below the minimum: Marunthagam warns at billing.</p>}
             </div>
           )}
           {tab === "Stock & warehouse" && (

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Badge, Button, Callout, Card, EmptyState, PageHeader, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useDataHealth } from "../dataHealthQueries";

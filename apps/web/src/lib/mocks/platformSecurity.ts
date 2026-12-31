@@ -1,7 +1,7 @@
 /**
  * MSW handlers for /platform/security (PLT-44, SEC-07): findings with severity deadlines, incidents with the CERT-In
  * clock, ASVS release reviews, certifications, controls, detection rules and alerts. Local dev and e2e only; same
- * paths, codes and rules as meno-api's SecurityAssuranceService / SecurityMonitoringService. In memory: a reload
+ * paths, codes and rules as marunthagam-api's SecurityAssuranceService / SecurityMonitoringService. In memory: a reload
  * starts again.
  */
 import { http, HttpResponse } from "msw";

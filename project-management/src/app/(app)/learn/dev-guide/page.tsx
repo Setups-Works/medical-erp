@@ -4,7 +4,7 @@ import { GuideFrame } from "@/components/learn/guide-frame";
 export default function DeveloperGuidePage() {
   return (
     <GuideFrame
-      src="/guide/meno-developer-guide.html"
+      src="/guide/marunthagam-developer-guide.html"
       title="Developer guide"
       subtitle="For frontend and backend developers: what a ledger, voucher and batch are in code, every field on the core screens with request and response JSON, and every page with its API."
     />

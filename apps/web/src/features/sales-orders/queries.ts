@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SalesOrderRequest } from "@meno/api-client";
+import type { SalesOrderRequest, SalesOrderUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -55,6 +55,16 @@ export function useCreateSalesOrder() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: SalesOrderRequest; idempotencyKey: string }) => api.post("/api/v1/sales-orders", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.salesOrders.all }),
+  });
+}
+
+/** Rewrites a draft under the version the person opened (If-Match). */
+export function useUpdateSalesOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: SalesOrderUpdateRequest }) => api.put("/api/v1/sales-orders/{id}", { params: { id }, body, ifMatch: version }),
+    // Settled, not success: a stale-version answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.salesOrders.all }),
   });
 }
 

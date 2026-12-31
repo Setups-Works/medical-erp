@@ -3,9 +3,9 @@
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { PartyBalanceRow } from "@meno/api-client";
-import { Callout, Card, Checkbox, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import { customerOutstandingFilter } from "@meno/validation";
+import type { PartyBalanceRow } from "@marunthagam/api-client";
+import { Callout, Card, Checkbox, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { customerOutstandingFilter } from "@marunthagam/validation";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

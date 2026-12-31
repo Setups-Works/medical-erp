@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { chequeReasonForm } from "@meno/validation";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { chequeReasonForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 

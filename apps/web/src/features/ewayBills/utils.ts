@@ -1,5 +1,5 @@
-import { isApiError } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const EWAY_VIEW = "sales.eway.view";
@@ -7,7 +7,7 @@ export const EWAY_MANAGE = "sales.eway.manage";
 
 /** The honest list of what this page does not do (shown as a note). */
 export const EWAY_NOTE =
-  "MENO prepares the data and the portal's upload file. You generate, extend or cancel the e-way bill on the e-way bill portal, then record its number here. State-specific limits and goods exempt under Rule 138 are not checked.";
+  "Marunthagam prepares the data and the portal's upload file. You generate, extend or cancel the e-way bill on the e-way bill portal, then record its number here. State-specific limits and goods exempt under Rule 138 are not checked.";
 
 export function ewayStatus(status: string | undefined): { label: string; tint: Tint } {
   switch (status) {

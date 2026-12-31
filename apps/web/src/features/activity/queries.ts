@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import type { Paths } from "@meno/api-client";
+import type { Paths } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

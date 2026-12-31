@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, Icon, Input, Select } from "@meno/ui";
-import type { OfferTargetValues } from "@meno/validation";
+import { Button, Field, Icon, Input, Select } from "@marunthagam/ui";
+import type { OfferTargetValues } from "@marunthagam/validation";
 import { useItems, useManufacturers } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -108,7 +108,7 @@ export function ItemSearch({ testId, onPick }: SearchProps) {
       searching={hits.isFetching}
       active={Boolean(q)}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the medicines.") : null}
-      emptyText="No active medicine matches."
+      emptyText="No active medicine matches." emptyAdd="medicine"
       onPick={(id) => {
         onPick(id, hits.data?.items?.find((i) => i.id === id)?.name ?? "");
         setText("");

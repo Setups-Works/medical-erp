@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState, formatMoney } from "@meno/ui";
+import { EmptyState, formatMoney } from "@marunthagam/ui";
 import { useBranchDashboard } from "../../queries";
 import { rankBranches } from "../../branches";
 import { barHeights } from "../../trend";

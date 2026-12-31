@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { transferFormFor, transferReasonForm } from "@meno/validation";
+import { transferFormFor, transferReasonForm } from "@marunthagam/validation";
 
 const base = { fromBranchId: "a", toBranchId: "b", lines: [{ itemId: "i", qty: "4" }] };
 

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { DosePlan } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Input, Pagination, formatDate, type DataColumn, type Tint } from "@meno/ui";
+import type { DosePlan } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Input, Pagination, formatDate, type DataColumn, type Tint } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { createApiClient, type TokenResponse } from "@meno/api-client";
+import { createApiClient, type TokenResponse } from "@marunthagam/api-client";
 import { env } from "@/config/env";
 import { api } from "@/lib/api";
 import { deviceBridge } from "@/lib/desktopDevice";

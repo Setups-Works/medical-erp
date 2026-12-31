@@ -27,7 +27,7 @@ test.describe("stock valuation", () => {
     await expect(rows(page).filter({ hasText: "Main shop" })).toContainText("1 no cost");
     await expect(page.getByTestId("valuation-missing")).toContainText("1 batch has no cost recorded and counts as 0.");
     await expect(page.getByTestId("valuation-method")).toContainText("landed cost");
-    await expect(page.getByTestId("valuation-method")).toContainText("FIFO and weighted average are not built");
+    await expect(page.getByTestId("valuation-method")).toContainText("Change the method in Settings");
   });
 
   test("group by Medicine lists every medicine; search narrows it", async ({ page }) => {

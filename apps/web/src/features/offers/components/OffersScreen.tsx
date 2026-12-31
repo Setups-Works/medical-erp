@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Offer } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, Pagination, ReportPage, SearchInput, Segmented, Tabs, TabsContent, TabsList, TabsTrigger, formatMoney, isoDateInZone, type DataColumn } from "@meno/ui";
+import type { Offer } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, Pagination, ReportPage, SearchInput, Segmented, Tabs, TabsContent, TabsList, TabsTrigger, formatMoney, isoDateInZone, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

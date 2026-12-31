@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { PartyTerms } from "@meno/api-client";
-import { Button, Callout, Card, Field, Input, Select, Skeleton, formatMoney } from "@meno/ui";
-import { openingBalanceForm, partyDiscountsForm, type OpeningBalanceFormValues, type PartyDiscountsFormValues } from "@meno/validation";
+import type { PartyTerms } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Input, Select, Skeleton, formatMoney } from "@marunthagam/ui";
+import { openingBalanceForm, partyDiscountsForm, type OpeningBalanceFormValues, type PartyDiscountsFormValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCustomerGroups, usePartyTerms, useSetOpeningBalance, useSetPartyDiscounts, useSetPartyGroup } from "../groupQueries";

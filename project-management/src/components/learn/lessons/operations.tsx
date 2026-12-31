@@ -265,7 +265,7 @@ export function WholesaleBilling() {
         <Table
           head={["What to look for", "Why"]}
           rows={[
-            ["Drug licence numbers of both parties", "The wholesaler (Form 20B/21B) may sell only to a licensed retailer (Form 20/21); both numbers print on the bill (WHS-03, CMP-05). MENO blocks a B2B pharma bill if the buyer's licence is missing or expired ⚠"],
+            ["Drug licence numbers of both parties", "The wholesaler (Form 20B/21B) may sell only to a licensed retailer (Form 20/21); both numbers print on the bill (WHS-03, CMP-05). Marunthagam blocks a B2B pharma bill if the buyer's licence is missing or expired ⚠"],
             ["Free column", "Free strips leave stock and are shown on the bill, but carry no value: taxable value and GST are on billed qty only"],
             ["MRP and PTR side by side", "The retailer sees its margin (MRP vs PTR) and checks the MRP printed on the strip"],
             ["TD%", "Trade discount, applied before GST"],
@@ -302,7 +302,7 @@ export function WholesaleBilling() {
           items={[
             { q: "Same bill to a retailer in Madurai (Tamil Nadu). What changes?", a: "Place of supply is Tamil Nadu: CGST + SGST instead of IGST. Amounts stay the same." },
             { q: "How many Paracip strips leave stock?", a: "55 (50 billed + 5 free)." },
-            { q: "Can MENO file the e-invoice for the user?", a: "MENO generates it through the GSP integration when configured; for returns it prepares and exports, never claims to file." },
+            { q: "Can Marunthagam file the e-invoice for the user?", a: "Marunthagam generates it through the GSP integration when configured; for returns it prepares and exports, never claims to file." },
           ]}
         />
       </Section>
@@ -315,7 +315,7 @@ export function Returns() {
     <>
       <Section title="Never edit, always correct">
         <p>
-          A posted bill is a legal record. When goods come back or a price was wrong, MENO creates a <B>new document</B> that points to the original. Stock and accounts are corrected by that document.
+          A posted bill is a legal record. When goods come back or a price was wrong, Marunthagam creates a <B>new document</B> that points to the original. Stock and accounts are corrected by that document.
         </p>
         <Table
           head={["Situation", "Document", "Stock", "Accounts"]}

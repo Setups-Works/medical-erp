@@ -3,8 +3,8 @@
  * Design-language guard (docs/design/DESIGN_LANGUAGE.md §13). Scans UI source for things the "paper and ink" rules
  * forbid: raw hex colours, Tailwind default palette, default shadows / radii, text under 11 px, bg-white/black,
  * hand-set fonts, native alert/confirm/prompt, native date inputs and `any`; and, in the app (apps/web), native form
- * controls instead of @meno/ui, icon or UI libraries other than lucide through @meno/ui's Icon, and number / date
- * formatting outside @meno/ui's format helpers (DESIGN_LANGUAGE §4 and §8).
+ * controls instead of @marunthagam/ui, icon or UI libraries other than lucide through @marunthagam/ui's Icon, and number / date
+ * formatting outside @marunthagam/ui's format helpers (DESIGN_LANGUAGE §4 and §8).
  * A real exception: put `design-ok: <reason>` in a comment on the same line.
  *
  * Usage: node scripts/design/check-design.mjs [paths…]   (default: apps/web/src packages/ui/src)
@@ -31,14 +31,14 @@ const RULES = [
   { id: "default-radius", re: /\brounded-(?:sm|md|lg|xl|2xl|3xl)\b/, why: "Use rounded-xs / tab / ctl / tile / card / dlg / pill." },
   { id: "tiny-text", re: /\btext-\[(?:[0-9]|10)(?:\.\d+)?px\]/, why: "Never below 11 px." },
   { id: "font-family", re: /font-family\s*:|fontFamily\s*:/, why: "Fonts come from the theme (font-sans, font-mono, font-display, font-brand)." },
-  { id: "native-dialog", re: /\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/, why: "Use toast / useConfirm from @meno/ui." },
-  { id: "native-date", re: /type=["'](?:date|time|datetime-local|month)["']/, why: "Use <DatePicker> from @meno/ui." },
+  { id: "native-dialog", re: /\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/, why: "Use toast / useConfirm from @marunthagam/ui." },
+  { id: "native-date", re: /type=["'](?:date|time|datetime-local|month)["']/, why: "Use <DatePicker> from @marunthagam/ui." },
   { id: "any", re: /(?::\s*any\b|\bas\s+any\b|<any>)/, why: "No any: use unknown and narrow." },
   // App-only rules: packages/ui is where these controls and helpers are built.
-  { id: "native-control", app: true, re: /<(?:select|input|button|textarea)[\s>]/, why: "Use Select / Input / Button / Textarea / Checkbox from @meno/ui." },
-  { id: "icon-library", app: true, re: /from\s+["'](?:lucide-react|react-icons[^"']*|@heroicons\/[^"']+|@mui\/icons-material[^"']*|@tabler\/icons-react)["']/, why: "Icons come from <Icon name> in @meno/ui (lucide only)." },
-  { id: "ui-library", app: true, re: /from\s+["'](?:@mui\/[^"']+|antd[^"']*|@chakra-ui\/[^"']+|react-bootstrap|@mantine\/[^"']+|primereact[^"']*)["']/, why: "Components come from @meno/ui (shadcn new-york), not another UI kit." },
-  { id: "number-format", re: /\.(?:toLocaleString|toLocaleDateString|toLocaleTimeString|toFixed)\(|\bIntl\.(?:NumberFormat|DateTimeFormat)\b/, why: "Format with @meno/ui: formatMoney, formatDate, formatDateLong, formatCount, formatFileSize (one format everywhere, §8)." },
+  { id: "native-control", app: true, re: /<(?:select|input|button|textarea)[\s>]/, why: "Use Select / Input / Button / Textarea / Checkbox from @marunthagam/ui." },
+  { id: "icon-library", app: true, re: /from\s+["'](?:lucide-react|react-icons[^"']*|@heroicons\/[^"']+|@mui\/icons-material[^"']*|@tabler\/icons-react)["']/, why: "Icons come from <Icon name> in @marunthagam/ui (lucide only)." },
+  { id: "ui-library", app: true, re: /from\s+["'](?:@mui\/[^"']+|antd[^"']*|@chakra-ui\/[^"']+|react-bootstrap|@mantine\/[^"']+|primereact[^"']*)["']/, why: "Components come from @marunthagam/ui (shadcn new-york), not another UI kit." },
+  { id: "number-format", re: /\.(?:toLocaleString|toLocaleDateString|toLocaleTimeString|toFixed)\(|\bIntl\.(?:NumberFormat|DateTimeFormat)\b/, why: "Format with @marunthagam/ui: formatMoney, formatDate, formatDateLong, formatCount, formatFileSize (one format everywhere, §8)." },
 ];
 
 function* files(dir) {

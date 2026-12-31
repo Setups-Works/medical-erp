@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { PartyMergeCandidate, PartyMergePreview, PartyMergeResult } from "@meno/api-client";
-import { partyMergeForm } from "@meno/validation";
-import { Badge, Button, Callout, Card, Checkbox, ConfirmDialog, PageHeader, Segmented, Skeleton } from "@meno/ui";
+import type { PartyMergeCandidate, PartyMergePreview, PartyMergeResult } from "@marunthagam/api-client";
+import { partyMergeForm } from "@marunthagam/validation";
+import { Badge, Button, Callout, Card, Checkbox, ConfirmDialog, PageHeader, Segmented, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMergeParties, usePartyMergePreview } from "../mergeQueries";
 import { MERGE_KINDS, canMerge, kindWord, linkNote, mergeProblem, partyLabel, survivorHref, type MergeKind, type MergeProblem } from "../mergeUtils";

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CustomerContactRequest, PartyCreateRequest } from "@meno/api-client";
+import type { CustomerContactRequest, PartyCreateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
@@ -171,11 +171,11 @@ export function useSupplierOutstanding(supplierId: string, filter: OutstandingFi
  * the API's notes (the first note says receipts are not recorded, which the screen shows as its banner). The previous page stays
  * while the next loads.
  */
-export function useCustomerOutstanding(customerId: string, filter: OutstandingFilter, page: number) {
+export function useCustomerOutstanding(customerId: string, filter: OutstandingFilter, page: number, enabled = true) {
   return useQuery({
     queryKey: keys.party.customerOutstanding(customerId, filter, page),
     queryFn: () => api.get("/api/v1/customers/{customerId}/outstanding", { params: { customerId }, query: { ...filter, page, size: OUTSTANDING_PAGE_SIZE } }),
-    enabled: Boolean(customerId),
+    enabled: enabled && Boolean(customerId),
     placeholderData: keepPreviousData,
   });
 }

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { DosePlan } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, Input, Select } from "@meno/ui";
-import { dosePlanForm, parseDoseTimes } from "@meno/validation";
+import type { DosePlan } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select } from "@marunthagam/ui";
+import { dosePlanForm, parseDoseTimes } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useChangeDosePlan, useCreateDosePlan, useDoseSuggestions } from "../doseQueries";
 import { CustomerPick, type PickedCustomer } from "./CustomerPick";

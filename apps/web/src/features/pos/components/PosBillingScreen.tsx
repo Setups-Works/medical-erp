@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { Counter, PosOptions } from "@meno/api-client";
-import { Button, Callout, Select, Skeleton } from "@meno/ui";
+import type { Counter, PosOptions } from "@marunthagam/api-client";
+import { Button, Callout, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { POS_LINE_COLUMNS } from "@meno/validation";
+import { POS_LINE_COLUMNS } from "@marunthagam/validation";
 import { usePosCounters, usePosOptions } from "../queries";
 import { rememberCounter, rememberedCounter } from "../offline/counterChoice";
 import { catalogueProblem } from "../offline/engine";
@@ -23,7 +23,7 @@ export function PosBillingScreen() {
   const counters = usePosCounters(canBill);
   const options = usePosOptions(canBill);
   const [pickedCounterId, setPickedCounterId] = useState("");
-  const { cutOff, offline } = useOfflineCounter();
+  const { cutOff, reading, offline } = useOfflineCounter();
   const activeCounters = (counters.data?.items ?? []).filter((counter) => counter.active && counter.id);
   const selected = activeCounters.find((counter) => counter.id === pickedCounterId) ?? activeCounters[0];
   const columns = selected?.visibleLineColumns ?? DEFAULT_COLUMNS;
@@ -31,7 +31,7 @@ export function PosBillingScreen() {
     if (selected?.id && selected.branchId) rememberCounter({ id: selected.id, name: selected.name ?? "", branchId: selected.branchId, columns, hasCashDrawer: Boolean(selected.hasCashDrawer) });
   }, [selected, columns]);
 
-  if (permissions.isPending) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-48" /></div>;
+  if (permissions.isPending || (reading && !(counters.data && options.data))) return <div className="flex flex-col gap-3"><Skeleton className="h-10" /><Skeleton className="h-48" /></div>;
   // Cached permissions still count when a later look for them fails (a counter that lost its connection).
   if (!canBill) {
     return <div data-testid="pos-denied"><Callout tone="warning">You don&rsquo;t have permission to make counter bills. Ask the business owner if you need it.</Callout></div>;

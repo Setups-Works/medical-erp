@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Callout, Card, PageHeader, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Badge, Callout, Card, PageHeader, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { platformApi } from "@/lib/platformApi";
 import { problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";

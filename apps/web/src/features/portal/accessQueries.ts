@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { InviteRetailerValues } from "@meno/validation";
+import type { InviteRetailerValues } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

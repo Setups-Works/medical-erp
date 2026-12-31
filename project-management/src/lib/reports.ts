@@ -8,7 +8,7 @@ import { useProductMap } from "./product";
 import type { TaskT } from "./types";
 
 /**
- * One source for the three tracks (pages, features, board cards) of every phase. Build plan, Ship MENO and
+ * One source for the three tracks (pages, features, board cards) of every phase. Build plan, Ship Marunthagam and
  * Pages + prompts all use the same reports, so their numbers cannot disagree.
  * One query per phase keeps each under the API's 500-card cap; hooks stay in a fixed order.
  */

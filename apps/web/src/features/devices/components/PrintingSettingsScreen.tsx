@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, PageHeader, Skeleton } from "@marunthagam/ui";
 import { BusinessSettingsForm } from "@/features/settings/components/BusinessSettingsForm";
 import { useSettings } from "@/features/settings/queries";
 import { usePermissions } from "@/hooks/usePermissions";

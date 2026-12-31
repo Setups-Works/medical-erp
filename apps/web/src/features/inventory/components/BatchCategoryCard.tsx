@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { BatchDetail } from "@meno/api-client";
-import { Button, Callout, Card, Field, Select } from "@meno/ui";
+import type { BatchDetail } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Select } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useBatchCategories, useChangeBatchCategory } from "../queries";

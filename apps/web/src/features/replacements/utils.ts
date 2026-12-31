@@ -1,10 +1,9 @@
-import { isApiError } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const REPLACEMENT_VIEW = "returns.replacement.view";
 export const REPLACEMENT_MANAGE = "returns.replacement.manage";
-export const NUMBER_SERIES_HREF = "/admin/number-series/";
 
 /** The honest list of what this page does not do (shown as a note). */
 export const REPLACEMENT_NOTE =

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { SecurityDevice, SecurityCentre, SecuritySession } from "@meno/api-client";
-import { Button, ConfirmDialog, DataTable, formatDate, type TableColumn } from "@meno/ui";
+import type { SecurityDevice, SecurityCentre, SecuritySession } from "@marunthagam/api-client";
+import { Button, ConfirmDialog, DataTable, formatDate, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEndSession } from "../queries";
 

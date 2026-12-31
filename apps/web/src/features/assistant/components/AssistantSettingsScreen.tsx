@@ -3,9 +3,9 @@
 import { useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
-import type { AssistantSettings } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, DataTable, Field, Input, PageHeader, Skeleton, formatCount, formatDate, type TableColumn } from "@meno/ui";
-import { assistantSettingsForm } from "@meno/validation";
+import type { AssistantSettings } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, DataTable, Field, Input, PageHeader, Skeleton, formatCount, formatDate, type TableColumn } from "@marunthagam/ui";
+import { assistantSettingsForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useAssistantSettings, useSaveAssistantSettings } from "../queries";

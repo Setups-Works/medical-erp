@@ -4,8 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { Button, Callout, Dialog, DialogContent, Field, Input } from "@meno/ui";
-import { joinDistributorForm, type JoinDistributorValues } from "@meno/validation";
+import { Button, Callout, Dialog, DialogContent, Field, Input } from "@marunthagam/ui";
+import { joinDistributorForm, type JoinDistributorValues } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -89,7 +89,7 @@ function JoinForm({ onClose }: { onClose: () => void }) {
             searching={hits.isFetching}
             active={Boolean(q)}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
-            emptyText="No active supplier matches. Add them under Suppliers first."
+            emptyText="No active supplier matches." emptyAdd="supplier"
             fieldError={errors.supplierId?.message}
             required
             onPick={(id) => {

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { MovementEntry } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatDate, type DataColumn } from "@meno/ui";
-import { movementFilter } from "@meno/validation";
+import type { MovementEntry } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatDate, type DataColumn } from "@marunthagam/ui";
+import { movementFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { indiaToday } from "@/features/platform/utils";
 import { formatDateTime } from "@/features/reports/utils";

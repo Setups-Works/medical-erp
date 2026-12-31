@@ -1,5 +1,5 @@
-import type { LicenseState } from "@meno/api-client";
-import { Badge, formatDateLong } from "@meno/ui";
+import type { LicenseState } from "@marunthagam/api-client";
+import { Badge, formatDateLong } from "@marunthagam/ui";
 import { editionLabel, limitLines } from "../utils";
 
 /** The plan a license gives: name, edition, dates, the key's last four characters and the limits in words. */

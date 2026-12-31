@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { FinancialYear } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, Input, ReportPage, Skeleton, formatDate, formatMoney } from "@meno/ui";
-import { yearCloseForm, yearReopenForm } from "@meno/validation";
+import type { FinancialYear } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, Input, ReportPage, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
+import { yearCloseForm, yearReopenForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

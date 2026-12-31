@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { SupplierOfferList } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataTable, formatDate } from "@meno/ui";
+import type { SupplierOfferList } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataTable, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useOfferLists, useRemoveOfferList } from "../marketplaceQueries";
 import { LoadPriceListDialog } from "./LoadPriceListDialog";
 import { PriceListLines } from "./PriceListLines";
 
-/** The price lists of distributors who are not on MENO: load, match what is unknown, remove. */
+/** The price lists of distributors who are not on Marunthagam: load, match what is unknown, remove. */
 export function PriceListsTab() {
   const lists = useOfferLists(true);
   const remove = useRemoveOfferList();
@@ -19,7 +19,7 @@ export function PriceListsTab() {
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-[13px] text-ink-3">For distributors who are not on MENO. A new list replaces the old one.</p>
+        <p className="text-[13px] text-ink-3">For distributors who are not on Marunthagam. A new list replaces the old one.</p>
         <Button size="sm" onClick={() => setLoading(true)} disabled={!lists.data} data-testid="lists-load">
           Load a price list
         </Button>

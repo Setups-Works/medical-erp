@@ -1,10 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { HsnRatesTab } from "./HsnRatesTab";
-import { NotBuiltBlock } from "./NotBuiltBlock";
+import { RatesNote } from "./RatesNote";
 import { RegistrationsTab } from "./RegistrationsTab";
 import { TaxRatesTab } from "./TaxRatesTab";
 
@@ -12,7 +12,7 @@ type Tab = "registrations" | "rates" | "hsn";
 
 /**
  * GST configuration (/gst/settings, GST-09; serves the "Tax settings" row too): the business's GST registrations (read
- * only), its tax rates and the rate for each HSN code. MENO ships no rate: the accountant records them. Needs
+ * only), its tax rates and the rate for each HSN code. Marunthagam ships no rate: the accountant records them. Needs
  * taxation.settings.manage (owner, accountant); the API checks every call, including the reads.
  */
 export function GstSettingsScreen() {
@@ -24,7 +24,7 @@ export function GstSettingsScreen() {
     <PageHeader
       eyebrow="GST & Compliance"
       title="GST configuration"
-      description="Registrations, tax rates and the rate for each HSN code. Rates are what your accountant confirms: MENO ships none."
+      description="Registrations, tax rates and the rate for each HSN code. Save the rates your accountant confirms: common medicine rates are ready to pick."
       className="mb-0"
     />
   );
@@ -57,7 +57,7 @@ export function GstSettingsScreen() {
           <HsnRatesTab onOpenTaxRates={() => setTab("rates")} />
         </TabsContent>
       </Tabs>
-      <NotBuiltBlock />
+      <RatesNote />
     </div>
   );
 }

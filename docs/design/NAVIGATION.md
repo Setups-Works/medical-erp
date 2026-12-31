@@ -1,6 +1,6 @@
 # App navigation (sidebar)
 
-The MENO web and desktop apps use **one sidebar**: Dashboard, then 10 groups (Sales, Purchase, Inventory, Masters, Wholesale, Finance, CRM & Engagement, Reports, GST & Compliance, Administration). The desktop app adds a **menu bar** built from the same table (below). **Masters** has three sections: Inventory masters (product), Party masters (customer, vendor) and Accounts masters (ledger groups, ledgers); the full list of masters is in [MASTERS.md](../product/MASTERS.md). Every route here must exist in [PAGES.md](../product/PAGES.md); `scripts/docs/build_pages.py` fails if not. Pages not in the sidebar (details, forms, settings sub-pages) are reached from their list or from Settings Home. This file is the source of truth for the menu. `apps/web/src/config/nav.generated.ts` is generated from it by `pnpm gen:nav` (`scripts/nav/build-nav.mjs`, NAV-01; `pnpm check:nav` and a unit test fail when it is stale), and MENO Hub shows it as the **Product map**.
+The Marunthagam web and desktop apps use **one sidebar**: Dashboard, then 10 groups (Sales, Purchase, Inventory, Masters, Wholesale, Finance, CRM & Engagement, Reports, GST & Compliance, Administration). The desktop app adds a **menu bar** built from the same table (below). **Masters** has three sections: Inventory masters (product), Party masters (customer, vendor) and Accounts masters (ledger groups, ledgers); the full list of masters is in [MASTERS.md](../product/MASTERS.md). Every route here must exist in [PAGES.md](../product/PAGES.md); `scripts/docs/build_pages.py` fails if not. Pages not in the sidebar (details, forms, settings sub-pages) are reached from their list or from Settings Home. This file is the source of truth for the menu. `apps/web/src/config/nav.generated.ts` is generated from it by `pnpm gen:nav` (`scripts/nav/build-nav.mjs`, NAV-01; `pnpm check:nav` and a unit test fail when it is stale), and Marunthagam Hub shows it as the **Product map**.
 
 Rules:
 - Items are hidden when the company's edition doesn't include them (W = wholesale only) or the user lacks the permission.
@@ -71,6 +71,7 @@ Rules:
 | Inventory | Non-moving Stock | /inventory/non-moving | B | INV-13 |  |  | `inventory.nonmoving.view` |
 | Inventory | Stock Audit | /inventory/audit | B | INV-09, INV-12 |  |  | `inventory.count.view` |
 | Masters | Medicine Master | /masters/items | B | CAT-01, CAT-03, CAT-04, CAT-05, CAT-09 | Inventory masters | `G M` | `catalog.item.view` |
+| Masters | Add from a Bill | /masters/items/ai-onboard | B | MKT-09 | Inventory masters |  | `assistant.items.propose` |
 | Masters | Generic / Salt | /masters/salts | B | CAT-15 | Inventory masters |  | `catalog.item.view` |
 | Masters | Brands | /masters/brands | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
 | Masters | Manufacturers | /masters/manufacturers | B | CAT-16 | Inventory masters |  | `catalog.item.manage` |
@@ -94,7 +95,7 @@ Rules:
 | Wholesale | Scheme Claims | /wholesale/scheme-claims | W | WHS-14 |  |  | `returns.claim.view` |
 | Wholesale | Delivery Planning | /wholesale/delivery-planning | W | WHS-12 |  |  | `sales.challan.view` |
 | Wholesale | Routes | /wholesale/routes | W | WHS-11 |  |  | `sales.challan.view` |
-| Wholesale | Wholesale Invoice | /wholesale/invoices/[id] | W | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 |  |  | `sales.invoice.view` |
+| Wholesale | Wholesale Invoices | /wholesale/invoices | W | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 |  |  | `sales.invoice.view` |
 | Wholesale | Bulk Billing | /wholesale/billing | W | WHS-03, WHS-06, WHS-07 |  | `G W` | `sales.invoice.create` |
 | Wholesale | Distributor Pricing | /wholesale/pricing | W | PRC-02, PRC-03, PRC-11 |  |  | `pricing.rule.view` |
 | Wholesale | Price Lists | /wholesale/price-lists | W | PRC-02, PRC-03 |  |  | `pricing.pricelist.view` |
@@ -111,6 +112,7 @@ Rules:
 | Finance | Day Book | /finance/day-book | B | ACC-06 |  |  | `accounting.books.view` |
 | Finance | Bank Book | /finance/bank-book | B | ACC-06, ACX-08 |  |  | `accounting.books.view` |
 | Finance | Receipts | /finance/receipts | B | ACC-01, ACC-14 |  |  | `payment.customer.view` |
+| Finance | Online Payments | /finance/online-payments | B | POS-08 |  |  | `payment.online.view` |
 | Finance | Cheques | /finance/cheques | B | ACC-16 |  |  | `payment.cheque.view` |
 | Finance | Period Lock | /finance/period-lock | B | PLT-23 |  |  | `tenancy.periodlock.view` |
 | Finance | Year Closing | /finance/year-closing | B | PLT-04 |  |  | `accounting.yearclose.view` |
@@ -179,6 +181,7 @@ Rules:
 | GST & Compliance | Invoice Management | /gst/ims | B | GST-14 |  |  | `taxation.report.view` |
 | GST & Compliance | Reverse Charge | /gst/rcm | B | GST-12 |  |  | `taxation.report.view` |
 | GST & Compliance | GSTR-9 Summary | /gst/gstr-9 | B | GST-13 |  |  | `taxation.report.view` |
+| GST & Compliance | Composition Returns | /gst/composition | B | GST-07 |  |  | `taxation.report.view` |
 | GST & Compliance | E-invoice & E-way Bill | /gst/e-invoices | W | WHS-06, WHS-07, GST-06 |  |  | `sales.invoice.view` |
 | GST & Compliance | Statutory Registers | /compliance/registers | R | CMP-01, CMP-02, CMP-10 |  | `G Z` | `compliance.register.view` |
 | GST & Compliance | Schedule X Records | /compliance/registers/x | R | CMP-02 |  |  | `compliance.register.view` |
@@ -238,7 +241,7 @@ Rules:
 Sidebar look: see DESIGN_LANGUAGE §5 (56 px icon rail expanding to a 256 px panel; groups 13.5 px sentence case; items 13 px on a hairline guide; active item raised with a ring, 500 weight and an accent marker). One lucide icon per group: Dashboard `LayoutDashboard`, Sales `Receipt`, Purchase `ShoppingCart`, Inventory `Boxes`, Masters `Database`, Wholesale `Truck`, Finance `Landmark`, CRM & Engagement `HeartHandshake`, Reports `BarChart3`, GST & Compliance `ShieldCheck`, Administration `Settings2`. The Dashboard group shows only the dashboards the user's role may see (ROLES_AND_DASHBOARDS.md).
 
 
-## Platform sidebar (MENO staff, ADR-0020)
+## Platform sidebar (Marunthagam staff, ADR-0020)
 
 The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same sidebar and top bar as the tenant app, with their own menu below. It is generated into `PLATFORM_ITEMS` by the same `pnpm gen:nav`: an item links once `apps/web/src/app/platform/(staff)<route>/page.tsx` exists, else it shows "Soon". **Permission** is the `platform.*` code a staff member needs (ADR-0020); fill it in the PR that ships the screen. Every route here must be in PAGES.md.
 
@@ -251,6 +254,7 @@ The `/platform` pages (Super Admin, ROLES_AND_DASHBOARDS.md "SA") use the same s
 | Operations | Reference data | /platform/reference-data | PLT-22 | `platform.reference.view` |
 | Operations | Feature flags & releases | /platform/releases | PLT-39 | `platform.release.view` |
 | Operations | Reliability | /platform/reliability | PLT-41, PLT-43, SEC-15 | `platform.reliability.view` |
+| Operations | Email templates | /platform/email-templates | NTF-09 | `platform.email.manage` |
 | Security | Security assurance | /platform/security | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | `platform.security.view` |
 | Security | Privileged access | /platform/privileged-access | SEC-06 | `platform.privileged.view` |
 | Security | Keys & secrets | /platform/keys | SEC-03, SEC-04 | `platform.security.view` |
@@ -263,12 +267,14 @@ The Electron app shows a native menu bar (Windows: under the title bar, opened w
 
 | Menu | Items |
 |---|---|
-| **File** | Switch company… · Switch branch… `Ctrl+Alt+B` · Sync now `Ctrl+Alt+S` · Sync issues… `Ctrl+Alt+Y` · Printer profiles… · Export offline backup… (DSK-06) · Lock screen `Ctrl+Alt+L` · Sign out · Exit |
-| **Edit** | Undo · Redo · Cut · Copy · Paste · Select all · Find `Ctrl+F` |
+| **File** | Switch company… · Switch branch… `Ctrl+Alt+B` · Printer profiles… · Save `Ctrl+S` · Export this list… `Ctrl+E` · Print this page… `Ctrl+P` · Save page as PDF… · Export offline backup… (DSK-06) · Lock screen `Ctrl+Alt+L` · Sign out · Exit |
+| **Edit** | Undo · Redo · Cut · Copy · Paste · Paste as plain text · Delete · Select all · Find `Ctrl+F` |
 | **View** | Command search `Ctrl+K` · Show / hide sidebar `Ctrl+B` · Light / Dark `Ctrl+Alt+T` · Zoom in / out / reset · Full screen `F11` |
 | **Go** | Dashboard, then one submenu per sidebar group (Sales, Purchase, Inventory, Masters with its three sections, Wholesale, Finance, CRM & Engagement, Reports, GST & Compliance, Administration), each item showing its `G` shortcut · Back `Alt+←` · Forward `Alt+→` |
 | **New** | The `N` create actions: POS bill, sales invoice, sales order, purchase order, purchase invoice, stock transfer, receipt, payment, expense, journal, medicine, customer, supplier, ledger |
-| **Window** | New window `Ctrl+Shift+N` · Minimise · Close window |
-| **Help** | Keyboard shortcuts `Ctrl+/` · Help centre `F1` · Check for updates · Show log folder (for support) · About MENO |
+| **Vouchers** | The Tally keys: contra `F4`, payment `F5`, receipt `F6`, journal `F7`, sales `F8`, purchase `F9` and the rest of [KEYBOARD_SHORTCUTS.md](KEYBOARD_SHORTCUTS.md) "Tally keys" |
+| **Tools** | Sync now `Ctrl+Alt+S` · Sync issues… `Ctrl+Alt+Y` · Held bills · Counter closing · Labels · Devices and printers… · Settings… · My keyboard shortcuts… · My counter PIN… |
+| **Window** | New window `Ctrl+Shift+N` · Next window `Ctrl+Tab` · Previous window `Ctrl+Shift+Tab` · Minimise · Zoom and Bring all to front (Mac) · Close window |
+| **Help** | Keyboard shortcuts `Ctrl+/` · Help centre `F1` · Training · Check for updates · Show log folder (for support) · About Marunthagam |
 
 Rules: the menu updates when the user switches branch, edition or role; items the user can't open are hidden (not greyed). Wholesale-only items appear only for wholesale-edition companies. The web app has no menu bar; the same commands are in the user menu and command search.

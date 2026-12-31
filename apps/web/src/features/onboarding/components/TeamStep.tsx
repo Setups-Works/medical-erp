@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Icon } from "@meno/ui";
+import { Button, Callout, Icon } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { InvitationRow } from "@/features/users/components/InvitationRow";
 import { InviteForm } from "@/features/users/components/InviteForm";
@@ -38,7 +38,7 @@ export function TeamStep() {
         {branches.length === 0 ? (
           <Callout tone="warning">
             Add a branch first: each person works at one or more branches.{" "}
-            <Link href="/onboarding/branches" className="underline underline-offset-2">
+            <Link href="/onboarding/branches/" className="underline underline-offset-2">
               Go to branches
             </Link>
           </Callout>

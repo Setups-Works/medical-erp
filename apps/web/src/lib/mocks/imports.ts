@@ -1,4 +1,4 @@
-import type { ImportColumnView, ImportTemplateView } from "@meno/api-client";
+import type { ImportColumnView, ImportTemplateView } from "@marunthagam/api-client";
 import { LISTS, STATES } from "./seed";
 
 const STATE_OPTIONS = STATES.map((s) => ({ code: s.code, label: `${s.code} - ${s.name}` }));

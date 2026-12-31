@@ -39,7 +39,7 @@ export const useDeleteWebhook = () => useWrite((id: string) => api.delete("/api/
 export const useTestWebhook = () => useWrite((id: string) => api.post("/api/v1/webhooks/{id}/test", { params: { id } }));
 export const useResendMessage = () => useWrite(({ id, messageId }: { id: string; messageId: string }) => api.post("/api/v1/webhooks/{id}/messages/{messageId}/again", { params: { id, messageId } }));
 
-/** The description changes only with a new version of MENO. */
+/** The description changes only with a new version of Marunthagam. */
 export const usePublicApi = (enabled: boolean) => useQuery({ queryKey: keys.developer.publicApi, queryFn: async () => (await api.get("/api/v1/developer/openapi")) as PublicApi, enabled, staleTime: Infinity });
 export type MessageFilters = { webhookId: string; event: string; status: MessageStatus | "" };
 export const useAllMessages = (filters: MessageFilters, page: number) =>

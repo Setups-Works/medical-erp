@@ -1,10 +1,12 @@
 /**
  * Counter search and pricing from the offline copy (DSK-02, POS-15), for when the server can't be reached. The maths is
- * @meno/billing-engine's twin of the server's; what the server would have to decide (prescriptions, schedule
- * registers, offers, credit, a saved customer's terms, services) is refused here, never approximated.
+ * @marunthagam/billing-engine's twin of the server's; what the server would have to decide (prescriptions, schedule
+ * registers, offers, services) is refused here, never approximated. Saved customers are billed on the terms in the copy.
  */
-import type { OfflineCatalogue, OfflineItem, PosBillRequest, PosItem, PosItems, PosQuote, PosSafetyWarning } from "@meno/api-client";
-import { Dec, counterBill, type CounterLineInput, d, fixed, round } from "@meno/billing-engine";
+import type { OfflineItem, PosBillRequest, PosItem, PosItems, PosQuote, PosSafetyWarning } from "@marunthagam/api-client";
+import { Dec, counterBill, type CounterLineInput, d, fixed, round } from "@marunthagam/billing-engine";
+import type { OfflineCopy } from "@/features/offline/types";
+import { customerInCopy } from "./customers";
 
 export type Refusal = { code: string; message: string; field?: string };
 export type OfflineQuote = { ok: true; quote: PosQuote } | ({ ok: false } & Refusal);
@@ -30,15 +32,15 @@ const addDays = (day: string, days: number): string => new Date(Date.parse(`${da
 const plain = (x: Dec): string => x.toString();
 
 /** Why the whole copy can't be billed from, or null. */
-export function catalogueProblem(c: OfflineCatalogue, now: Date): string | null {
+export function catalogueProblem(c: OfflineCopy, now: Date): string | null {
   const made = Date.parse(c.generatedAt ?? "");
-  if (!Number.isFinite(made) || made - now.getTime() > CLOCK_TOLERANCE_MS) return "This computer's date looks wrong. Set the correct date and time, then connect to MENO.";
-  if (now.getTime() - made > (c.maxAgeHours ?? 0) * 3_600_000) return "The offline copy of stock and prices is too old. Connect to MENO to keep billing.";
+  if (!Number.isFinite(made) || made - now.getTime() > CLOCK_TOLERANCE_MS) return "This computer's date looks wrong. Set the correct date and time, then connect to Marunthagam.";
+  if (now.getTime() - made > (c.maxAgeHours ?? 0) * 3_600_000) return "The offline copy of stock and prices is too old. Connect to Marunthagam to keep billing.";
   return null;
 }
 
 /** The packs each batch has given to bills that have not reached the server, read from their signed payloads. */
-export function takenByBills(c: OfflineCatalogue | null, payloads: readonly string[]): Map<string, Dec> {
+export function takenByBills(c: OfflineCopy | null, payloads: readonly string[]): Map<string, Dec> {
   const perPack = new Map((c?.items ?? []).map((i) => [i.id ?? "", i.unitsPerPack]));
   const taken = new Map<string, Dec>();
   for (const payload of payloads) {
@@ -57,7 +59,7 @@ export function takenByBills(c: OfflineCatalogue | null, payloads: readonly stri
 }
 
 /** The batches the counter may still sell from, first expiry first, less what waiting bills took. */
-function sellable(c: OfflineCatalogue, item: OfflineItem, taken: Taken, now: Date) {
+function sellable(c: OfflineCopy, item: OfflineItem, taken: Taken, now: Date) {
   const blocked = addDays(businessDate(now), (c.expiryBlockDays ?? 0) - 1);
   return (item.batches ?? [])
     .filter((b) => (b.expiryDate ?? "") > blocked)
@@ -65,7 +67,7 @@ function sellable(c: OfflineCatalogue, item: OfflineItem, taken: Taken, now: Dat
     .filter((b) => b.left.greaterThan(0));
 }
 
-function posItem(c: OfflineCatalogue, item: OfflineItem, taken: Taken, now: Date, barcodeMatch: boolean): PosItem {
+function posItem(c: OfflineCopy, item: OfflineItem, taken: Taken, now: Date, barcodeMatch: boolean): PosItem {
   return {
     id: item.id,
     code: item.code,
@@ -84,10 +86,16 @@ function posItem(c: OfflineCatalogue, item: OfflineItem, taken: Taken, now: Date
   };
 }
 
+/** A medicine of the copy as the counter sells it now. */
+export function itemFromCopy(c: OfflineCopy, taken: Taken, id: string, now: Date): PosItem | undefined {
+  const item = c.items?.find((i) => i.id === id);
+  return item && posItem(c, item, taken, now, false);
+}
+
 const FOUND_MAX = 20;
 
 /** As the server searches: exact barcode or code first, then names that start with the words, then ones that hold them. */
-export function searchOffline(c: OfflineCatalogue, taken: Taken, text: string, now: Date): PosItems {
+export function searchOffline(c: OfflineCopy, taken: Taken, text: string, now: Date): PosItems {
   const q = text.trim().replace(/\s+/g, " ").toLowerCase();
   if (q.length < 2) return { items: [], bundles: [], similar: false };
   const hits: { item: OfflineItem; rank: number; barcode: boolean }[] = [];
@@ -109,20 +117,20 @@ const BLOCKED: Record<string, (name: string) => string> = {
 };
 
 /** Why these medicines can't be sold without the server, or null. Also checked before keeping a bill priced online. */
-export function blockedOffline(c: OfflineCatalogue, itemIds: readonly string[], now: Date): Refusal | null {
+export function blockedOffline(c: OfflineCopy, itemIds: readonly string[], now: Date): Refusal | null {
   const items = new Map((c.items ?? []).map((i) => [i.id ?? "", i]));
   for (const id of itemIds) {
     const item = items.get(id);
     if (!item) return { code: "OFFLINE_ITEM_UNKNOWN", message: "A medicine on this bill isn't in the offline copy, so its rules can't be checked. Sell it when the connection returns." };
     if (item.blockReason) return { code: `OFFLINE_${item.blockReason}`, message: (BLOCKED[item.blockReason] ?? BLOCKED.PRESCRIPTION!)(item.name ?? "") };
-    if (item.rateValidTo && item.rateValidTo < businessDate(now)) return { code: "OFFLINE_RATE_CHANGED", message: `The GST rate of ${item.name} has changed since the last refresh. Connect to MENO to bill it.` };
+    if (item.rateValidTo && item.rateValidTo < businessDate(now)) return { code: "OFFLINE_RATE_CHANGED", message: `The GST rate of ${item.name} has changed since the last refresh. Connect to Marunthagam to bill it.` };
   }
   return null;
 }
 
 /** What the server would need to decide for a bill like this; the counter refuses it instead. */
-function serverOnly(body: PosBillRequest): Refusal | null {
-  if (body.partyId) return { code: "OFFLINE_CUSTOMER", message: "A saved customer's terms need the connection. Choose Walk-in to bill offline.", field: "partyId" };
+function serverOnly(c: OfflineCopy, body: PosBillRequest): Refusal | null {
+  if (body.partyId && !customerInCopy(c, body.partyId)) return { code: "OFFLINE_CUSTOMER", message: "This customer needs the connection. Choose Walk-in, or another customer, to bill offline.", field: "partyId" };
   if (body.prescriptionId) return { code: "OFFLINE_PRESCRIPTION", message: "A captured prescription can't be checked offline. Remove it to bill." };
   if (body.couponCode) return { code: "OFFLINE_COUPON", message: "Coupons need the connection. Remove the code to bill offline." };
   if (body.services?.length) return { code: "OFFLINE_SERVICES", message: "Services need the connection. Remove them to bill offline." };
@@ -131,11 +139,11 @@ function serverOnly(body: PosBillRequest): Refusal | null {
 
 const refuse = (code: string, message: string, field?: string): OfflineQuote => ({ ok: false, code, message, field });
 
-/** The bill priced as the server would price a walk-in's bill without offers, or why it can't be. */
-export function offlineQuote(c: OfflineCatalogue, taken: Taken, body: PosBillRequest, now: Date): OfflineQuote {
+/** The bill priced as the server would price it without offers, or why it can't be. */
+export function offlineQuote(c: OfflineCopy, taken: Taken, body: PosBillRequest, now: Date): OfflineQuote {
   const stale = catalogueProblem(c, now);
   if (stale) return refuse("OFFLINE_STALE", stale);
-  const only = serverOnly(body);
+  const only = serverOnly(c, body);
   if (only) return { ok: false, ...only };
   const lines = body.lines ?? [];
   if (lines.length === 0) return refuse("OFFLINE_EMPTY", "Add at least one medicine to the bill.");
@@ -145,6 +153,7 @@ export function offlineQuote(c: OfflineCatalogue, taken: Taken, body: PosBillReq
 
   const items = new Map((c.items ?? []).map((i) => [i.id ?? "", i]));
   const billPct = body.billDiscountPct || "0";
+  const own = body.partyId ? customerInCopy(c, body.partyId)?.maxDiscountPct : undefined;
   const used = new Map<string, Dec>();
   const ofItem = new Map<string, Dec>();
   const inputs: CounterLineInput[] = [];
@@ -164,7 +173,8 @@ export function offlineQuote(c: OfflineCatalogue, taken: Taken, body: PosBillReq
     const pct = line.discountPct || "0";
     if (!PCT.test(pct) || !PCT.test(billPct) || d(pct).greaterThan(100) || d(billPct).greaterThan(100)) return refuse("OFFLINE_DISCOUNT", "Enter a discount from 0 to 100, with up to 2 decimals.", `${at}discountPct`);
     const combined = d(pct).plus(billPct).minus(d(pct).times(billPct).div(100));
-    if (combined.greaterThan(0) && combined.greaterThan(item.maxDiscountPct || "0")) return refuse("OFFLINE_DISCOUNT_ABOVE_LIMIT", `The discount on ${item.name} is above your limit of ${item.maxDiscountPct}%. A manager can't approve it offline.`, `${at}discountPct`);
+    const limit = own != null && d(own).lessThan(item.maxDiscountPct || "0") ? own : item.maxDiscountPct || "0";
+    if (combined.greaterThan(0) && combined.greaterThan(limit)) return refuse("OFFLINE_DISCOUNT_ABOVE_LIMIT", `The discount on ${item.name} is above the limit of ${limit}%. A manager can't approve it offline.`, `${at}discountPct`);
     const first = batches[0]!;
     if (c.fefoDefault && (batch.expiryDate ?? "") > (first.expiryDate ?? "")) {
       if (!line.fefoReason?.trim()) return refuse("OFFLINE_FEFO_REASON", `An earlier-expiry batch of ${item.name} is in stock. Say why you are passing it over.`, `${at}fefoReason`);
@@ -174,7 +184,7 @@ export function offlineQuote(c: OfflineCatalogue, taken: Taken, body: PosBillReq
     chosen.push({ item, batch, looseQty: loose ? qtyText : undefined, discountPct: pct });
   }
 
-  // Walk-in over the counter: the supply is where the shop is (GST-01).
+  // Over the counter the supply is where the shop is (GST-01); customers billed by another state are not in the copy.
   const bill = counterBill({ mode: c.mrpInclusive ? "MRP_INCLUSIVE" : "EXCLUSIVE", intraState: true, roundToRupee: Boolean(c.roundToRupee), lines: inputs });
   for (const [i, priced] of bill.lines.entries()) {
     const { item, batch } = chosen[i]!;
@@ -214,10 +224,10 @@ export function offlineQuote(c: OfflineCatalogue, taken: Taken, body: PosBillReq
 
 /**
  * CMP-13 offline: medicines on the bill that share a salt, or whose salts the drug reference says interact. Keys are
- * the server's, so what was read here is recorded as confirmed when the bill arrives. Allergies need a customer, and an
- * offline bill has none.
+ * the server's, so what was read here is recorded as confirmed when the bill arrives. Customers with a health
+ * record are not in the copy, so allergies never need checking here.
  */
-export function offlineWarnings(c: OfflineCatalogue, itemIds: readonly string[]): PosSafetyWarning[] {
+export function offlineWarnings(c: OfflineCopy, itemIds: readonly string[]): PosSafetyWarning[] {
   if (c.safetyMode === "OFF") return [];
   const items = (c.items ?? []).filter((i) => itemIds.includes(i.id ?? ""));
   const out = new Map<string, PosSafetyWarning>();

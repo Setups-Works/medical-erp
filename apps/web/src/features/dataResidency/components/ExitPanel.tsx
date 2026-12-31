@@ -2,14 +2,14 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { DataResidency } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, Field, Input, Textarea, formatDate, formatFileSize } from "@meno/ui";
-import { dataExitConfirmForm, dataExitRequestForm } from "@meno/validation";
+import type { DataResidency } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, Field, Input, Textarea, formatDate, formatFileSize } from "@marunthagam/ui";
+import { dataExitConfirmForm, dataExitRequestForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useCancelExit, useCompleteExit, useDownloadExitFile, useExitCertificate, useRequestExit, useTakeExport } from "../queries";
 import { CertificateView } from "./CertificateView";
 
-/** Leaving MENO in steps: ask, take the full export, wait out the cooling-off period, then type the business name to erase and get the certificate. */
+/** Leaving Marunthagam in steps: ask, take the full export, wait out the cooling-off period, then type the business name to erase and get the certificate. */
 export function ExitPanel({ status }: { status: DataResidency }) {
   const exit = status.exit ?? null;
   const open = exit?.status === "REQUESTED";
@@ -43,7 +43,7 @@ export function ExitPanel({ status }: { status: DataResidency }) {
 
   return (
     <div className="flex flex-col gap-3" data-testid="dr-exit">
-      <h2 className="text-[13px] font-medium text-ink">Leaving MENO</h2>
+      <h2 className="text-[13px] font-medium text-ink">Leaving Marunthagam</h2>
       {error && <Callout tone="critical" data-testid="dr-error">{error}</Callout>}
       {done && exit && (
         <>
@@ -53,7 +53,7 @@ export function ExitPanel({ status }: { status: DataResidency }) {
       )}
       {(!exit || exit.status === "CANCELLED") && (
         <>
-          <p className="text-[13px] text-ink-3">If you stop using MENO you can take everything out and have your data erased. Records the law makes you keep stay for the period above and are listed on the certificate. Nothing is erased until you have your export and the cooling-off period of {status.coolingOffDays} days is over.</p>
+          <p className="text-[13px] text-ink-3">If you stop using Marunthagam you can take everything out and have your data erased. Records the law makes you keep stay for the period above and are listed on the certificate. Nothing is erased until you have your export and the cooling-off period of {status.coolingOffDays} days is over.</p>
           {canManage ? (
             <>
               <Field label="Why are you leaving? (optional)" error={undefined}><Textarea value={reason} onChange={(e) => setReason(e.target.value)} rows={2} data-testid="dr-reason" /></Field>

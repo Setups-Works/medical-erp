@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { StatusNotice } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Textarea, isoDateInZone, zonedParts } from "@meno/ui";
-import { statusNotice, type StatusNoticeForm as Values, type StatusNoticeValues } from "@meno/validation";
+import type { StatusNotice } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Textarea, isoDateInZone, zonedParts } from "@marunthagam/ui";
+import { statusNotice, type StatusNoticeForm as Values, type StatusNoticeValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { IMPACT, KIND } from "@/features/status/labels";
 import { STATUS_ZONE, useCreateStatusNotice, useUpdateStatusNotice } from "../statusQueries";

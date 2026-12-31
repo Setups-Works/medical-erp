@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { AccountantAccess } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataList, Pagination, ReportPage, formatDate, type DataColumn } from "@meno/ui";
+import type { AccountantAccess } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataList, Pagination, ReportPage, formatDate, type DataColumn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ACCOUNTANT_PAGE_SIZE, useAccountantList, useAccountantOptions, useResendAccountant, useRevokeAccountant } from "../queries";

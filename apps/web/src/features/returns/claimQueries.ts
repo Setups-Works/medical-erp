@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SupplierClaimRequest } from "@meno/api-client";
+import type { SupplierClaimRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -39,6 +39,16 @@ export function useCreateClaim() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: SupplierClaimRequest; idempotencyKey: string }) => api.post("/api/v1/supplier-claims", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.supplierClaims.all }),
+  });
+}
+
+/** Changes an open claim under the version the person saw (If-Match). The number, the date and the branch stay. */
+export function useUpdateClaim() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: SupplierClaimRequest }) => api.put("/api/v1/supplier-claims/{id}", { params: { id }, ifMatch: version, body }),
+    // Settled, not success: a stale-version answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.supplierClaims.all }),
   });
 }
 

@@ -24,6 +24,8 @@ async function pickSupplier(page: Page, name = "Sample Distributors") {
 async function addMedicine(page: Page, search: string, name: RegExp) {
   await page.getByTestId("pos-search").fill(search);
   await page.getByTestId("pos-matches").getByRole("button", { name }).click();
+  // The cursor goes back to the search one frame later; typing before that would land there.
+  await expect(page.getByTestId("pos-search")).toBeFocused();
 }
 
 /** The quantity / rate box of line `i` (0-based). */
@@ -46,7 +48,7 @@ test.describe("purchase orders", () => {
     await page.goto("/purchase/orders/");
     await expect(page.getByRole("heading", { level: 1, name: "Purchase orders" })).toBeVisible();
     await expect(page.getByText("No purchase orders yet.")).toBeVisible();
-    await expect(page.getByTestId("po-not-built")).toContainText("Not built yet");
+    await expect(page.getByTestId("po-send-note")).toContainText("by email or on WhatsApp");
     await page.getByTestId("po-new").click();
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
     await expect(page.getByTestId("po-pos")).toBeVisible();
@@ -109,6 +111,9 @@ test.describe("purchase orders", () => {
     // A second order, cancelled with a reason.
     await createDraft(page);
     await expect(page.getByRole("button", { name: /Open HO\/.*\/000002/ })).toBeVisible();
+    // The "created" messages cover the row on this small screen, and they stay while the pointer is on them.
+    await page.mouse.move(0, 0);
+    await expect(page.locator("[data-sonner-toast]")).toHaveCount(0);
     await page.getByRole("button", { name: /^Cancel HO\/.*\/000002/ }).click();
     await page.getByTestId("po-cancel-confirm").click();
     await expect(page.getByText("Say why you are cancelling this order.")).toBeVisible();
@@ -230,7 +235,7 @@ test.describe("purchase orders", () => {
     await qty(page).fill("1");
     await rate(page).fill("98.5");
     await page.getByTestId("pos-save").click();
-    await expect(page.getByTestId("po-series-error")).toContainText("Numbering for purchase orders isn't set up for this branch and year. Ask the business owner to add a Purchase order series under Number series.");
+    await expect(page.getByTestId("po-series-error")).toContainText("Numbering for purchase orders isn't set up for this branch and year.");
     await expect(page).toHaveURL(/\/purchase\/orders\/new\/$/);
     await page.getByRole("link", { name: "Open Number series" }).click();
     await expect(page).toHaveURL(/\/admin\/number-series\/$/);
@@ -259,6 +264,6 @@ test.describe("purchase orders", () => {
     await expect(page.getByTestId("po-denied")).toContainText("You don’t have permission to see purchase orders.");
     await expect(page.getByTestId("po-new")).toHaveCount(0);
     await page.goto("/purchase/orders/new/");
-    await expect(page.getByTestId("po-denied")).toContainText("You don’t have permission to create purchase orders.");
+    await expect(page.getByTestId("po-denied")).toContainText("You don’t have permission to create or change purchase orders.");
   });
 });

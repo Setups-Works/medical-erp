@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { Select } from "@meno/ui";
+import { Select } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useMyLanguage, useSetMyLanguage } from "../queries";
 

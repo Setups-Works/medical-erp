@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { expiryHint, inspectionChanged, inspectionCustomer, inspectionErrorMessage, isInspectionSearchError, isInspectionStale, plainQty, resultBadge, INSPECTION_STALE } from "@/features/returns/returnInspectionUtils";
 
 const apiError = (status: number, code: string, detail = "") => new ApiError(status, { code, detail });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Button, Callout, Card, Skeleton, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, Card, Skeleton, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useTrustCentre } from "../queries";
 
@@ -19,7 +19,7 @@ export function TrustScreen() {
           </Button>
         )}
       </div>
-      <p className="text-[13.5px] text-ink-3">How MENO protects your business&rsquo;s data, and what has not been done yet.</p>
+      <p className="text-[13.5px] text-ink-3">How Marunthagam protects your business&rsquo;s data, and what has not been done yet.</p>
       {trust.isPending && <Skeleton className="h-40" />}
       {trust.isError && <Callout tone="critical">{problemMessage(trust.error, "Couldn't load the trust centre.")}</Callout>}
       {t && (

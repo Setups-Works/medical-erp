@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Button, Callout, DatePicker, Field } from "@meno/ui";
-import { endDateForm, type EndDateForm as EndDateFormInput } from "@meno/validation";
+import { Button, Callout, DatePicker, Field } from "@marunthagam/ui";
+import { endDateForm, type EndDateForm as EndDateFormInput } from "@marunthagam/validation";
 import { applyGstError } from "../errors";
 import { PERIOD_MESSAGE, SAVED_RATE_HINT, endBeforeStart } from "../utils";
 import { useEscapeClose } from "../useEscapeClose";

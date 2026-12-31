@@ -3,9 +3,9 @@
 import { useCallback, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { LicenseInvoice, SoldLicense } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@meno/ui";
-import { licenseInvoiceForm, type LicenseInvoiceValues } from "@meno/validation";
+import type { LicenseInvoice, SoldLicense } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
+import { licenseInvoiceForm, type LicenseInvoiceValues } from "@marunthagam/validation";
 import { useSignupOptions } from "@/features/auth/queries";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCreditNote, useLicenseInvoices, useRaiseInvoice, useRecordPayment } from "../licenseInvoiceQueries";
@@ -138,7 +138,7 @@ export function LicenseInvoices({ licence, canManage }: { licence: SoldLicense; 
       <h3 className="text-[13.5px] font-medium text-ink">Invoices</h3>
       {invoices.isError && <Callout tone="critical">{problemMessage(invoices.error, "Couldn't load the invoices.")}</Callout>}
       {invoices.isPending && <Skeleton className="h-10" />}
-      {invoices.data && !invoices.data.ready && <Callout tone="warning">Enter MENO&rsquo;s billing details before raising an invoice.</Callout>}
+      {invoices.data && !invoices.data.ready && <Callout tone="warning">Enter Marunthagam&rsquo;s billing details before raising an invoice.</Callout>}
       {invoices.data && list.length === 0 && <p className="text-[12.5px] text-ink-3">No invoice yet.</p>}
       <ul className="flex flex-col divide-y divide-line text-[12.5px]">
         {list.map((i) => (

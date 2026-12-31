@@ -13,7 +13,7 @@ test.describe("medicine details", () => {
 
     await page.getByRole("link", { name: "Pantoprazole 40 Tablet" }).click();
     await expect(page.getByRole("heading", { name: "Pantoprazole 40 Tablet" })).toBeVisible();
-    await expect(page.getByTestId("item-details")).toContainText("Stock by branch");
+    await expect(page.getByTestId("item-details")).toContainText("Stock and batches");
     await expect(page.getByTestId("item-details")).toContainText("Substitutes");
     await expect(page.getByText("No changes recorded yet.")).toBeVisible();
 

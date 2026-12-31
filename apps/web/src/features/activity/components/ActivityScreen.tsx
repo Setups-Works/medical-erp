@@ -1,22 +1,22 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ActivityItem } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, PageHeader, Pagination, Select, Skeleton } from "@meno/ui";
+import type { ActivityItem } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, PageHeader, Pagination, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ANY, actionTint, dayRange, formatDateTime } from "@/features/reports/utils";
 import { ACTIVITY_PAGE_SIZE, useActivity, useActivityOptions, type ActivityFilter } from "../queries";
 
-type Picked = { userId: string; module: string; fromDay: string; toDay: string };
+type Picked = { userId: string; module: string; branchId: string; fromDay: string; toDay: string };
 
-const NO_FILTERS: Picked = { userId: ANY, module: ANY, fromDay: "", toDay: "" };
+const NO_FILTERS: Picked = { userId: ANY, module: ANY, branchId: ANY, fromDay: "", toDay: "" };
 
 /**
  * Activity timeline (/activity, DSH-07): what people in the business did recently, newest first, one line each.
- * Filters: period, person and area of the product. It shows summaries only; the before / after values stay in the
- * Audit report. Needs audit.activity.view (the API checks every call). Not built: a branch filter, because audit
- * entries don't record a branch.
+ * Filters: period, person, area of the product and branch. It shows summaries only; the before / after values stay in the
+ * Audit report. Needs audit.activity.view (the API checks every call). An entry about
+ * the whole business, or from before branches were recorded, has no branch.
  */
 export function ActivityScreen() {
   const permissions = usePermissions();
@@ -29,6 +29,7 @@ export function ActivityScreen() {
     () => ({
       userId: picked.userId === ANY ? undefined : picked.userId,
       module: picked.module === ANY ? undefined : (picked.module as ActivityFilter["module"]),
+      branchId: picked.branchId === ANY ? undefined : picked.branchId,
       ...dayRange(picked.fromDay, picked.toDay),
     }),
     [picked],
@@ -55,6 +56,8 @@ export function ActivityScreen() {
   const people = [{ value: ANY, label: "Everyone" }, ...(options.data?.people ?? []).map((p) => ({ value: p.id ?? "", label: p.name ?? "" }))];
   const areas = [{ value: ANY, label: "Every area" }, ...(options.data?.modules ?? []).map((m) => ({ value: m.code ?? "", label: m.label ?? "" }))];
 
+  const branches = [{ value: ANY, label: "Every branch" }, ...(options.data?.branches ?? []).map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))];
+
   return (
     <div className="flex flex-col gap-4" data-testid="activity">
       <PageHeader
@@ -76,8 +79,13 @@ export function ActivityScreen() {
         <Field label="Area">
           <Select value={picked.module} onValueChange={(v) => pick({ module: v })} options={areas} />
         </Field>
+        {branches.length > 2 && (
+          <Field label="Branch">
+            <Select value={picked.branchId} onValueChange={(v) => pick({ branchId: v })} options={branches} />
+          </Field>
+        )}
       </FilterBar>
-      <p className="text-[12.5px] text-ink-3">Shows the whole business. Filtering by branch isn&rsquo;t available yet because activity doesn&rsquo;t record a branch.</p>
+      {picked.branchId !== ANY && <p className="text-[12.5px] text-ink-3">Work that is not tied to one branch, and work from before branches were recorded, isn&rsquo;t listed here.</p>}
 
       {activity.isError ? (
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void activity.refetch()} data-testid="activity-retry">Try again</Button>}>
@@ -107,7 +115,7 @@ function Row({ item }: { item: ActivityItem }) {
       <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <p className="text-[13.5px] text-ink">{item.summary}</p>
         <p className="text-[12px] text-ink-3">
-          <span className="font-mono">{formatDateTime(item.at)}</span> · {item.userName ?? "System"} · {item.moduleLabel}
+          <span className="font-mono">{formatDateTime(item.at)}</span> · {item.userName ?? "System"} · {item.moduleLabel}{item.branchName ? ` · ${item.branchName}` : ""}
         </p>
       </div>
       <Badge tint={actionTint(item.action)}>{item.actionLabel}</Badge>

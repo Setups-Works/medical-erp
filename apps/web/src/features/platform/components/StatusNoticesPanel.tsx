@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { StatusNotice } from "@meno/api-client";
-import { Badge, Button, formatInstantInZone } from "@meno/ui";
+import type { StatusNotice } from "@marunthagam/api-client";
+import { Badge, Button, formatInstantInZone } from "@marunthagam/ui";
 import { IMPACT, KIND, PHASE } from "@/features/status/labels";
 import { useServiceStatus } from "@/features/status/queries";
 import { STATUS_ZONE, useStatusNotices } from "../statusQueries";

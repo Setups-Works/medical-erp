@@ -2,7 +2,7 @@
 
 Implementation detail per module (endpoints, rules, error codes, events, tests): [BACKEND_IMPLEMENTATION.md](BACKEND_IMPLEMENTATION.md) §6.
 
-Package root: `com.setupsworks.meno.modules.<module>`. Each module has `api / web / service / domain / repository / mapper`. Only `api` is visible to other modules.
+Package root: `com.setupsworks.marunthagam.modules.<module>`. Each module has `api / web / service / domain / repository / mapper`. Only `api` is visible to other modules.
 
 Base-plan names are kept as **sub-domains** inside fewer, larger modules so beginners have fewer boundaries to manage.
 
@@ -46,5 +46,5 @@ Base-plan names are kept as **sub-domains** inside fewer, larger modules so begi
 
 1. Create `modules/<name>/{api,web,service,domain,repository,mapper}` + `package-info.java`.
 2. Add a row to the table above and to [ARCHITECTURE.md](ARCHITECTURE.md) §4 diagram.
-3. Add `modules/<name>/AGENTS.md` from the template in `backend/meno-api/AGENTS.md`.
+3. Add `modules/<name>/AGENTS.md` from the template in `backend/marunthagam-api/AGENTS.md`.
 4. Migrations, RLS, permissions (`<module>.<resource>.<action>`), audit, tests incl. cross-tenant.

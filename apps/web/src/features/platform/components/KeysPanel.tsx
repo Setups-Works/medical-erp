@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { securityKeyLabel, type SecurityKeyLabelForm, type SecurityKeyLabelValues } from "@meno/validation";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { securityKeyLabel, type SecurityKeyLabelForm, type SecurityKeyLabelValues } from "@marunthagam/validation";
 import { formatDateTime } from "@/features/reports/utils";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAllKeys, useMyKeys, usePrivilegedOptions, useRegisterKey, useRemoveKey } from "../privilegedQueries";

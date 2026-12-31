@@ -1,7 +1,7 @@
 "use client";
 
 import { forwardRef } from "react";
-import { Button, cn, type ButtonProps } from "@meno/ui";
+import { Button, cn, type ButtonProps } from "@marunthagam/ui";
 import { initials } from "./initials";
 
 /** Opens the account menu: initials in a circle, with the name and a note beside them when there is room (`row`). */

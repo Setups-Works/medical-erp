@@ -2,7 +2,7 @@
   "name": "desktop",
   "version": "0.1.0",
   "private": true,
-  "description": "MENO desktop shell (Electron): runs the apps/web static build.",
+  "description": "Marunthagam desktop shell (Electron): runs the apps/web static build.",
   "main": "dist/main/index.js",
   "scripts": {
     "build": "node scripts/build.mjs",
@@ -10,6 +10,10 @@
     "start": "pnpm build && electron .",
     "dev": "node scripts/dev.mjs",
     "test": "vitest run",
+    "smoke": "pnpm build && node tests/smoke/smoke.mjs",
+    "smoke:kept": "pnpm build && node tests/smoke/kept.mjs",
+    "journey": "pnpm build && node tests/smoke/journey.mjs",
+    "measure": "pnpm build && node tests/smoke/measure.mjs",
     "typecheck": "tsc --noEmit",
     "pack": "pnpm build:web && pnpm build && electron-builder --dir",
     "dist": "pnpm build:web && pnpm build && electron-builder --publish never",
@@ -29,7 +33,7 @@
   },
   "build": {
     "appId": "com.setupsworks.meno",
-    "productName": "MENO",
+    "productName": "Marunthagam",
     "copyright": "Setups Works",
     "directories": {
       "output": "release",
@@ -45,6 +49,7 @@
     "asar": true,
     "files": [
       "dist/**",
+      "resources/icons/icon.png",
       "package.json"
     ],
     "extraResources": [
@@ -65,13 +70,28 @@
       "category": "public.app-category.business",
       "icon": "resources/icons/icon.icns",
       "target": [
-        "dmg",
-        "zip"
+        {
+          "target": "dmg",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "arm64",
+            "x64"
+          ]
+        }
       ],
-      "hardenedRuntime": false
+      "hardenedRuntime": false,
+      "extendInfo": {
+        "NSCameraUsageDescription": "Marunthagam uses the camera to read barcodes."
+      }
     },
     "dmg": {
-      "title": "MENO ${version}"
+      "title": "Marunthagam ${version}"
     },
     "win": {
       "icon": "resources/icons/icon.png",
@@ -80,6 +100,7 @@
       ]
     },
     "nsis": {
+      "artifactName": "${productName}-Setup-${version}.${ext}",
       "oneClick": false,
       "allowToChangeInstallationDirectory": true
     }

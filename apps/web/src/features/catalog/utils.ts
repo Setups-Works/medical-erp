@@ -1,8 +1,8 @@
-import { isApiError, type ItemListOptions, type DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import { isApiError, type ItemListOptions, type DrugSchedule, ScheduleRuleRequest, Brand, BrandUpdateRequest, Manufacturer, ManufacturerRequest, Unit, NewUnitRequest, UnitUpdateRequest, Category, NewBrandRequest, NewCompositionRequest, ItemDetail, ItemUpdateRequest, StorageCondition, StorageConditionRequest } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 import { idOf, newMasterName } from "./addUtils";
 import { problemMessage } from "@/lib/problem";
-import type { UnitForm, ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@meno/validation";
+import type { UnitForm, ScheduleRuleForm, ManufacturerForm, BrandForm, CompositionForm, CompositionLineForm, ItemForm, StorageConditionForm } from "@marunthagam/validation";
 
 /** The value the filter selects use for "no filter" (Radix Select can't hold an empty value). */
 export const ANY = "ANY";

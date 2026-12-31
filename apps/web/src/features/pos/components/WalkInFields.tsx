@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Checkbox, Input, Select } from "@meno/ui";
+import { Button, Checkbox, Input, Select } from "@marunthagam/ui";
 import { walkInProblems, type WalkInDetails } from "../walkIn";
 
 /** POS-30: optional details of a walk-in, kept on this bill only. */

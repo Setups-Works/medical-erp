@@ -1,6 +1,6 @@
-import type { SalesTarget, SalesTargetCreateRequest, SalesTargetUpdateRequest } from "@meno/api-client";
-import { formatMoney, type SelectOption, type Tint } from "@meno/ui";
-import type { SalesTargetValues } from "@meno/validation";
+import type { SalesTarget, SalesTargetCreateRequest, SalesTargetUpdateRequest } from "@marunthagam/api-client";
+import { formatMoney, type SelectOption, type Tint } from "@marunthagam/ui";
+import type { SalesTargetValues } from "@marunthagam/validation";
 
 export type TargetScope = SalesTargetCreateRequest["scope"];
 

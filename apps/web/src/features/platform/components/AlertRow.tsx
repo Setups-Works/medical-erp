@@ -1,7 +1,7 @@
 "use client";
 
-import type { SecurityAlert } from "@meno/api-client";
-import { Badge, Button, Callout } from "@meno/ui";
+import type { SecurityAlert } from "@marunthagam/api-client";
+import { Badge, Button, Callout } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { formatDateTime } from "@/features/reports/utils";
 import { useHandleAlert } from "../securityQueries";

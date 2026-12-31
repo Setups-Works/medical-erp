@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { DisclosureCredit, SecurityOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, isoDateInZone } from "@meno/ui";
-import { disclosureCredit, type DisclosureCreditForm as Values, type DisclosureCreditValues } from "@meno/validation";
+import type { DisclosureCredit, SecurityOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, Input, Select, isoDateInZone } from "@marunthagam/ui";
+import { disclosureCredit, type DisclosureCreditForm as Values, type DisclosureCreditValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateDisclosureCredit, useUpdateDisclosureCredit } from "../disclosureQueries";
 

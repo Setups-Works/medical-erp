@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, Skeleton, formatDate } from "@meno/ui";
+import { Callout, Skeleton, formatDate } from "@marunthagam/ui";
 import { AuthHeading, AuthShell } from "@/features/auth/components/AuthShell";
 import { problemMessage } from "@/lib/problem";
 import { useDisclosurePolicy } from "../queries";
@@ -15,7 +15,7 @@ export function DisclosureScreen() {
   const p = policy.data;
   return (
     <AuthShell wide>
-      <AuthHeading title="Report a security problem" description="If you find a weakness in MENO, tell us. We will thank you and fix it." />
+      <AuthHeading title="Report a security problem" description="If you find a weakness in Marunthagam, tell us. We will thank you and fix it." />
       {policy.isPending ? (
         <Skeleton className="h-48" aria-busy="true" />
       ) : policy.isError || !p ? (
@@ -27,7 +27,7 @@ export function DisclosureScreen() {
             {p.contactEmail ? (
               <p className="text-[14px] text-ink-2">
                 Write to{" "}
-                <a href={`mailto:${p.contactEmail}?subject=${encodeURIComponent("MENO security report")}`} className="font-medium text-ink underline" data-testid="disclosure-contact">{p.contactEmail}</a>.
+                <a href={`mailto:${p.contactEmail}?subject=${encodeURIComponent("Marunthagam security report")}`} className="font-medium text-ink underline" data-testid="disclosure-contact">{p.contactEmail}</a>.
                 {p.securityTxtUrl && (
                   <>
                     {" "}The same details are in{" "}
@@ -36,7 +36,7 @@ export function DisclosureScreen() {
                 )}
               </p>
             ) : (
-              <p className="text-[14px] text-ink-2" data-testid="disclosure-no-contact">A security contact has not been set up yet. Ask your MENO support contact.</p>
+              <p className="text-[14px] text-ink-2" data-testid="disclosure-no-contact">A security contact has not been set up yet. Ask your Marunthagam support contact.</p>
             )}
             <List lines={p.howToReport ?? []} />
           </section>

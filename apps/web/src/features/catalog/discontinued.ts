@@ -2,9 +2,9 @@
  * Pure helpers for Discontinued items (CAT-28): dates, form <-> request, which medicines may be picked, and where an API
  * error belongs. Kept apart from utils.ts so the screen's logic is unit-tested without React.
  */
-import type { DiscontinueRequest, DiscontinuedItem, ItemSummary } from "@meno/api-client";
-import { isApiError } from "@meno/api-client";
-import { DISCONTINUE_REASON_MAX, type DiscontinueForm } from "@meno/validation";
+import type { DiscontinueRequest, DiscontinuedItem, ItemSummary } from "@marunthagam/api-client";
+import { isApiError } from "@marunthagam/api-client";
+import { DISCONTINUE_REASON_MAX, type DiscontinueForm } from "@marunthagam/validation";
 
 /** Today as yyyy-MM-dd in the browser's local time: the date field is a calendar day, not an instant. */
 export function todayIso(now: Date = new Date()): string {

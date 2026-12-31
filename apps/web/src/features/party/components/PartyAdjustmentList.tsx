@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Badge, Button, Callout, Field, Input, formatMoney } from "@meno/ui";
-import { reverseAdjustmentForm, type ReverseAdjustmentFormValues } from "@meno/validation";
+import { Badge, Button, Callout, Field, Input, formatMoney } from "@marunthagam/ui";
+import { reverseAdjustmentForm, type ReverseAdjustmentFormValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError } from "@/lib/problem";
 import { useReverseAdjustment } from "../adjustmentQueries";

@@ -43,6 +43,7 @@ test.describe("cheque management", () => {
     await page.getByTestId("cheque-reason").fill("Spoiled in printing");
     await page.getByTestId("cheque-reason-save").click();
     await expect(page.getByTestId("leaf-list")).toContainText("Void");
+    await expect(page.getByRole("heading", { name: "Void leaf" })).toHaveCount(0);
     await page.keyboard.press("Escape");
 
     await page.getByRole("tab", { name: "Register" }).click();

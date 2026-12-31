@@ -1,11 +1,11 @@
-import { isApiError } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 export const CUSTOMER_CLAIMS_HREF = "/wholesale/claims/";
 export const NEW_CUSTOMER_CLAIM_HREF = "/wholesale/claims/new/";
 export const TRACKING_RETAILERS_HREF = "/purchase/claims/?view=retailers";
-export const CUSTOMER_CLAIM_NUMBER_SERIES_HREF = "/admin/number-series/";
+export const editCustomerClaimHref = (id: string) => `${NEW_CUSTOMER_CLAIM_HREF}?edit=${id}`;
 export const CUSTOMER_CLAIM_NOT_BUILT = "Stock is not changed and no credit note is posted: a claim is a record until you resolve it with the credit note you gave.";
 
 /** Status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
@@ -35,15 +35,15 @@ const MESSAGES: Record<string, string> = {
   COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
   COMMON_IDEMPOTENCY_MISMATCH: "This claim was already saved with different details. Reload the page and start a new claim.",
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
-  TENANCY_NUMBER_SERIES_MISSING: "Numbering for customer claims isn't set up for this branch and year. Ask the business owner to add a Customer claim series under Number series.",
-  TENANCY_NUMBER_SERIES_INACTIVE: "The customer claim series for this branch is switched off. Ask the business owner to turn it on under Number series.",
-  TENANCY_NUMBER_SERIES_EXHAUSTED: "The customer claim series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
+  TENANCY_NUMBER_SERIES_MISSING: "Numbering for customer claims isn't set up for this branch and year.",
+  TENANCY_NUMBER_SERIES_INACTIVE: "The customer claim series for this branch is switched off.",
+  TENANCY_NUMBER_SERIES_EXHAUSTED: "The customer claim series for this branch has run out of numbers.",
   RETURNS_CUSTOMER_CLAIM_NOT_FOUND: "This claim doesn't exist any more.",
   RETURNS_CUSTOMER_CLAIM_NOT_OPEN: "This claim is already closed, so it can't be changed. The list has been reloaded.",
   RETURNS_CUSTOMER_CLAIM_CUSTOMER_INACTIVE: "This customer is not active, so you can't record a claim for them.",
   RETURNS_CUSTOMER_CLAIM_INVOICE_REF_INVALID: "The bill number is too long.",
-  RETURNS_CLAIM_NO_BRANCH: "You are not assigned to a branch yet. Ask the owner to add you to one.",
-  RETURNS_CLAIM_NO_FINANCIAL_YEAR: "There is no financial year set up for today. Ask the business owner to add it.",
+  RETURNS_CLAIM_NO_BRANCH: "You are not assigned to a branch yet.",
+  RETURNS_CLAIM_NO_FINANCIAL_YEAR: "There is no financial year set up for today.",
   RETURNS_CLAIM_BRANCH_REQUIRED: "Choose the branch the claim is recorded at.",
   RETURNS_CLAIM_BRANCH_INVALID: "Choose one of the branches you work at.",
   RETURNS_CLAIM_TYPE_INVALID: "Choose what the claim is for.",
@@ -73,8 +73,6 @@ export function customerClaimErrorMessage(error: unknown, fallback: string): str
 
 const STALE = new Set(["COMMON_VERSION_CONFLICT", "RETURNS_CUSTOMER_CLAIM_NOT_OPEN"]);
 export const isCustomerClaimStale = (error: unknown) => isApiError(error) && STALE.has(error.code);
-export const isCustomerClaimNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
-
 /** Today in the person's own timezone as yyyy-mm-dd (a date picker's max, never a server date). */
 export const todayIso = () => {
   const n = new Date();

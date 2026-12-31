@@ -1,6 +1,6 @@
 /**
  * Racks (CAT-07) and stock adjustments (INV-07): mirror RackController and StockAdjustmentController / AdjustmentRules
- * in meno-api. The API has the last word (a taken rack code, a decrease below zero, the reason's direction are answered
+ * in marunthagam-api. The API has the last word (a taken rack code, a decrease below zero, the reason's direction are answered
  * there). Quantities stay strings (AGENTS.md rule 5); the only checks here are on their text.
  */
 import { z } from "zod";
@@ -196,3 +196,37 @@ export const batchStatusSchema = z.object({
         .max(BATCH_REASON_MAX, `Keep the reason within ${BATCH_REASON_MAX} characters.`),
     ),
 });
+
+// ---------------------------------------------------------------- MRP revision (INV-19)
+
+/** Same pattern as MrpRevisionController: up to 9 digits and 2 decimals. */
+const PRICE_PATTERN = /^[0-9]{1,9}(\.[0-9]{1,2})?$/;
+const PRICE_MESSAGE = "Enter a price with up to 2 decimals, like 42.50.";
+
+/** Mirrors MrpRevisionService: the PTR can't be more than the MRP; the date is today or within a year (the API checks the end). */
+export const mrpRevisionForm = (today: string) =>
+  z
+    .object({
+      mrp: z.string().trim().refine((v) => PRICE_PATTERN.test(v), PRICE_MESSAGE).refine((v) => !PRICE_PATTERN.test(v) || units(v) > 0n, "The MRP must be more than zero."),
+      ptr: z.string().trim().refine((v) => v === "" || PRICE_PATTERN.test(v), PRICE_MESSAGE),
+      effectiveFrom: z.string().refine((v) => v >= today, "Choose today or a later day."),
+      reason: z.string().transform(tidy).pipe(z.string().min(3, "Give a reason of at least 3 characters.").max(200, "Keep the reason within 200 characters.")),
+    })
+    .superRefine((v, ctx) => {
+      if (PRICE_PATTERN.test(v.mrp) && PRICE_PATTERN.test(v.ptr) && units(v.ptr) > units(v.mrp)) {
+        ctx.addIssue({ code: "custom", path: ["ptr"], message: "The PTR can't be more than the MRP." });
+      }
+    });
+
+// ---------------------------------------------------------------- damaged stock moves (MKT-04)
+
+/** Mirrors DamagedMoveRequest; `most` is what the batch has in damaged stock (the API checks it again). */
+export const damagedMoveForm = (most: string) =>
+  z.object({
+    qty: z
+      .string()
+      .trim()
+      .refine((v) => /^[0-9]{1,9}(\.[0-9]{1,3})?$/.test(v) && units(v) > 0n, "Enter a quantity above zero, up to 3 decimals.")
+      .refine((v) => !/^[0-9]{1,9}(\.[0-9]{1,3})?$/.test(v) || !/^[0-9]+(\.[0-9]{1,4})?$/.test(most) || units(v) <= units(most), "There isn't that much in damaged stock."),
+    note: z.string().transform(tidy).pipe(z.string().min(3, "Give a reason of at least 3 characters.").max(200, "Keep the reason within 200 characters.")),
+  });

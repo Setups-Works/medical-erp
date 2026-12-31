@@ -1,6 +1,6 @@
 import { format, parseISO } from "date-fns";
-import { formatFileSize, type Tint } from "@meno/ui";
-import { isApiError, type ImportJobView, type ImportTypeView } from "@meno/api-client";
+import { formatFileSize, type Tint } from "@marunthagam/ui";
+import { isApiError, type ImportJobView, type ImportTypeView } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 
 export type JobStatus = ImportJobView["status"];

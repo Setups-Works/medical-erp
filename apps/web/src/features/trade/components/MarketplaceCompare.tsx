@@ -2,9 +2,9 @@
 
 import { useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import type { MarketplaceItem, MarketplaceOffer, MarketplaceOrder, TradeCatalogueItem } from "@meno/api-client";
-import { Button, Callout, EmptyState, SearchInput, Skeleton } from "@meno/ui";
-import { isTradeQty } from "@meno/validation";
+import type { MarketplaceItem, MarketplaceOffer, MarketplaceOrder, TradeCatalogueItem } from "@marunthagam/api-client";
+import { Button, Callout, EmptyState, SearchInput, Skeleton } from "@marunthagam/ui";
+import { isTradeQty } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -65,13 +65,13 @@ export function MarketplaceCompare() {
       )}
       {q && (found.data?.unavailable ?? []).length > 0 && <Callout tone="warning">{`No answer just now from ${found.data?.unavailable?.join(", ")}. Their offers are missing here.`}</Callout>}
       {q && found.isPending && <Skeleton className="h-40" />}
-      {q && found.data && results.length === 0 && <EmptyState title="Nobody offers a medicine by that name. Link a distributor on MENO, or load a distributor's price list." />}
+      {q && found.data && results.length === 0 && <EmptyState title="Nobody offers a medicine by that name. Link a distributor on Marunthagam, or load a distributor's price list." />}
       {q && results.map((i) => <MarketplaceOffers key={i.itemId ?? i.offers?.[0]?.key} item={i} inBasket={lines.some((l) => i.itemId && l.item.itemId === i.itemId)} onAdd={add} onMatch={setMatching} />)}
       {!q && lines.length === 0 && placed.length === 0 && (
         <EmptyState
           title={
             <>
-              Search for a medicine to compare distributors. Those on MENO answer live.{" "}
+              Search for a medicine to compare distributors. Those on Marunthagam answer live.{" "}
               <Link href="/wholesale/distributor-orders/" className="font-medium text-ink underline">
                 Link one with its code
               </Link>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { hoursText, parseHours, storePageForm } from "@meno/validation";
+import { hoursText, parseHours, storePageForm } from "@marunthagam/validation";
 import { orderLink } from "@/features/branches/storePage";
 
 describe("store page", () => {

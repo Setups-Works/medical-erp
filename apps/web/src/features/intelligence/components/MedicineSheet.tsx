@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { IntelligenceMedicine } from "@meno/api-client";
-import { Callout, Sheet, formatDate } from "@meno/ui";
+import type { IntelligenceMedicine } from "@marunthagam/api-client";
+import { Callout, Sheet, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useFlaggedMedicine } from "../queries";
 import { medicineReason } from "../utils";
@@ -33,7 +33,7 @@ export function MedicineSheet({ row, onClose }: { row: IntelligenceMedicine | nu
             </section>
           </>
         )}
-        {row?.itemId && <Link href={`/masters/items/detail?id=${encodeURIComponent(row.itemId)}`} className="text-[13px] text-ink underline underline-offset-2">Open medicine</Link>}
+        {row?.itemId && <Link href={`/masters/items/detail/?id=${encodeURIComponent(row.itemId)}`} className="text-[13px] text-ink underline underline-offset-2">Open medicine</Link>}
       </div>
     </Sheet>
   );

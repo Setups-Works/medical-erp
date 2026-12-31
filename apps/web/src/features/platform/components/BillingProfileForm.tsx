@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { BillingProfile } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, Input, Skeleton, Textarea } from "@meno/ui";
-import { billingProfileForm, type BillingProfileValues } from "@meno/validation";
+import type { BillingProfile } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, Input, Skeleton, Textarea } from "@marunthagam/ui";
+import { billingProfileForm, type BillingProfileValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useBillingProfile, useSaveBillingProfile } from "../licenseInvoiceQueries";
 
@@ -44,7 +44,7 @@ function Form({ profile, onDone }: { profile?: BillingProfile; onDone: () => voi
     <form onSubmit={submit} noValidate className="flex flex-col gap-3" data-testid="billing-profile">
       {error && <Callout tone="critical">{error}</Callout>}
       <Callout tone="info">Confirm the service code and rate with your CA: they are printed on every invoice.</Callout>
-      {input("legalName", "MENO's legal name")}
+      {input("legalName", "Marunthagam's legal name")}
       <Field label="Address" error={errors.address?.message}>
         <Textarea rows={2} maxLength={500} {...form.register("address")} />
       </Field>
@@ -65,7 +65,7 @@ function Form({ profile, onDone }: { profile?: BillingProfile; onDone: () => voi
   );
 }
 
-/** MENO's own GST details, used on license invoices. */
+/** Marunthagam's own GST details, used on license invoices. */
 export function BillingProfileForm({ onDone }: { onDone: () => void }) {
   const profile = useBillingProfile();
   if (profile.isError) return <Callout tone="critical">{problemMessage(profile.error, "Couldn't load the billing details.")}</Callout>;

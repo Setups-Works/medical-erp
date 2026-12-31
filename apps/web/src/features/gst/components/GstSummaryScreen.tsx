@@ -5,8 +5,8 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, Input, PageHeader, Select, formatDate, formatMoney } from "@meno/ui";
-import { gstFilingForm, type GstFilingValues } from "@meno/validation";
+import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, Input, PageHeader, Select, formatDate, formatMoney } from "@marunthagam/ui";
+import { gstFilingForm, type GstFilingValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -34,7 +34,7 @@ export function GstSummaryScreen() {
   const current = summary.data?.months?.[0];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader eyebrow="GST & Compliance" title="GST summary" description="From your posted bills and purchases. MENO prepares returns; you file them on the GST portal." />
+      <PageHeader eyebrow="GST & Compliance" title="GST summary" description="From your posted bills and purchases. Marunthagam prepares returns; you file them on the GST portal." />
       <nav className="flex flex-wrap gap-3" aria-label="GST pages">
         {LINKS.map(([href, label]) => (
           <Link key={href} href={href} className="text-[13px] font-medium text-ink underline">

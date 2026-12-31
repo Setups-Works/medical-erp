@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Icon, OtpInput, Skeleton } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Icon, OtpInput, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useSessionUser } from "@/lib/session";
 import { useConfirmEmail, useResendEmail, useSendMobileOtp, useSession, useVerificationStatus, useVerifyMobile } from "../queries";
@@ -116,7 +116,7 @@ function MobileCard({ verified }: { verified: boolean }) {
   const verify = useVerifyMobile();
   const [code, setCode] = useState("");
   const countdown = useCountdown();
-  // meno-api answers 503 NOTIFICATION_CHANNEL_DISABLED while no SMS provider is configured (INT-02); older APIs 404.
+  // marunthagam-api answers 503 NOTIFICATION_CHANNEL_DISABLED while no SMS provider is configured (INT-02); older APIs 404.
   const notBuilt =
     isApiError(send.error) && (send.error.code === "NOTIFICATION_CHANNEL_DISABLED" || send.error.status === 404 || send.error.status === 405);
 

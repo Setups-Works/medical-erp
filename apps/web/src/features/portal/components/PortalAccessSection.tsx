@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PortalAccess, PortalLink, TradeConnections } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataTable, Dialog, formatDate } from "@meno/ui";
+import type { PortalAccess, PortalLink, TradeConnections } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataTable, Dialog, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEndPortalAccess, useNewPortalLink, usePortalAccesses, useSetPortalStockView } from "../accessQueries";
 import { accessStatus } from "../utils";
@@ -11,7 +11,7 @@ import { GivePortalAccessDialog, PortalLinkCard } from "./GivePortalAccessDialog
 
 const ref = (a: PortalAccess) => ({ id: a.id ?? "", version: a.version ?? 0 });
 
-/** The distributor's side of /portal: which customers without MENO may order in the browser. Needs trade.connection.manage. */
+/** The distributor's side of /portal: which customers without Marunthagam may order in the browser. Needs trade.connection.manage. */
 export function PortalAccessSection({ branches }: { branches: NonNullable<TradeConnections["branches"]> }) {
   const accesses = usePortalAccesses();
   const newLink = useNewPortalLink();
@@ -24,7 +24,7 @@ export function PortalAccessSection({ branches }: { branches: NonNullable<TradeC
     <section className="flex flex-col gap-3" aria-label="Retailer portal" data-testid="portal-accesses">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h2 className="text-[15px] font-medium text-ink">Customers without MENO</h2>
+          <h2 className="text-[15px] font-medium text-ink">Customers without Marunthagam</h2>
           <p className="text-[13px] text-ink-3">They order in their browser at their own rates, and see their orders and what they owe you.</p>
         </div>
         <Button size="sm" variant="outline" onClick={() => setGiving(true)} data-testid="portal-give">

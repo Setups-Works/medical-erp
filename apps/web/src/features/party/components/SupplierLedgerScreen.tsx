@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type SupplierLedgerEntry } from "@meno/api-client";
-import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, Select, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import { supplierLedgerFilter } from "@meno/validation";
+import { isApiError, type SupplierLedgerEntry } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, Select, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { supplierLedgerFilter } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { LEDGER_PAGE_SIZE, useSupplierLedger } from "../queries";

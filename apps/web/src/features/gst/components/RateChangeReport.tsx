@@ -1,7 +1,7 @@
 "use client";
 
-import type { RateChangeLine, RateChangeTotals } from "@meno/api-client";
-import { Badge, formatCount, formatMoney } from "@meno/ui";
+import type { RateChangeLine, RateChangeTotals } from "@marunthagam/api-client";
+import { Badge, formatCount, formatMoney } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { changeStatusBadge, rateMoveText } from "../utils";
 

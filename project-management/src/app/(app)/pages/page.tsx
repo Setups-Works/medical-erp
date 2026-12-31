@@ -89,7 +89,7 @@ export default function PagesPage() {
     <div className="mx-auto max-w-[1180px]">
       <PageHeader
         title="Pages"
-        subtitle="Every MENO screen from PAGES.md. Tick BE when its endpoints are in meno-api, FE when the screen is wired to them, QA when it passes test. Tick the page when it is accepted. The chips show the status of the features behind it."
+        subtitle="Every Marunthagam screen from PAGES.md. Tick BE when its endpoints are in marunthagam-api, FE when the screen is wired to them, QA when it passes test. Tick the page when it is accepted. The chips show the status of the features behind it."
       />
       <div className="card mb-4 flex flex-wrap items-center gap-4 p-4">
         <div className="min-w-48 flex-1">

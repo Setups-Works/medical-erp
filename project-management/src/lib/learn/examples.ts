@@ -3,7 +3,7 @@ import { m } from "./money";
 
 /*
  * Demo business used by every lesson. All names, GSTINs and licence numbers are made up
- * (AGENTS.md §9: never real customer data). GST rates here are illustrative: MENO reads the real rate
+ * (AGENTS.md §9: never real customer data). GST rates here are illustrative: Marunthagam reads the real rate
  * from `hsn_tax` for the document date and never hard-codes it.
  */
 

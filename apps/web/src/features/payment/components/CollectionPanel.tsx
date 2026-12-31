@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { isApiError, type CustomerOutstandingInvoice } from "@meno/api-client";
-import { Button, Callout, Card, DataTable, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type CustomerOutstandingInvoice } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataTable, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { useCreditList } from "@/features/credit/queries";
 import { balanceText, customerOutstandingHref } from "@/features/party/utils";
 import { useCustomerOutstanding } from "@/features/party/queries";

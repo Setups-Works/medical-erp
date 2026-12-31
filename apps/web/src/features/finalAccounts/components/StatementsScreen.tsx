@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Callout, Card, PageHeader, formatMoney } from "@meno/ui";
+import { Callout, Card, PageHeader, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useFinalAccounts } from "../queries";

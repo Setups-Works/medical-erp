@@ -40,6 +40,13 @@ describe("partyForm", () => {
     }
   });
 
+  it("needs no address only where the form says it is optional (POS new customer)", () => {
+    const person: PartyFormInput = { ...base(), registrationType: "UNREGISTERED", gstin: "", addresses: [] };
+    expect(firstMessage(person)).toBe("Add the billing address.");
+    const r = partyForm(rules, codes, { addressOptional: true }).safeParse(person);
+    expect(r.success && toPartyRequest(r.data).addresses).toEqual([]);
+  });
+
   it("follows the GSTIN rule of the registration type", () => {
     expect(firstMessage({ ...base(), gstin: "" })).toMatch(/needs one/);
     expect(firstMessage({ ...base(), registrationType: "UNREGISTERED" })).toMatch(/no GSTIN/);

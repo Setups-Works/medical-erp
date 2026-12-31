@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Reliability, ReliabilityDrill } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, Field, Input, formatDate, type DataColumn } from "@meno/ui";
-import { restoreDrillForm } from "@meno/validation";
+import type { Reliability, ReliabilityDrill } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, Field, Input, formatDate, type DataColumn } from "@marunthagam/ui";
+import { restoreDrillForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useRecordRestoreDrill } from "../reliabilityQueries";

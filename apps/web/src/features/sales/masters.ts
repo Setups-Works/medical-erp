@@ -1,7 +1,7 @@
-import type { DocumentMaster, DocumentMasterUpdateRequest, NewDocumentMasterRequest } from "@meno/api-client";
-import { DOCUMENT_MASTER_FIELDS, emptyDocumentMasterForm, masterMobileDigits, type DocumentMasterFormInput, type DocumentMasterKind } from "@meno/validation";
+import type { DocumentMaster, DocumentMasterUpdateRequest, NewDocumentMasterRequest } from "@marunthagam/api-client";
+import { DOCUMENT_MASTER_FIELDS, emptyDocumentMasterForm, masterMobileDigits, type DocumentMasterFormInput, type DocumentMasterKind } from "@marunthagam/validation";
 
-/** What each kind is called on screen, and the words for its empty list. Field limits and rules live in @meno/validation. */
+/** What each kind is called on screen, and the words for its empty list. Field limits and rules live in @marunthagam/validation. */
 export type MasterKindInfo = {
   kind: DocumentMasterKind;
   tab: string;

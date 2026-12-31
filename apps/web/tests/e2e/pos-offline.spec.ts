@@ -17,10 +17,38 @@ async function desktopShell(page: Page) {
         device: { get: async () => ({ id: "0192f3a4-0000-7000-8000-000000000001", name: "Counter PC" }), set: async () => true, wipe: async () => true },
         offline: {
           add: async (bill: Bill) => (write("bills", [...read<Bill[]>("bills", []), bill]), true),
+          // Numbered from the series in the copy, as the desktop app does.
+          issue: async ({ docType, ...bill }: Bill & { docType: string }) => {
+            const copy = JSON.parse(read<string | null>("catalogue", null) ?? "null") as { catalogue: { extras?: { series: { docType: string; start: string; padding: number }[] } } } | null;
+            const series = copy?.catalogue.extras?.series.find((x) => x.docType === docType);
+            const next = read<number>(`next.${docType}`, 1);
+            write(`next.${docType}`, next + 1);
+            const docNo = series ? series.start + String(next).padStart(series.padding, "0") : null;
+            const body = JSON.parse(bill.payload) as { offline: object };
+            write("bills", [...read<Bill[]>("bills", []), { ...bill, payload: JSON.stringify({ ...body, offline: { ...body.offline, ...(docNo ? { docNo } : {}) } }) }]);
+            return { docNo };
+          },
           pending: async () => read<Bill[]>("bills", []).map((b) => ({ ...b, deviceId: "0192f3a4-0000-7000-8000-000000000001", issuedAt: new Date().toISOString(), signature: "c3ludGhldGlj" })),
           remove: async (key: string) => (write("bills", read<Bill[]>("bills", []).filter((b) => b.key !== key)), true),
         },
-        catalogue: slot("catalogue"),
+        held: {
+          put: async (bill: { key: string; json: string }) => (write("held", [...read<{ key: string }[]>("held", []), bill]), true),
+          list: async () => read("held", []),
+          remove: async (key: string) => (write("held", read<{ key: string }[]>("held", []).filter((b) => b.key !== key)), true),
+        },
+        // One part, as the mock server sends it: a refresh brings it only when it changed.
+        catalogue: {
+          ...slot("catalogue"),
+          apply: async (c: { head: string; parts: { no: number; hash: string; items: string }[]; hashes: Record<string, string> }) => {
+            const old = JSON.parse(read<string | null>("catalogue", null) ?? "null") as { parts: { no: number; hash: string; count: number }[]; catalogue: { items: unknown[] } } | null;
+            const sent = c.parts[0];
+            const items = sent ? (JSON.parse(sent.items) as unknown[]) : (old?.catalogue.items ?? []);
+            const parts = sent ? [{ no: sent.no, hash: sent.hash, count: items.length }] : (old?.parts ?? []);
+            if (parts[0]?.hash !== c.hashes[0]) return false;
+            write("catalogue", JSON.stringify({ parts, catalogue: { ...JSON.parse(c.head), items } }));
+            return true;
+          },
+        },
         session: slot("session"),
         onIdleLock: () => () => {},
       },
@@ -62,7 +90,7 @@ test.describe("Offline billing in the desktop app", () => {
     await page.getByTestId("pos-received").fill("300");
     await page.getByTestId("pos-pay").click();
 
-    await expect(page.getByRole("dialog")).toContainText("not yet numbered");
+    await expect(page.getByRole("dialog")).toContainText("Bill D1/");
     await expect(page.getByRole("dialog")).toContainText("76.00");
     expect(await kept(page)).toMatchObject([{ offline: { priced: true, total: "224.00" }, lines: [{ qty: "2" }] }]);
     await page.getByTestId("pos-new-bill").click();
@@ -78,6 +106,75 @@ test.describe("Offline billing in the desktop app", () => {
     await expect(page.getByTestId("sync-state")).toContainText("Online", { timeout: 20_000 });
     await expect(page.getByTestId("sync-waiting")).toHaveCount(0, { timeout: 20_000 });
     expect(await kept(page)).toEqual([]);
+  });
+
+  /** One strip of the first medicine that matches. */
+  const addMedicine = async (page: Page) => {
+    await page.getByTestId("pos-search").fill("acme");
+    await page.getByTestId("pos-result").first().click();
+    await page.getByTestId("pos-qty").fill("1");
+    await expect(page.getByTestId("pos-total-grand")).toHaveText(/112\.00/);
+  };
+
+  test("sells on credit within the limit and takes goods back without a connection", async ({ page }) => {
+    await cut(page, true);
+    await page.reload();
+    await expect(page.getByTestId("pos-offline-note")).toBeVisible();
+
+    // Asha may still buy for 300: two bills of 112 fit, the third doesn't.
+    for (const [i, fits] of [true, true, false].entries()) {
+      await addMedicine(page);
+      await page.getByTestId("pos-customer-open").click();
+      await page.getByLabel("Find a customer").fill("asha");
+      await page.getByRole("button", { name: /Asha Synthetic/ }).click();
+      await page.getByTestId("pos-mode-CREDIT").click();
+      await page.getByTestId("pos-pay").click();
+      if (!fits) {
+        await expect(page.getByText("Asha Synthetic has ₹76.00 left")).toBeVisible();
+        break;
+      }
+      await expect(page.getByRole("dialog")).toContainText(`0000${i + 1}`);
+      await page.getByTestId("pos-new-bill").click();
+    }
+    await page.getByTestId("pos-clear").click();
+    expect((await kept(page)).map((b) => b.payments[0].tender)).toEqual(["CREDIT", "CREDIT"]);
+
+    // Credit bills are not refunded in cash; the bill already synced is.
+    await page.getByTestId("pos-search").press("F12");
+    await expect(page.getByTestId("pos-return-bill")).toHaveCount(1);
+    await page.getByTestId("pos-return-bill").click();
+    await page.getByTestId("pos-return-qty").fill("3");
+    await expect(page.getByTestId("pos-return-problem")).toContainText("Only 2");
+    await page.getByTestId("pos-return-qty").fill("1");
+    await page.getByLabel("Reason", { exact: true }).click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("pos-return-save").click();
+    await expect(page.getByRole("dialog")).toContainText("Credit note R1/");
+    await expect(page.getByRole("dialog")).toContainText("Please give back ₹50.00");
+    expect((await kept(page)).at(-1)).toMatchObject({ kind: "RETURN", returnLines: [{ lineNo: 1, qty: "1", saleable: true }], offline: { total: "50.00" } });
+    await page.getByTestId("pos-new-bill").click();
+  });
+
+  test("holds a bill on the computer, recalls it, and hands it to the branch when the connection returns", async ({ page }) => {
+    await cut(page, true);
+    await page.reload();
+    await addMedicine(page);
+    await page.getByTestId("pos-hold").click();
+    await expect(page.getByText("Bill held on this computer")).toBeVisible();
+    await expect(page.getByTestId("pos-total-grand")).not.toHaveText(/112/);
+
+    await page.getByTestId("pos-search").press("F7");
+    await page.getByTestId("pos-recall-local").click();
+    await expect(page.getByTestId("pos-total-grand")).toHaveText(/112\.00/);
+    await page.getByTestId("pos-hold").click();
+    const waiting = () => page.evaluate(() => (JSON.parse(localStorage.getItem("e2e.held") ?? "[]") as unknown[]).length);
+    await expect.poll(waiting).toBe(1);
+
+    await cut(page, false);
+    await expect.poll(waiting, { timeout: 20_000 }).toBe(0);
+    await expect(page.getByTestId("sync-state")).toContainText("Online", { timeout: 20_000 });
+    await page.getByTestId("pos-search").press("F7");
+    await expect(page.getByTestId("pos-recall-bill").first()).toBeVisible();
   });
 
   test("Sync now works from the keyboard", async ({ page }) => {

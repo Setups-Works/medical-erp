@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader, Skeleton } from "@meno/ui";
+import { Callout, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { DocumentMasterList } from "./DocumentMasterList";
 

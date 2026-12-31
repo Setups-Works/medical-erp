@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, DataTable, Pagination, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, DataTable, Pagination, formatMoney } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";
 import { FIELD_PAGE_SIZE, useFieldVisits, type VisitFilter } from "../queries";

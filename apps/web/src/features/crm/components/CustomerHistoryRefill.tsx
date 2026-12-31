@@ -1,7 +1,7 @@
 "use client";
 
-import type { CustomerHistoryRefill as Refill, CustomerHistoryRefillItem } from "@meno/api-client";
-import { DataTable, formatDate, type TableColumn } from "@meno/ui";
+import type { CustomerHistoryRefill as Refill, CustomerHistoryRefillItem } from "@marunthagam/api-client";
+import { DataTable, formatDate, type TableColumn } from "@marunthagam/ui";
 import { REFILL_DISCLAIMER, typicalGapText } from "../utils";
 
 /**

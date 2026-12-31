@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CentralControl, OutletOverride } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DataList, Field, Input, Select, formatDate, type DataColumn } from "@meno/ui";
-import { outletOverrideForm } from "@meno/validation";
+import type { CentralControl, OutletOverride } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, DataList, Field, Input, Select, formatDate, type DataColumn } from "@marunthagam/ui";
+import { outletOverrideForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCentralRecords, useClearOutletOverride, useOutletOverrides, useSetOutletOverride } from "../queries";

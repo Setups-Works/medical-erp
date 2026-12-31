@@ -26,7 +26,7 @@ test("shows the first steps, the calls, the messages and the practice copy", asy
   await page.keyboard.press("Escape");
   const download = page.waitForEvent("download");
   await page.getByRole("button", { name: "Download OpenAPI file" }).click();
-  expect((await download).suggestedFilename()).toBe("meno-api-v1.json");
+  expect((await download).suggestedFilename()).toBe("marunthagam-api-v1.json");
 
   await page.getByRole("tab", { name: "Webhook messages" }).click();
   const messages = page.getByTestId("portal-messages");

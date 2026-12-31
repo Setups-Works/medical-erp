@@ -33,11 +33,11 @@ export const platformLicenseHandlers = [
   http.post(`${API}/:id/invoices`, async ({ request, params }) => {
     const denied = gate(request, "platform.license.manage");
     if (denied) return denied;
-    if (!profile) return problem(409, "SUBSCRIPTION_BILLING_NOT_CONFIGURED", "Enter MENO's billing details before raising an invoice.");
+    if (!profile) return problem(409, "SUBSCRIPTION_BILLING_NOT_CONFIGURED", "Enter Marunthagam's billing details before raising an invoice.");
     const b = (await request.json()) as { amount: string; buyerAddress: string };
     const l = licences.find((x) => x.id === params.id);
     // The figures are fixed sample values: the server does the GST maths, not the mock.
-    const seller = { supplierName: profile.legalName, supplierAddress: profile.address, supplierGstin: profile.gstin, sacCode: profile.sacCode, gstRate: profile.gstRate, buyerStateCode: "29", buyerStateName: "Karnataka", description: `MENO software license for ${l?.buyerName}` };
+    const seller = { supplierName: profile.legalName, supplierAddress: profile.address, supplierGstin: profile.gstin, sacCode: profile.sacCode, gstRate: profile.gstRate, buyerStateCode: "29", buyerStateName: "Karnataka", description: `Marunthagam software license for ${l?.buyerName}` };
     const invoice = { ...seller, id: crypto.randomUUID(), kind: "INVOICE", number: `MN/26-27/${String(invoices.length + 1).padStart(5, "0")}`, issuedOn: new Date().toISOString().slice(0, 10), licenseId: params.id, buyerName: l?.buyerName, buyerAddress: b.buyerAddress, taxable: b.amount, cgst: "0.00", sgst: "0.00", igst: "0.00", total: b.amount };
     invoices.unshift(invoice);
     return HttpResponse.json(invoice, { status: 201 });

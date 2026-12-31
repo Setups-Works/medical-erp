@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState, type ReactNode } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Offer, type OfferOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Input, Segmented, Select } from "@meno/ui";
-import { OFFER_NAME_MAX, offerForm, type OfferValues } from "@meno/validation";
+import { isApiError, type Offer, type OfferOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Input, Segmented, Select } from "@marunthagam/ui";
+import { OFFER_NAME_MAX, offerForm, type OfferValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useSaveOffer } from "../queries";
 import { ALL, KIND_OPTIONS, WEEKDAYS, emptyOffer, toForm, toRequest } from "../utils";

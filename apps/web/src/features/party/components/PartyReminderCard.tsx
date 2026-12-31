@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, Checkbox, Field, Input, Skeleton } from "@meno/ui";
-import { parseReminderDays, partyReminderForm, type PartyReminderFormValues } from "@meno/validation";
+import { Button, Callout, Card, Checkbox, Field, Input, Skeleton } from "@marunthagam/ui";
+import { parseReminderDays, partyReminderForm, type PartyReminderFormValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError } from "@/lib/problem";
 import { useClearReminders, useReminders, useSetReminders } from "../taxQueries";

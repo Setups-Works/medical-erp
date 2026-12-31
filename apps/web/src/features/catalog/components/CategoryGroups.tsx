@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type Category } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Skeleton } from "@meno/ui";
+import { isApiError, type Category } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useUpdateCategory } from "../queries";
 import { groupTree, type StatusFilter } from "../utils";

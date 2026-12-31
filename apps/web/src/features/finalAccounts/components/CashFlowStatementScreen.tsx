@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Callout, Card, DatePicker, Field, ReportPage, Skeleton, formatMoney } from "@meno/ui";
+import { Callout, Card, DatePicker, Field, ReportPage, Skeleton, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

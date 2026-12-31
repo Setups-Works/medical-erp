@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea } from "@meno/ui";
-import { resolveCustomerClaimFormFor, supplierClaimReasonFormFor, type ResolveCustomerClaimForm } from "@meno/validation";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea } from "@marunthagam/ui";
+import { resolveCustomerClaimFormFor, supplierClaimReasonFormFor, type ResolveCustomerClaimForm } from "@marunthagam/validation";
 import { useCustomerClaimAction } from "../customerClaimQueries";
 import { customerClaimErrorMessage, isCustomerClaimStale, todayIso } from "../customerClaimUtils";
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { checkErrorMessage, outcomeView } from "@/features/dispatch-check/utils";
 
 describe("dispatch check utils", () => {

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ImportValidationResult } from "@meno/api-client";
+import type { ImportValidationResult } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 import { fileNameFromDisposition } from "@/features/catalog/utils";

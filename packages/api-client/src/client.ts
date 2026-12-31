@@ -6,7 +6,7 @@
  * /api/v1/auth, so JavaScript never sees it (SECURITY.md). On a page reload the app calls refresh() to get a new
  * access token from that cookie.
  */
-import type { paths as BuiltPaths } from "./generated/meno-api";
+import type { paths as BuiltPaths } from "./generated/marunthagam-api";
 import type { paths as ProposedPaths } from "./generated/proposed";
 import type { ResponseOverrides } from "./overrides";
 
@@ -88,11 +88,16 @@ export type ApiClientConfig = {
   getDeviceId?: () => string | null;
   fetch?: typeof fetch;
   /**
-   * false for the platform (MENO staff) client: its tokens have no refresh cookie, and a tenant refresh must never
+   * false for the platform (Marunthagam staff) client: its tokens have no refresh cookie, and a tenant refresh must never
    * swap a tenant token into it (ADR-0020). A 401 then calls onUnauthorized instead.
    */
   refreshOnUnauthorized?: boolean;
   onUnauthorized?: () => void;
+  /**
+   * Someone is signed in although there is no access token yet (the desktop app opens before the server has answered). A call made
+   * while the session is being renewed then waits for its token, instead of going out without one and being refused.
+   */
+  isSignedIn?: () => boolean;
   /** Runs on every renewed session before it is used: practice mode swaps it for the practice company's token. Throwing ends the session. */
   afterRefresh?: (tokens: TokenResponse) => Promise<TokenResponse>;
 };
@@ -132,6 +137,7 @@ export function createApiClient(config: ApiClientConfig) {
   }
 
   async function send(method: Method, path: string, opts: RequestOptions<unknown>, retried: boolean): Promise<unknown> {
+    if (refreshing && !NO_REFRESH.has(path) && !config.getAccessToken() && config.isSignedIn?.()) await refreshing;
     const headers = new Headers({ Accept: opts.accept ?? "application/json, application/problem+json" });
     const token = config.getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);

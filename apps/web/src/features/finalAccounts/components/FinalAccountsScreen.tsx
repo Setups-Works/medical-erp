@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { FinalAccounts, FinalAccountsLine, FinalAccountsSide } from "@meno/api-client";
-import { Badge, Callout, Card, DatePicker, Field, ReportPage, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney } from "@meno/ui";
-import { finalAccountsPeriod } from "@meno/validation";
+import type { FinalAccounts, FinalAccountsLine, FinalAccountsSide } from "@marunthagam/api-client";
+import { Badge, Callout, Card, DatePicker, Field, ReportPage, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney } from "@marunthagam/ui";
+import { finalAccountsPeriod } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useFinalAccounts } from "../queries";
@@ -113,6 +113,6 @@ function Groups({ d }: { d: FinalAccounts }) {
 }
 
 function More() {
-  const links = [{ href: "/finance/trial-balance", label: "Trial balance" }, { href: "/finance/ledger", label: "Ledger report" }, { href: "/finance/account-groups", label: "Ledger groups" }, { href: "/reports/outstanding", label: "Outstanding and ageing" }, { href: "/finance/day-book", label: "Day book" }];
+  const links = [{ href: "/finance/trial-balance/", label: "Trial balance" }, { href: "/finance/ledger/", label: "Ledger report" }, { href: "/finance/account-groups/", label: "Ledger groups" }, { href: "/reports/outstanding/", label: "Outstanding and ageing" }, { href: "/finance/day-book/", label: "Day book" }];
   return <ul className="flex flex-col gap-2" data-testid="final-more">{links.map((l) => <li key={l.href}><Link href={l.href} className="text-[13.5px] text-ink underline underline-offset-4">{l.label}</Link></li>)}</ul>;
 }

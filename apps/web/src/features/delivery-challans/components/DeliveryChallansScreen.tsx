@@ -1,17 +1,21 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import type { DeliveryChallanDetail, DeliveryChallanSummary } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import type { DeliveryChallanDetail, DeliveryChallanSummary } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, StatStrip } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
+import { NewButton } from "@/components/NewButton";
 import { usePermissions } from "@/hooks/usePermissions";
-import { CHALLAN_PAGE_SIZE, useChallanOptions, useChallans } from "../queries";
+import { CHALLAN_PAGE_SIZE, useChallanOptions, useChallans, useShipments } from "../queries";
 import { NEW_CHALLAN_HREF, STATUSES, challanErrorMessage, challanStatus, statusFromQuery, type ChallanRef } from "../utils";
 import { ChallanActionDialog, type ChallanAction } from "./ChallanActionDialog";
+import { ChallanInvoiceSheet } from "./ChallanInvoiceSheet";
 import { ChallanDrawer } from "./ChallanDrawer";
 import { ChallansList, type ChallanRowAction } from "./ChallansList";
 import { PodReport } from "./PodReport";
@@ -34,8 +38,11 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
   const router = useRouter();
   const fromQuery = statusFromQuery(useSearchParams().get("status"));
   const permissions = usePermissions();
+  const area = useDocEyebrow("Sales");
   const canView = permissions.has("sales.challan.view");
   const canManage = permissions.has("sales.challan.manage");
+  const canInvoice = permissions.has("sales.order.fulfil");
+  const [invoicing, setInvoicing] = useState<DeliveryChallanDetail | null>(null);
   const [view, setView] = useState("register");
   const [status, setStatus] = useState(fromQuery ?? (register ? "PACKED" : ALL));
   const [search, setSearch] = useState("");
@@ -45,6 +52,13 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
   const [page, setPage] = useState(0);
   const challans = useChallans({ status: status === ALL ? undefined : status, q, from: from || undefined, to: to || undefined }, page, canView || permissions.isPending);
   const options = useChallanOptions(canManage);
+  const nAll = useChallans({}, 0, canView);
+  const nPacked = useChallans({ status: "PACKED" }, 0, canView);
+  const nDispatched = useChallans({ status: "DISPATCHED" }, 0, canView);
+  const nDelivered = useChallans({ status: "DELIVERED" }, 0, canView);
+  const nCancelled = useChallans({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, PACKED: nPacked.data?.totalItems, DISPATCHED: nDispatched.data?.totalItems, DELIVERED: nDelivered.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
+  const tracking = useShipments({}, 0, canView);
   const [openId, setOpenId] = useState<string | null>(null);
   const [action, setAction] = useState<ChallanAction | null>(null);
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (challans.isError && isApiError(challans.error) && challans.error.status === 403);
@@ -61,13 +75,25 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
 
   const header = register
     ? { eyebrow: "Wholesale", title: "Dispatch", description: "Packed parcels waiting to go, what is on the road with its L.R. number, and what has reached the customer." }
-    : { eyebrow: "Sales", title: "Delivery challans", description: "The goods of a confirmed order, packed into parcels for a customer, and where each challan stands." };
+    : { eyebrow: area, title: "Delivery challans" };
   const actions = canManage ? (
-    <Button onClick={() => router.push(NEW_CHALLAN_HREF)} data-testid="dc-new">
+    <NewButton onClick={() => router.push(NEW_CHALLAN_HREF)} data-testid="dc-new">
       New delivery challan
-    </Button>
+    </NewButton>
   ) : undefined;
 
+  const summary = tracking.data?.summary;
+  const figures = (
+    <StatStrip
+      data-testid="dc-figures"
+      stats={[
+        { label: "To dispatch", value: summary && formatCount(summary.packed ?? 0), hint: "packed, waiting" },
+        { label: "In transit", value: summary && formatCount(summary.inTransit ?? 0), hint: "on the road" },
+        { label: "Delivered this week", value: summary && formatCount(summary.deliveredThisWeek ?? 0), hint: "reached the customer" },
+        { label: "Late", value: summary && formatCount(summary.late ?? 0), hint: "past the usual days" },
+      ]}
+    />
+  );
   const viewToggle = register ? <Segmented aria-label="View" value={view} onValueChange={setView} options={[{ value: "register", label: "Dispatch register" }, { value: "pod", label: "Acknowledgements (POD)" }]} /> : null;
   if (!denied && register && view === "pod") {
     return (
@@ -91,15 +117,21 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
       <ListPage
         {...header}
         actions={actions}
+        figures={figures}
         toolbar={
           <>
             {viewToggle}
             <SearchInput value={search} onChange={setSearch} placeholder="Search challan, order, customer or L.R." label="Search delivery challans" data-testid="dc-search" />
-            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+            <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
           </>
         }
         hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : undefined}
         footer={<Pagination page={page} size={CHALLAN_PAGE_SIZE} totalItems={challans.data?.totalItems ?? 0} totalPages={challans.data?.totalPages ?? 0} onPageChange={setPage} busy={challans.isFetching} noun="challans" />}
+        note={
+          <span data-testid="dc-not-built">
+          Scan the packed items before they leave under <Link href="/wholesale/dispatch/check/" className="underline underline-offset-2 hover:text-ink">Dispatch checking</Link>. Open a sent challan to raise its tax invoice.
+          </span>
+        }
       >
         <FilterBar canClear={Boolean(from || to)} onClear={() => { setFrom(""); setTo(""); }} data-testid="dc-dates">
           <Field label="Challan from" optional>
@@ -123,12 +155,10 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
         ) : (
           <ChallansList rows={rows} loading={challans.isPending} filtered={filtered} showBranch={showBranch} canManage={canManage} register={register} onOpen={(r) => setOpenId(r.id ?? null)} onAction={act} />
         )}
-        <p className="text-[12.5px] text-ink-3" data-testid="dc-not-built">
-          Not built yet: scanning items before dispatch, and raising the invoice from a challan.
-        </p>
       </ListPage>
 
-      <ChallanDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} onDispatch={(c) => act("dispatch", c)} onLr={(c) => act("lr", c)} onDeliver={(c) => act("deliver", c)} onCancel={(c) => act("cancel", c)} />
+      <ChallanDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} onDispatch={(c) => act("dispatch", c)} onLr={(c) => act("lr", c)} onDeliver={(c) => act("deliver", c)} onCancel={(c) => act("cancel", c)} onInvoice={canInvoice ? (c) => { setOpenId(null); setInvoicing(c); } : undefined} />
+      <ChallanInvoiceSheet challan={invoicing} onClose={() => setInvoicing(null)} />
       <ChallanActionDialog
         action={action}
         reasonMax={options.data?.reasonMaxLength}

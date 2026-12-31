@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * /platform/releases (PLT-39) on the MSW mocks: MENO staff create a feature flag, turn it on for one business, move a
+ * /platform/releases (PLT-39) on the MSW mocks: Marunthagam staff create a feature flag, turn it on for one business, move a
  * business to early access, roll a desktop version out in stages (halt and resume), and see each change in the log.
  * Runs on the counter-pc and phone projects. Fake data only.
  */
@@ -50,7 +50,7 @@ test.describe("platform releases", () => {
 
     await page.getByRole("tab", { name: "Recent changes" }).click();
     await expect(page.getByTestId("change-list")).toContainText("Created flag billing.new-screen");
-    await expect(page.getByTestId("change-list")).toContainText("MENO Admin");
+    await expect(page.getByTestId("change-list")).toContainText("Marunthagam Admin");
   });
 
   test("staff move a business to early access", async ({ page }) => {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, ReportPage, type TableColumn } from "@meno/ui";
+import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, ReportPage, type TableColumn } from "@marunthagam/ui";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { fileNameFromDisposition } from "@/features/catalog/utils";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -57,7 +57,7 @@ export function ReportTableScreen({ kind }: { kind: ReportKind }) {
           <DatePicker value={to} onChange={setTo} min={from || undefined} placeholder="Today" />
         </Field>
         {permissions.has(`${config.permission}.export`) && (
-          <Button size="sm" variant="outline" loading={download.isPending} onClick={() => download.mutate()}>
+          <Button size="sm" variant="outline" loading={download.isPending} onClick={() => download.mutate()} data-nav="export">
             Download CSV
           </Button>
         )}

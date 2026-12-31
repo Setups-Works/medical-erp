@@ -7,7 +7,7 @@ import { cn } from "../cn";
 import { useFieldControl } from "./field";
 import { controlClass } from "./input";
 
-export type SelectOption = { value: string; label: string; description?: string; disabled?: boolean };
+export type SelectOption = { value: string; label: string; description?: string; disabled?: boolean; /** Shown after the label in a Segmented filter. */ count?: number };
 
 type SelectProps = {
   value: string | undefined;

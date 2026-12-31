@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Callout, Card, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Icon, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { NOT_BUILT_ITEMS } from "../help";
@@ -15,7 +15,7 @@ const VIEW = "tenancy.help.view";
 const MANAGE = "tenancy.help.manage";
 
 /**
- * /onboarding/help (AUT-14): the owner's side of assisted set-up. A call request, and consent for MENO support (or the
+ * /onboarding/help (AUT-14): the owner's side of assisted set-up. A call request, and consent for Marunthagam support (or the
  * partner named at sign-up) to view or assist for a limited time. Consent is only recorded: no support tool uses it yet,
  * and the page says so. Chat is a configured link. Not a set-up step: no Skip, no Continue.
  */
@@ -34,7 +34,7 @@ export function SetUpHelp() {
       <PageHeader
         eyebrow="Set-up help"
         title="Set-up help"
-        description="Book a call, or let MENO support help you for a limited time. You decide what they may do, and you can stop it whenever you like."
+        description="Book a call, or let Marunthagam support help you for a limited time. You decide what they may do, and you can stop it whenever you like."
         actions={
           <Link href="/onboarding/" className="inline-flex h-8 items-center gap-1.5 rounded-ctl px-3 text-[13px] text-ink-2 hover:bg-hover hover:text-ink pointer-coarse:h-10">
             <Icon name="arrow-left" />

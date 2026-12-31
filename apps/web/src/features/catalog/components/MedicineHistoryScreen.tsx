@@ -3,9 +3,10 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, Icon, PageHeader, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { MovementsTab } from "@/features/inventory/components/StockItemSheet";
+import { useItemPriceHistory } from "@/features/inventory/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useItem, useItemHistoryPage } from "../queries";
@@ -17,8 +18,8 @@ const LIST = "/masters/items/";
 /**
  * Medicine history (/masters/items/[id]/history, CAT-19 + PRC-09), served at /masters/items/history?id= because the static
  * export can't pre-render ids (ADR-0003). Shows the latest 100 changes to the medicine's own record, grouped by day, each
- * with an expandable before to after table, then the stock movements (inventory.stock.view). A history of price
- * revisions does not exist yet and the page says so. Needs catalog.item.view (the API answers 403 otherwise). Esc goes back to the details.
+ * with an expandable before to after table, then the stock movements (inventory.stock.view). Between them, every MRP
+ * its batches have had (INV-19). Needs catalog.item.view (the API answers 403 otherwise). Esc goes back to the details.
  */
 export function MedicineHistoryScreen() {
   const id = useSearchParams().get("id") ?? "";
@@ -140,14 +141,45 @@ export function MedicineHistoryScreen() {
           )}
         </div>
       )}
+      {permissions.has("inventory.stock.view") && <PriceHistory itemId={id} />}
       {permissions.has("inventory.stock.view") && (
         <Card className="flex flex-col gap-3" data-testid="history-stock">
           <h2 className="text-[13.5px] font-medium text-ink">Purchases, sales and stock adjustments</h2>
           <MovementsTab itemId={id} active />
         </Card>
       )}
-      <p className="text-[12.5px] text-ink-3" data-testid="history-not-built">A history of price revisions is not built yet.</p>
     </div>
+  );
+}
+
+/** Every MRP the batches of this medicine came in at or were changed to (INV-19, PRC-09). */
+function PriceHistory({ itemId }: { itemId: string }) {
+  const prices = useItemPriceHistory(itemId, true);
+  const list = prices.data?.items ?? [];
+  return (
+    <Card className="flex flex-col gap-3" data-testid="history-prices">
+      <h2 className="text-[13.5px] font-medium text-ink">MRP history</h2>
+      {prices.isError ? (
+        <Callout tone="warning" action={<Button variant="outline" size="sm" onClick={() => void prices.refetch()}>Try again</Button>}>
+          Couldn&rsquo;t load the MRP history.
+        </Callout>
+      ) : prices.isPending ? (
+        <Skeleton className="h-16" aria-busy="true" />
+      ) : list.length === 0 ? (
+        <p className="text-[13px] text-ink-3">No batch of this medicine yet.</p>
+      ) : (
+        <ul className="divide-y divide-line text-[13px]">
+          {list.map((p, i) => (
+            <li key={`${p.at}-${p.batchNo}-${p.branchName}-${i}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2">
+              <span className="tabular-nums text-ink-3">{formatDate((p.at ?? "").slice(0, 10))}</span>
+              <span className="font-medium tabular-nums text-ink">{p.oldMrp ? `${formatMoney(p.oldMrp)} to ${formatMoney(p.mrp)}` : formatMoney(p.mrp)}</span>
+              <span className="text-ink-2">Batch {p.batchNo}, {p.branchName}</span>
+              <span className="text-ink-3">{p.reason ?? "First stock"}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

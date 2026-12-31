@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import type { WebhookList, WebhookMessage } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, Select, type TableColumn } from "@meno/ui";
+import type { WebhookList, WebhookMessage } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, Select, type TableColumn } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";

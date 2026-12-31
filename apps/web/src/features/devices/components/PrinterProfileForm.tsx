@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type DeviceOptions, type PrinterProfile } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
-import { DEVICE_NAME_MAX, printerProfileForm, type PrinterProfileFormInput, type PrinterProfileFormValues } from "@meno/validation";
+import { isApiError, type DeviceOptions, type PrinterProfile } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select } from "@marunthagam/ui";
+import { DEVICE_NAME_MAX, printerProfileForm, type PrinterProfileFormInput, type PrinterProfileFormValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useChangePrinterProfile, useCreatePrinterProfile } from "../queries";
 import { PROFILE_CODE_FIELDS, STALE_MESSAGE } from "../utils";

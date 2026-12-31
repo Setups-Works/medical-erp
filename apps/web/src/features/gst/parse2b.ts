@@ -1,5 +1,5 @@
-import { gstr2bLine } from "@meno/validation";
-import type { Gstr2bLine } from "@meno/api-client";
+import { gstr2bLine } from "@marunthagam/validation";
+import type { Gstr2bLine } from "@marunthagam/api-client";
 
 type Raw = Record<string, unknown>;
 

@@ -2,9 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { StockRequest } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Field, Input, Pagination, ReportPage, SearchInput, Segmented, formatDate, type DataColumn } from "@meno/ui";
-import { stockRequestCancelForm } from "@meno/validation";
+import type { StockRequest } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Field, Input, Pagination, ReportPage, SearchInput, Segmented, formatDate, type DataColumn } from "@marunthagam/ui";
+import { stockRequestCancelForm } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -82,7 +82,7 @@ export function StockRequestsScreen() {
         {search.trim().length > 0 && search.trim().length < MIN_SEARCH && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
         {list.isError ? <Callout tone="critical">{problemMessage(list.error, "Couldn’t load the requests.")}</Callout> : (
           <DataList items={d?.items ?? []} getKey={(r) => r.id ?? ""} columns={columns}
-            stacked={(r) => (<><span className="flex items-center gap-2"><span className="font-medium">{r.itemName}</span><Badge tint={STATUS_TINT[r.status ?? "OPEN"]}>{STATUS_LABEL[r.status ?? "OPEN"]}</Badge></span><span className="text-[12.5px] text-ink-3">{r.customerName} · {r.qty} wanted · {r.branchName}</span><span className="text-[12px] text-ink-3">{told(r)}</span></>)}
+            stacked={(r) => (<><span className="flex items-center gap-2"><span className="font-medium">{r.itemName}</span><Badge tint={STATUS_TINT[r.status ?? "OPEN"]}>{STATUS_LABEL[r.status ?? "OPEN"]}</Badge></span><span className="text-[12.5px] text-ink-3">{r.customerName} · {r.qty} wanted · {r.branchName}</span><span className="text-[12px] text-ink-3">{told(r)}</span>{columns.find((c) => c.id === "act")?.cell(r)}</>)}
             loading={list.isPending} emptyTitle="No customer is waiting for a medicine." data-testid="sr-list" />
         )}
         <Pagination page={page} size={STOCK_REQUEST_PAGE_SIZE} totalItems={d?.totalItems ?? 0} totalPages={d?.totalPages ?? 0} onPageChange={setPage} busy={list.isFetching} noun="requests" />

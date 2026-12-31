@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, Card, EmptyState, formatDate, PageHeader, Pagination, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Badge, Button, Callout, Card, EmptyState, formatDate, PageHeader, Pagination, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useChannels, useOnlineOrders } from "../queries";

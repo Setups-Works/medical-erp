@@ -1,6 +1,6 @@
 /**
  * Filters of the Schedule H / H1 register page (/compliance/registers/h1, CMP-01, RPT-09). Mirrors
- * ScheduleRegisterController, ScheduleRegisterRules and the same words as meno-api; the limits (shortest search, longest
+ * ScheduleRegisterController, ScheduleRegisterRules and the same words as marunthagam-api; the limits (shortest search, longest
  * date range) come from the API's options, never from this file. That the schedule is one the register offers, and that
  * the branch is the person's own, are the API's answers.
  */

@@ -1,4 +1,4 @@
-# ADR-0020: A separate realm for MENO platform staff
+# ADR-0020: A separate realm for Marunthagam platform staff
 
 - Status: Proposed
 - Date: 2026-11-27
@@ -10,7 +10,7 @@
 ## Options considered
 1. **Separate platform users and token** (`platform_user`, own login, token with no tenant that only `/api/v1/platform/*` accepts). + Tenant identity, roles and RLS untouched; a tenant role can never hold platform power because the two never share tables or claims. − A second login and a small amount of parallel code.
 2. **Nullable tenant on `app_user`** with a `PLATFORM_ADMIN` role. + One login. − Every tenant query, RLS policy and token check must now handle "no tenant"; one missed check leaks across tenants.
-3. **MENO's own tenant** whose owner gets `platform.*`. + Quickest. − Platform power rides on a normal tenant login and the tenant role model (exactly what ADR-0019 warns against).
+3. **Marunthagam's own tenant** whose owner gets `platform.*`. + Quickest. − Platform power rides on a normal tenant login and the tenant role model (exactly what ADR-0019 warns against).
 
 ## Decision
 Option 1 (V202611272000, module `platform`):

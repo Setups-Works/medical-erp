@@ -4,16 +4,16 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { TradeConnections, TradeInvite } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Select, formatDate } from "@meno/ui";
-import { inviteRetailerForm, type InviteRetailerValues } from "@meno/validation";
+import type { TradeConnections, TradeInvite } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Select, formatDate } from "@marunthagam/ui";
+import { inviteRetailerForm, type InviteRetailerValues } from "@marunthagam/validation";
 import { CustomerPick, type PickedCustomer } from "@/features/crm/components/CustomerPick";
 import { applyApiError } from "@/lib/problem";
 import { useInviteRetailer } from "../queries";
 
 type Props = { open: boolean; branches: NonNullable<TradeConnections["branches"]>; days?: number; onClose: () => void };
 
-/** Make a one-time code for a customer. It is shown once: MENO keeps only its fingerprint. */
+/** Make a one-time code for a customer. It is shown once: Marunthagam keeps only its fingerprint. */
 export function InviteRetailerDialog({ open, ...rest }: Props) {
   return (
     <Dialog open={open} onOpenChange={(o) => !o && rest.onClose()}>
@@ -70,7 +70,7 @@ function InviteForm({ branches, days, onClose }: Omit<Props, "open">) {
   return (
     <DialogContent
       title="Invite a retailer"
-      description={`They enter the code in their MENO${days ? ` within ${days} days` : ""} and can then order at the rates on their price list.`}
+      description={`They enter the code in their Marunthagam${days ? ` within ${days} days` : ""} and can then order at the rates on their price list.`}
       footer={
         <>
           <Button type="button" variant="outline" onClick={onClose} disabled={invite.isPending}>

@@ -1,4 +1,4 @@
-import { Callout, Icon } from "@meno/ui";
+import { Callout, Icon } from "@marunthagam/ui";
 import { fieldLabel, medicineCount, sampleKeys, shownValue, type BulkPreview } from "../bulk";
 
 /**

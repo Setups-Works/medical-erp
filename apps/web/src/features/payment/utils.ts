@@ -1,6 +1,6 @@
-import type { SupplierPaymentSummaryRow } from "@meno/api-client";
-import { d, fixed, type Dec } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
+import type { SupplierPaymentSummaryRow } from "@marunthagam/api-client";
+import { d, fixed, type Dec } from "@marunthagam/billing-engine";
+import type { Tint } from "@marunthagam/ui";
 
 export const PAYMENT_VIEW = "payment.supplier.view";
 export const PAYMENT_MANAGE = "payment.supplier.manage";
@@ -93,16 +93,19 @@ export function paymentProblem(code: string | undefined, detail: string | undefi
     case "PAYMENT_BRANCH_NOT_FOUND":
       return "This branch doesn't exist.";
     case "PAYMENT_NO_FINANCIAL_YEAR":
-      return "There is no financial year for that date. Ask the owner to set up the books.";
+      return "There is no financial year for that date.";
     case "TENANCY_NUMBER_SERIES_MISSING":
-      return "No payment number series is set up for this branch. Ask the owner to add one in Number series (type Supplier payment).";
+      return "No payment number series is set up for this branch.";
     case "TENANCY_NUMBER_SERIES_INACTIVE":
-      return "The payment number series of this branch is switched off. Ask the owner to switch it on in Number series.";
+      return "The payment number series of this branch is switched off.";
     case "TENANCY_NUMBER_SERIES_EXHAUSTED":
-      return "The payment number series of this branch has run out of numbers. Ask the owner to extend it in Number series.";
+      return "The payment number series of this branch has run out of numbers.";
     case "COMMON_IDEMPOTENCY_MISMATCH":
       return "This payment was already sent with different details. Close this form and start again.";
     default:
       return undefined;
   }
 }
+
+/** The page that records money: paid to a supplier or received from a customer, with that party chosen when known. */
+export const newPaymentHref = (type: "supplier" | "customer", id?: string) => `/finance/payments/new/?type=${type}${id ? `&${type}=${encodeURIComponent(id)}` : ""}`;

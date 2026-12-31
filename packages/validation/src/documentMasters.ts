@@ -1,6 +1,6 @@
 /**
  * Document masters (DOC-04, /masters/salesmen): salesmen and agents, transporters, terms and conditions, narrations and
- * payment modes. Mirrors DocumentMasterController / DocumentMasterService and the tables of V202612074000 in meno-api:
+ * payment modes. Mirrors DocumentMasterController / DocumentMasterService and the tables of V202612074000 in marunthagam-api:
  * same limits, same words. One form shape for every kind; `documentMasterForm(kind)` applies the rules of that kind and
  * ignores the fields it doesn't carry. Blank optional text means "not set". Whether a code or name is free is the API's
  * answer (SALES_<KIND>_CODE_TAKEN / _NAME_TAKEN).

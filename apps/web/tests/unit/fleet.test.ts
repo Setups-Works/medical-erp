@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fleetShiftForm, fleetZoneForm, pincodeList } from "@meno/validation";
+import { fleetShiftForm, fleetZoneForm, pincodeList } from "@marunthagam/validation";
 import { daysText, paperState, successText } from "@/features/delivery/fleet";
 
 describe("fleet", () => {

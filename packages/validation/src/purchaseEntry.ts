@@ -32,6 +32,8 @@ export const purchaseLineForm = z
     sellingRate: optionalMoney,
     schemePct: percent,
     discountPct: percent,
+    cashDiscountPct: percent,
+    specialDiscountPct: percent,
   })
   .refine((v) => !money.test(v.sellingRate) || !money.test(v.mrp) || Number(v.sellingRate) <= Number(v.mrp), { path: ["sellingRate"], message: "Not above MRP." });
 

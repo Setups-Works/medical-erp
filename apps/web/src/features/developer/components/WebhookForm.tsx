@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { Webhook, WebhookList, WebhookSecret } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input } from "@meno/ui";
-import { webhookForm, type WebhookForm as Values } from "@meno/validation";
+import type { Webhook, WebhookList, WebhookSecret } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input } from "@marunthagam/ui";
+import { webhookForm, type WebhookForm as Values } from "@marunthagam/validation";
 import { toast } from "sonner";
 import { applyApiError } from "@/lib/problem";
 import { useChangeWebhook, useCreateWebhook } from "../queries";

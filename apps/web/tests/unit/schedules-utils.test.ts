@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scheduleRuleForm } from "@meno/validation";
+import { scheduleRuleForm } from "@marunthagam/validation";
 import { formToScheduleRequest, scheduleRuleText, scheduleToForm } from "@/features/catalog/utils";
 
 describe("drug classification helpers", () => {

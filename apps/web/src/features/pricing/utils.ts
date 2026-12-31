@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 import type { SchemeState, SchemeUse, TradeKind } from "./queries";
 
 export const SCHEME_VIEW = "pricing.scheme.view";

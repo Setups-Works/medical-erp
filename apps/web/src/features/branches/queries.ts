@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { BranchLicencesRequest, BranchSettingsRequest, NewBranchRequest, StorePageRequest } from "@meno/api-client";
+import type { BranchLicencesRequest, BranchSettingsRequest, NewBranchRequest, StorePageRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -37,6 +37,14 @@ export function useUpdateBranch() {
   const done = useBranchInvalidation();
   return useMutation({
     mutationFn: ({ id, body, version }: { id: string; body: BranchSettingsRequest; version: number }) => api.put("/api/v1/branches/{id}", { params: { id }, body, ifMatch: version }),
+    onSuccess: done,
+  });
+}
+
+export function useSetBranchStatus() {
+  const done = useBranchInvalidation();
+  return useMutation({
+    mutationFn: ({ id, active, version }: { id: string; active: boolean; version: number }) => api.put("/api/v1/branches/{id}/status", { params: { id }, body: { active }, ifMatch: version }),
     onSuccess: done,
   });
 }

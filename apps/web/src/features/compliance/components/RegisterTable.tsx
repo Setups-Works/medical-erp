@@ -1,6 +1,6 @@
 "use client";
 
-import { Table, TBody, THead, Td, Th, Tr } from "@meno/ui";
+import { Table, TBody, THead, Td, Th, Tr } from "@marunthagam/ui";
 import { registerDate } from "../register";
 import type { RegisterEntryRow } from "../queries";
 

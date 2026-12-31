@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Button, Callout, Card, Field, Skeleton, Textarea, formatDate } from "@meno/ui";
-import { feedbackAnswerForm } from "@meno/validation";
+import { Button, Callout, Card, Field, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
+import { feedbackAnswerForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { usePublicFeedbackForm, useSendFeedback } from "../feedbackQueries";
 

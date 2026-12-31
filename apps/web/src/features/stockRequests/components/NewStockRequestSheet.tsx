@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Callout, Field, Input, Select } from "@meno/ui";
-import { stockRequestForm } from "@meno/validation";
+import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { stockRequestForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { ItemPicker } from "@/features/catalog/components/ItemPicker";
 import { searchTerm } from "@/features/catalog/utils";
@@ -57,7 +57,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
         ) : (
           <SearchPicker label="Customer" placeholder="Search by name, code or phone" testId="sr-customer-picker" text={text} onTextChange={setText}
             hits={hits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: c.gstin }))} searching={hits.isFetching} active={Boolean(q)}
-            error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null} emptyText="No active customer matches." onPick={(pid) => setCustomer({ id: pid, name: hits.data?.items?.find((c) => c.id === pid)?.name ?? "" })} />
+            error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null} emptyText="No active customer matches." emptyAdd="customer" onPick={(pid) => setCustomer({ id: pid, name: hits.data?.items?.find((c) => c.id === pid)?.name ?? "" })} />
         )}
       </Field>
       <Field label="Medicine" error={errors.itemId} required hint={item?.name}><ItemPicker value={null} onChange={(p) => setItem(p)} testId="sr-item" /></Field>

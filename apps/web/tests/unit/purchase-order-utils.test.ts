@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { canCancel, canIssue, isNumberSeriesMissing, lineAmount, orderErrorMessage, orderStatus, orderSubtotal, trimDecimal } from "@/features/purchase/utils";
+import { ApiError } from "@marunthagam/api-client";
+import { canCancel, canIssue, lineAmount, orderErrorMessage, orderStatus, orderSubtotal, trimDecimal } from "@/features/purchase/utils";
 
 const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });
 
@@ -41,7 +41,6 @@ describe("purchase order utils", () => {
     expect(orderErrorMessage(problem("COMMON_VERSION_CONFLICT"), "x")).toMatch(/Someone else changed/);
     expect(orderErrorMessage(problem("SOMETHING_NEW"), "Couldn't save.")).toBe("Couldn't save.");
     expect(orderErrorMessage(problem("CATALOG_ITEM_DISCONTINUED", "Sample is discontinued, so it can't be ordered.", 422), "x")).toBe("Sample is discontinued, so it can't be ordered.");
-    expect(isNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING"))).toBe(true);
   });
 });
 
@@ -60,5 +59,15 @@ describe("purchase order page helpers", () => {
     expect(formatStamp(undefined)).toBe("");
     expect(formatStamp("not a date")).toBe("");
     expect(formatStamp("2026-12-04T09:05:00Z")).toMatch(/^04 Dec 2026, \d\d:\d\d$/);
+  });
+
+  it("says how much of an order has arrived", async () => {
+    const { orderReceiving } = await import("@/features/purchase/utils");
+    const label = (status: string, ...lines: [string, string][]) => orderReceiving({ status, lines: lines.map(([qty, receivedQty]) => ({ qty, receivedQty })) }).label;
+    expect(label("DRAFT", ["10.000", "0.000"])).toBe("Not issued yet");
+    expect(label("ISSUED", ["10.000", "0.000"])).toBe("Nothing received yet");
+    expect(label("ISSUED", ["10.000", "10.000"], ["5.000", "2.000"])).toBe("Partly received");
+    expect(label("ISSUED", ["10.000", "10.000"], ["5.000", "5.500"])).toBe("Fully received");
+    expect(label("CANCELLED", ["10.000", "4.000"])).toBe("Cancelled");
   });
 });

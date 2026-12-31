@@ -1,5 +1,5 @@
 /**
- * Stock transfers between branches (INV-08): mirrors StockTransferService in meno-api (two different branches, at least one
+ * Stock transfers between branches (INV-08): mirrors StockTransferService in marunthagam-api (two different branches, at least one
  * medicine, quantity above 0 and below 100000 with up to 3 decimals, notes, a cancel reason). The API checks every rule again.
  */
 import { z } from "zod";

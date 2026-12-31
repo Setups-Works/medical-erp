@@ -1,7 +1,7 @@
 "use client";
 
-import type { ExitCertificate } from "@meno/api-client";
-import { Button, DataTable, formatCount, formatDate, type TableColumn } from "@meno/ui";
+import type { ExitCertificate } from "@marunthagam/api-client";
+import { Button, DataTable, formatCount, formatDate, type TableColumn } from "@marunthagam/ui";
 import { useDownloadExitFile } from "../queries";
 
 type Kept = NonNullable<ExitCertificate["kept"]>[number];

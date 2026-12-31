@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError, type InboxBill } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, Input, Sheet, isoDateInZone } from "@meno/ui";
-import { inboxReviewForm, type InboxReviewForm } from "@meno/validation";
+import { isApiError, type InboxBill } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, Input, Sheet, isoDateInZone } from "@marunthagam/ui";
+import { inboxReviewForm, type InboxReviewForm } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -69,7 +69,7 @@ export function InboxReviewSheet({ bill, onClose }: { bill: InboxBill | null; on
             hits={hits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
             searching={hits.isFetching}
             active
-            emptyText="No supplier matches."
+            emptyText="No supplier matches." emptyAdd="supplier"
             error={errors.supplierId?.message ?? (hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null)}
             onPick={(id) => {
               setSupplierName(hits.data?.items?.find((s) => s.id === id)?.name ?? "");

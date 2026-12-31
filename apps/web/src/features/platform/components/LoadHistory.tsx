@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Callout, Skeleton, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, Skeleton, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useReferenceLoads } from "../queries";
 import { REASONS, count, fileSize } from "../utils";

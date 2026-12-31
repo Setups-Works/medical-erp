@@ -1,6 +1,6 @@
-# Agent task workflow (MENO Hub)
+# Agent task workflow (Marunthagam Hub)
 
-How an AI agent picks up a MENO Hub task **by its number**, works it, and hands it to review. Read this together with [AI_WORKFLOW.md](AI_WORKFLOW.md) (how to prompt and review agents) and [WORKFLOW.md](WORKFLOW.md) (branches, PRs).
+How an AI agent picks up a Marunthagam Hub task **by its number**, works it, and hands it to review. Read this together with [AI_WORKFLOW.md](AI_WORKFLOW.md) (how to prompt and review agents) and [WORKFLOW.md](WORKFLOW.md) (branches, PRs).
 
 ```
 To do ──start──▶ In progress ──review──▶ In review ──(a maintainer merges the PR → CI "Hub on merge")──▶ Done

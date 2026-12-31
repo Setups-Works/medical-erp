@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { discontinueForm } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { discontinueForm } from "@marunthagam/validation";
 import {
   discontinueErrorTarget,
   discontinueFormDefaults,

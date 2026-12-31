@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { AgentCommissionRow } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, SearchInput, Segmented, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { AgentCommissionRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, SearchInput, Segmented, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -80,7 +80,7 @@ export function CommissionReport() {
               {permissions.has("accounting.commission.post") && (
                 <>
                   {" "}
-                  <Link href="/reports/commissions" className="underline underline-offset-2">Post it to the books</Link>
+                  <Link href="/reports/commissions/" className="underline underline-offset-2">Post it to the books</Link>
                 </>
               )}
             </p>
@@ -93,7 +93,7 @@ export function CommissionReport() {
                 <ul className="flex flex-col divide-y divide-line">
                   {open.customers.map((c) => (
                     <li key={c.customerId} className="flex flex-wrap items-center gap-x-4 py-2 text-[12.5px]">
-                      <Link href={`/masters/customers/${c.customerId}`} className="min-w-0 flex-1 basis-40 text-ink underline-offset-2 hover:underline">{c.name}</Link>
+                      <Link href={`/masters/customers/detail/?id=${c.customerId}`} className="min-w-0 flex-1 basis-40 text-ink underline-offset-2 hover:underline">{c.name}</Link>
                       <span className="text-ink-3">{c.bills} bills</span>
                       <span className="text-ink-3">{formatMoney(c.netSales ?? "0")} at {c.percent ?? "no"}%</span>
                       <span className="font-medium text-ink tabular-nums">{formatMoney(c.commission ?? "0")}</span>

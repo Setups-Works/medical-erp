@@ -6,12 +6,12 @@ import { B, C, Callout, Flow, List, Quiz, Section, Sub, Table } from "../kit";
 export function WhatIsMeno() {
   return (
     <>
-      <Section title="MENO in one sentence">
+      <Section title="Marunthagam in one sentence">
         <p>
-          <B>MENO is one software that runs a medical shop or a medicine distributor end to end</B>: buying medicines, keeping batch-wise stock, billing at the counter or on credit, GST, accounts and reports, for many
+          <B>Marunthagam is one software that runs a medical shop or a medicine distributor end to end</B>: buying medicines, keeping batch-wise stock, billing at the counter or on credit, GST, accounts and reports, for many
           businesses (tenants) at once, and it keeps billing even when the internet is down.
         </p>
-        <Callout tone="teach">Start the class by asking: &quot;What happens in a medical shop between the supplier&apos;s van arriving and a customer walking out with a strip of tablets?&quot; Write their answers on the board. Every answer is a MENO module.</Callout>
+        <Callout tone="teach">Start the class by asking: &quot;What happens in a medical shop between the supplier&apos;s van arriving and a customer walking out with a strip of tablets?&quot; Write their answers on the board. Every answer is a Marunthagam module.</Callout>
       </Section>
 
       <Section title="The problem we solve">
@@ -39,7 +39,7 @@ export function WhatIsMeno() {
         </p>
       </Section>
 
-      <Section title="Who uses MENO all day">
+      <Section title="Who uses Marunthagam all day">
         <Table
           head={["Role", "Lands on", "Does all day"]}
           rows={[
@@ -57,7 +57,7 @@ export function WhatIsMeno() {
         <Callout tone="rule">Roles are only bundles of permissions stored in the database. Code checks a permission like <C>sales.invoice.create</C>, never a role name.</Callout>
       </Section>
 
-      <Section title="What MENO promises">
+      <Section title="What Marunthagam promises">
         <List
           ordered
           items={[
@@ -65,7 +65,7 @@ export function WhatIsMeno() {
             <><B>The counter never stops.</B> Offline desktop billing with safe sync.</>,
             <><B>One tenant never sees another&apos;s data.</B></>,
             <><B>Fast at the counter</B> (a 5-line prescription billed in under 20 seconds), calm in the back office.</>,
-            <><B>Compliance helpers, honestly.</B> MENO prepares GST and registers; it never claims to file for you.</>,
+            <><B>Compliance helpers, honestly.</B> Marunthagam prepares GST and registers; it never claims to file for you.</>,
           ]}
         />
       </Section>
@@ -91,7 +91,7 @@ export function WhatIsMeno() {
           items={[
             { q: "A distributor sells to 200 medical shops on 30-day credit. Which edition?", a: "Wholesale." },
             { q: "Can a pharmacist see purchase margins?", a: "No. Sensitive numbers are permission-gated in the API response, and the Pharmacist role doesn't have that permission by default." },
-            { q: "Why does MENO need to work offline?", a: "A counter with a queue can't stop when the internet drops; bills are made on the desktop and synced later." },
+            { q: "Why does Marunthagam need to work offline?", a: "A counter with a queue can't stop when the internet drops; bills are made on the desktop and synced later." },
           ]}
         />
       </Section>
@@ -108,7 +108,7 @@ export function PharmacyBasics() {
     <>
       <Section title="Read a medicine strip">
         <Table
-          head={["On the strip", "Example", "MENO field"]}
+          head={["On the strip", "Example", "Marunthagam field"]}
           mono={[2]}
           rows={[
             ["Brand", "Paracip 650 (demo brand)", "brandName"],
@@ -122,7 +122,7 @@ export function PharmacyBasics() {
           ]}
         />
         <Callout tone="note" title="Batch is the unit of truth">
-          Two strips of the same medicine can have different batch numbers, expiry dates and even MRPs. That is why MENO keeps stock <B>per batch per branch</B>, never just per item.
+          Two strips of the same medicine can have different batch numbers, expiry dates and even MRPs. That is why Marunthagam keeps stock <B>per batch per branch</B>, never just per item.
         </Callout>
       </Section>
 
@@ -155,9 +155,9 @@ export function PharmacyBasics() {
       <Section title="Expiry and FEFO">
         <List
           items={[
-            <><B>Expired stock must never be sold.</B> MENO blocks it.</>,
+            <><B>Expired stock must never be sold.</B> Marunthagam blocks it.</>,
             <><B>Near expiry</B> = expiring within N days (a tenant setting). Shown on dashboards so the shop can return it to the supplier, discount it or transfer it.</>,
-            <><B>FEFO</B> = First Expiry, First Out. At the counter MENO suggests the batch that expires first.</>,
+            <><B>FEFO</B> = First Expiry, First Out. At the counter Marunthagam suggests the batch that expires first.</>,
           ]}
         />
       </Section>

@@ -1,7 +1,7 @@
 "use client";
 
-import type { Reliability, ReliabilityBudget } from "@meno/api-client";
-import { Badge, Callout, DataList, formatDate, type DataColumn } from "@meno/ui";
+import type { Reliability, ReliabilityBudget } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, formatDate, type DataColumn } from "@marunthagam/ui";
 
 /** The budgets CI holds every change to, and the newest measurement of each. A broken budget fails the build, so what is shown here is what shipped. */
 export function BudgetsPanel({ data }: { data: Reliability }) {

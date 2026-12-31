@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePlatformStaff } from "../session";
 import { ChangesPanel } from "./ChangesPanel";
 import { ControlsPanel } from "./ControlsPanel";
@@ -18,7 +18,7 @@ type Tab = "overview" | "findings" | "incidents" | "monitoring" | "reviews" | "c
 /**
  * /platform/security (PLT-44, SEC-07; shows the SEC-08, SEC-10 and SEC-14 controls): VAPT and scan findings, the
  * incident register with the CERT-In clock, security monitoring (detection rules and alerts), ASVS L2 review per
- * release, certification status and the pipeline / edge controls. MENO staff only; seeing needs platform.security.view,
+ * release, certification status and the pipeline / edge controls. Marunthagam staff only; seeing needs platform.security.view,
  * changing needs platform.security.manage (the API checks every call). Rules researched in R-24 await sign-off.
  */
 export function SecurityScreen() {

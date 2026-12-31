@@ -3,13 +3,13 @@
 import { LicenseKeyDemo, LicenseLifecycleDemo } from "../license-demos";
 import { B, C, Callout, Flow, List, Quiz, Section, Sub, Table } from "../kit";
 
-/** Day 20: how MENO is sold and switched on. Source of truth: docs/architecture/LICENSING.md + ADR-0015. */
+/** Day 20: how Marunthagam is sold and switched on. Source of truth: docs/architecture/LICENSING.md + ADR-0015. */
 export function Licensing() {
   return (
     <>
       <Section title="The problem">
         <p>
-          A pharmacy buys MENO from us. We must switch MENO on <B>for that buyer only</B>, with the plan they paid for (Retail or Wholesale, how many users, branches and counter PCs) and <B>until the date they paid for</B>. When it ends, they should be reminded, get a grace period, and then be limited, <B>without ever losing a bill or their data</B>. And the counter PC must keep working offline.
+          A pharmacy buys Marunthagam from us. We must switch Marunthagam on <B>for that buyer only</B>, with the plan they paid for (Retail or Wholesale, how many users, branches and counter PCs) and <B>until the date they paid for</B>. When it ends, they should be reminded, get a grace period, and then be limited, <B>without ever losing a bill or their data</B>. And the counter PC must keep working offline.
         </p>
         <Flow
           steps={[
@@ -101,7 +101,7 @@ export function Licensing() {
             ["requireWritable()", "Creating sales, purchases, other documents", "license_expired"],
           ]}
         />
-        <p>The UI hides or disables what the plan doesn&apos;t include and says why (&quot;Your plan allows 2 counter PCs. Contact MENO to add more.&quot;), but the <B>server check is the rule</B>.</p>
+        <p>The UI hides or disables what the plan doesn&apos;t include and says why (&quot;Your plan allows 2 counter PCs. Contact Marunthagam to add more.&quot;), but the <B>server check is the rule</B>.</p>
       </Section>
 
       <Section title="Tables and endpoints">

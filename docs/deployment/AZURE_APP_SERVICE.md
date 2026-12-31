@@ -1,4 +1,4 @@
-# meno-api on Azure App Service (student setup)
+# marunthagam-api on Azure App Service (student setup)
 
 Owner: Jeeva. Approver: Nitheesh. Decision: [ADR-0018](../decisions/0018-azure-app-service.md). Workflows: [`ci.yml`](../../.github/workflows/ci.yml), [`deploy-api.yml`](../../.github/workflows/deploy-api.yml).
 
@@ -6,12 +6,12 @@ Owner: Jeeva. Approver: Nitheesh. Decision: [ADR-0018](../decisions/0018-azure-a
 flowchart LR
     pr[Pull request] -->|CI: Backend verify + API image scan| review[Review + merge]
     review -->|manual: Run workflow on develop| stg[GitHub Environment staging] --> appS["App Service (B1, Java 21)<br/>https://meno-api-staging.azurewebsites.net"]
-    review -->|manual: Run workflow on main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://meno-api-productionuction.azurewebsites.net"]
+    review -->|manual: Run workflow on main| prod[GitHub Environment production] --> appP["App Service (B1, Java 21)<br/>https://marunthagam-api-productionuction.azurewebsites.net"]
     appS --> pg[("PostgreSQL Flexible B1ms<br/>meno_staging · meno_prod")]
     appP --> pg
 ```
 
-Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Actions → Deploy API → Run workflow** on `develop` or `main` when you want a release. Each boot takes several minutes on the shared B1 plan, so staging has `WEBSITES_CONTAINER_START_TIME_LIMIT=1800` (the default is 600 s).
+Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Actions → Deploy API → Run workflow** on `develop` or `main` when you want a release. Each boot takes several minutes on the shared Basic plan, so staging has `WEBSITES_CONTAINER_START_TIME_LIMIT=1800` (the default is 600 s).
 
 | Branch | GitHub Environment | App Service | URL | Swagger |
 |---|---|---|---|---|
@@ -22,10 +22,10 @@ Deploys are **manual** (since 01-12-2026): merging does not deploy. Run **Action
 
 | Resource | Name | Notes |
 |---|---|---|
-| Resource group | `nitheesh_group` (Central India) | Shared with Nitheesh's other apps; MENO resources are tagged `project=meno` |
-| App Service plan | `untitled-ws-free-f1` (despite the name: **Basic B1**, already paid) | Linux, 1 vCPU, 1.75 GB, shared with two other apps; no daily CPU quota, Always On |
+| Resource group | `nitheesh_group` (Central India) | Shared with Nitheesh's other apps; Marunthagam resources are tagged `project=meno` |
+| App Service plan | `untitled-ws-free-f1` (despite the name: **Basic B2** on 24-12-2026, already paid) | Linux, 2 vCPU, 3.5 GB, shared with two other apps; no daily CPU quota, Always On |
 | Web apps | `meno-api-staging`, `meno-api-production` | Java 21 SE, HTTPS only, TLS 1.2+, FTPS off, Always On, app settings filled (DB, JWT keys per env, bootstrap owner) |
-| Retired | `rg-meno` with plan `asp-meno-free` (F1) and apps `meno-api-stg` / `meno-api-prod` | **Delete by hand** (`az group delete -n rg-meno`): F1's 60 CPU minutes a day ran out during the first deploy and stopped both apps (QuotaExceeded) |
+| Retired | `rg-meno` with plan `asp-meno-free` (F1) and apps `marunthagam-api-stg` / `meno-api-prod` | **Delete by hand** (`az group delete -n rg-meno`): F1's 60 CPU minutes a day ran out during the first deploy and stopped both apps (QuotaExceeded) |
 | PostgreSQL | `untitled-ws-pg-13oct26` in `nitheesh_group` (shared, B1ms, v16) | Databases `meno_staging`, `meno_prod` (created 26-11-2026); roles `meno_stg_owner` / `meno_stg_app`, `meno_prod_owner` / `meno_prod_app` (staging credentials cannot open the production database) |
 | GitHub Environments | `staging` (branch `develop` only), `production` (branch `main` only) | `AZURE_WEBAPP_NAME` + `AZURE_WEBAPP_PUBLISH_PROFILE` until OIDC is switched on |
 
@@ -71,7 +71,7 @@ alter default privileges for role meno_<env>_owner in schema public grant usage,
 
 ### 2. The two App Services
 
-Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **Java web server stack: Java SE (Embedded Web Server)**, **OS: Linux**, region Central India, pricing plan: the existing B1 plan (an app can only use a plan in its own resource group). Do it twice (staging, production). Then on each app:
+Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **Java web server stack: Java SE (Embedded Web Server)**, **OS: Linux**, region Central India, pricing plan: the existing Basic plan (an app can only use a plan in its own resource group). Do it twice (staging, production). Then on each app:
 
 - Settings → Configuration → General settings: **SCM Basic Auth Publishing Credentials: On** (the publish profile needs it), HTTPS only: On, minimum TLS 1.2.
 - Settings → Environment variables → App settings: the table below.
@@ -80,7 +80,7 @@ Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **
 | App setting | staging | production | Secret |
 |---|---|---|---|
 | `SERVER_PORT` | `80` | `80` | no (App Service Java SE routes traffic to port 80) |
-| `JAVA_OPTS` | `-Xms128m -Xmx384m -XX:MaxMetaspaceSize=160m -XX:+UseSerialGC -XX:TieredStopAtLevel=1` | same | no (four apps share 1.75 GB; fixed heap, faster start) |
+| `JAVA_OPTS` | `-Xms128m -Xmx384m -XX:MaxMetaspaceSize=256m -XX:+UseSerialGC -XX:TieredStopAtLevel=1` | same | no (apps share the plan's memory; capped heap, faster start. Keep Metaspace at 256m or more: at 160m the API crashed with `OutOfMemoryError: Metaspace` on 24-12-2026) |
 | `SPRING_PROFILES_ACTIVE` | `staging` | `prod` | no |
 | `TZ` | `Asia/Kolkata` | `Asia/Kolkata` | no |
 | `MENO_DB_URL` | `jdbc:postgresql://untitled-ws-pg-13oct26.postgres.database.azure.com:5432/meno_staging?sslmode=verify-full&sslfactory=org.postgresql.ssl.DefaultJavaSSLFactory` | same with `meno_prod` | no |
@@ -92,9 +92,14 @@ Portal → Create → Web App: **Publish: Code**, **Runtime stack: Java 21**, **
 | `MENO_JWT_PRIVATE_KEY` | PEM text of `jwt_private.pem` | a **different** key | **yes** |
 | `MENO_JWT_PUBLIC_KEY` | PEM text of `jwt_public.pem` | matching public key | no |
 | `MENO_COOKIE_SECURE` | `true` | `true` | no |
-| `MENO_API_DOCS_ENABLED` | `true` | `false` | no |
+| `MENO_API_DOCS_ENABLED` | `false` (turned off 24-12-2026: building `/v3/api-docs` ran the API out of Metaspace; use `contracts/openapi/marunthagam-api.yaml`) | `false` | no |
 | `MENO_BOOTSTRAP_TENANT` / `_EMAIL` / `_PASSWORD` | first start only, then delete | first start only, then delete | password yes |
-| `MENO_PLATFORM_BOOTSTRAP_EMAIL` / `_NAME` / `_PASSWORD` | first MENO staff admin (ADR-0020): created on a start while `platform_user` is empty; password ≥ 12 characters or the API won't start; delete the password once signed in | same | password yes |
+| `MENO_PLATFORM_BOOTSTRAP_EMAIL` / `_NAME` / `_PASSWORD` | first Marunthagam staff admin (ADR-0020): created on a start while `platform_user` is empty; password ≥ 12 characters or the API won't start; delete the password once signed in | same | password yes |
+| `MENO_PAYMENT_VAULT_KEYRING` / `_KEY_ID` | bank account numbers; made by `setup-encryption-keys.sh` (below) | **different** keys | **yes** |
+| `MENO_SECURITY_VAULT_KEYRING` / `_KEY_ID` | PAN, webhook secrets | same | **yes** |
+| `MENO_COMPLIANCE_VAULT_KEYRING` / `_KEY_ID` | prescriptions, patient records | same | **yes** |
+| `MENO_AUDIT_KEYRING` / `_KEY_ID` | signed audit anchors, audit streaming | same | **yes** |
+| `MENO_LICENSE_KEY_PEPPER` | license key hashes | same | **yes** |
 | `MENO_PINCODE_PROVIDER` | `postalpincode` (default; online lookup for PINs missing from the list, ADR-0021) | `postalpincode` | no |
 | `MENO_IFSC_PROVIDER` | `razorpay` (default; online lookup for IFSCs missing from the list, ADR-0027) | `razorpay` | no |
 
@@ -106,6 +111,15 @@ openssl pkey -in jwt_private.pem -pubout -out jwt_public.pem
 ```
 
 Paste the whole PEM (with the `-----BEGIN …-----` lines) into the app setting. If the portal flattens the newlines, that is fine: the API accepts spaces or `\n` in place of line breaks. Better: store secrets in Key Vault and set the app setting to `@Microsoft.KeyVault(SecretUri=…)`.
+
+**Encryption keys.** Without them the API refuses to store the data (503, "Secure … storage isn't set up"). For each app, see what is missing, then create it:
+
+```bash
+infrastructure/azure/setup-encryption-keys.sh check meno-api-staging
+infrastructure/azure/setup-encryption-keys.sh apply meno-api-staging
+```
+
+It only adds missing keys, never replaces one, and restarts the app. Back the new values up (password manager or Key Vault) straight away: a lost key means the data encrypted with it is lost. On a laptop, `setup-encryption-keys.sh print` writes the lines for `.env`.
 
 All other `MENO_*` names and defaults: `infrastructure/env/.env.staging.example`, `.env.production.example`.
 

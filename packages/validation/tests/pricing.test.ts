@@ -7,7 +7,7 @@ const errorOf = (v: unknown, path: string) => {
   return r.success ? undefined : r.error.issues.find((i) => i.path.join(".") === path)?.message;
 };
 
-describe("free-quantity scheme form (same rules as FreeQtyRules in meno-api)", () => {
+describe("free-quantity scheme form (same rules as FreeQtyRules in marunthagam-api)", () => {
   it("accepts a whole and a half scheme", () => {
     expect(freeQtySchemeForm.safeParse(ok).success).toBe(true);
     expect(freeQtySchemeForm.safeParse({ ...ok, freeQty: "0.5", validTo: "2027-03-31", notes: " Offer " }).success).toBe(true);
@@ -35,7 +35,7 @@ describe("free-quantity scheme form (same rules as FreeQtyRules in meno-api)", (
 
 import { billLineAmount, tradeSchemeForm, TRADE_AMOUNT_MESSAGE, TRADE_PCT_MESSAGE } from "../src/pricing";
 
-describe("trade scheme form (same rules as TradeSchemeRules in meno-api)", () => {
+describe("trade scheme form (same rules as TradeSchemeRules in marunthagam-api)", () => {
   const base = { name: "Festival", validFrom: "2026-12-18", active: true } as const;
   const item = { ...base, kind: "ITEM_PERCENT", itemId: "i1", discountPct: "5" } as const;
   const spend = { ...base, kind: "VALUE_PERCENT", minSpend: "10000", discountPct: "4.5" } as const;

@@ -1,8 +1,8 @@
 "use client";
 
 import { forwardRef, useImperativeHandle, useRef, useState } from "react";
-import type { PosBundle, PosItem, PosItems } from "@meno/api-client";
-import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@meno/ui";
+import type { PosBundle, PosItem, PosItems } from "@marunthagam/api-client";
+import { BarcodeInput, Badge, Icon, Kbd, cn, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePosItems } from "../queries";
@@ -12,6 +12,9 @@ import { scheduleTint } from "../schedule";
 type Choice = { kind: "kit"; kit: PosBundle } | { kind: "item"; item: PosItem };
 
 const COLUMNS = "grid grid-cols-[minmax(0,1fr)_56px_76px] items-center gap-3 px-3.5 sm:grid-cols-[minmax(0,1fr)_80px_64px_90px]";
+
+/** Digits as long as a printed product code (EAN-8 to GTIN-14). */
+const BARCODE = /^\d{8,14}$/;
 
 type Props = {
   branchId: string | undefined;
@@ -47,7 +50,9 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
     : server;
   const searching = q.trim().length >= 2;
   // What is listed may still answer the previous name: nothing may be billed from it.
-  const stale = searching && (results.isPlaceholderData || (!scanned && debounced !== text));
+  // Typed faster than the pause: the search has not started yet, and an Enter now must wait for it, not be lost.
+  const typedAhead = !scanned && text.trim().length >= 2 && debounced !== text;
+  const stale = typedAhead || (searching && results.isPlaceholderData);
   const items = searching ? (results.data?.items ?? []) : [];
   const kits = searching ? (results.data?.bundles ?? []) : [];
   const choices: Choice[] = [...kits.map((kit) => ({ kind: "kit" as const, kit })), ...items.map((item) => ({ kind: "item" as const, item }))];
@@ -89,7 +94,9 @@ export const PosSearch = forwardRef<HTMLInputElement, Props>(function PosSearch(
   if (waitingEnter && !stale && results.data && !results.isFetching) {
     queueMicrotask(() => {
       setWaitingEnter(false);
-      pick(choices[active]);
+      // A code no medicine has, from a scanner too slow to be told from typing, is still an unknown barcode.
+      if ((choices.length === 0 || similar) && BARCODE.test(q.trim())) { reset(); onUnknownBarcode(q.trim()); }
+      else pick(choices[active]);
     });
   }
 
@@ -193,10 +200,11 @@ function ItemRow({ item }: { item: PosItem }) {
           {item.name}
           {item.discontinued && <Badge tint="amber">Discontinued</Badge>}
           {!item.gstRate && <Badge tint="red">No GST rate</Badge>}
+          {item.blockedReason && <Badge tint="red">Not for sale</Badge>}
         </span>
-        <small className="block truncate text-[12px] text-ink-3">{[item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ")}</small>
+        <small className="block truncate text-[12px] text-ink-3">{[item.rack && `Rack ${item.rack}`, item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ")}</small>
       </span>
-      <span className="text-right tabular-nums text-ink-3">{first ? totalStock(item) : <><span className="block">None</span><small className="block text-[11px] text-ink-2 underline underline-offset-2">Substitutes</small></>}</span>
+      <span className="text-right tabular-nums text-ink-3">{first ? totalStock(item) : <><span className="block">{item.blockedReason ? "Blocked" : "None"}</span>{!item.blockedReason && <small className="block text-[11px] text-ink-2 underline underline-offset-2">Substitutes</small>}</>}</span>
       <span className="hidden text-right sm:block">{item.schedule ? <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge> : "—"}</span>
       <span className="text-right tabular-nums text-ink">{first ? formatMoney(first.mrp) : "—"}</span>
     </>

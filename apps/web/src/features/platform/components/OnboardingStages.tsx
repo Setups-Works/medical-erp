@@ -1,7 +1,7 @@
 "use client";
 
-import type { OnboardingPipelineOverview } from "@meno/api-client";
-import { Card, cn, formatCount } from "@meno/ui";
+import type { OnboardingPipelineOverview } from "@marunthagam/api-client";
+import { Card, cn, formatCount } from "@marunthagam/ui";
 
 type Stage = NonNullable<OnboardingPipelineOverview["stages"]>[number];
 

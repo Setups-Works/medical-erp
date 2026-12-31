@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 /** 1 Monday to 7 Sunday, as the API counts. */
 export const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((label, i) => ({ value: i + 1, label }));

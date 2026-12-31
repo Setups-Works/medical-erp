@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ReplacementDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Dialog, DialogContent, Field, Input, Sheet, Skeleton, Table, TBody, Td, Textarea, Th, THead, Tr, formatDate } from "@meno/ui";
-import { REPLACEMENT_REASON_DEFAULT_MAX, replacementCancelFor, replacementQty } from "@meno/validation";
+import type { ReplacementDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, Dialog, DialogContent, Field, Input, Sheet, Skeleton, Table, TBody, Td, Textarea, Th, THead, Tr, formatDate } from "@marunthagam/ui";
+import { REPLACEMENT_REASON_DEFAULT_MAX, replacementCancelFor, replacementQty } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useCancelReplacement, useReplacement, useReplacementInvoices, useReplacementOptions, useSupplyReplacement } from "../queries";
 import { isStale, replacementError, replacementStatus } from "../utils";

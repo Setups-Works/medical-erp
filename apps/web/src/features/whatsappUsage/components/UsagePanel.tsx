@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { WhatsAppUsageTotal } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataTable, Field, Input, Select, formatMoney, type TableColumn } from "@meno/ui";
-import { whatsappCapForm } from "@meno/validation";
+import type { WhatsAppUsageTotal } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataTable, Field, Input, Select, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { whatsappCapForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useSetCap, useWhatsAppSummary } from "../queries";
 import { recentMonths } from "../utils";

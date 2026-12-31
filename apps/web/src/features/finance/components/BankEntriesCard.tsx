@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { BankDashboardAccount, BankEntry } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, DataTable, DatePicker, Field, Pagination, Segmented, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
-import { bankClearForm } from "@meno/validation";
+import type { BankDashboardAccount, BankEntry } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, DataTable, DatePicker, Field, Pagination, Segmented, Select, formatDate, formatMoney, isoDateInZone, type TableColumn } from "@marunthagam/ui";
+import { bankClearForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { BANK_ENTRY_PAGE_SIZE, useBankEntries, useMarkBankEntries } from "../booksQueries";

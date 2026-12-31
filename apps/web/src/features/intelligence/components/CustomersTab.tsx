@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { IntelligenceCustomer } from "@meno/api-client";
-import { Badge, Callout, DataTable, Pagination, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { IntelligenceCustomer } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, Pagination, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { problemMessage } from "@/lib/problem";
 import { INTELLIGENCE_PAGE_SIZE, useFlaggedCustomers } from "../queries";

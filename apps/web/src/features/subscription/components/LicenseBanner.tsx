@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
-import { Callout } from "@meno/ui";
+import { Callout } from "@marunthagam/ui";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -24,7 +24,7 @@ export function LicenseBanner() {
     <div className="mb-3 print:hidden" data-testid="license-banner">
       <Callout tone={data.state === "EXPIRED" ? "critical" : "warning"}>
         {message}{" "}
-        <Link href="/admin/license" className="underline">
+        <Link href="/admin/license/" className="underline">
           License
         </Link>
       </Callout>

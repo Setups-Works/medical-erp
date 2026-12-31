@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { PlatformFlag } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Textarea } from "@meno/ui";
-import { flagCreate, type FlagCreate, type FlagCreateForm } from "@meno/validation";
+import type { PlatformFlag } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Textarea } from "@marunthagam/ui";
+import { flagCreate, type FlagCreate, type FlagCreateForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateFlag, useUpdateFlag } from "../queries";
 

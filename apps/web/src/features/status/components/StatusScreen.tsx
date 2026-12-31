@@ -1,7 +1,7 @@
 "use client";
 
-import type { StatusPublicNotice } from "@meno/api-client";
-import { Badge, Callout, Skeleton, formatInstantInZone } from "@meno/ui";
+import type { StatusPublicNotice } from "@marunthagam/api-client";
+import { Badge, Callout, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { AuthHeading, AuthShell } from "@/features/auth/components/AuthShell";
 import { problemMessage } from "@/lib/problem";
 import { IMPACT, KIND, OVERALL, PHASE } from "../labels";
@@ -10,7 +10,7 @@ import { useServiceStatus } from "../queries";
 const ZONE = "Asia/Kolkata";
 
 /**
- * The public status page (ADM-16, /status): is MENO working right now, what is broken, what is planned, and what
+ * The public status page (ADM-16, /status): is Marunthagam working right now, what is broken, what is planned, and what
  * happened lately. Everything comes from the API; the same data feeds the in-app banner. No sign-in.
  */
 export function StatusScreen() {
@@ -19,7 +19,7 @@ export function StatusScreen() {
   const overall = OVERALL[s?.overall ?? "OPERATIONAL"];
   return (
     <AuthShell wide>
-      <AuthHeading title="MENO status" description="Whether MENO is working, what we are fixing, and what we have planned." />
+      <AuthHeading title="Marunthagam status" description="Whether Marunthagam is working, what we are fixing, and what we have planned." />
       {status.isPending ? (
         <Skeleton className="h-48" aria-busy="true" />
       ) : status.isError || !s ? (

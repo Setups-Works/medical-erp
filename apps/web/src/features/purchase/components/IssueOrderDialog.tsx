@@ -1,7 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
-import { ConfirmDialog } from "@meno/ui";
+import { ConfirmDialog } from "@marunthagam/ui";
 import { useIssueOrder } from "../queries";
 import { orderErrorMessage } from "../utils";
 import type { OrderRef } from "./CancelOrderDialog";
@@ -17,7 +17,7 @@ export function IssueOrderDialog({ order, error, onError, onClose }: { order: Or
       description={
         <>
           {error && <span className="mb-2 block text-critical" data-testid="po-issue-error">{error}</span>}
-          The order is marked Issued, ready to send to the supplier. A draft can&rsquo;t be edited yet, so check it first. Sending it by email or WhatsApp is not built yet.
+          The order is marked Issued, ready to send to the supplier. An issued order can&rsquo;t be changed, so check it first. Open it afterwards to send it by email or on WhatsApp.
         </>
       }
       confirmLabel="Issue order"

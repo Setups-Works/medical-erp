@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { EwayRow } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Icon, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { EwayRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Icon, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -17,7 +17,7 @@ import { EwayDialog, type EwayAction } from "./EwayDialog";
 const STATUSES = [{ value: "TO_PREPARE", label: "To prepare" }, { value: "PREPARED", label: "Prepared" }, { value: "GENERATED", label: "Generated" }, { value: "CANCELLED", label: "Cancelled" }, { value: "ALL", label: "All" }];
 
 /**
- * E-way bill workflow (/gst/eway-bills, WHS-07): posted invoices above the limit, and the bill data prepared for each. MENO prepares the data and the portal's
+ * E-way bill workflow (/gst/eway-bills, WHS-07): posted invoices above the limit, and the bill data prepared for each. Marunthagam prepares the data and the portal's
  * upload file; the person generates the bill on the e-way bill portal and records its number here. It never files, generates or cancels anything on the portal.
  * Needs sales.eway.view; preparing, exporting and recording need sales.eway.manage.
  */
@@ -86,7 +86,7 @@ export function EwayBillsScreen() {
   const key = (r: EwayRow) => r.billId ?? r.invoiceId ?? "";
   const columns: DataColumn<EwayRow>[] = [
     ...(canManage ? [{ id: "pick", header: "", track: "40px", cell: (r: EwayRow) => (exportable(r) ? <Checkbox checked={picked.includes(r.billId ?? "")} onChange={() => toggle(r.billId ?? "")} aria-label={`Select ${r.docNo}`} data-testid="ew-pick" /> : null) }] : []),
-    { id: "no", header: "Invoice", track: "150px", cell: (r) => <Link href={`/wholesale/invoices/detail?id=${encodeURIComponent(r.invoiceId ?? "")}`} className="font-mono text-[13px] text-ink underline underline-offset-4">{r.docNo}</Link> },
+    { id: "no", header: "Invoice", track: "150px", cell: (r) => <Link href={`/wholesale/invoices/detail/?id=${encodeURIComponent(r.invoiceId ?? "")}`} className="font-mono text-[13px] text-ink underline underline-offset-4">{r.docNo}</Link> },
     { id: "date", header: "Date", track: "110px", className: "text-ink-2", cell: (r) => formatDate(r.docDate ?? "") },
     { id: "customer", header: "Customer", track: "minmax(0,1.4fr)", className: "truncate", cell: (r) => <><span className="block truncate">{r.customerName ?? "Walk-in"}</span><span className="block font-mono text-[12px] text-ink-3">{r.buyerGstin}</span></> },
     { id: "value", header: "Value", track: "120px", className: "text-right tabular-nums", cell: (r) => formatMoney(r.value) },

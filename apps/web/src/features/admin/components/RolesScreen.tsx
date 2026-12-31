@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Badge, Button, Callout, Icon, PageHeader, Skeleton, cn } from "@meno/ui";
+import { Badge, Button, Callout, Icon, PageHeader, Skeleton, cn } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { usePermissionCatalogue, useRoles } from "../queries";
@@ -10,7 +10,7 @@ import { NewRoleForm } from "./NewRoleForm";
 import { RoleEditor } from "./RoleEditor";
 
 /**
- * /admin/roles (PLT-07): MENO's default roles and the business's own, what each may do, who holds it. Keyboard: Tab
+ * /admin/roles (PLT-07): Marunthagam's default roles and the business's own, what each may do, who holds it. Keyboard: Tab
  * through the list, Enter opens a role, Esc closes the panel. Changes need identity.role.manage; the API checks too.
  */
 export function RolesScreen() {
@@ -39,7 +39,7 @@ export function RolesScreen() {
       <PageHeader
         eyebrow="Administration"
         title="Roles"
-        description="A role is a set of permissions. Use MENO's roles as they are, change what they allow, or make your own."
+        description="A role is a set of permissions. Use Marunthagam's roles as they are, change what they allow, or make your own."
         actions={
           canManage && (
             <Button

@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ItemSummary } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, FilterBar, Icon, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@meno/ui";
+import type { ItemSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Field, FilterBar, Icon, ListPage, PageHeader, Pagination, SearchInput, Segmented, Select, Skeleton, cn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -99,7 +99,7 @@ export function MedicinesScreen() {
           </Link>
           ) : null}
           {permissions.has("catalog.item.export") ? (
-          <Link href={EXPORT_HREF} data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
+          <Link href={EXPORT_HREF} data-nav="export" data-testid="item-export-link" className="inline-flex h-8 items-center gap-1.5 rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
             <Icon name="download" />
             Export
           </Link>

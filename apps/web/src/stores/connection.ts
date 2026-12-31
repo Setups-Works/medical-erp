@@ -1,5 +1,5 @@
 /**
- * Whether meno-api is answering. The network can be up while the server is unreachable, so this follows the API's own
+ * Whether marunthagam-api is answering. The network can be up while the server is unreachable, so this follows the API's own
  * answers (lib/api.ts), not only `navigator.onLine`. The desktop counter bills from its offline copy while it is false.
  */
 import { useSyncExternalStore } from "react";

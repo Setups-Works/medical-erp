@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Field, Skeleton, Textarea, formatDate } from "@meno/ui";
-import { fraudNoteForm } from "@meno/validation";
+import { Badge, Button, Callout, Field, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
+import { fraudNoteForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useAddFraudNote, useFraudAlert, useSetFraudStatus } from "../queries";

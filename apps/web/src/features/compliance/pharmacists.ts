@@ -1,5 +1,5 @@
-import type { Pharmacist, PharmacistRequest } from "@meno/api-client";
-import type { PharmacistForm, PharmacistValues } from "@meno/validation";
+import type { Pharmacist, PharmacistRequest } from "@marunthagam/api-client";
+import type { PharmacistForm, PharmacistValues } from "@marunthagam/validation";
 
 export type PharmacistTab = "ACTIVE" | "INACTIVE" | "ALL";
 
@@ -19,6 +19,7 @@ export function pharmacistToForm(p?: Pharmacist): PharmacistForm {
     qualification: p?.qualification ?? "",
     phone: p?.phone ?? "",
     branchId: p?.branchId ?? "",
+    userId: p?.userId ?? "",
     validUntil: p?.validUntil ?? "",
     notes: p?.notes ?? "",
     active: p?.status ? p.status === "ACTIVE" : true,
@@ -35,6 +36,7 @@ export function formToPharmacistRequest(v: PharmacistValues): PharmacistRequest 
     qualification: given(v.qualification),
     phone: given(v.phone),
     branchId: given(v.branchId),
+    userId: given(v.userId),
     validUntil: given(v.validUntil),
     notes: given(v.notes),
     active: v.active,
@@ -66,10 +68,12 @@ export const PHARMACIST_FIELD_FOR_CODE: Record<string, keyof PharmacistForm> = {
   COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN: "regNo",
   COMPLIANCE_PHARMACIST_DATE_INVALID: "validUntil",
   COMPLIANCE_BRANCH_UNAVAILABLE: "branchId",
+  COMPLIANCE_PHARMACIST_LOGIN_TAKEN: "userId",
+  COMPLIANCE_PHARMACIST_LOGIN_UNKNOWN: "userId",
   COMPLIANCE_STATE_UNKNOWN: "councilState",
 };
 
 export const PHARMACIST_BANNER =
-  "Sales invoices snapshot the active pharmacist on duty and record the pharmacist name and registration number. Whether or when the registration is printed is governed by the tenant bill-print setting.";
-export const PHARMACIST_NOT_BUILT = "Not built yet: linking a pharmacist to a login, signing the bill, and matching with the pharmacist in charge entered at onboarding.";
+  "Each bill keeps the name and registration number of the pharmacist who dispensed it. Link a pharmacist to their login and their counter bills record them. Choose in Print designs whether it prints.";
+export const PHARMACIST_NOT_BUILT = "The pharmacist in charge entered when the business was set up is kept apart from this list.";
 export const PHARMACIST_VERSION_CONFLICT_TEXT = "Someone else changed this pharmacist. The list has been refreshed; close this form and try again.";

@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Field, Input, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@meno/ui";
+import { Badge, Button, Callout, Field, Input, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@marunthagam/ui";
 import { useGoodsReceipts } from "@/features/purchase/grnQueries";
 import { useCompleteReceiptCheck, useReceiptCheck, useReceiptScan, useRemoveReceiptScan, useStartReceiptCheck } from "../grnQueries";
 import { checkErrorMessage, outcomeView } from "../utils";

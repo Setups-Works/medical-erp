@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";

@@ -1,8 +1,8 @@
 "use client";
 
 import type { UseFormReturn } from "react-hook-form";
-import { Field, FieldGroup, Input } from "@meno/ui";
-import type { ItemAddForm } from "@meno/validation";
+import { Field, FieldGroup, Input } from "@marunthagam/ui";
+import type { ItemAddForm } from "@marunthagam/validation";
 
 const FIELDS = [
   ["purchaseDiscountPct", "Purchase discount %", "What the supplier usually gives you."],

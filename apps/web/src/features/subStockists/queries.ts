@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { SubStockistCreateRequest, SubStockistSaleRequest, SubStockistSettleRequest, SubStockistUpdateRequest } from "@meno/api-client";
+import type { SubStockistCreateRequest, SubStockistSaleRequest, SubStockistSettleRequest, SubStockistUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

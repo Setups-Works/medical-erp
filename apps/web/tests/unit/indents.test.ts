@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { indentFormFor, indentOrderFormFor, indentReasonForm } from "@meno/validation";
+import { indentFormFor, indentOrderFormFor, indentReasonForm } from "@marunthagam/validation";
 import { lineOutcome, statusMeta } from "@/features/indents/utils";
 
 const line = (itemId: string, qty: string) => ({ itemId, qty });

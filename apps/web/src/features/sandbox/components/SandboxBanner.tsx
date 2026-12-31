@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout } from "@meno/ui";
+import { Callout } from "@marunthagam/ui";
 import { usePractising } from "@/stores/practice";
 import { useSandbox } from "../queries";
 

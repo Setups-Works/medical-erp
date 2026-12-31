@@ -2,9 +2,9 @@
 
 import { useRef } from "react";
 import type { UseFormReturn } from "react-hook-form";
-import type { ItemDetail } from "@meno/api-client";
-import { Button, Icon, Input, cn, formatMoney, moveInGrid } from "@meno/ui";
-import type { PurchaseEntryForm } from "@meno/validation";
+import type { ItemDetail } from "@marunthagam/api-client";
+import { Button, Icon, Input, cn, formatMoney, moveInGrid } from "@marunthagam/ui";
+import type { PurchaseEntryForm } from "@marunthagam/validation";
 import type { LineEstimate } from "../entryTotals";
 
 const CELLS = [
@@ -16,6 +16,8 @@ const CELLS = [
   { field: "rate", label: "Rate", width: "w-20" },
   { field: "schemePct", label: "Scheme %", width: "w-14" },
   { field: "discountPct", label: "Disc %", width: "w-14" },
+  { field: "cashDiscountPct", label: "Cash %", width: "w-14" },
+  { field: "specialDiscountPct", label: "Spl %", width: "w-14" },
   { field: "ptr", label: "PTR", width: "w-20" },
   { field: "pts", label: "PTS", width: "w-20" },
   { field: "sellingRate", label: "Selling", width: "w-20" },

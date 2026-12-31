@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { type BankAccountUpdateRequest, type NewBankAccountRequest } from "@meno/api-client";
+import { type BankAccountUpdateRequest, type NewBankAccountRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

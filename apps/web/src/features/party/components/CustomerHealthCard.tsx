@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { CustomerHealth, CustomerHealthStatus } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate } from "@meno/ui";
-import { customerHealthForm, prescriptionAccessPurposes, type CustomerHealthFormValues } from "@meno/validation";
+import type { CustomerHealth, CustomerHealthStatus } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
+import { customerHealthForm, prescriptionAccessPurposes, type CustomerHealthFormValues } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -189,7 +189,7 @@ export function CustomerHealthCard({ customerId }: { customerId: string }) {
               View
             </Button>
             {status.data?.consentRecorded && permissions.has("compliance.prescription.view") && (
-              <Link href={`/compliance/patients/detail?id=${customerId}`} className="text-[13px] underline" data-testid="health-history-link">Prescription history</Link>
+              <Link href={`/compliance/patients/detail/?id=${customerId}`} className="text-[13px] underline" data-testid="health-history-link">Prescription history</Link>
             )}
           </div>
         </div>

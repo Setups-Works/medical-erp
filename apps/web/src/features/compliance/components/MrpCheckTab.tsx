@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CeilingBatchResult } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, Segmented, formatDate, type DataColumn } from "@meno/ui";
+import type { CeilingBatchResult } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, Segmented, formatDate, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { MRP_PAGE_SIZE, useMrpCheck, type MrpStatus } from "../queries";
 import { MRP_EMPTY, formatPrice, mrpResult } from "../utils";

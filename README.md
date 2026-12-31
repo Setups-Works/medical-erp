@@ -1,11 +1,11 @@
-# MENO — Pharmacy Management, Simplified
+# Marunthagam — Pharmacy Management, Simplified
 
-**MENO** is an enterprise pharmacy ERP for **retail medical shops**, **wholesale distributors** and **pharmacy chains** in India: one multi-tenant platform with Retail and Wholesale editions, batch-wise inventory, GST, accounting, compliance registers and offline-capable counter billing. Built by **Setups Works**.
+**Marunthagam** is an enterprise pharmacy ERP for **retail medical shops**, **wholesale distributors** and **pharmacy chains** in India: one multi-tenant platform with Retail and Wholesale editions, batch-wise inventory, GST, accounting, compliance registers and offline-capable counter billing. Built by **Setups Works**.
 
 | | |
 |---|---|
 | **Status** | Foundation (P0): architecture, documentation and planning are complete; application code starts in P1 |
-| **Team board** | MENO Hub: https://setupsworks-pms.vercel.app (sign in with your team email) |
+| **Team board** | Marunthagam Hub: https://setupsworks-pms.vercel.app (sign in with your team email) |
 | **Scope** | 288 features · 258 pages · 10 roles · 8 phases (P0–P7) |
 | **Pilot target** | End of P5 (≈ June 2027), see [PHASES.md](docs/planning/PHASES.md) |
 
@@ -13,18 +13,18 @@
 
 ## Contents
 
-- [What MENO does](#what-meno-does)
+- [What Marunthagam does](#what-meno-does)
 - [Architecture at a glance](#architecture-at-a-glance)
 - [Repository layout](#repository-layout)
 - [Getting started](#getting-started)
 - [How we work](#how-we-work)
 - [Team and ownership](#team-and-ownership)
 - [Documentation map](#documentation-map)
-- [MENO Hub (project management)](#meno-hub-project-management)
+- [Marunthagam Hub (project management)](#meno-hub-project-management)
 
 ---
 
-## What MENO does
+## What Marunthagam does
 
 | Area | Highlights |
 |---|---|
@@ -45,7 +45,7 @@ Full catalogue: [FEATURES.md](docs/product/FEATURES.md) · every screen: [PAGES.
 flowchart LR
     web["Web app<br/>Next.js static SPA"] --> nginx
     desk["Desktop app<br/>Electron + SQLite offline"] --> nginx
-    nginx["Nginx"] --> api["meno-api<br/>Spring Boot modular monolith"]
+    nginx["Nginx"] --> api["marunthagam-api<br/>Spring Boot modular monolith"]
     api --> pg[("PostgreSQL 17<br/>only product database")]
     api --> redis[("Redis")]
     api --> blob[("Azure Blob")]
@@ -64,14 +64,14 @@ Non-negotiables: tenant isolation, stock only through movements, exact money (`B
 ## Repository layout
 
 ```
-apps/web               Next.js SPA: back office, POS, wholesale (talks only to meno-api)
+apps/web               Next.js SPA: back office, POS, wholesale (talks only to marunthagam-api)
 apps/desktop           Electron: offline billing, printers, scanners, auto-update
 apps/mobile            Deferred to P7
-backend/meno-api       Spring Boot modular monolith (21 modules, each with its AGENTS.md)
+backend/marunthagam-api       Spring Boot modular monolith (21 modules, each with its AGENTS.md)
 packages/              Shared TS: ui, api-client, types, validation, billing-engine, config
 contracts/             OpenAPI spec, GST/pricing test vectors, sync protocol
 infrastructure/        Docker, Nginx, Azure (Bicep), monitoring, backups, env examples
-project-management/    MENO Hub: the team's project management app (Next.js + MongoDB, separate from the product)
+project-management/    Marunthagam Hub: the team's project management app (Next.js + MongoDB, separate from the product)
 scripts/               Repo tooling (page catalogue generator, design check, codegen)
 docs/                  Product, architecture, design, data, API, security, testing, team, planning, ADRs
 ```
@@ -88,7 +88,7 @@ From P1 (when the scaffolding lands):
 cp .env.example .env              # local values only, never commit
 docker compose up -d              # postgres, redis, minio, mailpit
 pnpm install && pnpm dev          # web at http://localhost:3000
-cd backend/meno-api && ./mvnw spring-boot:run
+cd backend/marunthagam-api && ./mvnw spring-boot:run
 pnpm typecheck && pnpm test && pnpm check:design
 ```
 
@@ -101,7 +101,7 @@ Environment templates for every environment: [infrastructure/env/](infrastructur
 - **Conventional Commits**: `feat(inventory): add FEFO batch selection`.
 - **Contract first**: backend merges the API contract before the frontend builds against it ([CONFLICT_FREE_COLLABORATION.md](docs/team/CONFLICT_FREE_COLLABORATION.md)).
 - **AI agents** follow [AGENTS.md](AGENTS.md) and [AI_WORKFLOW.md](docs/team/AI_WORKFLOW.md); role agents live in `.claude/agents/`.
-- **Every task** lives in MENO Hub with a description, checklist and owner.
+- **Every task** lives in Marunthagam Hub with a description, checklist and owner.
 
 ## Team and ownership
 
@@ -130,12 +130,12 @@ Single source of truth: [OWNERSHIP_MATRIX.md](docs/team/OWNERSHIP_MATRIX.md) · 
 | Decisions | [docs/decisions/](docs/decisions/README.md) (14 ADRs) |
 | Compliance research | [COMPLIANCE.md](docs/compliance/COMPLIANCE.md) |
 
-## MENO Hub (project management)
+## Marunthagam Hub (project management)
 
-[`project-management/`](project-management/README.md) is the team's own board, deployed at **https://setupsworks-pms.vercel.app**. It imports this repository's plan (phases, member plans, features, pages, QA, compliance, runbooks) into boards and tasks, with live updates, comments, @mentions, notifications, team progress and Features / Pages checklists. When every task in the Hub is Done, MENO is in production.
+[`project-management/`](project-management/README.md) is the team's own board, deployed at **https://setupsworks-pms.vercel.app**. It imports this repository's plan (phases, member plans, features, pages, QA, compliance, runbooks) into boards and tasks, with live updates, comments, @mentions, notifications, team progress and Features / Pages checklists. When every task in the Hub is Done, Marunthagam is in production.
 
 ---
 
-MENO supports a licensed pharmacy's record-keeping; it does not replace the pharmacist's legal responsibilities. The original planning document is kept at [base-plan.md](base-plan.md).
+Marunthagam supports a licensed pharmacy's record-keeping; it does not replace the pharmacist's legal responsibilities. The original planning document is kept at [base-plan.md](base-plan.md).
 
 © Setups Works

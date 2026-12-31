@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { Badge, Button } from "@meno/ui";
+import { useState, type ReactNode } from "react";
+import { Badge, Button } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
@@ -10,8 +10,8 @@ import { SearchPicker } from "./SearchPicker";
 
 export type Chosen = { itemId: string; itemName: string };
 
-/** One of the supplier's item codes and the medicine it means: remembered, or picked here. */
-export function ImportCodeRow({ code, name, chosen, index, onChoose }: { code: string; name: string; chosen: Chosen | undefined; index: number; onChoose: (c: Chosen | undefined) => void }) {
+/** One of the supplier's item codes and the medicine it means: remembered, or picked here. Children show under the search while it has none. */
+export function ImportCodeRow({ code, name, chosen, index, onChoose, children }: { code: string; name: string; chosen: Chosen | undefined; index: number; onChoose: (c: Chosen | undefined) => void; children?: ReactNode }) {
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
   const found = useMedicineSearch(q);
@@ -41,10 +41,11 @@ export function ImportCodeRow({ code, name, chosen, index, onChoose }: { code: s
           searching={found.isFetching}
           active={Boolean(q)}
           error={found.isError ? problemMessage(found.error, "Couldn't search the medicines.") : null}
-          emptyText="No active medicine matches."
+          emptyText="No active medicine matches." emptyAdd="medicine"
           onPick={(id) => onChoose({ itemId: id, itemName: found.data?.items?.find((i) => i.id === id)?.name ?? "" })}
         />
       )}
+      {!chosen && children}
     </li>
   );
 }

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { NumberSeries } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, Icon, PageHeader, Pagination, Segmented, Select, Skeleton } from "@meno/ui";
+import type { NumberSeries } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Field, Icon, PageHeader, Pagination, Segmented, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { SERIES_PAGE_SIZE, useNumberSeries, useSeriesOptions } from "../queries";

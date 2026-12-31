@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { BranchDetails, BranchView, OnboardingOptions } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Icon, Input, Select, SuggestInput } from "@meno/ui";
-import { branchStep, type BranchForm, type BranchStep as Values } from "@meno/validation";
+import type { BranchDetails, BranchView, OnboardingOptions } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Icon, Input, Select, SuggestInput } from "@marunthagam/ui";
+import { branchStep, type BranchForm, type BranchStep as Values } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useBranches, useCompany, useOnboardingOptions, useSaveBranch } from "../queries";
 import { useGoNext } from "../useGoNext";
@@ -62,7 +62,7 @@ export function BranchesStep() {
             {list.length > 0 && (
               <p className="text-[12.5px] text-ink-3" data-testid="branch-warehouses-hint">
                 Keep stock in more than one place? Add each branch&rsquo;s godown, cold room or display shelf in{" "}
-                <Link href="/inventory/warehouses" className="underline underline-offset-2">
+                <Link href="/inventory/warehouses/" className="underline underline-offset-2">
                   Warehouse management
                 </Link>
                 ; stock can then be moved between them.

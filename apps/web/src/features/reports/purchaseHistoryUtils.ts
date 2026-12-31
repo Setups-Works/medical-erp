@@ -1,4 +1,4 @@
-import type { PurchaseReportInvoiceRow } from "@meno/api-client";
+import type { PurchaseReportInvoiceRow } from "@marunthagam/api-client";
 
 export type HistoryView = "INVOICES" | "ITEMS" | "SUPPLIERS";
 export type HistoryStatus = "ALL" | "POSTED" | "REVERSED";

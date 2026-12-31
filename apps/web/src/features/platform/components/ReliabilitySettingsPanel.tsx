@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Reliability, ReliabilitySetting } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Select } from "@meno/ui";
-import { reliabilitySettingForm } from "@meno/validation";
+import type { Reliability, ReliabilitySetting } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { reliabilitySettingForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useUpdateReliabilitySetting } from "../reliabilityQueries";
 

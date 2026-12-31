@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { StaffUser, UserAdminOptions } from "@meno/api-client";
+import type { StaffUser, UserAdminOptions } from "@marunthagam/api-client";
 import { allBranchRoleCodes, branchSummary, coversAllBranches, formatMobile, lockedRoles, userStatus } from "@/features/users/utils";
 
 const roles: UserAdminOptions["roles"] = [

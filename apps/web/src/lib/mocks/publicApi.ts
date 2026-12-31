@@ -2,7 +2,7 @@
 const problem = { content: { "application/problem+json": { schema: { $ref: "#/components/schemas/Problem" } } } };
 export const PUBLIC_API = {
   openapi: "3.1.0",
-  info: { title: "MENO API", version: "v1" },
+  info: { title: "Marunthagam API", version: "v1" },
   paths: {
     "/api/v1/oauth/token": { post: { summary: "Get a token", security: [] } },
     "/api/v1/items": {

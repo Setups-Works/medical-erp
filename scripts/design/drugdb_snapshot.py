@@ -4,7 +4,7 @@ Run: python3 scripts/design/drugdb_snapshot.py
 DrugDB (drugdb.in) sends no CORS headers, so a static HTML page can't search it live; the Hub proxies it at
 /api/learn/drugdb for that reason. This script calls the public search API (visitor limit 400 searches a day,
 or set DRUGDB_API_KEY) for a fixed list of common medicines and writes the rows between the DRUGDB markers in
-the demo. Only catalogue fields are kept; batches, expiry and stock in the demo are made up, because in MENO
+the demo. Only catalogue fields are kept; batches, expiry and stock in the demo are made up, because in Marunthagam
 they come from purchases, not from a drug database.
 """
 import json

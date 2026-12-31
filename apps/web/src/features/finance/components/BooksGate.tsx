@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Callout, Skeleton, formatMoney } from "@meno/ui";
+import { Callout, Skeleton, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 
 /** Shows its children only to a person who may see the books; the API checks every call as well. */

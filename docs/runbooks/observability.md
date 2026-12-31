@@ -6,7 +6,7 @@ Hub #137 and #375. Config: `infrastructure/monitoring/`, overlay `docker-compose
 ```
 docker compose -f docker-compose.yml -f docker-compose.observability.yml --profile api up -d
 ```
-Set `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana: http://localhost:3000 (folder MENO: API, JVM, database pool dashboards; Loki for logs). Prometheus: http://localhost:9090 (alerts in `alerts.yml`).
+Set `GRAFANA_ADMIN_PASSWORD` in `.env`. Grafana: http://localhost:3000 (folder Marunthagam: API, JVM, database pool dashboards; Loki for logs). Prometheus: http://localhost:9090 (alerts in `alerts.yml`).
 
 ## How the API exposes metrics
 The default build exposes only `health` and `info` on the public port, as before. The overlay sets `MANAGEMENT_SERVER_PORT=8081` and adds `prometheus` to the exposed endpoints. With a separate management port **every** actuator endpoint (health too) moves to 8081, which is never published to the host; only Prometheus inside the compose network scrapes it. `SecurityConfig` opens `/actuator/prometheus` only when a separate management port is configured. Do not set a management port on App Service, where the public health check must stay on the main port.

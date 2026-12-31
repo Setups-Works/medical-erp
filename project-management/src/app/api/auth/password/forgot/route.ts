@@ -26,8 +26,8 @@ export const POST = route(
         const link = hubUrl(`/reset-password?token=${token}`);
         await sendMail({
           to: user.email,
-          subject: "[MENO Hub] Reset your password",
-          text: `Hi ${user.name.split(" ")[0]},\n\nSomeone asked to reset your MENO Hub password. Open this link within 30 minutes to choose a new one:\n\n${link}\n\nIf it wasn't you, ignore this email; your password stays the same.\n\n— MENO Hub`,
+          subject: "[Marunthagam Hub] Reset your password",
+          text: `Hi ${user.name.split(" ")[0]},\n\nSomeone asked to reset your Marunthagam Hub password. Open this link within 30 minutes to choose a new one:\n\n${link}\n\nIf it wasn't you, ignore this email; your password stays the same.\n\n— Marunthagam Hub`,
         });
       }
     }

@@ -1,11 +1,11 @@
-# project-management (MENO Hub) — AGENTS.md
+# project-management (Marunthagam Hub) — AGENTS.md
 
-Internal team tool, **not part of the MENO product**. Owner: Nitheesh. Read `README.md` first.
+Internal team tool, **not part of the Marunthagam product**. Owner: Nitheesh. Read `README.md` first.
 
 ## Layout
 
 ```
-src/app/(app)/        Signed-in pages: home, ship (whole-software view, release gates, prompts), ship/pages (every page + its features + one copyable prompt, Accept page / Sync features), boards, boards/[id], my-tasks, team, activity, settings
+src/app/(app)/        Signed-in pages: home, ship (whole-software view, release gates, prompts), not-built (gaps checked in code, `src/lib/not-built.ts`; who is on each and what is done is `GapState` in the database, `src/lib/gap-state.ts` + `/api/gaps`, set by copying a prompt and by a merged PR's `Gaps: <id>` line, plus on-screen notices scanned by `scripts/scan-not-built.mjs`), ship/pages (every page + its features + one copyable prompt, Accept page / Sync features), boards, boards/[id], my-tasks, team, activity, settings
 src/app/login/        Sign-in page; forgot-password/ + reset-password/ (email link)
 src/app/api/          Route handlers: auth, users, boards, tasks, comments, activity, notifications, stats, events (SSE)
 src/components/       Shell, kanban, task-card, task-dialog, comments, feeds, date-picker, ui (primitives)
@@ -17,7 +17,7 @@ scripts/agent-task.ts npm run agent-task: AI agents start/tick/comment/review a 
 
 ## Rules
 
-1. Same design language as MENO (`../docs/design/DESIGN_LANGUAGE.md`): tokens in `src/app/globals.css` only, Light/Dark, no raw hex in components, lucide icons, no native alert/confirm/date inputs.
+1. Same design language as Marunthagam (`../docs/design/DESIGN_LANGUAGE.md`): tokens in `src/app/globals.css` only, Light/Dark, no raw hex in components, lucide icons, no native alert/confirm/date inputs.
 2. Every API route goes through `route()` in `src/lib/api.ts` (session check + error mapping) and validates input with Zod.
 3. Every mutation must call `logActivity`, `publish(...)` (live update) and `notify` where a person is affected.
 4. Never put real emails, passwords or connection strings in code. They belong in `.env.local` (`HUB_TEAM_EMAILS`, `SEED_DEFAULT_PASSWORD`, `MONGODB_URI`, `HUB_SMTP_*`).

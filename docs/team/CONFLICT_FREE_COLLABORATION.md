@@ -58,7 +58,7 @@ Need a shared component? Open a Hub task for Meyyarivu; she builds it in `packag
 | File | Rule |
 |---|---|
 | `db/migration/V*.sql` | Name with full timestamp `V202612081430__inventory_batch.sql` → no number clashes. Never edit merged migrations. If order collides, the later PR renames its file. `pnpm check:hygiene` (and CI) fails on two files with the same version: run it after you fetch `develop`, before you push. |
-| `contracts/openapi/meno-api.yaml` | **Generated** — never hand-edit. After rebasing, regenerate; conflicts are resolved by regenerating. |
+| `contracts/openapi/marunthagam-api.yaml` | **Generated** — never hand-edit. After rebasing, regenerate; conflicts are resolved by regenerating. |
 | `packages/api-client/src/generated/**` | Generated — same rule. |
 | `pom.xml`, root `package.json`, `pnpm-lock.yaml` | Dependency changes in a **separate tiny PR** approved by Nitheesh. Lockfile conflicts: take `develop`'s version and re-run install. |
 | `application*.yml` | Add keys under your module's prefix (`meno.inventory.*`). |
@@ -104,7 +104,7 @@ Conflicts come from branches that fall behind `develop` while other PRs merge. D
 1. **Start** from a fresh `develop`: `git switch develop && git pull && git switch -c feature/<n>-<name>`.
 2. **Before the first push and again before you open the PR**: `pnpm sync:develop`. Conflicts are cheapest while your branch is small.
 3. **Pick migration versions late**: create your `V<yyyyMMddHHmm>__…sql` after the sync, with a timestamp later than every file already in `db/migration/`.
-4. **Regenerate, never hand-merge**, `contracts/openapi/meno-api.yaml` and `packages/api-client/src/generated/**` (`pnpm gen:api`).
+4. **Regenerate, never hand-merge**, `contracts/openapi/marunthagam-api.yaml` and `packages/api-client/src/generated/**` (`pnpm gen:api`).
 5. **Full checks**: `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav` (+ `./mvnw verify`).
 6. **After another PR merges while yours is open**, run `pnpm sync:develop` again and push. A GitHub "has conflicts" banner is only a late alert.
 7. **Keep PRs small and short-lived** (days, not weeks). One page per branch; no drive-by edits to shared files.

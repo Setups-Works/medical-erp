@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type SupplierPrice } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, DataTable, PageHeader, Pagination, SearchInput, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type SupplierPrice } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, DataTable, PageHeader, Pagination, SearchInput, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -179,7 +179,7 @@ export function SupplierPricesScreen() {
         />
       )}
       <p className="text-[12.5px] text-ink-3">
-        <Badge tint="slate">Note</Badge> Rates are before GST. Purchase entry will show them when it is built.
+        <Badge tint="slate">Note</Badge> Rates are before GST.
       </p>
       <Pagination page={page} size={PRICE_PAGE_SIZE} totalItems={prices.data?.totalItems ?? 0} totalPages={prices.data?.totalPages ?? 0} onPageChange={setPage} busy={prices.isFetching} noun="medicines" />
 

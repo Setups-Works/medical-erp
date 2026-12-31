@@ -1,13 +1,12 @@
-import { d, fixed } from "@meno/billing-engine";
-import { isApiError } from "@meno/api-client";
-import { SALES_RETURN_QTY_PATTERN, isUnreturned } from "@meno/validation";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { isApiError } from "@marunthagam/api-client";
+import { SALES_RETURN_QTY_PATTERN, isUnreturned } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const SALES_RETURN_PERMISSION = "returns.sales.view";
 export const WALK_IN_CUSTOMER = "Walk-in customer";
 export const SALES_RETURN_EMPTY = "No sales returns yet. Returns appear here once counter billing and returns are in.";
 export const SALES_RETURN_EMPTY_FILTERED = "No sales returns match.";
-export const NOT_BUILT_YET = "Not built yet";
 
 /** The name kept on the return (or the customer's); a walk-in with no name reads "Walk-in customer". */
 export const customerLabel = (name: string | null | undefined): string => (name && name.trim() ? name.trim() : WALK_IN_CUSTOMER);
@@ -15,9 +14,10 @@ export const customerLabel = (name: string | null | undefined): string => (name 
 /** "1 line" / "3 lines" for the return's line count. */
 export const linesText = (count: number | undefined): string => `${count ?? 0} ${count === 1 ? "line" : "lines"}`;
 
-/** meno-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
+/** marunthagam-api writes the RETURNS_SALES_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesReturnErrorMessage(error: unknown, fallback: string): string {
-  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD") && error.detail) return error.detail;
+  if (isApiError(error) && (error.code.startsWith("RETURNS_SALES_") || error.code.startsWith("RETURNS_NO_BILL_") || error.code === "RETURNS_QTY_EXCEEDS_SOLD" || error.code === "RETURNS_EXCHANGE_NO_VALUE") && error.detail) return error.detail;
+  if (isApiError(error) && error.status === 405) return "The server can't change a saved return yet. It needs the next update."; // an API older than this screen
   if (isApiError(error) && error.code === "COMMON_IDEMPOTENCY_MISMATCH") return "This return was already sent with different details. Check it and save again.";
   return problemMessage(error, fallback);
 }
@@ -77,6 +77,22 @@ export function actionLabel(key: string | undefined): string {
 export const plainNumber = (v: string | undefined): string => (v ? d(v).toString() : "");
 
 export const NEW_SALES_RETURN_HREF = "/sales/returns/new/";
+/** The same form for an exchange: the return is then settled by a credit for the next bill. */
+export const EXCHANGE_HREF = `${NEW_SALES_RETURN_HREF}?exchange=1`;
+export const EXCHANGE = "EXCHANGE";
+/** The counter with the credit of an exchanged return ready to use. Never the code: it is as good as cash. */
+export const exchangeBillHref = (returnId: string) => `/sales/pos/?exchange=${encodeURIComponent(returnId)}`;
+/** The new-return form opened on one invoice. */
+export const returnHref = (invoiceId: string) => `${NEW_SALES_RETURN_HREF}?invoice=${encodeURIComponent(invoiceId)}`;
+/** A return without the bill (RET-09), when the shop allows it. */
+export const NO_BILL_RETURN_HREF = `${NEW_SALES_RETURN_HREF}?nobill=1`;
+/** Posting one pays money out with no bill to show for it, so it needs its own permission. */
+export const NO_BILL_POST_PERMISSION = "returns.sales.nobill";
+/** What stands where the invoice number would. */
+export const NO_BILL = "Without a bill";
+/** The same form on a saved draft. */
+export const editReturnHref = (id: string) => `${NEW_SALES_RETURN_HREF}?edit=${encodeURIComponent(id)}`;
+export const canEditReturn = (r: { status?: string; invoice?: unknown }): boolean => r.status === "DRAFT" && Boolean(r.invoice);
 export const SALES_RETURN_MANAGE_PERMISSION = "returns.sales.manage";
 
 /** What each restock choice is called on the new-return form (the codes come from the API's options). */

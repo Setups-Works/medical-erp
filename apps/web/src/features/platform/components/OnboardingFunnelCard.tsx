@@ -1,7 +1,7 @@
 "use client";
 
-import type { OnboardingPipelineOverview } from "@meno/api-client";
-import { Card, Progress, Segmented, formatCount } from "@meno/ui";
+import type { OnboardingPipelineOverview } from "@marunthagam/api-client";
+import { Card, Progress, Segmented, formatCount } from "@marunthagam/ui";
 
 /** Of the businesses that signed up in the period, how many got to each point. */
 export function OnboardingFunnelCard({ funnel, onDaysChange }: { funnel: OnboardingPipelineOverview["funnel"]; onDaysChange: (days: number) => void }) {

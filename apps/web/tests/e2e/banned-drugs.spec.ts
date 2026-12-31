@@ -3,19 +3,42 @@ import { signUpThroughForm } from "./fixtures";
 
 /**
  * Banned and recalled drugs happy path (CAT-12, CMP-06) on the MSW mocks: the list starts empty, the page says it is kept
- * by the pharmacy and not enforced yet, the owner records a recall, finds it by search and tab, and lifts it with a note.
+ * by the pharmacy and says what an entry stops, the owner records a recall, finds it by search and tab, and lifts it with a note.
  * Runs on the counter PC and the phone project (no sideways scrolling). Entries are synthetic.
  */
 test.describe("banned and recalled drugs", () => {
+  for (const act of ["block", "dismiss"] as const) {
+    test(`a medicine on the official list is decided: ${act}`, async ({ page }) => {
+      await page.addInitScript(() => sessionStorage.setItem("meno.mock.banned", "official"));
+      await signUpThroughForm(page);
+      await page.goto("/compliance/banned-drugs/");
+      const panel = page.getByTestId("banned-matches");
+      await expect(panel.getByTestId("banned-match")).toContainText("Cough Syrup DX");
+      await panel.getByTestId(`banned-match-${act}`).click();
+      const dialog = page.getByRole("alertdialog").or(page.getByRole("dialog"));
+      if (act === "dismiss") {
+        await dialog.getByRole("button", { name: "Save" }).click();
+        await expect(dialog).toContainText("Write a note of 3 to 200 characters.");
+        await page.getByTestId("banned-match-note").fill("Our strength is allowed");
+        await dialog.getByRole("button", { name: "Save" }).click();
+      } else {
+        await dialog.getByRole("button", { name: "Block it" }).click();
+      }
+      await expect(panel.getByTestId("banned-match")).toHaveCount(0);
+      await expect(page.getByTestId("banned-tab-active")).toHaveText(act === "block" ? "Active (1)" : "Active (0)");
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    });
+  }
+
   test("owner records, finds and lifts an entry", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/compliance/banned-drugs/");
     await expect(page.getByRole("heading", { name: "Banned & recalled drugs" })).toBeVisible();
 
-    // Honest about what this is: nothing shipped, nothing enforced.
+    // Honest about what this is: nothing shipped, and what an active entry stops.
     const notices = page.getByTestId("banned-notices");
-    await expect(notices).toContainText("This list is kept by your pharmacy from official CDSCO and gazette notices. MENO does not supply or update it.");
-    await expect(notices).toContainText("Not enforced yet: billing and purchase do not check this list until they are built.");
+    await expect(notices).toContainText("Your pharmacy decides what is on this list, from official CDSCO and gazette notices. Marunthagam never blocks a medicine for you.");
+    await expect(notices).toContainText("can’t be billed, dispatched, ordered or taken into stock");
     await expect(page.getByTestId("banned-list")).toContainText("No banned or recalled drugs recorded.");
     await expect(page.getByTestId("banned-tab-active")).toHaveText("Active (0)");
 

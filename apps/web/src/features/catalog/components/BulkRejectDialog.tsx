@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Input } from "@meno/ui";
+import { Button, Callout, Dialog, DialogClose, DialogContent, Field, Input } from "@marunthagam/ui";
 import type { BulkJob } from "../bulk";
 
 const REASON_MAX = 200;

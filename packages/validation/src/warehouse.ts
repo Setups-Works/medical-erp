@@ -3,7 +3,7 @@ import { z } from "zod";
 const noControl = /^[^\p{Cc}]*$/u;
 
 /**
- * Warehouse (MKT-06): mirrors WarehouseController and the warehouse constraints in meno-api (V202612182000): code 1–30
+ * Warehouse (MKT-06): mirrors WarehouseController and the warehouse constraints in marunthagam-api (V202612182000): code 1–30
  * letters, digits, hyphen, underscore or slash (stored upper-case), name 1–100. The branch is chosen on add and never
  * changes. Whether the code or name is already used in the branch is the API's answer (TENANCY_WAREHOUSE_*_TAKEN).
  */

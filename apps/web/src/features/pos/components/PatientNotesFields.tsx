@@ -1,6 +1,6 @@
 "use client";
 
-import { Checkbox, Field, Input, Select, Textarea } from "@meno/ui";
+import { Checkbox, Field, Input, Select, Textarea } from "@marunthagam/ui";
 import { anyNotes, type PatientNotes } from "../patient";
 
 /** Age, gender, regular doctor and allergies of a new customer, with the consent they need (POS-31, CMP-13). */

@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 /** Words and colours for the statuses on /platform/privileged-access. Always written out, never colour alone. */
 export const REQUEST_STATUS: Record<string, { label: string; tint: Tint }> = {

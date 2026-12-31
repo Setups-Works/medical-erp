@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Input } from "@meno/ui";
+import { Button, Input } from "@marunthagam/ui";
 import { useMedicineSearch } from "../queries";
 
 /** Finds a medicine of the business by name, salt or barcode. */

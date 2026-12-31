@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Card, Icon, Progress, Skeleton } from "@meno/ui";
+import { Card, Icon, Progress, Skeleton } from "@marunthagam/ui";
 import { landingPath } from "@/features/auth/utils";
 import { useChecklist } from "@/features/onboarding/queries";
 import { progress } from "@/features/onboarding/utils";

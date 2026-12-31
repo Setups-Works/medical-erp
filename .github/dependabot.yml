@@ -2,7 +2,7 @@
 version: 2
 updates:
   - package-ecosystem: maven
-    directory: /backend/meno-api
+    directory: /backend/marunthagam-api
     target-branch: develop
     schedule: { interval: weekly, day: monday }
     open-pull-requests-limit: 5

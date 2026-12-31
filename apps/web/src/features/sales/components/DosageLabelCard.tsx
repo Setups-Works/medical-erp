@@ -1,7 +1,7 @@
 "use client";
 
-import { Checkbox, Field, Input } from "@meno/ui";
-import type { DosageLabelForm } from "@meno/validation";
+import { Checkbox, Field, Input } from "@marunthagam/ui";
+import type { DosageLabelForm } from "@marunthagam/validation";
 
 const FIELDS: { name: Exclude<keyof DosageLabelForm, "externalUse">; label: string; max: number }[] = [
   { name: "patientName", label: "Patient name", max: 120 },

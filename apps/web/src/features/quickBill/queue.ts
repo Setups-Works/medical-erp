@@ -4,7 +4,7 @@
  * quantities, discounts and the payment split, under the bill's own Idempotency-Key. No customer, patient, prescription,
  * price list, password or token. The rules of what may wait are those of offline billing (ADR-0029).
  */
-import type { PosBillRequest, PosQuote } from "@meno/api-client";
+import type { PosBillRequest, PosQuote } from "@marunthagam/api-client";
 import { useSyncExternalStore } from "react";
 import { businessDate } from "@/features/pos/offline/engine";
 

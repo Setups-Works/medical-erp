@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { BannedDrug, BannedDrugOptions } from "@meno/api-client";
-import { Badge, Button, Sheet, formatDate } from "@meno/ui";
+import type { BannedDrug, BannedDrugOptions } from "@marunthagam/api-client";
+import { Badge, Button, Sheet, formatDate } from "@marunthagam/ui";
 import { isLifted, targetText } from "../bannedDrugs";
 import { BannedDrugLiftDialog } from "./BannedDrugLiftDialog";
 
@@ -40,7 +40,7 @@ export function BannedDrugDetails({ entry, options, canManage, onClose, onChange
             {lifted && <Row label="Lifted on">{formatDate(entry.liftedOn)}</Row>}
             {lifted && entry.liftedNote && <Row label="Why it was lifted">{entry.liftedNote}</Row>}
           </dl>
-          {!entry.itemId && <p className="mt-3 text-[12.5px] text-ink-3">Not linked to a medicine in your list, so a billing check can&rsquo;t find it yet.</p>}
+          {!entry.itemId && <p className="mt-3 text-[12.5px] text-ink-3">Not linked to a medicine in your list, so it blocks nothing.</p>}
           {canManage && !lifted && (
             <div className="mt-4">
               <Button variant="outline" onClick={() => setLifting(true)} data-testid="banned-lift">

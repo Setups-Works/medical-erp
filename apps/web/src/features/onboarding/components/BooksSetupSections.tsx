@@ -31,7 +31,7 @@ export function BooksSetupSections() {
         <p className="text-[13px] text-ink-2">
           {company.data?.gstin ? <>GSTIN <span className="font-mono">{company.data.gstin}</span></> : "No GSTIN is recorded for this business."}
         </p>
-        <Link href="/onboarding/company/" className={LINK}>
+        <Link href="/onboarding/pharmacy/" className={LINK}>
           Change it on the company step
         </Link>
       </section>

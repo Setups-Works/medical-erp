@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { canCancelGrn, grnErrorMessage, grnStatus, isExpiredOn, isGrnNumberSeriesMissing, isGrnStale, qtyOrUndefined, showQty, sumQty } from "@/features/purchase/grnUtils";
+import { ApiError } from "@marunthagam/api-client";
+import { canCancelGrn, grnErrorMessage, grnStatus, isExpiredOn, isGrnStale, qtyOrUndefined, showQty, sumQty } from "@/features/purchase/grnUtils";
 
 const problem = (code: string, status = 400, detail = "Raw server text.") => new ApiError(status, { type: "x", title: "Error", status, detail, code });
 
@@ -37,11 +37,10 @@ describe("goods received note helpers", () => {
   });
 
   it("maps known codes to friendly lines and never shows raw text for unknown ones", () => {
-    expect(grnErrorMessage(problem("TENANCY_NUMBER_SERIES_MISSING", 409), "x")).toContain("Goods received note series");
+    expect(grnErrorMessage(problem("TENANCY_NUMBER_SERIES_MISSING", 409), "x")).toContain("Numbering for goods received notes isn't set up");
     expect(grnErrorMessage(problem("COMMON_VERSION_CONFLICT", 409), "x")).toContain("Someone else changed");
     expect(grnErrorMessage(problem("SOMETHING_NEW"), "Couldn't save.")).toBe("Couldn't save.");
     expect(grnErrorMessage(new Error("boom"), "Couldn't save.")).toBe("Couldn't save.");
     expect(isGrnStale(problem("COMMON_VERSION_CONFLICT", 409))).toBe(true);
-    expect(isGrnNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING", 409))).toBe(true);
   });
 });

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { AgingRow } from "@meno/api-client";
-import { Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { AgingRow } from "@marunthagam/api-client";
+import { Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Select, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

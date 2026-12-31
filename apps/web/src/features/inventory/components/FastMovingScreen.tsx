@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import type { FastMovingRow } from "@meno/api-client";
-import { Badge, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { fastMovingPeriod } from "@meno/validation";
+import type { FastMovingRow } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { fastMovingPeriod } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { indiaToday } from "@/features/platform/utils";
 import { ExportButton } from "@/features/reports/components/ExportButton";

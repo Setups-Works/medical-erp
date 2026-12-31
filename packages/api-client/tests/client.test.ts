@@ -33,6 +33,20 @@ describe("api client", () => {
     expect((err as ApiError).fieldErrors[0]?.field).toBe("address.stateCode");
   });
 
+  it("holds a signed-in person's calls until the session being renewed has its token", async () => {
+    let token: string | null = null;
+    let answer: (r: Response) => void = () => undefined;
+    const fetch = vi.fn((url: string) => (url.endsWith("/refresh") ? new Promise<Response>((r) => (answer = r)) : Promise.resolve(json(200, {}))));
+    const api = createApiClient({ baseUrl: "", getAccessToken: () => token, isSignedIn: () => true, onSession: (t) => void (token = t?.accessToken ?? null), fetch: fetch as unknown as typeof globalThis.fetch });
+    const renewed = api.refresh();
+    const call = api.get("/api/v1/auth/me");
+    await Promise.resolve();
+    expect(fetch).toHaveBeenCalledTimes(1);
+    answer(json(200, tokens("new")));
+    await Promise.all([renewed, call]);
+    expect(new Headers((fetch.mock.calls[1] as unknown as [string, RequestInit])[1].headers).get("Authorization")).toBe("Bearer new");
+  });
+
   it("refreshes once on 401 and retries with the new token", async () => {
     let token: string | null = "old";
     const seen: string[] = [];

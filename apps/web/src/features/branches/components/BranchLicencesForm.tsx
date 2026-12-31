@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { format } from "date-fns";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type BranchSettingsOptions, type BranchSettingsView } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, Input } from "@meno/ui";
-import { branchLicencesForm, type BranchLicencesForm as LicencesFormValues } from "@meno/validation";
+import { isApiError, type BranchSettingsOptions, type BranchSettingsView } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, Input } from "@marunthagam/ui";
+import { branchLicencesForm, type BranchLicencesForm as LicencesFormValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useSaveBranchLicences } from "../queries";
 

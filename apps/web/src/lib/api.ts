@@ -1,4 +1,4 @@
-import { createApiClient, isApiError, isNoAnswerStatus, type TokenResponse } from "@meno/api-client";
+import { createApiClient, isApiError, isNoAnswerStatus, type TokenResponse } from "@marunthagam/api-client";
 import { connectionStore } from "@/stores/connection";
 import { env } from "@/config/env";
 import { deviceBridge } from "./desktopDevice";
@@ -46,6 +46,7 @@ const watchedFetch: typeof fetch = async (input, init) => {
 export const api = createApiClient({
   baseUrl: env.apiBaseUrl,
   getAccessToken: sessionStore.accessToken,
+  isSignedIn: () => sessionStore.get() !== null,
   fetch: watchedFetch,
   onSession: (tokens) => {
     if (!tokens) {

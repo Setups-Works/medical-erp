@@ -1,11 +1,11 @@
 "use client";
 
-import type { SalesReturnSummary } from "@meno/api-client";
+import type { SalesReturnSummary } from "@marunthagam/api-client";
 import Link from "next/link";
-import { Badge, Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import { Button, DataTable, EmptyState, Skeleton, formatDate, formatMoney, type TableColumn, StatusText } from "@marunthagam/ui";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { returnStatus } from "../utils";
-import { SALES_RETURN_EMPTY, SALES_RETURN_EMPTY_FILTERED, customerLabel, linesText, salesReturnHref } from "../salesReturnUtils";
+import { NO_BILL, SALES_RETURN_EMPTY, SALES_RETURN_EMPTY_FILTERED, customerLabel, linesText, salesReturnHref } from "../salesReturnUtils";
 
 type Props = {
   rows: SalesReturnSummary[];
@@ -37,7 +37,7 @@ export function SalesReturnsList({ rows, loading, filtered, showBranch, onOpen }
   );
   const badge = (r: SalesReturnSummary) => {
     const s = returnStatus(r.status);
-    return <Badge tint={s.tint}>{s.label}</Badge>;
+    return <StatusText tint={s.tint}>{s.label}</StatusText>;
   };
   const customer = (r: SalesReturnSummary) => <span className={r.customerName ? "truncate text-ink" : "truncate text-ink-3"}>{customerLabel(r.customerName)}</span>;
 
@@ -68,7 +68,7 @@ export function SalesReturnsList({ rows, loading, filtered, showBranch, onOpen }
     { key: "returnNo", header: "Return no.", cell: (r) => <span className="flex items-center gap-2">{full(r)}{quick(r)}</span> },
     { key: "date", header: "Date", cell: (r) => formatDate(r.returnDate) },
     { key: "customer", header: "Customer", cell: customer },
-    { key: "invoice", header: "Against invoice", cell: (r) => (r.salesInvoiceNo ? <span className="font-mono text-[13px]">{r.salesInvoiceNo}</span> : <span className="text-ink-4">None</span>) },
+    { key: "invoice", header: "Against invoice", cell: (r) => (r.salesInvoiceNo ? <span className="font-mono text-[13px]">{r.salesInvoiceNo}</span> : <span className="text-ink-4">{r.noBill ? NO_BILL : "None"}</span>) },
     ...(showBranch ? [{ key: "branch", header: "Branch", cell: (r: SalesReturnSummary) => r.branchName }] : []),
     { key: "reason", header: "Reason", cell: (r) => r.reasonLabel },
     { key: "lines", header: "Lines", numeric: true, cell: (r) => String(r.lineCount ?? 0) },

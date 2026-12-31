@@ -1,6 +1,6 @@
 "use client";
 
-import { formatMoney } from "@meno/ui";
+import { formatMoney } from "@marunthagam/ui";
 import { useFinanceDashboard } from "../../queries";
 import { SplitCard } from "../SplitCard";
 import { DashCard } from "../DashCard";

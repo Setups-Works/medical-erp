@@ -2,9 +2,9 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { isApiError, type BranchFigures } from "@meno/api-client";
-import { Button, Callout, DataTable, DatePicker, Field, FilterBar, ReportPage, formatCount, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import { branchPeriodFor } from "@meno/validation";
+import { isApiError, type BranchFigures } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, DatePicker, Field, FilterBar, ReportPage, formatCount, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { branchPeriodFor } from "@marunthagam/validation";
 import { useBranchDashboard } from "@/features/dashboard/queries";
 import { NoteReportOpened } from "@/features/reportsCentre/components/NoteReportOpened";
 import { usePermissions } from "@/hooks/usePermissions";

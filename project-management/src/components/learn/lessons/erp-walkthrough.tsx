@@ -6,9 +6,9 @@ import { B, Callout, Flow, List, Quiz, Section, Table } from "../kit";
 export function ErpWalkthrough() {
   return (
     <>
-      <Section title="The story of one day in MENO">
+      <Section title="The story of one day in Marunthagam">
         <p>
-          This lesson is a <B>live demo you click through in class</B>. It follows the order a new shop really works in: masters first (who we buy from, who we sell to, where money goes), then stock comes in, then the counter sells it, then we look at what MENO recorded.
+          This lesson is a <B>live demo you click through in class</B>. It follows the order a new shop really works in: masters first (who we buy from, who we sell to, where money goes), then stock comes in, then the counter sells it, then we look at what Marunthagam recorded.
         </p>
         <Flow
           steps={[
@@ -23,7 +23,7 @@ export function ErpWalkthrough() {
           ]}
         />
         <Callout tone="teach">
-          Each master is a <B>tabbed form</B> (supplier and customer: Books · Licences · Bank · Income tax · GST · Others, plus Patient for a person; product: Details · Pharmacy · Pricing &amp; tax · Stock &amp; warehouse), following <B>docs/product/MASTER_FIELDS.md</B>. Click into a field and the <B>field guide</B> on the right explains what it is, the rule MENO checks, and why it matters. Each step ends with a <B>Next step</B> bar that says what comes next and why. Try the mistakes suggested on each screen: the errors are the best part of the demo.
+          Each master is a <B>tabbed form</B> (supplier and customer: Books · Licences · Bank · Income tax · GST · Others, plus Patient for a person; product: Details · Pharmacy · Pricing &amp; tax · Stock &amp; warehouse), following <B>docs/product/MASTER_FIELDS.md</B>. Click into a field and the <B>field guide</B> on the right explains what it is, the rule Marunthagam checks, and why it matters. Each step ends with a <B>Next step</B> bar that says what comes next and why. Try the mistakes suggested on each screen: the errors are the best part of the demo.
         </Callout>
       </Section>
 
@@ -64,7 +64,7 @@ export function ErpWalkthrough() {
         <Callout tone="rule">
           Posted bills are never edited or deleted. A wrong purchase is fixed with a purchase return / debit note; a wrong sale with a sales return / credit note. Stock is never changed with an UPDATE, only by inserting movements.
         </Callout>
-        <Callout tone="verify">The demo uses illustrative GST rates, a 10% counter discount limit and made-up licence numbers. In MENO these come from configuration and the API, and licence formats vary by state.</Callout>
+        <Callout tone="verify">The demo uses illustrative GST rates, a 10% counter discount limit and made-up licence numbers. In Marunthagam these come from configuration and the API, and licence formats vary by state.</Callout>
       </Section>
 
       <Section title="After this day">
@@ -84,7 +84,7 @@ export function ErpWalkthrough() {
             { q: "Why must the vendor exist before the purchase entry?", a: "The purchase snapshots the supplier and credits the supplier's ledger, which is created with the vendor." },
             { q: "Do we create a ledger for each new customer by hand?", a: "No. Saving a supplier or customer creates its ledger automatically (Sundry Creditors / Sundry Debtors)." },
             { q: "Where do batch number, expiry and MRP come from?", a: "The purchase entry. They belong to the batch, not to the medicine master." },
-            { q: "The bill has a Schedule H item and no doctor. What happens on F10?", a: "MENO blocks the save and focuses the doctor / prescription field." },
+            { q: "The bill has a Schedule H item and no doctor. What happens on F10?", a: "Marunthagam blocks the save and focuses the doctor / prescription field." },
             { q: "A UPI bill of ₹500: which ledger is debited?", a: "Card / UPI Clearing, until the settlement reaches the bank." },
           ]}
         />

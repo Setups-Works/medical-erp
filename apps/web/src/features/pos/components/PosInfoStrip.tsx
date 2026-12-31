@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { format, parseISO } from "date-fns";
-import { Button, cn } from "@meno/ui";
+import { Button, cn } from "@marunthagam/ui";
 import { useCurrentShift } from "@/features/cashshift/queries";
 import { useOnline } from "@/hooks/useOnline";
 import { usePermissions } from "@/hooks/usePermissions";

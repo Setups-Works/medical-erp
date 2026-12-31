@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { StaffUser } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, formatDate, Icon, PageHeader, SearchInput, Segmented, Skeleton, cn } from "@meno/ui";
+import type { StaffUser } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, formatDate, Icon, PageHeader, SearchInput, Segmented, Skeleton, cn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -142,7 +142,7 @@ function PeopleList({ users, loading, selectedId, onSelect, filtered }: { users:
     );
   }
   if (users.length === 0) {
-    return <EmptyState className="rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" title={filtered ? "Nobody matches. Try another name or filter." : "Only you so far. Invite your staff to work in MENO."} />;
+    return <EmptyState className="rounded-tile shadow-[inset_0_0_0_1px_var(--line)]" title={filtered ? "Nobody matches. Try another name or filter." : "Only you so far. Invite your staff to work in Marunthagam."} />;
   }
   return (
     <div className="overflow-hidden rounded-tile shadow-[inset_0_0_0_1px_var(--line)]">

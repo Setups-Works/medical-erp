@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { WhatsAppMessage } from "@meno/api-client";
-import { Badge, Callout, DataTable, Pagination, Segmented, formatDate, formatMoney, type TableColumn } from "@meno/ui";
+import type { WhatsAppMessage } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, Pagination, Segmented, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { WHATSAPP_PAGE_SIZE, useWhatsAppMessages, useWhatsAppSummary } from "../queries";
 import { STATUS_LABEL, STATUS_TINT } from "../utils";

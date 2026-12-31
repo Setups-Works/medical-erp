@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Retention for MENO database backups (Hub #138 / #374): keep 7 daily, 4 weekly (Sundays), 3 monthly (1st of month).
+"""Retention for Marunthagam database backups (Hub #138 / #374): keep 7 daily, 4 weekly (Sundays), 3 monthly (1st of month).
 
 A backup is named meno-<db>-<YYYYMMDDTHHMMSSZ>.dump (+ .sha256). Per calendar day only the latest file counts.
   retention.py --dir D            print what would be deleted

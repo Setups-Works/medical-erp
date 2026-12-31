@@ -1,4 +1,4 @@
-import { Kbd } from "@meno/ui";
+import { Kbd } from "@marunthagam/ui";
 import { MAIN_KEYS } from "../shortcuts";
 
 /** The counter's keys (docs/design/POS_KEYBOARD.md). Hidden on narrow screens, which have no F-keys. */

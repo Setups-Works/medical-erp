@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Button, Callout, Card, Input, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Input, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { photoBatchProblem } from "../imageUtils";

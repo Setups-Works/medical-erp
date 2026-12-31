@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Doctor } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select, SuggestInput } from "@meno/ui";
-import { doctorForm, type DoctorForm as DoctorFormInput, type DoctorValues } from "@meno/validation";
+import { isApiError, type Doctor } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select, SuggestInput } from "@marunthagam/ui";
+import { doctorForm, type DoctorForm as DoctorFormInput, type DoctorValues } from "@marunthagam/validation";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
 import { applyApiError, problemMessage } from "@/lib/problem";

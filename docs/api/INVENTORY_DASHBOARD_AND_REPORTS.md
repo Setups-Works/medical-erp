@@ -2,7 +2,7 @@
 
 For the screens `/dashboard/inventory` (DSH-04), `/inventory/stock`, `/inventory/expiry`, `/inventory/expired`, `/inventory/low-stock`, `/inventory/valuation`, `/inventory/movements`, `/reports/stock` (RPT-04), `/reports/expiry` (RPT-05) and the Reports centre `/reports` (RPT-13, RPT-16). Owner: Nitheesh (backend), Gokul (screens), Meyyarivu (QA).
 
-The truth is `contracts/openapi/meno-api.yaml` (generated); this page says **which endpoint each screen uses**, the rules every one follows, and what is still missing. Everything in this page is built (Hub #985, #465); the proposed contract file for it was deleted when it was (contracts/AGENTS.md). Business rules marked "to confirm" or "builder's choice" are not confirmed by Prakalya or the CA.
+The truth is `contracts/openapi/marunthagam-api.yaml` (generated); this page says **which endpoint each screen uses**, the rules every one follows, and what is still missing. Everything in this page is built (Hub #985, #465); the proposed contract file for it was deleted when it was (contracts/AGENTS.md). Business rules marked "to confirm" or "builder's choice" are not confirmed by Prakalya or the CA.
 
 ## Rules shared by every endpoint here
 

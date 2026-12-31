@@ -4,8 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { forgotPasswordRequest, type ForgotPasswordRequest } from "@meno/validation";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { forgotPasswordRequest, type ForgotPasswordRequest } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useForgotPassword } from "../queries";
 import { AuthHeading, AuthShell } from "./AuthShell";
@@ -31,7 +31,7 @@ export function ForgotPasswordScreen() {
       {sentTo ? (
         <>
           <Callout tone="success" title="Check your email">
-            If {sentTo} has a MENO account, a reset link is on its way. It works once.
+            If {sentTo} has a Marunthagam account, a reset link is on its way. It works once.
           </Callout>
           <Button variant="outline" className="mt-4 w-full" onClick={() => setSentTo(null)}>
             Use a different email

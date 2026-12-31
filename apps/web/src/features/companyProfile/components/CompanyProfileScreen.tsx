@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type CompanyProfileOptions, type CompanyProfileView } from "@meno/api-client";
-import { Button, Callout, Field, FieldGroup, Icon, Input, PageHeader, Select, Skeleton } from "@meno/ui";
-import { companyProfileForm, type CompanyProfileForm } from "@meno/validation";
+import { isApiError, type CompanyProfileOptions, type CompanyProfileView } from "@marunthagam/api-client";
+import { Button, Callout, Field, FieldGroup, Icon, Input, PageHeader, Select, Skeleton } from "@marunthagam/ui";
+import { companyProfileForm, type CompanyProfileForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCompanyProfile, useCompanyProfileOptions, useSaveCompanyProfile } from "../queries";
@@ -108,7 +108,7 @@ function ProfileForm({ profile, options, canManage, saved, onSaved }: { profile:
       {saved && !isDirty && <Callout tone="success">Saved.</Callout>}
 
       <FieldGroup title="Business">
-        <Field label="Business name" error={errors.businessName?.message} hint="How your business is named across MENO." required>
+        <Field label="Business name" error={errors.businessName?.message} hint="How your business is named across Marunthagam." required>
           <Input autoComplete="organization" readOnly={readOnly} {...form.register("businessName")} />
         </Field>
         <div className="grid gap-4 sm:grid-cols-2">

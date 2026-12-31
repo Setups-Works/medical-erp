@@ -3,15 +3,19 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { isApiError, type SalesInvoiceDetail, type SalesInvoiceDetailLine } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { isApiError, type SalesInvoiceDetail, type SalesInvoiceDetailLine } from "@marunthagam/api-client";
+import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
+import { withFreeGoods } from "../freeGoods";
 import { useSalesInvoice } from "../queries";
 import { PRINT_PERMISSION, printHref } from "../printUtils";
-import { NOT_BUILT_YET, SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
+import { SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
+import { SALES_RETURN_MANAGE_PERMISSION, returnHref } from "@/features/returns/salesReturnUtils";
+import { ShareBillButton } from "./ShareBillButton";
+import { WhatsAppConsent } from "@/features/party/components/WhatsAppConsent";
 
 /**
  * Sales invoice details (/sales/invoices/[id], POS-20 second half, POS-11 share), served at /sales/invoices/detail?id=
@@ -52,7 +56,7 @@ export function SalesInvoiceDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="si-title">{inv?.docNo ?? "Sales invoice"}</span>
-          {inv && <Badge tint={status.tint}>{status.label}</Badge>}
+          {inv && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={inv ? `Invoice to ${customerLabel(inv.customer?.name)}.` : "The bill as it was made, line by line."}
@@ -112,6 +116,7 @@ export function SalesInvoiceDetailsScreen() {
     );
   }
 
+  const read = withFreeGoods(inv);
   return (
     <div className="flex flex-col gap-6" data-testid="si-details">
       {header}
@@ -123,8 +128,8 @@ export function SalesInvoiceDetailsScreen() {
         </div>
       )}
       <Summary invoice={inv} />
-      <Lines lines={inv.lines ?? []} />
-      <Totals invoice={inv} />
+      <Lines lines={read.lines ?? []} />
+      <Totals invoice={read} />
       <Actions invoice={inv} />
     </div>
   );
@@ -199,9 +204,9 @@ function Lines({ lines }: { lines: SalesInvoiceDetailLine[] }) {
             </tr>
           </THead>
           <TBody>
-            {lines.map((l) => (
+            {lines.map((l, i) => (
               <Tr key={l.id ?? l.lineNo} data-testid="si-line">
-                <Td numeric>{l.lineNo}</Td>
+                <Td numeric>{i + 1}</Td>
                 <Td>{l.itemName}</Td>
                 <Td>{l.batchNo ? <span className="font-mono text-[12.5px]">{l.batchNo}</span> : <span className="text-ink-4">—</span>}</Td>
                 <Td>{l.expiryDate ? formatDate(l.expiryDate) : <span className="text-ink-4">—</span>}</Td>
@@ -217,10 +222,10 @@ function Lines({ lines }: { lines: SalesInvoiceDetailLine[] }) {
         </Table>
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="si-lines">
-          {lines.map((l) => (
+          {lines.map((l, i) => (
             <li key={l.id ?? l.lineNo} className="flex flex-col gap-1 px-4 py-3" data-testid="si-line">
               <span className="text-[13.5px] text-ink">
-                {l.lineNo}. {l.itemName}
+                {i + 1}. {l.itemName}
               </span>
               <span className="text-[12.5px] text-ink-3">
                 {[l.batchNo ? `Batch ${l.batchNo}` : null, l.expiryDate ? `Exp ${formatDate(l.expiryDate)}` : null].filter(Boolean).join(" · ") || "No batch"}
@@ -277,25 +282,34 @@ function Totals({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
 
 function Actions({ invoice: inv }: { invoice: SalesInvoiceDetail }) {
   const router = useRouter();
-  const canPrint = usePermissions().has(PRINT_PERMISSION);
+  const permissions = usePermissions();
+  const canPrint = permissions.has(PRINT_PERMISSION);
+  const canReturn = permissions.has(SALES_RETURN_MANAGE_PERMISSION);
   return (
     <section className="flex flex-col gap-2" aria-label="Invoice actions" data-testid="si-actions">
       <h2 className="text-[13.5px] font-medium text-ink">Actions</h2>
       <ul className="flex flex-col gap-2">
         {(inv.actions ?? []).map((a) => (
           <li key={a.key} className="flex flex-wrap items-center gap-x-3 gap-y-1" data-testid={`si-action-${(a.key ?? "").toLowerCase()}`}>
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={!a.available || (a.key === "REPRINT" && !canPrint)}
-              onClick={a.key === "REPRINT" && inv.status === "POSTED" && inv.id ? () => router.push(printHref(inv.id!)) : undefined}
-              data-testid={a.key === "REPRINT" ? "si-reprint" : undefined}
-            >
-              {actionLabel(a.key)}
-            </Button>
+            {(a.key === "SHARE_WHATSAPP" || a.key === "SHARE_SMS") && a.available && canPrint && inv.id ? (
+              <>
+                <ShareBillButton invoiceId={inv.id} channel={a.key === "SHARE_SMS" ? "sms" : "whatsapp"} />
+                {a.key === "SHARE_WHATSAPP" && inv.customer?.partyId && <WhatsAppConsent partyId={inv.customer.partyId} onlyWhenMissing />}
+              </>
+            ) : (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!a.available || (a.key !== "CANCEL" && !canPrint) || (a.key === "CANCEL" && !canReturn)}
+                onClick={a.available && inv.id ? () => router.push(a.key === "CANCEL" ? returnHref(inv.id!) : printHref(inv.id!)) : undefined}
+                data-testid={a.key === "REPRINT" ? "si-reprint" : undefined}
+              >
+                {actionLabel(a.key)}
+              </Button>
+            )}
+            {a.key === "CANCEL" && a.available && <span className="text-[12.5px] text-ink-3">Raise a sales return for every line: posting it gives the credit note.</span>}
             {!a.available && (
               <span className="text-[12.5px] text-ink-3">
-                {a.key === "REPRINT" ? "" : `${NOT_BUILT_YET}${a.reason ? ": " : ""}`}
                 {a.reason ?? ""}
               </span>
             )}

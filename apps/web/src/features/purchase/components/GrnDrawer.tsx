@@ -1,16 +1,16 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import type { GoodsReceiptDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import type { GoodsReceiptDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useGoodsReceipt } from "../grnQueries";
-import { GRN_STOCK_NOTE, canCancelGrn, canInvoiceGrn, grnStatus, invoiceFromGrnHref, showQty } from "../grnUtils";
+import { GRN_STOCK_NOTE, canCancelGrn, canEditGrn, canInvoiceGrn, editGrnHref, grnStatus, invoiceFromGrnHref, showQty } from "../grnUtils";
 
 /**
  * Read-only look at one goods received note in the side drawer: who and where, the challan, the notes, every line with
  * its batch, dates, MRP and quantities (an Expired badge when the batch was already past expiry), the totals and, for
- * people who can manage notes, Cancel; people who enter purchase invoices can create one from it. Fetched only while open.
+ * people who can manage notes, Edit and Cancel; people who enter purchase invoices can create one from it. Fetched only while open.
  */
 export function GrnDrawer({ id, onClose, canManage, canInvoice, onCancel }: { id: string | null; onClose: () => void; canManage: boolean; canInvoice: boolean; onCancel: (n: GoodsReceiptDetail) => void }) {
   const router = useRouter();
@@ -35,8 +35,13 @@ export function GrnDrawer({ id, onClose, canManage, canInvoice, onCancel }: { id
       ) : (
         <div className="flex flex-col gap-5" data-testid="grn-drawer">
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
             <span className="ml-auto flex flex-wrap gap-2">
+              {canManage && canEditGrn(n.status) && (
+                <Button size="sm" variant="outline" onClick={() => router.push(editGrnHref(n.id ?? ""))} data-testid="grn-drawer-edit">
+                  Edit note
+                </Button>
+              )}
               {canManage && canCancelGrn(n.status) && (
                 <Button size="sm" variant="outline" onClick={() => onCancel(n)} data-testid="grn-drawer-cancel">
                   Cancel note

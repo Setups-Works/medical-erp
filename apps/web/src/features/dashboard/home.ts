@@ -1,5 +1,5 @@
-import type { HomeInsight, HomeWidget } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
+import type { HomeInsight, HomeWidget } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
 
 const pct = (value: string | undefined) => `${(value ?? "0").replace(/^-/, "")}%`;
 

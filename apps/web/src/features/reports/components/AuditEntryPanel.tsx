@@ -1,7 +1,7 @@
 "use client";
 
-import type { AuditEntry } from "@meno/api-client";
-import { Badge, Button, Card, Icon, cn } from "@meno/ui";
+import type { AuditEntry } from "@marunthagam/api-client";
+import { Badge, Button, Card, Icon, cn } from "@marunthagam/ui";
 import { actionTint, changeRows, formatDateTime } from "../utils";
 
 /**

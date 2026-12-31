@@ -1,8 +1,8 @@
 "use client";
 
 import { toast } from "sonner";
-import type { VaultStatus } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataTable, formatDate, type TableColumn } from "@meno/ui";
+import type { VaultStatus } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataTable, formatDate, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useDataProtection, useRotateKeys } from "../queries";
 

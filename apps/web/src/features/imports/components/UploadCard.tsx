@@ -2,8 +2,8 @@
 
 import { useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import type { ImportJobView, ImportTypeView } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Select, cn, formatCount, formatFileSize } from "@meno/ui";
+import type { ImportJobView, ImportTypeView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, Field, Icon, Input, Select, cn, formatCount, formatFileSize } from "@marunthagam/ui";
 import { fetchTemplate, useImportSources, useUploadImport } from "../queries";
 import { ACCEPT, fileProblem, firstFile, importMessage } from "../utils";
 import { DownloadButton } from "./DownloadButton";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { OnboardingBusiness, OnboardingHelper } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Select, formatDate } from "@meno/ui";
+import type { OnboardingBusiness, OnboardingHelper } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Select, formatDate } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { daysHereText, progressText, trialText } from "../onboardingLabels";
 import { useAssignHelper } from "../onboardingQueries";

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Callout, Skeleton } from "@meno/ui";
+import { Callout, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSandbox } from "@/features/sandbox/queries";

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Card, ConfirmDialog, Skeleton, formatMoney } from "@meno/ui";
+import { Badge, Button, Callout, Card, ConfirmDialog, Skeleton, formatMoney } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { useOnline } from "@/hooks/useOnline";
 import { useSessionUser } from "@/lib/session";
@@ -31,7 +31,7 @@ export function WaitingTab() {
   const again = (v: WaitingVisit, next: WaitingVisit) => change.mutate({ id: v.request.id, visit: next }, { onSuccess: go });
 
   if (waiting.isPending) return <Skeleton className="h-32" />;
-  if (waiting.isError) return <Callout tone="critical">This browser can&rsquo;t keep visits on the phone. Use it online, or allow site data for MENO.</Callout>;
+  if (waiting.isError) return <Callout tone="critical">This browser can&rsquo;t keep visits on the phone. Use it online, or allow site data for Marunthagam.</Callout>;
   if (!rows.length) return <p className="py-8 text-center text-[13.5px] text-ink-3">Nothing is waiting. Every visit has been sent.</p>;
   return (
     <div className="flex flex-col gap-3" data-testid="field-waiting">

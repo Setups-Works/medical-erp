@@ -1,8 +1,8 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { CustomerHealthRequest } from "@meno/api-client";
-import type { prescriptionAccessPurposes } from "@meno/validation";
+import type { CustomerHealthRequest } from "@marunthagam/api-client";
+import type { prescriptionAccessPurposes } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 

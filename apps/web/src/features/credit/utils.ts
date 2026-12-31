@@ -1,5 +1,5 @@
-import type { Tint } from "@meno/ui";
-import { formatMoney } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
+import { formatMoney } from "@marunthagam/ui";
 
 /** Reading the list, history and overrides is the outstanding view permission; the other two are this page's own. */
 export const CREDIT_VIEW = "party.outstanding.view";

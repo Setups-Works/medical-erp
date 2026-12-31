@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ItemCreateRequest } from "@meno/api-client";
+import type { ItemCreateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -9,6 +9,9 @@ import { keys } from "@/lib/query/keys";
 
 /** Everything the Add medicine form picks from: departments, categories, units, GST rates in force… (rule 13). */
 export const useAddOptions = () => useQuery({ queryKey: keys.catalog.addOptions, queryFn: () => api.get("/api/v1/items/add-options"), staleTime: 60_000 });
+
+/** The HSN codes the medicine form offers, with their GST today. */
+export const useHsnCodes = () => useQuery({ queryKey: keys.catalog.hsnCodes, queryFn: () => api.get("/api/v1/items/hsn-codes"), staleTime: 60_000 });
 
 /** The GST an HSN carries today (shown, never typed). Only asked for a complete 4, 6 or 8 digit HSN. */
 export const useHsnTax = (hsn: string) =>
@@ -78,7 +81,7 @@ export const REFERENCE_MIN = 2;
 
 /**
  * Matches in the Indian medicine reference for what was typed (already debounced by the caller). Never cached: each
- * new text cancels the request before it through the query's abort signal. meno-api is the only caller of the
+ * new text cancels the request before it through the query's abort signal. marunthagam-api is the only caller of the
  * provider; a 503 means "enter it by hand" and is not retried.
  */
 export const useMedicineReferenceSearch = (q: string) =>

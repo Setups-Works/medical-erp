@@ -1,6 +1,6 @@
 "use client";
 
-import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AuditScreen } from "@/features/reports/components/AuditScreen";
 import { AuditExportPanel } from "./AuditExportPanel";

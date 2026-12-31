@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Skeleton } from "@meno/ui";
+import { Skeleton } from "@marunthagam/ui";
 import { useItemImageBlob } from "../imageQueries";
 
 /** One photo, fetched with the sign-in token and shown from a short-lived object URL. */

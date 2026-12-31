@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { TradeCatalogueItem } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent } from "@meno/ui";
+import type { TradeCatalogueItem } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useItems } from "@/features/catalog/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -67,7 +67,7 @@ function MatchForm({ connectionId, item, onClose, onMatched }: Props & { item: T
           searching={hits.isFetching}
           active={Boolean(q)}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search your medicines.") : null}
-          emptyText="None of your medicines match."
+          emptyText="None of your medicines match." emptyAdd="medicine"
           disabled={match.isPending}
           onPick={(id) => save(id)}
         />

@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { PlatformSubscriptionView } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, Select } from "@meno/ui";
-import { subscriptionForm, type SubscriptionFormValues } from "@meno/validation";
+import type { PlatformSubscriptionView } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, Select } from "@marunthagam/ui";
+import { subscriptionForm, type SubscriptionFormValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useAssignSubscription } from "../businessQueries";
 

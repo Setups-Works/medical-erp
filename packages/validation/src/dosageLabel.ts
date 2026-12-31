@@ -2,7 +2,7 @@ import { z } from "zod";
 
 /**
  * One dosage label (INV-21), the particulars of Drugs Rules 1945, Rule 94(2). The words come from the prescription and are
- * typed by the person printing: MENO never suggests a dose. Printed only, never stored.
+ * typed by the person printing: Marunthagam never suggests a dose. Printed only, never stored.
  */
 export const dosageLabelForm = z
   .object({

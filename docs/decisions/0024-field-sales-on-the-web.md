@@ -11,7 +11,7 @@ A wholesale salesman visits retailers, checks what they owe and takes orders, of
 ## Options considered
 1. **Expo app.** Best offline storage and background sending. Needs the app, its sign-in, its releases and its own tests first.
 2. **Web page, online only.** Least work, but MOB-02 asks for offline orders.
-3. **Web page with one saved day.** Same screens, sign-in and API as the rest of MENO. The browser may clear its storage, and nothing is sent while the page is closed.
+3. **Web page with one saved day.** Same screens, sign-in and API as the rest of Marunthagam. The browser may clear its storage, and nothing is sent while the page is closed.
 
 ## Decision (proposed)
 Option 3, built with these limits:

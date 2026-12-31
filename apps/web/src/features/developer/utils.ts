@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 export const KEY_STATUS: Record<string, { label: string; tint: Tint; note?: string }> = {
   ACTIVE: { label: "Working", tint: "green" },

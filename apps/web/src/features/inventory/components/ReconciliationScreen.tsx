@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { DriftLine, ReconciliationRun } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataList, Pagination, ReportPage, Segmented, formatCount, type DataColumn } from "@meno/ui";
+import type { DriftLine, ReconciliationRun } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataList, Pagination, ReportPage, Segmented, formatCount, type DataColumn } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -15,7 +15,7 @@ import { DRIFT_VIEW_OPTIONS, RECONCILIATION_NOTES, RECONCILIATION_RUN, RECONCILI
  * movements? A status line says "No drift" or "N batches differ", the table lists the batches whose balance and ledger
  * disagree (signed difference, worded) or every batch checked, and Recent checks lists the runs. With
  * inventory.reconciliation.run "Run check now" records a new run (it changes no stock and fixes nothing). Counting the shelf
- * against the system needs stock count, which is not built; the page says so. "Run check now" is a button: Tab, Enter.
+ * against the system is stock count (/inventory/audit). "Run check now" is a button: Tab, Enter.
  */
 export function ReconciliationScreen() {
   const permissions = usePermissions();

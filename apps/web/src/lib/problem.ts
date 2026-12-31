@@ -1,14 +1,14 @@
 /**
- * Problem Details → what the person sees. meno-api `detail` texts are written for users (MenoException messages),
+ * Problem Details → what the person sees. marunthagam-api `detail` texts are written for users (MarunthagamException messages),
  * so they are shown as they are; raw codes never are (DESIGN_LANGUAGE §10). Validation failures
  * (COMMON_VALIDATION_FAILED) carry `errors[]` for the fields and get a friendly sentence for the form.
  */
-import { isApiError, type ApiError } from "@meno/api-client";
+import { isApiError, type ApiError } from "@marunthagam/api-client";
 import type { FieldValues, Path, UseFormSetError } from "react-hook-form";
 
 const FALLBACK: Record<string, string> = {
   COMMON_VALIDATION_FAILED: "Some details need a fix. Check the highlighted fields.",
-  NETWORK_ERROR: "Can't reach MENO. Check the internet connection and try again.",
+  NETWORK_ERROR: "Can't reach Marunthagam. Check the internet connection and try again.",
   HTTP_400: "Some details need a fix. Check the highlighted fields.",
   HTTP_401: "Your session has ended. Please sign in again.",
   HTTP_403: "You don't have permission to do this.",

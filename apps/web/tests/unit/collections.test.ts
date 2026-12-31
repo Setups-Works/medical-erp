@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { cancelCollectionSheetFormFor, collectionEntryFormFor, newCollectionSheetFormFor } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { cancelCollectionSheetFormFor, collectionEntryFormFor, newCollectionSheetFormFor } from "@marunthagam/validation";
 import { collectionError, isSeriesMissing, isStale, sheetStatus } from "@/features/collections/utils";
 
 const problem = (code: string, status = 409, detail = "text for people") => new ApiError(status, { code, detail });

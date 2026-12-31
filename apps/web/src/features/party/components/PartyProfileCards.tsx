@@ -1,7 +1,7 @@
 "use client";
 
-import type { PartyProfileView } from "@meno/api-client";
-import { Badge, Card, formatDate } from "@meno/ui";
+import type { PartyProfileView } from "@marunthagam/api-client";
+import { Badge, Card, formatDate } from "@marunthagam/ui";
 import { usePartyOptions } from "../queries";
 import { LicenceScanActions } from "./LicenceScanActions";
 

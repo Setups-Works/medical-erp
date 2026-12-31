@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { GoodsReceiptRequest } from "@meno/api-client";
+import type { GoodsReceiptRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -39,6 +39,16 @@ export function useCreateGoodsReceipt() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: GoodsReceiptRequest; idempotencyKey: string }) => api.post("/api/v1/goods-receipts", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.goodsReceipts.all }),
+  });
+}
+
+/** Changes a draft note under the version the person saw (If-Match). Number, date, branch and linked orders stay. */
+export function useUpdateGoodsReceipt() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: GoodsReceiptRequest }) => api.put("/api/v1/goods-receipts/{id}", { params: { id }, ifMatch: version, body }),
+    // Settled, not success: a stale-version answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.goodsReceipts.all }),
   });
 }
 

@@ -5,7 +5,7 @@
 - Deciders: Nitheesh (+ Jeeva, Kamesh)
 
 ## Context
-Posted invoices, vouchers, stock movements and the Schedule H1 / X / NDPS registers are legal and financial records. Rule 6 makes them immutable in the application, but someone with database access (an insider, a compromised admin credential, a restored backup) could still change a row, and nothing would show it. Offline desktops create bills that the server only sees later; a copied or forged SQLite file could inject bills. Auditors, drug inspectors and enterprise customers will ask how MENO proves records were not altered (THREAT_MODEL.md §3, §4).
+Posted invoices, vouchers, stock movements and the Schedule H1 / X / NDPS registers are legal and financial records. Rule 6 makes them immutable in the application, but someone with database access (an insider, a compromised admin credential, a restored backup) could still change a row, and nothing would show it. Offline desktops create bills that the server only sees later; a copied or forged SQLite file could inject bills. Auditors, drug inspectors and enterprise customers will ask how Marunthagam proves records were not altered (THREAT_MODEL.md §3, §4).
 
 ## Options considered
 1. **Database permissions only** (no UPDATE / DELETE grants on posted tables). Cheap, but a superuser or restored backup bypasses it and nothing proves integrity afterwards.

@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 /**
- * /platform/reference-data (PLT-22) on the MSW mocks: MENO staff sign in, load a PIN code file, see a refused file
+ * /platform/reference-data (PLT-22) on the MSW mocks: Marunthagam staff sign in, load a PIN code file, see a refused file
  * in the history, and are sent back to sign in after a reload (staff sessions are memory only). Fake data only.
  */
 const PINS = "OfficeName,Pincode,District,StateName\nAnna Nagar S.O,600040,CHENNAI,TAMIL NADU\nConnaught Place H.O,110001,NEW DELHI,DELHI\n";
@@ -35,7 +35,7 @@ test.describe("platform reference data", () => {
     if (isMobile) await page.keyboard.press("Escape");
     await expect(page.getByRole("navigation", { name: "Breadcrumb" })).toContainText("Reference data");
     await page.getByTestId("platform-account").click();
-    await expect(page.getByTestId("platform-staff-name")).toHaveText("MENO Admin");
+    await expect(page.getByTestId("platform-staff-name")).toHaveText("Marunthagam Admin");
     await page.getByTestId("platform-sign-out").click();
     await expect(page).toHaveURL(/\/platform\/login\//);
   });
@@ -43,7 +43,7 @@ test.describe("platform reference data", () => {
   test("staff load a PIN code file, a bad file is refused, and a reload asks to sign in again", async ({ page }) => {
     await signIn(page);
     const pin = page.getByTestId("dataset-PINCODE");
-    await expect(pin.getByText("Not loaded")).toBeVisible();
+    await expect(pin.getByText("Online", { exact: true })).toBeVisible();
     await expect(page.getByTestId("dataset-HSN").getByText("Later · P3")).toBeVisible();
     await expect(page.getByTestId("load-HSN")).toHaveCount(0);
 

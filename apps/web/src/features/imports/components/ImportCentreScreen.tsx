@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { Button, Callout, PageHeader, Segmented, Skeleton } from "@meno/ui";
+import { Button, Callout, PageHeader, Segmented, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useImportTypes } from "../queries";

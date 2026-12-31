@@ -10,7 +10,7 @@ Item create is faster with a source of Indian brands, salts, packs and EAN-13 ba
 ## Options considered
 1. **GS1 India DataKart Premium.** Barcode lookup by GTIN, brand-owner maintained. Price and pharma coverage unknown.
 2. **A commercial medicine database (scrape vendors and similar).** Composition data, barcode support unclear, licence for use inside a SaaS unknown.
-3. **A community dataset bundled into MENO.** Free, but licence and origin unclear; shipping it could breach someone's rights.
+3. **A community dataset bundled into Marunthagam.** Free, but licence and origin unclear; shipping it could breach someone's rights.
 4. **Manual entry only.** Always works, slower for new shops.
 
 ## Decision (proposed)

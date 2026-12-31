@@ -1,5 +1,5 @@
-import type { BannedDrug, BannedDrugRequest } from "@meno/api-client";
-import type { BannedDrugForm, BannedDrugValues } from "@meno/validation";
+import type { BannedDrug, BannedDrugRequest } from "@marunthagam/api-client";
+import type { BannedDrugForm, BannedDrugValues } from "@marunthagam/validation";
 
 export const BANNED_MIN_SEARCH = 2;
 export const BANNED_PAGE_SIZE = 25;

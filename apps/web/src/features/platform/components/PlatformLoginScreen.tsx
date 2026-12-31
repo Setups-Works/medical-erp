@@ -4,8 +4,8 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input, PasswordInput } from "@meno/ui";
-import { platformLogin, type PlatformLogin, type PlatformLoginForm } from "@meno/validation";
+import { Button, Callout, Field, Input, PasswordInput } from "@marunthagam/ui";
+import { platformLogin, type PlatformLogin, type PlatformLoginForm } from "@marunthagam/validation";
 import { AuthHeading, AuthShell } from "@/features/auth/components/AuthShell";
 import { safeNext } from "@/features/auth/utils";
 import { applyApiError } from "@/lib/problem";
@@ -15,7 +15,7 @@ import { BreakGlassLoginForm } from "./BreakGlassLoginForm";
 
 type Challenge = { challengeId: string; challenge: string; rpId: string; credentialIds: string[]; timeoutSeconds: number };
 
-/** MENO staff sign-in (ADR-0020). Separate from the pharmacy sign-in: different accounts, different token. */
+/** Marunthagam staff sign-in (ADR-0020). Separate from the pharmacy sign-in: different accounts, different token. */
 export function PlatformLoginScreen() {
   const router = useRouter();
   const params = useSearchParams();
@@ -74,7 +74,7 @@ export function PlatformLoginScreen() {
 
   return (
     <AuthShell>
-      <AuthHeading title={emergency ? "Emergency access" : "MENO staff sign-in"} description={emergency ? "For when nobody can sign in the usual way." : "For the MENO team only. Pharmacies sign in on the main sign-in page."} />
+      <AuthHeading title={emergency ? "Emergency access" : "Marunthagam staff sign-in"} description={emergency ? "For when nobody can sign in the usual way." : "For the Marunthagam team only. Pharmacies sign in on the main sign-in page."} />
       {emergency ? (
         <BreakGlassLoginForm onBack={() => setEmergency(false)} />
       ) : challenge ? (

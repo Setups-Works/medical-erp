@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { CollectionSheetDetail } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea } from "@meno/ui";
-import { COLLECTION_ENTRY_NOTE_DEFAULT_MAX, COLLECTION_REASON_DEFAULT_MAX, COLLECTION_REFERENCE_DEFAULT_MAX, cancelCollectionSheetFormFor, collectionEntryFormFor } from "@meno/validation";
+import type { CollectionSheetDetail } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Textarea } from "@marunthagam/ui";
+import { COLLECTION_ENTRY_NOTE_DEFAULT_MAX, COLLECTION_REASON_DEFAULT_MAX, COLLECTION_REFERENCE_DEFAULT_MAX, cancelCollectionSheetFormFor, collectionEntryFormFor } from "@marunthagam/validation";
 import { useAddCollectionBills, useAddCollectionEntry, useCancelCollectionSheet, useCloseCollectionSheet, useCollectionOptions } from "../queries";
 import { collectionError, isStale } from "../utils";
 import { BillPicker, type PickedBill } from "./BillPicker";

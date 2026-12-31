@@ -4,9 +4,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DatePicker, Field, FilterBar, ReportPage, Skeleton, formatDate, formatInstantInZone } from "@meno/ui";
-import { customerLedgerFilter } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DatePicker, Field, FilterBar, ReportPage, Skeleton, formatDate, formatInstantInZone } from "@marunthagam/ui";
+import { customerLedgerFilter } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomerLedger, useDownloadStatement, useSendStatement, useStatementChannels, useSupplierLedger } from "../queries";
@@ -158,7 +158,7 @@ export function StatementScreen({ kind }: { kind: "customers" | "suppliers" }) {
         )}
         {empty && <p className="text-[13px] text-ink-3">Nothing was posted in this period. The statement will show the opening balance only.</p>}
         <div className="flex flex-wrap items-center gap-2">
-          <Button onClick={() => download.mutate(range, { onError: (e) => toast.error(problemMessage(e, "Couldn’t make the statement.")) })} disabled={Boolean(rangeError) || download.isPending} data-testid="statement-download">
+          <Button onClick={() => download.mutate(range, { onError: (e) => toast.error(problemMessage(e, "Couldn’t make the statement.")) })} disabled={Boolean(rangeError) || download.isPending} data-testid="statement-download" data-nav="export">
             Download PDF
           </Button>
           {(["EMAIL", "WHATSAPP"] as const).map((channel) => {

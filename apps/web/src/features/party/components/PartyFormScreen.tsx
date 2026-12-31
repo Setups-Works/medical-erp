@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Controller, useFieldArray, useForm, type UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
-import { isApiError, type GstinView, type PartyOptions } from "@meno/api-client";
-import { Button, Callout, Card, DatePicker, Field, FormPage, Input, Select, Skeleton, SuggestInput } from "@meno/ui";
-import { checkGstin, partyForm, toPartyRequest, type GstinRule, type PartyFormInput, type PartyFormValues } from "@meno/validation";
+import { isApiError, type GstinView, type PartyOptions } from "@marunthagam/api-client";
+import { Button, Callout, Card, DatePicker, Field, FormPage, Input, Select, Skeleton, SuggestInput } from "@marunthagam/ui";
+import { checkGstin, partyForm, toPartyRequest, type GstinRule, type PartyFormInput, type PartyFormValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useGstinLookup } from "@/features/onboarding/queries";
@@ -15,7 +15,9 @@ import { gstStatusTone } from "@/features/onboarding/utils";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
 import { useAddCustomer, useAddSupplier, usePartyOptions } from "../queries";
+import { useRecordWhatsappConsent } from "../taxQueries";
 import { PARTY_CODES, PARTY_RULES_NOTE, customerHref, supplierHref } from "../utils";
+import { WhatsAppConsentField, useCanRecordConsent } from "./WhatsAppConsent";
 
 type Mode = "supplier" | "customer";
 type Item = { code?: string; label?: string };
@@ -107,6 +109,10 @@ export function PartyForm({ mode, options, publicMode }: { mode: Mode; options: 
   const save = publicMode ? { mutateAsync: publicMode.submit, isPending: false } : mode === "supplier" ? addSupplier : addCustomer;
   const lookups = !publicMode;
   const [formError, setFormError] = useState<string | null>(null);
+  const [whatsapp, setWhatsapp] = useState(false);
+  const recordConsent = useRecordWhatsappConsent();
+  const canRecordConsent = useCanRecordConsent();
+  const askConsent = mode === "customer" && !publicMode && canRecordConsent;
   const lookup = useGstinLookup();
   const [fetched, setFetched] = useState<GstinView | null>(null);
 
@@ -191,6 +197,7 @@ export function PartyForm({ mode, options, publicMode }: { mode: Mode; options: 
       if (publicMode) return;
       toast.success(`${copy.noun === "supplier" ? "Supplier" : "Customer"} saved.`);
       const id = (created as { id?: string }).id ?? "";
+      if (askConsent && whatsapp) await recordConsent.mutateAsync({ partyId: id, agreed: true }).catch(() => undefined);
       router.push(mode === "supplier" ? supplierHref(id) : customerHref(id));
     } catch (e) {
       setFormError(placeApiError(e, form));
@@ -381,8 +388,14 @@ export function PartyForm({ mode, options, publicMode }: { mode: Mode; options: 
         <div>
           <Button variant="outline" size="sm" onClick={() => licences.append(emptyLicence())} data-testid="add-licence">+ Add a licence</Button>
         </div>
-        <p className="text-[12px] text-ink-4">{PARTY_RULES_NOTE} Scans and expiry reminders are not built yet.</p>
+        <p className="text-[12px] text-ink-4">{PARTY_RULES_NOTE} You are reminded before a licence expires.</p>
       </Card>
+
+      {askConsent && <Card className="flex flex-col gap-2 p-4">
+        <h2 className="text-[13.5px] font-medium text-ink">Messages</h2>
+        <WhatsAppConsentField checked={whatsapp} onChange={setWhatsapp} />
+        <p className="text-[12.5px] text-ink-3">Bills and reminders go to the primary contact’s mobile only when this is ticked.</p>
+      </Card>}
 
       {lookups && <Card className="flex flex-col gap-4 p-4">
         <h2 className="text-[13.5px] font-medium text-ink">Credit</h2>

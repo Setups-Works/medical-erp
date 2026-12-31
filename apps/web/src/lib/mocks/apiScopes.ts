@@ -35,7 +35,7 @@ export const API_SCOPES = [
   {
     "code": "items.write",
     "label": "Add and change medicines",
-    "description": "Create and edit medicines and barcodes, one by one or in bulk. Bulk changes wait for approval in MENO.",
+    "description": "Create and edit medicines and barcodes, one by one or in bulk. Bulk changes wait for approval in Marunthagam.",
     "permissions": [
       "catalog.item.view",
       "catalog.item.manage",
@@ -77,7 +77,7 @@ export const API_SCOPES = [
       {
         "method": "POST",
         "path": "/api/v1/bulk-updates",
-        "summary": "Ask for a bulk change; someone approves it in MENO"
+        "summary": "Ask for a bulk change; someone approves it in Marunthagam"
       },
       {
         "method": "GET",
@@ -237,7 +237,7 @@ export const API_SCOPES = [
   {
     "code": "orders.write",
     "label": "Place sales orders",
-    "description": "Create, confirm and cancel sales orders. Bills are still made in MENO.",
+    "description": "Create, confirm and cancel sales orders. Bills are still made in Marunthagam.",
     "permissions": [
       "sales.order.view",
       "sales.order.manage"

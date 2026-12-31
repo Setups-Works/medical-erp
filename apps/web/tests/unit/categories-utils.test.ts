@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Category } from "@meno/api-client";
-import { categoryForm, storageConditionForm } from "@meno/validation";
+import type { Category } from "@marunthagam/api-client";
+import { categoryForm, storageConditionForm } from "@marunthagam/validation";
 import { emptyStorageForm, formToStorageRequest, groupTree, storageToForm, temperatureText } from "@/features/catalog/utils";
 
 const g = (id: string, name: string, kind = "CATEGORY", parentId?: string, active = true): Category => ({ id, kind, name, parentId, active, version: 0 });

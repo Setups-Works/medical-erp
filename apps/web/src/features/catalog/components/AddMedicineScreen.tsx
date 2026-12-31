@@ -5,13 +5,15 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
-import type { ItemAddOptions, MedicineReferenceProduct } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@meno/ui";
-import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@meno/validation";
+import type { ItemAddOptions, MedicineReferenceProduct } from "@marunthagam/api-client";
+import { useKeyText, Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Tabs, TabsContent, TabsList, TabsTrigger, Textarea } from "@marunthagam/ui";
+import { barcodeKind, barcodeProblem, itemAddForm, type ItemAddForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions, useCreateItem, useHsnTax, useMedicineReferenceProduct } from "../addQueries";
 import { ADD_NEW, BARCODE_KIND_LABELS, NOTHING, choose, emptyAddForm, firstErrorTab, formToCreateRequest, groupChoices, gstText, mrpHint, newMasterName, newMasterOptions, referenceToForm, unitChoices, withNew, type AddTab, type ReferenceField } from "../addUtils";
+import { HsnCodeInput } from "./HsnCodeInput";
+import { HsnFetch } from "@/features/gst/components/HsnFetch";
 import { ItemPriceDefaults } from "./ItemPriceDefaults";
 import { ItemStockDefaults } from "./ItemStockDefaults";
 import { StagedPhotos } from "./StagedPhotos";
@@ -104,6 +106,7 @@ export function AddMedicineScreen() {
 }
 
 function AddForm({ options }: { options: ItemAddOptions }) {
+  const keyText = useKeyText();
   const router = useRouter();
   // Opened from an unknown scan at the counter (CAT-22): the code is filled, and the reference medicine picked there is applied.
   const params = useSearchParams();
@@ -188,7 +191,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !e.defaultPrevented) {
         e.preventDefault();
         formRef.current?.requestSubmit();
       } else if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=listbox]")) {
@@ -370,8 +373,10 @@ function AddForm({ options }: { options: ItemAddOptions }) {
         <TabsContent value="tax" forceMount hidden={tab !== "tax"}>
           <FieldGroup title="GST" description="The GST rate is shown from the HSN code, never typed. A non-pharma item whose HSN has no rate yet can take one of your own rates.">
             <div className="grid gap-4 md:grid-cols-2">
-              <Field label="HSN code" error={errors.hsnCode?.message} hint="4, 6 or 8 digits." optional>
-                <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("hsnCode")} data-testid="add-hsn" />
+              <Field label="HSN code" error={errors.hsnCode?.message} hint="Pick from the list or type 4, 6 or 8 digits." optional>
+                <HsnFetch hsn={hsn}>
+                  <Controller control={form.control} name="hsnCode" render={({ field }) => <HsnCodeInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} data-testid="add-hsn" />} />
+                </HsnFetch>
               </Field>
               <div className="flex flex-col gap-1.5" data-testid="add-gst">
                 <span className="text-[13px] font-medium text-ink">GST from the HSN</span>
@@ -488,7 +493,7 @@ function AddForm({ options }: { options: ItemAddOptions }) {
             <Button variant="ghost" onClick={leave}>
               Cancel <Kbd className="ml-1 hidden sm:inline-flex">Esc</Kbd>
             </Button>
-            <Button type="submit" loading={isSubmitting} title="Save · Ctrl+S" data-testid="add-save">
+            <Button type="submit" loading={isSubmitting} title={keyText("Save · Ctrl+S")} data-testid="add-save">
               <Icon name="check" />
               {saved ? "Open medicine" : "Add medicine"}
             </Button>

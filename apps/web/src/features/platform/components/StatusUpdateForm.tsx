@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { StatusNotice } from "@meno/api-client";
-import { Button, Callout, Field, Select, Textarea } from "@meno/ui";
-import { INCIDENT_STATES, MAINTENANCE_STATES, statusUpdate, type StatusUpdateValues } from "@meno/validation";
+import type { StatusNotice } from "@marunthagam/api-client";
+import { Button, Callout, Field, Select, Textarea } from "@marunthagam/ui";
+import { INCIDENT_STATES, MAINTENANCE_STATES, statusUpdate, type StatusUpdateValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { PHASE } from "@/features/status/labels";
 import { usePostStatusUpdate } from "../statusQueries";

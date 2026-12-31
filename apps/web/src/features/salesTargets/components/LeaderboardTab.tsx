@@ -1,7 +1,7 @@
 "use client";
 
-import type { SalesTargetLeader } from "@meno/api-client";
-import { Button, Callout, DataTable, Progress, formatMoney, type TableColumn } from "@meno/ui";
+import type { SalesTargetLeader } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, Progress, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useTargetLeaderboard } from "../queries";
 

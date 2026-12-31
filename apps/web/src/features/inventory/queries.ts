@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@meno/api-client";
+import { isApiError, type BatchCategoryCreateRequest, type BatchCategoryUpdateRequest, type BatchStatusRequest, type DamagedMoveRequest, type MrpRevisionRequest, type NewAdjustmentRequest, type NewRackRequest, type RackUpdateRequest, type ReorderLevelRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -103,11 +103,21 @@ export type DamagedView = "ALL" | "UNCLAIMED";
 export type DamagedFilter = { q?: string; branchId?: string; view?: DamagedView };
 
 /** One page of batches written off as damaged, with what breakage claims already cover and totals for the whole filtered list. */
-export function useDamagedStock(filter: DamagedFilter, page: number) {
+export function useDamagedStock(filter: DamagedFilter, page: number, enabled = true) {
   return useQuery({
+    enabled,
     queryKey: keys.inventory.damaged(filter, page),
     queryFn: () => api.get("/api/v1/stock/damaged", { query: { ...filter, page, size: DAMAGED_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Puts damaged goods back on the shelf or records that they were thrown away; both change stock, so every stock list reloads. */
+export function useMoveDamagedStock(batchId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, idempotencyKey }: { body: DamagedMoveRequest; idempotencyKey: string }) => api.post("/api/v1/stock/damaged/{batchId}/moves", { params: { batchId }, body, idempotencyKey }),
+    onSettled: () => qc.invalidateQueries({ queryKey: ["inventory"] }),
   });
 }
 
@@ -231,6 +241,28 @@ export function useUpdateRack() {
     mutationFn: ({ id, body, version }: { id: string; body: RackUpdateRequest; version: number }) => api.put("/api/v1/racks/{id}", { params: { id }, body, ifMatch: version }),
     onSuccess: done,
   });
+}
+
+/** The most medicines one save can put on a rack (RackController). */
+export const RACK_ITEMS_MAX = 200;
+
+export const useRackItems = (id: string, page: number) =>
+  useQuery({ queryKey: keys.inventory.rackItems(id, page), queryFn: () => api.get("/api/v1/racks/{id}/items", { params: { id }, query: { page, size: RACK_PAGE_SIZE } }), placeholderData: keepPreviousData, enabled: Boolean(id) });
+
+export const useActiveRacks = (enabled: boolean) =>
+  useQuery({ queryKey: keys.inventory.activeRacks, queryFn: () => api.get("/api/v1/racks", { query: { active: true, page: 0, size: 200 } }), enabled });
+
+export const useItemRacks = (itemId: string, enabled: boolean) =>
+  useQuery({ queryKey: keys.inventory.itemRacks(itemId), queryFn: () => api.get("/api/v1/racks/of-item/{itemId}", { params: { itemId } }), enabled: enabled && Boolean(itemId), retry: false });
+
+export function usePlaceItems() {
+  const done = useRackReload();
+  return useMutation({ mutationFn: ({ id, itemIds }: { id: string; itemIds: string[] }) => api.post("/api/v1/racks/{id}/items", { params: { id }, body: { itemIds } }), onSuccess: done });
+}
+
+export function useTakeOffRack() {
+  const done = useRackReload();
+  return useMutation({ mutationFn: ({ id, itemId }: { id: string; itemId: string }) => api.delete("/api/v1/racks/{id}/items/{itemId}", { params: { id, itemId } }), onSuccess: done });
 }
 
 // ---------------------------------------------------------------- batch categories (IJX-03)
@@ -483,4 +515,24 @@ export function useAging(filter: AgingFilter, page: number) {
     queryFn: () => api.get("/api/v1/stock/aging", { query: { ...filter, page, size: AGING_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
   });
+}
+
+// ---------------------------------------------------------------- MRP revision (INV-19)
+
+/** The MRP changes of a medicine, latest first. Needs inventory.stock.view. */
+export const useMrpRevisions = (itemId: string) =>
+  useQuery({ queryKey: ["inventory", "mrp-revisions", itemId], queryFn: () => api.get("/api/v1/mrp-revisions", { query: { itemId } }), enabled: itemId !== "" });
+
+/** Every MRP the batches of a medicine have had, latest first. Needs inventory.stock.view. */
+export const useItemPriceHistory = (itemId: string, enabled: boolean) =>
+  useQuery({ queryKey: ["inventory", "price-history", itemId], queryFn: () => api.get("/api/v1/mrp-revisions/price-history", { query: { itemId } }), enabled: enabled && itemId !== "" });
+
+/** Changes an MRP now or from a day, or cancels one that is still waiting. Never optimistic; stock screens reload. */
+export function useMrpRevisionActions() {
+  const qc = useQueryClient();
+  const onSettled = () => qc.invalidateQueries({ queryKey: ["inventory"] });
+  return {
+    create: useMutation({ mutationFn: (body: MrpRevisionRequest) => api.post("/api/v1/mrp-revisions", { body }), onSettled }),
+    cancel: useMutation({ mutationFn: (id: string) => api.post("/api/v1/mrp-revisions/{id}/cancel", { params: { id } }), onSettled }),
+  };
 }

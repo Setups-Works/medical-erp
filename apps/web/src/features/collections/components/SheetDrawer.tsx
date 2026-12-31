@@ -1,8 +1,8 @@
 "use client";
 
 import { toast } from "sonner";
-import type { CollectionSheetDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import type { CollectionSheetDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCollectionSheet, useRemoveCollectionBill, useRemoveCollectionEntry } from "../queries";
 import { collectionError, sheetStatus } from "../utils";

@@ -18,7 +18,8 @@ test("an offer with a code is added, changed and switched off", async ({ page })
   await expect(page.getByText("Enter a percentage above 0, up to 100.")).toBeVisible();
   await page.getByTestId("offer-value").fill("10");
   await page.getByTestId("offer-couponCode").fill("fest10");
-  await page.getByTestId("offer-couponCode").press("Enter");
+  // Enter only moves on from here (it saves from the last field), so save with the button.
+  await page.getByTestId("offer-save").click();
   await expect(page.getByTestId("offer-form")).toHaveCount(0);
   await expect(page.getByText("10% off medicines").first()).toBeVisible();
   await expect(page.getByText("FEST10").first()).toBeVisible();

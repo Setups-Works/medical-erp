@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Card, DatePicker, Field, Input, Select } from "@meno/ui";
+import { Button, Card, DatePicker, Field, Input, Select } from "@marunthagam/ui";
 import type { z } from "zod";
 import { problemMessage } from "@/lib/problem";
 

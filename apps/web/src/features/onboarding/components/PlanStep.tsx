@@ -5,8 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, ChoiceCards, Field } from "@meno/ui";
-import { choosePlanForm, type ChoosePlanForm } from "@meno/validation";
+import { Button, Callout, ChoiceCards, Field } from "@marunthagam/ui";
+import { choosePlanForm, type ChoosePlanForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { usePlanCatalogue, useStartTrial } from "@/features/subscription/queries";
 import { useChecklist, useSkipStep } from "../queries";
@@ -60,7 +60,7 @@ export function PlanStep() {
       saveLabel={current && !paid && selected === current.planId ? "Keep this plan" : data?.trial?.enabled === false && !current ? "Choose plan" : `Start ${days}-day trial`}
       extraActions={
         <>
-          <Link href="/onboarding/license" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] text-ink-2 hover:bg-hover hover:text-ink pointer-coarse:h-10">
+          <Link href="/onboarding/license/" className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] text-ink-2 hover:bg-hover hover:text-ink pointer-coarse:h-10">
             I have a license key
           </Link>
           {(canSkip || (step?.status === "TODO" && !!current)) && (
@@ -83,7 +83,7 @@ export function PlanStep() {
         </p>
       )}
       {!data?.canManage && data && <Callout tone="info" className="mb-4">Only the owner can choose the plan. You can see the options here.</Callout>}
-      {data?.trial?.enabled === false && !current && <Callout tone="info" className="mb-4">Free trials are not on offer right now. Enter a license key or contact MENO.</Callout>}
+      {data?.trial?.enabled === false && !current && <Callout tone="info" className="mb-4">Free trials are not on offer right now. Enter a license key or contact Marunthagam.</Callout>}
       <form id="plan-form" onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
         <Field label="Choose a plan" error={form.formState.errors.planId?.message}>
           <Controller
@@ -111,7 +111,7 @@ export function PlanStep() {
             {current ? `Switching keeps your trial end date (${current.endsOn}).` : `Starts a ${days}-day free trial today. Nothing is charged.`}
           </p>
         )}
-        {plans.length === 0 && <Callout tone="info">No plans are on sale for your business yet. Contact MENO.</Callout>}
+        {plans.length === 0 && <Callout tone="info">No plans are on sale for your business yet. Contact Marunthagam.</Callout>}
       </form>
     </StepFrame>
   );

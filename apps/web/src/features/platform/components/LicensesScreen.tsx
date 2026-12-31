@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { SoldLicense } from "@meno/api-client";
-import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, Input, PageHeader, Pagination, Select, Skeleton, formatDate } from "@meno/ui";
+import type { SoldLicense } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DatePicker, EmptyState, Field, FilterBar, Input, PageHeader, Pagination, Select, Skeleton, formatDate } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useLicenses, type LicenseStatus } from "../licenseQueries";
@@ -22,7 +22,7 @@ const STATUSES = [
 ];
 const statusLabel = (s: string | undefined) => STATUSES.find((x) => x.value === s)?.label ?? s ?? "";
 
-/** /platform/licenses (LIC-02, LIC-08): issue license keys and manage them. MENO staff only; the API checks every call. */
+/** /platform/licenses (LIC-02, LIC-08): issue license keys and manage them. Marunthagam staff only; the API checks every call. */
 export function LicensesScreen() {
   const staff = usePlatformStaff();
   const canView = staff?.permissions?.includes("platform.license.view") ?? false;

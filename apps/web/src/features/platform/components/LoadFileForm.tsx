@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type ReferenceDataset, type ReferenceLoad } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Field, controlClass, cn } from "@meno/ui";
-import { referenceLoad, type ReferenceLoadForm, type ReferenceLoadValues } from "@meno/validation";
+import { isApiError, type ReferenceDataset, type ReferenceLoad } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Field, controlClass, cn } from "@marunthagam/ui";
+import { referenceLoad, type ReferenceLoadForm, type ReferenceLoadValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useLoadReferenceFile } from "../queries";
 import { count, indiaToday } from "../utils";
@@ -51,7 +51,7 @@ export function LoadFileForm({ dataset, onDone, onCancel }: { dataset: Reference
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4 border-t border-line pt-4" data-testid={`load-form-${code}`}>
       <div className="grid gap-4 sm:grid-cols-[1fr_220px]">
-        <Field label="CSV file" error={errors.file?.message} hint={`As ${dataset.sourceName} publishes it, saved as CSV. Up to 100 MB.`} required>
+        <Field label="CSV file" error={errors.file?.message} hint={code === "BANNED_DRUG" ? "Columns: Composition (salts joined by +), Notification No, Notification Date, and Name if you want one. A load replaces the whole list: add new notices to contracts/reference-data/section-26a-notices.csv and load that file." : `As ${dataset.sourceName} publishes it, saved as CSV. Up to 100 MB.`} required>
           <Controller
             control={form.control}
             name="file"

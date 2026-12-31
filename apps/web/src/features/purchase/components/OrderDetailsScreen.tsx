@@ -4,24 +4,25 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { isApiError, type PurchaseOrderDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
-import { ORDER_DEFAULT_REASON_MAX } from "@meno/validation";
+import { isApiError, type PurchaseOrderDetail } from "@marunthagam/api-client";
+import { Button, Callout, Card, PageHeader, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
+import { ORDER_DEFAULT_REASON_MAX } from "@marunthagam/validation";
 import { supplierHref } from "@/features/party/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useOrder, useOrderOptions } from "../queries";
-import { ORDERS_HREF, canCancel, canIssue, formatStamp, orderStatus, orderTimeline } from "../utils";
+import { GRN_HREF } from "../grnUtils";
+import { ORDERS_HREF, canCancel, canEdit, canIssue, editOrderHref, formatStamp, orderReceiving, orderStatus, orderTimeline } from "../utils";
 import { CancelOrderDialog, type OrderRef } from "./CancelOrderDialog";
+import { OrderSendPanel } from "./OrderSendPanel";
 import { IssueOrderDialog } from "./IssueOrderDialog";
 
 /**
  * Purchase order details (/purchase/orders/[id], PUR-13 partly), served at /purchase/orders/detail?id= because the static
  * export can't pre-render ids (ADR-0003). Shows the order, its lines and a timeline of what the API records (created,
- * issued, cancelled). With purchase.order.manage: Issue (draft) and Cancel (draft or issued), with the version the person
- * saw. Receiving (pending, partly received, closed, received quantities, linked goods received notes and invoices) needs
- * goods received notes and purchase invoices, which are not built, so that section says so and shows no figure or status.
+ * issued, cancelled). With purchase.order.manage: Edit and Issue (draft) and Cancel (draft or issued), with the version the person
+ * saw. Receiving shows what goods received notes brought in for each line and whether the order is open, partly or fully received.
  * Needs purchase.order.view; the API checks every call. Esc goes back to the list.
  */
 export function OrderDetailsScreen() {
@@ -61,13 +62,18 @@ export function OrderDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="po-title">{o?.docNo ?? "Purchase order"}</span>
-          {o && <Badge tint={status.tint}>{status.label}</Badge>}
+          {o && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={o?.supplier?.name ? `Order to ${o.supplier.name}.` : "What was ordered, and where the order stands."}
       actions={
         o && canManage && (canIssue(o.status) || canCancel(o.status)) ? (
           <span className="flex flex-wrap gap-2">
+            {canEdit(o.status) && (
+              <Button variant="outline" onClick={() => router.push(editOrderHref(o.id ?? ""))} data-testid="po-page-edit">
+                Edit
+              </Button>
+            )}
             {canIssue(o.status) && (
               <Button onClick={() => { setIssueError(null); setIssuing(ref(o)); }} data-testid="po-page-issue">
                 Issue
@@ -140,12 +146,13 @@ export function OrderDetailsScreen() {
   return (
     <div className="flex flex-col gap-6" data-testid="po-details">
       {header}
+      {o.status === "ISSUED" && <OrderSendPanel key={o.id} order={o} canManage={canManage} />}
       <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
         <Summary order={o} />
         <Timeline order={o} />
       </div>
       <Lines order={o} />
-      <Receiving />
+      <Receiving order={o} />
 
       <IssueOrderDialog order={issuing} error={issueError} onError={setIssueError} onClose={() => setIssuing(null)} />
       <CancelOrderDialog
@@ -231,6 +238,7 @@ function Lines({ order: o }: { order: PurchaseOrderDetail }) {
               <Th numeric>No.</Th>
               <Th>Medicine</Th>
               <Th numeric>Qty</Th>
+              <Th numeric>Received</Th>
               <Th numeric>Rate</Th>
               <Th numeric>Amount</Th>
             </tr>
@@ -244,6 +252,7 @@ function Lines({ order: o }: { order: PurchaseOrderDetail }) {
                   {l.itemCode && <span className="ml-2 font-mono text-[12px] text-ink-3">{l.itemCode}</span>}
                 </Td>
                 <Td numeric>{l.qty}</Td>
+                <Td numeric>{l.receivedQty}</Td>
                 <Td numeric>{formatMoney(l.rate)}</Td>
                 <Td numeric>{formatMoney(l.amount)}</Td>
               </Tr>
@@ -259,7 +268,7 @@ function Lines({ order: o }: { order: PurchaseOrderDetail }) {
                 {l.itemCode && <span className="ml-2 font-mono text-[12px] text-ink-3">{l.itemCode}</span>}
               </span>
               <span className="flex items-baseline justify-between gap-3 text-[12.5px] text-ink-3">
-                <span className="font-mono tabular-nums">{l.qty} x {formatMoney(l.rate)}</span>
+                <span className="font-mono tabular-nums">{l.qty} x {formatMoney(l.rate)} · {l.receivedQty} received</span>
                 <span className="font-mono text-[13px] text-ink tabular-nums">{formatMoney(l.amount)}</span>
               </span>
             </li>
@@ -273,14 +282,19 @@ function Lines({ order: o }: { order: PurchaseOrderDetail }) {
   );
 }
 
-/** No received quantity, status or linked document is shown here yet (PUR-13). */
-function Receiving() {
+/** What goods received notes brought in against this order (PUR-13); cancelled notes don't count. */
+function Receiving({ order }: { order: PurchaseOrderDetail }) {
+  const receiving = orderReceiving(order);
   return (
     <Card className="flex flex-col gap-2" data-testid="po-receiving">
       <h2 className="text-[13.5px] font-medium text-ink">Receiving</h2>
-      <p className="text-[13.5px] text-ink-3">
-        Received quantity for each line is not available yet. What is still to come on issued orders is under Purchase orders, &ldquo;Pending lines and merge&rdquo;. This page can&rsquo;t yet say whether the order is pending, partly received or closed, and it shows no linked goods received notes or invoices.
-      </p>
+      <StatusText tint={receiving.tint}>{receiving.label}</StatusText>
+      <p className="text-[13.5px] text-ink-3">{receiving.note}</p>
+      {order.status === "ISSUED" && (
+        <p className="text-[13.5px] text-ink-3">
+          Record what arrives as a <Link href={GRN_HREF} className="underline underline-offset-2 hover:text-ink">goods received note</Link>. Everything still to come is under <Link href="/purchase/pending/" className="underline underline-offset-2 hover:text-ink">Pending lines</Link>.
+        </p>
+      )}
     </Card>
   );
 }

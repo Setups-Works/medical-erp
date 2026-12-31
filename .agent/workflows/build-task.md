@@ -1,5 +1,5 @@
 ---
-description: Do one MENO Hub task that isn't a page (master, adapter, fix, decision, compliance confirmation) and keep its card updated
+description: Do one Marunthagam Hub task that isn't a page (master, adapter, fix, decision, compliance confirmation) and keep its card updated
 ---
 
 Same playbook as `.claude/skills/build-task/SKILL.md`:

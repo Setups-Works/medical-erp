@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@meno/ui";
+import { Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -16,7 +16,7 @@ const VIEW_OPTIONS = [
   { value: "NEAR_EXPIRY", label: "Near expiry" },
   { value: "EXPIRED", label: "Expired" },
 ] as const;
-const VALUATION_NOTE = "Valued at each batch’s landed cost, else its purchase rate (rule to be confirmed). The near-expiry window is set by the business, not on this screen.";
+const VALUATION_NOTE = "Valued at each batch’s landed cost, else its purchase rate. The near-expiry window is set by the business, not on this screen.";
 
 /**
  * Expiry report (/reports/expiry, RPT-05): batches that are about to expire or already have, with stock still on hand,

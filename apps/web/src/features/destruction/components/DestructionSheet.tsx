@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Field, Input, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@meno/ui";
-import { destructionCancelForm } from "@meno/validation";
+import { Badge, Button, Callout, Field, Input, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@marunthagam/ui";
+import { destructionCancelForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useCancelDestruction, useDestruction } from "../queries";
 

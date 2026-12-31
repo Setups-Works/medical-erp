@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { LowStockLine } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Select, Tabs, TabsContent, TabsList, TabsTrigger, formatCount, type DataColumn } from "@meno/ui";
+import type { LowStockLine } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Select, Tabs, TabsContent, TabsList, TabsTrigger, formatCount, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

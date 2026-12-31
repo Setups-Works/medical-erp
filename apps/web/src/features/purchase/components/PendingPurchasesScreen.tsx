@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import type { PendingOrderLine } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Skeleton, formatDate, type DataColumn } from "@meno/ui";
+import type { PendingOrderLine } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Skeleton, formatDate, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -11,6 +11,7 @@ import { problemMessage } from "@/lib/problem";
 import { showQty } from "../grnUtils";
 import { PENDING_PAGE_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { isLate, receiveOrdersHref } from "../mergeUtils";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 /**
  * Pending purchases (/purchase/pending, PUR-13): every line still to come on issued orders, with late ones marked and a
@@ -18,6 +19,7 @@ import { isLate, receiveOrdersHref } from "../mergeUtils";
  */
 export function PendingPurchasesScreen() {
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const canView = permissions.has("purchase.order.view");
   const canReceive = permissions.has("purchase.grn.manage");
   const denied = !permissions.isPending && !permissions.isError && !canView;
@@ -28,9 +30,9 @@ export function PendingPurchasesScreen() {
   const rows = lines.data?.items ?? [];
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow,
     title: "Pending purchases",
-    description: "Orders you have placed that have not fully arrived.",
+    
   };
 
   if (denied) {

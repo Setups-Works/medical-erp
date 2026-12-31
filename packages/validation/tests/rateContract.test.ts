@@ -29,7 +29,7 @@ describe("rateContractForm", () => {
 });
 
 describe("purchaseEntryForm charges", () => {
-  const base = { supplierId: "s", branchId: "", supplierInvoiceNo: "A1", supplierInvoiceDate: "2026-01-01", notes: "", freight: "", otherCharges: "", lines: [{ itemId: "i", itemName: "T", batchNo: "B", expiry: "12/2030", qty: "1", freeQty: "", rate: "1", mrp: "2", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "" }] };
+  const base = { supplierId: "s", branchId: "", supplierInvoiceNo: "A1", supplierInvoiceDate: "2026-01-01", notes: "", freight: "", otherCharges: "", lines: [{ itemId: "i", itemName: "T", batchNo: "B", expiry: "12/2030", qty: "1", freeQty: "", rate: "1", mrp: "2", ptr: "", pts: "", sellingRate: "", schemePct: "", discountPct: "", cashDiscountPct: "", specialDiscountPct: "" }] };
   it("takes rupees to 2 decimals or nothing", () => {
     expect(purchaseEntryForm.safeParse({ ...base, freight: "60.50" }).success).toBe(true);
     expect(purchaseEntryForm.safeParse({ ...base, freight: "60.555" }).success).toBe(false);

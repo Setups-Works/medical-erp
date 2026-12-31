@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { AdmissionsTab } from "./AdmissionsTab";
 import { ClaimsTab } from "./ClaimsTab";

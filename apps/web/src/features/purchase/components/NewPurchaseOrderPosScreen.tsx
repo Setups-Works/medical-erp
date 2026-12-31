@@ -4,28 +4,37 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import type { PurchaseOrderOptions } from "@meno/api-client";
-import { BarcodeInput, Button, Callout, Card, DatePicker, Icon, Input, Kbd, Select, Skeleton, formatDate, formatMoney } from "@meno/ui";
-import { purchaseOrderFormFor } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import type { PurchaseOrderDetail, PurchaseOrderOptions } from "@marunthagam/api-client";
+import { BarcodeInput, Button, Callout, ConfirmDialog, DatePicker, Field, Icon, Input, Kbd, Select, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
+import { purchaseOrderFormFor } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
+import { BillingFrame } from "@/components/BillingFrame";
+import { BillingSetupDialog } from "@/components/BillingSetupDialog";
+import { PartyFacts } from "@/components/PartyFacts";
+import { PartyPanel } from "@/components/PartyPanel";
+import { PickedParty } from "@/components/PickedParty";
 import { useLookupBarcode } from "@/features/catalog/addQueries";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplier, useSuppliers } from "@/features/party/queries";
+import { PosPanel } from "@/features/pos/components/PosPanel";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCreateOrder, useOrderOptions, useRateLookup } from "../queries";
-import { NUMBER_SERIES_HREF, ORDERS_HREF, isNumberSeriesMissing, lineAmount, orderErrorMessage, orderSubtotal, trimDecimal } from "../utils";
+import { FieldRow } from "@/components/FieldRow";
+import { useCreateOrder, useOrder, useOrderOptions, useRateLookup, useUpdateOrder } from "../queries";
+import { ORDERS_HREF, canEdit, isStale, lineAmount, orderErrorMessage, orderHref, orderSubtotal, trimDecimal } from "../utils";
 import { SearchPicker } from "./SearchPicker";
 
 /**
- * Add purchase order in a counter-screen layout (/purchase/orders/new, PUR-01): the same API and rules as the form
- * version, laid out for keyboard entry. Supplier, branch and expected date are chosen in a dialog; medicines are found
+ * Add purchase order (/purchase/orders/new, PUR-01), typed like a counter bill: lines on the left, supplier, notes and total beside them. The same API and rules as the form version, laid out for keyboard entry. Supplier, branch and expected date are chosen in a dialog; medicines are found
  * by name or a scanned barcode and added one line each (quantity and the expected rate before GST, filled from the
  * supplier's agreed rate when there is one). Saves a draft with POST /purchase-orders and an Idempotency-Key.
+ * With an order id it changes that draft instead (/purchase/orders/edit?id=): the same layout, filled from the order,
+ * saved with PUT /purchase-orders/{id} under the version that was loaded. The branch and number stay.
  * Keys: F2 search, Enter adds the top match / moves to the next field, F10 saves, Esc closes the dialog.
  */
 type Supplier = { id: string; name: string; code?: string };
@@ -36,15 +45,24 @@ type Pick = { id: string; name: string; pack: string; manufacturer?: string };
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
 export function NewPurchaseOrderPosScreen() {
+  return <OrderScreen />;
+}
+
+export function EditPurchaseOrderScreen({ id }: { id: string }) {
+  return <OrderScreen id={id} />;
+}
+
+function OrderScreen({ id }: { id?: string }) {
   const permissions = usePermissions();
   const canManage = permissions.has("purchase.order.manage");
   const options = useOrderOptions(canManage);
+  const order = useOrder(canManage && id ? id : null);
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
   if (denied) {
     return (
       <div data-testid="po-denied">
-        <Callout tone="warning">You don&rsquo;t have permission to create purchase orders. Ask the business owner if you need it.</Callout>
+        <Callout tone="warning">You don&rsquo;t have permission to create or change purchase orders. Ask the business owner if you need it.</Callout>
       </div>
     );
   }
@@ -55,30 +73,64 @@ export function NewPurchaseOrderPosScreen() {
       </Callout>
     );
   }
-  if (!options.data) return <Skeleton className="h-64" />;
-  return <PosOrder options={options.data} />;
+  if (id === "" || order.isError) {
+    return (
+      <Callout tone="critical" action={<Link href={ORDERS_HREF} className="text-[13px] text-ink underline">Back to purchase orders</Link>}>
+        {id === "" ? "Pick an order from the list to change it." : problemMessage(order.error, "Couldn't open this purchase order.")}
+      </Callout>
+    );
+  }
+  // An edit starts from what the server has now, never from a cached copy: its version is what the save is checked against.
+  if (!options.data || (id && (!order.data || !order.isFetchedAfterMount))) return <Skeleton className="h-64" />;
+  return <PosOrder key={id ?? "new"} options={options.data} order={id ? order.data : undefined} />;
 }
 
-function PosOrder({ options }: { options: PurchaseOrderOptions }) {
+/** Holds on to the order as it was first loaded, so a background refetch can't swap the version under the person's edits. */
+function PosOrder({ options, order: latest }: { options: PurchaseOrderOptions; order?: PurchaseOrderDetail }) {
+  const [order] = useState(latest);
+  if (order && !canEdit(order.status)) {
+    return (
+      <Callout tone="warning" action={<Link href={orderHref(order.id ?? "")} className="text-[13px] text-ink underline">Open the order</Link>}>
+        <span data-testid="po-not-editable">Only a draft order can be changed. {order.docNo} is no longer a draft.</span>
+      </Callout>
+    );
+  }
+  return <OrderForm options={options} order={order} />;
+}
+
+function OrderForm({ options, order }: { options: PurchaseOrderOptions; order?: PurchaseOrderDetail }) {
   const router = useRouter();
   const branches = useMemo(() => options.branches ?? [], [options.branches]);
   const maxLines = options.maxLines ?? 200;
   const notesMax = options.notesMaxLength ?? 500;
-  const schema = useMemo(() => purchaseOrderFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: branches.length > 1 }), [maxLines, notesMax, branches.length]);
+  // An order being changed keeps its branch, and its expected date is checked against its own order date.
+  const schema = useMemo(() => purchaseOrderFormFor({ maxLines, notesMaxLength: notesMax, branchRequired: !order && branches.length > 1, today: order?.docDate }), [maxLines, notesMax, branches.length, order]);
+  const backHref = order ? orderHref(order.id ?? "") : ORDERS_HREF;
 
-  const [head, setHead] = useState<Header>({ supplier: null, branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "", expected: "" });
+  const [head, setHead] = useState<Header>(() =>
+    order
+      ? { supplier: { id: order.supplier?.id ?? "", name: order.supplier?.name ?? "", code: order.supplier?.code }, branchId: order.branchId ?? "", expected: order.expectedDate ?? "" }
+      : { supplier: null, branchId: branches.length === 1 ? (branches[0]?.id ?? "") : "", expected: "" },
+  );
   // A new order starts by choosing the supplier in this dialog; the Edit button reopens it.
-  const [editing, setEditing] = useState(true);
+  const [editing, setEditing] = useState(!order);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
-  const [lines, setLines] = useState<Line[]>([]);
-  const [notes, setNotes] = useState("");
+  const [lines, setLines] = useState<Line[]>(() => (order?.lines ?? []).map((l) => ({ itemId: l.itemId ?? "", name: l.itemName ?? "", pack: "", qty: trimDecimal(l.qty ?? ""), rate: trimDecimal(l.rate ?? "") })));
+  const [notes, setNotes] = useState(order?.notes ?? "");
+  const [stale, setStale] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const search = useRef<HTMLInputElement>(null);
   const body = useRef<HTMLDivElement>(null);
   const create = useCreateOrder();
+  const update = useUpdateOrder();
   const key = useIdempotencyKey();
+  const busy = create.isPending || update.isPending;
+  const [started, setStarted] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const [opened] = useState(() => JSON.stringify([lines, notes, head]));
   const lookupBarcode = useLookupBarcode();
   // BarcodeInput is uncontrolled (it tells a scan from typing by key times), so a cleared query clears the box.
   useEffect(() => {
@@ -133,8 +185,6 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
     }
   };
 
-  const closeDialog = () => (head.supplier ? setEditing(false) : router.push(ORDERS_HREF));
-
   const save = async () => {
     setFormError(null);
     setSeriesError(null);
@@ -147,8 +197,32 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
       const lineNo = first?.path[0] === "lines" && typeof first.path[1] === "number" ? lines[first.path[1]] : undefined;
       return setFormError(lineNo ? `${lineNo.name}: ${first?.message}` : (first?.message ?? "Check the order."));
     }
+    if (order) {
+      try {
+        await update.mutateAsync({
+          id: order.id ?? "",
+          version: order.version ?? 0,
+          body: {
+            supplierId: parsed.data.supplierId,
+            expectedDate: parsed.data.expectedDate || undefined,
+            notes: parsed.data.notes.trim() || undefined,
+            lines: parsed.data.lines.map((l) => ({ itemId: l.itemId, qty: l.qty, rate: l.rate })),
+          },
+        });
+        toast.success(`Purchase order ${order.docNo} saved.`);
+        router.push(backHref);
+      } catch (e) {
+        setStale(isStale(e));
+        setFormError(
+          isApiError(e) && e.code === "COMMON_VERSION_CONFLICT"
+            ? "Someone else changed this order just now. Reload to see the latest, then make your changes again."
+            : orderErrorMessage(e, "Couldn't save the order. Try again."),
+        );
+      }
+      return;
+    }
     try {
-      const order = await create.mutateAsync({
+      const created = await create.mutateAsync({
         body: {
           supplierId: parsed.data.supplierId,
           branchId: parsed.data.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
@@ -159,25 +233,22 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
         idempotencyKey: key.get(),
       });
       key.reset();
-      toast.success(`Purchase order ${order.docNo} created as a draft.`);
+      toast.success(`Purchase order ${created.docNo} created as a draft.`);
       router.push(ORDERS_HREF);
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't create the order. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isNumberSeriesMissing(e)) return setSeriesError(orderErrorMessage(e, "Numbering for purchase orders isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(orderErrorMessage(e, "Numbering for purchase orders isn't set up."));
+      }
       setFormError(orderErrorMessage(e, "Couldn't create the order. Try again."));
     }
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && editing) closeDialog();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  });
   // The grid keys of KEYBOARD_SHORTCUTS.md: F2 item search, F10 save (F9 is the payment panel on sales screens).
-  useGridShortcuts({ item: () => search.current?.focus(), save: () => void save() });
+  useGridShortcuts({ item: () => search.current?.focus(), party: () => setEditing(true), save: () => void save() }, !editing && !leaving && !busy);
 
   const set = (i: number, patch: Partial<Line>) => {
     setLines((cur) => cur.map((l, k) => (k === i ? { ...l, ...patch } : l)));
@@ -203,53 +274,55 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
     }
   };
 
-  const branchName = branches.find((b) => b.id === head.branchId)?.name ?? branches[0]?.name ?? "";
-  const GRID = "grid-cols-[1.5rem_minmax(10rem,1fr)_5rem_6rem_6.5rem_2rem]";
+  const branchName = order?.branchName ?? branches.find((b) => b.id === head.branchId)?.name ?? branches[0]?.name ?? "";
+  const GRID = "grid-cols-[1.5rem_minmax(10rem,1fr)_6rem_7rem_7rem_2rem]";
   const num = "text-right tabular-nums";
 
+  const toSearch = () => requestAnimationFrame(() => search.current?.focus());
+  const dirty = JSON.stringify([lines, notes, head]) !== opened;
+
   return (
-    <div className="flex min-h-[calc(100dvh-8rem)] flex-col gap-3" data-testid="po-pos">
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 rounded-card px-4 py-3 text-[13px] shadow-[inset_0_0_0_1px_var(--line)]">
-        <h1 className="text-[15px] font-medium text-ink">New purchase order</h1>
-        <span className="text-ink-3">PO no. <span className="text-ink">assigned on save</span></span>
-        <span className="font-medium text-ink" data-testid="pos-supplier">{head.supplier?.name ?? "No supplier chosen"}</span>
-        {branchName && <span className="text-ink-3">Branch <span className="text-ink">{branchName}</span></span>}
-        <span className="text-ink-3">Expected <span className="text-ink">{head.expected ? formatDate(head.expected) : "Not set"}</span></span>
-        <Button variant="outline" size="sm" className="ml-auto" onClick={() => setEditing(true)} data-testid="pos-edit">Edit order</Button>
-      </div>
-
-      {seriesError && (
-        <Callout
-          tone="critical"
-          title="Order numbering isn't set up"
-          action={<Link href={NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">Open Number series</Link>}
-        >
-          <span data-testid="po-series-error">{seriesError}</span>
-        </Callout>
-      )}
-      {formError && <Callout tone="critical"><span data-testid="pos-error">{formError}</span></Callout>}
-
-      <div className="grid flex-1 gap-3 xl:grid-cols-[minmax(0,1fr)_16rem]">
-        <Card className="flex min-w-0 flex-col gap-3 p-0">
-          <div className="relative px-3 pt-3">
-            <Icon name="search" className="pointer-events-none absolute left-6 top-1/2 mt-1.5 -translate-y-1/2 text-ink-4" />
-            <BarcodeInput ref={search} autoFocus placeholder="Scan a barcode or type a medicine name" aria-label="Find a medicine" className="h-11 pl-9 text-[15px]" data-testid="pos-search"
+    <>
+      <BillingFrame
+        title={order ? `Edit purchase order ${order.docNo}` : "New purchase order"}
+        meta={order ? undefined : "Numbered when saved"}
+        onSubmit={() => void save()}
+        onCancel={() => (dirty ? setLeaving(true) : router.push(backHref))}
+        headActions={lines.length > 0 && <Button type="button" variant="ghost" size="sm" onClick={() => { setLines([]); setQuery(""); setFormError(null); toSearch(); }}>Clear lines</Button>}
+        error={formError}
+        errorTestId="pos-error"
+        notices={(seriesError || stale) && (
+          <>
+            {seriesError && (
+              <SetupNotice
+                tone="critical"
+                title={setupNeed === "numbering" ? "Order numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={undefined} onAdded={() => setSeriesError(null)}>
+                <span data-testid="po-series-error">{seriesError}</span>
+              </SetupNotice>
+            )}
+            {stale && <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => window.location.reload()}>Reload</Button>}
+          </>
+        )}
+        search={
+          <div className="relative min-w-0">
+            <Icon name="search" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-4" />
+            <BarcodeInput ref={search} autoFocus placeholder="Scan a barcode or type a medicine name" aria-label="Find a medicine" className="h-9 pr-12 pl-9" data-testid="pos-search"
               onChange={(e) => { setQuery(e.target.value); setActive(0); }}
               onScan={(code) => { setQuery(""); void scan(code, true); }}
               onSubmitText={(text) => { if (matches[active]) add(matches[active]!); else void scan(text); }}
               onKeyDown={(e) => {
                 if (e.key === "ArrowDown") { e.preventDefault(); setActive((a) => Math.min(a + 1, matches.length - 1)); }
                 else if (e.key === "ArrowUp") { e.preventDefault(); setActive((a) => Math.max(a - 1, 0)); }
-                else if (e.key === "Escape") setQuery("");
+                else if (e.key === "Escape" && query) { e.preventDefault(); setQuery(""); }
               }} />
-            <span className="absolute right-6 top-1/2 mt-1.5 -translate-y-1/2"><Kbd>F2</Kbd></span>
+            <span className="absolute top-1/2 right-2 -translate-y-1/2"><Kbd>F2</Kbd></span>
             {typed.length >= 2 && matches.length === 0 && (
-              <p className="absolute inset-x-3 top-full z-10 mt-1 rounded-card bg-raised px-3 py-2 text-[13px] text-ink-3 shadow-pop" data-testid="pos-no-match">
+              <p className="absolute inset-x-0 top-full z-10 mt-1 rounded-card bg-raised px-3 py-2 text-[13px] text-ink-3 shadow-pop" data-testid="pos-no-match">
                 {searching ? "Searching…" : found.isError ? problemMessage(found.error, "Couldn't search the medicines.") : "No active medicine matches. Press Enter to try it as a barcode."}
               </p>
             )}
             {matches.length > 0 && (
-              <ul aria-label="Matching medicines" className="absolute inset-x-3 top-full z-10 mt-1 overflow-hidden rounded-card bg-raised shadow-pop" data-testid="pos-matches">
+              <ul aria-label="Matching medicines" className="absolute inset-x-0 top-full z-10 mt-1 overflow-hidden rounded-card bg-raised shadow-pop" data-testid="pos-matches">
                 {matches.map((m, i) => (
                   <li key={m.id}>
                     <Button type="button" variant="ghost" aria-current={i === active} onMouseEnter={() => setActive(i)} onClick={() => add(m)} className={`h-auto w-full justify-between gap-3 rounded-none px-3 py-2 text-left font-normal ${i === active ? "bg-hover" : ""}`}>
@@ -261,117 +334,114 @@ function PosOrder({ options }: { options: PurchaseOrderOptions }) {
               </ul>
             )}
           </div>
-
-          <div className="flex-1 overflow-x-auto" ref={body}>
-            <div className={`hidden min-w-[34rem] ${GRID} gap-x-2 border-y border-line bg-sunken px-3 py-2 text-[12px] font-medium text-ink-3 md:grid`}>
-              <span>#</span><span>Medicine</span><span className="text-right">Qty</span><span className="text-right">Rate</span><span className="text-right">Amount</span><span />
-            </div>
-            {lines.length === 0 ? (
-              <p className="px-4 py-20 text-center text-[13.5px] text-ink-3" data-testid="pos-empty">No medicines yet. Scan or search above, then press Enter.</p>
-            ) : (
-              <ul className="min-w-[34rem] divide-y divide-line">
+        }
+        emptyText="Scan or search above, then press Enter."
+        keys="F2 search · F3 supplier · Enter next field · ↑ ↓ line · Ctrl+Delete remove"
+        side={
+          <>
+            <PartyPanel title="Supplier" name={head.supplier?.name} nameTestId="pos-supplier" onChange={() => setEditing(true)} changeTestId="pos-edit">
+              <p>Deliver to {branchName || "—"}</p>
+              <p>{head.expected ? `Expected by ${formatDate(head.expected)}` : "No expected date"}</p>
+              {head.supplier && rates.isSuccess && agreed.size > 0 && <p>Rates start from this supplier&rsquo;s agreed rates.</p>}
+            </PartyPanel>
+            <PosPanel title="Notes for the supplier">
+              <Textarea id="po-notes" aria-label="Notes for the supplier" rows={2} value={notes} maxLength={notesMax + 50} onChange={(e) => setNotes(e.target.value)} data-testid="po-notes" />
+              <span className="text-[12px] tabular-nums text-ink-3">{notes.length} / {notesMax}</span>
+            </PosPanel>
+          </>
+        }
+        totals={[{ label: "Lines", value: `${lines.length} of ${maxLines}` }, { label: "Units", value: String(units) }]}
+        totalsTestId="pos-totals"
+        totalLabel="Order value"
+        total={formatMoney(subtotal)}
+        totalTestId="pos-total"
+        note="Rates are before GST. Tax and discounts are not part of a purchase order."
+        submitLabel={order ? "Save changes" : "Save draft"}
+        submitTestId="pos-save"
+        saving={busy}
+        data-testid="po-pos"
+      >
+        {lines.length > 0 && (
+          <div className="overflow-x-auto" ref={body}>
+              <div className={`grid min-w-[36rem] ${GRID} gap-x-2 border-y border-line bg-side px-4 py-2.5 text-[12px] text-ink-4`}>
+                <span>#</span><span>Item</span><span className="text-right">Qty</span><span className="text-right">Rate</span><span className="text-right">Amount</span><span />
+              </div>
+              <ul className="min-w-[36rem] divide-y divide-line">
                 {lines.map((l, i) => (
-                  <li key={l.itemId} className={`grid ${GRID} items-center gap-x-2 px-3 py-2`} data-testid="pos-line">
-                    <span className="text-[12.5px] tabular-nums text-ink-4">{i + 1}</span>
+                  <li key={l.itemId} className={`grid ${GRID} items-center gap-x-2 px-4 py-2`} data-testid="pos-line">
+                    <span className="text-[12px] tabular-nums text-ink-4">{i + 1}</span>
                     <span className="min-w-0">
-                      <span className="block truncate text-[13.5px] text-ink">{l.name}</span>
-                      {l.pack && <span className="block text-[12px] text-ink-3">{l.pack}</span>}
+                      <span className="block truncate text-[13.5px] font-medium text-ink">{l.name}</span>
+                      {l.pack && <span className="block text-[12px] text-ink-4">{l.pack}</span>}
                     </span>
                     <Input data-cell={`${i}:0`} aria-label={`Quantity for ${l.name}`} inputMode="decimal" value={l.qty} onChange={(e) => set(i, { qty: e.target.value.replace(/[^\d.]/g, "") })} onKeyDown={(e) => cellKeys(e, i, 0)} className={`h-8 ${num}`} />
                     <Input data-cell={`${i}:1`} aria-label={`Rate for ${l.name}`} placeholder="0.00" inputMode="decimal" value={l.rate} onChange={(e) => set(i, { rate: e.target.value.replace(/[^\d.]/g, "") })} onKeyDown={(e) => cellKeys(e, i, 1)} className={`h-8 ${num}`} />
-                    <span className={`${num} text-[13.5px] text-ink`}>{formatMoney(lineAmount(l.qty, l.rate) || "0")}</span>
-                    <Button variant="ghost" size="sm" aria-label={`Remove ${l.name}`} onClick={() => setLines((c) => c.filter((_, k) => k !== i))}><Icon name="x" /></Button>
+                    <span className={`${num} text-[13.5px] font-medium text-ink`}>{formatMoney(lineAmount(l.qty, l.rate) || "0")}</span>
+                    <Button type="button" variant="ghost" size="sm" aria-label={`Remove ${l.name}`} onClick={() => setLines((c) => c.filter((_, k) => k !== i))}><Icon name="x" /></Button>
                   </li>
                 ))}
               </ul>
-            )}
           </div>
-        </Card>
-
-        <aside className="flex flex-col gap-3" data-testid="pos-totals">
-          <Card className="flex flex-col gap-3">
-            <h2 className="text-[13.5px] font-medium text-ink">Summary</h2>
-            <dl className="flex flex-col gap-2 text-[13.5px]">
-              <div className="flex justify-between"><dt className="text-ink-3">Medicines</dt><dd className="tabular-nums text-ink">{lines.length} of {maxLines}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-3">Units</dt><dd className="tabular-nums text-ink">{units}</dd></div>
-            </dl>
-            <div className="flex items-baseline justify-between border-t border-line pt-3">
-              <span className="text-[13px] text-ink-3">Subtotal</span>
-              <span className="text-[24px] font-medium tabular-nums text-ink" data-testid="pos-total">{formatMoney(subtotal)}</span>
-            </div>
-            <p className="text-[12px] text-ink-3">Rates are before GST. Tax and discounts are not part of a purchase order.</p>
-            {head.supplier && rates.isSuccess && agreed.size > 0 && <p className="text-[12px] text-ink-3">Rates are filled from this supplier&rsquo;s agreed rates where there is one.</p>}
-          </Card>
-          <Button variant="outline" onClick={() => { setLines([]); setQuery(""); setFormError(null); search.current?.focus(); }}>Clear order</Button>
-        </aside>
-      </div>
-
-      <div className="sticky bottom-0 z-20 -mx-4 mt-auto flex flex-col gap-2 border-t border-line bg-paper px-4 pt-2 pb-2 sm:-mx-6 sm:px-6" data-testid="pos-sticky">
-        <div className="flex items-center justify-between gap-4 text-[13px] font-medium text-ink" data-testid="pos-footer-total">
-          <span>Total</span>
-          <span className="tabular-nums">{units} units</span>
-          <span className="tabular-nums">Subtotal {formatMoney(subtotal)}</span>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label htmlFor="po-notes" className="text-[12px] font-medium uppercase tracking-wide text-ink-3">Notes</label>
-          <Input id="po-notes" value={notes} maxLength={notesMax + 50} onChange={(e) => setNotes(e.target.value)} placeholder="Notes for the supplier (optional)" className="flex-1" data-testid="po-notes" />
-          <span className="text-[12px] tabular-nums text-ink-4">{notes.length}/{notesMax}</span>
-          <Button onClick={() => void save()} loading={create.isPending} data-testid="pos-save">Save draft <Kbd>F9</Kbd></Button>
-        </div>
-        <p className="text-[12px] text-ink-3"><Kbd>F2</Kbd> search · <Kbd>Enter</Kbd> next field · <Kbd>↑</Kbd><Kbd>↓</Kbd> line · <Kbd>Ctrl</Kbd>+<Kbd>Del</Kbd> remove</p>
-      </div>
-
-      {editing && (
-        <OrderDialog
-          head={head}
-          branches={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))}
-          isNew={!head.supplier}
-          onClose={closeDialog}
-          onSave={(h) => {
-            if (h.supplier?.id !== head.supplier?.id) key.reset();
-            setHead(h);
-            setEditing(false);
-            requestAnimationFrame(() => search.current?.focus());
-          }}
-        />
-      )}
-    </div>
+        )}
+      </BillingFrame>
+      <OrderDialog
+        key={String(editing)}
+        open={editing}
+        started={Boolean(order) || started}
+        head={head}
+        branches={order ? [] : branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))}
+        minDate={order?.docDate}
+        onClose={() => { if (!head.supplier) return router.push(backHref); setEditing(false); toSearch(); }}
+        onSave={(h) => {
+          if (h.supplier?.id !== head.supplier?.id) key.reset();
+          setHead(h);
+          setStarted(true);
+          setEditing(false);
+          toSearch();
+        }}
+      />
+      <ConfirmDialog open={leaving} onOpenChange={setLeaving} title="Leave without saving?" description="What you typed on this order will be lost." confirmLabel="Discard" cancelLabel="Keep editing" tone="destructive" onConfirm={() => router.push(backHref)} />
+    </>
   );
 }
 
-/** The header fields the endpoint takes: supplier (searched), branch (when there is more than one) and expected date (not before today). */
-function OrderDialog({ head, branches, isNew, onClose, onSave }: { head: Header; branches: { value: string; label: string }[]; isNew: boolean; onClose: () => void; onSave: (h: Header) => void }) {
+type DialogProps = { open: boolean; started: boolean; head: Header; branches: { value: string; label: string }[]; minDate?: string; onClose: () => void; onSave: (h: Header) => void };
+
+/** The first step: the supplier (searched, with their details), branch (when there is more than one) and expected date (not before today). */
+function OrderDialog({ open, started, head, branches, minDate, onClose, onSave }: DialogProps) {
   const [h, setH] = useState(head);
+  const [tried, setTried] = useState(false);
   const [text, setText] = useState("");
   const q = searchTerm(useDebouncedValue(text));
   const hits = useSuppliers({ q, active: true }, 0);
+  const supplier = useSupplier(h.supplier?.id ?? "").data;
   const today = iso(new Date());
-  const title = isNew ? "New purchase order" : "Edit purchase order";
   const needsBranch = branches.length > 1;
   const ready = Boolean(h.supplier) && (!needsBranch || Boolean(h.branchId));
   return (
-    <div className="fixed inset-0 z-40 flex items-start justify-center overflow-y-auto bg-ink/30 p-4 pt-16" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div role="dialog" aria-modal="true" aria-label={title} className="w-full max-w-lg rounded-dlg bg-raised p-5 shadow-pop" data-testid="pos-edit-dialog">
-        <div className="mb-1 flex items-center justify-between">
-          <h2 className="text-[15px] font-medium text-ink">{title}</h2>
-          <Button variant="ghost" size="sm" aria-label="Close" onClick={onClose}><Icon name="x" /></Button>
-        </div>
-        {isNew && <p className="mb-4 text-[13px] text-ink-3">Choose the supplier to order from. You can change these later with Edit order.</p>}
-        <div className="grid gap-3">
+    <BillingSetupDialog
+      open={open}
+      started={started}
+      title="New purchase order"
+      changeTitle="Supplier and delivery"
+      description="Choose the supplier to order from, check their details, then add the medicines."
+      startLabel="Create order"
+      onStart={() => (ready ? onSave(h) : setTried(true))}
+      onClose={onClose}
+      data-testid="pos-edit-dialog"
+      startTestId="pos-edit-save"
+    >
           {h.supplier ? (
-            <div className="flex flex-col gap-1.5" data-testid="po-supplier">
-              <span className="text-[12px] text-ink-3">Supplier name *</span>
-              <div className="flex items-start justify-between gap-3 rounded-tile px-3 py-2 shadow-[inset_0_0_0_1px_var(--line)]">
-                <div className="min-w-0">
-                  <p className="break-words text-[13.5px] font-medium text-ink">{h.supplier.name}</p>
-                  {h.supplier.code && <p className="font-mono text-[12px] text-ink-3">{h.supplier.code}</p>}
-                </div>
-                <Button type="button" variant="outline" size="sm" onClick={() => { setH({ ...h, supplier: null }); setText(""); }}>Change</Button>
-              </div>
-            </div>
+            <PickedParty label="Supplier" name={h.supplier.name} code={h.supplier.code} onChange={() => { setH({ ...h, supplier: null }); setText(""); }} testId="po-supplier">
+              <PartyFacts facts={[
+                ["GSTIN", supplier?.gstin ?? (supplier ? "Not saved" : "…")],
+                ["Phone", supplier?.phone ?? (supplier ? "Not saved" : "…")],
+                ["Credit days", supplier ? (supplier.creditDays ?? "Not set") : "…"],
+              ]} />
+            </PickedParty>
           ) : (
             <SearchPicker
-              label="Supplier name"
+              label="Supplier"
               hint="Search by name, code, GSTIN or phone."
               placeholder="Search a supplier"
               testId="po-supplier-picker"
@@ -381,30 +451,27 @@ function OrderDialog({ head, branches, isNew, onClose, onSave }: { head: Header;
               searching={hits.isFetching}
               active
               error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
                 const s = hits.data?.items?.find((x) => x.id === id);
-                if (s?.id) setH({ ...h, supplier: { id: s.id, name: s.name ?? "", code: s.code } });
+                if (!s?.id) return;
+                setH({ ...h, supplier: { id: s.id, name: s.name ?? "", code: s.code } });
+                setTimeout(() => document.querySelector<HTMLElement>("[data-billing-start]")?.focus(), 0);
               }}
               required
+              fieldError={tried && !h.supplier ? "Choose the supplier." : undefined}
             />
           )}
-          {needsBranch && (
-            <label className="flex flex-col gap-1 text-[12px] text-ink-3">
-              Branch *
-              <Select aria-label="Branch" value={h.branchId || undefined} onValueChange={(v) => setH({ ...h, branchId: v })} options={branches} placeholder="Choose a branch" />
-            </label>
-          )}
-          <label className="flex flex-col gap-1 text-[12px] text-ink-3">
-            Expected date (optional)
-            <DatePicker value={h.expected} onChange={(v) => setH({ ...h, expected: v })} min={today} placeholder="Pick a date" />
-          </label>
-        </div>
-        <div className="mt-5 flex justify-end gap-2">
-          <Button variant="outline" onClick={onClose}>{isNew ? "Back to orders" : "Cancel"}</Button>
-          <Button onClick={() => onSave(h)} disabled={!ready} data-testid="pos-edit-save">{isNew ? "Start order" : "Update purchase order"}</Button>
-        </div>
-      </div>
-    </div>
+          <FieldRow className="sm:grid-cols-2">
+            {needsBranch && (
+              <Field label="Deliver to (branch)" required error={tried && !h.branchId ? "Choose a branch." : undefined}>
+                <Select value={h.branchId || undefined} onValueChange={(v) => setH({ ...h, branchId: v })} options={branches} placeholder="Choose a branch" />
+              </Field>
+            )}
+            <Field label="Expected by" optional>
+              <DatePicker value={h.expected} onChange={(v) => setH({ ...h, expected: v })} min={minDate ?? today} placeholder="Pick a date" />
+            </Field>
+          </FieldRow>
+    </BillingSetupDialog>
   );
 }

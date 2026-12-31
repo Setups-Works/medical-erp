@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, ReportPage, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, ReportPage, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCentralControl } from "../queries";

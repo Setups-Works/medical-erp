@@ -35,7 +35,7 @@ test.describe("license activation", () => {
     await expect(page.getByText("That key has a typing mistake")).toBeVisible();
     expect(posts).toHaveLength(0);
 
-    // Pasting only the 20 characters (any case, spaces) is fine: MENO is added.
+    // Pasting only the 20 characters (any case, spaces) is fine: Marunthagam is added.
     await keyBox(page).fill("5ns3j rb2m2 4qzrh f7sw3");
     await expect(keyBox(page)).toHaveValue(UNKNOWN_KEY);
     await expect(page.getByText("typing mistake")).toBeHidden();
@@ -43,7 +43,7 @@ test.describe("license activation", () => {
     // Something that is not a key at all.
     await keyBox(page).fill("hello");
     await keyBox(page).press("Enter");
-    await expect(page.getByText("doesn't look like a MENO license key")).toBeVisible();
+    await expect(page.getByText("doesn't look like a Marunthagam license key")).toBeVisible();
     expect(posts).toHaveLength(0);
   });
 

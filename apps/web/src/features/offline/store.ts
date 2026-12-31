@@ -3,14 +3,16 @@
  * store, not React Query: it must survive sign-out clears and never pause when the network is down.
  */
 import { useSyncExternalStore } from "react";
-import type { OfflineCatalogue } from "@meno/api-client";
+import type { LocalHeld, OfflineCopy, WaitingBill } from "./types";
 
 export type OfflineState = {
-  catalogue: OfflineCatalogue | null;
+  catalogue: OfflineCopy | null;
   /** When the copy was taken, as the server said (ISO). */
   refreshedAt: string | null;
-  /** Payloads of the bills that have not reached the server. */
-  waiting: readonly string[];
+  /** The bills and returns that have not reached the server, oldest first. */
+  waiting: readonly WaitingBill[];
+  /** Bills on hold that only this computer knows. */
+  held: readonly LocalHeld[];
   /** Bills the server held back since the app started; the list to check them is on the Devices page. */
   heldBack: number;
   syncing: boolean;
@@ -18,7 +20,7 @@ export type OfflineState = {
   loaded: boolean;
 };
 
-const EMPTY: OfflineState = { catalogue: null, refreshedAt: null, waiting: [], heldBack: 0, syncing: false, loaded: false };
+const EMPTY: OfflineState = { catalogue: null, refreshedAt: null, waiting: [], held: [], heldBack: 0, syncing: false, loaded: false };
 let state = EMPTY;
 const listeners = new Set<() => void>();
 

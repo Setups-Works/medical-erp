@@ -21,6 +21,8 @@ gst            = taxable_after_cd × gst_rate      split CGST+SGST (intra-state)
 line_total     = taxable_after_cd + gst
 ```
 
+Purchase entry (PTY-27): cash discount % then special discount % are each taken from what the scheme and trade discount leave, before GST. Blank means none; the screen starts a new line with the supplier's usual percentages.
+
 **Retail MRP-inclusive billing:** when the rate is MRP (tax-inclusive), back-calculate: `taxable = mrp_total / (1 + gst_rate)`; GST = `mrp_total − taxable`. Discounts on MRP apply before back-calculation.
 
 ## 3. Rounding
@@ -64,7 +66,7 @@ Every number below that is not arithmetic comes from configuration (ADR-0014), r
 | Scheme-before-trade-discount order | tenant setting `pricing.discount_order` (`SCHEME_FIRST` default, `TRADE_FIRST`), built 18-12-2026 for purchase entry; Java `GstCalculator.DiscountOrder`, TS `discountOrder`, vectors in `schemes/free-and-scheme.json` | ⚠ VERIFY |
 | Discount caps | `pricing.discount_caps_enabled`; item, category, party, customer-group, role and business settings | disabled by default |
 | Near-expiry window | branch setting `inventory.near_expiry_days` | 90 |
-| Valuation method | company setting `inventory.valuation` | weighted average |
+| Valuation method | tenant setting `stock.valuation_method` | each batch at its own cost |
 | MSME payment limit, TDS/TCS sections, interest basis | `tds_section`, `statutory_setting`, party | ⚠ CA |
 | NPPA ceiling prices | `ceiling_price` (effective-dated) | ⚠ source |
 
@@ -107,8 +109,9 @@ Billing warns when `markup_% < item.min_markup_pct` and blocks when `sale_ex_gst
 
 ## 11. Stock valuation
 
-- Default **weighted average per item per branch**, recomputed on each inward: `new_avg = (old_qty × old_avg + in_qty × landed_cost) / (old_qty + in_qty)`. Alternative **FIFO by batch** (company setting). Free goods enter at zero value, which lowers the average (that is the point of §5).
-- Outward movements carry the cost at the time (stored on `inventory_movement.unit_cost`); closing stock value = Σ(qty × unit cost) from the ledger, never typed (CHART_OF_ACCOUNTS `CLOSING_STOCK`).
+- Tenant setting `stock.valuation_method`: `BATCH_COST` (default: each batch at its landed cost, else purchase rate), `WEIGHTED_AVERAGE` or `FIFO`. The database function `stock_unit_cost` replays the ledger, so nothing is stored and the valuation report, final accounts and year closing agree. Vectors: `inventory/valuation.json`.
+- **Weighted average per item per branch**, recomputed on each inward: `new_avg = (old_qty × old_avg + in_qty × landed_cost) / (old_qty + in_qty)`. Customer returns come back at the current average. **FIFO**: what is left is the newest that came in. Free goods enter at zero value, which lowers the average (that is the point of §5).
+- Closing stock value = Σ(qty × unit cost) from the ledger, never typed (CHART_OF_ACCOUNTS `CLOSING_STOCK`).
 
 ## 12. Returns, credit and debit notes
 

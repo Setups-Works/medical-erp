@@ -1,11 +1,11 @@
-import { isApiError } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
-import { CLAIM_QTY_PATTERN, CLAIM_RATE_PATTERN } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
+import { CLAIM_QTY_PATTERN, CLAIM_RATE_PATTERN } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 export const CLAIMS_HREF = "/purchase/claims/";
 export const NEW_CLAIM_HREF = "/purchase/claims/new/";
-export const CLAIM_NUMBER_SERIES_HREF = "/admin/number-series/";
+export const editClaimHref = (id: string) => `${NEW_CLAIM_HREF}?edit=${id}`;
 export const CLAIM_NOT_BUILT = "Stock is not changed and no voucher is posted: a claim is a record until the supplier's credit note arrives.";
 
 /** Status as the API sends it → label and badge tint. Unknown statuses are shown as sent, in sentence case. */
@@ -30,6 +30,8 @@ export function claimStatus(status: string | undefined): { label: string; tint: 
 
 /** What the person can do with a claim in each status (the API checks again). */
 export const canSendClaim = (status: string | undefined) => status === "OPEN";
+/** A claim can be changed until it is sent to the supplier. */
+export const canEditClaim = (status: string | undefined) => status === "OPEN";
 export const canCancelClaim = (status: string | undefined) => status === "OPEN";
 export const canAnswerClaim = (status: string | undefined) => status === "SUBMITTED";
 
@@ -39,15 +41,15 @@ const MESSAGES: Record<string, string> = {
   COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
   COMMON_IDEMPOTENCY_MISMATCH: "This claim was already saved with different details. Reload the page and start a new claim.",
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
-  TENANCY_NUMBER_SERIES_MISSING: "Numbering for supplier claims isn't set up for this branch and year. Ask the business owner to add a Supplier claim series under Number series.",
-  TENANCY_NUMBER_SERIES_INACTIVE: "The supplier claim series for this branch is switched off. Ask the business owner to turn it on under Number series.",
-  TENANCY_NUMBER_SERIES_EXHAUSTED: "The supplier claim series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
+  TENANCY_NUMBER_SERIES_MISSING: "Numbering for supplier claims isn't set up for this branch and year.",
+  TENANCY_NUMBER_SERIES_INACTIVE: "The supplier claim series for this branch is switched off.",
+  TENANCY_NUMBER_SERIES_EXHAUSTED: "The supplier claim series for this branch has run out of numbers.",
   RETURNS_CLAIM_NOT_FOUND: "This claim doesn't exist any more.",
   RETURNS_CLAIM_NOT_SUBMITTABLE: "This claim is no longer open, so it can't be marked as sent. The list has been reloaded.",
   RETURNS_CLAIM_NOT_CANCELLABLE: "This claim was already sent or closed, so it can't be cancelled. The list has been reloaded.",
   RETURNS_CLAIM_NOT_ANSWERABLE: "This claim is not waiting for the supplier's answer. The list has been reloaded.",
-  RETURNS_CLAIM_NO_BRANCH: "You are not assigned to a branch yet. Ask the owner to add you to one.",
-  RETURNS_CLAIM_NO_FINANCIAL_YEAR: "There is no financial year set up for today. Ask the business owner to add it.",
+  RETURNS_CLAIM_NO_BRANCH: "You are not assigned to a branch yet.",
+  RETURNS_CLAIM_NO_FINANCIAL_YEAR: "There is no financial year set up for today.",
   RETURNS_CLAIM_BRANCH_REQUIRED: "Choose the branch the claim is raised from.",
   RETURNS_CLAIM_BRANCH_INVALID: "Choose one of the branches you work at.",
   RETURNS_CLAIM_TYPE_INVALID: "Choose what the claim is for.",
@@ -79,8 +81,6 @@ export function claimErrorMessage(error: unknown, fallback: string): string {
 
 const STALE = new Set(["COMMON_VERSION_CONFLICT", "RETURNS_CLAIM_NOT_SUBMITTABLE", "RETURNS_CLAIM_NOT_CANCELLABLE", "RETURNS_CLAIM_NOT_ANSWERABLE"]);
 export const isClaimStale = (error: unknown) => isApiError(error) && STALE.has(error.code);
-export const isClaimNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
-
 /** The claim type for damaged stock: the code of the platform list's breakage option (the form only uses it if the API lists it). */
 export const BREAKAGE_CLAIM_TYPE = "BREAKAGE";
 

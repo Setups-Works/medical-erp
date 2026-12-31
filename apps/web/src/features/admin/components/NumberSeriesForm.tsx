@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm, useWatch } from "react-hook-form";
-import { isApiError, type NumberSeries, type NumberSeriesOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Icon, Input, Select } from "@meno/ui";
-import { SERIES_MAX_LENGTH, SERIES_MAX_PADDING, numberSeriesForm, type NumberSeriesForm as NumberSeriesFormInput, type NumberSeriesValues } from "@meno/validation";
+import { isApiError, type NumberSeries, type NumberSeriesOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Icon, Input, Select } from "@marunthagam/ui";
+import { SERIES_MAX_LENGTH, SERIES_MAX_PADDING, numberSeriesForm, type NumberSeriesForm as NumberSeriesFormInput, type NumberSeriesValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateSeries, useUpdateSeries } from "../queries";
 import { LOCKED_HINT, emptyNumberSeriesForm, formToNewSeriesRequest, formToSeriesUpdateRequest, lengthText, seriesLength, seriesPreview, seriesToForm } from "../utils";

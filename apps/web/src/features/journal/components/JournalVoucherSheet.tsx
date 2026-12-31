@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge, Button, Callout, Field, Input, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
-import { chequeReasonForm } from "@meno/validation";
+import { Badge, Button, Callout, Field, Input, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
+import { chequeReasonForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useJournalVoucher, useReverseJournal } from "../queries";
 import { KIND_LABEL } from "../labels";

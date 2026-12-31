@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { SmsTemplateView } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select, Textarea } from "@meno/ui";
-import { smsTemplateForm, smsVariableCount } from "@meno/validation";
+import type { SmsTemplateView } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { smsTemplateForm, smsVariableCount } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useSaveSmsTemplate } from "../queries";

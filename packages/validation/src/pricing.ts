@@ -1,5 +1,5 @@
 /**
- * Free-quantity schemes (PRC-04): mirrors FreeQtySchemeController / FreeQtyRules in meno-api and the free_qty_scheme
+ * Free-quantity schemes (PRC-04): mirrors FreeQtySchemeController / FreeQtyRules in marunthagam-api and the free_qty_scheme
  * constraints (V202612041600). Quantities stay strings (no arithmetic in the browser). These rules are the builder's
  * (Hub #1126); Prakalya to confirm.
  */
@@ -38,7 +38,7 @@ export type FreeQtySchemeValues = z.output<typeof freeQtySchemeForm>;
 
 // ---------------------------------------------------------------- trade schemes (PRC-05, PRC-10, WHS-08)
 /**
- * Trade schemes (/wholesale/schemes): mirrors TradeSchemeController / TradeSchemeRules in meno-api and the
+ * Trade schemes (/wholesale/schemes): mirrors TradeSchemeController / TradeSchemeRules in marunthagam-api and the
  * trade_scheme constraints (V202612183400). Amounts and percentages stay strings (no arithmetic in the browser).
  * These rules are the builder's (Hub #1338); Prakalya to confirm.
  */

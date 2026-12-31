@@ -1,5 +1,5 @@
-import type { Supplier, SupplierDetail } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
+import type { Supplier, SupplierDetail } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
 
 /** "30 days credit" from the supplier's credit days; nothing when none is recorded (the API leaves it empty). */
 export function creditText(supplier: Pick<Supplier, "creditDays">): string {

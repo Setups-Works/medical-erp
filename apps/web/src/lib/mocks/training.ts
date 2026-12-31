@@ -1,10 +1,10 @@
-/** Three of MENO's lessons for the mocks (ADM-13). The real ones are seeded by V202612302400. */
+/** Three of Marunthagam's lessons for the mocks (ADM-13). The real ones are seeded by V202612302400. */
 export type MockLesson = { code: string; title: string; summary: string; minutes: number; permission: string | null; route: string; steps: string[]; questions: { question: string; options: string[]; answer: number; explanation: string }[] };
 
 export const MOCK_LESSONS: MockLesson[] = [
   {
     "code": "GETTING_STARTED",
-    "title": "Finding your way around MENO",
+    "title": "Finding your way around Marunthagam",
     "summary": "Sign-in, branch, search and keys.",
     "minutes": 4,
     "permission": null,
@@ -57,7 +57,7 @@ export const MOCK_LESSONS: MockLesson[] = [
     "permission": "sales.bill.create",
     "route": "/sales/pos",
     "steps": [
-      "Press F2 and scan the barcode, or type part of the medicine or salt name. MENO picks the batch that expires first.",
+      "Press F2 and scan the barcode, or type part of the medicine or salt name. Marunthagam picks the batch that expires first.",
       "Check the strip in your hand against the bill: name, strength, batch and expiry.",
       "Press F3 to add the customer. Their name on the bill makes returns and repeat purchases easier.",
       "Press F8 for a discount. If it is more than you may give, a manager has to approve it.",
@@ -67,7 +67,7 @@ export const MOCK_LESSONS: MockLesson[] = [
     ],
     "questions": [
       {
-        "question": "Which batch does MENO choose first?",
+        "question": "Which batch does Marunthagam choose first?",
         "options": [
           "The newest one",
           "The one that expires first",
@@ -119,7 +119,7 @@ export const MOCK_LESSONS: MockLesson[] = [
       "Find the bill first. A return is made against it, so the price, GST and batch come from the bill.",
       "Check the strip: same batch as the bill, unopened, not damaged, not expired, and kept as the pack says.",
       "Choose honestly whether it can be sold again. A medicine in doubt is not put back on the shelf.",
-      "MENO makes a credit note. The bill itself is never edited or deleted.",
+      "Marunthagam makes a credit note. The bill itself is never edited or deleted.",
       "Give the money back, or keep it as credit, as your shop's policy says."
     ],
     "questions": [

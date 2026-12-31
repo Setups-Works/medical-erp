@@ -1,5 +1,5 @@
-import type { BranchFigures } from "@meno/api-client";
-import { d } from "@meno/billing-engine";
+import type { BranchFigures } from "@marunthagam/api-client";
+import { d } from "@marunthagam/billing-engine";
 
 export type BranchMetric = "sales" | "margin" | "stock" | "expiry";
 

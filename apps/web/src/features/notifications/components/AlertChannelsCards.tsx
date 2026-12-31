@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, Checkbox, Skeleton } from "@meno/ui";
+import { Button, Callout, Checkbox, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChannels, useMyChannels, useRoleChannels, useSetMyChannel, useSetRoleChannel } from "../queries";
 
@@ -34,7 +34,7 @@ function ChannelTicks({ channels, selected, disabled, onChange, testId }: { chan
   );
 }
 
-/** Says which channels can send now, and why the others cannot. Alerts always show inside MENO. */
+/** Says which channels can send now, and why the others cannot. Alerts always show inside Marunthagam. */
 export function ChannelStatus() {
   const channels = useChannels();
   if (channels.isPending) return <Skeleton className="h-16 w-full" />;
@@ -42,7 +42,7 @@ export function ChannelStatus() {
   const list = channels.data.channels ?? [];
   return (
     <Callout tone="info">
-      <p>Alerts always show inside MENO. You can also send them by email, SMS or WhatsApp once that channel can send.</p>
+      <p>Alerts always show inside Marunthagam. You can also send them by email, SMS or WhatsApp once that channel can send.</p>
       <ul className="mt-1" data-testid="channel-status">
         {list.map((c) => (
           <li key={c.code} data-testid={`channel-status-${c.code}`}>

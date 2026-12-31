@@ -3,21 +3,23 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { CustomerReceiptSummaryRow } from "@meno/api-client";
-import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { customerReceiptFilter } from "@meno/validation";
+import type { CustomerReceiptSummaryRow } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { customerReceiptFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomer, useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
+import { NewButton } from "@/components/NewButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
+import { COLLECT } from "../collect";
 import { RECEIPT_PAGE_SIZE, useCustomerReceipts, type ReceiptStatusFilter } from "../receiptQueries";
 import { NOT_BUILT_NOTE, RECEIPT_MANAGE, RECEIPT_VIEW, isSearchTooShort } from "../receiptUtils";
+import { newPaymentHref } from "../utils";
 import { CollectionPanel } from "./CollectionPanel";
 import { ReceiptSheet } from "./ReceiptSheet";
 import { ReceiptStatusBadge } from "./ReceiptStatusBadge";
-import { RecordReceiptDialog } from "./RecordReceiptDialog";
 
 type StatusChoice = "ALL" | ReceiptStatusFilter;
 
@@ -26,8 +28,11 @@ type StatusChoice = "ALL" | ReceiptStatusFilter;
  * kept on account. Recorded receipts count on the customer's ledger and outstanding at once; a post-dated cheque is "Pending
  * clearance" until it is marked cleared; a wrong receipt is reversed, never edited. Needs payment.customer.view; Record
  * receipt, Mark cleared and Reverse need payment.customer.manage. The API checks every call. "/" focuses search, Esc clears it.
+ *
+ * `collect` is the same list on Collect payments (/wholesale/collect, MOB-03): it needs payment.collection.record, a field
+ * login gets only the receipts it recorded (the API decides), and a row opens the receipt to share instead of the drawer.
  */
-export function CustomerReceiptsScreen() {
+export function CustomerReceiptsScreen({ collect }: { collect?: { onNew: () => void; onOpen: (id: string) => void } }) {
   const params = useSearchParams();
   const router = useRouter();
   const permissions = usePermissions();
@@ -39,7 +44,6 @@ export function CustomerReceiptsScreen() {
   const [to, setTo] = useState("");
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [recording, setRecording] = useState(false);
   const [picking, setPicking] = useState(false);
   const [pickText, setPickText] = useState("");
   const pickQ = searchTerm(useDebouncedValue(pickText));
@@ -50,28 +54,28 @@ export function CustomerReceiptsScreen() {
   const filter = dateError ? {} : { from: from || undefined, to: to || undefined };
   const customer = useCustomer(customerId);
   const receipts = useCustomerReceipts({ customerId: customerId || undefined, status: status === "ALL" ? undefined : status, q, ...filter }, page);
-  const denied = !permissions.isPending && !permissions.isError && !permissions.has(RECEIPT_VIEW);
-  const canManage = permissions.has(RECEIPT_MANAGE);
+  const denied = !permissions.isPending && !permissions.isError && !permissions.has(collect ? COLLECT : RECEIPT_VIEW);
+  const canManage = permissions.has(collect ? COLLECT : RECEIPT_MANAGE);
 
   useEffect(() => setPage(0), [customerId]);
 
   const chooseCustomer = (id: string) => router.replace(id ? `/finance/receipts/?type=collection&customer=${encodeURIComponent(id)}` : "/finance/receipts/?type=collection");
 
   const header = {
-    eyebrow: "Finance",
-    title: customerId && customer.data?.name ? `Receipts to ${customer.data.name}` : "Customer receipts",
-    description: "Money received from customers, against the invoices it settles or kept on account.",
+    eyebrow: collect ? "Wholesale" : "Finance",
+    title: collect ? "Collect payments" : customerId && customer.data?.name ? `Receipts from ${customer.data.name}` : "Customer receipts",
+    description: collect ? "Take a retailer’s payment against their invoices and share the receipt." : "Money received from customers, against the invoices it settles or kept on account.",
     actions:
       !denied && canManage ? (
-        <Button onClick={() => setRecording(true)} data-testid="record-receipt">
-          Record receipt
-        </Button>
+        <NewButton onClick={collect ? collect.onNew : () => router.push(newPaymentHref("customer", customerId))} data-testid={collect ? "collect-new" : "record-receipt"}>
+          {collect ? "Collect payment" : "Record receipt"}
+        </NewButton>
       ) : undefined,
   };
   if (denied) {
     return (
       <ListPage {...header}>
-        <Callout tone="warning">You don&rsquo;t have permission to see customer receipts. Ask the business owner if you need it.</Callout>
+        <Callout tone="warning">You don&rsquo;t have permission to {collect ? "collect payments" : "see customer receipts"}. Ask the business owner if you need it.</Callout>
       </ListPage>
     );
   }
@@ -100,7 +104,7 @@ export function CustomerReceiptsScreen() {
       getKey={(p) => p.id ?? ""}
       columns={COLUMNS}
       stacked={stacked}
-      onSelect={(p) => setSelectedId(p.id ?? null)}
+      onSelect={(p) => (collect ? collect.onOpen(p.id ?? "") : setSelectedId(p.id ?? null))}
       selectedKey={selectedId}
       loading={receipts.isPending}
       emptyTitle={filtered ? "No receipts match." : "No receipts yet."}
@@ -130,45 +134,50 @@ export function CustomerReceiptsScreen() {
               <DatePicker value={to} onChange={reset(setTo)} min={from || undefined} placeholder="Any date" />
             </Field>
           </FilterBar>
-          <div className="flex flex-wrap items-center gap-2" data-testid="receipt-customer-filter">
-            {customerId ? (
-              <>
-                <span className="text-[13px] text-ink-2">
-                  Customer: <strong className="font-medium text-ink">{customer.data?.name ?? "…"}</strong>
-                </span>
-                <Button variant="outline" size="sm" onClick={() => chooseCustomer("")} data-testid="receipt-customer-clear">
-                  Show all customers
-                </Button>
-                <Link href={`/finance/ledgers/customers/?id=${encodeURIComponent(customerId)}`} className="text-[13px] text-ink-2 underline hover:text-ink">
-                  Ledger
-                </Link>
-              </>
-            ) : picking ? (
-              <div className="w-full max-w-md">
-                <SearchPicker
-                  label="Filter by customer"
-                  placeholder="Search a customer"
-                  testId="receipt-filter-picker"
-                  text={pickText}
-                  onTextChange={setPickText}
-                  hits={pickHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code }))}
-                  searching={pickHits.isFetching}
-                  active={Boolean(pickQ)}
-                  emptyText="No customer matches."
-                  onPick={(id) => {
-                    setPicking(false);
-                    setPickText("");
-                    chooseCustomer(id);
-                  }}
-                />
+          {!collect && (
+            <>
+              <div className="flex flex-wrap items-center gap-2" data-testid="receipt-customer-filter">
+                {customerId ? (
+                  <>
+                    <span className="text-[13px] text-ink-2">
+                      Customer: <strong className="font-medium text-ink">{customer.data?.name ?? "…"}</strong>
+                    </span>
+                    <Button variant="outline" size="sm" onClick={() => chooseCustomer("")} data-testid="receipt-customer-clear">
+                      Show all customers
+                    </Button>
+                    <Link href={`/finance/ledgers/customers/?id=${encodeURIComponent(customerId)}`} className="text-[13px] text-ink-2 underline hover:text-ink">
+                      Ledger
+                    </Link>
+                  </>
+                ) : picking ? (
+                  <div className="w-full max-w-md">
+                    <SearchPicker
+                      label="Filter by customer"
+                      placeholder="Search a customer"
+                      testId="receipt-filter-picker"
+                      text={pickText}
+                      onTextChange={setPickText}
+                      hits={pickHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code }))}
+                      searching={pickHits.isFetching}
+                      active={Boolean(pickQ)}
+                      emptyText="No customer matches."
+                      emptyAdd="customer"
+                      onPick={(id) => {
+                        setPicking(false);
+                        setPickText("");
+                        chooseCustomer(id);
+                      }}
+                    />
+                  </div>
+                ) : (
+                  <Button variant="outline" size="sm" onClick={() => setPicking(true)} data-testid="receipt-customer-pick">
+                    Filter by customer
+                  </Button>
+                )}
               </div>
-            ) : (
-              <Button variant="outline" size="sm" onClick={() => setPicking(true)} data-testid="receipt-customer-pick">
-                Filter by customer
-              </Button>
-            )}
-          </div>
-          <CollectionPanel customerId={customerId} onPick={chooseCustomer} />
+              <CollectionPanel customerId={customerId} onPick={chooseCustomer} />
+            </>
+          )}
           {totals && (
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4" data-testid="receipt-summary">
               <Figure label="Received" value={formatMoney(totals.paid)} hint="Not counting reversed receipts" />
@@ -178,11 +187,10 @@ export function CustomerReceiptsScreen() {
             </div>
           )}
           {body}
-          <p className="text-[12.5px] text-ink-3" data-testid="receipt-not-built">{NOT_BUILT_NOTE}</p>
+          {!collect && <p className="text-[12.5px] text-ink-3" data-testid="receipt-not-built">{NOT_BUILT_NOTE}</p>}
         </div>
       </ListPage>
       <ReceiptSheet id={selectedId} onClose={() => setSelectedId(null)} />
-      {canManage && recording && <RecordReceiptDialog open onOpenChange={setRecording} initialCustomerId={customerId || undefined} />}
     </>
   );
 }

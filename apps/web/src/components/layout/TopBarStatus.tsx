@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Icon } from "@meno/ui";
+import { Icon } from "@marunthagam/ui";
 import { useMyEdition } from "@/features/edition/queries";
 import { SyncStatus } from "@/features/offline/components/SyncStatus";
 import { useUnreadCount } from "@/features/notifications/queries";

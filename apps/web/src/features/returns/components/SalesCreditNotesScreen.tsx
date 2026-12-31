@@ -1,15 +1,17 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@meno/ui";
-import { salesCreditNoteFilter } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@marunthagam/ui";
+import { salesCreditNoteFilter } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_CREDIT_NOTE_PAGE_SIZE, useSalesCreditNoteOptions, useSalesCreditNotes } from "../salesCreditNoteQueries";
 import { HEADER_ACTION_KEY, SALES_CREDIT_NOTE_PERMISSION, creditNoteActionLabel, isCreditNoteDateRangeError, salesCreditNoteErrorMessage } from "../salesCreditNoteUtils";
-import { NOT_BUILT_YET } from "../salesReturnUtils";
+import { SALES_RETURN_MANAGE_PERMISSION } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 import { SalesCreditNoteDrawer } from "./SalesCreditNoteDrawer";
 import { SalesCreditNotesList } from "./SalesCreditNotesList";
@@ -22,12 +24,13 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  * filtered by status and settlement (both lists come from the API), text (note number, customer name or sales return
  * number, 2+ letters) and note date, with server paging and the Credit notes / Net value / Drafts figures of the whole
  * filtered set. Zod `salesCreditNoteFilter` checks from <= to. A row opens a read-only drawer. Needs
- * returns.creditnote.view; the API checks every call. "/" focuses search. Not built yet: making a credit note, refund,
- * adjusting against outstanding, keeping it for future bills, printing and GST. Those are shown disabled with the API's
- * reason, so the list is empty until counter billing and returns exist.
+ * returns.creditnote.view; the API checks every call. "/" focuses search. A credit note is raised and settled by posting a
+ * sales return, so "New credit note" opens that form. The drawer prints a posted note.
  */
 export function SalesCreditNotesScreen() {
   const permissions = usePermissions();
+  const router = useRouter();
+  const area = useDocEyebrow("Sales");
   const canView = permissions.has(SALES_CREDIT_NOTE_PERMISSION);
   const [status, setStatus] = useState(ALL);
   const [settle, setSettle] = useState(ALL);
@@ -44,6 +47,11 @@ export function SalesCreditNotesScreen() {
   const filter = { q, status: status === ALL ? undefined : status, settleMode: settle === ALL ? undefined : settle, from: from || undefined, to: to || undefined };
   const notes = useSalesCreditNotes(filter, page, (canView || permissions.isPending) && datesOk);
   const options = useSalesCreditNoteOptions(canView);
+  const nAll = useSalesCreditNotes({}, 0, canView);
+  const nDraft = useSalesCreditNotes({ status: "DRAFT" }, 0, canView);
+  const nPosted = useSalesCreditNotes({ status: "POSTED" }, 0, canView);
+  const nCancelled = useSalesCreditNotes({ status: "CANCELLED" }, 0, canView);
+  const counts: Record<string, number | undefined> = { ALL: nAll.data?.totalItems, DRAFT: nDraft.data?.totalItems, POSTED: nPosted.data?.totalItems, CANCELLED: nCancelled.data?.totalItems };
   const denied = (!permissions.isPending && !permissions.isError && !canView) || (notes.isError && isApiError(notes.error) && notes.error.status === 403);
 
   useEffect(() => setPage(0), [q, status, settle, from, to]);
@@ -51,18 +59,16 @@ export function SalesCreditNotesScreen() {
   const data = notes.data;
   const actions = data?.actions ?? [];
   const header = {
-    eyebrow: "Sales",
+    eyebrow: area,
     title: "Credit notes",
-    description: "Customer adjustments: what was given back for returned goods and how it is settled.",
     actions: (
       <div className="flex flex-wrap items-center gap-2" data-testid="scn-header-actions">
-        {actions
-          .filter((a) => a.key === HEADER_ACTION_KEY)
-          .map((a) => (
-            <Button key={a.key} disabled={!a.available} title={a.available ? undefined : `${NOT_BUILT_YET}${a.reason ? `: ${a.reason}` : ""}`} data-testid={`scn-action-btn-${(a.key ?? "").toLowerCase()}`}>
-              {creditNoteActionLabel(a.key)}
-            </Button>
-          ))}
+        {/* A credit note is made by posting a sales return, so that form is where "New" goes. */}
+        {permissions.has(SALES_RETURN_MANAGE_PERMISSION) && (
+          <Button onClick={() => router.push("/sales/returns/new/")} data-testid="scn-new">
+            {creditNoteActionLabel(HEADER_ACTION_KEY)}
+          </Button>
+        )}
       </div>
     ),
   };
@@ -95,7 +101,7 @@ export function SalesCreditNotesScreen() {
     <div className="flex flex-col gap-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
         <SearchInput value={search} onChange={setSearch} placeholder="Search note number, customer or return" label="Search credit notes" data-testid="scn-search" />
-        <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions} />
+        <Segmented aria-label="Status" value={status} onValueChange={setStatus} options={statusOptions.map((o) => ({ ...o, count: counts[o.value] }))} />
       </div>
       {searchError && <p className="text-[12.5px] text-ink-3">Type at least {MIN_SEARCH} letters to search.</p>}
       <FilterBar canClear={Boolean(from || to || settle !== ALL)} onClear={() => { setFrom(""); setTo(""); setSettle(ALL); }} data-testid="scn-filters">
@@ -144,8 +150,8 @@ export function SalesCreditNotesScreen() {
         footer={<Pagination page={page} size={SALES_CREDIT_NOTE_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={notes.isFetching} noun="credit notes" />}
       >
         {body}
-        <section className="flex flex-col gap-2" aria-label="Not built yet" data-testid="scn-actions">
-          <h2 className="text-[13px] font-medium text-ink">{NOT_BUILT_YET}</h2>
+        <section className="flex flex-col gap-2" aria-label="Where these are done" data-testid="scn-actions">
+          <h2 className="text-[13px] font-medium text-ink">Where these are done</h2>
           <ul className="flex flex-col gap-1">
             {actions.map((a) => (
               <li key={a.key} className="text-[12.5px] text-ink-3" data-testid={`scn-action-${(a.key ?? "").toLowerCase()}`}>
@@ -154,8 +160,8 @@ export function SalesCreditNotesScreen() {
               </li>
             ))}
           </ul>
-          <p className="text-[12.5px] text-ink-3" data-testid="scn-not-built">
-            A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.
+          <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="scn-how">
+            A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Open a posted credit note to print it.
           </p>
         </section>
       </ReportPage>

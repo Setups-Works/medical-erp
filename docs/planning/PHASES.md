@@ -6,7 +6,7 @@
 
 ```mermaid
 gantt
-    title MENO roadmap (planning target, not a promise)
+    title Marunthagam roadmap (planning target, not a promise)
     dateFormat  YYYY-MM-DD
     axisFormat  %b %y
     section Build

@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { JournalTemplate } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Select, Skeleton } from "@meno/ui";
-import { narrationTemplateForm } from "@meno/validation";
+import type { JournalTemplate } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { narrationTemplateForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useJournalTemplates, useSaveTemplate } from "../queries";

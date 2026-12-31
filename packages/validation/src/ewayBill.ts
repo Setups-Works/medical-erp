@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- e-way bill workflow (WHS-07): mirrors EwayRules / EwayBillService in meno-api
+// ---------------------------------------------------------------- e-way bill workflow (WHS-07): mirrors EwayRules / EwayBillService in marunthagam-api
 
 export const EWAY_DISTANCE_MIN = 1;
 export const EWAY_DISTANCE_MAX = 4000;
@@ -9,7 +9,7 @@ export const EWAY_TRANSPORTER_NAME_MAX = 200;
 export const EWAY_REASON_DEFAULT_MAX = 200;
 export const EWAY_VEHICLE_PATTERN = /^[A-Z0-9][A-Z0-9 -]{3,14}$/;
 export const EWAY_GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
-export const EWAY_NUMBER_PATTERN = /^[0-9]{12}$/;
+export const EWAY_NUMBER_PATTERN = /^(?:[0-9]{12}|[0-9]{14})$/;
 
 const ymd = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,7 +46,7 @@ export type EwayPartBForm = z.input<ReturnType<typeof ewayPartBFor>>;
 export const ewayGeneratedFor = (opts: { today: string; invoiceDate: string }) =>
   z
     .object({
-      ewbNo: z.string().trim().refine((v) => EWAY_NUMBER_PATTERN.test(v.replace(/\s/g, "")), "The e-way bill number has 12 digits."),
+      ewbNo: z.string().trim().refine((v) => EWAY_NUMBER_PATTERN.test(v.replace(/\s/g, "")), "The e-way bill number has 12 or 14 digits."),
       generatedOn: z.string().refine((v) => ymd.test(v) && v >= opts.invoiceDate && v <= opts.today, "Pick a date between the invoice date and today."),
       validUntil: z.string().refine((v) => ymd.test(v), "Pick the valid-until date."),
     })

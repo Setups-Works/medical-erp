@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type DrugSchedule } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, Input, PageHeader, Select, Skeleton, Textarea } from "@meno/ui";
-import { scheduleRuleForm, type ScheduleRuleForm } from "@meno/validation";
+import { isApiError, type DrugSchedule } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, Input, PageHeader, Select, Skeleton, Textarea } from "@marunthagam/ui";
+import { scheduleRuleForm, type ScheduleRuleForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useDrugSchedules, useUpdateDrugSchedule } from "../queries";
@@ -20,7 +20,7 @@ const CHOICES = [
 
 /**
  * Drug classification (/masters/schedules, CAT-03): the drug schedules and the rules the pharmacy has recorded for each
- * (prescription required, register required, how long records are kept, and where the rule comes from). MENO ships no
+ * (prescription required, register required, how long records are kept, and where the rule comes from). Marunthagam ships no
  * statutory values: every rule starts as "not confirmed yet", and nothing here blocks a sale yet. Needs
  * catalog.schedule.manage (owner, pharmacist); the API checks every call. A medicine's schedule is set in Edit medicine.
  */
@@ -44,7 +44,7 @@ export function DrugClassificationScreen() {
     <div className="flex flex-col gap-4">
       {header}
       <Callout tone="info">
-        MENO doesn&rsquo;t come with the legal rules for each schedule. Record what your pharmacist has confirmed, and where it comes from. Nothing here blocks or changes a sale yet.
+        Marunthagam doesn&rsquo;t come with the legal rules for each schedule. Record what your pharmacist has confirmed, and where it comes from. Nothing here blocks or changes a sale yet.
       </Callout>
 
       {schedules.isError ? (

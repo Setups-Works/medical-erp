@@ -1,4 +1,4 @@
-import { barcodeSymbol, formatDate, formatMoney } from "@meno/ui";
+import { barcodeSymbol, formatDate, formatMoney } from "@marunthagam/ui";
 
 /** How many labels the preview draws; the print job has all of them. A screen limit, not a business rule. */
 export const PREVIEW_LABELS = 6;

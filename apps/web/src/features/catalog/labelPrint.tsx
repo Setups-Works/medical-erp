@@ -3,16 +3,17 @@
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { LabelSheet } from "./components/LabelSheet";
+import type { LabelSymbol } from "./labelRaster";
 import type { LabelData } from "./labelUtils";
 
 let current: HTMLIFrameElement | null = null;
 
 /**
  * Prints the labels through the browser: a hidden frame holds only the labels at their real size, with the page the size
- * of one label, so the print window offers no other content. One label per page (a label printer's roll). Direct
- * thermal printing and sheets of stickers are not built.
+ * of one label, so the print window offers no other content. One label per page (a label printer's roll).
+ * Printing without that window is `labelRaster.ts` and the desktop app. Sheets of stickers are not built.
  */
-export function printLabels(args: { label: LabelData; fields: ReadonlySet<string>; widthMm: number; heightMm: number; count: number }): boolean {
+export function printLabels(args: { label: LabelData; fields: ReadonlySet<string>; symbol: LabelSymbol; widthMm: number; heightMm: number; count: number }): boolean {
   current?.remove();
   const frame = document.createElement("iframe");
   frame.setAttribute("aria-hidden", "true");

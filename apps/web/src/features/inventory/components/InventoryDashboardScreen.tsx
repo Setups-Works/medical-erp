@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { isApiError, type InventoryTile } from "@meno/api-client";
-import { Button, Callout, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { isApiError, type InventoryTile } from "@marunthagam/api-client";
+import { Button, Callout, Icon, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useInventoryDashboard } from "../queries";
 import { KpiGrid } from "@/features/dashboard/components/KpiGrid";

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Icon } from "@meno/ui";
+import { Button, Icon } from "@marunthagam/ui";
 import { withShortcut } from "@/config/shortcuts";
 import { useTheme } from "@/hooks/useTheme";
 

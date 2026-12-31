@@ -1,6 +1,6 @@
 /**
  * Add supplier / Add customer (PTY-01/02/03, PTY-16 to PTY-19, PTY-24). Same rules and words as `PartyInput` and
- * `PartyAddService` in meno-api (the backend wins when they differ). Option lists (types, registration types and their
+ * `PartyAddService` in marunthagam-api (the backend wins when they differ). Option lists (types, registration types and their
  * GSTIN rule, contact / address / licence kinds) come from GET /api/v1/party-options, never from this file (rule 13):
  * the schema is built from them with `partyForm(rules)`.
  */
@@ -63,8 +63,9 @@ const licence = z.object({
  * The form schema. `rules` maps each registration type code to its GSTIN rule; `drugKind` is the licence kind code
  * that carries a form (the API's DRUG), `fssaiKind` the one with 14 digits, `primaryType` / `billingType` the contact
  * and address types that must appear exactly once. They are passed in because the codes are data, not literals here.
+ * `addressOptional` (the POS new-customer form): no address row at all is accepted.
  */
-export function partyForm(rules: RegistrationRules, codes: { primary: string; billing: string; drug: string; fssai: string }) {
+export function partyForm(rules: RegistrationRules, codes: { primary: string; billing: string; drug: string; fssai: string }, { addressOptional = false } = {}) {
   return z
     .object({
       code: z.string().trim().refine((v) => v === "" || CODE.test(v), "Code can use letters, digits, / _ - only, up to 30 characters."),
@@ -77,7 +78,7 @@ export function partyForm(rules: RegistrationRules, codes: { primary: string; bi
       creditDays: z.string().trim().refine((v) => v === "" || /^[0-9]{1,4}$/.test(v), "Credit days is a whole number from 0 to 9999."),
       creditLimit: z.string().trim().refine((v) => v === "" || MONEY_INPUT_PATTERN.test(v), "Enter an amount like 2500 or 2500.50."),
       contacts: z.array(contact).min(1, "Add at least one contact.").max(PARTY_MAX_CONTACTS, "Up to 20 contacts."),
-      addresses: z.array(address).min(1, "Add the billing address.").max(PARTY_MAX_ADDRESSES, "Up to 20 addresses."),
+      addresses: z.array(address).min(addressOptional ? 0 : 1, "Add the billing address.").max(PARTY_MAX_ADDRESSES, "Up to 20 addresses."),
       licences: z.array(licence).max(PARTY_MAX_LICENCES, "Up to 30 licences."),
     })
     .superRefine((v, ctx) => {
@@ -177,7 +178,7 @@ export const toCustomerContact = (v: CustomerContactValues, billingType: string)
 });
 
 /**
- * Party merge (PTY-31): mirrors PartyMergeRequest in meno-api, with the same messages. The versions are the ones the
+ * Party merge (PTY-31): mirrors PartyMergeRequest in marunthagam-api, with the same messages. The versions are the ones the
  * person saw (optimistic lock). `confirmGstinDiffers` is the owner's tick when both parties carry a different GSTIN;
  * whether it is needed is the API's answer (PARTY_MERGE_GSTIN_MISMATCH). Same kind, active, not merged before and no
  * clashing supplier invoice numbers are the API's answers (PARTY_MERGE_*).

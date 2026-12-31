@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { Checklist, Readiness } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, DatePicker, Field, Icon, PageHeader, Skeleton, formatDate } from "@meno/ui";
-import { goLiveStep } from "@meno/validation";
+import type { Checklist, Readiness } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, DatePicker, Field, Icon, PageHeader, Skeleton, formatDate } from "@marunthagam/ui";
+import { goLiveStep } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useChecklist, useGoLive, useReadiness } from "../queries";
 import { stepCopy, withSlash } from "../utils";
@@ -19,6 +19,7 @@ function fixLink(code: string | undefined, checklist: Checklist | undefined): { 
     return step?.route ? { href: withSlash(step.route), label: stepCopy(step.code).title } : null;
   }
   if (code === "LICENCES_VALID") return { href: "/onboarding/licences/", label: "Licences" };
+  if (code === "INVOICE_SERIES") return { href: "/onboarding/configuration/", label: "Bill numbers" };
   if (code === "OWNER_EMAIL_VERIFIED") return { href: "/verify/", label: "Verify email" };
   return null;
 }
@@ -26,6 +27,7 @@ function fixLink(code: string | undefined, checklist: Checklist | undefined): { 
 function checkLabel(code: string | undefined, checklist: Checklist | undefined, message: string | undefined) {
   if (code?.startsWith("STEP_")) return `${stepCopy(code.slice(5)).title} complete`;
   if (code === "LICENCES_VALID") return "Drug licences valid today";
+  if (code === "INVOICE_SERIES") return "Bill numbers ready for every branch";
   if (code === "OWNER_EMAIL_VERIFIED") return "Owner's email confirmed";
   void checklist;
   return message ?? code ?? "";
@@ -57,7 +59,7 @@ function Live({ readiness }: { readiness: Readiness }) {
         You went live on <span className="font-medium tabular-nums">{formatDate(readiness.goLiveDate)}</span>.
       </p>
       <Link href="/dashboard/" className="inline-flex h-10 items-center gap-1.5 rounded-ctl bg-ink px-4 text-[14px] font-medium text-paper hover:opacity-90">
-        Open MENO
+        Open Marunthagam
         <Icon name="arrow-right" />
       </Link>
     </Card>

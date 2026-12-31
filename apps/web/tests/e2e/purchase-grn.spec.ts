@@ -142,7 +142,9 @@ test.describe("goods received notes", () => {
     await page.getByTestId("grn-invoice").click();
     await expect(page).toHaveURL(/\/purchase\/invoices\/new\/\?grn=/);
     await expect(page.getByTestId("purchase-from-grn")).toContainText("Filled from goods received note HO/");
-    await expect(page.getByTestId("purchase-supplier")).toHaveText("Sample Distributors");
+    await expect(page.getByTestId("purchase-supplier-name")).toHaveText("Sample Distributors");
+    await page.getByTestId("purchase-number").fill("SI-GRN-1");
+    await page.getByTestId("purchase-start").click();
     await expect(page.getByTestId("line-0-batchNo")).toHaveValue("B101");
     await expect(page.getByTestId("line-0-qty")).toHaveValue("8");
     await expect(page.getByTestId("line-0-freeQty")).toHaveValue("0");
@@ -150,7 +152,6 @@ test.describe("goods received notes", () => {
     const { d } = shifted(24, 15);
     await expect(page.getByTestId("line-0-expiry")).toHaveValue(`${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`);
 
-    await page.getByTestId("purchase-number").fill("SI-GRN-1");
     await page.getByTestId("line-0-rate").fill("100");
     await page.getByTestId("purchase-save").click();
     await expect(page.getByTestId("purchase-status")).toHaveText("DRAFT");
@@ -286,6 +287,25 @@ test.describe("goods received notes", () => {
     await expect(page.getByRole("button", { name: /Open CB\// })).toBeVisible();
   });
 
+  test("a draft note can be changed under the same number", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/purchase/grn/");
+    await createNote(page);
+    await page.getByRole("button", { name: /^Open / }).first().click();
+    const drawer = page.getByTestId("grn-drawer");
+    await expect(drawer).toBeVisible();
+    await page.getByTestId("grn-drawer-edit").click();
+    await expect(page.getByRole("heading", { level: 1, name: /^Edit .*000001$/ })).toBeVisible();
+    await expect(page.getByTestId("grn-supplier-name")).toBeVisible();
+    await page.getByTestId("grn-challan-no").fill("CH-42");
+    await page.locator('[data-testid="grn-received"]').first().fill("7");
+    await expect(page.getByTestId("grn-total-received")).toHaveText("7");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText(/Goods received note .*000001 changed\./)).toBeVisible();
+    await page.getByRole("button", { name: /^Open / }).first().click();
+    await expect(drawer).toContainText("CH-42");
+  });
+
   test("a stale note says so instead of cancelling it", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/grn/");
@@ -307,10 +327,11 @@ test.describe("goods received notes", () => {
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     await fillLine(page, 0, { batch: "B1", expiryMonths: 24, mrp: "10", received: "1" });
     await save(page);
-    await expect(page.getByTestId("grn-series-error")).toContainText("Numbering for goods received notes isn't set up for this branch and year. Ask the business owner to add a Goods received note series under Number series.");
+    await expect(page.getByTestId("grn-series-error")).toContainText("Numbering for goods received notes isn't set up for this branch and year.");
     await expect(page).toHaveURL(/\/purchase\/grn\/new\/$/);
     await page.getByTestId("grn-series-link").click();
-    await expect(page).toHaveURL(/\/admin\/number-series\/$/);
+    await expect(page.getByRole("dialog", { name: "Create numbers" })).toBeVisible();
+    await expect(page).toHaveURL(/\/purchase\/grn\/new\/$/);
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

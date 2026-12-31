@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SubscriptionPlanChoice } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDateLong } from "@meno/ui";
+import type { SubscriptionPlanChoice } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDateLong } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { planSummary } from "@/features/onboarding/utils";
@@ -46,7 +46,7 @@ export function SubscriptionScreen() {
     return (
       <div>
         {header}
-        <Callout tone="warning">Only the business owner can see the subscription. Ask the owner, or contact MENO support.</Callout>
+        <Callout tone="warning">Only the business owner can see the subscription. Ask the owner, or contact Marunthagam support.</Callout>
       </div>
     );
   }
@@ -96,11 +96,11 @@ export function SubscriptionScreen() {
                 {current.startsOn ? formatDateLong(current.startsOn) : ""} to {current.endsOn ? formatDateLong(current.endsOn) : ""}
                 {current.ended ? "" : ` · ${current.daysLeft} ${current.daysLeft === 1 ? "day" : "days"} left`}
               </p>
-              {current.ended && <Callout tone="warning">Your plan has ended. Nothing is blocked yet; contact MENO or enter a new license key below.</Callout>}
+              {current.ended && <Callout tone="warning">Your plan has ended. Nothing is blocked yet; contact Marunthagam or enter a new license key below.</Callout>}
               {(current.features ?? []).length > 0 && <p className="text-[12.5px] text-ink-3">Includes: {(current.features ?? []).join(", ")}</p>}
             </>
           ) : (
-            <p className="text-[13.5px] text-ink-2">{data?.trial?.enabled ? `No plan yet. Choose one below to start a ${days}-day free trial.` : "No plan yet. Enter a license key below or contact MENO."}</p>
+            <p className="text-[13.5px] text-ink-2">{data?.trial?.enabled ? `No plan yet. Choose one below to start a ${days}-day free trial.` : "No plan yet. Enter a license key below or contact Marunthagam."}</p>
           )}
         </section>
       </Card>

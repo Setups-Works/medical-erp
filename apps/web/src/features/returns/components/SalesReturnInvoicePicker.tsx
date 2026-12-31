@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatDate, formatMoney } from "@meno/ui";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { GrnPicker } from "@/features/purchase/components/GrnPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { CustomerSalesRow } from "@meno/api-client";
-import { Badge, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type TableColumn, type Tint } from "@meno/ui";
+import type { CustomerSalesRow } from "@marunthagam/api-client";
+import { Badge, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type TableColumn, type Tint } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

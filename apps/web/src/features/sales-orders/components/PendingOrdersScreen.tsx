@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { PendingOrderRow, PickLine } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Field, Input, Pagination, ReportPage, SearchInput, Select, Skeleton, formatDate, type DataColumn } from "@meno/ui";
-import { orderInvoiceForm } from "@meno/validation";
+import type { PendingOrderRow, PickLine } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Field, Input, Pagination, ReportPage, SearchInput, Select, Skeleton, formatDate, type DataColumn } from "@marunthagam/ui";
+import { orderInvoiceForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { searchTerm } from "@/features/catalog/utils";
 import { usePharmacists } from "@/features/compliance/queries";
@@ -57,7 +57,7 @@ export function PendingOrdersScreen({ processing = false }: { processing?: boole
       <span className="flex min-w-0 items-center gap-2"><span className="font-mono text-[13px]">{r.docNo}</span><Badge tint={r.status === "PARTIAL" ? "amber" : "slate"}>{r.status === "PARTIAL" ? "Backorder" : "Not started"}</Badge></span>
       <span className="text-[12.5px] text-ink-2">{r.customerName} · {formatDate(r.docDate ?? "")} ({r.ageDays} days)</span>
       <span className="text-[12px] tabular-nums text-ink-3">{r.invoiced} of {r.ordered} invoiced, {r.pending} pending</span>
-      {canFulfil && <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => setOpened(r)}>Pick list</Button>}
+      {canFulfil && <Button variant="link" size="sm" className="h-auto self-start p-0" onClick={() => setOpened(r)} data-testid="pend-open">Pick list</Button>}
     </>
   );
   return (
@@ -95,7 +95,8 @@ function PickSheet({ order, canManage, onCancel, onDone }: { order: PendingOrder
   const invoice = useInvoiceOrder();
   const key = useIdempotencyKey();
   const pharmacists = usePharmacists({ status: "ACTIVE" }, 0, true);
-  const [pharmacistId, setPharmacistId] = useState("");
+  const [chosen, setPharmacistId] = useState("");
+  const pharmacistId = chosen || (pharmacists.data?.items?.find((p) => p.mine)?.id ?? "");
   const [edits, setEdits] = useState<Record<string, { qty?: string; freeQty?: string }>>({});
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | null>(null);
@@ -135,6 +136,7 @@ function PickSheet({ order, canManage, onCancel, onDone }: { order: PendingOrder
             <span className="text-[13.5px] font-medium text-ink">{l.itemName}</span>
             <span className="text-[12.5px] tabular-nums text-ink-2">{l.pending} to send ({l.pendingQty} + {l.pendingFree} free)</span>
           </div>
+          {l.rack && <p className="text-[12.5px] text-ink-2" data-testid="pick-rack">{`Rack ${l.rack}`}</p>}
           {(l.allocations ?? []).map((a) => {
             const e = entries.find((x) => x.batchId === a.batchId && x.orderLineId === l.orderLineId)!;
             return (

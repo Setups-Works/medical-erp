@@ -1,7 +1,7 @@
 "use client";
 
-import type { PracticeStepView } from "@meno/api-client";
-import { Badge, Button, Icon, formatDate } from "@meno/ui";
+import type { PracticeStepView } from "@marunthagam/api-client";
+import { Badge, Button, Icon, formatDate } from "@marunthagam/ui";
 import { TOUR_ROUTE, canOpen, tourState, tourStateText, type PracticeStatus } from "../utils";
 
 type TourListProps = {

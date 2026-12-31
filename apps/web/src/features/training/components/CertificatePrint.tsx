@@ -1,8 +1,8 @@
 /** @jsxImportSource react */
 "use client";
 
-import type { TrainingCertificate } from "@meno/api-client";
-import { formatDate } from "@meno/ui";
+import type { TrainingCertificate } from "@marunthagam/api-client";
+import { formatDate } from "@marunthagam/ui";
 import { PrintOnly } from "@/features/platform/components/PrintOnly";
 
 /** In-house training only: the paper says so, so nobody takes it for a pharmacist's or a government qualification. */
@@ -19,7 +19,7 @@ export function CertificatePrint({ certificate: c, onDone }: { certificate: Trai
         </div>
         <ul className="list-disc pl-5">{(c.lessons ?? []).map((l) => <li key={l}>{l}</li>)}</ul>
         <p>{`${formatDate(c.issuedAt ?? "")} · No. ${c.number}`}</p>
-        <p className="text-[11px]">In-house training on using MENO. It is not a professional or government qualification.</p>
+        <p className="text-[11px]">In-house training on using Marunthagam. It is not a professional or government qualification.</p>
       </div>
     </PrintOnly>
   );

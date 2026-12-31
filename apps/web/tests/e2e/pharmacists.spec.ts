@@ -10,8 +10,8 @@ test.describe("pharmacist details", () => {
     await signUpThroughForm(page);
     await page.goto("/compliance/pharmacists/");
     await expect(page.getByRole("heading", { name: "Pharmacist details" })).toBeVisible();
-    await expect(page.getByTestId("pharmacist-notices")).toContainText("snapshot the active pharmacist on duty");
-    await expect(page.getByTestId("pharmacist-notices")).toContainText("governed by the tenant bill-print setting");
+    await expect(page.getByTestId("pharmacist-notices")).toContainText("keeps the name and registration number");
+    await expect(page.getByTestId("pharmacist-notices")).toContainText("Print designs");
     await expect(page.getByTestId("pharmacist-list")).toContainText("No pharmacists yet.");
 
     const form = page.getByTestId("pharmacist-form");
@@ -79,5 +79,32 @@ test.describe("pharmacist details", () => {
     await page.addInitScript(() => sessionStorage.setItem("meno.mock.pharmacists", "error"));
     await page.reload();
     await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("a pharmacist linked to a login is recorded on the counter bill, and another can be chosen", async ({ page }) => {
+    await page.addInitScript(() => sessionStorage.setItem("meno.mock.pharmacists", "sample"));
+    await signUpThroughForm(page);
+    await page.goto("/compliance/pharmacists/");
+    await page.getByTestId("pharmacist-list").getByText("Test Priya").click();
+    await page.getByRole("combobox", { name: "Signs in as" }).click();
+    await page.getByRole("option").nth(1).click();
+    await page.getByTestId("pharmacist-save").click();
+    await expect(page.getByTestId("pharmacist-list")).toContainText("Signs in as");
+
+    const sent = page.waitForRequest((r) => r.url().endsWith("/pos/bills") && r.method() === "POST");
+    await page.evaluate(() => {
+      const w = window as unknown as { next?: { router?: { push: (to: string) => void } } };
+      w.next?.router?.push("/sales/pos/");
+    });
+    const card = page.getByTestId("pos-pharmacist");
+    await expect(card).toContainText("Test Priya");
+    await page.getByTestId("pos-search").fill("feverfix");
+    await page.getByTestId("pos-result").first().click();
+    await card.getByRole("combobox").click();
+    await page.getByRole("option", { name: "Test Old" }).click();
+    await expect(card).toContainText("Test Old");
+    await page.getByTestId("pos-received").fill("500");
+    await page.getByTestId("pos-pay").click();
+    expect(((await sent).postDataJSON() as { pharmacistId?: string }).pharmacistId).toBe("00000000-0000-4000-8000-0000000e0003");
   });
 });

@@ -12,6 +12,7 @@ export const whatsappTemplateForm = z
     category: CATEGORY,
     status: STATUS,
     rejectionReason: z.string().trim().max(200, "Use at most 200 characters."),
+    body: z.string().trim().max(1024, "Use at most 1024 characters.").optional(),
   })
   .refine((v) => v.rejectionReason === "" || v.status === "REJECTED", { path: ["rejectionReason"], message: "A reason belongs only to a rejected template." });
 

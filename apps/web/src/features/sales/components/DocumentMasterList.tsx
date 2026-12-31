@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import type { DocumentMaster } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, Pagination, Segmented, Skeleton } from "@meno/ui";
-import type { DocumentMasterKind } from "@meno/validation";
+import type { DocumentMaster } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Icon, Input, Kbd, Pagination, Segmented, Skeleton } from "@marunthagam/ui";
+import type { DocumentMasterKind } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";

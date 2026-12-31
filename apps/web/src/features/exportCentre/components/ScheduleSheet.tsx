@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { ExportSchedule } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select } from "@meno/ui";
-import { exportScheduleForm, splitRecipients } from "@meno/validation";
+import type { ExportSchedule } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { exportScheduleForm, splitRecipients } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useCreateSchedule, useExportOptions, useUpdateSchedule, type ScheduleBody } from "../queries";

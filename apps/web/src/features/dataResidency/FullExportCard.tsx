@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation } from "@tanstack/react-query";
-import { Button, Callout, Card } from "@meno/ui";
+import { Button, Callout, Card } from "@marunthagam/ui";
 import { fileNameFromDisposition } from "@/features/catalog/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";

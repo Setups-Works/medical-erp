@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DiscountLimitRequest } from "@meno/api-client";
+import type { DiscountLimitRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -15,7 +15,11 @@ export function useSaveSettings() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ values, version }: { values: Record<string, string>; version: number }) => api.put("/api/v1/settings", { body: { values }, ifMatch: version }),
-    onSuccess: (page) => qc.setQueryData(keys.settings, page),
+    onSuccess: (page) => {
+      qc.setQueryData(keys.settings, page);
+      // The new-return form asks these whether a return without the bill is allowed (RET-09).
+      return qc.invalidateQueries({ queryKey: keys.sales.returnOptions });
+    },
   });
 }
 

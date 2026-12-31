@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Button, Callout, Card, Field, Input, Select, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Card, Field, Input, Select, formatDate, formatMoney } from "@marunthagam/ui";
 import { useBankDashboard, useBankEntries } from "@/features/finance/booksQueries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";

@@ -1,5 +1,5 @@
 ---
-description: Pick the developer's next MENO work board-wise ("what should I build next?") and start it
+description: Pick the developer's next Marunthagam work board-wise ("what should I build next?") and start it
 ---
 
 Same playbook as `.claude/skills/build-next/SKILL.md` (every AI agent follows the same steps):

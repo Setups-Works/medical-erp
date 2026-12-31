@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout, Field, Input, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
-import { chequeReasonForm } from "@meno/validation";
+import { Badge, Button, Callout, Field, Input, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
+import { chequeReasonForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import type { useCancelRateNote, useRateNote } from "../queries";
 

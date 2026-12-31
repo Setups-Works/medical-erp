@@ -25,7 +25,7 @@ const CHECKLIST: Record<Side, string[]> = {
   ],
   fe: [
     "Screen built from packages/ui per DESIGN_LANGUAGE.md",
-    "Wired to meno-api via api-client and TanStack Query",
+    "Wired to marunthagam-api via api-client and TanStack Query",
     "Zod form validation matching the backend rules (packages/validation)",
     "Keyboard, 1280 px and 375 px checked, Light / Dark",
     "pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api green",
@@ -52,7 +52,7 @@ function description(p: PageDoc, side: Side) {
     `**Features:** ${p.featureIds.join(", ") || "none"}`,
     "",
     side === "be"
-      ? "Build every endpoint this page calls in `backend/meno-api`: Flyway migration if the data model changes, service + controller, integration test with a cross-tenant case, OpenAPI regenerated. If the page needs no backend work, comment that and tick the items."
+      ? "Build every endpoint this page calls in `backend/marunthagam-api`: Flyway migration if the data model changes, service + controller, integration test with a cross-tenant case, OpenAPI regenerated. If the page needs no backend work, comment that and tick the items."
       : "Build the screen in `apps/web` wired to the real endpoints through `packages/api-client` (MSW mocks only for local dev), Zod validation, keyboard + 1280 / 375 px checks.",
     "",
     "Playbook: docs/team/BUILD_A_PAGE.md. One developer builds frontend + backend (+ SQL) on one branch from `develop`, one PR. Nitheesh reviews and merges.",

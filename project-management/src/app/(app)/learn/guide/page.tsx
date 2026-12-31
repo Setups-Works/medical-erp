@@ -4,9 +4,9 @@ import { GuideFrame } from "@/components/learn/guide-frame";
 export default function LearningGuidePage() {
   return (
     <GuideFrame
-      src="/guide/meno-learning-guide.html"
+      src="/guide/marunthagam-learning-guide.html"
       title="Learning guide"
-      subtitle="Pharmacy billing and MENO from zero, in simple English: workflows with worked bills, calculators, glossary, and every feature and screen."
+      subtitle="Pharmacy billing and Marunthagam from zero, in simple English: workflows with worked bills, calculators, glossary, and every feature and screen."
     />
   );
 }

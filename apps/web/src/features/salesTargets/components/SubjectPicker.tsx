@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { useItems, useManufacturers } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -79,7 +79,7 @@ function MedicineSearch({ error, onPick }: SearchProps) {
       searching={hits.isFetching}
       active={Boolean(q)}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the medicines.") : null}
-      emptyText="No active medicine matches."
+      emptyText="No active medicine matches." emptyAdd="medicine"
       fieldError={error}
       required
       onPick={(id) => onPick(id, hits.data?.items?.find((i) => i.id === id)?.name ?? "")}

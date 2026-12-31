@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { FieldMe } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, Segmented } from "@meno/ui";
+import type { FieldMe } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, Segmented } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { useOnline } from "@/hooks/useOnline";
 import { problemMessage } from "@/lib/problem";

@@ -1,15 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import type { SupportTicket } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, Skeleton, Textarea, formatInstantInZone } from "@meno/ui";
+import type { SupportTicket } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, Skeleton, Textarea, formatInstantInZone } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEscalate, useRate, useReply, useThread, useTickets } from "../queries";
 
 const ZONE = "Asia/Kolkata";
 const STATUS: Record<string, string> = { OPEN: "Open", WAITING: "Waiting for you", RESOLVED: "Resolved" };
 
-/** The ticket list with one ticket open below; {@code staff} is MENO's side of the same conversation. */
+/** The ticket list with one ticket open below; {@code staff} is Marunthagam's side of the same conversation. */
 export function Tickets({ staff }: { staff: boolean }) {
   const tickets = useTickets(staff);
   const [open, setOpen] = useState("");

@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { JournalSummary } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, type DataColumn } from "@meno/ui";
+import type { JournalSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

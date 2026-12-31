@@ -8,6 +8,6 @@ test.describe("retailer orders", () => {
     await page.goto("/wholesale/retailer-orders/");
     await expect(page.getByRole("heading", { level: 1, name: "Retailer orders" })).toBeVisible();
     await expect(page.getByTestId("inbox-source")).toBeVisible();
-    await expect(page.getByText("Orders retailers have called or messaged in.")).toBeVisible();
+    await expect(page.getByRole("radio", { name: "Draft" })).toBeChecked();
   });
 });

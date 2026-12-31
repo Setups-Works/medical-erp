@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { isApiError, type SalesRegisterBillRow, type SalesRegisterGroupRow, type SalesRegisterShiftRow, type SalesReturnRegisterRow, type SalesTrendRow } from "@meno/api-client";
-import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Icon, Input, Pagination, ReportPage, Segmented, formatDate, formatInstantInZone, formatMoney, type TableColumn } from "@meno/ui";
+import { isApiError, type SalesRegisterBillRow, type SalesRegisterGroupRow, type SalesRegisterShiftRow, type SalesReturnRegisterRow, type SalesTrendRow } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, DatePicker, Field, FilterBar, Icon, Input, Pagination, ReportPage, Segmented, formatDate, formatInstantInZone, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -205,10 +205,10 @@ export function SalesReportScreen() {
       actions={
         <div className="flex flex-wrap items-center gap-3">
           {permissions.has("reporting.sales.view") && (
-            <Link href="/reports/sales/items" className="text-[13px] text-ink underline underline-offset-4">Item-wise sales</Link>
+            <Link href="/reports/sales/items/" className="text-[13px] text-ink underline underline-offset-4">Item-wise sales</Link>
           )}
           {permissions.has("compliance.register.view") && (
-            <Link href="/compliance/registers" className="text-[13px] text-ink underline underline-offset-4">Compliance register</Link>
+            <Link href="/compliance/registers/" className="text-[13px] text-ink underline underline-offset-4">Compliance register</Link>
           )}
           {view !== "TRENDS" && <ExportButton permission={EXPORT_PERMISSION} disabled={rangeBad} request={{ ...exportRequest, fallbackName: "sales-report.csv" }} data-testid="sales-report-export" />}
         </div>

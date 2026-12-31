@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SupplierOfferList } from "@meno/api-client";
-import { Badge, Button, Callout, DataTable, Pagination, Segmented, formatMoney } from "@meno/ui";
+import type { SupplierOfferList } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataTable, Pagination, Segmented, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { OFFER_PAGE_SIZE, useOfferLines } from "../marketplaceQueries";
 import { MatchOfferDialog, type OfferRef } from "./MatchOfferDialog";

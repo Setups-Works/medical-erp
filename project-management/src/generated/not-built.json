@@ -1,0 +1,310 @@
+{
+  "notices": [
+    {
+      "file": "apps/web/src/features/catalog/components/PrintLabelsPanel.tsx",
+      "line": 93,
+      "text": "thermal printer comes with the desktop app and QR labels are not built yet.",
+      "routes": [
+        "/masters/barcodes"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
+      "line": 98,
+      "text": "Marunthagam does not come with the legal rules. Every step here is what your pharmacy recorded in",
+      "routes": [
+        "/compliance/alerts"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/components/SetUpHelp.tsx",
+      "line": 69,
+      "text": "Chat is not available yet. Ask for a set-up call above instead.",
+      "routes": [
+        "/onboarding/help"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/onboarding/help.ts",
+      "line": 19,
+      "text": "{ value: \"ASSIST\", label: \"Assist\", description: \"They can look, and later also make changes for you. Changing things is not built yet. Every action is listed below.\" },",
+      "routes": [
+        "/onboarding/help"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/practice/components/TourList.tsx",
+      "line": 31,
+      "text": "{state === \"done\" ? \"Done\" : state === \"ready\" ? \"Ready\" : \"Not available yet",
+      "routes": [
+        "/onboarding/practice"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/practice/utils.ts",
+      "line": 49,
+      "text": "return `Not available yet: needs ${step.needsFeature ?? \"a later release\"}",
+      "routes": [
+        "/onboarding/practice"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/NewSalesReturnForm.tsx",
+      "line": 252,
+      "text": "This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can’t be edited; cancel it and write it again. A return without the original bill and exchange are not available.",
+      "routes": [
+        "/sales/returns/new"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/components/NewSalesReturnScreen.tsx",
+      "line": 93,
+      "text": "Not available yet: a return without the original bill (the rule is not confirmed).",
+      "routes": [
+        "/sales/returns/new"
+      ]
+    },
+    {
+      "file": "apps/web/src/features/returns/returnInspectionUtils.ts",
+      "line": 13,
+      "text": "Recording the result does not move stock: saleable lines go back when the return is posted. The damaged-stock bucket is not built yet.",
+      "routes": [
+        "/returns/inspection"
+      ]
+    }
+  ],
+  "unverified": [
+    {
+      "area": "Printed wholesale invoice (25-12-2026, DOC-07)",
+      "note": "The A4 invoice a distributor gives a retailer is the ruled trade form: buyer code, address, PIN, mobile and licences, sales agent, due date, transport and cases, pack, maker, HSN, GST table per rate, freight, total outstanding and due bills, bank details, UPI QR, signature. Kept on the invoice when posted (`V202612312600`). Same form in the WhatsApp PDF (UPI ID as text there). Older invoices show "
+    },
+    {
+      "area": "Keyboard navigation on every screen (24-12-2026)",
+      "note": "Rows with ↑ ↓, Enter to the next field, Tally keys (Alt+G, Ctrl+A, Alt+C), Mac / Windows key names. Audit of 312 pages: `docs/testing/KEYBOARD_AUDIT.md`; manual test sheet: `docs/testing/KEYBOARD_TEST_SHEET.xlsx`."
+    },
+    {
+      "area": "POS bill to WhatsApp, address optional (24-12-2026)",
+      "note": "A saved online POS bill with a named customer is sent with `POST /api/v1/crm/invoice-shares` (consent, number, connection and bill template still apply) and the Bill saved window says what happened. Text only until the bill PDF change merges. Bills kept offline are not sent when they sync. The POS new-customer form no longer needs an address; a person with no GSTIN can be saved without one."
+    },
+    {
+      "area": "Branch picker cards (24-12-2026)",
+      "note": "\"Choose your branch\" shows each branch as a card: name, Head office badge, code, city and its firm's GSTIN (or \"No GSTIN\"), with the picked one outlined and ticked. Web only; uses `firmGstin` from `GET /api/v1/branches`."
+    },
+    {
+      "area": "Invoice actions and purchase/sales placeholders wired (24-12-2026)",
+      "note": "Invoice details: Send on WhatsApp, Send by SMS (new `POST /api/v1/crm/invoice-shares/sms`, SMS purpose `INVOICE`, variables name, bill number, total; needs the business's DLT template switched on and an SMS provider on the server) and Cancel invoice, which opens a sales return on that invoice (posting it raises the credit note). Issued purchase orders and confirmed sales orders can be sent from th"
+    },
+    {
+      "area": "Purchase and sales screens, mockup redesign (24-12-2026)",
+      "note": "Purchase and sales pages follow `docs/design/mockups/dashboard-demo.html`: area and branch line, figures strip, filter pills with counts, ledger tables, `C` for new; New purchase order and New sales invoice use the document-form layout. Checked on mock data at 1280 and 375 px; unit and e2e tests not run. No endpoint, so not shown: financial year in the header; open order value and due this week; p"
+    },
+    {
+      "area": "Purchase inbox `/purchase/inbox` (PUR-21)",
+      "note": "Emailed CSV / text-PDF bills become draft purchases, rate changes flagged. Needs a mail provider and domain posting to the inbound endpoint (`MENO_PURCHASE_INBOX_DOMAIN` / `_SECRET`); not verified on staging."
+    },
+    {
+      "area": "Data retention `/admin/retention` (ADM-09, CMP-07)",
+      "note": "Periods per record type (never below the legal minimum), legal hold, deletion requests that remove the health profile and consent. Nothing is deleted automatically."
+    },
+    {
+      "area": "Trust centre `/trust` (SEC-18)",
+      "note": "Public security overview, VAPT status (\"not yet done\" until configured), draft DPA template, sub-processors, questionnaire answers, print to PDF. Text comes from `meno.platform.trust.*`; the DPA needs a lawyer."
+    },
+    {
+      "area": "API keys `/admin/api-keys` (ADM-12)",
+      "note": "Scoped keys, OAuth client-credentials tokens (15 min), calls a minute, address list, expiry, renewal with 24 h overlap, revoke at once, 30 days of use. ADR-0026 is Proposed."
+    },
+    {
+      "area": "Webhooks `/admin/webhooks` (ADM-12, INT-05)",
+      "note": "Signed messages (ids only) for bills, sales orders, purchases and customer payments; queued in the same transaction, retried for about 21 hours, message list with send again, switched off after 10 failures in a row. Not sent: sales returns and credit notes (posting an ordinary sales return announces nothing yet)."
+    },
+    {
+      "area": "Developer portal `/developers` (INT-16, ADM-12)",
+      "note": "First steps, every call a key can make with its fields and errors, OpenAPI download, messages of all webhooks, practice copy as the sandbox. Every write by a key can carry an `Idempotency-Key` (answer kept 24 h)."
+    },
+    {
+      "area": "Staff training `/help/training` (ADM-13)",
+      "note": "12 lessons with quizzes, chosen by the permissions a person holds, marked on the server; pass mark is configuration (75%). Printable certificate once all are passed; staff progress for whoever may see Users. Lesson text is English only."
+    },
+    {
+      "area": "Help & support `/help` (ADM-11, ADM-17)",
+      "note": "Help articles, tickets with priority targets per plan, escalation when overdue, rating; Marunthagam staff answer on the platform home. No attachments or email notices."
+    },
+    {
+      "area": "Home delivery `/delivery` (POS-18, DLV-01)",
+      "note": "Orders (from a posted bill number or an amount), riders, status steps, cash on delivery, rider cash settlement. Settlement posts no voucher."
+    },
+    {
+      "area": "Fleet and riders `/delivery/fleet` (DLV-03)",
+      "note": "Riders with shift, vehicle and licence date, vehicles with insurance and pollution dates, shifts, delivery areas by PIN code with a charge, rider performance. The charge is a figure to put on the bill; it is not collected separately."
+    },
+    {
+      "area": "Order tracking `/track/` (DLV-02)",
+      "note": "A private link shows the customer the order's steps, what to pay and a map link to the rider while the order is out. Riders share their position from their own link in the phone's browser; the page must stay open. The delivery app (MOB-04) can post to the same endpoint later."
+    },
+    {
+      "area": "Store web page `/store/` (OMN-01)",
+      "note": "One public page per branch with address, hours, contact and ordering by WhatsApp message. Off until published from `/admin/branches`."
+    },
+    {
+      "area": "Backup management `/admin/backups` (ADM-08)",
+      "note": "Last successful backup and recent runs, plus the full data download."
+    },
+    {
+      "area": "Branding `/admin/branding` (ADM-20)",
+      "note": "Logo and accent in the app, email footer on every email, WhatsApp footer and custom domain recorded (domain connection is done outside the repo)."
+    },
+    {
+      "area": "Sandbox `/admin/sandbox` (PLT-38)",
+      "note": "A second business with its own sign-in: product masters, tax rates and settings copied; no messages leave it. Customers, suppliers, stock and documents are not copied."
+    },
+    {
+      "area": "Keys & secrets `/platform/keys` (SEC-03, SEC-04)",
+      "note": "Key ids per keyring, last rotation with due date, which secrets are set. SEC-03 open: per-tenant data keys, Key Vault wrapping and automatic yearly rotation."
+    },
+    {
+      "area": "Tax report `/reports/gst` (RPT-08)",
+      "note": "Table, totals and CSV download."
+    },
+    {
+      "area": "Cash flow report `/reports/cash-flow` (ACX-12)",
+      "note": "Table, totals and CSV download."
+    },
+    {
+      "area": "Commission & TDS register `/reports/commissions` (RPT-21)",
+      "note": "Computed register; commission vouchers post to the books; agents come from the agent master (PTY-28)."
+    },
+    {
+      "area": "Customer retention `/reports/retention` (ANX-09)",
+      "note": "Table, totals and CSV download."
+    },
+    {
+      "area": "License `/admin/license` (LIC-09)",
+      "note": "Plan, dates, usage, masked key, history. LIC-04, 05, 06 and 10 are not finished."
+    },
+    {
+      "area": "Loyalty programme `/crm/loyalty`",
+      "note": "Reward rules (PTY-08), off by default; points and member discounts are given at the billing counter as bill discount. Java not compiled or tested."
+    },
+    {
+      "area": "Loyalty transactions `/crm/loyalty/transactions`",
+      "note": "Points ledger (CRM-04): earned on posted bills, redeemed or adjusted by hand. Returns do not reverse points. Java not compiled or tested."
+    },
+    {
+      "area": "Customer segments `/crm/segments`",
+      "note": "Rule-based groups with their customers (CRM-10). Not yet used by offers or campaigns. Java not compiled or tested."
+    },
+    {
+      "area": "Memberships `/crm/memberships`",
+      "note": "Plans, members, staff renewal alerts, member discount at the counter (CRM-08). The fee is recorded, not posted to the books. Java not compiled or tested."
+    },
+    {
+      "area": "CRM dashboard `/crm`",
+      "note": "Active customers, refills due, open complaints, loyalty, members (CRM-03). Java not compiled or tested."
+    },
+    {
+      "area": "Complaints `/crm/complaints`",
+      "note": "Register with type, owner, due date, resolution and bill number (CRM-02). Java not compiled or tested."
+    },
+    {
+      "area": "WhatsApp `/admin/integrations/whatsapp`",
+      "note": "Each business connects its own WhatsApp Business (Meta Cloud API): test, status, delivery reports, campaigns, bill sharing (NTF-03, ENG-01, ADM-01). Never tried with a live account. Java not compiled or tested."
+    },
+    {
+      "area": "Follow-up reminders `/crm/reminders?type=follow-up`",
+      "note": "Staff follow-ups with due date, owner and overdue mark (CRM-06). Java not compiled or tested."
+    },
+    {
+      "area": "Prescription reminders `/crm/reminders?type=refill`",
+      "note": "Refills due, consent, template, send now or every morning (PTY-09). Delivers nothing until a WhatsApp provider exists. Java not compiled or tested."
+    },
+    {
+      "area": "Greetings `/crm/greetings`",
+      "note": "Birthdays, anniversaries, festivals, consent, send today or every morning (CRM-12). Delivers nothing until a WhatsApp provider exists. Java not compiled or tested."
+    },
+    {
+      "area": "Regulatory audit `/compliance/audit`",
+      "note": "Compliance activity and a ZIP inspection pack (CMP-11). Java not compiled or tested."
+    },
+    {
+      "area": "Accounting integrations `/admin/integrations/accounting`",
+      "note": "Tally XML of ledgers and vouchers; Zoho Books sync, off by default (ACC-10, INT-03, INT-15). Never tried against a real Tally or Zoho. Java not compiled or tested."
+    },
+    {
+      "area": "Per-business data keys (SEC-03)",
+      "note": "Built, switched off by default (`meno.security.vault.per-tenant`, `shred-on-exit`). Master keys come from the keyring the deployment fills from Key Vault. Java not compiled or run: test before switching on."
+    },
+    {
+      "area": "GST returns `/gst`, `/gst/gstr-1`, `/gst/gstr-3b`, `/gst/itc`, `/gst/reconciliation`",
+      "note": "Summary and filing record, GSTR-1 JSON/CSV, GSTR-3B, credit register, 2B matching (ACX-09, RPT-08, GST-03/04/05/10). Prepare and export only. Files never checked in the GST offline tool. Java not compiled or tested."
+    },
+    {
+      "area": "`/gst/rcm`, `/gst/ims`, `/gst/gstr-9`, `/compliance/registers` + `/x`",
+      "note": "Reverse-charge self-invoices with voucher and GSTR-3B 3.1(d) (GST-12), IMS actions on imported 2B invoices (GST-14), annual figures (GST-13), retained Schedule X copies and receipts (CMP-02). Java not compiled or tested; state register formats not confirmed."
+    },
+    {
+      "area": "`/compliance/controlled-stock`, payment links on `/admin/integrations`",
+      "note": "Restricted-stock ledger with running balance (CMP-10); Razorpay keys connect/test/status (ADM-01). E-invoice has only the TEST provider. With the keys on, `/sales/pos` and the phone bill take UPI through Razorpay (POS-08, V202612312700; not yet tried against a real account). Java not compiled or tested."
+    },
+    {
+      "area": "`/finance/tds-sections`, `/finance/assets`, `/finance/loans`, `/finance/cash-forecast`, `/finance/bank-reconciliation`",
+      "note": "TDS / TCS sections and deductions (ACX-06), fixed assets and depreciation (ACX-04), loans and EMI (ACX-05), weekly forecast (ACX-18), CSV statement matching (ACC-07). Rates are the business’s own entries. Java not yet compiled or tested."
+    },
+    {
+      "area": "`/wholesale/routes`, `/wholesale/delivery-planning`, `/wholesale/scheme-claims`",
+      "note": "Visit days and retailers per route (WHS-11), trips with pick lists from packed challans (WHS-12), free-goods claims on manufacturers (WHS-14). Java not yet compiled or tested."
+    },
+    {
+      "area": "Data health `/admin/data-health` (ADM-14)",
+      "note": "Run five checks (stock vs ledger, unbalanced vouchers, medicines without HSN, duplicate parties, batches below zero), each finding linking to the screen that fixes it."
+    },
+    {
+      "area": "Status page `/status` (ADM-16)",
+      "note": "Public service status, incident history and planned maintenance (announced 72 h ahead, configurable), staff manage them on `/platform/security` → Status page, and the app shows a banner for an open incident or upcoming maintenance. Staff-written, no automatic uptime probes, no subscribers. Not verified on staging."
+    },
+    {
+      "area": "Privileged access `/platform/privileged-access` (SEC-06)",
+      "note": "FIDO2 hardware keys at staff sign-in, just-in-time elevation with approval and expiry, a two-person rule for destructive actions (suspend a business), and a sealed break-glass account that raises a critical alert and needs a review (an unreviewed use is raised again as a HIGH alert after the configured hours, default 24, until a second person reviews it). All three switches ship OFF (R-70). WebAut"
+    },
+    {
+      "area": "Security disclosure `/.well-known/security.txt` + `/security/disclosure` (SEC-16)",
+      "note": "RFC 9116 file generated by the API from configuration, public policy page with response times, fix targets and the hall of fame (staff manage it on `/platform/security`, tab Hall of fame). Needs `MENO_DISCLOSURE_CONTACT` and `MENO_DISCLOSURE_BASE_URL`; the safe-harbour paragraph ships OFF. No bug bounty. Not verified on staging."
+    },
+    {
+      "area": "Onboarding billing preferences: GST and bill numbers",
+      "note": "`/onboarding/configuration` also adds chosen GST rate presets and creates the missing number series for a branch and the current financial year, using the existing `/api/v1/tax-rates` and `/api/v1/number-series` APIs. Not tested locally beyond typecheck and static checks."
+    },
+    {
+      "area": "Reporting (discount report)",
+      "note": "Discount report `/reports/discounts` (RPT-15 first slice, Hub BE #1264 / FE #1265, partial; a P4 page built during P2): `GET /api/v1/reports/discounts/items` and `/users` (discount given by medicine and by user over posted invoices; branch / date / search filters; paged), permission `reporting.discount.view` (V202612091800, OWNER, BRANCH_MANAGER), `sales.api.SalesDiscountHistory` read facade, no s"
+    },
+    {
+      "area": "Reporting (batch-wise sales)",
+      "note": "Batch-wise sales `/reports/sales/batches` (RPT-14 first slice, Hub BE #1262 / FE #1263, partial; a P4 page built during P2): `GET /api/v1/reports/sales/batches` (per medicine + batch across posted invoices: qty, free qty, bills, expiry, last sold; branch / date / search filters; paged) and `/recipients` (who received one batch, per bill line), permission `reporting.batch.view` (V202612091700, OWNE"
+    },
+    {
+      "area": "Reporting (item-wise sales)",
+      "note": "Item-wise sales `/reports/sales/items` (RPT-02 first slice, Hub BE #1260 / FE #1261, partial; a P4 page built during P2): `GET /api/v1/reports/sales/items` (per medicine over POSTED sales invoices: qty, free qty, bills, taxable, total with GST; branch / date / search filters; paged), permission `reporting.sales.view` (V202612091600, OWNER, BRANCH_MANAGER, INVENTORY_MANAGER), `sales.api.SalesHistor"
+    },
+    {
+      "area": "Administration (payment settings)",
+      "note": "Payment settings `/admin/payment-modes` (ADM-02 first slice, Hub BE #1270 / FE #1271, partial; a P4 page built during P2): the business UPI ID (setting `invoice.upi_id`) and the payment modes list, over the existing `/api/v1/settings` and `/api/v1/document-masters/payment-modes`. Bank accounts: `/api/v1/bank-accounts` (payment module, table `bank_account`, V202612092200), number encrypted at rest "
+    },
+    {
+      "area": "Agents and commission",
+      "note": "Agents `/masters/agents` (PTY-28, Hub BE #1636 / FE #1637, V202612270900): agent master, agent and own commission % (agent and salesman) on the wholesale customer, commission report with CSV, agent commission vouchers worked out by the server. Not run locally before merge (owner decision): CI / follow-up verifies."
+    },
+    {
+      "area": "Reporting (Reports centre)",
+      "note": "Reports centre `/reports` (RPT-13, RPT-16 partly; Hub BE #1258 / FE #1259, partial; a P4 page built during P2): tables `report_type` (platform catalogue, 5 reports today), `report_favourite`, `report_recent`, `report_saved_filter` (V202612091500, RLS, personal); `GET /api/v1/report-centre` (reports the person may open by the permission each names, favourites, 8 recent, saved filters), `PUT` / `DEL"
+    },
+    {
+      "area": "Notifications (email settings)",
+      "note": "Email notifications `/admin/notifications/email` (NTF-02, Hub BE #1256 / FE #1257, partial; a P4 page built during P2): table `email_setting` (V202612092100, one row per business, none stored = email OFF; sender name, reply-to, invoices / reports / alerts allowed), `GET` / `PUT /api/v1/email-settings` (If-Match, audited as EMAIL_SETTING, permissions `notification.email.view` / `.manage`: OWNER onl"
+    },
+    {
+      "area": "Practice mode `/onboarding/practice` (AUT-12)",
+      "note": "Start makes a separate practice company (own tenant) with 5 sample medicines in stock, a supplier and a customer. The four tour steps open there under a practice bar and tick themselves when the document is posted; bills print \"PRACTICE - NOT A TAX INVOICE\". End or go-live closes the company (kept, not erased). V202612303600, `POST /api/v1/auth/practice`."
+    }
+  ]
+}

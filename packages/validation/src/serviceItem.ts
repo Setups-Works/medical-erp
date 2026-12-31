@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 /**
- * A service billed at the counter (POS-26). Mirrors ServiceItemRequest in meno-api. The SAC, GST rate and exemption are the
+ * A service billed at the counter (POS-26). Mirrors ServiceItemRequest in marunthagam-api. The SAC, GST rate and exemption are the
  * business's own entries: nothing is suggested, because the right rate depends on the service.
  */
 export const serviceItemForm = z

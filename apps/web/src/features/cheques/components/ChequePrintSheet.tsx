@@ -3,8 +3,8 @@
 "use client";
 
 import { useEffect } from "react";
-import { Button, Callout, Sheet, Skeleton, formatMoney } from "@meno/ui";
-import { chequeDateText } from "@meno/validation";
+import { Button, Callout, Sheet, Skeleton, formatMoney } from "@marunthagam/ui";
+import { chequeDateText } from "@marunthagam/validation";
 import { amountInWords } from "@/features/sales/printUtils";
 import { problemMessage } from "@/lib/problem";
 import { useChequePrint } from "../queries";

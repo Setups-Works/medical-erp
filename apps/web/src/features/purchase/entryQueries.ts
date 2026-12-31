@@ -1,8 +1,8 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ItemDetail, PurchaseEntryRequest, RateContractRequest } from "@meno/api-client";
-import { d } from "@meno/billing-engine";
+import type { ItemDetail, PurchaseEntryRequest, RateContractRequest } from "@marunthagam/api-client";
+import { d } from "@marunthagam/billing-engine";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";

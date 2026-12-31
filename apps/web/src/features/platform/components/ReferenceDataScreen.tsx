@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, PageHeader, Skeleton } from "@meno/ui";
+import { Button, Callout, PageHeader, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useReferenceDatasets } from "../queries";
 import { usePlatformStaff } from "../session";

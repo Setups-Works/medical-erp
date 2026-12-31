@@ -11,7 +11,7 @@ if ! [[ $shard =~ ^[1-9][0-9]*$ && $total =~ ^[1-9][0-9]*$ ]] || ((shard > total
   echo "shard must be between 1 and total" >&2
   exit 2
 fi
-cd "$(dirname "$0")/../../backend/meno-api/src/test/java"
+cd "$(dirname "$0")/../../backend/marunthagam-api/src/test/java"
 
 # Same names Surefire picks up by default.
 all=$(find . -type f \( -name 'Test*.java' -o -name '*Test.java' -o -name '*Tests.java' -o -name '*TestCase.java' \) | sed 's|^\./||' | sort)

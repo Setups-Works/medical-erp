@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * /platform/onboarding (PLT-28) on the MSW mocks: MENO staff see where businesses are, filter to the stuck ones, assign a
+ * /platform/onboarding (PLT-28) on the MSW mocks: Marunthagam staff see where businesses are, filter to the stuck ones, assign a
  * helper and send one reminder. Runs on the counter-pc and phone projects. Fake data only.
  */
 async function signIn(page: Page) {
@@ -15,6 +15,28 @@ async function signIn(page: Page) {
 }
 
 test.describe("onboarding pipeline", () => {
+  test("a set-up call gets a helper and a time, then is finished", async ({ page }) => {
+    await signIn(page);
+    const row = page.getByTestId("help-call-row");
+    await expect(row).toContainText("Lakeside Medicals");
+    await expect(row).toContainText("Waiting");
+    await page.getByTestId("help-call-handle").click();
+    await page.getByTestId("help-call-schedule").click();
+    await expect(page.getByText("Choose a helper.")).toBeVisible();
+    await expect(page.getByText("Pick a time.")).toBeVisible();
+    await page.getByRole("combobox", { name: "Who calls" }).click();
+    await page.getByRole("option").first().click();
+    await page.getByTestId("help-call-time").fill("15:30");
+    await page.getByTestId("help-call-schedule").click();
+    await expect(page.getByText("The owner is emailed at o***@shop.test.")).toBeVisible();
+    await expect(page.getByTestId("help-call-when")).toContainText("3:30");
+    await page.getByTestId("help-call-outcome").fill("Went through the licences step");
+    await page.getByTestId("help-call-close").click();
+    await expect(page.getByText("Nobody is waiting for a call.")).toBeVisible();
+    await page.getByRole("radio", { name: "Finished" }).click();
+    await expect(row).toContainText("Went through the licences step");
+  });
+
   test("shows the funnel, the steps and who is stuck", async ({ page }) => {
     await signIn(page);
     await expect(page.getByTestId("funnel-SIGNED_UP")).toContainText("4 · 100%");
@@ -57,7 +79,7 @@ test.describe("onboarding pipeline", () => {
     await page.getByRole("button", { name: "Help Lakeside Medicals" }).click();
     const panel = page.getByTestId("onboarding-business");
     await panel.getByTestId("helper-select").click();
-    await page.getByRole("option", { name: "MENO Admin" }).click();
+    await page.getByRole("option", { name: "Marunthagam Admin" }).click();
     await panel.getByTestId("helper-save").click();
     await expect(panel.getByText("Helper saved.")).toBeVisible();
 
@@ -67,11 +89,11 @@ test.describe("onboarding pipeline", () => {
     await page.getByRole("option", { name: "Offer a set-up call" }).click();
     await expect(panel.getByTestId("nudge-preview")).toContainText("Can we help you set up Lakeside Medicals?");
     await panel.getByTestId("nudge-send").click();
-    await expect(panel.getByTestId("nudge-history")).toContainText("Email to o***@shop.test · MENO Admin");
+    await expect(panel.getByTestId("nudge-history")).toContainText("Email to o***@shop.test · Marunthagam Admin");
     await expect(panel.getByTestId("nudge-wait")).toBeVisible();
     await expect(panel.getByTestId("nudge-send")).toHaveCount(0);
 
     await page.keyboard.press("Escape");
-    await expect(page.getByTestId("pipeline-row").first()).toContainText("MENO Admin");
+    await expect(page.getByTestId("pipeline-row").first()).toContainText("Marunthagam Admin");
   });
 });

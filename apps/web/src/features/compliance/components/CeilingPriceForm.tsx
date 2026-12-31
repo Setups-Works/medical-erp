@@ -3,12 +3,12 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { Button, Callout, DatePicker, Field, Input, Textarea } from "@meno/ui";
-import { CEILING_NOTE_MAX, ceilingPriceForm, type CeilingPriceForm as CeilingFormInput, type CeilingPriceValues } from "@meno/validation";
+import { Button, Callout, DatePicker, Field, Input, Textarea } from "@marunthagam/ui";
+import { CEILING_NOTE_MAX, ceilingPriceForm, type CeilingPriceForm as CeilingFormInput, type CeilingPriceValues } from "@marunthagam/validation";
 import { ItemPicker, type PickedItem } from "@/features/catalog/components/ItemPicker";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError, problemMessage } from "@/lib/problem";
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { useCreateCeilingPrice } from "../queries";
 import { emptyCeilingForm, formToCeilingRequest } from "../utils";
 
@@ -47,7 +47,7 @@ export function CeilingPriceForm({ onDone }: { onDone: () => void }) {
   return (
     <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4" data-testid="ceiling-form">
       {formError && <Callout tone="critical">{formError}</Callout>}
-      <Callout tone="info">Copy the price from the NPPA notification. MENO does not supply it.</Callout>
+      <Callout tone="info">Copy the price from the NPPA notification. Marunthagam does not supply it.</Callout>
       <Field label="Medicine" error={errors.itemId?.message} required>
         <ItemPicker
           value={medicine}

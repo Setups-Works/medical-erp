@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { BannedDrug } from "@meno/api-client";
-import type { BannedDrugValues } from "@meno/validation";
+import type { BannedDrug } from "@marunthagam/api-client";
+import type { BannedDrugValues } from "@marunthagam/validation";
 import { bannedSearchTerm, formToBannedRequest, isLifted, tabCounts, targetText, todayIso } from "@/features/compliance/bannedDrugs";
 
 const entry = (over: Partial<BannedDrug>): BannedDrug => ({ id: "1", kind: "BANNED", title: "Test", referenceNo: "N-1", notifiedOn: "2026-01-01", status: "ACTIVE", version: 0, ...over });

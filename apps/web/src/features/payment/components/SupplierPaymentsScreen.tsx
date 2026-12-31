@@ -3,20 +3,20 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import type { SupplierPaymentSummaryRow } from "@meno/api-client";
-import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { supplierPaymentFilter } from "@meno/validation";
+import type { SupplierPaymentSummaryRow } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { supplierPaymentFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSupplier, useSuppliers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
+import { NewButton } from "@/components/NewButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { PAYMENT_PAGE_SIZE, useSupplierPayments, type PaymentStatusFilter } from "../queries";
-import { NOT_BUILT_NOTE, PAYMENT_MANAGE, PAYMENT_VIEW, isSearchTooShort } from "../utils";
+import { NOT_BUILT_NOTE, PAYMENT_MANAGE, PAYMENT_VIEW, isSearchTooShort, newPaymentHref } from "../utils";
 import { PaymentSheet } from "./PaymentSheet";
 import { PaymentStatusBadge } from "./PaymentStatusBadge";
-import { RecordPaymentDialog } from "./RecordPaymentDialog";
 
 type StatusChoice = "ALL" | PaymentStatusFilter;
 
@@ -38,7 +38,6 @@ export function SupplierPaymentsScreen() {
   const [to, setTo] = useState("");
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [recording, setRecording] = useState(false);
   const [picking, setPicking] = useState(false);
   const [pickText, setPickText] = useState("");
   const pickQ = searchTerm(useDebouncedValue(pickText));
@@ -62,9 +61,9 @@ export function SupplierPaymentsScreen() {
     description: "Money paid to suppliers, against the bills it settles or kept on account.",
     actions:
       !denied && canManage ? (
-        <Button onClick={() => setRecording(true)} data-testid="record-payment">
+        <NewButton onClick={() => router.push(newPaymentHref("supplier", supplierId))} data-testid="record-payment">
           Record payment
-        </Button>
+        </NewButton>
       ) : undefined,
   };
   if (denied) {
@@ -154,6 +153,7 @@ export function SupplierPaymentsScreen() {
                   searching={pickHits.isFetching}
                   active={Boolean(pickQ)}
                   emptyText="No supplier matches."
+                  emptyAdd="supplier"
                   onPick={(id) => {
                     setPicking(false);
                     setPickText("");
@@ -180,7 +180,6 @@ export function SupplierPaymentsScreen() {
         </div>
       </ListPage>
       <PaymentSheet id={selectedId} onClose={() => setSelectedId(null)} />
-      {canManage && recording && <RecordPaymentDialog open onOpenChange={setRecording} initialSupplierId={supplierId || undefined} />}
     </>
   );
 }

@@ -14,7 +14,7 @@ test.describe("restricted medicine alerts", () => {
     await expect(page.getByRole("heading", { name: "Restricted medicine alerts" })).toBeVisible();
 
     const notices = page.getByTestId("alert-notices");
-    await expect(notices).toContainText("Counter billing is not built yet, so these alerts are not shown at the sale yet. This is what the counter will show.");
+    await expect(notices).toContainText("Counter billing stops a sale without a prescription only for schedules where your pharmacy recorded that one is needed.");
     await expect(notices.getByTestId("alert-classification-link")).toHaveAttribute("href", "/masters/schedules/");
 
     const list = page.getByTestId("alert-list");

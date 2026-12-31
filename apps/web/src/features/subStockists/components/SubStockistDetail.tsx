@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { SubStockist } from "@meno/api-client";
-import { Button, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger, formatDate } from "@meno/ui";
+import type { SubStockist } from "@marunthagam/api-client";
+import { Button, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger, formatDate } from "@marunthagam/ui";
 import { ProfileDialog } from "./ProfileDialog";
 import { SalesTab } from "./SalesTab";
 import { SettlementsTab } from "./SettlementsTab";

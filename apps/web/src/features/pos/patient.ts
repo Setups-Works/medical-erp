@@ -1,4 +1,4 @@
-import type { CustomerHealthRequest } from "@meno/api-client";
+import type { CustomerHealthRequest } from "@marunthagam/api-client";
 
 /** POS-31: health notes taken with a new customer; kept only when the customer agrees. */
 export type PatientNotes = { age: string; gender: string; doctor: string; allergies: string; consent: boolean };

@@ -1,6 +1,6 @@
 /**
  * Pharmacist master (/compliance/pharmacists, CMP-04). Mirrors PharmacistController.PharmacistRequest, PharmacistRules and
- * the `pharmacist` table in meno-api, with the same words: name, registration number and state council are required; the
+ * the `pharmacist` table in marunthagam-api, with the same words: name, registration number and state council are required; the
  * rest is optional. That the registration is free, the branch is the tenant's and the valid-until date is in the allowed
  * range (configuration) are the API's answers.
  */
@@ -44,6 +44,7 @@ export const pharmacistForm = z.object({
     .transform((v) => v.trim())
     .refine((v) => v === "" || INDIAN_MOBILE_PATTERN.test(v), PHARMACIST_MESSAGES.phone),
   branchId: z.string(),
+  userId: z.string(),
   validUntil: z
     .string()
     .transform((v) => v.trim())

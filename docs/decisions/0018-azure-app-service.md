@@ -1,11 +1,11 @@
-# ADR-0018: Azure App Service (Java 21) for meno-api until the pilot
+# ADR-0018: Azure App Service (Java 21) for marunthagam-api until the pilot
 
 - Status: Accepted (Nitheesh, 2026-11-26)
 - Date: 2026-11-26
 - Deciders: Nitheesh (+ Jeeva)
 
 ## Context
-ADR-0005 puts meno-api on an Ubuntu VM with Docker Compose. Until the pilot we have only the Azure for Students credit, two App Services already created, and no one to patch a VM. The backend is one Spring Boot jar with no Redis, MinIO or nginx dependency yet, so a VM buys us nothing today.
+ADR-0005 puts marunthagam-api on an Ubuntu VM with Docker Compose. Until the pilot we have only the Azure for Students credit, two App Services already created, and no one to patch a VM. The backend is one Spring Boot jar with no Redis, MinIO or nginx dependency yet, so a VM buys us nothing today.
 
 ## Options considered
 1. **VM + Docker Compose (ADR-0005).** Same as local; full control. − B2s costs most of the credit, we must patch the OS, renew TLS and write the deploy scripts ourselves.
@@ -14,7 +14,7 @@ ADR-0005 puts meno-api on an Ubuntu VM with Docker Compose. Until the pilot we h
 4. **Azure Container Apps.** + Scales to zero. − More moving parts (environment, ingress, registry) for a fresher DevOps engineer.
 
 ## Decision
-Until the pilot, run meno-api on **two Linux App Services on the Free (F1) plan, runtime Java 21 SE**: `staging` (deployed on every push to `develop`) and `production` (deployed on every push to `main`). GitHub Actions builds and tests the jar, then deploys it with each app's publish profile, stored in the matching GitHub Environment. PostgreSQL stays on Azure Database for PostgreSQL Flexible Server (B1ms), one server with a `meno_staging` and a `meno_prod` database (as in ADR-0005). The Dockerfile (`infrastructure/docker/api.Dockerfile`) is still built and scanned in CI and used by docker compose, so moving to option 3 or back to ADR-0005 is a config change, not a rewrite.
+Until the pilot, run marunthagam-api on **two Linux App Services on the Free (F1) plan, runtime Java 21 SE**: `staging` (deployed on every push to `develop`) and `production` (deployed on every push to `main`). GitHub Actions builds and tests the jar, then deploys it with each app's publish profile, stored in the matching GitHub Environment. PostgreSQL stays on Azure Database for PostgreSQL Flexible Server (B1ms), one server with a `meno_staging` and a `meno_prod` database (as in ADR-0005). The Dockerfile (`infrastructure/docker/api.Dockerfile`) is still built and scanned in CI and used by docker compose, so moving to option 3 or back to ADR-0005 is a config change, not a rewrite.
 
 ## Consequences
 + Zero hosting cost; every merge is deployed and smoke-tested automatically; no server to patch.

@@ -4,9 +4,9 @@ import { useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import type { IndentDetail, IndentOptions } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, Icon, Input, Select, Textarea } from "@meno/ui";
-import { indentFormFor, type IndentForm, type IndentValues } from "@meno/validation";
+import type { IndentDetail, IndentOptions } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, Icon, Input, Select, Textarea } from "@marunthagam/ui";
+import { indentFormFor, type IndentForm, type IndentValues } from "@marunthagam/validation";
 import { ItemPicker } from "@/features/catalog/components/ItemPicker";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCreateIndent, useIndentSuggestions, useUpdateIndent } from "../queries";
@@ -50,6 +50,10 @@ export function IndentFormSheet({ options, indent, onDone }: { options: IndentOp
     }
     setWantSuggestions(true);
     void suggestions.refetch().then((r) => {
+      if (r.isError) {
+        setFormError(problemMessage(r.error, "Couldn’t read the min / max levels."));
+        return;
+      }
       const items = r.data?.items ?? [];
       if (items.length === 0) {
         toast.message("Nothing is below its minimum level, or it is already on an open indent.");

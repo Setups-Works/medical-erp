@@ -1,7 +1,7 @@
 # Pharmacy visit guide
 
 > For Prakalya (lead) and one developer. Goal: watch real work in one **retail pharmacy** and one **distributor** that use Marg, VarthagamSoft, GoFrugal, Vyapar or eVitalRx, and turn what you see into confirmed rules, corrected specs and Hub tasks. Two visits of 2–3 hours each, ideally at the busiest hour (evening for retail, morning dispatch for wholesale).
-> Bring: this guide printed, a phone for photos (screens and blank forms only — **never** photograph patient names, prescriptions or real customer data, AGENTS.md §9), the CA / pharmacist questions from [RULES_TO_CONFIRM.md](../compliance/RULES_TO_CONFIRM.md), and MENO's demo (Hub → Learn → Day 21) on a laptop for the last 20 minutes.
+> Bring: this guide printed, a phone for photos (screens and blank forms only — **never** photograph patient names, prescriptions or real customer data, AGENTS.md §9), the CA / pharmacist questions from [RULES_TO_CONFIRM.md](../compliance/RULES_TO_CONFIRM.md), and Marunthagam's demo (Hub → Learn → Day 21) on a laptop for the last 20 minutes.
 
 ## 1. Before the visit (30 min)
 
@@ -24,13 +24,13 @@
 | 9 | (Wholesale) collections | Who collects; how receipts are matched | Credit limit: by amount, bills or days? Who can override? |
 | 10 | (Wholesale) schemes and claims | How schemes are entered and claimed from companies | Stock & sales statement: format, frequency? |
 
-## 3. Questions on MENO's open rules (pick the 10 most relevant)
+## 3. Questions on Marunthagam's open rules (pick the 10 most relevant)
 
 Examples (full list in RULES_TO_CONFIRM.md): GST rate per medicine HSN after Sept 2025 · odd-paisa CGST/SGST split · scheme before or after trade discount · cash discount before or after tax · netting returns on a tax invoice · GST on freight · Schedule H1 register fields and retention · pharmacist name on bills · dosage-label wording · NPPA ceiling price handling · interest on overdue.
 
 Write each answer as: **rule · answer · who said it · their source (circular, notification, practice)**. Practice answers still need the CA or pharmacist to confirm.
 
-## 4. Show MENO (last 20 min)
+## 4. Show Marunthagam (last 20 min)
 
 Run Hub → Learn → Day 21 on the laptop: vendor (tabs), POS bill, wholesale invoice print. Ask: what is missing, what is confusing, what would stop you switching? Note exact words.
 

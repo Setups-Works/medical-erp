@@ -1,5 +1,5 @@
-import type { AlertRule } from "@meno/api-client";
-import { formatDate } from "@meno/ui";
+import type { AlertRule } from "@marunthagam/api-client";
+import { formatDate } from "@marunthagam/ui";
 
 export type InboxFilter = "ALL" | "UNREAD";
 
@@ -27,5 +27,5 @@ export function thresholdText(rule: Pick<AlertRule, "thresholdUnit" | "threshold
 /** The text a threshold field starts with. */
 export const thresholdField = (rule: Pick<AlertRule, "threshold">): string => (rule.threshold == null ? "" : String(rule.threshold));
 
-/** "06 Dec 2026": the day a notification arrived (the one date format, @meno/ui formatDate). */
+/** "06 Dec 2026": the day a notification arrived (the one date format, @marunthagam/ui formatDate). */
 export const whenText = (iso: string | undefined): string => formatDate(iso);

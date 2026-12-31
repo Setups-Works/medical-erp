@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Controller, useForm } from "react-hook-form";
-import type { CustomerSalesSetup } from "@meno/api-client";
-import { Button, Callout, Card, Field, Input, Select, Skeleton } from "@meno/ui";
-import { salesSetupForm, type SalesSetupValues } from "@meno/validation";
+import type { CustomerSalesSetup } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { salesSetupForm, type SalesSetupValues } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

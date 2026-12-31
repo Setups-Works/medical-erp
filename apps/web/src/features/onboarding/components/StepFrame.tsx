@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Badge, Button, Callout, Card, Icon, PageHeader, Skeleton } from "@meno/ui";
+import { Badge, Button, Callout, Card, Icon, PageHeader, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChecklist } from "../queries";
 import { previousRoute, stepCopy } from "../utils";

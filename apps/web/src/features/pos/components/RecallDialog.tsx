@@ -1,11 +1,13 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { HeldBillDetail, PosItem } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Skeleton } from "@meno/ui";
+import type { HeldBillDetail, PosItem } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Skeleton } from "@marunthagam/ui";
 import { useDiscardHeldBill } from "@/features/sales/heldQueries";
 import { customerName, relativeTime } from "@/features/sales/heldUtils";
 import { problemMessage } from "@/lib/problem";
+import type { LocalHeld } from "@/features/offline/types";
+import { LocalHeldList } from "./LocalHeldList";
 import { heldToCart, type CartLine } from "../cart";
 import { useBranchHeldBills, useOpenHeldBill } from "../queries";
 
@@ -15,14 +17,18 @@ type Found = { bill: HeldBillDetail; lines: CartLine[]; missing: string[] };
  * Recall a held bill (F7, POS-09): its medicines are looked up at today's stock and price first, then it is taken off the
  * held list (which frees the stock it was keeping, and stops a second counter recalling it), and only then it fills the bill.
  */
-export function RecallDialog({ branchId, looseSale, onClose, onClosed, onRecalled }: {
+export function RecallDialog({ branchId, looseSale, cutOff, here, onRecallHere, onClose, onClosed, onRecalled }: {
   branchId: string | undefined;
   looseSale: boolean;
+  /** No connection: only what is held on this computer. */
+  cutOff: boolean;
+  here: readonly LocalHeld[];
+  onRecallHere: (held: LocalHeld) => void;
   onClose: () => void;
   onClosed: () => void;
   onRecalled: (bill: HeldBillDetail, lines: CartLine[]) => void;
 }) {
-  const held = useBranchHeldBills(branchId, true);
+  const held = useBranchHeldBills(branchId, !cutOff);
   const open = useOpenHeldBill();
   const take = useDiscardHeldBill();
   const [short, setShort] = useState<Found | null>(null);
@@ -72,11 +78,14 @@ export function RecallDialog({ branchId, looseSale, onClose, onClosed, onRecalle
             <span data-testid="pos-recall-missing">Not in stock here now: {short.missing.join(", ")}. The bill is still on hold.</span>
           </Callout>
         )}
-        {held.isError ? (
+        {here.length > 0 && <LocalHeldList held={here} onRecall={onRecallHere} />}
+        {cutOff ? (
+          <p className="text-[13px] text-ink-3">{here.length === 0 ? "No bill is held on this computer. " : ""}Bills held while online need the connection.</p>
+        ) : held.isError ? (
           <Callout tone="critical" action={<Button size="sm" variant="outline" onClick={() => void held.refetch()}>Try again</Button>}>{problemMessage(held.error, "Couldn't load the held bills.")}</Callout>
         ) : held.isPending ? (
           <Skeleton className="h-24" />
-        ) : rows.length === 0 ? (
+        ) : rows.length === 0 ? here.length > 0 ? null : (
           <p className="text-[13.5px] text-ink-3">No held bills at this branch.</p>
         ) : (
           <ul
@@ -93,7 +102,7 @@ export function RecallDialog({ branchId, looseSale, onClose, onClosed, onRecalle
           >
             {rows.map((b, i) => (
               <li key={b.id}>
-                <Button variant="ghost" autoFocus={i === 0} aria-disabled={busy} onClick={() => void recall(b.id ?? "")} className="flex h-auto w-full items-start justify-between gap-3 rounded-none px-3.5 py-2.5 text-left font-normal whitespace-normal pointer-coarse:h-auto focus-visible:bg-accent-wash focus-visible:outline-none aria-disabled:opacity-60" data-testid="pos-recall-bill">
+                <Button variant="ghost" autoFocus={i === 0 && here.length === 0} aria-disabled={busy} onClick={() => void recall(b.id ?? "")} className="flex h-auto w-full items-start justify-between gap-3 rounded-none px-3.5 py-2.5 text-left font-normal whitespace-normal pointer-coarse:h-auto focus-visible:bg-accent-wash focus-visible:outline-none aria-disabled:opacity-60" data-testid="pos-recall-bill">
                   <span className="min-w-0">
                     <span className="block truncate text-[13.5px] font-medium text-ink">{b.label || customerName(b.customerName)}</span>
                     <span className="block truncate text-[12px] text-ink-3">{[b.label ? customerName(b.customerName) : "", b.heldByName, relativeTime(b.heldAt)].filter(Boolean).join(" · ")}</span>

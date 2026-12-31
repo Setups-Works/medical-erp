@@ -1,5 +1,5 @@
 /**
- * Customer (retailer) claim (WHS-13): mirrors CustomerClaimRules / CustomerClaimService in meno-api and the
+ * Customer (retailer) claim (WHS-13): mirrors CustomerClaimRules / CustomerClaimService in marunthagam-api and the
  * customer_claim constraints (V202612191400). A claim is a record: it moves no stock and posts no credit note.
  * Quantities, rates and amounts stay strings (AGENTS.md rule 5). Quantity, rate and credit-amount shapes are the
  * supplier claim's (same patterns, same messages); the limits come from `GET /customer-claims/options`, the

@@ -1,9 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Field, Icon, Input, Skeleton } from "@meno/ui";
-import { groupLicenseKeyInput, licenseKeyMessage, parseLicenseKey } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Field, Icon, Input, Skeleton } from "@marunthagam/ui";
+import { groupLicenseKeyInput, licenseKeyMessage, parseLicenseKey } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useActivateLicense, useLicense } from "../queries";
@@ -57,7 +57,7 @@ export function LicenseActivation({ onContinue, continueLabel = "Continue" }: Pr
     );
   }
   if (!mayView && !mayActivate) {
-    return <Callout tone="warning">Only the business owner can activate a license key. Ask the owner to do it here, or contact MENO support.</Callout>;
+    return <Callout tone="warning">Only the business owner can activate a license key. Ask the owner to do it here, or contact Marunthagam support.</Callout>;
   }
   if (license.isError) {
     return (
@@ -77,7 +77,7 @@ export function LicenseActivation({ onContinue, continueLabel = "Continue" }: Pr
           </span>
         </Callout>
         <LicenseSummary license={state} />
-        <p className="text-[12.5px] text-ink-3">To renew, change the plan or ask about a key, contact MENO support. Renewal isn&rsquo;t available here yet.</p>
+        <p className="text-[12.5px] text-ink-3">To renew, change the plan or ask about a key, contact Marunthagam support. Renewal isn&rsquo;t available here yet.</p>
         {onContinue && (
           <div>
             <Button onClick={onContinue} data-testid="license-continue">
@@ -138,7 +138,7 @@ export function LicenseActivation({ onContinue, continueLabel = "Continue" }: Pr
   return (
     <form onSubmit={submit} noValidate className="flex flex-col gap-4" data-testid="license-form">
       {!mayActivate && <Callout tone="warning">Only the business owner can activate a license key. You can look, but not activate.</Callout>}
-      <p className="text-[13.5px] text-ink-2">Enter the license key you received from MENO or your partner. It starts with MENO and has 20 more letters and numbers.</p>
+      <p className="text-[13.5px] text-ink-2">Enter the license key you received from Marunthagam or your partner. It starts with Marunthagam and has 20 more letters and numbers.</p>
       <Field label="License key" error={inlineError} hint="You can paste it with or without the dashes.">
         <Input
           ref={input}

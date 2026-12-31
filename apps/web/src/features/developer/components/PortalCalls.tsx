@@ -1,8 +1,8 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { ApiKeyScope } from "@meno/api-client";
-import { Badge, Button, Callout, SearchInput, Sheet, Skeleton } from "@meno/ui";
+import type { ApiKeyScope } from "@marunthagam/api-client";
+import { Badge, Button, Callout, SearchInput, Sheet, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { callExample, callsOf, searchCalls, type Call, type FieldRow } from "../openApi";
 import { usePublicApi } from "../queries";
@@ -20,7 +20,7 @@ export function PortalCalls({ origin, scopes }: { origin: string; scopes: ApiKey
     const url = URL.createObjectURL(new Blob([JSON.stringify(description.data, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = "meno-api-v1.json";
+    a.download = "marunthagam-api-v1.json";
     a.click();
     URL.revokeObjectURL(url);
   }

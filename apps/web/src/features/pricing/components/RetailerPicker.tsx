@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, Icon, Input } from "@meno/ui";
+import { Button, Field, Icon, Input } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stockJournalFormFor } from "@meno/validation";
+import { stockJournalFormFor } from "@marunthagam/validation";
 
 const good = {
   branchId: "b",

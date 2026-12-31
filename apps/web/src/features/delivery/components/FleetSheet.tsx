@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import type { FieldValues, UseFormReturn } from "react-hook-form";
-import { Button, Callout, Checkbox, Sheet } from "@meno/ui";
+import { Button, Callout, Checkbox, Sheet } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { applyApiError } from "@/lib/problem";
 

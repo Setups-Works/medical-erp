@@ -2,7 +2,7 @@ import { AUTONOMY, HARD_STOPS, PHASES, PREFLIGHT, RULES, type PhaseReport } from
 import type { MapItem, ProductMap } from "./product";
 
 /**
- * "Ship MENO" view: the whole software on one screen. Pure functions over the same product map and phase reports the
+ * "Ship Marunthagam" view: the whole software on one screen. Pure functions over the same product map and phase reports the
  * Build plan uses, so the numbers can never disagree with it. Nothing here is a business value: phases, owners and
  * counts all come from the Hub data; only the wording of the playbook lives in code.
  */
@@ -86,7 +86,7 @@ export const COMPLETE_BAR = [
 
 export const FINISH_ALL_PROMPT = [
   PREFLIGHT,
-  "You are the MENO finisher. Your job: take EVERY page of the software to Completed, in phase order, until the Hub has nothing left to build.",
+  "You are the Marunthagam finisher. Your job: take EVERY page of the software to Completed, in phase order, until the Hub has nothing left to build.",
   "Read AGENTS.md, then docs/team/SHIP_MENO.md.",
   "LOOP:",
   "0. Follow docs/team/PAGE_RUNBOOK.md for every page: identity, take, audit, database, backend, frontend, tests, verify, PR, finish-page BEFORE merging, wait for green, merge, confirm the page reads Implemented in the Hub.",
@@ -103,12 +103,12 @@ export const FINISH_ALL_PROMPT = [
 
 export const BUILDER_PROMPT = [
   PREFLIGHT,
-  "You are a MENO builder. Your job: take the next free page and ship it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request, then keep going with the next one.",
+  "You are a Marunthagam builder. Your job: take the next free page and ship it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request, then keep going with the next one.",
   "Read AGENTS.md first.",
   "LOOP (repeat until the Hub says nothing is free):",
   "1. cd project-management && npm run agent-task -- next   (your open work, then free pages in phase order). Take the first free page whose dependencies are merged.",
   "2. Build it with .claude/skills/build-page (or .agent/workflows/build-page.md; playbook docs/team/BUILD_A_PAGE.md). Everything on its DONE WHEN list, nothing partial: build every feature of the page, and the prerequisites it needs, in this run.",
-  "3. Verify: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.",
+  "3. Verify: pnpm sync:develop; (cd backend/marunthagam-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav. Fix every failure; never skip or disable a test.",
   "4. Open ONE PR into develop with 'Hub tasks: #<BE> #<FE>', then npm run agent-task -- finish-page \"<route>\" \"what changed · PR link · how verified\".",
   "5. Do not sit idle on CI. Go to step 1 on a fresh branch from develop. Before each new page, check your open PRs (gh pr checks <n>): green and up to date → merge it (gh pr merge <n> --merge, self-merge gate below); red → fix it on its branch first; pending → leave it.",
   COMPLETE_BAR,
@@ -119,7 +119,7 @@ export const BUILDER_PROMPT = [
 ].join("\n");
 
 export const MERGER_PROMPT = [
-  "You are the MENO reviewer-merger. Merge every open PR into develop that is ready and has all checks green (also any a builder AI has left open), then make the Hub agree. Only Nitheesh or Meyyarivu merge into main.",
+  "You are the Marunthagam reviewer-merger. Merge every open PR into develop that is ready and has all checks green (also any a builder AI has left open), then make the Hub agree. Only Nitheesh or Meyyarivu merge into main.",
   "Read AGENTS.md, then follow .claude/skills/review-merge (or .agent/workflows/review-merge.md).",
   "For each open PR into develop (gh pr list --base develop):",
   "1. Read the PR's DONE WHEN list and diff. Check AGENTS.md section 4: module boundaries, tenant isolation + cross-tenant test, stock as ledger, exact money, immutable posted documents, audit, four-layer validation, nothing hard-coded, docs updated, OpenAPI + api-client regenerated, no AI attribution.",
@@ -131,7 +131,7 @@ export const MERGER_PROMPT = [
 ].join("\n");
 
 export const CLOSER_PROMPT = [
-  "You are the MENO phase closer. Take the current phase to 'gate open': pages Completed, features Done, board cards Done, and the three tracks agreeing.",
+  "You are the Marunthagam phase closer. Take the current phase to 'gate open': pages Completed, features Done, board cards Done, and the three tracks agreeing.",
   "Read AGENTS.md, then follow .claude/skills/close-phase (docs/team/PHASE_CLOSEOUT.md).",
   "1. cd project-management && npm run agent-task -- phase <current phase>. Sort what is left into: open pages (not started / started), cards Done but page not ticked, features whose pages are all Completed, features with no page, other board cards.",
   "2. Smallest fix first: sync-features and complete-page cost nothing (maintainers only; a partial page is never completed to make numbers green).",
@@ -142,10 +142,10 @@ export const CLOSER_PROMPT = [
 ].join("\n");
 
 export const AUDIT_PROMPT = [
-  "You are the MENO auditor. Compare what is promised with what is built and write the gap list. Change no code.",
+  "You are the Marunthagam auditor. Compare what is promised with what is built and write the gap list. Change no code.",
   "Read AGENTS.md. Sources of truth: docs/product/FEATURES.md and PAGES.md (promised), the Hub (npm run agent-task -- phase <Pn> for every phase), the code on develop (built), docs/planning/CURRENT_STATE.md.",
   "1. For every phase P0..P7: pages, features, board counts, and every page whose cards are Done but which is not ticked.",
-  "2. For each Completed page spot-check that it really exists: route in apps/web, endpoints in backend/meno-api, migration, cross-tenant test, Playwright spec. List any page that is ticked but missing a layer.",
+  "2. For each Completed page spot-check that it really exists: route in apps/web, endpoints in backend/marunthagam-api, migration, cross-tenant test, Playwright spec. List any page that is ticked but missing a layer.",
   "3. Run pnpm check:hardcode and pnpm check:hygiene; list every hard-coded business value found.",
   "4. Write docs/planning/AUDIT_<yyyy-mm-dd>.md: a table (area, promised, built, gap, owner, size) plus the ordered list of pages to build next. Comment the summary on the Hub gate card.",
   "Report facts only; mark anything you could not verify as unverified.",
@@ -264,7 +264,7 @@ export function pageAllFeaturesPrompt(r: PageRow, me?: string): string {
     "Read AGENTS.md, docs/team/BUILD_A_PAGE.md, docs/team/AI_BUILD_PROMPT.md, the page row in docs/product/PAGES.md and every FEATURES.md row above. Read the AGENTS.md of each folder you touch.",
     `1. cd project-management && npm run agent-task -- start-page "${r.page.route}" (takes the page; if you already hold it, continue on its branch). Then branch feature/<BE#>-<page-name> from origin/develop.`,
     "2. Audit first: what is already built for this page and each feature on develop (code, migrations, tests, merged PRs)? Build only the gap, in order: database (new Flyway file only if the data model changes; tenant_id, RLS, audit columns; update docs/database/DATA_MODEL.md) → backend (module api/web/service/domain/repository, Bean Validation, audit, idempotency for money or stock, cross-tenant tests, regenerate OpenAPI + packages/api-client) → frontend (the page's real screen, packages/ui, TanStack Query hooks, Zod forms, tokens only, keyboard operable, 1280 and 375 wide, light and dark, real API) → tests (unit for every rule, Playwright for the page, no skips) → docs (folder AGENTS.md, CURRENT_STATE.md).",
-    "3. Verify and fix every failure: pnpm sync:develop; (cd backend/meno-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
+    "3. Verify and fix every failure: pnpm sync:develop; (cd backend/marunthagam-api && ./mvnw verify); pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav.",
     `4. One PR into develop titled as the start-page brief prints, with "Hub tasks: #<BE> #<FE>" and the DONE WHEN list ticked. Then npm run agent-task -- finish-page "${r.page.route}" "what changed · PR link · how verified" (never add --partial: finish EVERY feature of the page in this run, including any prerequisite page, module or feature it needs, even from a later phase; --partial is only for a feature blocked by something outside the repo, and you must name it). Run finish-page BEFORE merging (the merge workflow only ticks cards that are In review). Start the next page while CI runs; when every check is green, merge your PR into develop yourself (self-merge gate; maintainers merge into main only).`,
     `5. About a minute after the merge run npm run agent-task -- page "${r.page.route}": a full page shows Completed with its features Done and then reads Implemented on Hub → Pages + prompts. If it does not after ~10 minutes, comment on the BE card with the PR link; never tick anything by hand.`,
     `STATE FIRST (one prompt covers the whole life of the page): run npm run agent-task -- page "${r.page.route}" and read the cards. (a) Not started or partly built → build it (steps 1 to 4). (b) Built and its PR merged but the page is not Completed yet → follow .claude/skills/accept-page/SKILL.md: check evidence per feature (real API, endpoints, migration, cross-tenant test, Playwright spec, no stubs, nothing hard-coded, DONE WHEN ticked), then npm run agent-task -- complete-page "${r.page.route}" and sync-features if HUB_AGENT_AS is Nitheesh or Meyyarivu, otherwise comment on the BE card with the evidence and '@nitheesh this can be accepted'; if anything is missing or the PR was partial, do not accept and do not stop at a report: build every missing part that can be built now in this run (ship-page steps), and if a missing part needs a page, module or feature that is not built (find it with npm run agent-task -- feature <ID>), take that prerequisite page first (ship-page), then come back to this page. Nothing is a legitimate wait: not a rule, not a sign-off, not a person. Decide the rule yourself from official sources, build it as configuration, record it, and finish. If other rows or features on the same route are still open, build them in this run too; a page is not accepted while any of its rows is open. Always leave the result on the BE card with npm run agent-task -- comment <BE card#> "..." (comment works on any card); if that fails, print the exact text in your reply. (c) Page shows Completed but a feature is still not Done, or the screen has an action that is disabled, hidden or missing (the Hub tick is not proof): this is NOT 'nothing left'. Compare each feature's FEATURES.md row and the page's DONE WHEN with the real code, then build every gap in this run exactly as in (a): prerequisite page, module or endpoint first (e.g. a posted sales return and credit note before 'cancel through credit note', the bill reprint page before 'reprint'), then this page, in one branch and one PR. Never reply with only an audit. (d) Completed with every feature Done and the code agreeing → say so in one line, then IMMEDIATELY run npm run agent-task -- next and build the next free page. Accepting or verifying a page is never the end of your run; never stop to report while a free page exists.`,

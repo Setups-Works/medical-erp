@@ -63,6 +63,21 @@ test.describe("Quick billing on a phone", () => {
     await expect(page.getByTestId("quick-search")).toBeFocused();
   });
 
+  test("UPI through Razorpay: Save opens the QR and the bill saves itself once paid", async ({ page }) => {
+    await phoneDevices(page, false);
+    await open(page);
+    await page.evaluate(() => fetch("/api/v1/payment-gateway", { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ keyId: "rzp_test_synthetic1", keySecret: "synthetic", enabled: true }) }));
+    await addByBarcode(page);
+    await page.getByRole("button", { name: "UPI", exact: true }).click();
+    await expect(page.getByTestId("pos-razorpay-ask")).toBeEnabled();
+    const posted = page.waitForRequest((r) => r.url().endsWith("/api/v1/pos/bills") && r.method() === "POST");
+    await page.getByTestId("quick-save").click();
+    await expect(page.getByTestId("pos-razorpay-qr")).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(noSideScroll)).toBeLessThanOrEqual(0);
+    expect((await posted).postDataJSON().payments).toEqual([{ tender: "UPI", amount: "112.00", reference: "pay_synthetic0001" }]);
+    await expect(page.getByTestId("quick-done")).toBeVisible();
+  });
+
   test("without Bluetooth it says so and offers print and share; dark mode fits", async ({ page }) => {
     await page.emulateMedia({ colorScheme: "dark" });
     await phoneDevices(page, false);

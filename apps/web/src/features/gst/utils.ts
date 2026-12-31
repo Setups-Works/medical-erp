@@ -1,6 +1,6 @@
-import { isApiError, type GstRegistration, type RateChangeLine, type RateChangeRequest, type HsnRateEndDateRequest, type NewHsnRateRequest, type NewTaxRateRequest, type TaxRate, type TaxRateEndDateRequest } from "@meno/api-client";
-import { formatDate, type Tint } from "@meno/ui";
-import type { EndDateForm, HsnRateForm, HsnRateValues, RateChangeForm, RateChangeValues, TaxRateForm, TaxRateValues } from "@meno/validation";
+import { isApiError, type GstRegistration, type RateChangeLine, type RateChangeRequest, type HsnRateEndDateRequest, type NewHsnRateRequest, type NewTaxRateRequest, type TaxRate, type TaxRateEndDateRequest } from "@marunthagam/api-client";
+import { formatDate, type Tint } from "@marunthagam/ui";
+import type { EndDateForm, HsnRateForm, HsnRateValues, RateChangeForm, RateChangeValues, TaxRateForm, TaxRateValues } from "@marunthagam/validation";
 
 /** The "All" choice of a filter (Radix Select can't hold an empty value). */
 export const ANY = "ANY";

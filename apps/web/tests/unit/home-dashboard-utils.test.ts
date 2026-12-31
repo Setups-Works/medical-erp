@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { HomeInsight, HomeWidget } from "@meno/api-client";
+import type { HomeInsight, HomeWidget } from "@marunthagam/api-client";
 import { arrangeWidgets, insightText, redirectTarget, widgetValue } from "@/features/dashboard/home";
 import { matchPages, permissionOf, step } from "@/features/search/utils";
 import type { NavItemSpec } from "@/config/nav";

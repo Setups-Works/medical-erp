@@ -4,6 +4,9 @@ packages:
 
 # Install scripts allowed (native binaries, MSW worker). Everything else stays blocked.
 allowBuilds:
+  # The WhatsApp library's preinstall only checks the Node version (engines already says it).
+  baileys: false
+  protobufjs: false
   '@tailwindcss/oxide': true
   electron: true
   electron-winstaller: false

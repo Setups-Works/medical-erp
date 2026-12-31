@@ -1,6 +1,6 @@
-import type { NewNumberSeriesRequest, NumberSeries, NumberSeriesUpdateRequest } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
-import { SERIES_MAX_LENGTH, type NumberSeriesForm } from "@meno/validation";
+import type { NewNumberSeriesRequest, NumberSeries, NumberSeriesUpdateRequest } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
+import { SERIES_MAX_LENGTH, type NumberSeriesForm } from "@marunthagam/validation";
 
 type RoleFlags = { custom?: boolean; customised?: boolean; locked?: boolean };
 
@@ -8,7 +8,7 @@ type RoleFlags = { custom?: boolean; customised?: boolean; locked?: boolean };
 export function roleBadges(r: RoleFlags): { label: string; tint: Tint }[] {
   if (r.locked) return [{ label: "Every permission", tint: "slate" }];
   if (r.custom) return [{ label: "Your role", tint: "violet" }];
-  return r.customised ? [{ label: "MENO default", tint: "slate" }, { label: "Changed", tint: "amber" }] : [{ label: "MENO default", tint: "slate" }];
+  return r.customised ? [{ label: "Marunthagam default", tint: "slate" }, { label: "Changed", tint: "amber" }] : [{ label: "Marunthagam default", tint: "slate" }];
 }
 
 /** "3 people", "1 person · 1 deactivated", "Nobody yet". */

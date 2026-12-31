@@ -1,5 +1,5 @@
 ---
-description: Close out a MENO phase: pages Completed, features Done, board cards Done ("close out P1", "what is left in P4")
+description: Close out a Marunthagam phase: pages Completed, features Done, board cards Done ("close out P1", "what is left in P4")
 ---
 
 Same playbook as `.claude/skills/close-phase/SKILL.md` (every AI agent follows the same steps):

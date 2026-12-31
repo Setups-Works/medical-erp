@@ -2,7 +2,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 /**
  * E2E smoke (TEST_STRATEGY.md "E2E UI"): the web app runs against the local MSW mocks, so no backend or database
- * is needed and nothing touches staging. API behaviour itself is covered by meno-api's integration tests.
+ * is needed and nothing touches staging. API behaviour itself is covered by marunthagam-api's integration tests.
  * Mock data lives in sessionStorage, so every test starts with a clean, empty pharmacy.
  */
 const PORT = Number(process.env.E2E_PORT ?? 3100);

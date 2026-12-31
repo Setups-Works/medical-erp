@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { TradeConnections } from "@meno/api-client";
-import { Badge, Button, DataTable, formatDate, type Tint } from "@meno/ui";
+import type { TradeConnections } from "@marunthagam/api-client";
+import { Badge, Button, DataTable, formatDate, type Tint } from "@marunthagam/ui";
 import { PortalAccessSection } from "@/features/portal/components/PortalAccessSection";
 import { problemMessage } from "@/lib/problem";
 import { useSetStockView } from "../queries";
@@ -45,7 +45,7 @@ export function RetailersTab({ connections, loading }: { connections?: TradeConn
         emptyTitle="No retailers invited yet."
         columns={[
           { key: "customer", header: "Customer", cell: (r) => r.customerName },
-          { key: "business", header: "Business on MENO", cell: (r) => r.retailerName ?? "" },
+          { key: "business", header: "Business on Marunthagam", cell: (r) => r.retailerName ?? "" },
           { key: "branch", header: "Orders go to", cell: (r) => r.branchName ?? "" },
           {
             key: "stock",

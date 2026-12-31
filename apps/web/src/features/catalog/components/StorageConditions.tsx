@@ -1,7 +1,7 @@
 "use client";
 
-import { type StorageCondition } from "@meno/api-client";
-import { Badge, Button, EmptyState, Skeleton } from "@meno/ui";
+import { type StorageCondition } from "@marunthagam/api-client";
+import { Badge, Button, EmptyState, Skeleton } from "@marunthagam/ui";
 import { statusMatches, temperatureText, type StatusFilter } from "../utils";
 
 /**

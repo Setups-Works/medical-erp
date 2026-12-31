@@ -7,13 +7,13 @@
  * A real exception: put `hardcode-ok: <reason>` in a comment on the same line.
  *
  * Usage: node scripts/guards/check-hardcode.mjs [paths…]
- *   (default: apps/web/src, packages/*\/src, backend/meno-api/src/main/java)
+ *   (default: apps/web/src, packages/*\/src, backend/marunthagam-api/src/main/java)
  */
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const ROOT = new URL("../..", import.meta.url).pathname;
-const DEFAULT_TARGETS = ["apps/web/src", "backend/meno-api/src/main/java", ...listPackages()];
+const DEFAULT_TARGETS = ["apps/web/src", "backend/marunthagam-api/src/main/java", ...listPackages()];
 const targets = process.argv.slice(2).length ? process.argv.slice(2) : DEFAULT_TARGETS;
 
 // Where literal values legitimately live: seeds, migrations, generated code, mocks, tests, the test vectors, and the

@@ -1,5 +1,5 @@
 /**
- * Saved report filters (RPT-13). Mirrors ReportCentreService in meno-api and the `report_saved_filter` table: a name of
+ * Saved report filters (RPT-13). Mirrors ReportCentreService in marunthagam-api and the `report_saved_filter` table: a name of
  * 2 to 60 characters, an optional search of 2 to 100 characters, an optional date range (from not after to), and at
  * least one of them. Which of date range / search a report reads comes from the catalogue (never hard-coded here).
  * Same messages as the API.

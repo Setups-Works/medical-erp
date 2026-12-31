@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Card, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Card, formatDate, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useMsmePayables } from "../taxQueries";
 

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ImportJobView, ImportTypeView } from "@meno/api-client";
-import { Button, Callout, DataTable, Field, Pagination, Select, Skeleton, type TableColumn } from "@meno/ui";
+import type { ImportJobView, ImportTypeView } from "@marunthagam/api-client";
+import { Button, Callout, DataTable, Field, Pagination, Select, Skeleton, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useImportJobs } from "../queries";
 import { ANY, JOB_PAGE_SIZE, JOB_STATUSES, countsText, formatDateTime } from "../utils";

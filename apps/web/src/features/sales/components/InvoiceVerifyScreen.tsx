@@ -1,14 +1,14 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Badge, Callout, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import { Badge, Callout, Skeleton, formatDate, formatMoney } from "@marunthagam/ui";
 import { AuthHeading, AuthShell } from "@/features/auth/components/AuthShell";
 import { problemMessage } from "@/lib/problem";
 import { useInvoiceVerification } from "../queries";
 
 /**
  * The page behind the printed QR (POS-25, /invoice-check?token=…): public, read only. It says whether the bill is a real
- * MENO invoice and shows its number, date, total, status, shop and company. Nothing about the customer or the medicines.
+ * Marunthagam invoice and shows its number, date, total, status, shop and company. Nothing about the customer or the medicines.
  */
 export function InvoiceVerifyScreen() {
   const token = useSearchParams().get("token");

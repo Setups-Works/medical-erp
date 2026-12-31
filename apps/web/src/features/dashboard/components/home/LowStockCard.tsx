@@ -1,6 +1,6 @@
 "use client";
 
-import { EmptyState } from "@meno/ui";
+import { EmptyState } from "@marunthagam/ui";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { useLowStock } from "@/features/inventory/queries";
 import { formatQty } from "@/features/inventory/utils";

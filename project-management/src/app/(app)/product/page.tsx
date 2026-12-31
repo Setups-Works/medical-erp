@@ -40,7 +40,7 @@ export default function ProductMapPage() {
     <div className="mx-auto max-w-[1180px]">
       <PageHeader
         title="Product map"
-        subtitle="MENO’s app sidebar and capabilities, with live delivery status. An item goes Live when every feature behind it is Done."
+        subtitle="Marunthagam’s app sidebar and capabilities, with live delivery status. An item goes Live when every feature behind it is Done."
       />
       <div className="mb-4 flex flex-wrap items-center gap-4">
         <div className="flex gap-4 border-b border-line" role="tablist">

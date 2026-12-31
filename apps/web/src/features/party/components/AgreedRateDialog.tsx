@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type SupplierPrice } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Icon, Input } from "@meno/ui";
-import { agreedRateForm, type AgreedRateForm, type AgreedRateValues } from "@meno/validation";
+import { isApiError, type SupplierPrice } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Icon, Input } from "@marunthagam/ui";
+import { agreedRateForm, type AgreedRateForm, type AgreedRateValues } from "@marunthagam/validation";
 import { useItems } from "@/features/catalog/queries";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

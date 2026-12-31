@@ -1,7 +1,7 @@
 "use client";
 
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Button, Callout, DataTable, PageHeader, formatMoney } from "@meno/ui";
+import { Button, Callout, DataTable, PageHeader, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
@@ -34,7 +34,7 @@ export function Gstr1Screen() {
         <Button size="sm" loading={download.isPending} disabled={!data.data} onClick={() => download.mutate("json")}>
           Download JSON
         </Button>
-        <Button size="sm" variant="ghost" disabled={!data.data} onClick={() => download.mutate("csv")}>
+        <Button size="sm" variant="ghost" disabled={!data.data} onClick={() => download.mutate("csv")} data-nav="export">
           Download CSV
         </Button>
       </div>

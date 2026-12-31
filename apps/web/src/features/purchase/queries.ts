@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PurchaseOrderRequest } from "@meno/api-client";
+import type { PurchaseOrderRequest, PurchaseOrderUpdateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -25,6 +25,19 @@ export function useOrders(filter: OrderFilter, page: number, enabled = true) {
 /** One order with its lines (the side drawer). Fetched only while a row is open. */
 export const useOrder = (id: string | null) =>
   useQuery({ queryKey: keys.purchase.order(id ?? ""), queryFn: () => api.get("/api/v1/purchase-orders/{id}", { params: { id: id ?? "" } }), enabled: Boolean(id) });
+
+/** The supplier's email and every attempt to email this order. A 404 is an older server without order emails. */
+export const useOrderEmails = (id: string) =>
+  useQuery({ queryKey: keys.purchase.orderEmails(id), queryFn: () => api.get("/api/v1/purchase-orders/{id}/emails", { params: { id } }) });
+
+export function useEmailOrder(id: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () => api.post("/api/v1/purchase-orders/{id}/email", { params: { id } }),
+    // Settled: a refused email is an attempt on record too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.purchase.orderEmails(id) }),
+  });
+}
 
 /** Branches the person may order for, the limits and the statuses (needs purchase.order.manage). */
 export const useOrderOptions = (enabled = true) =>
@@ -52,6 +65,15 @@ export function useCreateOrder() {
   return useMutation({
     mutationFn: ({ body, idempotencyKey }: { body: PurchaseOrderRequest; idempotencyKey: string }) => api.post("/api/v1/purchase-orders", { body, idempotencyKey }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.purchase.ordersAll }),
+  });
+}
+
+/** Replaces a draft under the version the person loaded (If-Match). */
+export function useUpdateOrder() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: PurchaseOrderUpdateRequest }) => api.put("/api/v1/purchase-orders/{id}", { params: { id }, body, ifMatch: version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.purchase.ordersAll }),
   });
 }
 

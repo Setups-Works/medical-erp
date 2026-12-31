@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CentralControl } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox } from "@meno/ui";
+import type { CentralControl } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useSaveOutletPolicy } from "../queries";
 

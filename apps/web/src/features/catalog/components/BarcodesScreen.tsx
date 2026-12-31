@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { isApiError, type BarcodeView, type ItemSummary } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
-import { barcodeProblem } from "@meno/validation";
+import { isApiError, type BarcodeView, type ItemSummary } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog, EmptyState, Icon, Input, Kbd, PageHeader, Pagination, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
+import { barcodeProblem } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

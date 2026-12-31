@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError, type GstinView, type Manufacturer } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Textarea } from "@meno/ui";
-import { manufacturerForm, type ManufacturerForm as ManufacturerFormInput, type ManufacturerValues } from "@meno/validation";
+import { isApiError, type GstinView, type Manufacturer } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Textarea } from "@marunthagam/ui";
+import { manufacturerForm, type ManufacturerForm as ManufacturerFormInput, type ManufacturerValues } from "@marunthagam/validation";
 import { useGstinLookup } from "@/features/onboarding/queries";
 import { gstStatusTone } from "@/features/onboarding/utils";
 import { applyApiError, problemMessage } from "@/lib/problem";

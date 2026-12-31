@@ -12,7 +12,7 @@ const messages = (v: ItemAddForm) => {
   return r.success ? [] : r.error.issues.map((i) => `${i.path.join(".")}: ${i.message}`);
 };
 
-describe("barcodes (same rules as BarcodeRules in meno-api)", () => {
+describe("barcodes (same rules as BarcodeRules in marunthagam-api)", () => {
   it("reads the kind and checks the GS1 digit", () => {
     expect(barcodeKind("4006381333931")).toBe("EAN13");
     expect(barcodeKind("96385074")).toBe("EAN8");

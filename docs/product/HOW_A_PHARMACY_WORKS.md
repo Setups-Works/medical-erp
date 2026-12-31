@@ -1,16 +1,16 @@
-# How a pharmacy business works — and what MENO does at each step
+# How a pharmacy business works — and what Marunthagam does at each step
 
-> Prefer a course? Open **[docs/guide/meno-learning-guide.html](../guide/meno-learning-guide.html)**: the same material in simple English with calculators, a searchable glossary and every feature and screen.
+> Prefer a course? Open **[docs/guide/marunthagam-learning-guide.html](../guide/marunthagam-learning-guide.html)**: the same material in simple English with calculators, a searchable glossary and every feature and screen.
 >
-> A plain-language guide for anyone new to medical billing (developers, testers, sales). Read it top to bottom once; then use it as a map: every step names the MENO feature (FEATURES.md), the screen (PAGES.md), the formula (CALCULATIONS.md) and the test vector (`contracts/test-vectors/`) that proves the maths. Words in **bold** are in [GLOSSARY.md](GLOSSARY.md). Rules marked ⚠ are researched but not yet signed off ([RESEARCHED_ANSWERS.md](../compliance/RESEARCHED_ANSWERS.md)).
+> A plain-language guide for anyone new to medical billing (developers, testers, sales). Read it top to bottom once; then use it as a map: every step names the Marunthagam feature (FEATURES.md), the screen (PAGES.md), the formula (CALCULATIONS.md) and the test vector (`contracts/test-vectors/`) that proves the maths. Words in **bold** are in [GLOSSARY.md](GLOSSARY.md). Rules marked ⚠ are researched but not yet signed off ([RESEARCHED_ANSWERS.md](../compliance/RESEARCHED_ANSWERS.md)).
 
 ## 1. The business in one page
 
 ```mermaid
 flowchart LR
     M[Manufacturer] -->|PTS| C[C&F / stockist]
-    C -->|PTS / PTR| W[Wholesaler / distributor<br/>MENO Wholesale]
-    W -->|PTR, credit 15–30 days| R[Retail pharmacy<br/>MENO Retail]
+    C -->|PTS / PTR| W[Wholesaler / distributor<br/>Marunthagam Wholesale]
+    W -->|PTR, credit 15–30 days| R[Retail pharmacy<br/>Marunthagam Retail]
     R -->|MRP incl. GST| P[Patient]
 ```
 
@@ -75,7 +75,7 @@ Features: PUR-01…PUR-21 · Pages: `/purchase/invoices/new` · Spec: [DOCUMENT_
 
 ```mermaid
 flowchart TD
-    A[Scan barcode / search name or salt] --> B[MENO picks the batch that expires first - FEFO]
+    A[Scan barcode / search name or salt] --> B[Marunthagam picks the batch that expires first - FEFO]
     B --> C{Checks}
     C -->|expired batch| X[Blocked]
     C -->|Schedule H/H1/X| R[Doctor + prescription required before saving]
@@ -87,7 +87,7 @@ flowchart TD
 ```
 
 **What is calculated** (CALCULATIONS §2–§4, §7, §8):
-- The MRP **already includes GST**, so MENO works backwards: taxable = amount ÷ (1 + GST %), GST = the rest, rounded to the paisa.
+- The MRP **already includes GST**, so Marunthagam works backwards: taxable = amount ÷ (1 + GST %), GST = the rest, rounded to the paisa.
 - *Example (vector `gst/gst-core.json`)*: 2 strips at MRP ₹33.60, 10 % discount, GST 5 % → amount ₹60.48, taxable ₹57.60, CGST ₹1.44 + SGST ₹1.44, **bill ₹60.00** after a −₹0.48 round-off.
 - Same state as the shop → split into **CGST + SGST**. Different state → one **IGST**.
 - **Loose tablets**: price per tablet = MRP ÷ tablets per strip. *Example*: ₹33.60 ÷ 15 = ₹2.24; 5 tablets = ₹11.20 (`pricing/loose-sale.json`); stock goes down by 0.3333 strip.
@@ -124,7 +124,7 @@ Features: WHS-01…WHS-22 · Spec: DOCUMENT_FIELDS.md §3, §3a.
 
 ## 7. Returns and expiry
 
-| Situation | What MENO does |
+| Situation | What Marunthagam does |
 |---|---|
 | Patient returns a strip | Sales return against the original bill: same batch, same price and GST; stock back only if it passes inspection; refund or credit note |
 | Expired or broken stock | Kept apart as not-for-sale; returned to the supplier as a claim; supplier's credit note settles it; or destroyed with a record (R-20) |
@@ -157,14 +157,14 @@ From these come the day book, cash book, trial balance, profit & loss and balanc
 
 ## 10. Day end, month end, year end
 
-| When | What | MENO |
+| When | What | Marunthagam |
 |---|---|---|
 | Every shift / day | Count cash by denomination, close the counter, compare with sales by payment mode; owner gets a digest | POS-14, NTF-07 |
 | Every day (night) | Stock ledger vs balances reconciled; record chains verified; backups | INV-12, SEC-01, SEC-15 |
 | Every month | GSTR-1 (sales) and GSTR-3B (tax paid) prepared and exported; purchases matched with GSTR-2B / IMS; expiry returns sent; month locked | GST-03…05, GST-14, PLT-23 |
 | Every year | Year-end closing, carry-forward balances, GSTR-9 if turnover > ₹2 crore, records kept 72 months after the annual-return due date | PLT-04, GST-13, R-09, R-33 |
 
-## 11. What MENO always checks (the safety net)
+## 11. What Marunthagam always checks (the safety net)
 
 1. Never sell above MRP; never sell an expired batch; never sell a banned drug.
 2. No Schedule H/H1/X sale without a prescription; H1 register written automatically.
@@ -186,4 +186,4 @@ From these come the day book, cash book, trial balance, profit & loss and balanc
 | Law and practice answers | [RESEARCHED_ANSWERS.md](../compliance/RESEARCHED_ANSWERS.md) |
 | Backend design | [BACKEND_IMPLEMENTATION.md](../architecture/BACKEND_IMPLEMENTATION.md) |
 | Diagrams per workflow | [docs/workflows/](../workflows/README.md) |
-| Interactive demo | MENO Hub → Learn → Day 21 |
+| Interactive demo | Marunthagam Hub → Learn → Day 21 |

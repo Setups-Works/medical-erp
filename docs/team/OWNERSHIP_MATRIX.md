@@ -1,6 +1,6 @@
 # Ownership matrix (single source of truth)
 
-Who builds what, per feature-ID prefix. **MENO Hub reads this table** to assign every feature task, so changing an owner here and running `npm run seed` in `project-management/` reassigns the tasks that haven't started yet. CODEOWNERS, member READMEs, PAGES.md and module AGENTS.md must agree with this table.
+Who builds what, per feature-ID prefix. **Marunthagam Hub reads this table** to assign every feature task, so changing an owner here and running `npm run seed` in `project-management/` reassigns the tasks that haven't started yet. CODEOWNERS, member READMEs, PAGES.md and module AGENTS.md must agree with this table.
 
 Rules of the split:
 
@@ -53,7 +53,7 @@ Rules of the split:
 
 ## Feature overrides
 
-A few features are built by someone other than their prefix's owners. MENO Hub assigns these rows instead of the prefix row; QA still follows the prefix's QA column (so the builder never tests their own work).
+A few features are built by someone other than their prefix's owners. Marunthagam Hub assigns these rows instead of the prefix row; QA still follows the prefix's QA column (so the builder never tests their own work).
 
 | Feature | Backend | Frontend | Extra | Why |
 |---|---|---|---|---|
@@ -111,7 +111,7 @@ QA: the Hub creates one QA task per prefix per phase ("QA: Purchase · P3") list
 
 ## Backend modules by owner
 
-| Owner | Modules (`backend/meno-api/.../modules/`) |
+| Owner | Modules (`backend/marunthagam-api/.../modules/`) |
 |---|---|
 | Kamesh | catalog, party, pricing, purchase, inventory, sales, returns, compliance, taxation |
 | Nitheesh | auth, tenancy, identity, subscription, audit, files, sync, notification, payment, accounting, reporting, fieldsales, delivery, channels + `config/ security/ common/ tenancy/ integrations/` |

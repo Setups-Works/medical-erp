@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { OnboardingNudgeRequest } from "@meno/api-client";
+import type { OnboardingNudgeRequest, PlatformHelpCallScheduleRequest } from "@marunthagam/api-client";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 
@@ -48,6 +48,32 @@ export function useSendNudge(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: OnboardingNudgeRequest) => platformApi.post(`${BASE}/businesses/{id}/nudges`, { params: { id }, body }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.platform.onboardingAll }),
+  });
+}
+
+/** Set-up calls owners asked for: the open ones, or the finished ones. */
+export const useHelpCalls = (done: boolean, page: number) =>
+  useQuery({
+    queryKey: keys.platform.onboardingCalls(done, page),
+    queryFn: () => platformApi.get(`${BASE}/calls`, { query: { done, page, size: PIPELINE_PAGE_SIZE } }),
+    placeholderData: keepPreviousData,
+  });
+
+export function useScheduleHelpCall() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: PlatformHelpCallScheduleRequest }) =>
+      platformApi.put(`${BASE}/calls/{id}/schedule`, { params: { id }, body, ifMatch: version }),
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.platform.onboardingAll }),
+  });
+}
+
+export function useCloseHelpCall() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, outcome }: { id: string; version: number; outcome: string }) =>
+      platformApi.post(`${BASE}/calls/{id}/close`, { params: { id }, body: { outcome }, ifMatch: version }),
     onSettled: () => qc.invalidateQueries({ queryKey: keys.platform.onboardingAll }),
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, Select } from "@meno/ui";
+import { Button, Field, Select } from "@marunthagam/ui";
 import { useIncidents, useSecurityOptions, useSecurityOverview } from "../securityQueries";
 import { IncidentForm } from "./IncidentForm";
 import { IncidentRow } from "./IncidentRow";

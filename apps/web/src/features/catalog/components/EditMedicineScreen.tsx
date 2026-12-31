@@ -5,15 +5,17 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type ItemAddOptions, type ItemDetail, type MedicineReferenceProduct } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Textarea } from "@meno/ui";
-import { itemForm, type ItemForm } from "@meno/validation";
+import { isApiError, type ItemAddOptions, type ItemDetail, type MedicineReferenceProduct } from "@marunthagam/api-client";
+import { useKeyText, Badge, Button, Callout, Checkbox, Field, FieldGroup, Icon, Input, Kbd, PageHeader, Select, Skeleton, SuggestInput, Textarea } from "@marunthagam/ui";
+import { itemForm, type ItemForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAddOptions } from "../addQueries";
 import { ADD_NEW, NOTHING, blanksFrom, choose, groupChoices, newMasterName, newMasterOptions, referenceToForm, unitChoices, withNew, type EditFillField } from "../addUtils";
 import { useItem, useUpdateItem } from "../queries";
 import { NO_SCHEDULE, formToItemRequest, itemToForm, scheduleBadge } from "../utils";
+import { HsnCodeInput } from "./HsnCodeInput";
+import { HsnFetch } from "@/features/gst/components/HsnFetch";
 import { MedicineReferenceSearch } from "./MedicineReferenceSearch";
 import { QuickCreateDialog, type QuickKind } from "./QuickCreateDialog";
 
@@ -106,6 +108,7 @@ export function EditMedicineScreen() {
 }
 
 function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemDetail; options: ItemAddOptions; saved: boolean; onSaved: (version: number) => void; onReload: () => void }) {
+  const keyText = useKeyText();
   const router = useRouter();
   const save = useUpdateItem();
   const [formError, setFormError] = useState<string | null>(null);
@@ -168,7 +171,7 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
   // Ctrl+S saves from any field; Esc leaves (asks first when something changed). A browser close asks too.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s" && !e.defaultPrevented) {
         e.preventDefault();
         formRef.current?.requestSubmit();
       } else if (e.key === "Escape" && !e.defaultPrevented && !document.querySelector("[role=listbox]")) {
@@ -294,8 +297,10 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
 
       <FieldGroup title="Tax">
         <div className="grid gap-4 md:grid-cols-2">
-          <Field label="HSN code" error={errors.hsnCode?.message} hint="4, 6 or 8 digits. The GST rate comes from the HSN master later." optional>
-            <Input inputMode="numeric" autoComplete="off" className="font-mono" {...form.register("hsnCode")} />
+          <Field label="HSN code" error={errors.hsnCode?.message} hint="Pick from the list or type 4, 6 or 8 digits." optional>
+            <HsnFetch hsn={form.watch("hsnCode") ?? ""}>
+              <Controller control={form.control} name="hsnCode" render={({ field }) => <HsnCodeInput ref={field.ref} name={field.name} value={field.value} onChange={field.onChange} onBlur={field.onBlur} />} />
+            </HsnFetch>
           </Field>
         </div>
       </FieldGroup>
@@ -326,7 +331,7 @@ function MedicineForm({ item, options, saved, onSaved, onReload }: { item: ItemD
             <Button variant="ghost" onClick={leave}>
               Cancel <Kbd className="ml-1 hidden sm:inline-flex">Esc</Kbd>
             </Button>
-            <Button type="submit" loading={isSubmitting} disabled={!isDirty || conflict} title="Save · Ctrl+S" data-testid="item-save">
+            <Button type="submit" loading={isSubmitting} disabled={!isDirty || conflict} title={keyText("Save · Ctrl+S")} data-testid="item-save">
               <Icon name="check" />
               Save changes
             </Button>

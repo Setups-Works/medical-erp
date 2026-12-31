@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { LocationLine } from "@meno/api-client";
-import { Badge, Callout, DataList, Pagination, SearchInput, Select, formatCount, type DataColumn } from "@meno/ui";
+import type { LocationLine } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, Pagination, SearchInput, Select, formatCount, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { isSearchTooShort } from "@/features/inventory/utils";
 import { useStockBranches } from "@/features/inventory/queries";

@@ -62,6 +62,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Inventory","label":"Non-moving Stock","route":"/inventory/non-moving","edition":"B","features":["INV-13"],"permission":"inventory.nonmoving.view","live":true},
   {"group":"Inventory","label":"Stock Audit","route":"/inventory/audit","edition":"B","features":["INV-09","INV-12"],"permission":"inventory.count.view","live":true},
   {"group":"Masters","label":"Medicine Master","route":"/masters/items","edition":"B","features":["CAT-01","CAT-03","CAT-04","CAT-05","CAT-09"],"section":"Inventory masters","shortcut":"G M","permission":"catalog.item.view","also":["/masters/barcodes","/masters/units/conversions"],"live":true},
+  {"group":"Masters","label":"Add from a Bill","route":"/masters/items/ai-onboard","edition":"B","features":["MKT-09"],"section":"Inventory masters","permission":"assistant.items.propose","live":true},
   {"group":"Masters","label":"Generic / Salt","route":"/masters/salts","edition":"B","features":["CAT-15"],"section":"Inventory masters","permission":"catalog.item.view","live":true},
   {"group":"Masters","label":"Brands","route":"/masters/brands","edition":"B","features":["CAT-16"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
   {"group":"Masters","label":"Manufacturers","route":"/masters/manufacturers","edition":"B","features":["CAT-16"],"section":"Inventory masters","permission":"catalog.item.manage","live":true},
@@ -85,7 +86,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Wholesale","label":"Scheme Claims","route":"/wholesale/scheme-claims","edition":"W","features":["WHS-14"],"permission":"returns.claim.view","live":true},
   {"group":"Wholesale","label":"Delivery Planning","route":"/wholesale/delivery-planning","edition":"W","features":["WHS-12"],"permission":"sales.challan.view","live":true},
   {"group":"Wholesale","label":"Routes","route":"/wholesale/routes","edition":"W","features":["WHS-11"],"permission":"sales.challan.view","live":true},
-  {"group":"Wholesale","label":"Wholesale Invoice","route":"/wholesale/invoices/[id]","edition":"W","features":["WHS-03","WHS-06","WHS-15","WHS-16","DOC-06"],"permission":"sales.invoice.view","live":false},
+  {"group":"Wholesale","label":"Wholesale Invoices","route":"/wholesale/invoices","edition":"W","features":["WHS-03","WHS-06","WHS-15","WHS-16","DOC-06"],"permission":"sales.invoice.view","live":true},
   {"group":"Wholesale","label":"Bulk Billing","route":"/wholesale/billing","edition":"W","features":["WHS-03","WHS-06","WHS-07"],"shortcut":"G W","permission":"sales.invoice.create","live":true},
   {"group":"Wholesale","label":"Distributor Pricing","route":"/wholesale/pricing","edition":"W","features":["PRC-02","PRC-03","PRC-11"],"permission":"pricing.rule.view","live":true},
   {"group":"Wholesale","label":"Price Lists","route":"/wholesale/price-lists","edition":"W","features":["PRC-02","PRC-03"],"permission":"pricing.pricelist.view","live":true},
@@ -102,6 +103,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Finance","label":"Day Book","route":"/finance/day-book","edition":"B","features":["ACC-06"],"permission":"accounting.books.view","live":true},
   {"group":"Finance","label":"Bank Book","route":"/finance/bank-book","edition":"B","features":["ACC-06","ACX-08"],"permission":"accounting.books.view","live":true},
   {"group":"Finance","label":"Receipts","route":"/finance/receipts","edition":"B","features":["ACC-01","ACC-14"],"permission":"payment.customer.view","live":true},
+  {"group":"Finance","label":"Online Payments","route":"/finance/online-payments","edition":"B","features":["POS-08"],"permission":"payment.online.view","live":true},
   {"group":"Finance","label":"Cheques","route":"/finance/cheques","edition":"B","features":["ACC-16"],"permission":"payment.cheque.view","live":true},
   {"group":"Finance","label":"Period Lock","route":"/finance/period-lock","edition":"B","features":["PLT-23"],"permission":"tenancy.periodlock.view","live":true},
   {"group":"Finance","label":"Year Closing","route":"/finance/year-closing","edition":"B","features":["PLT-04"],"permission":"accounting.yearclose.view","live":true},
@@ -170,6 +172,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"GST & Compliance","label":"Invoice Management","route":"/gst/ims","edition":"B","features":["GST-14"],"permission":"taxation.report.view","live":true},
   {"group":"GST & Compliance","label":"Reverse Charge","route":"/gst/rcm","edition":"B","features":["GST-12"],"permission":"taxation.report.view","live":true},
   {"group":"GST & Compliance","label":"GSTR-9 Summary","route":"/gst/gstr-9","edition":"B","features":["GST-13"],"permission":"taxation.report.view","live":true},
+  {"group":"GST & Compliance","label":"Composition Returns","route":"/gst/composition","edition":"B","features":["GST-07"],"permission":"taxation.report.view","live":true},
   {"group":"GST & Compliance","label":"E-invoice & E-way Bill","route":"/gst/e-invoices","edition":"W","features":["WHS-06","WHS-07","GST-06"],"permission":"sales.invoice.view","also":["/gst/eway-bills"],"live":true},
   {"group":"GST & Compliance","label":"Statutory Registers","route":"/compliance/registers","edition":"R","features":["CMP-01","CMP-02","CMP-10"],"shortcut":"G Z","permission":"compliance.register.view","live":true},
   {"group":"GST & Compliance","label":"Schedule X Records","route":"/compliance/registers/x","edition":"R","features":["CMP-02"],"permission":"compliance.register.view","live":true},
@@ -227,7 +230,7 @@ export const NAV_ITEMS: readonly NavItemSpec[] = [
   {"group":"Administration","label":"Tenant Health","route":"/admin/health","edition":"B","features":["PLT-40"],"permission":"tenancy.health.view","live":true},
 ];
 
-/** MENO staff sidebar (NAVIGATION.md "Platform sidebar"). */
+/** Marunthagam staff sidebar (NAVIGATION.md "Platform sidebar"). */
 export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Overview","label":"Platform dashboard","route":"/platform","edition":"B","features":["DSH-09","PLT-15"],"permission":"platform.customer.view","live":true},
   {"group":"Customers","label":"Onboarding pipeline","route":"/platform/onboarding","edition":"B","features":["PLT-28"],"permission":"platform.customer.view","live":true},
@@ -236,6 +239,7 @@ export const PLATFORM_ITEMS: readonly NavItemSpec[] = [
   {"group":"Operations","label":"Reference data","route":"/platform/reference-data","edition":"B","features":["PLT-22"],"permission":"platform.reference.view","live":true},
   {"group":"Operations","label":"Feature flags & releases","route":"/platform/releases","edition":"B","features":["PLT-39"],"permission":"platform.release.view","live":true},
   {"group":"Operations","label":"Reliability","route":"/platform/reliability","edition":"B","features":["PLT-41","PLT-43","SEC-15"],"permission":"platform.reliability.view","live":true},
+  {"group":"Operations","label":"Email templates","route":"/platform/email-templates","edition":"B","features":["NTF-09"],"permission":"platform.email.manage","live":true},
   {"group":"Security","label":"Security assurance","route":"/platform/security","edition":"B","features":["PLT-44","SEC-07","SEC-08","SEC-10","SEC-14"],"permission":"platform.security.view","live":true},
   {"group":"Security","label":"Privileged access","route":"/platform/privileged-access","edition":"B","features":["SEC-06"],"permission":"platform.privileged.view","live":true},
   {"group":"Security","label":"Keys & secrets","route":"/platform/keys","edition":"B","features":["SEC-03","SEC-04"],"permission":"platform.security.view","live":true},

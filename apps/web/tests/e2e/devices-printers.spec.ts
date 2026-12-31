@@ -37,7 +37,7 @@ test.describe("printer profiles and counters", () => {
     // Honest empty states and the note about what is not built.
     await expect(page.getByTestId("printer-profile-empty")).toBeVisible();
     await expect(page.getByTestId("counter-empty")).toBeVisible();
-    await expect(page.getByTestId("desktop-note")).toContainText("come with the desktop app (not built yet)");
+    await expect(page.getByTestId("desktop-note")).toContainText("work in the desktop app");
 
     // Validation in the form: empty, then too many copies (the limit comes from the API).
     await page.getByTestId("printer-profile-add").click();
@@ -156,6 +156,7 @@ test.describe("printer profiles and counters", () => {
     await page.goto("/dashboard/");
     await signOut(page);
     await signIn(page, "priya@e2e.test", "x");
+    await expect(page).not.toHaveURL(/\/login\//);
     await page.goto("/onboarding/devices/");
     await expect(page.getByTestId("printer-profile-add")).toHaveCount(0);
     await expect(page.getByText(/permission/i).first()).toBeVisible();

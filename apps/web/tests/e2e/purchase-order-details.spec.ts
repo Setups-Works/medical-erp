@@ -20,6 +20,29 @@ async function createDraft(page: Page) {
 }
 
 test.describe("purchase order details", () => {
+  test("an issued order is emailed to the supplier and every attempt is listed", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto(SAMPLE);
+    await expect(page.getByTestId("po-title")).toHaveText("HO/26-27/900001");
+    await expect(page.getByTestId("po-send")).toHaveCount(0);
+    await page.getByTestId("po-page-issue").click();
+    await page.getByTestId("confirm-action").click();
+
+    await page.evaluate(() => sessionStorage.setItem("meno.mock.purchaseorders", "mailfail"));
+    await page.getByTestId("po-email").click();
+    await expect(page.getByText("It goes to orders@sample.test")).toBeVisible();
+    await page.getByTestId("confirm-action").click();
+    await expect(page.getByText("The order could not be emailed.")).toBeVisible();
+    await expect(page.getByTestId("po-emails")).toContainText("Could not be emailed to orders@sample.test");
+
+    await page.evaluate(() => sessionStorage.removeItem("meno.mock.purchaseorders"));
+    await page.getByTestId("po-email").click();
+    await page.getByTestId("confirm-action").click();
+    await expect(page.getByTestId("po-emails")).toContainText("Emailed to orders@sample.test");
+    await expect(page.getByTestId("po-email")).toHaveText("Email it again");
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+
   test("opens from the list and shows the order, its lines and an honest receiving note", async ({ page }) => {
     await signUpThroughForm(page);
     await createDraft(page);
@@ -33,8 +56,7 @@ test.describe("purchase order details", () => {
     await expect(page.getByTestId("po-subtotal")).toContainText(/\d/);
     await expect(page.getByTestId("po-step-created")).toBeVisible();
     await expect(page.getByTestId("po-step-issued")).toHaveCount(0);
-    await expect(page.getByTestId("po-receiving")).toContainText("Received quantity for each line is not available yet");
-    await expect(page.getByTestId("po-receiving")).not.toContainText(/partly received:|0\.000/);
+    await expect(page.getByTestId("po-receiving")).toContainText("Not issued yet");
     await page.getByTestId("po-supplier-link").click();
     await expect(page).toHaveURL(/\/masters\/suppliers\/detail\/\?id=/);
   });

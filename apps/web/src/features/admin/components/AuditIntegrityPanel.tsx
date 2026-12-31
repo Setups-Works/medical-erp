@@ -1,6 +1,6 @@
 "use client";
 
-import { Button, Callout, Card, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useAuditIntegrity, useVerifyAudit } from "@/features/reports/queries";
 import { formatDateTime } from "@/features/reports/utils";
@@ -51,7 +51,7 @@ export function AuditIntegrityPanel() {
             </Callout>
           ) : (
             <Callout tone="critical">
-              {result.reason} Keep the database as it is and tell your MENO administrator: this is a serious finding.
+              {result.reason} Keep the database as it is and tell your Marunthagam administrator: this is a serious finding.
             </Callout>
           )}
         </div>

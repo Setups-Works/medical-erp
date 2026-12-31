@@ -2,9 +2,9 @@
 
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import type { SupplierOfferList } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@meno/ui";
-import { supplierOfferListForm } from "@meno/validation";
+import type { SupplierOfferList } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@marunthagam/ui";
+import { supplierOfferListForm } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -119,7 +119,7 @@ function LoadForm({ lists, onClose, onLoaded }: Omit<Props, "open">) {
             searching={hits.isFetching}
             active={Boolean(searchTerm(text))}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
-            emptyText="No active supplier matches. Add them under Suppliers first."
+            emptyText="No active supplier matches." emptyAdd="supplier"
             required
             onPick={(id) => {
               setSupplier({ id, name: hits.data?.items?.find((s) => s.id === id)?.name ?? "" });

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { ledgerHref, sourceHref, sourceLabel } from "../documentLinks";
 import { useVoucher } from "../booksQueries";

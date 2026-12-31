@@ -1,4 +1,4 @@
-# Runbook: roll back meno-api
+# Runbook: roll back marunthagam-api
 
 Owner: Jeeva. When: the deploy smoke test failed, or a release misbehaves.
 

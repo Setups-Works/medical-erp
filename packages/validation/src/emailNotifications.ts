@@ -1,5 +1,5 @@
 /**
- * Email notification settings (NTF-02). Mirrors EmailSettingService in meno-api and the `email_setting` table:
+ * Email notification settings (NTF-02). Mirrors EmailSettingService in marunthagam-api and the `email_setting` table:
  * the sender name goes into the From header (2 to 60 characters, none of < > " @ , ; : or control characters), the
  * reply-to and test addresses are plain addresses of at most 254 characters, trimmed and lower-cased. Blank sender
  * name / reply-to mean "none". Same messages as the API.

@@ -1,7 +1,7 @@
 "use client";
 
-import type { GiftVoucher } from "@meno/api-client";
-import { formatDate, formatMoney } from "@meno/ui";
+import type { GiftVoucher } from "@marunthagam/api-client";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 import { PrintOnly } from "@/features/platform/components/PrintOnly";
 import { InvoiceQr } from "@/features/sales/components/InvoiceQr";
 

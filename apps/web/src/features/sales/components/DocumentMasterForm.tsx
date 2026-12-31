@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError, type DocumentMaster } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Textarea } from "@meno/ui";
-import { DOCUMENT_MASTER_FIELDS, documentMasterForm, type DocumentMasterFormInput, type DocumentMasterFormValues, type DocumentMasterKind } from "@meno/validation";
+import { isApiError, type DocumentMaster } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Textarea } from "@marunthagam/ui";
+import { DOCUMENT_MASTER_FIELDS, documentMasterForm, type DocumentMasterFormInput, type DocumentMasterFormValues, type DocumentMasterKind } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { blankMasterForm, formToRequest, formToUpdateRequest, masterInfo, masterToForm } from "../masters";
 import { useCreateDocumentMaster, useUpdateDocumentMaster } from "../queries";
@@ -37,7 +37,7 @@ const API_FIELDS = {
 
 /**
  * Add or edit one master of any kind (DOC-04). The fields shown are the ones the kind carries; the rules come from
- * @meno/validation and are checked again by the API. Whether a code or name is free is the API's answer, shown under the
+ * @marunthagam/validation and are checked again by the API. Whether a code or name is free is the API's answer, shown under the
  * field. Esc closes the form.
  */
 export function DocumentMasterForm({ kind, master, onDone }: { kind: DocumentMasterKind; master?: DocumentMaster; onDone: () => void }) {
@@ -78,7 +78,7 @@ export function DocumentMasterForm({ kind, master, onDone }: { kind: DocumentMas
       {formError && <Callout tone="critical">{formError}</Callout>}
       <div className="grid gap-3 md:grid-cols-2">
         {carries.includes("code") && (
-          <Field label="Code" error={errors.code?.message} hint="1 to 10 letters or digits, for example RV1." required>
+          <Field label="Code" error={errors.code?.message} hint={kind === "payment-modes" ? "1 to 10 letters or digits. Use CASH for cash: only that code goes to your cash ledger, the rest go to the bank." : "1 to 10 letters or digits, for example RV1."} required>
             <Input autoComplete="off" autoFocus maxLength={10} className="font-mono uppercase" data-testid="master-code" {...form.register("code")} />
           </Field>
         )}

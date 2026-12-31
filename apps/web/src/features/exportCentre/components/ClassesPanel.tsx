@@ -1,7 +1,7 @@
 "use client";
 
-import type { ExportFieldClass } from "@meno/api-client";
-import { Badge, Callout, DataTable, type TableColumn } from "@meno/ui";
+import type { ExportFieldClass } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, type TableColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useExportFields, useExportOptions } from "../queries";
 import { CLASS_TINT } from "../utils";

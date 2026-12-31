@@ -1,7 +1,7 @@
 /**
  * MSW handlers for /platform/privileged-access (SEC-06): hardware keys, just-in-time elevation, the two-person rule and
- * the break-glass account. Local dev and e2e only; same paths, codes and rules as meno-api's PrivilegedAccessService.
- * In memory: a reload starts again. The signed-in mock staff member is "MENO Admin"; the others are seeded so there is
+ * the break-glass account. Local dev and e2e only; same paths, codes and rules as marunthagam-api's PrivilegedAccessService.
+ * In memory: a reload starts again. The signed-in mock staff member is "Marunthagam Admin"; the others are seeded so there is
  * someone else to approve (a request is never decided by the person who made it).
  */
 import { http, HttpResponse } from "msw";
@@ -138,7 +138,7 @@ export const platformPrivilegedHandlers = [
   http.post(`${API}/auth/mfa/keys/options`, ({ request }) => {
     if (!staffToken(request)) return new HttpResponse(null, { status: 401 });
     if (state.keys.length >= 5) return problem(409, "PRIVILEGED_KEY_LIMIT", "You can register up to 5 keys.");
-    return HttpResponse.json({ challengeId: id(), publicKey: { challenge: "bW9jay1jaGFsbGVuZ2U", rp: { id: "localhost", name: "MENO staff" }, user: { id: "dXNlcg", name: STAFF.email, displayName: STAFF.fullName }, pubKeyCredParams: [{ type: "public-key", alg: -7 }], timeout: 300000, attestation: "none", excludeCredentials: [], authenticatorSelection: { authenticatorAttachment: "cross-platform", residentKey: "discouraged", userVerification: "discouraged" } } });
+    return HttpResponse.json({ challengeId: id(), publicKey: { challenge: "bW9jay1jaGFsbGVuZ2U", rp: { id: "localhost", name: "Marunthagam staff" }, user: { id: "dXNlcg", name: STAFF.email, displayName: STAFF.fullName }, pubKeyCredParams: [{ type: "public-key", alg: -7 }], timeout: 300000, attestation: "none", excludeCredentials: [], authenticatorSelection: { authenticatorAttachment: "cross-platform", residentKey: "discouraged", userVerification: "discouraged" } } });
   }),
   http.post(`${API}/auth/mfa/keys`, async ({ request }) => {
     if (!staffToken(request)) return new HttpResponse(null, { status: 401 });

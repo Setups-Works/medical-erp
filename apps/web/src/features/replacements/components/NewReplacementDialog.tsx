@@ -1,16 +1,16 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
-import { Button, Callout, Dialog, DialogContent, Field, Input, Textarea } from "@meno/ui";
-import { REPLACEMENT_NOTES_DEFAULT_MAX, replacementNotesFor, replacementQty } from "@meno/validation";
+import { Button, Callout, Dialog, DialogContent, Field, Input, Textarea } from "@marunthagam/ui";
+import { REPLACEMENT_NOTES_DEFAULT_MAX, replacementNotesFor, replacementQty } from "@marunthagam/validation";
+import { SetupFix } from "@/components/SetupFix";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useCreateReplacement, useReplacementOptions, useReturnLines } from "../queries";
-import { NUMBER_SERIES_HREF, isSeriesMissing, replacementError } from "../utils";
+import { isSeriesMissing, replacementError } from "../utils";
 
 /** Promise replacement goods: find the customer, then type how many of each returned line will be replaced. The server re-checks every quantity. */
 export function NewReplacementDialog({ open, onClose, onCreated }: { open: boolean; onClose: () => void; onCreated: (id: string, docNo: string) => void }) {
@@ -77,9 +77,8 @@ function Form({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
     >
       <div className="flex flex-col gap-3" data-testid="rpl-new-form">
         {error && (
-          <Callout tone="critical">
+          <Callout tone="critical" action={error.series && <SetupFix need="numbering" onAdded={() => setError(null)} />}>
             {error.message}
-            {error.series && <> <Link href={NUMBER_SERIES_HREF} className="underline underline-offset-4">Set up the number series</Link>.</>}
           </Callout>
         )}
         {customer ? (
@@ -99,7 +98,7 @@ function Form({ onClose, onCreated }: { onClose: () => void; onCreated: (id: str
             searching={hits.isFetching}
             active={Boolean(q)}
             error={hits.isError ? problemMessage(hits.error, "Couldn’t search the customers.") : null}
-            emptyText="No active customer matches."
+            emptyText="No active customer matches." emptyAdd="customer"
             onPick={(id) => setCustomer({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}
           />
         )}

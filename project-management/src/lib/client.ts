@@ -24,7 +24,7 @@ export async function api<T = unknown>(url: string, init?: RequestInit & { json?
   return data as T;
 }
 
-const fetcher = <T,>(url: string) => api<T>(url);
+export const fetcher = <T,>(url: string) => api<T>(url);
 
 export const useMe = () => useSWR<UserT>("/api/auth/me", fetcher);
 export const useUsers = () => useSWR<UserT[]>("/api/users", fetcher);

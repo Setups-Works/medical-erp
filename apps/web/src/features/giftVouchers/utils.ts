@@ -1,6 +1,6 @@
-import type { GiftVoucher, Offer, OfferRequest } from "@meno/api-client";
-import { formatDate, type Tint } from "@meno/ui";
-import type { FlashSaleValues } from "@meno/validation";
+import type { GiftVoucher, Offer, OfferRequest } from "@marunthagam/api-client";
+import { formatDate, type Tint } from "@marunthagam/ui";
+import type { FlashSaleValues } from "@marunthagam/validation";
 
 export const VOUCHER_VIEW = "sales.voucher.view";
 export const VOUCHER_MANAGE = "sales.voucher.manage";
@@ -19,13 +19,13 @@ const STATES: Record<string, { label: string; tint: Tint }> = {
 export const STATE_OPTIONS = [{ value: ALL, label: "All" }, ...Object.entries(STATES).map(([value, s]) => ({ value, label: s.label }))];
 export const voucherBadge = (state: string | undefined) => STATES[state ?? ""] ?? { label: "", tint: "slate" as Tint };
 
-const ENTRIES: Record<string, string> = { SALE: "Sold", REDEEM: "Paid a bill", REFUND: "Money given back", EXPIRE: "Expired balance taken as income" };
+const ENTRIES: Record<string, string> = { SALE: "Sold", RETURN: "Kept from a sales return", REDEEM: "Paid a bill", REFUND: "Money given back", EXPIRE: "Expired balance taken as income" };
 export const entryLabel = (kind: string | undefined) => ENTRIES[kind ?? ""] ?? "";
 
-/** What can still be done: a refund only while nothing was spent, closing only once expired. */
+/** What can still be done: a refund only while nothing was spent (what is left of an exchanged return at any time), closing only once expired. */
 export function voucherActions(v: GiftVoucher) {
   const open = v.state === "ACTIVE" || v.state === "EXPIRED";
-  return { refund: open && v.balance === v.value, extend: open, close: v.state === "EXPIRED" };
+  return { refund: open && Number(v.balance) > 0 && (v.fromReturn === true || v.balance === v.value), extend: open, close: v.state === "EXPIRED" };
 }
 
 /** "23 Dec 2026, 20:00 – 24 Dec 2026, 08:00" */

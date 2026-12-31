@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CeilingEntry } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, SearchInput, Segmented, formatDate, type DataColumn } from "@meno/ui";
+import type { CeilingEntry } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, SearchInput, Segmented, formatDate, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";

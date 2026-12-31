@@ -154,7 +154,7 @@ export function DrugDbSearch() {
             role="listbox"
             className="absolute z-20 mt-1 max-h-[340px] w-full overflow-y-auto rounded-tile bg-raised py-1 shadow-pop"
           >
-            {results.length === 0 && <li className="px-3 py-2 text-[13px] text-ink-3">No medicine found. In MENO: quick-create by hand.</li>}
+            {results.length === 0 && <li className="px-3 py-2 text-[13px] text-ink-3">No medicine found. In Marunthagam: quick-create by hand.</li>}
             {results.map((r, i) => (
               <li
                 key={r.product_id}

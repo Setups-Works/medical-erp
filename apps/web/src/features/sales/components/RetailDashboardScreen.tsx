@@ -1,7 +1,7 @@
 "use client";
 
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, formatMoney, PageHeader, Skeleton } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, formatMoney, PageHeader, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useRetailDashboard } from "../queries";
 import { SALES_INVOICE_PERMISSION, sortTiles, tileNote, tileTitle, tileView } from "../utils";

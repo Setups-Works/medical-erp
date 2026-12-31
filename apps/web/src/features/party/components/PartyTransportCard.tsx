@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { PartyTransportDefaults } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, Select, Skeleton } from "@meno/ui";
-import { partyTransportForm, type PartyTransportFormValues } from "@meno/validation";
+import type { PartyTransportDefaults } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, Select, Skeleton } from "@marunthagam/ui";
+import { partyTransportForm, type PartyTransportFormValues } from "@marunthagam/validation";
 import { useDocumentMasters } from "@/features/sales/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

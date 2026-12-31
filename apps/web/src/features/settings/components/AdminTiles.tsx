@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Icon } from "@meno/ui";
+import { Icon } from "@marunthagam/ui";
 import { ADMIN_TILES } from "../utils";
 
 /** The admin pages the person may open (already filtered by permission), as links. */

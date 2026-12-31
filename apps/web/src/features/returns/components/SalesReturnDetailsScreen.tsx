@@ -4,25 +4,26 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { d } from "@meno/billing-engine";
-import { isApiError, type SalesReturnDetail, type SalesReturnLine } from "@meno/api-client";
-import { Badge, Button, Callout, Card, ConfirmDialog, Field, PageHeader, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { d } from "@marunthagam/billing-engine";
+import { isApiError, type SalesReturnDetail, type SalesReturnLine } from "@marunthagam/api-client";
+import { Button, Callout, Card, ConfirmDialog, Field, PageHeader, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePostSalesReturn, useSalesReturn, useSalesReturnOptions } from "../salesReturnQueries";
-import { SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, customerLabel, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
+import { EXCHANGE, NO_BILL, NO_BILL_POST_PERMISSION, SALES_RETURNS_HREF, SALES_RETURN_PERMISSION, canEditReturn, customerLabel, editReturnHref, exchangeBillHref, plainNumber, restockMark, salesReturnErrorMessage } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
 /**
  * Sales return details (/sales/returns/[id], RET-01), served at /sales/returns/detail?id= because the static
  * export can't pre-render ids (ADR-0003): the return's header (number, date, status, branch, customer or walk-in,
  * reason, notes, the invoice it goes against), every line with a mark of whether
- * it goes back to stock and the totals. A draft is posted here (returns.sales.manage). Needs returns.sales.view; the API
+ * it goes back to stock and the totals. A draft is posted or changed here (returns.sales.manage). Needs returns.sales.view; the API
  * checks every call. Esc goes back to the list.
  */
 export function SalesReturnDetailsScreen() {
-  const id = useSearchParams().get("id") ?? "";
+  const params = useSearchParams();
+  const id = params.get("id") ?? "";
   const router = useRouter();
   const permissions = usePermissions();
   const canView = permissions.has(SALES_RETURN_PERMISSION);
@@ -52,7 +53,7 @@ export function SalesReturnDetailsScreen() {
       title={
         <span className="inline-flex flex-wrap items-center gap-2">
           <span data-testid="sr-title">{r?.returnNo ?? "Sales return"}</span>
-          {r && <Badge tint={status.tint}>{status.label}</Badge>}
+          {r && <StatusText tint={status.tint}>{status.label}</StatusText>}
         </span>
       }
       description={r ? `Goods brought back by ${customerLabel(r.customerName)}.` : "What came back, and where the return stands."}
@@ -125,7 +126,8 @@ export function SalesReturnDetailsScreen() {
       <Summary ret={r} />
       <Lines ret={r} />
       <Totals ret={r} />
-      {r.status === "DRAFT" && <PostReturn ret={r} />}
+      {r.status === "DRAFT" && <PostReturn ret={r} exchange={params.has("exchange")} />}
+      {r.exchange && <ExchangeCard ret={r} />}
       <Link href={SALES_RETURNS_HREF} className="text-[13px] text-ink underline" data-testid="sr-back-bottom">
         Back to sales returns
       </Link>
@@ -162,6 +164,8 @@ function Summary({ ret: r }: { ret: SalesReturnDetail }) {
               <span className="font-mono">{r.invoice.docNo}</span>
               {r.invoice.docDate ? <span className="ml-2 text-ink-3">{formatDate(r.invoice.docDate)}</span> : null}
             </span>
+          ) : r.noBill ? (
+            <span data-testid="sr-nobill">{NO_BILL}</span>
           ) : (
             "None"
           )}
@@ -301,23 +305,71 @@ function Row({ label, value, testid }: { label: string; value?: string; testid: 
   );
 }
 
+/** POS-12: what the exchanged goods are worth, and the bill that uses it. */
+function ExchangeCard({ ret: r }: { ret: SalesReturnDetail }) {
+  const router = useRouter();
+  const permissions = usePermissions();
+  const credit = r.exchange;
+  const left = d(credit?.balance ?? "0").gt(0);
+  return (
+    <Card className="flex flex-col items-start gap-3" data-testid="sr-exchange">
+      <h2 className="text-[13.5px] font-medium text-ink">Exchange</h2>
+      <p className="text-[13px] text-ink-2">
+        {left ? (
+          <>
+            <b className="font-medium tabular-nums text-ink" data-testid="sr-exchange-left">{formatMoney(credit?.balance)}</b> of {formatMoney(credit?.value)} is left for the customer&rsquo;s next bill, until {formatDate(credit?.expiresOn ?? "")}.
+            If they take nothing more, give it back on{" "}
+            <Link href="/crm/vouchers/" className="underline hover:text-ink">Gift vouchers</Link>.
+          </>
+        ) : (
+          "All of it has been used or paid back."
+        )}
+      </p>
+      {left && credit?.code && (
+        <p className="text-[13px] text-ink-3">
+          Code <span className="font-mono text-ink select-all" data-testid="sr-exchange-code">{credit.code}</span>. It is as good as cash: give it only to the customer.
+        </p>
+      )}
+      {left && permissions.has("sales.bill.create") && (
+        <Button onClick={() => router.push(exchangeBillHref(r.id ?? ""))} data-testid="sr-exchange-bill">Start the new bill</Button>
+      )}
+    </Card>
+  );
+}
+
 /** Post a draft: how the customer is settled, then stock back and the credit note. A posted return can't be changed. */
-function PostReturn({ ret: r }: { ret: SalesReturnDetail }) {
-  const canManage = usePermissions().has("returns.sales.manage");
+function PostReturn({ ret: r, exchange }: { ret: SalesReturnDetail; exchange: boolean }) {
+  const permissions = usePermissions();
+  const canManage = permissions.has("returns.sales.manage");
+  const canPostNoBill = permissions.has(NO_BILL_POST_PERMISSION);
   const options = useSalesReturnOptions(canManage);
   const post = usePostSalesReturn();
   const key = useIdempotencyKey();
-  const [settle, setSettle] = useState("");
+  const [settle, setSettle] = useState(exchange ? EXCHANGE : "");
   const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = (r.lines ?? []).some((l) => l.restockState === "PENDING");
-  // A walk-in has no account, so only a refund is offered.
-  const modes = (options.data?.settleModes ?? []).filter((m) => r.partyId || m.code === "REFUND");
+  // A walk-in has no account, so only a refund or an exchange is offered.
+  const modes = (options.data?.settleModes ?? []).filter((m) => r.partyId || m.code === "REFUND" || m.code === EXCHANGE);
 
   if (!canManage) return null;
+  if (r.noBill && !canPostNoBill) {
+    return (
+      <Callout tone="warning">
+        <span data-testid="sr-nobill-wait">This return has no bill. The owner or a branch manager checks the goods and posts it.</span>
+      </Callout>
+    );
+  }
   return (
     <Card className="flex flex-col items-start gap-3" data-testid="sr-post">
-      <h2 className="text-[13.5px] font-medium text-ink">Post this return</h2>
+      <div className="flex w-full flex-wrap items-center justify-between gap-2">
+        <h2 className="text-[13.5px] font-medium text-ink">Post this return</h2>
+        {canEditReturn(r) && (
+          <Link href={editReturnHref(r.id ?? "")} className="text-[13px] text-ink underline" data-testid="sr-edit">
+            Edit return
+          </Link>
+        )}
+      </div>
       {pending ? (
         <p className="text-[13px] text-ink-2">
           Mark every line saleable or not saleable in{" "}
@@ -341,7 +393,7 @@ function PostReturn({ ret: r }: { ret: SalesReturnDetail }) {
         open={confirming}
         onOpenChange={setConfirming}
         title={`Post ${r.returnNo}?`}
-        description="Saleable lines go back into stock and a credit note is raised. A posted return can't be edited or deleted."
+        description={`Saleable lines go back into stock and a credit note is raised.${r.noBill ? " Its GST is not taken back, because there is no bill to name." : ""}${settle === EXCHANGE ? " Its value is kept for the customer's next bill." : ""} A posted return can't be edited or deleted.`}
         confirmLabel="Post return"
         pending={post.isPending}
         onConfirm={async () => {

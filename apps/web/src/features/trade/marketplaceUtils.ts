@@ -1,7 +1,7 @@
-import { d, fixed } from "@meno/billing-engine";
-import type { MarketplaceItem, MarketplaceOffer, MarketplaceOrder } from "@meno/api-client";
-import { formatDate, type Tint } from "@meno/ui";
-import { supplierOfferLine, type SupplierOfferLineValues } from "@meno/validation";
+import { d, fixed } from "@marunthagam/billing-engine";
+import type { MarketplaceItem, MarketplaceOffer, MarketplaceOrder } from "@marunthagam/api-client";
+import { formatDate, type Tint } from "@marunthagam/ui";
+import { supplierOfferLine, type SupplierOfferLineValues } from "@marunthagam/validation";
 
 /** The columns a distributor's price list can have. Only the name and the rate are needed. */
 export const OFFER_FIELDS = [
@@ -83,7 +83,7 @@ export function placedStatus(o: MarketplaceOrder): { label: string; tint: Tint; 
     case "SENT":
       return { label: "Sent", tint: "green", next: o.salesOrderNo ? `Their number is ${o.salesOrderNo}.` : undefined };
     case "ISSUED":
-      return { label: "Ready to send", tint: "blue", next: "They are not on MENO. Open the order to send it to them." };
+      return { label: "Ready to send", tint: "blue", next: "They are not on Marunthagam. Open the order to send it to them." };
     case "APPROVAL":
       return { label: "Needs approval", tint: "amber", next: "It is above the approval limit. Issue it once it is approved." };
     case "WAITING":

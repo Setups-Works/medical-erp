@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { SsoSettings } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, Input, PageHeader, Select, Skeleton, Textarea, formatDate } from "@meno/ui";
-import { ssoDomains, ssoSettingsForm } from "@meno/validation";
+import type { SsoSettings } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, ConfirmDialog, Field, Input, PageHeader, Select, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
+import { ssoDomains, ssoSettingsForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateScimToken, useRevokeScimToken, useSaveSso, useSsoRoles, useSsoSettings } from "../queries";

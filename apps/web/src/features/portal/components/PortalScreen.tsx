@@ -2,7 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Button, Callout, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { isSignedOut, usePortalMe, usePortalSignOut } from "../queries";
 import { PortalLinkForm } from "./PortalLinkForm";
@@ -13,7 +13,7 @@ import { PortalShell } from "./PortalShell";
 import { PortalSignInForm } from "./PortalSignInForm";
 
 /**
- * /portal (WHS-10): a distributor's customer, who is not a MENO user, orders at its own rates and sees stock, schemes, its
+ * /portal (WHS-10): a distributor's customer, who is not a Marunthagam user, orders at its own rates and sees stock, schemes, its
  * orders and what it owes. `?link=` is the one-time link that sets the password; after that the shop code signs in.
  */
 export function PortalScreen() {

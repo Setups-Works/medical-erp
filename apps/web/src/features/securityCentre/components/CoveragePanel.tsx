@@ -1,7 +1,7 @@
 "use client";
 
-import type { SecurityAdmin, SecurityCentre } from "@meno/api-client";
-import { Card, DataTable, formatDate, type TableColumn } from "@meno/ui";
+import type { SecurityAdmin, SecurityCentre } from "@marunthagam/api-client";
+import { Card, DataTable, formatDate, type TableColumn } from "@marunthagam/ui";
 
 /** Passkey coverage (administrators and everyone) and who can manage users. */
 export function CoveragePanel({ centre }: { centre: SecurityCentre }) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Callout, PageHeader, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { usePlatformStaff } from "../session";
 import { useReliability } from "../reliabilityQueries";
@@ -12,7 +12,7 @@ import { ReliabilitySettingsPanel } from "./ReliabilitySettingsPanel";
 
 /**
  * /platform/reliability (PLT-41, PLT-43, SEC-15): is the service recoverable and fast? Recovery against the tier's RPO and RTO, the newest backup and its locked, encrypted copy in a second region, the timed restore drill and
- * the performance budgets CI enforces. MENO staff only. Seeing needs platform.reliability.view; recording and changing need platform.reliability.manage (the API checks every call).
+ * the performance budgets CI enforces. Marunthagam staff only. Seeing needs platform.reliability.view; recording and changing need platform.reliability.manage (the API checks every call).
  */
 export function ReliabilityScreen() {
   const staff = usePlatformStaff();

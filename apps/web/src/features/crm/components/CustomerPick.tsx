@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button } from "@meno/ui";
+import { Button } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -35,7 +35,7 @@ export function CustomerPick({ picked, onPick }: { picked: PickedCustomer | null
       searching={hits.isFetching}
       active={Boolean(q)}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
-      emptyText="No active customer matches."
+      emptyText="No active customer matches." emptyAdd="customer"
       onPick={(id) => onPick({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}
     />
   );

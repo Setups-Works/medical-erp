@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { IntelligenceCustomer, IntelligenceRulesUsed } from "@meno/api-client";
-import { Callout, Sheet, formatMoney } from "@meno/ui";
+import type { IntelligenceCustomer, IntelligenceRulesUsed } from "@marunthagam/api-client";
+import { Callout, Sheet, formatMoney } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useFlaggedCustomer } from "../queries";
 import { customerReason } from "../utils";
@@ -39,7 +39,7 @@ export function CustomerSheet({ row, branchId, rules, onClose }: Props) {
             </section>
           </>
         )}
-        {row?.id && <Link href={`/crm/customers/detail?id=${encodeURIComponent(row.id)}`} className="text-[13px] text-ink underline underline-offset-2">Open customer history</Link>}
+        {row?.id && <Link href={`/crm/customers/detail/?id=${encodeURIComponent(row.id)}`} className="text-[13px] text-ink underline underline-offset-2">Open customer history</Link>}
       </div>
     </Sheet>
   );

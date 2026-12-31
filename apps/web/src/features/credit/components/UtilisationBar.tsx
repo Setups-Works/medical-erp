@@ -1,4 +1,4 @@
-import { cn } from "@meno/ui";
+import { cn } from "@marunthagam/ui";
 import { barWidth, pctText } from "../utils";
 
 /**

@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { isApiError, type EmailSettings } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input } from "@meno/ui";
-import { emailReplyTo, emailSenderName } from "@meno/validation";
+import { isApiError, type EmailSettings } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input } from "@marunthagam/ui";
+import { emailReplyTo, emailSenderName } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import type { useSaveEmailSettings } from "../queries";
 import { EMAIL_KINDS, type EmailKind } from "../utils";
@@ -68,7 +68,7 @@ export function EmailSettingsForm({ settings, save }: { settings: EmailSettings;
           <Input type="email" inputMode="email" value={replyTo} maxLength={settings.emailMax ?? 254} onChange={(e) => setReplyTo(e.target.value)} data-testid="email-reply-to" />
         </Field>
       </div>
-      <p className="text-[12.5px] text-ink-3">Emails are sent from MENO&rsquo;s own address, with your sender name and reply-to on them.</p>
+      <p className="text-[12.5px] text-ink-3">Emails are sent from Marunthagam&rsquo;s own address, with your sender name and reply-to on them.</p>
 
       {formError && <Callout tone="critical">{formError}</Callout>}
       <div className="flex items-center gap-3">

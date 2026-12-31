@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { Badge, Button, Callout, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Badge, Button, Callout, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { keys } from "@/lib/query/keys";
 import { problemMessage } from "@/lib/problem";
 import { sessionStore } from "@/lib/session";
@@ -13,7 +13,7 @@ import { usePlatformStaff } from "../session";
 const ZONE = "Asia/Kolkata";
 
 /**
- * Support with consent (PLT-15): staff can look at a business only while its owner has allowed MENO support (Set-up help).
+ * Support with consent (PLT-15): staff can look at a business only while its owner has allowed Marunthagam support (Set-up help).
  * The session is read-only, short, and every call is recorded where the owner can read it. Nothing here changes data.
  */
 export function SupportPanel({ tenantId, businessName }: { tenantId: string; businessName: string }) {
@@ -60,7 +60,7 @@ export function SupportPanel({ tenantId, businessName }: { tenantId: string; bus
         </>
       ) : (
         <p className="text-[13px] text-ink-3" data-testid="support-not-granted">
-          {businessName} hasn&rsquo;t allowed MENO support to look at its account. Its owner can do that in Set-up help; it ends by itself.
+          {businessName} hasn&rsquo;t allowed Marunthagam support to look at its account. Its owner can do that in Set-up help; it ends by itself.
         </p>
       )}
       {open.isError && <Callout tone="critical">{problemMessage(open.error, "Couldn't open the support session.")}</Callout>}

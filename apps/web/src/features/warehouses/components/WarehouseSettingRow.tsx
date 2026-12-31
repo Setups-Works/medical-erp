@@ -3,9 +3,10 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { Warehouse, WarehouseBranchSetting } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Select } from "@meno/ui";
-import { NO_WAREHOUSE, warehouseSettingForm, type WarehouseSettingForm } from "@meno/validation";
+import type { Warehouse, WarehouseBranchSetting } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Select } from "@marunthagam/ui";
+import { NO_WAREHOUSE, warehouseSettingForm, type WarehouseSettingForm } from "@marunthagam/validation";
+import { SetupFix } from "@/components/SetupFix";
 import { applyApiError } from "@/lib/problem";
 import { useUpdateWarehouseSetting } from "../queries";
 import { formToSettingRequest, settingToForm } from "../utils";
@@ -40,7 +41,10 @@ export function WarehouseSettingRow({ setting, warehouses, canChange }: { settin
       </div>
       {formError && <Callout tone="critical">{formError}</Callout>}
       {warehouses.length === 0 ? (
-        <p className="text-[12.5px] text-ink-3">No active warehouses in this branch yet. Add them in Warehouse management.</p>
+        <div className="flex flex-wrap items-center gap-3 text-[12.5px] text-ink-3">
+          <p>No active warehouses in this branch yet.</p>
+          <SetupFix need="warehouse" />
+        </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Receives stock into" hint="Purchases land here unless a medicine has its own default." error={errors.defaultInWarehouseId?.message}>

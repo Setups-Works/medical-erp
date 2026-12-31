@@ -89,7 +89,7 @@ test.describe("prescription-linked billing", () => {
     await expect(page.locator("body")).not.toContainText("Synthetic Patient");
     await expect(page.locator("body")).not.toContainText("Synthetic Lane");
     await expect(page.locator("body")).not.toContainText("B-TEST-1");
-    await expect(page.getByTestId("pb-not-built")).toContainText("Stopping a sale until a prescription is captured");
+    await expect(page.getByTestId("pb-not-built")).toContainText("Linked to the wrong bill?");
 
     // One letter is not enough to search; two are.
     const search = page.getByRole("searchbox", { name: "Find the sale" });
@@ -104,6 +104,16 @@ test.describe("prescription-linked billing", () => {
 
     await expect(page.getByTestId("pb-linked")).toContainText("INV/26-27/2030");
     await expect(page.getByTestId("pb-link-panel")).toHaveCount(0);
+
+    // Wrong bill: a reason is needed, the link comes off, the old one stays in the history and another sale can be linked.
+    await page.getByTestId("pb-unlink-open").click();
+    await page.getByTestId("pb-unlink-save").click();
+    await expect(page.getByTestId("pb-unlink")).toContainText("Give a reason of at least 3 characters.");
+    await page.getByTestId("pb-unlink-reason").fill("Picked the wrong bill");
+    await page.getByTestId("pb-unlink-save").click();
+    await expect(page.getByTestId("pb-linked")).toHaveCount(0);
+    await expect(page.getByTestId("pb-removed")).toContainText("INV/26-27/2030: Picked the wrong bill");
+    await expect(page.getByTestId("pb-link-panel")).toBeVisible();
   });
 
   test("says so in plain words when someone else changed or linked it first", async ({ page }) => {

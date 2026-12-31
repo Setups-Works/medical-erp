@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-// ---------------------------------------------------------------- collection sheet (WHS-21): mirrors CollectionRules in meno-api
+// ---------------------------------------------------------------- collection sheet (WHS-21): mirrors CollectionRules in marunthagam-api
 
 export const COLLECTION_NOTES_DEFAULT_MAX = 300;
 export const COLLECTION_REFERENCE_DEFAULT_MAX = 40;

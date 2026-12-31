@@ -3,7 +3,7 @@
 ```mermaid
 sequenceDiagram
     participant IM as Inventory manager
-    participant M as MENO
+    participant M as Marunthagam
     participant S as Supplier
     M->>IM: Near-expiry dashboard (90/60/30 days), grouped by supplier
     IM->>M: Select batches → create expiry return

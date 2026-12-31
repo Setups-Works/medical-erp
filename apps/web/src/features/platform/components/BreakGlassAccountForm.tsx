@@ -3,8 +3,8 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { Button, Callout, Field, Input, PasswordInput } from "@meno/ui";
-import { breakGlassAccount, type BreakGlassAccountForm as FormValues, type BreakGlassAccountValues } from "@meno/validation";
+import { Button, Callout, Field, Input, PasswordInput } from "@marunthagam/ui";
+import { breakGlassAccount, type BreakGlassAccountForm as FormValues, type BreakGlassAccountValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateBreakGlassAccount } from "../privilegedQueries";
 

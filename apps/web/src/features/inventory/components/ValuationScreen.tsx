@@ -1,9 +1,10 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import type { ValuationLine } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@meno/ui";
-import { valuationFilter } from "@meno/validation";
+import type { ValuationLine } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
+import { valuationFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { indiaToday } from "@/features/platform/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -11,13 +12,13 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { ExportButton } from "@/features/reports/components/ExportButton";
 import { VALUATION_PAGE_SIZE, useValuation, type ValuationGroupBy } from "../queries";
-import { GROUP_OPTIONS, VALUATION_METHOD_NOTE, VALUATION_VIEW, batchesText, formatQty, groupHeader, isSearchTooShort, missingCostText } from "../utils";
+import { GROUP_OPTIONS, VALUATION_VIEW, batchesText, formatQty, groupHeader, isSearchTooShort, missingCostText, valuationMethodNote } from "../utils";
 
 /**
  * Stock valuation (/inventory/valuation, INV-10): what the stock was worth on a date, by branch or by medicine, with totals
  * for the whole filter. The date is a picker that cannot go past today (Zod `valuationFilter` repeats the rule and the API
  * answers INVENTORY_AS_ON_DATE_INVALID). Money and quantities are shown from the API's strings. The method is said in words
- * (landed cost per batch, rule to be confirmed) and batches with no cost, which count as 0, are flagged. Read-only; needs
+ * (the setting stock.valuation_method) and batches with no cost, which count as 0, are flagged. Read-only; needs
  * inventory.valuation.view. "/" focuses search, Esc clears it.
  */
 export function ValuationScreen() {
@@ -113,7 +114,12 @@ export function ValuationScreen() {
         <div className="flex flex-col gap-3">
           <Pagination page={page} size={VALUATION_PAGE_SIZE} totalItems={data?.totalItems ?? 0} totalPages={data?.totalPages ?? 0} onPageChange={setPage} busy={valuation.isFetching} noun={groupBy === "MEDICINE" ? "medicines" : "branches"} />
           <p className="text-[12.5px] text-ink-3" data-testid="valuation-method">
-            {VALUATION_METHOD_NOTE}
+            {valuationMethodNote(data?.method)}{" "}
+            {permissions.has("tenancy.settings.manage") && (
+              <Link href="/admin/" className="underline underline-offset-2 hover:text-ink">
+                Change the method in Settings
+              </Link>
+            )}
           </p>
         </div>
       }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { PageHeader, Segmented } from "@meno/ui";
+import { PageHeader, Segmented } from "@marunthagam/ui";
 import { BankDashboard } from "./BankDashboard";
 import { BooksGate } from "./BooksGate";
 import { MoneyBookView } from "./MoneyBookView";

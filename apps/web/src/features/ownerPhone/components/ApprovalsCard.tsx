@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ApprovalSummary } from "@meno/api-client";
-import { Button, EmptyState, formatDate } from "@meno/ui";
+import type { ApprovalSummary } from "@marunthagam/api-client";
+import { Button, EmptyState, formatDate } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { ApprovalDetail, valueText } from "@/features/approvals/components/ApprovalsScreen";
 import { CardState } from "@/features/dashboard/components/home/CardState";

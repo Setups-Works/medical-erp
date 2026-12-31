@@ -172,7 +172,7 @@ export default function AllPages() {
         title="All pages, features and prompts"
         subtitle={
           <>
-            Every page of every phase, the features it must deliver, and one prompt that makes the AI finish <b>all</b> of them. See the whole plan on <Link href="/ship" className="underline">Ship MENO</Link>.
+            Every page of every phase, the features it must deliver, and one prompt that makes the AI finish <b>all</b> of them. See the whole plan on <Link href="/ship" className="underline">Ship Marunthagam</Link>.
           </>
         }
       />

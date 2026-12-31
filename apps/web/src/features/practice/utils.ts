@@ -1,4 +1,4 @@
-import type { PracticeStepView, PracticeView } from "@meno/api-client";
+import type { PracticeStepView, PracticeView } from "@marunthagam/api-client";
 
 /** Practice mode words (AUT-12). The API sends status, steps and codes; the sentences are the UI's job. */
 export const COMPANY_TEXT =
@@ -25,7 +25,7 @@ export const STATUS_TITLE: Record<PracticeStatus, string> = {
 };
 
 export const STATUS_HELP: Record<PracticeStatus, string> = {
-  NOT_STARTED: "Practice is optional. Start it when you want to try MENO before real bills.",
+  NOT_STARTED: "Practice is optional. Start it when you want to try Marunthagam before real bills.",
   ACTIVE: "Open a step to do it in the practice company. You can end practice at any time.",
   ENDED: "You can start practice again whenever you like. You get a new practice company.",
 };

@@ -14,7 +14,7 @@ Full split: [OWNERSHIP_MATRIX.md](../../OWNERSHIP_MATRIX.md).
 - `docs/product/` (FEATURES, PAGES, ROLES_AND_DASHBOARDS, GLOSSARY, VISION, COVERAGE)
 - `docs/business-requirements/` (BRD, FRS, user stories), `docs/workflows/`, `docs/compliance/`
 - The **values** in `contracts/test-vectors/` (Ashok owns the format)
-- Backlog grooming in MENO Hub: every task has a story and acceptance criteria before its sprint
+- Backlog grooming in Marunthagam Hub: every task has a story and acceptance criteria before its sprint
 
 **QA (part-time; about 40 tasks in total)**
 - QA tasks for CAT, PTY, RET, CMP (Ashok's screens) and CRM, ENG (Nitheesh's screens): test against the acceptance criteria you wrote

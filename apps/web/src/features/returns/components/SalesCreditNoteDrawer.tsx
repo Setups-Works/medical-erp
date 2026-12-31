@@ -1,9 +1,11 @@
 "use client";
 
-import { d } from "@meno/billing-engine";
-import { Badge, Button, Callout, Sheet, Skeleton, formatDate, formatMoney } from "@meno/ui";
+import { useRouter } from "next/navigation";
+import { d } from "@marunthagam/billing-engine";
+import { Button, Callout, Sheet, Skeleton, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
+import { usePermissions } from "@/hooks/usePermissions";
 import { useSalesCreditNote } from "../salesCreditNoteQueries";
-import { creditNoteActionLabel, salesCreditNoteErrorMessage, settleText } from "../salesCreditNoteUtils";
+import { CREDIT_NOTE_PRINT_PERMISSION, creditNotePrintHref, salesCreditNoteErrorMessage, settleText } from "../salesCreditNoteUtils";
 import { customerLabel } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 
@@ -18,9 +20,11 @@ const TAX_LINES = [
 /**
  * Read-only look at one credit note in the side drawer: the customer and branch, the date, the sales return and invoice it
  * belongs to (plain text: there are no details pages to link to yet), how the customer is settled, and the totals. Fetched
- * only while open. The settlement is chosen when the sales return is posted.
+ * only while open. The settlement is chosen when the sales return is posted. A posted note is printed from here.
  */
 export function SalesCreditNoteDrawer({ id, onClose }: { id: string | null; onClose: () => void }) {
+  const router = useRouter();
+  const canPrint = usePermissions().has(CREDIT_NOTE_PRINT_PERMISSION);
   const note = useSalesCreditNote(id);
   const n = note.data;
   const status = returnStatus(n?.status);
@@ -42,7 +46,7 @@ export function SalesCreditNoteDrawer({ id, onClose }: { id: string | null; onCl
       ) : (
         <div className="flex flex-col gap-5" data-testid="scn-drawer">
           <div>
-            <Badge tint={status.tint}>{status.label}</Badge>
+            <StatusText tint={status.tint}>{status.label}</StatusText>
           </div>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Customer" value={customerLabel(n.customerName)} />
@@ -68,8 +72,13 @@ export function SalesCreditNoteDrawer({ id, onClose }: { id: string | null; onCl
               {formatMoney(n.net)}
             </dd>
           </dl>
-          <p className="text-[12.5px] text-ink-3" data-testid="scn-drawer-not-built">
-            The settlement was chosen when the return was posted. Printing is not built yet. This credit note is read only.
+          {n.id && n.status === "POSTED" && canPrint && (
+            <Button className="self-start" onClick={() => router.push(creditNotePrintHref(n.id ?? ""))} data-testid="scn-print">
+              Print
+            </Button>
+          )}
+          <p className="text-[12.5px] text-ink-3" data-testid="scn-drawer-note">
+            The settlement was chosen when the return was posted. A posted credit note can&rsquo;t be changed.
           </p>
         </div>
       )}

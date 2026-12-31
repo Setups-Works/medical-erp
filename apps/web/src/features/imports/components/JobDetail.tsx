@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { ImportJobView, ImportTypeView } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, Icon, PageHeader, Skeleton } from "@meno/ui";
+import type { ImportJobView, ImportTypeView } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, Icon, PageHeader, Skeleton } from "@marunthagam/ui";
 import { fetchErrorFile, useApproveImport, useDiscardImport, useImportJob, useRerunImport } from "../queries";
 import { canApprove, canDiscard, canRerun, errorFileName, formatDateTime, importMessage, isStale, isWorking, statusMeta } from "../utils";
 import { DownloadButton } from "./DownloadButton";

@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { MyTraining } from "@meno/api-client";
-import { Button, Card, formatDate } from "@meno/ui";
+import type { MyTraining } from "@marunthagam/api-client";
+import { Button, Card, formatDate } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { useGetCertificate } from "../queries";

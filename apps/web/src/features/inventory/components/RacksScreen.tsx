@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import type { Rack } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Select, type DataColumn } from "@meno/ui";
+import type { Rack } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Segmented, Select, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { RACK_PAGE_SIZE, useRackBranches, useRacks } from "../queries";
-import { RACK_MANAGE, RACK_NOT_BUILT, RACK_VIEW, branchChoices, isSearchTooShort } from "../utils";
+import { RACK_MANAGE, RACK_VIEW, branchChoices, isSearchTooShort } from "../utils";
 import { RackForm } from "./RackForm";
+import { RackItems } from "./RackItems";
 
 type Status = "ACTIVE" | "INACTIVE" | "ALL";
 const STATUS_OPTIONS = [
@@ -23,8 +24,8 @@ const ALL_BRANCHES = "ALL";
 /**
  * Rack management (/inventory/racks, CAT-07): the shelf, rack and bin places of each branch (search by code or name,
  * branch and status filters, server paging). Add and edit in a drawer; a rack is made inactive, never deleted, and never
- * moves branch. With catalog.rack.manage the buttons show; with only catalog.rack.view it is read-only. Putting medicines on
- * racks is not built yet and the screen says so. "/" focuses search, Esc clears it or closes the drawer.
+ * moves branch. "Medicines" opens what is kept on a rack. With catalog.rack.manage the buttons show; with only catalog.rack.view
+ * it is read-only. "/" focuses search, Esc clears it or closes the drawer.
  */
 export function RacksScreen() {
   const permissions = usePermissions();
@@ -35,6 +36,7 @@ export function RacksScreen() {
   const [page, setPage] = useState(0);
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [open, setOpen] = useState<Rack | null>(null);
   const racks = useRacks({ q, active: status === "ALL" ? undefined : status === "ACTIVE", branchId: branchId === ALL_BRANCHES ? undefined : branchId }, page);
   const team = useRackBranches();
   const canManage = permissions.has(RACK_MANAGE);
@@ -43,7 +45,7 @@ export function RacksScreen() {
   const header = {
     eyebrow: "Inventory",
     title: "Rack management",
-    description: "The shelf, rack and bin places in each branch.",
+    description: "The shelf, rack and bin places in each branch, and the medicines kept on them.",
     actions: !denied && canManage ? <Button onClick={() => setAdding(true)} data-testid="add-rack">Add rack</Button> : undefined,
   };
   if (denied) {
@@ -98,8 +100,8 @@ export function RacksScreen() {
     <DataList
       items={list}
       getKey={(r) => r.id ?? ""}
-      columns={columns(canManage, (id) => setEditingId(id))}
-      stacked={(r) => stacked(r, canManage, (id) => setEditingId(id))}
+      columns={columns(canManage, (id) => setEditingId(id), setOpen)}
+      stacked={(r) => stacked(r, canManage, (id) => setEditingId(id), setOpen)}
       loading={racks.isPending}
       emptyTitle={filtered ? "No racks match." : "No racks yet. Add the first rack of a branch."}
       data-testid="rack-list"
@@ -112,12 +114,7 @@ export function RacksScreen() {
         {...header}
         filters={filters}
         footer={
-          <div className="flex flex-col gap-3">
-            <Pagination page={page} size={RACK_PAGE_SIZE} totalItems={racks.data?.totalItems ?? 0} totalPages={racks.data?.totalPages ?? 0} onPageChange={setPage} busy={racks.isFetching} noun="racks" />
-            <p className="text-[12.5px] text-ink-3" data-testid="rack-not-built">
-              {RACK_NOT_BUILT}
-            </p>
-          </div>
+          <Pagination page={page} size={RACK_PAGE_SIZE} totalItems={racks.data?.totalItems ?? 0} totalPages={racks.data?.totalPages ?? 0} onPageChange={setPage} busy={racks.isFetching} noun="racks" />
         }
       >
         {body}
@@ -128,7 +125,19 @@ export function RacksScreen() {
       <FormSheet open={editingId !== null} title="Edit rack" onClose={() => setEditingId(null)}>
         {editing && <RackForm rack={editing} branches={branches} onDone={() => setEditingId(null)} />}
       </FormSheet>
+      <FormSheet open={open !== null} title={`Rack ${open?.code ?? ""}`} onClose={() => setOpen(null)}>
+        {open && <RackItems key={open.id} rack={open} canManage={canManage} />}
+      </FormSheet>
     </>
+  );
+}
+
+function ItemsButton({ rack, onOpen }: { rack: Rack; onOpen: (rack: Rack) => void }) {
+  const n = rack.itemCount ?? 0;
+  return (
+    <Button variant="ghost" size="sm" onClick={() => onOpen(rack)} aria-label={`Medicines on rack ${rack.code}`}>
+      {n === 1 ? "1 medicine" : `${n} medicines`}
+    </Button>
   );
 }
 
@@ -142,7 +151,7 @@ function EditButton({ rack, onEdit }: { rack: Rack; onEdit: (id: string) => void
 
 const muted = (r: Rack) => (r.active ? "text-ink" : "text-ink-3");
 
-function columns(canManage: boolean, onEdit: (id: string) => void): DataColumn<Rack>[] {
+function columns(canManage: boolean, onEdit: (id: string) => void, onOpen: (rack: Rack) => void): DataColumn<Rack>[] {
   const cols: DataColumn<Rack>[] = [
     { id: "code", header: "Code", track: "110px", cell: (r) => <span className={`font-mono text-[13px] font-medium ${muted(r)}`}>{r.code}</span> },
     {
@@ -158,12 +167,13 @@ function columns(canManage: boolean, onEdit: (id: string) => void): DataColumn<R
     },
     { id: "branch", header: "Branch", track: "minmax(0,1.2fr)", className: "truncate text-ink-2", cell: (r) => r.branchName },
     { id: "note", header: "Note", track: "minmax(0,1.6fr)", className: "truncate text-ink-3", cell: (r) => r.note ?? "" },
+    { id: "items", header: "Medicines", track: "128px", cell: (r) => <ItemsButton rack={r} onOpen={onOpen} /> },
   ];
   if (canManage) cols.push({ id: "actions", header: <span className="sr-only">Actions</span>, track: "64px", className: "text-right", cell: (r) => <EditButton rack={r} onEdit={onEdit} /> });
   return cols;
 }
 
-function stacked(r: Rack, canManage: boolean, onEdit: (id: string) => void) {
+function stacked(r: Rack, canManage: boolean, onEdit: (id: string) => void, onOpen: (rack: Rack) => void) {
   return (
     <>
       <span className="flex min-w-0 items-center gap-2">
@@ -175,6 +185,9 @@ function stacked(r: Rack, canManage: boolean, onEdit: (id: string) => void) {
       <span className="text-[12px] text-ink-3">
         {r.branchName}
         {r.note ? ` · ${r.note}` : ""}
+      </span>
+      <span>
+        <ItemsButton rack={r} onOpen={onOpen} />
       </span>
     </>
   );

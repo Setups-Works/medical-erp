@@ -1,6 +1,6 @@
-import type { IconName } from "@meno/ui";
-import { settingFieldName } from "@meno/validation";
-import type { SettingGroup, SettingItem } from "@meno/api-client";
+import type { IconName } from "@marunthagam/ui";
+import { settingFieldName } from "@marunthagam/validation";
+import type { SettingGroup, SettingItem } from "@marunthagam/api-client";
 
 /**
  * The admin pages that exist today, for the Settings home tiles. A tile shows only when the person holds its view

@@ -2,12 +2,12 @@ import { expect, test, type Page } from "@playwright/test";
 
 /**
  * The public status page and its staff side (ADM-16) on the MSW mocks: /status shows how things are, planned
- * maintenance and history; MENO staff record an incident, plan maintenance (only with the notice period) and resolve
+ * maintenance and history; Marunthagam staff record an incident, plan maintenance (only with the notice period) and resolve
  * an incident from /platform/security. Fake data only.
  */
 test("the public page shows the overall status, planned maintenance and history", async ({ page }) => {
   await page.goto("/status/");
-  await expect(page.getByRole("heading", { level: 1, name: "MENO status" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Marunthagam status" })).toBeVisible();
   await expect(page.getByTestId("status-overall")).toContainText("All systems working");
   await expect(page.getByTestId("status-active-empty")).toBeVisible();
   await expect(page.getByTestId("status-upcoming-empty")).toContainText("No maintenance is planned.");

@@ -1,6 +1,6 @@
-import type { AdvanceTaxInstalment } from "@meno/api-client";
-import { d } from "@meno/billing-engine";
-import type { Tint } from "@meno/ui";
+import type { AdvanceTaxInstalment } from "@marunthagam/api-client";
+import { d } from "@marunthagam/billing-engine";
+import type { Tint } from "@marunthagam/ui";
 
 export const taxYearLabel = (start: number) => `${start}-${String((start + 1) % 100).padStart(2, "0")}`;
 

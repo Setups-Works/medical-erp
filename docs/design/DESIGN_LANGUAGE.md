@@ -1,6 +1,6 @@
 # Design language — read this before you build any UI
 
-MENO uses the **"paper and ink"** design language: a restrained, near-monochrome surface — white (or charcoal, in dark mode) paper, charcoal ink, 1 px hairline borders, almost no shadow, **Geist** everywhere with tight, heavy headings, and colour reserved for **status** (expiry, stock, payment, schedule) and the one accent the tenant picks. Every screen must look like it came from the same hand. Decoration (gradients, glows, glass blur, big shadows, pastel washes behind whole cards) is **wrong here**.
+Marunthagam uses the **"paper and ink"** design language: a restrained, near-monochrome surface — white (or charcoal, in dark mode) paper, charcoal ink, 1 px hairline borders, almost no shadow, **Geist** everywhere with tight, heavy headings, and colour reserved for **status** (expiry, stock, payment, schedule) and the one accent the tenant picks. Every screen must look like it came from the same hand. Decoration (gradients, glows, glass blur, big shadows, pastel washes behind whole cards) is **wrong here**.
 
 An ERP adds two needs to that language: **dense data** (tables, grids, numbers) and **speed at the counter** (keyboard-first POS). Sections 7–9 cover them.
 
@@ -13,7 +13,7 @@ An ERP adds two needs to that language: **dense data** (tables, grids, numbers) 
 | Page titles, dialog titles, big numbers (KPIs) | **Geist 600** (`font-display`) | Tracking `-0.022em`; page title 28 px, `leading-[1.15]`, tracking `-0.025em` |
 | Everything else (UI, body, buttons, tables) | **Geist** (`font-sans`) | Body 14–15 px; table cells 13.5–14 px; labels 12–13 px; never below 11 px |
 | Numbers in tables, amounts, qty, batch no., invoice no., shortcuts | **Geist Mono** (`font-mono`) + `tabular-nums` | Right-aligned in tables |
-| MENO wordmark only | **Instrument Serif** (`font-brand`) | Sidebar header, login, printed invoice header. Nowhere else |
+| Marunthagam wordmark only | **Instrument Serif** (`font-brand`) | Sidebar header, login, printed invoice header. Nowhere else |
 | Tamil / Hindi | Noto Sans Tamil / Devanagari | Loaded automatically (P7) |
 
 Form controls don't inherit font by default: shadcn inputs in `packages/ui` already set `font: inherit`; never use a bare `<textarea>`.
@@ -74,9 +74,9 @@ Radii: `rounded-xs` 4 (badges) · `rounded-tab` 6 (tabs, icon buttons) · `round
 | Destructive | `<Button variant="destructive">` and always `useConfirm({ danger: true })` first |
 | Filter pill | `<FilterPill>` — 28 px; selected = ink pill |
 | Segmented | `<Segmented>` grey track + raised active segment |
-| Select / combobox | shadcn `Select` / `Combobox` from `@meno/ui` — never native date/time inputs; use `<DatePicker>` |
-| Suggest input | `<SuggestInput>` from `@meno/ui` — free text with a dropdown of likely answers (City from the PIN's post offices). ↑/↓, Enter, Esc. Never a native `<datalist>` |
-| Menus, dialogs, sheets | Radix-based components from `@meno/ui` only |
+| Select / combobox | shadcn `Select` / `Combobox` from `@marunthagam/ui` — never native date/time inputs; use `<DatePicker>` |
+| Suggest input | `<SuggestInput>` from `@marunthagam/ui` — free text with a dropdown of likely answers (City from the PIN's post offices). ↑/↓, Enter, Esc. Never a native `<datalist>` |
+| Menus, dialogs, sheets | Radix-based components from `@marunthagam/ui` only |
 
 Hover `--hover`, pressed `--press`, 140 ms `--ease`. Focus ring from global `:focus-visible` (2 px `--data` 55 %) — never remove it.
 
@@ -92,17 +92,18 @@ Hover `--hover`, pressed `--press`, 140 ms `--ease`. Focus ring from global `:fo
 
 Controls 140 ms, panels 200–240 ms with `--ease-out`, no bounce, no lift-on-hover. Respect `prefers-reduced-motion` and `html[data-motion="reduce"]`. **POS has no animations on the billing path** — speed over flourish.
 
-## 7. Data tables (`<DataTable>` in `@meno/ui`, TanStack Table)
+## 7. Data tables (`<DataTable>` in `@marunthagam/ui`, TanStack Table)
 
 - Header row `bg-side`, 12.5 px/500 `text-ink-3`, sticky.
 - Rows 40 px (comfortable) / 32 px (`data-density="compact"`), hairline dividers, hover `bg-hover`, selected `bg-accent-wash`.
 - Numbers right-aligned, `font-mono tabular-nums`; text left; status badges centre.
 - Pagination server-side; column visibility + saved views per user; export (Excel/PDF) in the tools row.
 - Empty state: one quiet line + next action. Loading: skeleton rows, not spinners.
+- **Ledger variant (purchase and sales routes, follows the mockup where it differs from the above):** put `.ledger` on a wrapper (the two route layouts do). Raised card with 12 px radius, quieter 12 px regular header, 10–12 px cell padding, figures in the sans face with tabular numerals, status as `StatusText` (dot and word) rather than a badge, and a `StatStrip` of figures above the filters.
 
 ## 8. Money, quantity and dates
 
-- Money from API as **strings**; format with `formatMoney()` from `@meno/ui` → `₹1,23,456.50` (en-IN grouping). Negative amounts `−₹120.00` in `text-critical` only where it means "owed/overdue".
+- Money from API as **strings**; format with `formatMoney()` from `@marunthagam/ui` → `₹1,23,456.50` (en-IN grouping). Negative amounts `−₹120.00` in `text-critical` only where it means "owed/overdue".
 - Quantity: `10 + 1 free` shown as `10` and a small `+1` badge; loose units as `1 strip 3 tab`.
 - Dates: `dd MMM yyyy` (`21 Nov 2026`); expiry as `MM/yy` (`03/27`) like on the pack; times `hh:mm a`. Financial year label `FY 2026-27`.
 - Invoice / batch numbers in mono.
@@ -121,7 +122,7 @@ Sentence case everywhere ("New purchase", "Post invoice"). Short, friendly, no e
 
 ## 11. Printed documents
 
-Invoice templates (thermal 58/80 mm, A5, A4) use the same fonts, black ink only, hairline rules, MENO wordmark small in the footer ("Billed with MENO"). Must include legally required fields (GSTIN, DL nos., HSN, batch, expiry, Rx details for H1) — see `docs/compliance/COMPLIANCE.md`.
+Invoice templates (thermal 58/80 mm, A5, A4) use the same fonts, black ink only, hairline rules, Marunthagam wordmark small in the footer ("Billed with Marunthagam"). Must include legally required fields (GSTIN, DL nos., HSN, batch, expiry, Rx details for H1) — see `docs/compliance/COMPLIANCE.md`.
 
 ## 12. Checklist before you open the PR
 
@@ -137,3 +138,21 @@ Invoice templates (thermal 58/80 mm, A5, A4) use the same fonts, black ink only,
 ## 13. Enforcement
 
 `scripts/design/check-design.mjs` (P1) scans added lines for hex colours, Tailwind default palette, default shadows/radii, text < 11 px, hand-set fonts, native `alert/confirm/prompt`, native date inputs and `any`. It runs in the pre-commit hook, in a Claude Code hook after edits, and in CI. Real exceptions: `// design-ok: <reason>` on the line.
+
+## Look-up fields (fill from a code)
+
+Fields that fill from a code (PIN, IFSC, HSN) behave the same way. Use the existing component; don't build a second one.
+
+| Code | Component | When it looks up |
+|---|---|---|
+| PIN | `features/reference/components/PinLookup.tsx` | as soon as the code is complete |
+| IFSC | `features/reference/components/IfscLookup.tsx` | as soon as the code is complete |
+| HSN → GST | `features/gst/components/HsnFetch.tsx` | on **Get GST**, because it can create configuration |
+
+Rules:
+1. A button that looks something up sits **inside** the field it fills (ghost, small, right side; `type="button"`), disabled until the code is complete.
+2. The answer is one quiet line **under** that field (check icon, what was found, what was saved). Not a card, not a second primary button.
+3. Say what was written ("Saved to GST configuration", "Selected above. Press Save"). Never overwrite a rate the business already has.
+4. Creating configuration needs the permission the API checks; without it, show the answer and save nothing.
+5. Unknown code or an error never blocks saving: the person can still type or choose the value.
+6. Every field that takes an HSN and shows or sets GST uses `HsnFetch`.

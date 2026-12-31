@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState } from "react";
-import { Button, Callout, Card, Field, Icon, PageHeader, SearchInput, Segmented, Select, Skeleton } from "@meno/ui";
+import { Button, Callout, Card, Field, Icon, PageHeader, SearchInput, Segmented, Select, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useExportItems, useItemOptions, type ItemFilter } from "../queries";
@@ -18,9 +18,8 @@ const STATUS_OPTIONS = [
 
 /**
  * Medicine export (/masters/items/export, CAT-18): the Medicines list's filters, the columns the file will have, and a
- * Download CSV button. The file comes from GET /api/v1/items/export through the signed-in client and is saved under the
- * name the server chose. Needs catalog.item.export (the API checks it again). CSV only: Excel opens it; an .xlsx file
- * is not built. More than the API's limit of medicines is refused with a "narrow the filters" message.
+ * choice of Excel or CSV. The file comes from GET /api/v1/items/export through the signed-in client and is saved under the
+ * name the server chose. Needs catalog.item.export (the API checks it again). More than the API's limit of medicines is refused with a "narrow the filters" message.
  */
 export function ExportMedicinesScreen() {
   const permissions = usePermissions();
@@ -31,6 +30,7 @@ export function ExportMedicinesScreen() {
   const [dosageForm, setDosageForm] = useState(ANY);
   const [schedule, setSchedule] = useState(ANY);
   const [status, setStatus] = useState<Status>("ACTIVE");
+  const [format, setFormat] = useState<"XLSX" | "CSV">("XLSX");
   const [done, setDone] = useState<string | null>(null);
 
   const filter = useMemo<ItemFilter>(
@@ -68,7 +68,7 @@ export function ExportMedicinesScreen() {
 
   const run = () => {
     setDone(null);
-    download.mutate(filter, {
+    download.mutate({ ...filter, format }, {
       onSuccess: ({ blob, contentDisposition }) => {
         const name = fileNameFromDisposition(contentDisposition);
         saveBlob(name, blob);
@@ -139,12 +139,13 @@ export function ExportMedicinesScreen() {
 
       <Card className="flex flex-col gap-3">
         <p className="text-[13px] text-ink-3" data-testid="export-note">
-          The file is a CSV. It opens in Excel and in any spreadsheet app. An Excel (.xlsx) file is not available yet.
+          Excel keeps every code exactly as it is. CSV opens in Excel and in any spreadsheet app. Both can be imported again.
         </p>
         <div className="flex flex-wrap items-center gap-3">
-          <Button loading={download.isPending} disabled={tooShort} onClick={run} data-testid="export-download">
+          <Segmented aria-label="File type" value={format} onValueChange={(v) => setFormat(v as "XLSX" | "CSV")} options={[{ value: "XLSX", label: "Excel" }, { value: "CSV", label: "CSV" }]} />
+          <Button loading={download.isPending} disabled={tooShort} onClick={run} data-testid="export-download" data-nav="export">
             <Icon name="download" />
-            Download CSV
+            {format === "XLSX" ? "Download Excel" : "Download CSV"}
           </Button>
           <Link href="/masters/items/" className="inline-flex h-8 items-center rounded-ctl px-3 text-[13px] font-medium text-ink-2 hover:bg-hover pointer-coarse:h-10">
             Back to medicines

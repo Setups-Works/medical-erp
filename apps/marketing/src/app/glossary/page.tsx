@@ -1,27 +1,15 @@
-import type { Metadata } from "next";
-import { CtaBand } from "@/components/CtaBand";
-import { GlossarySearch } from "@/components/GlossarySearch";
-import { PageHero } from "@/components/PageHero";
+import { CtaBand } from "@/components/layout/CtaBand";
+import { PageHero } from "@/components/layout/PageHero";
+import { GlossarySearch } from "@/features/GlossarySearch";
+import { pageMeta } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "Pharmacy and GST glossary",
-  description: "Plain-language meanings of FEFO, MRP, PTR, HSN, GSTIN, Schedule H1, e-invoice and other pharmacy and GST terms.",
-};
+export const metadata = pageMeta("Pharmacy terms", "PTR, PTS, FEFO, Schedule H1, GSTR-2B and other pharmacy and GST terms in plain words.", "/glossary/");
 
 export default function GlossaryPage() {
   return (
     <>
-      <PageHero
-        eyebrow="Glossary"
-        title={[{ text: "Pharmacy and GST terms, " }, { text: "in plain words", sun: true }]}
-        lead="The words you meet in pharmacy billing and GST, explained without jargon."
-        primary={null}
-      />
-      <section className="sec" style={{ borderTop: "none", paddingTop: 0 }}>
-        <div className="wrap" style={{ maxWidth: 960 }}>
-          <GlossarySearch />
-        </div>
-      </section>
+      <PageHero title="Pharmacy words, plainly put" lead="For new staff, new owners, and anyone who has nodded along to “PTR minus scheme”." />
+      <section className="wrap"><GlossarySearch /></section>
       <CtaBand />
     </>
   );

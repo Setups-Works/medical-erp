@@ -1,7 +1,7 @@
 # Nitheesh — task order
 
 > **Generated** by `npm run task-order` in `project-management/` from the docs. Don't edit by hand: change the plan docs or `docs/team/OWNERSHIP_MATRIX.md`, then re-run it.
-> The Step numbers are the same as in MENO Hub → **My tasks**, where every task has its full description and checklist.
+> The Step numbers are the same as in Marunthagam Hub → **My tasks**, where every task has its full description and checklist.
 
 **How to use it:** work from the lowest open step. Finish a step (merged, checklist ticked, card in Done) before starting the next. If you are blocked, take the next step and say so at stand-up. Tasks shared with someone show who in **With**.
 
@@ -28,7 +28,7 @@
 |---|---|---|---|
 | 11 | `identity` + `audit` modules (users, roles, permissions, audit log) | Groundwork | — |
 | 12 | Configuration framework: `tenant_setting`, lookup tables and the `SettingsFacade` (nothing hard-coded, see VALIDATION_AND_BUSINESS_RULES.md) | Groundwork | — |
-| 13 | OpenAPI export → `contracts/openapi/meno-api.yaml` → `packages/api-client` generation script | Groundwork | — |
+| 13 | OpenAPI export → `contracts/openapi/marunthagam-api.yaml` → `packages/api-client` generation script | Groundwork | — |
 | 14 | Users & roles screens and role permission editor (web `users/`) | Groundwork | — |
 | 15 | PLT-01 Tenant sign-up, onboarding wizard (business type, GSTIN, drug licence nos., first branch, financial year) | Feature | — |
 | 16 | PLT-06 Users, invitations, branch access, deactivate | Feature | — |
@@ -96,7 +96,7 @@
 
 | Step | Task | Type | With |
 |---|---|---|---|
-| 71 | ✅ `packages/billing-engine` (decimal.js) passing all test vectors (72 / 72 on 24-11-2026; `pnpm --filter @meno/billing-engine test`) | Groundwork | — |
+| 71 | ✅ `packages/billing-engine` (decimal.js) passing all test vectors (72 / 72 on 24-11-2026; `pnpm --filter @marunthagam/billing-engine test`) | Groundwork | — |
 | 72 | Review the billing-engine code and the 52 extended draft vectors; mark vectors confirmed after Prakalya's hand check and the CA session | Groundwork | — |
 | 73 | `reporting` module: report framework (filters, pagination, export, permissions), stock/expiry/purchase report views | Groundwork | — |
 | 74 | Inventory dashboard and report API contracts for Gokul's dashboard and reports centre screens | Groundwork | — |
@@ -115,7 +115,7 @@
 | 87 | ADM-06 Import centre: all imports as jobs with status, error rows download, re-run | Feature | — |
 | 88 | INT-04 Distributor file formats (CSV templates per major distributor) | Feature | Jeeva |
 | 89 | PLT-25 Master bulk update: filter items or parties, change chosen fields (rack, category, discount caps, reorder levels, price list, salesman, HSN) with preview, approval above a count, full audit | Feature | — |
-| 90 | CAT-24 Medicine search-as-you-type on the item create form (feeds CAT-23): search box with a dropdown of DrugDB matches after a 200 ms pause, previous request cancelled, ↑ ↓ Enter Esc keyboard control, each row shows name, composition, pack, manufacturer, MRP; DrugDB's `fuzzy` / `searched_as` / `unit_ignored` / `ignored` notes shown to the user; picking a row pre-fills name, composition, manufacturer, dosage form and pack (each marked and editable), MRP shown as a hint only, barcode / HSN / GST / schedule left for the user; works by hand if DrugDB is down. Calls only meno-api, never DrugDB directly | Feature | — |
+| 90 | CAT-24 Medicine search-as-you-type on the item create form (feeds CAT-23): search box with a dropdown of DrugDB matches after a 200 ms pause, previous request cancelled, ↑ ↓ Enter Esc keyboard control, each row shows name, composition, pack, manufacturer, MRP; DrugDB's `fuzzy` / `searched_as` / `unit_ignored` / `ignored` notes shown to the user; picking a row pre-fills name, composition, manufacturer, dosage form and pack (each marked and editable), MRP shown as a hint only, barcode / HSN / GST / schedule left for the user; works by hand if DrugDB is down. Calls only marunthagam-api, never DrugDB directly | Feature | — |
 | 91 | INT-11 Indian medicine data adapter in `integrations`: server-side client for the source chosen under CAT-10 (lookup by EAN-13 barcode, brand and salt), key in secrets, shared cache, records source + source id + fetched date on anything it fills (verify) provider and licence | Feature | Jeeva |
 | 92 | INT-12 DrugDB API adapter (first provider behind INT-11, if the P2 decision picks DrugDB): server-side client for `GET https://drugdb.in/v1/search?q=` and `GET /v1/products/{product_id}`, `X-Api-Key` from secrets (paid plan for production; the trial and keyless visitor access are for evaluation only), one reused HTTP client, 5 s timeout, product details cached 1 h with ETag / `If-None-Match`, search never cached, 429 (`Retry-After`) and 403 (plan ended) mapped to a friendly "reference unavailable", never bulk-stores the catalogue (DrugDB terms), records `source = drugdb` + `product_id` (DDID…) on items it fills. Taught in Hub → Learn → Day 19 (verify) paid plan + terms confirmed | Feature | — |
 | 93 | INT-17 GSTIN verification adapter (provider behind PTY-15) in `integrations`: `GstinVerifier` port + adapter for the provider chosen in P2; first candidate the public GST verify API `GET https://api.gstverify.dubey.app/api/v1/gst/details?gstin=&full=false` (basic details without a key; `full=true` needs a key), server-side only, 8 s timeout, one reused HTTP client, provider 400 → not found, 429 / timeout / 5xx → "enter by hand", result cached by GSTIN with source and fetch date, only the GSTIN is sent. Spec: [GSTIN_FETCH.md](GSTIN_FETCH.md). Taught in Hub → Learn → Day 22 (verify) provider terms, limits and cost | Feature | — |
@@ -314,8 +314,8 @@
 | 271 | ENG-01 WhatsApp connection settings, broadcast campaigns (offers, refill reminders) with delivery reports (verify) opt-in | Feature | Gokul |
 | 272 | ADM-08 Backup status and tenant data download | Feature | — |
 | 273 | ADM-09 Data retention policies per record type (verify) | Feature | — |
-| 274 | ADM-10 Platform billing: MENO's invoices to the tenant, payment history | Feature | — |
-| 275 | ADM-11 Help centre and support tickets to the MENO team | Feature | — |
+| 274 | ADM-10 Platform billing: Marunthagam's invoices to the tenant, payment history | Feature | — |
+| 275 | ADM-11 Help centre and support tickets to the Marunthagam team | Feature | — |
 | 276 | ADM-18 Audit export and SIEM streaming: audit log as CSV / JSON export and signed webhook stream | Feature | — |
 | 277 | DLV-01 Home-delivery orders with rider assignment, status, cash-on-delivery collection and rider settlement (extends POS-18) | Feature | Gokul |
 | 278 | OMN-04 WhatsApp ordering: customer sends an order or prescription on WhatsApp, it lands as a draft bill at the counter | Feature | Gokul, Jeeva |
@@ -339,7 +339,7 @@
 | 296 | Onboard pilot pharmacy 2 (retail) | Readiness | — |
 | 297 | Onboard pilot distributor (wholesale) with e-invoice live | Readiness | — |
 | 298 | Support rota and incident process during the pilot (response times agreed) | Readiness | — |
-| 299 | Four weeks of pilot with zero data-integrity incidents: declare MENO production-ready (v1.1) | Readiness | — |
+| 299 | Four weeks of pilot with zero data-integrity incidents: declare Marunthagam production-ready (v1.1) | Readiness | — |
 | 300 | P6 phase gate: Pilot & GST returns complete, start P7 | Phase gate | — |
 
 ## P7 · Growth (52)
@@ -355,7 +355,7 @@
 | 307 | MOB-02 Salesman app: routes/beats, retailer visit, take order offline, schemes, credit status | Feature | Meyyarivu |
 | 308 | MOB-03 Collection app: record payments against invoices, receipt share | Feature | Meyyarivu |
 | 309 | AIA-01 Assistant screen (`/assistant` + Ask in Ctrl+K, formerly PLT-21): chat with answer text and data cards (tables from tool results), "data used" line with branch and period, suggested questions per role, feedback, keyboard-first, 1280 / 375 px, disabled offline on desktop | Feature | Gokul |
-| 310 | AIA-02 Assistant module and orchestrator: per-question pipeline (tenant from token, branch checked against the token, permission and tenant setting, prompt assembly, max 3 tool rounds, answer), conversations and messages API (`/api/v1/assistant/*`, `Idempotency-Key`), redacted history kept in MENO, no state at the provider | Feature | — |
+| 310 | AIA-02 Assistant module and orchestrator: per-question pipeline (tenant from token, branch checked against the token, permission and tenant setting, prompt assembly, max 3 tool rounds, answer), conversations and messages API (`/api/v1/assistant/*`, `Idempotency-Key`), redacted history kept in Marunthagam, no state at the provider | Feature | — |
 | 311 | AIA-03 LLM provider adapter in `integrations`: `LlmClient` port + Groq adapter (OpenAI-compatible chat API with tool calling), key in Key Vault, model, timeout, token limit and retries from configuration, provider errors mapped to friendly messages, egress allowlist, recorded-response mock for CI (verify) provider terms, retention and model (R-52) | Feature | Jeeva |
 | 312 | AIA-04 Tool registry: allowlisted typed tools with JSON schema and Bean Validation, bounds on dates and limits, one permission per tool, tools hidden from users without it, tenant and branch injected from `TenantContext` (never tool arguments), no SQL from the model, write tools forbidden | Feature | — |
 | 313 | AIA-05 Sales tools: `get_sales_summary` (period ≤ 366 days, group by day / week / month, compare to previous period or last year), `get_top_items`, `get_payment_mode_split`, from reporting views, tenant time zone | Feature | Kamesh |

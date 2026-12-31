@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { EmptyState, formatDate, formatMoney, zonedParts } from "@meno/ui";
+import { EmptyState, formatDate, formatMoney, zonedParts } from "@marunthagam/ui";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { useSalesInvoices } from "@/features/sales/queries";
 import { salesInvoiceStatus } from "@/features/sales/utils";

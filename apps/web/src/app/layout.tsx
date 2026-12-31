@@ -8,7 +8,7 @@ const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono"
 const brand = Instrument_Serif({ subsets: ["latin"], weight: "400", variable: "--font-brand-serif" });
 
 export const metadata: Metadata = {
-  title: { default: "MENO", template: "%s · MENO" },
+  title: { default: "Marunthagam", template: "%s · Marunthagam" },
   description: "Pharmacy Management, Simplified.",
 };
 

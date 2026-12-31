@@ -12,7 +12,7 @@ Developers use different AI tools. The **same prompt works in all of them**: it 
 Everything the tools need is in the repo: `AGENTS.md`, `docs/team/BUILD_A_PAGE.md`, the folder `AGENTS.md` files, and the Hub CLI `npm run agent-task`. If the tool supports sub-agents or parallel tasks, it may use them for the backend and frontend halves; if not, it does them in order. The result is the same.
 
 ````text
-You are building one MENO page: <PAGE NAME> (<ROUTE>).
+You are building one Marunthagam page: <PAGE NAME> (<ROUTE>).
 Deliver it end to end (database, backend, frontend, tests, docs) in ONE branch and ONE pull request.
 Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask me for more instructions.
 
@@ -34,9 +34,9 @@ Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask 
 
 4. VERIFY (fix every failure)
    pnpm sync:develop
-   (cd backend/meno-api && ./mvnw verify)
+   (cd backend/marunthagam-api && ./mvnw verify)
    pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav
-   Commit contracts/openapi/meno-api.yaml if verify regenerated it.
+   Commit contracts/openapi/marunthagam-api.yaml if verify regenerated it.
 
 5. REVIEW YOURSELF
    Check your diff against AGENTS.md section 4: module boundaries, tenant isolation, money and stock rules, posted documents immutable, audit, four-layer validation, nothing hard-coded, docs updated. Fix what you find. Tick DONE WHEN honestly: anything not built is written as "not built" and the PR is partial.
@@ -50,7 +50,7 @@ Read AGENTS.md first, then follow docs/team/BUILD_A_PAGE.md exactly. Do not ask 
    When every CI check is green, merge your own PR into develop (gh pr merge <n> --merge; never --admin, never a red or pending check, never into main); the merge ticks the Hub. Never commit to main or develop directly, never move a card to Done yourself.
 ````
 
-Whole-software view, all four role prompts (builder, merger, closer, auditor) and the after-PR checklist: [SHIP_MENO.md](SHIP_MENO.md) · [AGENT_PROMPTS.md](AGENT_PROMPTS.md) · Hub → Ship MENO.
+Whole-software view, all four role prompts (builder, merger, closer, auditor) and the after-PR checklist: [SHIP_MENO.md](SHIP_MENO.md) · [AGENT_PROMPTS.md](AGENT_PROMPTS.md) · Hub → Ship Marunthagam.
 
 ## No questions: the AI decides
 

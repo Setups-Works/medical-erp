@@ -1,4 +1,4 @@
-import { Card, formatCount } from "@meno/ui";
+import { Card, formatCount } from "@marunthagam/ui";
 import { relativeWidths, type WholesaleCount } from "../wholesaleDashboard";
 import { DashboardBarRow } from "./DashboardBarRow";
 

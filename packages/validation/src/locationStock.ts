@@ -7,7 +7,7 @@ export const NOT_ASSIGNED = "none";
 
 /**
  * Move stock between two locations of one branch (MKT-06): mirrors LocationStockController / LocationStockRules in
- * meno-api. Quantity above 0 with up to 4 decimals (numeric(18,4)); the note is optional, 3 to 200 characters. Whether
+ * marunthagam-api. Quantity above 0 with up to 4 decimals (numeric(18,4)); the note is optional, 3 to 200 characters. Whether
  * the source holds that much, and whether both ends belong to the batch's branch, is the API's answer.
  */
 export const locationMoveForm = z

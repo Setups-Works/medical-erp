@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { GoodsReceiptDetail } from "@meno/api-client";
+import type { GoodsReceiptDetail } from "@marunthagam/api-client";
 import { invoiceLinesFromGrn } from "@/features/purchase/grnUtils";
 
 type Line = NonNullable<GoodsReceiptDetail["lines"]>[number];

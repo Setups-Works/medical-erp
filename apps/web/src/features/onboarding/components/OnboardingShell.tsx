@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Badge, Button, Callout, Icon, Progress, Skeleton, Wordmark, cn } from "@meno/ui";
+import { Badge, Button, Callout, Icon, Progress, Skeleton, Wordmark, cn } from "@marunthagam/ui";
 import { useTheme } from "@/hooks/useTheme";
 import { useSessionUser } from "@/lib/session";
 import { useLogout, useVerificationStatus } from "@/features/auth/queries";
@@ -99,7 +99,7 @@ export function OnboardingShell({ children }: { children: React.ReactNode }) {
             </Callout>
           )}
           {checklist.data?.live && pathname !== "/onboarding/go-live/" && (
-            <Callout tone="success" className="mb-6" action={<Link href="/dashboard/" className="text-[13px] font-medium text-ink underline-offset-4 hover:underline">Open MENO</Link>}>
+            <Callout tone="success" className="mb-6" action={<Link href="/dashboard/" className="text-[13px] font-medium text-ink underline-offset-4 hover:underline">Open Marunthagam</Link>}>
               Set-up is finished. Change these details in Settings.
             </Callout>
           )}

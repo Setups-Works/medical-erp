@@ -1,4 +1,4 @@
-import { isApiError, isNoAnswerStatus } from "@meno/api-client";
+import { isApiError, isNoAnswerStatus } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { sessionStore } from "@/lib/session";

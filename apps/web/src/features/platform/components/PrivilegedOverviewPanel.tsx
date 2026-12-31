@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Callout, Skeleton } from "@meno/ui";
+import { Badge, Callout, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { usePrivilegedOverview } from "../privilegedQueries";
 

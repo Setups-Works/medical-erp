@@ -1,7 +1,7 @@
 "use client";
 
-import type { PosItem } from "@meno/api-client";
-import { Badge, Dialog, DialogContent, formatDate, formatMoney } from "@meno/ui";
+import type { PosItem } from "@marunthagam/api-client";
+import { Badge, Dialog, DialogContent, formatDate, formatMoney } from "@marunthagam/ui";
 import { DrugReference } from "@/features/catalog/components/DrugReference";
 import { totalStock } from "../cart";
 import { scheduleTint } from "../schedule";
@@ -11,14 +11,15 @@ export function ItemInfoDialog({ item, onClose, onClosed }: { item: PosItem; onC
   const batches = item.batches ?? [];
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-[620px]" title={item.name ?? ""} description={[item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ") || "No composition recorded"} onCloseAutoFocus={(e) => { e.preventDefault(); onClosed(); }}>
+      <DialogContent className="sm:max-w-[620px]" title={item.name ?? ""} description={[item.rack && `Rack ${item.rack}`, item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ") || "No composition recorded"} onCloseAutoFocus={(e) => { e.preventDefault(); onClosed(); }}>
         <div className="flex max-h-[65dvh] flex-col gap-4 overflow-y-auto" data-testid="pos-item-info">
           <p className="flex flex-wrap items-center gap-2 text-[13px] text-ink-3">
             {item.schedule && <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge>}
             {item.hsnCode && <span className="font-mono">HSN {item.hsnCode}</span>}
             <span>{item.gstRate ? `GST ${item.gstRate}%` : "No GST rate"}</span>
-            <span>{batches.length > 0 ? `${totalStock(item)} in stock` : "No stock"}</span>
+            <span>{batches.length > 0 ? `${totalStock(item)} in stock` : item.blockedReason ? "Not for sale" : "No stock"}</span>
           </p>
+          {item.blockedReason && <p role="alert" className="text-[13px] text-critical">{item.blockedReason}</p>}
           {batches.length > 0 && (
             <ul aria-label="Batches" className="divide-y divide-line rounded-tile text-[13px] shadow-[inset_0_0_0_1px_var(--line)]">
               {batches.map((b) => (

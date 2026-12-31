@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { DesktopRelease } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Progress, formatDate, type Tint } from "@meno/ui";
-import { releaseHalt, type ReleaseHalt, type ReleaseHaltForm } from "@meno/validation";
+import type { DesktopRelease } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Progress, formatDate, type Tint } from "@marunthagam/ui";
+import { releaseHalt, type ReleaseHalt, type ReleaseHaltForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAdvanceRelease, useHaltRelease, useResumeRelease } from "../queries";
 

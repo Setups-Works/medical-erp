@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, PageHeader } from "@meno/ui";
+import { Callout, PageHeader } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 
 export function RegisterPage({ title, description, children }: { title: string; description: string; children: (canPost: boolean) => React.ReactNode }) {

@@ -1,5 +1,5 @@
 /**
- * Customer credit limit page (PTY-07): mirrors CreditController / CreditTermsService / CreditOverrideService in meno-api
+ * Customer credit limit page (PTY-07): mirrors CreditController / CreditTermsService / CreditOverrideService in marunthagam-api
  * (same patterns, same messages). The limit and the bill value stay strings (no arithmetic in the browser). The bounds
  * are the API's configuration (meno.credit.*, defaults below); the API is the one that decides. These rules are the
  * builder's; Prakalya to confirm.

@@ -1,5 +1,5 @@
-import type { HomeKpi } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
+import type { HomeKpi } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
 
 export const PERIODS = [
   { value: "TODAY", label: "Today", versus: "vs yesterday" },
@@ -14,7 +14,7 @@ const TITLES: Record<string, { title: string; href: string }> = {
   PURCHASES: { title: "Purchases", href: "/purchase/invoices/" },
   MARGIN_PCT: { title: "Gross margin", href: "/reports/profit/" },
   COLLECTED: { title: "Cash collected", href: "/dashboard/finance/" },
-  RECEIVABLES: { title: "Receivables", href: "/wholesale/customers/" },
+  RECEIVABLES: { title: "Receivables", href: "/reports/outstanding/" },
   PAYABLES: { title: "Payables", href: "/purchase/invoices/" },
 };
 

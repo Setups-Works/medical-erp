@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { isApiError, type ReorderRow } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatMoney } from "@meno/ui";
+import { isApiError, type ReorderRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, EmptyState, Field, Input, PageHeader, Select, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger, formatMoney } from "@marunthagam/ui";
 import { useSaveReorderLevel } from "@/features/inventory/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";

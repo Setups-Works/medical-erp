@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Offer, type OfferOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Icon, Input, Select, isoDateInZone } from "@meno/ui";
-import { flashSaleForm, type FlashSaleValues } from "@meno/validation";
+import { isApiError, type Offer, type OfferOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Icon, Input, Select, isoDateInZone } from "@marunthagam/ui";
+import { flashSaleForm, type FlashSaleValues } from "@marunthagam/validation";
 import { ItemSearch } from "@/features/offers/components/TargetPicker";
 import { useSaveOffer } from "@/features/offers/queries";
 import { applyApiError } from "@/lib/problem";

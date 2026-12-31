@@ -43,7 +43,7 @@ export const keys = {
   loyaltyProgram: ["crm", "loyalty-program"] as const,
   loyaltyEntries: (partyId: string) => ["crm", "loyalty-entries", partyId] as const,
   offers: { all: ["crm", "offers"] as const, options: ["crm", "offers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "offers", "list", filter, page] as const, usage: (from: string, to: string) => ["crm", "offers", "usage", from, to] as const },
-  giftVouchers: { all: ["crm", "vouchers"] as const, options: ["crm", "vouchers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "vouchers", "list", filter, page] as const, one: (id: string) => ["crm", "vouchers", "one", id] as const },
+  giftVouchers: { all: ["crm", "vouchers"] as const, options: ["crm", "vouchers", "options"] as const, list: (filter: Record<string, unknown>, page: number) => ["crm", "vouchers", "list", filter, page] as const, one: (id: string) => ["crm", "vouchers", "one", id] as const, usable: (partyId: string, branchId: string | undefined) => ["crm", "vouchers", "usable", partyId, branchId] as const },
   segments: ["crm", "segments"] as const,
   segmentMembers: (id: string) => ["crm", "segments", id, "members"] as const,
   memberships: ["crm", "memberships"] as const,
@@ -60,6 +60,7 @@ export const keys = {
   complianceActivity: (from: string, to: string) => ["compliance", "activity", from, to] as const,
   zoho: ["accounting", "zoho"] as const,
   whatsappConnection: ["notification", "whatsapp-connection"] as const,
+  whatsappLinkedDevice: ["notification", "whatsapp-linked-device"] as const,
   invoiceShare: ["crm", "invoice-share"] as const,
   gstReturns: (kind: string, period: string, companyId: string) => ["gst", "returns", kind, period, companyId] as const,
   scheduleX: ["compliance", "schedule-x"] as const,
@@ -186,6 +187,7 @@ export const keys = {
     taxRates: ["gst", "tax-rates"] as const,
     taxRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "tax-rates", "list", filter, page] as const,
     taxRateChoices: ["gst", "tax-rates", "choices"] as const,
+    taxRatePresets: ["gst", "tax-rate-presets"] as const,
     hsnRates: ["gst", "hsn-rates"] as const,
     hsnRateList: (filter: Record<string, string | boolean | undefined>, page: number) => ["gst", "hsn-rates", "list", filter, page] as const,
     // GST rate changes (/api/v1/gst/rate-changes, GST-15)
@@ -217,6 +219,7 @@ export const keys = {
     registerEntries: (filter: Record<string, string | undefined>, page: number, size: number) => ["compliance", "register", "entries", filter, page, size] as const,
     // banned / recalled drugs (/api/v1/compliance/banned-drugs, CAT-12)
     bannedOptions: ["compliance", "banned-drugs", "options"] as const,
+    bannedMatches: ["compliance", "banned-drugs", "matches"] as const,
     banned: (filter: Record<string, string | undefined>, page: number) => ["compliance", "banned-drugs", "list", filter, page] as const,
     // restricted medicine alerts (/api/v1/compliance/restricted-alerts, CMP-09)
     alertOptions: ["compliance", "restricted-alerts", "options"] as const,
@@ -244,6 +247,7 @@ export const keys = {
     pick: (q: string) => ["catalog", "pick", q] as const,
     history: (id: string) => ["catalog", "history", id] as const,
     addOptions: ["catalog", "add-options"] as const,
+    hsnCodes: ["catalog", "hsn-codes"] as const,
     hsnTax: (hsn: string) => ["catalog", "hsn-tax", hsn] as const,
     reference: (q: string) => ["catalog", "reference", q] as const,
     profile: (id: string) => ["catalog", "profile", id] as const,
@@ -293,6 +297,9 @@ export const keys = {
     adjustmentReasons: ["inventory", "adjustment-reasons"] as const,
     pickBatches: (q: string, branchId: string) => ["inventory", "pick-batches", q, branchId] as const,
     racks: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "racks", filter, page] as const,
+    activeRacks: ["inventory", "racks", "active"] as const,
+    rackItems: (id: string, page: number) => ["inventory", "racks", "items", id, page] as const,
+    itemRacks: (itemId: string) => ["inventory", "racks", "of-item", itemId] as const,
     stockByCategory: (branchId: string | undefined) => ["inventory", "batch-categories", "stock", branchId ?? "all"] as const,
     batchCategories: (filter: Record<string, string | boolean | undefined>, page: number) => ["inventory", "batch-categories", filter, page] as const,
     lowStock: (filter: Record<string, string | undefined>, page: number) => ["inventory", "low-stock", "list", filter, page] as const,
@@ -412,6 +419,7 @@ export const keys = {
   partyTerms: (id: string) => ["party-terms", id] as const,
   partyTransport: (id: string) => ["party-transport", id] as const,
   bankAccounts: ["bank-accounts"] as const,
+  cardTerminals: ["card-terminals"] as const,
   ifsc: (code: string) => ["reference", "ifsc", code] as const,
   reports: {
     all: ["reports"] as const,
@@ -462,7 +470,7 @@ export const keys = {
   branchClone: { all: ["branch-clone"] as const, options: ["branch-clone", "options"] as const, preview: (s: string, t: string) => ["branch-clone", "preview", s, t] as const, history: (page: number) => ["branch-clone", "history", page] as const },
   customFields: { all: ["custom-fields"] as const, list: (target: string | undefined) => ["custom-fields", "list", target] as const, options: ["custom-fields", "options"] as const, values: (target: string, recordId: string) => ["custom-fields", "values", target, recordId] as const },
   centralControl: { all: ["central-control"] as const, status: ["central-control", "status"] as const, pushes: (entity: string | undefined, branchId: string | undefined, page: number) => ["central-control", "pushes", entity, branchId, page] as const, overrides: (branchId: string | undefined, entity: string | undefined) => ["central-control", "overrides", branchId, entity] as const, records: (entity: string, q: string) => ["central-control", "records", entity, q] as const },
-  assistant: { all: ["assistant"] as const, home: ["assistant", "home"] as const, conversation: (id: string) => ["assistant", "conversation", id] as const, settings: ["assistant", "settings"] as const, documents: ["assistant", "documents"] as const, documentSearch: (q: string) => ["assistant", "documents", "search", q] as const },
+  assistant: { all: ["assistant"] as const, home: ["assistant", "home"] as const, conversation: (id: string) => ["assistant", "conversation", id] as const, settings: ["assistant", "settings"] as const, items: ["assistant", "items"] as const, documents: ["assistant", "documents"] as const, documentSearch: (q: string) => ["assistant", "documents", "search", q] as const },
   hospital: {
     all: ["hospital"] as const,
     admissions: (status: string, q: string, page: number) => ["hospital", "admissions", status, q, page] as const,
@@ -490,7 +498,7 @@ export const keys = {
   fraudAlerts: { all: ["fraud-alerts"] as const, list: (filter: Record<string, string | undefined>, page: number) => ["fraud-alerts", "list", filter, page] as const, one: (id: string) => ["fraud-alerts", "one", id] as const, rules: ["fraud-alerts", "rules"] as const },
   securityCentre: { all: ["security-centre"] as const, centre: ["security-centre", "centre"] as const, passkeys: ["security-centre", "passkeys"] as const, events: (page: number) => ["security-centre", "events", page] as const },
   ownerDigest: { all: ["owner-digest"] as const, settings: ["owner-digest", "settings"] as const, preview: ["owner-digest", "preview"] as const, runs: (page: number) => ["owner-digest", "runs", page] as const },
-  whatsappUsage: { all: ["whatsapp-usage"] as const, summary: (month: string) => ["whatsapp-usage", "summary", month] as const, templates: ["whatsapp-usage", "templates"] as const, rates: ["whatsapp-usage", "rates"] as const, messages: (month: string, status: string, page: number) => ["whatsapp-usage", "messages", month, status, page] as const },
+  whatsappUsage: { all: ["whatsapp-usage"] as const, summary: (month: string) => ["whatsapp-usage", "summary", month] as const, templates: ["whatsapp-usage", "templates"] as const, library: ["whatsapp-usage", "library"] as const, rates: ["whatsapp-usage", "rates"] as const, messages: (month: string, status: string, page: number) => ["whatsapp-usage", "messages", month, status, page] as const },
   printDesign: { all: ["print-design"] as const, options: ["print-design", "options"] as const, one: (docType: string) => ["print-design", "one", docType] as const, logo: (docType: string, version: number) => ["print-design", "logo", docType, version] as const },
   accountantAccess: { all: ["accountant-access"] as const, options: ["accountant-access", "options"] as const, list: (page: number) => ["accountant-access", "list", page] as const, views: (id: string, page: number) => ["accountant-access", "views", id, page] as const },
   exportCentre: { all: ["export-centre"] as const, options: ["export-centre", "options"] as const, fields: ["export-centre", "fields"] as const, schedules: ["export-centre", "schedules"] as const, jobs: (filter: Record<string, string | undefined>, page: number) => ["export-centre", "jobs", filter, page] as const },
@@ -517,6 +525,11 @@ export const keys = {
     list: (filter: Record<string, string | undefined>, page: number) => ["rate-notes", "list", filter, page] as const,
     one: (side: string, id: string) => ["rate-notes", "one", side, id] as const,
     invoices: (side: string, q: string) => ["rate-notes", "invoices", side, q] as const,
+  },
+  onlinePayments: {
+    all: ["online-payments"] as const,
+    list: (filter: unknown, page: number) => ["online-payments", "list", filter, page] as const,
+    one: (id: string) => ["online-payments", "one", id] as const,
   },
   cheques: {
     all: ["cheques"] as const,
@@ -549,6 +562,7 @@ export const keys = {
     options: ["transfers", "options"] as const,
     list: (status: string, from: string, to: string, page: number) => ["transfers", "list", status, from, to, page] as const,
     detail: (id: string) => ["transfers", "detail", id] as const,
+    invoice: (id: string) => ["transfers", "invoice", id] as const,
   },
   reallocation: {
     list: (from: string, reason: string) => ["reallocation", from, reason] as const,
@@ -585,6 +599,7 @@ export const keys = {
   quotations: {
     all: ["quotations"] as const,
     options: ["quotations", "options"] as const,
+    quote: (body: unknown) => ["quotations", "quote", body] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["quotations", "list", filter, page] as const,
     detail: (id: string) => ["quotations", "detail", id] as const,
   },
@@ -643,6 +658,8 @@ export const keys = {
     unknownBarcode: (code: string) => ["pos", "unknown-barcode", code] as const,
     repeatWalkIns: ["pos", "repeat-walk-ins"] as const,
     services: (active: boolean) => ["pos", "services", active] as const,
+    gateway: ["integrations", "counter-gateway"] as const,
+    payment: (id: string) => ["pos", "payment", id] as const,
   },
   sales: {
     all: ["sales"] as const,
@@ -650,6 +667,9 @@ export const keys = {
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
+    invoiceDraft: (id: string) => ["sales", "invoice-draft", id] as const,
+    // not under "sales": a saved invoice must not re-ask what an open form comes to
+    invoiceQuote: (body: unknown) => ["sales-invoice-quote", body] as const,
     printOptions: ["sales", "print-options"] as const,
     // bill reprint (POS-10 / POS-25 / POS-27) and the public QR page
     printView: (id: string) => ["sales", "print", id] as const,
@@ -659,11 +679,13 @@ export const keys = {
     returnDetail: (id: string) => ["sales", "returns", "detail", id] as const,
     returnOptions: ["sales", "returns", "options"] as const,
     // new sales return: posted invoices that can still be returned against (RET-01)
+    noBillGoods: (branchId: string, q: string) => ["sales", "returns", "no-bill", branchId, q] as const,
     returnableInvoices: (q: string, branchId: string) => ["sales", "returns", "returnable", q, branchId] as const,
     returnableInvoice: (id: string) => ["sales", "returns", "returnable", "invoice", id] as const,
     // sales credit notes (returns /api/v1/sales-credit-notes, RET-02)
     creditNotes: (filter: Record<string, string | undefined>, page: number) => ["sales", "credit-notes", filter, page] as const,
     creditNoteDetail: (id: string) => ["sales", "credit-notes", "detail", id] as const,
+    creditNotePrint: (id: string) => ["sales", "credit-notes", "print", id] as const,
     creditNoteOptions: ["sales", "credit-notes", "options"] as const,
     // document masters (sales /api/v1/document-masters/{kind}, DOC-04) — Nitheesh
     masters: ["sales", "document-masters"] as const,
@@ -673,7 +695,7 @@ export const keys = {
   // supplier price list (purchase /api/v1/suppliers/{id}/prices, PTY-11) — Nitheesh
   // the keys a person changed (identity /api/v1/me/shortcuts, MKT-08)
   shortcuts: ["shortcuts"] as const,
-  // the language a person sees MENO in (tenancy /api/v1/me/language, PLT-18)
+  // the language a person sees Marunthagam in (tenancy /api/v1/me/language, PLT-18)
   myLanguage: ["my-language"] as const,
   // the counter PIN and who can be switched to (PLT-10)
   counterPin: ["counter-pin"] as const,
@@ -704,6 +726,7 @@ export const keys = {
     ordersAll: ["purchase", "orders"] as const,
     orders: (filter: Record<string, string | undefined>, page: number) => ["purchase", "orders", "list", filter, page] as const,
     order: (id: string) => ["purchase", "orders", "one", id] as const,
+    orderEmails: (id: string) => ["purchase", "orders", "one", id, "emails"] as const,
     orderOptions: ["purchase", "orders", "options"] as const,
     priceLookup: (supplierId: string) => ["purchase", "orders", "price-lookup", supplierId] as const,
     // purchase returns, the history (returns /api/v1/purchase-returns, RET-03)
@@ -774,6 +797,7 @@ export const keys = {
     pending: (orderId: string) => ["delivery-challans", "pending", orderId] as const,
     tracking: (filter: Record<string, string | boolean | undefined>, page: number) => ["delivery-challans", "tracking", filter, page] as const,
     parcels: (id: string) => ["delivery-challans", "parcels", id] as const,
+    invoicePlan: (id: string, challanIds: string[]) => ["delivery-challans", "invoice-plan", id, challanIds] as const,
     pod: (filter: Record<string, string | undefined>, page: number) => ["delivery-challans", "pod", filter, page] as const,
   },
 
@@ -805,9 +829,11 @@ export const keys = {
     rows: (id: string, jobStatus: string, rowStatus: string, page: number) => ["imports", "rows", id, jobStatus, rowStatus, page] as const,
   },
 
-  // platform (MENO staff, ADR-0020): reference data PLT-22 — Nitheesh
+  // platform (Marunthagam staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
     plans: ["platform", "plans"] as const,
+    emailTemplates: ["platform", "email-templates"] as const,
+    emailPreview: (code: string, draft: unknown, layoutVersion: number) => ["platform", "email-preview", code, draft, layoutVersion] as const,
     licensesAll: ["platform", "licenses"] as const,
     licenses: (filter: Record<string, string | undefined>, page: number) => ["platform", "licenses", filter, page] as const,
     licenseAll: ["platform", "license"] as const,
@@ -822,6 +848,7 @@ export const keys = {
     onboardingAll: ["platform", "onboarding"] as const,
     onboardingOverview: (days: number | undefined) => ["platform", "onboarding", "overview", days] as const,
     onboardingBusinesses: (filter: Record<string, string | boolean | undefined>, page: number) => ["platform", "onboarding", "businesses", filter, page] as const,
+    onboardingCalls: (done: boolean, page: number) => ["platform", "onboarding", "calls", done, page] as const,
     onboardingNudges: (id: string) => ["platform", "onboarding", "nudges", id] as const,
     datasets: ["platform", "reference-data"] as const,
     loads: (code: string) => ["platform", "reference-data", code, "loads"] as const,
@@ -938,7 +965,7 @@ export const keys = {
     logins: ["fieldSales", "logins"] as const,
   },
 
-  // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a MENO sign-in's data
+  // retailer portal, the retailer's own side (/portal, WHS-10): never mixed with a Marunthagam sign-in's data
   portal: {
     all: ["portal"] as const,
     me: ["portal", "me"] as const,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { MarketplaceItem } from "@meno/api-client";
+import type { MarketplaceItem } from "@marunthagam/api-client";
 import { chosenOffer, grandTotal, offerStock, placedStatus, readOfferLine, toLineRequest, totalsBySupplier } from "@/features/trade/marketplaceUtils";
 
 describe("readOfferLine", () => {

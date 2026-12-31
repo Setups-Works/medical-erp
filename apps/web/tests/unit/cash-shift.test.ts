@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { closeShiftForm, openShiftForm } from "@meno/validation";
+import { closeShiftForm, openShiftForm } from "@marunthagam/validation";
 
 describe("counter closing forms (POS-14)", () => {
   it("the float is 0 or more with up to 2 decimals", () => {

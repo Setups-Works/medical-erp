@@ -2,14 +2,14 @@
  * Pure helpers for Bundles / kits (CAT-26): form <-> request, the one-line component summary, which components are no
  * longer usable, and where an API problem belongs. Kept apart from utils.ts so the screen's logic is unit-tested without React.
  */
-import { isApiError, type Bundle, type BundleComponent, type BundleUpdateRequest, type NewBundleRequest } from "@meno/api-client";
-import type { BundleForm, BundleValues } from "@meno/validation";
+import { isApiError, type Bundle, type BundleComponent, type BundleUpdateRequest, type NewBundleRequest } from "@marunthagam/api-client";
+import type { BundleForm, BundleValues } from "@marunthagam/validation";
 
 export const BUNDLE_VIEW = "catalog.bundle.view";
 export const BUNDLE_MANAGE = "catalog.bundle.manage";
 
-/** Said on the page: the master exists, the selling side does not. */
-export const BUNDLE_NOT_BUILT = "Selling a bundle and taking stock from its components needs billing, which is not built yet.";
+/** Said on the page: how a bundle is sold. */
+export const BUNDLE_NOT_BUILT = "Sell a bundle at the counter by its name, code or barcode: each component goes on the bill as its own line, so stock comes off the components.";
 export const BUNDLE_EMPTY = "No bundles yet.";
 export const BUNDLE_VERSION_CONFLICT = "Someone else changed this bundle. The list has been reloaded; open the bundle again to see the latest.";
 /** Rules are the developer's until the business analyst confirms them. */

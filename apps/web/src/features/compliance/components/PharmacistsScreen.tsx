@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { Pharmacist } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Select, Tabs, TabsList, TabsTrigger, formatDate, type DataColumn } from "@meno/ui";
+import type { Pharmacist } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, ReportPage, SearchInput, Select, Tabs, TabsList, TabsTrigger, formatDate, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -19,7 +19,7 @@ const ALL_BRANCHES = "all";
  * Pharmacist details (/compliance/pharmacists, CMP-04): the pharmacy's registered pharmacists, the list counter billing will
  * later choose the pharmacist on duty from. Active / Inactive tabs with counts, search by name or registration number, a
  * branch filter, add and edit in the drawer, deactivate and reactivate with a confirmation (never deleted). Expiry marks are
- * words only and never block anything. Billing, logins, bill printing and signatures are not built, and the page says so.
+ * words only and never block anything. A pharmacist can be linked to the login they bill with.
  * Needs compliance.pharmacist.view; changing needs compliance.pharmacist.manage. Keyboard: "/" focuses search, rows are
  * buttons, Esc closes the drawer.
  */
@@ -190,7 +190,7 @@ const pharmacistColumns = (warningDays: number | undefined): DataColumn<Pharmaci
     cell: (p) => (
       <span className="flex min-w-0 flex-col">
         {name(p, warningDays)}
-        {p.qualification && <span className="truncate text-[12.5px] text-ink-3">{p.qualification}</span>}
+        {(p.qualification || p.userName) && <span className="truncate text-[12.5px] text-ink-3">{[p.qualification, p.userName && `Signs in as ${p.userName}`].filter(Boolean).join(" · ")}</span>}
       </span>
     ),
   },
@@ -203,7 +203,7 @@ const pharmacistColumns = (warningDays: number | undefined): DataColumn<Pharmaci
 const pharmacistStacked = (warningDays: number | undefined) => (p: Pharmacist) => (
   <span className="flex min-w-0 flex-col gap-0.5">
     {name(p, warningDays)}
-    {p.qualification && <span className="text-[12.5px] text-ink-3">{p.qualification}</span>}
+    {(p.qualification || p.userName) && <span className="text-[12.5px] text-ink-3">{[p.qualification, p.userName && `Signs in as ${p.userName}`].filter(Boolean).join(" · ")}</span>}
     <span className="text-[12.5px] text-ink-3">{[pharmacistRegistration(p), pharmacistWorksAt(p), p.validUntil ? `Valid until ${formatDate(p.validUntil)}` : null, p.phone].filter(Boolean).join(" · ")}</span>
   </span>
 );

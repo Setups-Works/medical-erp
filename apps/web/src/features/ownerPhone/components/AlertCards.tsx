@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { NotificationPage } from "@meno/api-client";
-import { Badge, Button, EmptyState, formatCount, formatDate, formatMoney } from "@meno/ui";
+import type { NotificationPage } from "@marunthagam/api-client";
+import { Badge, Button, EmptyState, formatCount, formatDate, formatMoney } from "@marunthagam/ui";
 import { useActiveBranch } from "@/features/branches/useActiveBranch";
 import { useCreditList } from "@/features/credit/queries";
 import { statusBadge } from "@/features/credit/utils";

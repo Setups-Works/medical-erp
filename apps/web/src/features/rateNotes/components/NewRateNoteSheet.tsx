@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { RateNoteInvoice } from "@meno/api-client";
-import { Button, Callout, Field, Input, Segmented, Select, formatDate, formatMoney } from "@meno/ui";
-import { previewTaxPaise, rateAmountProblem, rateNoteForm } from "@meno/validation";
+import type { RateNoteInvoice } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Segmented, Select, formatDate, formatMoney } from "@marunthagam/ui";
+import { previewTaxPaise, rateAmountProblem, rateNoteForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";

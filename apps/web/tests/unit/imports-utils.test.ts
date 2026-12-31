@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError, type ImportJobView } from "@meno/api-client";
+import { ApiError, type ImportJobView } from "@marunthagam/api-client";
 import {
   canApprove,
   canDiscard,

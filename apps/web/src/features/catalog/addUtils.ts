@@ -1,6 +1,6 @@
-import type { ItemCreateRequest } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
-import type { ItemAddForm } from "@meno/validation";
+import type { ItemCreateRequest } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
+import type { ItemAddForm } from "@marunthagam/validation";
 
 /** The value the selects use for "nothing chosen" (Radix Select can't hold an empty value). */
 export const NOTHING = "NONE";

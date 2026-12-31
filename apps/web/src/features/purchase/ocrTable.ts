@@ -26,7 +26,8 @@ export function rowsFromWords(words: readonly Word[]): string[][] {
 /** Reads one or more pictures (a photo, or the pages of a scanned PDF). Throws "NO_TEXT" or "NO_TABLE" like the PDF reader. */
 export async function readImagesTable(images: readonly (File | Blob)[]): Promise<string[][]> {
   const { createWorker } = await import("tesseract.js");
-  const worker = await createWorker("eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr", langPath: "/ocr", gzip: true });
+  // The worker is loaded from our own address, not from a blob, which a strict security policy refuses.
+  const worker = await createWorker("eng", 1, { workerPath: "/ocr/worker.min.js", corePath: "/ocr", langPath: "/ocr", gzip: true, workerBlobURL: false });
   try {
     const rows: string[][] = [];
     for (const image of images) {

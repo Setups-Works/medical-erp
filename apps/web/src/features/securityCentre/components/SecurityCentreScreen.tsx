@@ -1,6 +1,6 @@
 "use client";
 
-import { Callout, ReportPage, Skeleton } from "@meno/ui";
+import { Callout, ReportPage, Skeleton } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSecurityCentre } from "../queries";

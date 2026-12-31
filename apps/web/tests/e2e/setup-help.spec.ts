@@ -35,15 +35,23 @@ async function askForCall(page: Page) {
 }
 
 test.describe("set-up help", () => {
+  test("an arranged call says who calls and when", async ({ page }) => {
+    await signUpThroughForm(page);
+    await openHelp(page, "callarranged");
+    await expect(page.getByTestId("help-call-open")).toContainText("Call arranged");
+    await expect(page.getByTestId("help-call-open")).toContainText("Asha will call you on");
+    await expect(page.getByTestId("help-call-cancel")).toBeVisible();
+  });
+
   test("nothing yet: says plainly what is and is not there", async ({ page }) => {
     await signUpThroughForm(page);
     await openHelp(page);
     await expect(page.getByTestId("help-call-form")).toBeVisible();
-    await expect(page.getByTestId("help-call")).toContainText("nobody is assigned to a request");
-    await expect(page.getByTestId("help-not-usable")).toContainText("Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.");
+    await expect(page.getByTestId("help-call")).toContainText("You see it here and get an email");
+    await expect(page.getByTestId("help-not-usable")).toContainText("support can only look at your account, even with Assist");
     await expect(page.getByTestId("help-activity-empty")).toHaveText("No support activity yet.");
     await expect(page.getByTestId("help-chat")).toContainText("Chat is not available yet");
-    await expect(page.getByTestId("help-not-built")).toContainText("Chat");
+    await expect(page.getByTestId("help-not-built")).toContainText("Changes made for you by support");
     await expect(page.getByTestId("help-partner")).toHaveCount(0);
     // View only is the suggested choice, 24 hours the default; nothing is given until the owner confirms.
     await expect(page.getByRole("radio", { name: /View only/ })).toBeChecked();
@@ -104,7 +112,7 @@ test.describe("set-up help", () => {
     await page.getByTestId("help-grant-submit").click();
     await page.getByRole("dialog", { name: "Give support access?" }).getByRole("button", { name: "Give access" }).click();
     const active = page.getByTestId("help-active");
-    await expect(active).toContainText("MENO support has access");
+    await expect(active).toContainText("Marunthagam support has access");
     await expect(page.getByTestId("help-active-scope")).toHaveText("Assist");
     await expect(page.getByTestId("help-active-expiry")).toContainText("India time");
     await expect(page.getByTestId("help-active-left")).toContainText("1 day 11 hours left");
@@ -155,7 +163,7 @@ test.describe("set-up help", () => {
   test("a grant in force is shown with its time; one that ran out is only history", async ({ page }) => {
     await signUpThroughForm(page);
     await openHelp(page, "granted");
-    await expect(page.getByTestId("help-active")).toContainText("MENO support has access");
+    await expect(page.getByTestId("help-active")).toContainText("Marunthagam support has access");
     await expect(page.getByTestId("help-active-scope")).toHaveText("View only");
     await expect(page.getByTestId("help-active-left")).toContainText("hours");
 
@@ -187,7 +195,7 @@ test.describe("set-up help", () => {
     await openHelp(page, "granted", "events");
     await expect(page.getByTestId("help-event")).toHaveCount(1);
     await expect(page.getByTestId("help-event")).toContainText("Looked at the medicine list");
-    await expect(page.getByTestId("help-event")).toContainText("Asha (MENO support)");
+    await expect(page.getByTestId("help-event")).toContainText("Asha (Marunthagam support)");
     await expect(page.getByTestId("help-activity-empty")).toHaveCount(0);
   });
 

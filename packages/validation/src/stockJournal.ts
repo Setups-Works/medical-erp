@@ -1,5 +1,5 @@
 /**
- * Stock journal (IJX-02): mirrors StockJournalService in meno-api. Quantities and MRP stay strings. The API checks every
+ * Stock journal (IJX-02): mirrors StockJournalService in marunthagam-api. Quantities and MRP stay strings. The API checks every
  * rule again, including that a made batch does not expire after the earliest batch used.
  */
 import { z } from "zod";

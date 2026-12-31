@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { Callout, Skeleton, Wordmark } from "@meno/ui";
-import { isApiError } from "@meno/api-client";
+import { Callout, Skeleton, Wordmark } from "@marunthagam/ui";
+import { isApiError } from "@marunthagam/api-client";
 import { useSubmitPublicRegistration, usePublicRegistrationForm } from "../registrationQueries";
 import { PartyForm } from "./PartyFormScreen";
 

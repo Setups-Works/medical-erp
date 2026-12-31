@@ -11,6 +11,7 @@ async function packedChallan(page: Page) {
   await page.getByTestId("so-customer-picker-results").getByRole("button", { name: /Example Medicals/ }).click();
   await page.getByRole("combobox", { name: /Came in by/ }).click();
   await page.getByRole("option", { name: "Phone" }).click();
+  await page.getByTestId("so-start").click();
   await page.getByTestId("so-medicine-picker-search").fill("amox");
   await page.getByTestId("so-medicine-picker-results").getByRole("button", { name: /Amoxycillin 500 Capsule/ }).click();
   await page.getByTestId("so-qty").first().fill("4");

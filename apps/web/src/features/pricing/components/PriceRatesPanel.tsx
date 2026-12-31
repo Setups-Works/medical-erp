@@ -1,9 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Field, Input, Pagination, SearchInput, Skeleton, formatMoney } from "@meno/ui";
-import { priceRateForm } from "@meno/validation";
-import type { PriceList, PriceRate } from "@meno/api-client";
+import { Button, Callout, Card, Field, Input, Pagination, SearchInput, Skeleton, formatMoney } from "@marunthagam/ui";
+import { priceRateForm } from "@marunthagam/validation";
+import type { PriceList, PriceRate } from "@marunthagam/api-client";
 import { useItemPick } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -92,7 +92,7 @@ export function PriceRatesPanel({ list, canManage }: { list: PriceList; canManag
               searching={hits.isFetching}
               active={Boolean(itemQ)}
               error={hits.isError ? problemMessage(hits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches."
+              emptyText="No active medicine matches." emptyAdd="medicine"
               onPick={(itemId) => pick({ id: itemId, name: hits.data?.items?.find((i) => i.id === itemId)?.name ?? "this medicine" })}
             />
           )}

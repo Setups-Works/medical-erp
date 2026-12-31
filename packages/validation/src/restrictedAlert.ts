@@ -1,6 +1,6 @@
 /**
  * Restricted medicine alerts (/compliance/alerts, CMP-09): the filters of the list. Mirrors the query rules of
- * RestrictedAlertController / RestrictedAlertService in meno-api (search of 2 or more characters, a schedule code from
+ * RestrictedAlertController / RestrictedAlertService in marunthagam-api (search of 2 or more characters, a schedule code from
  * the pharmacy's schedule list, "only banned or recalled"). Which schedule codes exist is the API's answer
  * (/restricted-alerts/options): nothing about the schedules is listed here (rule 13).
  */

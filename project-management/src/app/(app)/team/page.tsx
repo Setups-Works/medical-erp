@@ -17,7 +17,7 @@ export default function TeamPage() {
     <div className="mx-auto max-w-[940px]">
       <PageHeader
         title="Team"
-        subtitle="Who is on MENO and what they’re carrying."
+        subtitle="Who is on Marunthagam and what they’re carrying."
         actions={
           me?.role === "admin" && (
             <Button variant="primary" onClick={() => setOpen(true)}>

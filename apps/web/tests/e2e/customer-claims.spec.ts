@@ -46,6 +46,8 @@ async function recordClaim(page: Page, v: Partial<LineValues> = {}) {
   await pickCustomer(page);
   await page.getByRole("combobox", { name: /Claim for/ }).click();
   await page.getByRole("option", { name: "Short supply" }).click();
+  // The closed list hands the focus back to its box; typing in the search before that would lose it.
+  await expect(page.getByRole("combobox", { name: /Claim for/ })).toBeFocused();
   await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
   await fillLine(page, 0, { batch: "B101", qty: "10", rate: "12.5", ...v });
   await save(page);
@@ -145,6 +147,25 @@ test.describe("customer claims", () => {
     await expect(page.getByTestId("ccl-drawer")).toContainText("Refused");
     await expect(page.getByTestId("ccl-drawer")).toContainText("Goods were fine at delivery");
     await expect(page.getByTestId("ccl-drawer-reject")).toHaveCount(0);
+  });
+
+  test("an open claim can be changed under the same number", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/wholesale/claims/");
+    await recordClaim(page);
+    await page.getByRole("button", { name: /Open CCL\// }).click();
+    await page.getByTestId("ccl-drawer-edit").click();
+    await expect(page.getByRole("heading", { level: 1, name: /Edit claim CCL\/.*\/00001/ })).toBeVisible();
+    await expect(page.getByTestId("ccl-customer-name")).toBeVisible();
+    await lineAt(page, 0).getByTestId("ccl-qty").fill("3");
+    await lineAt(page, 0).getByTestId("ccl-rate").fill("7");
+    await page.getByTestId("ccl-notes").fill("Counted again");
+    await expect(page.getByTestId("ccl-total")).toHaveText("₹21.00");
+    await page.getByRole("button", { name: "Save changes" }).click();
+    await expect(page.getByText(/Claim CCL\/.*\/00001 changed\./)).toBeVisible();
+    await expect(list(page)).toContainText("₹21.00");
+    await page.getByRole("button", { name: /Open CCL\// }).click();
+    await expect(page.getByTestId("ccl-drawer")).toContainText("Counted again");
   });
 
   test("a stale answer is explained and the claim reloaded", async ({ page }) => {

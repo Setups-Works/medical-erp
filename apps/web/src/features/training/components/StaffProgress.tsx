@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { TrainingStaffRow } from "@meno/api-client";
-import { Badge, Callout, DataTable, Pagination, SearchInput, formatDate, type TableColumn } from "@meno/ui";
+import type { TrainingStaffRow } from "@marunthagam/api-client";
+import { Badge, Callout, DataTable, Pagination, SearchInput, formatDate, type TableColumn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { TRAINING_PAGE_SIZE, useTrainingStaff } from "../queries";

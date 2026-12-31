@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { WhatsAppRate } from "@meno/api-client";
-import { Button, Callout, Card, DataTable, DatePicker, Field, Input, Select, formatDate, type TableColumn } from "@meno/ui";
-import { whatsappRateForm } from "@meno/validation";
+import type { WhatsAppRate } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataTable, DatePicker, Field, Input, Select, formatDate, type TableColumn } from "@marunthagam/ui";
+import { whatsappRateForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useSetRate, useWhatsAppRates, useWhatsAppSummary } from "../queries";
 import { todayIso } from "../utils";

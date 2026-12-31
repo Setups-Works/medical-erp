@@ -1,5 +1,5 @@
 /**
- * Lets a developer's AI agent work a MENO Hub task by its number (#123), the same way a person would in the UI.
+ * Lets a developer's AI agent work a Marunthagam Hub task by its number (#123), the same way a person would in the UI.
  * The workflow is in docs/team/AGENT_TASK_WORKFLOW.md.
  *
  *   npm run agent-task -- show    <n>
@@ -32,6 +32,8 @@ import mongoose from "mongoose";
 import { findMentions, logActivity, notify } from "../src/lib/actions";
 import { Board, Comment, PageCheck, Task, User } from "../src/lib/models";
 import { completeIfBuilt, syncFeatures } from "../src/lib/feature-sync";
+import { changeGap, gapStates } from "../src/lib/gap-state";
+import { GAPS } from "../src/lib/not-built";
 import { PageTakenError, ensurePageTasks, findPages, pageKey, pageTasks } from "../src/lib/page-tasks";
 import { PHASE_KEYS, buildPhase, featureIndex, phaseNow, printFeature, printNext, printPhase } from "./board-commands";
 
@@ -141,7 +143,7 @@ const REPO = join(process.cwd(), "..");
 const readDoc = (rel: string) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), "utf8") : "");
 
 const VALIDATION_CATALOGUE = "docs/business-requirements/frs/FRS-validation-catalogue.md";
-const VERIFY = "cd backend/meno-api && ./mvnw verify  ·  pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav";
+const VERIFY = "cd backend/marunthagam-api && ./mvnw verify  ·  pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:api && pnpm check:nav";
 
 /** The page's definition of done: one line per feature, then the layers every page needs. */
 function doneWhen(ids: string[], route: string) {
@@ -172,7 +174,7 @@ function featureRows(ids: string[]) {
 function modulesFor(ids: string[]) {
   const mods = new Set<string>();
   for (const row of featureRows(ids)) for (const m of row.match(/`([a-z]+)`/g) ?? []) mods.add(m.replace(/`/g, ""));
-  return [...mods].filter((m) => existsSync(join(REPO, "backend/meno-api/src/main/java/com/setupsworks/meno/modules", m)));
+  return [...mods].filter((m) => existsSync(join(REPO, "backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules", m)));
 }
 
 /** Other docs that mention the page's route or features (specs like ONBOARDING.md, MASTER_FIELDS.md). */
@@ -205,7 +207,7 @@ function existingCode(route: string) {
     out.push(`  web: ${file}${placeholder ? "  (placeholder only, build the real screen)" : ""}`);
   }
   if (!out.length) out.push("  web: no screen yet (create it under apps/web/src/app/...)");
-  const modsRoot = "backend/meno-api/src/main/java/com/setupsworks/meno/modules";
+  const modsRoot = "backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules";
   const seg = segs[0] ?? "";
   for (const m of existsSync(join(REPO, modsRoot)) ? readdirSync(join(REPO, modsRoot)) : []) {
     const web = join(modsRoot, m, "web");
@@ -247,8 +249,8 @@ async function printBrief(p: Awaited<ReturnType<typeof pageBrief>>) {
     ...(existsSync(join(REPO, VALIDATION_CATALOGUE)) ? [`  ${VALIDATION_CATALOGUE}   (field rules: every one goes in Zod AND Bean Validation AND a DB constraint)`] : []),
     "  docs/api/API_GUIDELINES.md · docs/database/DATA_MODEL.md · docs/architecture/MULTI_TENANCY.md",
     "  docs/design/DESIGN_LANGUAGE.md · docs/design/NAVIGATION.md",
-    "  backend/meno-api/AGENTS.md · apps/web/AGENTS.md · packages/ui/AGENTS.md · packages/api-client/AGENTS.md",
-    ...mods.map((m) => `  backend/meno-api/src/main/java/com/setupsworks/meno/modules/${m}/AGENTS.md`),
+    "  backend/marunthagam-api/AGENTS.md · apps/web/AGENTS.md · packages/ui/AGENTS.md · packages/api-client/AGENTS.md",
+    ...mods.map((m) => `  backend/marunthagam-api/src/main/java/com/setupsworks/marunthagam/modules/${m}/AGENTS.md`),
     ...relatedDocs(p.route, ids).filter((d) => d !== VALIDATION_CATALOGUE).map((d) => `  ${d}   (mentions this page / its features)`),
     "",
     "WHAT EXISTS",
@@ -423,10 +425,33 @@ async function completePage(query: string, me: UserLean) {
   printMoved(await syncFeatures(String(me._id), p.featureIds));
 }
 
+/** What is still open on Hub → Not built yet. */
+async function printGaps() {
+  const states = new Map((await gapStates()).map((s) => [s.gapId, s]));
+  const left = GAPS.filter((g) => states.get(g.id)?.state !== "done");
+  console.log(`${left.length} of ${GAPS.length} gaps left:`);
+  for (const g of left) {
+    const s = states.get(g.id);
+    console.log(`  ${g.id.padEnd(22)} ${g.area}: ${g.title}${s ? ` (in progress: ${s.by})` : ""}`);
+  }
+}
+
+/** A merged PR's "Gaps:" line (CI), or by hand. An unknown id is reported and skipped, the others are still marked. */
+async function gapsDone(ids: string[], pr: string, me: UserLean) {
+  for (const id of ids) {
+    if (!GAPS.some((g) => g.id === id)) {
+      console.warn(`Skipped "${id}": no such gap.`);
+      continue;
+    }
+    await changeGap(id, "done", { id: String(me._id), name: me.name, admin: true }, pr);
+    console.log(`Gap ${id} → Done.`);
+  }
+}
+
 async function main() {
   const [cmd, num, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "help") {
-    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]\n       npm run agent-task -- merged <task#> --pr <url>   (CI, on merge)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- sync-features');
+    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]\n       npm run agent-task -- merged <task#> --pr <url>   (CI, on merge)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- sync-features\n       npm run agent-task -- gaps · gap-done <id…> [--pr <url>]   (Hub → Not built yet)');
     return;
   }
   if (cmd === "done") stop("Agents never move tasks to Done. Use `review`; Nitheesh moves it to Done after checking.");
@@ -443,6 +468,14 @@ async function main() {
   if (cmd === "feature") {
     if (!/^[A-Za-z]{2,4}-\d+$/.test(num ?? "")) stop('Give a feature ID, e.g. "CAT-02".');
     return printFeature(num);
+  }
+  if (cmd === "gaps") return printGaps();
+  if (cmd === "gap-done") {
+    const i = rest.indexOf("--pr");
+    const pr = i >= 0 ? (rest[i + 1] ?? "") : "";
+    const ids = [num, ...rest.slice(0, i >= 0 ? i : rest.length)].filter((x): x is string => !!x && x !== "--pr");
+    if (!ids.length) stop("Usage: gap-done <id…> [--pr <url>]");
+    return gapsDone(ids, pr, await actor());
   }
   if (cmd === "merged") {
     const i = rest.indexOf("--pr");

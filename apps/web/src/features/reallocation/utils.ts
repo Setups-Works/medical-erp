@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 export const REASON: Record<string, { label: string; tint: Tint }> = {
   SHORT_EXPIRY: { label: "Short expiry", tint: "amber" },

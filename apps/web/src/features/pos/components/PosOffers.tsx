@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { PosQuote } from "@meno/api-client";
-import { Button, Input, formatMoney } from "@meno/ui";
+import type { PosQuote } from "@marunthagam/api-client";
+import { Button, Input, formatMoney } from "@marunthagam/ui";
 
 const CODE = /^[A-Za-z0-9-]{3,20}$/;
 

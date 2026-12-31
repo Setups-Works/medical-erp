@@ -1,14 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { OnboardingBusiness } from "@meno/api-client";
-import { Badge, Button, Callout, EmptyState, Field, FilterBar, PageHeader, Pagination, SearchInput, Select, Skeleton, formatDate } from "@meno/ui";
+import type { OnboardingBusiness } from "@marunthagam/api-client";
+import { Badge, Button, Callout, EmptyState, Field, FilterBar, PageHeader, Pagination, SearchInput, Select, Skeleton, formatDate } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { daysHereText, progressText, trialText } from "../onboardingLabels";
 import { PIPELINE_PAGE_SIZE, useOnboardingBusinesses, useOnboardingOverview } from "../onboardingQueries";
 import { usePlatformStaff } from "../session";
+import { HelpCallsPanel } from "./HelpCallsPanel";
 import { OnboardingBusinessPanel } from "./OnboardingBusinessPanel";
 import { OnboardingFunnelCard } from "./OnboardingFunnelCard";
 import { OnboardingStages } from "./OnboardingStages";
@@ -19,7 +20,7 @@ const STUCK = "STUCK";
 
 /**
  * /platform/onboarding (PLT-28): where each business stands between sign-up and its first bills, how long it has not
- * moved, its trial days, who helps it, and reminders to its owner. MENO staff only; the API checks every call.
+ * moved, its trial days, who helps it, and reminders to its owner. Marunthagam staff only; the API checks every call.
  */
 export function OnboardingPipelineScreen() {
   const staff = usePlatformStaff();
@@ -78,6 +79,7 @@ export function OnboardingPipelineScreen() {
           <OnboardingStages stages={o.stages ?? []} selected={stage} onSelect={setStage} />
         </div>
       )}
+      <HelpCallsPanel helpers={helpers} canManage={canManage} />
       <FilterBar onClear={clear} canClear={filtered}>
         <Field label="Search">
           <SearchInput value={search} onChange={setSearch} placeholder="Business name or code" label="Search businesses" className="w-full sm:w-full md:w-full" data-testid="pipeline-search" />

@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type CompanyDetails, type GstinView, type OnboardingOptions } from "@meno/api-client";
-import { Badge, Button, Callout, Field, FieldGroup, Input, Segmented, Select, SuggestInput } from "@meno/ui";
-import { checkGstin, companyStep, type CompanyForm, type CompanyStep as Values } from "@meno/validation";
+import { isApiError, type CompanyDetails, type GstinView, type OnboardingOptions } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, FieldGroup, Input, Segmented, Select, SuggestInput } from "@marunthagam/ui";
+import { checkGstin, companyStep, type CompanyForm, type CompanyStep as Values } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSessionUser } from "@/lib/session";
 import { PinLookup } from "@/features/reference/components/PinLookup";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compositionForm, saltForm } from "@meno/validation";
+import { compositionForm, saltForm } from "@marunthagam/validation";
 import { emptyLine, formToCompositionRequest } from "@/features/catalog/utils";
 
 const line = (saltId: string, strength: string, unit = "MG") => ({ saltId, saltName: saltId, strength, unit });

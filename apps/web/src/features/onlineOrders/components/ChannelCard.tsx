@@ -1,13 +1,14 @@
 "use client";
 
 import { useState } from "react";
-import type { OnlineChannel, OnlineChannels } from "@meno/api-client";
-import { formErrors, onlineChannelForm } from "@meno/validation";
-import { Badge, Button, Card, Checkbox, Input, Select } from "@meno/ui";
+import type { OnlineChannel, OnlineChannels } from "@marunthagam/api-client";
+import { formErrors, onlineChannelForm } from "@marunthagam/validation";
+import { Badge, Button, Card, Checkbox, Input, Select } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { problemMessage } from "@/lib/problem";
 import { usePushStock, useSaveChannel } from "../queries";
 import { Listings } from "./Listings";
+import { NO_WEB_ADDRESS, publicWebOrigin } from "@/lib/publicAddress";
 
 const MARKET = ["ONDC", "AMAZON", "FLIPKART", "ECOMMERCE"];
 const HELP: Record<string, string> = {
@@ -26,7 +27,8 @@ export function ChannelCard({ channel: c, branches, canManage }: { channel: Onli
   const [form, setForm] = useState({ enabled: !!c.enabled, branchId: c.branchId ?? branches[0]?.id ?? "", rxAlways: c.rxAlways ?? true, rulesConfirmed: !!c.enabled, stockFeedUrl: c.stockFeedUrl ?? "", authHeader: c.authHeader ?? "", key: "" });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const market = MARKET.includes(code);
-  const link = c.shopKey && c.enabled && typeof window !== "undefined" ? `${window.location.origin}/shop/?k=${c.shopKey}` : null;
+  const web = publicWebOrigin();
+  const link = c.shopKey && c.enabled && web ? `${web}/shop/?k=${c.shopKey}` : null;
   const set = (change: Partial<typeof form>) => setForm((f) => ({ ...f, ...change }));
   const submit = () => {
     const parsed = onlineChannelForm.safeParse(form);
@@ -54,7 +56,7 @@ export function ChannelCard({ channel: c, branches, canManage }: { channel: Onli
         <Select aria-label={`Branch for ${c.label}`} value={form.branchId} onValueChange={(branchId) => set({ branchId })} options={branches.map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))} />
       </div>
       {code === "CUSTOMER_APP" && tick("rxAlways", "Ask for a prescription on every order")}
-      {tick("rulesConfirmed", "I have checked that my licences and the law allow me to take medicine orders this way. MENO does not decide this.")}
+      {tick("rulesConfirmed", "I have checked that my licences and the law allow me to take medicine orders this way. Marunthagam does not decide this.")}
       {errors.rulesConfirmed && <p role="alert">{errors.rulesConfirmed}</p>}
       {market && (
         <>
@@ -65,6 +67,7 @@ export function ChannelCard({ channel: c, branches, canManage }: { channel: Onli
         </>
       )}
       {link && <p className="break-all" data-testid="shop-link">Your order page: <a className="underline" href={link} target="_blank" rel="noreferrer">{link}</a></p>}
+      {c.shopKey && c.enabled && !web && <p>{NO_WEB_ADDRESS}</p>}
       {canManage && (
         <div className="flex flex-wrap gap-2">
           <Button loading={save.isPending} onClick={submit} data-testid={`channel-${code}-save`}>Save</Button>

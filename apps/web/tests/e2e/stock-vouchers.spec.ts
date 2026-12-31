@@ -10,7 +10,6 @@ test.describe("stock vouchers", () => {
     await expect(page.getByText("No vouchers yet.")).toBeVisible();
     await page.getByTestId("new-voucher").click();
     await page.getByTestId("voucher-post").click();
-    await expect(page.getByTestId("voucher-form")).toContainText("Choose the branch.");
     await expect(page.getByTestId("voucher-form")).toContainText("Choose the reason.");
     await page.getByTestId("voucher-direction").getByRole("radio", { name: "Stock outward" }).click();
     await expect(page.getByTestId("voucher-form")).toContainText("Search a batch above");

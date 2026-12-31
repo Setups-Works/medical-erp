@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Dialog, DialogContent, Field, Input } from "@meno/ui";
+import { Button, Dialog, DialogContent, Field, Input } from "@marunthagam/ui";
 import { deviceBridge, type BackupResult } from "@/lib/desktopDevice";
 import { passphraseProblem } from "./backup";
 
@@ -11,7 +11,7 @@ const FAILED: Record<string, string> = {
   unreadable: "That file couldn't be opened. Check the passphrase.",
 };
 
-/** Desktop only (DSK-06): save the bills that haven't reached MENO to a protected file, or put them back. */
+/** Desktop only (DSK-06): save the bills that haven't reached Marunthagam to a protected file, or put them back. */
 export function OfflineBackupDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const [passphrase, setPassphrase] = useState("");
   const [again, setAgain] = useState("");

@@ -3,8 +3,8 @@ import { HttpError, route } from "@/lib/api";
 
 /*
  * Teaching-only proxy for the Learn lesson "GSTIN fetch" (Day 22, PTY-15).
- * The public GST verify service sends no CORS headers, so the browser can't call it directly. MENO will
- * call its chosen provider from meno-api the same way (provider and cost still to be decided).
+ * The public GST verify service sends no CORS headers, so the browser can't call it directly. Marunthagam will
+ * call its chosen provider from marunthagam-api the same way (provider and cost still to be decided).
  * Signed-in users only, read-only, nothing stored. Basic details only (`full=false`): full details need
  * a paid key.
  */

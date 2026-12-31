@@ -1,5 +1,5 @@
 /**
- * Draft purchase return (RET-03): mirrors PurchaseReturnRules / PurchaseReturnDraftService in meno-api. A draft is a
+ * Draft purchase return (RET-03): mirrors PurchaseReturnRules / PurchaseReturnDraftService in marunthagam-api. A draft is a
  * record only. Quantities and rates stay strings (AGENTS.md rule 5). Limits come from `GET /purchase-returns/options`.
  */
 import { z } from "zod";

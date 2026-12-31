@@ -1,5 +1,5 @@
-import { formatMoney, type Tint } from "@meno/ui";
-import { isApiError, type RetailTile } from "@meno/api-client";
+import { formatMoney, type Tint } from "@marunthagam/ui";
+import { isApiError, type RetailTile } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 
 /** Tile order and titles. Tiles the server doesn't send are not drawn; keys we don't know are shown after these, titled from the key. */
@@ -56,13 +56,19 @@ export function tileNote(tile: RetailTile): string | undefined {
 
 export const SALES_INVOICE_PERMISSION = "sales.invoice.view";
 export const WALK_IN_CUSTOMER = "Walk-in customer";
-export const SALES_INVOICE_EMPTY = "No sales invoices yet. Invoices appear here once counter billing is in.";
+export const SALES_INVOICE_EMPTY = "No sales invoices yet. Bills from the counter and new invoices appear here.";
+export const WHOLESALE_INVOICE_EMPTY = "No wholesale invoices yet. Make one with New wholesale invoice or from a confirmed sales order.";
 export const SALES_INVOICE_EMPTY_FILTERED = "No sales invoices match.";
-export const NOT_BUILT_YET = "Not built yet";
 export const SALES_INVOICES_HREF = "/sales/invoices/";
 
 /** PAGES.md route /sales/invoices/[id]; served as /sales/invoices/detail?id= because the static export can't pre-render ids (ADR-0003). */
 export const salesInvoiceHref = (id: string): string => `/sales/invoices/detail/?id=${encodeURIComponent(id)}`;
+
+/** The wholesale invoice page (dispatch, charges, combined bill, e-invoice) of the same document. */
+export const wholesaleInvoiceHref = (id: string): string => `/wholesale/invoices/detail/?id=${encodeURIComponent(id)}`;
+
+/** A saved draft opened in the form it was typed in. */
+export const draftHref = (id: string, saleType: string | undefined): string => `${saleType === "WHOLESALE" ? "/wholesale/billing/" : "/sales/invoices/new/"}?draft=${encodeURIComponent(id)}`;
 
 /** True when an API money text is not zero ("0.0000" and blanks are zero), by digits only so no number maths touches money. */
 export const hasAmount = (value: string | null | undefined): boolean => /[1-9]/.test(value ?? "");
@@ -77,6 +83,8 @@ export function salesInvoiceStatus(status: string | undefined): { label: string;
       return { label: "Posted", tint: "green" };
     case "CANCELLED":
       return { label: "Cancelled", tint: "red" };
+    case "DRAFT":
+      return { label: "Draft", tint: "slate" };
     default: {
       const t = (status ?? "").toLowerCase();
       return { label: t ? t.charAt(0).toUpperCase() + t.slice(1) : "Unknown", tint: "slate" };
@@ -90,7 +98,7 @@ export const customerLabel = (name: string | null | undefined): string => (name 
 /** "1 line" / "3 lines" for the invoice's line count. */
 export const linesText = (count: number | undefined): string => `${count ?? 0} ${count === 1 ? "line" : "lines"}`;
 
-/** meno-api writes the SALES_* messages for people, so they are shown as sent; the shared codes get their usual wording. */
+/** marunthagam-api writes the SALES_* messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesInvoiceErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error) && error.code.startsWith("SALES_") && error.detail) return error.detail;
   return problemMessage(error, fallback);

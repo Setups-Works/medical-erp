@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, Checkbox, Field, Input, PageHeader, Skeleton } from "@meno/ui";
-import { sandboxForm, type SandboxValues } from "@meno/validation";
+import { Button, Callout, Card, Checkbox, Field, Input, PageHeader, Skeleton } from "@marunthagam/ui";
+import { sandboxForm, type SandboxValues } from "@marunthagam/validation";
 import { useSignupOptions } from "@/features/auth/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -52,7 +52,7 @@ function CreateForm() {
   return (
     <Card className="p-4">
       <form onSubmit={submit} noValidate className="flex flex-col gap-3" data-testid="sandbox-form">
-        <p className="text-[12.5px] text-ink-3">Your products, tax rates and settings are copied. Customers, suppliers, stock and bills are not. It needs an email and mobile number not already used in MENO.</p>
+        <p className="text-[12.5px] text-ink-3">Your products, tax rates and settings are copied. Customers, suppliers, stock and bills are not. It needs an email and mobile number not already used in Marunthagam.</p>
         {error && <Callout tone="critical">{error}</Callout>}
         <Field label="Email for the practice copy" error={errors.email?.message}>
           <Input type="email" autoComplete="off" {...form.register("email")} />

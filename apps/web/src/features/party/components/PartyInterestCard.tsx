@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Card, Field, Input, Select, Skeleton, formatMoney } from "@meno/ui";
-import { partyInterestForm, type PartyInterestFormValues } from "@meno/validation";
+import { Button, Callout, Card, Field, Input, Select, Skeleton, formatMoney } from "@marunthagam/ui";
+import { partyInterestForm, type PartyInterestFormValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";

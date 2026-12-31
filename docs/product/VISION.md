@@ -1,6 +1,6 @@
 # Product vision
 
-**MENO — Pharmacy Management, Simplified.** One platform for retail medical shops, wholesale distributors and pharmacy chains in India.
+**Marunthagam — Pharmacy Management, Simplified.** One platform for retail medical shops, wholesale distributors and pharmacy chains in India.
 
 ## Problem
 
@@ -23,7 +23,7 @@ Most pharmacies run on old desktop software: single-PC, no real multi-branch, we
 3. Counter never stops — offline desktop billing with safe sync.
 4. Fast and keyboard-first at the counter; calm and clear in the back office.
 5. One codebase, two editions.
-6. Compliance helpers built in (H1 register, licences, GST) — but MENO does not replace the pharmacist's legal responsibility.
+6. Compliance helpers built in (H1 register, licences, GST) — but Marunthagam does not replace the pharmacist's legal responsibility.
 
 ## Success metrics (pilot)
 

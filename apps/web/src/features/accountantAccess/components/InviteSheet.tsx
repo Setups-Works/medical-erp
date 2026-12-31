@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Button, Callout, DatePicker, Field, Input } from "@meno/ui";
-import { ACCOUNTANT_NAME_MAX, ACCOUNTANT_NOTE_MAX, accountantInviteForm } from "@meno/validation";
+import { Button, Callout, DatePicker, Field, Input } from "@marunthagam/ui";
+import { ACCOUNTANT_NAME_MAX, ACCOUNTANT_NOTE_MAX, accountantInviteForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useAccountantOptions, useInviteAccountant } from "../queries";

@@ -2,7 +2,7 @@
 
 import { useSyncExternalStore } from "react";
 
-/** A MENO staff member looking at a business with its owner's consent (PLT-15). In memory only, like the session. */
+/** A Marunthagam staff member looking at a business with its owner's consent (PLT-15). In memory only, like the session. */
 export type SupportBanner = { business: string; staffName: string; expiresAt: string; scope: string };
 
 let current: SupportBanner | null = null;

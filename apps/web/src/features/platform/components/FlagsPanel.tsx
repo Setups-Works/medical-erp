@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, EmptyState, Skeleton } from "@meno/ui";
+import { Button, Callout, EmptyState, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useFlags } from "../queries";
 import { FlagForm } from "./FlagForm";

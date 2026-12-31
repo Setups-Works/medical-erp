@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { itemForm, itemMergeForm } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { itemForm, itemMergeForm } from "@marunthagam/validation";
 import { compareRows, fieldWords, mergeBlockReason, mergeMismatches, mergeProblem, editItemHref, itemHref, changeLines, formToItemRequest, itemToForm, packText, rangeLabel, scheduleBadge, searchTerm } from "@/features/catalog/utils";
 
 describe("medicine list utils", () => {

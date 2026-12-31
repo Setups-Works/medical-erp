@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { PlatformSubscriptionRequest } from "@meno/api-client";
+import type { PlatformSubscriptionRequest } from "@marunthagam/api-client";
 import { platformApi } from "@/lib/platformApi";
 import { keys } from "@/lib/query/keys";
 
@@ -59,7 +59,7 @@ export function useSetBusinessStatus(tenantId: string) {
 export const usePlatformAnalytics = (enabled: boolean) =>
   useQuery({ queryKey: keys.platform.analytics, queryFn: () => platformApi.get("/api/v1/platform/analytics"), enabled, refetchInterval: 60_000 });
 
-/** Has the owner allowed MENO support to look at this business right now? */
+/** Has the owner allowed Marunthagam support to look at this business right now? */
 export const useSupportAccess = (tenantId: string, enabled: boolean) =>
   useQuery({
     queryKey: keys.platform.support(tenantId),

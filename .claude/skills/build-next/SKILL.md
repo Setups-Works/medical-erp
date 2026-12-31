@@ -1,6 +1,6 @@
 ---
 name: build-next
-description: Pick the developer's next MENO work board-wise (any free page, in phase order) and start it. Use when the developer asks "what should I build next?", "what's next for me?", "next task", "what's left in P2?", or types /build-next. Shows their open work, their pages and other tasks in the current phase, then builds the chosen one with build-page (a page) or build-task (any other Hub task).
+description: Pick the developer's next Marunthagam work board-wise (any free page, in phase order) and start it. Use when the developer asks "what should I build next?", "what's next for me?", "next task", "what's left in P2?", or types /build-next. Shows their open work, their pages and other tasks in the current phase, then builds the chosen one with build-page (a page) or build-task (any other Hub task).
 ---
 
 # Build next (pick by board, deliver by page)

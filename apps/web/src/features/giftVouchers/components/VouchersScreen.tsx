@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, ReportPage, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Button, Callout, ReportPage, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { OFFER_VIEW } from "@/features/offers/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useVoucherOptions } from "../queries";

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Card } from "@meno/ui";
+import { Card } from "@marunthagam/ui";
 import { cn } from "./cn";
 
 /** A dashboard card: a small heading, a muted note beside it and one link on the right. */

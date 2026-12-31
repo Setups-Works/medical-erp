@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Field, Input } from "@meno/ui";
+import { Button, Callout, Card, Field, Input } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useActivateLicense } from "../queries";
 

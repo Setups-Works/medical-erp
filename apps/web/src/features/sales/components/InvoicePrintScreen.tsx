@@ -3,15 +3,15 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type SalesPrintCopy } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Segmented, Skeleton } from "@meno/ui";
+import { isApiError, type SalesPrintCopy } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, PageHeader, Segmented, Skeleton } from "@marunthagam/ui";
 import { formatStamp } from "@/features/purchase/utils";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { usePrintLogo } from "@/features/printDesigner/queries";
 import { usePrintInvoice, usePrintView } from "../queries";
 import { printBill } from "../desktopPrint";
-import { PRINT_PERMISSION } from "../printUtils";
+import { PAPER_PAGE, PRINT_PERMISSION } from "../printUtils";
 import { SALES_INVOICES_HREF, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceHref } from "../utils";
 import { InvoiceSheet } from "./InvoiceSheet";
 import { ShareBillButton } from "./ShareBillButton";
@@ -72,7 +72,8 @@ export function InvoicePrintScreen() {
       // Let the marking and the QR reach the page before the browser takes its snapshot.
       requestAnimationFrame(() =>
         requestAnimationFrame(() => {
-          document.body.setAttribute("data-print-invoice", "");
+          // The value picks the paper size in globals.css.
+          document.body.setAttribute("data-print-invoice", data?.trade && template === "A4" ? "trade" : (PAPER_PAGE[template] ?? "a4"));
           void printBill().finally(() => document.body.removeAttribute("data-print-invoice"));
         }),
       );

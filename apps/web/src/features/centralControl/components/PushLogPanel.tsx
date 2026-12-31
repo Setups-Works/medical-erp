@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { CentralControl, CentralPush } from "@meno/api-client";
-import { Badge, Callout, DataList, Pagination, Select, formatCount, formatDate, type DataColumn } from "@meno/ui";
+import type { CentralControl, CentralPush } from "@marunthagam/api-client";
+import { Badge, Callout, DataList, Pagination, Select, formatCount, formatDate, type DataColumn } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { PUSH_PAGE_SIZE, useCentralPushes } from "../queries";
 

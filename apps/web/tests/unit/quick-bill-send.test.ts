@@ -1,4 +1,4 @@
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { api } from "@/lib/api";
 import { enqueue, queuedFor } from "@/features/quickBill/queue";

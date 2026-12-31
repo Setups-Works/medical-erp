@@ -14,6 +14,8 @@ test.describe("indents", () => {
     await expect(page.getByText("No indents yet.")).toBeVisible();
 
     await page.getByTestId("new-indent").click();
+    await page.getByRole("combobox", { name: "Outlet" }).click();
+    await page.getByRole("option", { name: /Outlet A/ }).click();
     await page.getByTestId("indent-fill-minmax").click();
     await expect(page.getByTestId("indent-line")).toHaveCount(1);
     await expect(page.getByTestId("indent-qty-0")).toHaveValue("46");
@@ -44,6 +46,8 @@ test.describe("indents", () => {
     await signUpThroughForm(page);
     await page.goto("/purchase/indents/");
     await page.getByTestId("new-indent").click();
+    await page.getByRole("combobox", { name: "Outlet" }).click();
+    await page.getByRole("option", { name: /Outlet A/ }).click();
     await page.getByTestId("indent-fill-minmax").click();
     await page.getByTestId("indent-save").click();
     await page.getByTestId("indent-submit").click();

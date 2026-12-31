@@ -1,6 +1,6 @@
 /**
  * Feature flags and desktop releases (PLT-39, /platform/releases). Mirrors ReleaseAdminController's request records,
- * ReleaseAdminService and the `feature_flag` / `desktop_release` constraints in meno-api: same patterns, same words.
+ * ReleaseAdminService and the `feature_flag` / `desktop_release` constraints in marunthagam-api: same patterns, same words.
  */
 import { z } from "zod";
 

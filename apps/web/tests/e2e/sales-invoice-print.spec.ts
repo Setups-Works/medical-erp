@@ -84,6 +84,27 @@ test.describe("bill reprint", () => {
     await expect(block.getByTestId("invoice-qr")).toBeVisible();
   });
 
+  test("a wholesale invoice prints as the ruled trade form with every block filled", async ({ page }) => {
+    await signUpThroughForm(page);
+    await setFlag(page, "many");
+    await page.goto(print(4));
+    const sheet = page.getByTestId("invoice-sheet");
+    await expect(sheet).toHaveAttribute("data-layout", "trade");
+    await expect(sheet.getByTestId("sheet-buyer")).toContainText("10001");
+    await expect(sheet.getByTestId("sheet-buyer")).toContainText("SAMPLE/DL/21");
+    await expect(sheet.getByTestId("sheet-document")).toContainText("Sample Agent");
+    await expect(sheet.getByTestId("sheet-document")).toContainText("Sample Lorry Service, TN01AB1234");
+    await expect(sheet.getByTestId("sheet-page")).toHaveText("Page 1 / 1");
+    for (const title of ["Pack", "Mfr", "Batch", "Exp", "MRP", "Free", "Disc", "GST%", "HSN"]) await expect(sheet.getByRole("columnheader", { name: title, exact: true })).toBeVisible();
+    await expect(sheet.getByTestId("sheet-outstanding")).toContainText("Due bills: 69");
+    await expect(sheet.getByTestId("sheet-bank")).toContainText("Sample Bank");
+    await expect(sheet.getByTestId("sheet-signature")).toBeVisible();
+    // The other layouts keep the compact bill.
+    await page.getByRole("radio", { name: "Thermal 3 inch" }).click();
+    await expect(sheet).not.toHaveAttribute("data-layout", "trade");
+    await expect(sheet).toContainText("Sample Agent");
+  });
+
   test("inside the desktop shell the bill goes to the printer without a dialog, and falls back to the dialog if the shell can't", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");

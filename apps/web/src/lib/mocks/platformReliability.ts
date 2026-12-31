@@ -1,6 +1,6 @@
 /**
  * MSW handlers for /platform/reliability (PLT-41, PLT-43, SEC-15): recovery settings, the newest backups and their copies, restore drills and performance budgets. Local dev and e2e only; same paths and rules as
- * meno-api's ReliabilityService, in memory (a reload starts again).
+ * marunthagam-api's ReliabilityService, in memory (a reload starts again).
  */
 import { http, HttpResponse } from "msw";
 import { STAFF, problem, staffToken } from "./platform";

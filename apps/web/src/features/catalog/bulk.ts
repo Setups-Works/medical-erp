@@ -1,7 +1,7 @@
 import { format, parseISO } from "date-fns";
-import type { Tint } from "@meno/ui";
-import { isApiError, type Body, type Response } from "@meno/api-client";
-import { BULK_ITEM_FIELDS, type BulkItemFieldKey, type BulkUpdateForm } from "@meno/validation";
+import type { Tint } from "@marunthagam/ui";
+import { isApiError, type Body, type Response } from "@marunthagam/api-client";
+import { BULK_ITEM_FIELDS, type BulkItemFieldKey, type BulkUpdateForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { ANY, NO_SCHEDULE } from "./utils";
 
@@ -16,7 +16,7 @@ export const BULK_PAGE_SIZE = 20;
 export const BULK_ENTITY = "ITEM";
 
 /** Labels of the fields the API's allow-list names; a key the API sends that is not here is shown as it is. */
-export const FIELD_LABELS: Record<BulkItemFieldKey, string> = { hsnCode: "HSN code", brand: "Brand", dosageForm: "Dosage form" };
+export const FIELD_LABELS: Record<BulkItemFieldKey, string> = { hsnCode: "HSN code", brand: "Brand", dosageForm: "Dosage form", category: "Category", maxDiscountPct: "Maximum discount %" };
 export const fieldLabel = (key: string): string => FIELD_LABELS[key as BulkItemFieldKey] ?? key;
 export { BULK_ITEM_FIELDS };
 
@@ -55,6 +55,10 @@ export const requestKey = (form: BulkUpdateForm): string => JSON.stringify(reque
 
 /** Schedule choices of the filter keep the list's "Not set yet" code (NO_SCHEDULE). */
 export const NO_SCHEDULE_CODE = NO_SCHEDULE;
+
+/** The active categories as the API names them: a sub-category as "Parent > Name". */
+export const categoryChoices = (all: readonly { kind?: string; active?: boolean; name?: string; parentName?: string }[]): string[] =>
+  all.filter((c) => c.kind === "CATEGORY" && c.active).map((c) => (c.parentName ? `${c.parentName} > ${c.name}` : (c.name ?? "")));
 
 // ---------------------------------------------------------------- job status in words
 

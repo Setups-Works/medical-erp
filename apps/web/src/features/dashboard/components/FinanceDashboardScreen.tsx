@@ -1,7 +1,7 @@
 "use client";
 
-import { isApiError } from "@meno/api-client";
-import { Callout, PageHeader, formatDate, formatMoney } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { Callout, PageHeader, formatDate, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useFinanceDashboard } from "../queries";
 import { DashboardError } from "./DashboardError";

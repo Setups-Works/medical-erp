@@ -1,6 +1,6 @@
 # Production readiness: from P0 to live
 
-> When every task in MENO Hub is **Done**, MENO is in production with paying pilot customers. Each phase board in the Hub covers four kinds of work:
+> When every task in Marunthagam Hub is **Done**, Marunthagam is in production with paying pilot customers. Each phase board in the Hub covers four kinds of work:
 > 1. member plan items (`docs/team/members/*/PHASE_PLAN.md`)
 > 2. product features (`docs/product/FEATURES.md`, each a full slice from story to QA)
 > 3. cross-cutting work (this file, critical test scenarios, compliance checks, runbooks)
@@ -61,7 +61,7 @@
 - [ ] [ashok] Weekly pilot regression run and release report
 - [ ] [jeeva] Monthly cost and uptime report; scale plan if the pilot grows
 - [ ] [prakalya] Validate GSTR-1/3B exports with each pilot's accountant
-- [ ] [nitheesh] Four weeks of pilot with zero data-integrity incidents: declare MENO production-ready (v1.1)
+- [ ] [nitheesh] Four weeks of pilot with zero data-integrity incidents: declare Marunthagam production-ready (v1.1)
 
 ## P7
 - [ ] [nitheesh] Mobile app ADR (Expo, shared packages) and field-sales module design

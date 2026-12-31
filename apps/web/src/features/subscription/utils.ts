@@ -1,5 +1,5 @@
-import { isApiError } from "@meno/api-client";
-import { formatCount, formatDateLong } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { formatCount, formatDateLong } from "@marunthagam/ui";
 
 /** Same words for every key problem, as the server answers (LICENSING.md section 9): nothing says why. */
 export const KEY_NOT_ACTIVATED = "This license key could not be activated. Check it and try again, or contact support.";

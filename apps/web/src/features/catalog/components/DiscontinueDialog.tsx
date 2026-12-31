@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { DiscontinuedItem } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Textarea } from "@meno/ui";
-import { discontinueForm, type DiscontinueForm } from "@meno/validation";
+import type { DiscontinuedItem } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Textarea } from "@marunthagam/ui";
+import { discontinueForm, type DiscontinueForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { DISCONTINUE_API_FIELDS, VERSION_CONFLICT_TEXT, discontinueFormDefaults, formToDiscontinueRequest, isVersionConflict, reasonCounter, todayIso } from "../discontinued";
 import { useItem, useMarkDiscontinued } from "../queries";

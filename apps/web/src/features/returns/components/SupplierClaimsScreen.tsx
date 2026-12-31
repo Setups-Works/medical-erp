@@ -3,9 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@meno/ui";
-import { CLAIM_DEFAULT_CREDIT_NOTE_NO_MAX, CLAIM_DEFAULT_REASON_MAX } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, Select } from "@marunthagam/ui";
+import { CLAIM_DEFAULT_CREDIT_NOTE_NO_MAX, CLAIM_DEFAULT_REASON_MAX } from "@marunthagam/validation";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -14,6 +14,7 @@ import { CLAIM_NOT_BUILT, NEW_CLAIM_HREF, claimErrorMessage, claimStatus } from 
 import { ClaimActionDialog, type ClaimDialogState } from "./ClaimActionDialog";
 import { ClaimDrawer } from "./ClaimDrawer";
 import { ClaimsList } from "./ClaimsList";
+import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 
 const ALL = "ALL";
 const FALLBACK_STATUSES = ["OPEN", "SUBMITTED", "SETTLED", "REJECTED", "CANCELLED"];
@@ -28,6 +29,7 @@ const FALLBACK_STATUSES = ["OPEN", "SUBMITTED", "SETTLED", "REJECTED", "CANCELLE
 export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const router = useRouter();
   const permissions = usePermissions();
+  const eyebrow = useDocEyebrow("Purchase");
   const canView = permissions.has("returns.claim.view");
   const canManage = permissions.has("returns.claim.manage");
   const [status, setStatus] = useState(ALL);
@@ -55,9 +57,9 @@ export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
   const tooShort = search.trim().length > 0 && search.trim().length < MIN_SEARCH;
 
   const header = {
-    eyebrow: "Purchase",
+    eyebrow,
     title: "Supplier return claims",
-    description: "All your return claims on suppliers, expiry and breakage, tracked until their credit note arrives.",
+    
     actions: canManage ? (
       <Button onClick={() => router.push(NEW_CLAIM_HREF)} data-testid="clm-new">
         New claim
@@ -117,7 +119,7 @@ export function SupplierClaimsScreen({ switcher }: { switcher?: ReactNode }) {
           <ClaimsList rows={rows} loading={claims.isPending} filtered={filtered} showBranch={showBranch} onOpen={(r) => setOpenId(r.id ?? null)} />
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="clm-not-built">
-          {CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and raise it again.
+          {CLAIM_NOT_BUILT} An open claim can be changed until it is sent.
         </p>
       </ListPage>
 

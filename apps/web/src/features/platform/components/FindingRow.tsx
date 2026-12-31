@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { SecurityFinding, SecurityOptions } from "@meno/api-client";
-import { Badge, Button, Callout, Field, Input, Select, Textarea, formatDate } from "@meno/ui";
-import { findingEditChecked, type FindingEdit, type FindingEditForm } from "@meno/validation";
+import type { SecurityFinding, SecurityOptions } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Field, Input, Select, Textarea, formatDate } from "@marunthagam/ui";
+import { findingEditChecked, type FindingEdit, type FindingEditForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useUpdateFinding } from "../securityQueries";
 import { FINDING_STATUS, SeverityBadge, toOptions } from "./SecurityPart";

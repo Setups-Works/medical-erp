@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { PrivilegedAction } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select, Textarea } from "@meno/ui";
-import { approvalRequest, type ApprovalRequestForm as FormValues, type ApprovalRequestValues } from "@meno/validation";
+import type { PrivilegedAction } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { approvalRequest, type ApprovalRequestForm as FormValues, type ApprovalRequestValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useRequestApproval } from "../privilegedQueries";
 import { useTenantSearch } from "../queries";

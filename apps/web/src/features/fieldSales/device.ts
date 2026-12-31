@@ -1,4 +1,4 @@
-import type { FieldCustomerSheet, FieldDay, FieldItem, FieldItemName, FieldMe, FieldVisitRequest } from "@meno/api-client";
+import type { FieldCustomerSheet, FieldDay, FieldItem, FieldItemName, FieldMe, FieldVisitRequest } from "@marunthagam/api-client";
 import { isPractising } from "@/stores/practice";
 
 /**

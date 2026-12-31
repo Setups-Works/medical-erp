@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useThisDevice } from "@/features/devices/sessionQueries";
+import { useMyEdition } from "@/features/edition/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { deviceBridge } from "@/lib/desktopDevice";
@@ -12,6 +13,7 @@ import { sessionStore, useSessionUser } from "@/lib/session";
 import { connectionStore, useReachable } from "@/stores/connection";
 import { useCounterLocked } from "@/stores/counterLock";
 import { usePractising } from "@/stores/practice";
+import { useOfflineState } from "./store";
 import { loadOffline, syncNow } from "./sync";
 
 const PASS_MS = 30_000;
@@ -31,6 +33,7 @@ export function OfflineAgent() {
   const device = useThisDevice();
   const qc = useQueryClient();
   const me = useQuery({ queryKey: [...keys.me, user?.id ?? ""], queryFn: () => api.get("/api/v1/auth/me"), enabled: false });
+  const edition = useMyEdition().data;
   const active = Boolean(bridge?.catalogue && user && device.data && !practising && permissions.has("sales.bill.create"));
 
   useEffect(() => {
@@ -40,8 +43,8 @@ export function OfflineAgent() {
   useEffect(() => {
     // A locked counter (PLT-10) must not open by restarting it without a connection.
     if (locked) void forgetOfflineSession();
-    else if (bridge?.session && user && me.data && reachable && !practising && sessionStore.accessToken()) void rememberOfflineSession({ user, me: me.data, savedAt: Date.now() });
-  }, [bridge, user, me.data, me.dataUpdatedAt, reachable, practising, locked]);
+    else if (bridge?.session && user && me.data && reachable && !practising && sessionStore.accessToken()) void rememberOfflineSession({ user, me: me.data, edition, savedAt: Date.now() });
+  }, [bridge, user, me.data, me.dataUpdatedAt, edition, reachable, practising, locked]);
 
   useEffect(() => {
     if (!active || !reachable) return;
@@ -54,6 +57,12 @@ export function OfflineAgent() {
     const timer = setInterval(pass, PASS_MS);
     return () => clearInterval(timer);
   }, [active, reachable, qc]);
+
+  // Bills held here went to the branch's held bills, or came off them.
+  const heldHere = useOfflineState().held.length;
+  useEffect(() => {
+    void qc.invalidateQueries({ queryKey: keys.heldBills.all });
+  }, [heldHere, qc]);
 
   // While cut off, ask now and then: any answer at all marks the server as back (lib/api.ts).
   useEffect(() => {

@@ -1,6 +1,6 @@
 # Capability coverage
 
-Checks that MENO covers every capability a pharmacy retail + wholesale ERP must have. Each row lists the feature IDs ([FEATURES.md](FEATURES.md)) that deliver it. MENO Hub shows this table on its **Product map** page, with live progress per capability.
+Checks that Marunthagam covers every capability a pharmacy retail + wholesale ERP must have. Each row lists the feature IDs ([FEATURES.md](FEATURES.md)) that deliver it. Marunthagam Hub shows this table on its **Product map** page, with live progress per capability.
 
 | Capability | Feature IDs | Notes |
 |---|---|---|
@@ -16,7 +16,7 @@ Checks that MENO covers every capability a pharmacy retail + wholesale ERP must 
 | Multi-branch | PLT-02, PLT-03, INV-08, MKT-06 | Companies, branches, warehouses, transfers |
 | Offline operation | POS-15, DSK-02, DSK-05 | Desktop offline billing with safe sync |
 | Desktop navigation & keyboard | NAV-01, NAV-02, NAV-03, NAV-04, NAV-05, MKT-08, POS-01 | Sidebar, desktop menu bar, command search, global and screen shortcuts, per-user customisation |
-| Distributor ordering ecosystem | MKT-03, WHS-10 | Retailer → distributor ordering between MENO tenants |
+| Distributor ordering ecosystem | MKT-03, WHS-10 | Retailer → distributor ordering between Marunthagam tenants |
 | Prescription handling | POS-06, CMP-01, CMP-03, PTY-05 | Rx capture, H1 register, doctor master |
 | Salesman management | DOC-04, WHS-09, DOC-03, MOB-02 | Salesman master, commission, field app |
 | Centralized chain dashboard | MKT-10, RPT-10, RPT-01 | Consolidated multi-branch dashboard |
@@ -34,5 +34,5 @@ Checks that MENO covers every capability a pharmacy retail + wholesale ERP must 
 | AI & staff training | AIA-01, ANX-05, MKT-09, ADM-13 | Assistant, insights, training |
 | AI assistant (shared LLM, tenant-safe) | AIA-01, AIA-02, AIA-03, AIA-04, AIA-05, AIA-06, AIA-07, AIA-08, AIA-09, AIA-10, AIA-11, AIA-12 | Read-only typed tools, Groq adapter, privacy, guards, quotas, audit, optional RAG (AI_ASSISTANT.md) |
 | Product data & barcode lookup (India) | CAT-10, INT-11, INT-12, CAT-22, CAT-23, CAT-24, CAT-04 | Indian medicine database: unknown-barcode lookup, create-form pre-fill |
-| Licensing (sell and switch on MENO) | LIC-01 … LIC-11, PLT-14, PLT-15 | Super admin issues keys, buyer activates, plan limits and expiry enforced, offline certificate |
+| Licensing (sell and switch on Marunthagam) | LIC-01 … LIC-11, PLT-14, PLT-15 | Super admin issues keys, buyer activates, plan limits and expiry enforced, offline certificate |
 | Drug reference | INT-10, CAT-21 | openFDA labels by salt, reference only |

@@ -1,4 +1,4 @@
-import { Card, EmptyState, formatCount, formatMoney } from "@meno/ui";
+import { Card, EmptyState, formatCount, formatMoney } from "@marunthagam/ui";
 import Link from "next/link";
 import { customerOutstandingHref } from "@/features/party/utils";
 import { relativeWidths, type WholesaleReceivables } from "../wholesaleDashboard";

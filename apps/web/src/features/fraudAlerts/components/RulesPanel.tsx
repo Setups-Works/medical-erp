@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { FraudRule } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, Field, Input } from "@meno/ui";
-import { fraudRuleForm } from "@meno/validation";
+import type { FraudRule } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, Field, Input } from "@marunthagam/ui";
+import { fraudRuleForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useFraudRules, useSaveFraudRule } from "../queries";

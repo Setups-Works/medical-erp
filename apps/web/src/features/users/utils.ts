@@ -1,5 +1,5 @@
-import type { StaffUser, UserAdminOptions } from "@meno/api-client";
-import type { Tint } from "@meno/ui";
+import type { StaffUser, UserAdminOptions } from "@marunthagam/api-client";
+import type { Tint } from "@marunthagam/ui";
 
 type Roles = NonNullable<UserAdminOptions["roles"]>;
 

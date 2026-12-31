@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { HomeInsight } from "@meno/api-client";
+import type { HomeInsight } from "@marunthagam/api-client";
 import { insightText } from "../../home";
 import { DashCard } from "../DashCard";
 import { StatusText } from "../StatusText";

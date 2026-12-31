@@ -1,5 +1,5 @@
 /** Field collection (MOB-03): the words of the receipt that is shared with the retailer. Pure; money arrives as text. */
-import { formatDate, formatMoney } from "@meno/ui";
+import { formatDate, formatMoney } from "@marunthagam/ui";
 
 export const COLLECT = "payment.collection.record";
 

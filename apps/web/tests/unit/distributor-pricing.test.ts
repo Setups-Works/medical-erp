@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { companyDiscountForm, priceRuleForm } from "@meno/validation";
+import { companyDiscountForm, priceRuleForm } from "@marunthagam/validation";
 
 describe("margin price rule (PRC-03)", () => {
   const ok = { priceListId: "l", scopeType: "ALL" as const, scopeId: "", kind: "MRP_LESS_PCT" as const, pct: "20" };

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import publicApi from "../../../../backend/meno-api/src/main/resources/developer/public-api.json";
+import publicApi from "../../../../backend/marunthagam-api/src/main/resources/developer/public-api.json";
 import { callExample, callsOf, searchCalls, type PublicApi } from "@/features/developer/openApi";
 
 const calls = callsOf(publicApi as unknown as PublicApi);

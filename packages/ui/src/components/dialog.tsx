@@ -4,6 +4,7 @@ import * as D from "@radix-ui/react-dialog";
 import { forwardRef } from "react";
 import { cn } from "../cn";
 import { Icon } from "../icons/icon";
+import { focusFirstField } from "./focusFirstField";
 
 export const Dialog = D.Root;
 export const DialogTrigger = D.Trigger;
@@ -38,6 +39,7 @@ export const DialogContent = forwardRef<HTMLDivElement, DialogContentProps>(func
           className,
         )}
         {...props}
+        onOpenAutoFocus={props.onOpenAutoFocus ?? focusFirstField}
       >
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">

@@ -3,7 +3,7 @@
 import { DrugDbSearch } from "../drugdb-search";
 import { B, C, Callout, Flow, List, Quiz, Section, Sub, Table } from "../kit";
 
-/** Day 19: two candidate Indian medicine data sources (DrugDB API, Kaggle A–Z dataset), compared for MENO. Facts checked 22 Nov 2026. */
+/** Day 19: two candidate Indian medicine data sources (DrugDB API, Kaggle A–Z dataset), compared for Marunthagam. Facts checked 22 Nov 2026. */
 export function IndianMedicineData() {
   return (
     <>
@@ -29,7 +29,7 @@ export function IndianMedicineData() {
         <Sub>How to call it</Sub>
         <List
           items={[
-            <>Base URL <C>https://drugdb.in/v1</C>. Send the key in the <C>X-Api-Key</C> header. It lives in meno-api&apos;s secrets, never in the web or desktop app.</>,
+            <>Base URL <C>https://drugdb.in/v1</C>. Send the key in the <C>X-Api-Key</C> header. It lives in marunthagam-api&apos;s secrets, never in the web or desktop app.</>,
             <><C>GET /v1/search?q=dolo 650&amp;limit=10</C>: typo-tolerant name search. Each result has a stable <C>product_id</C> starting with <C>DDID</C>.</>,
             <><C>GET /v1/products/{"{product_id}"}</C>: full details. Cacheable for 1 hour with an ETag (send <C>If-None-Match</C>, get 304 if unchanged).</>,
             <><C>POST /v1/interactions</C>: drug interaction check (advisory). <C>POST /v1/submissions</C> (post back a missing product) and <C>POST /v1/dosing</C> are marked &quot;coming soon&quot;.</>,
@@ -52,7 +52,7 @@ export function IndianMedicineData() {
 }`}</pre>
         <Sub>Try it: search as you type</Sub>
         <p>
-          The same search MENO&apos;s medicine form would use. Type a few letters; after a short pause the dropdown shows DrugDB matches (use ↑ ↓ and Enter). Pick one to see which form fields it fills. The Hub calls DrugDB from its server (<C>/api/learn/drugdb</C>), because DrugDB doesn&apos;t allow calls straight from a browser page (no CORS) and because a key must never reach the browser.
+          The same search Marunthagam&apos;s medicine form would use. Type a few letters; after a short pause the dropdown shows DrugDB matches (use ↑ ↓ and Enter). Pick one to see which form fields it fills. The Hub calls DrugDB from its server (<C>/api/learn/drugdb</C>), because DrugDB doesn&apos;t allow calls straight from a browser page (no CORS) and because a key must never reach the browser.
         </p>
         <DrugDbSearch />
         <p>
@@ -63,7 +63,7 @@ export function IndianMedicineData() {
             items={[
               <>The <B>free trial is for evaluation</B>, with a request limit and an end date. <B>Production use needs a plan agreed with them.</B></>,
               <>We may <B>show results to our users</B> as part of our service.</>,
-              <>We may <B>not</B> copy the catalogue or a large part of it, build a competing database, resell it, or <B>store it beyond what our service needs</B>. Saving the one product a pharmacy creates is fine; bulk-downloading the catalogue into MENO is not.</>,
+              <>We may <B>not</B> copy the catalogue or a large part of it, build a competing database, resell it, or <B>store it beyond what our service needs</B>. Saving the one product a pharmacy creates is fine; bulk-downloading the catalogue into Marunthagam is not.</>,
               <>Without a key, calls count as a website visitor (400 searches a day). Using that from our server to avoid paying would break their fair-use terms.</>,
             ]}
           />
@@ -72,7 +72,7 @@ export function IndianMedicineData() {
 
       <Section title="Option 2: Kaggle A–Z Medicine Dataset of India">
         <Table
-          head={["Column", "Example", "Maps to MENO"]}
+          head={["Column", "Example", "Maps to Marunthagam"]}
           mono={[0, 1]}
           rows={[
             ["id", "1", "— (our own id is a UUIDv7)"],
@@ -108,15 +108,15 @@ export function IndianMedicineData() {
           ]}
         />
         <Callout tone="note" title="Barcodes come from us">
-          Neither source has barcodes. Every time a pharmacy scans an unknown pack and saves it, MENO learns that barcode → product link. Shared across tenants (barcode → product only, no tenant data), it grows with every customer. That design needs the tech lead&apos;s sign-off because it crosses tenants.
+          Neither source has barcodes. Every time a pharmacy scans an unknown pack and saves it, Marunthagam learns that barcode → product link. Shared across tenants (barcode → product only, no tenant data), it grows with every customer. That design needs the tech lead&apos;s sign-off because it crosses tenants.
         </Callout>
       </Section>
 
-      <Section title="How it would fit in MENO">
+      <Section title="How it would fit in Marunthagam">
         <Flow
           steps={[
             { title: "Item form: type 'dolo 650'", sub: "or scan an unknown pack", tone: "slate" },
-            { title: "meno-api", sub: "INT-11 adapter, key in secrets", tone: "blue" },
+            { title: "marunthagam-api", sub: "INT-11 adapter, key in secrets", tone: "blue" },
             { title: "DrugDB search", sub: "or our seeded copy", tone: "violet" },
             { title: "User picks the pack", sub: "strip of 15 vs 10", tone: "amber" },
             { title: "Form pre-filled", sub: "user adds HSN, GST, schedule", tone: "green" },
@@ -151,7 +151,7 @@ export function IndianMedicineData() {
             { q: "Can we download all of DrugDB into our database once and stop calling it?", a: "No. Their terms forbid copying the catalogue or storing more than the service needs." },
             { q: "The Kaggle dataset says Augmentin 625 Duo costs ₹223.42. Do we put that on the item?", a: "No. MRP lives on the batch (from purchase entry), and that price is from 2022." },
             { q: "Which source gives the HSN code and Schedule H flag?", a: "Neither. HSN comes from our HSN master; the schedule is set by the pharmacist." },
-            { q: "Where does the DrugDB API key live?", a: "In meno-api's secrets. The web and desktop apps never call DrugDB directly." },
+            { q: "Where does the DrugDB API key live?", a: "In marunthagam-api's secrets. The web and desktop apps never call DrugDB directly." },
           ]}
         />
       </Section>

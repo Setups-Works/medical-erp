@@ -1,4 +1,4 @@
-# Deploy MENO Hub (project-management/, the team PMS) to Azure App Service (Node 22, Linux). Runbook and the one-time
+# Deploy Marunthagam Hub (project-management/, the team PMS) to Azure App Service (Node 22, Linux). Runbook and the one-time
 # Azure setup: docs/deployment/AZURE_PMS.md. Vercel keeps working until the cut-over in that runbook.
 #   push to develop touching the Hub -> GitHub Environment "pms" -> the PMS App Service
 # The "pms" Environment holds (Settings -> Environments):

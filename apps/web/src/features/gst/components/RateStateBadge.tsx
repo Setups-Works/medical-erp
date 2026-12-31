@@ -1,4 +1,4 @@
-import { Badge } from "@meno/ui";
+import { Badge } from "@marunthagam/ui";
 import { rateState, stateBadge } from "../utils";
 
 /** Active, Ended or Starts later, in words (never colour alone). */

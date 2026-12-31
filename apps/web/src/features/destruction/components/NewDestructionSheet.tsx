@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { DestructionCandidate } from "@meno/api-client";
-import { Button, Callout, DatePicker, Field, Input, Select, Skeleton, formatDate, isoDateInZone } from "@meno/ui";
-import { destructionForm, destructionQty, witnessName } from "@meno/validation";
+import type { DestructionCandidate } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Field, Input, Select, Skeleton, formatDate, isoDateInZone } from "@marunthagam/ui";
+import { destructionForm, destructionQty, witnessName } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useDestructionCandidates, useDestructionOptions, useRecordDestruction } from "../queries";

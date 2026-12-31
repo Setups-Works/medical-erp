@@ -1,5 +1,5 @@
 /**
- * Stock reservation (INV-17): mirrors StockReservationService in meno-api. A quantity is above 0 with up to 4 decimals; a reference is
+ * Stock reservation (INV-17): mirrors StockReservationService in marunthagam-api. A quantity is above 0 with up to 4 decimals; a reference is
  * up to 200 characters on one line; an expiry is empty or a date from today up to the API's limit of days ahead; a release reason is 3 to 200.
  */
 import { z } from "zod";

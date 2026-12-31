@@ -67,6 +67,44 @@ test("the counter takes a voucher and says what is left", async ({ page }) => {
   await expect(page.getByTestId("voucher-refund")).toHaveCount(0);
 });
 
+test("the counter is reminded of a customer's voucher without its code", async ({ page }) => {
+  test.skip(test.info().project.name === "phone", "The counter PC flow");
+  await open(page);
+  await go(page, "/sales/pos/");
+  await page.getByTestId("pos-walk-in-more").click();
+  await page.getByTestId("pos-walk-in-mobile").fill("9876500044");
+  await page.getByRole("button", { name: "Save as customer" }).click();
+  await page.getByTestId("pos-new-name").fill("Synthetic Holder");
+  await page.getByTestId("pos-new-address").fill("1 Example Street");
+  await page.getByTestId("pos-new-pin").fill("600001");
+  await page.getByTestId("pos-new-city").fill("Example City");
+  const state = page.getByTestId("pos-new-customer").getByRole("combobox", { name: /^State/ });
+  if (await state.getByText("Choose the state").isVisible()) {
+    await state.click();
+    await page.getByRole("option").first().click();
+  }
+  await page.getByTestId("pos-new-save").click();
+  await expect(page.getByTestId("pos-customer-name")).toHaveText("Synthetic Holder");
+  await expect(page.getByTestId("pos-voucher-reminder")).toHaveCount(0);
+
+  await go(page, "/crm/vouchers/");
+  await page.getByTestId("voucher-sell").click();
+  await page.getByTestId("voucher-value").fill("750");
+  await page.getByTestId("pos-customer-picker-search").fill("Holder");
+  await page.getByTestId("pos-customer-picker-results").getByRole("button").first().click();
+  await page.getByTestId("voucher-save").click();
+  const code = await page.getByTestId("voucher-code").innerText();
+  await page.getByRole("button", { name: "Done" }).click();
+
+  await go(page, "/sales/pos/");
+  await page.getByRole("button", { name: /Walk-in customer/ }).click();
+  await page.getByTestId("pos-customer-picker-search").fill("Holder");
+  await page.getByTestId("pos-customer-picker-results").getByRole("button").first().click();
+  const reminder = page.getByTestId("pos-voucher-reminder");
+  await expect(reminder).toContainText("₹750.00 left");
+  await expect(reminder).not.toContainText(code.slice(0, 9));
+});
+
 test("a flash sale needs a price for each medicine and an end after its start", async ({ page }) => {
   await open(page);
   await page.getByRole("tab", { name: "Flash sales" }).click();

@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { EInvoiceBulk, EInvoiceRow } from "@meno/api-client";
-import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn, type Tint } from "@meno/ui";
+import type { EInvoiceBulk, EInvoiceRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Checkbox, DataList, DatePicker, Field, Pagination, ReportPage, SearchInput, Segmented, formatDate, formatMoney, type DataColumn, type Tint } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -12,13 +12,13 @@ import { problemMessage } from "@/lib/problem";
 import { EINVOICE_PAGE_SIZE, useEInvoices, useMakeEInvoices } from "../queries";
 
 const ALL = "ALL";
-const STATUS: Record<string, { label: string; tint: Tint }> = { PENDING: { label: "To make", tint: "amber" }, MADE: { label: "Made", tint: "green" }, NOT_REGISTERED: { label: "Not needed", tint: "slate" } };
+const STATUS: Record<string, { label: string; tint: Tint }> = { PENDING: { label: "To make", tint: "amber" }, MADE: { label: "Made", tint: "green" }, NOT_REGISTERED: { label: "Not needed", tint: "slate" }, CANCELLED: { label: "Cancelled", tint: "slate" } };
 
 /**
  * E-invoice management (/gst/e-invoices, WHS-06 / GST-06): the posted wholesale invoices and where each stands: made (has an IRN), to make (a registered
  * customer, no IRN yet) or not needed (the customer has no GSTIN). Whether e-invoicing applies to your turnover, is switched on and which provider is set up
  * come from Settings and are shown above the list. "Make the e-invoices" works through the ticked invoices one by one and says for each what happened.
- * Needs sales.invoice.view; making needs sales.invoice.einvoice. MENO prepares e-invoices; it does not claim to file anything.
+ * Needs sales.invoice.view; making needs sales.invoice.einvoice. Marunthagam prepares e-invoices; it does not claim to file anything.
  */
 export function EInvoicesScreen() {
   const permissions = usePermissions();
@@ -52,7 +52,7 @@ export function EInvoicesScreen() {
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]));
   const columns: DataColumn<EInvoiceRow>[] = [
     ...(canMake ? [{ id: "pick", header: "", track: "40px", cell: (r: EInvoiceRow) => (r.status === "PENDING" ? <Checkbox checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} data-testid="ei-pick" /> : null) }] : []),
-    { id: "no", header: "Invoice", track: "150px", cell: (r) => <Link href={`/wholesale/invoices/detail?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] text-ink underline underline-offset-4" data-testid="ei-open">{r.docNo}</Link> },
+    { id: "no", header: "Invoice", track: "150px", cell: (r) => <Link href={`/wholesale/invoices/detail/?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] text-ink underline underline-offset-4" data-testid="ei-open">{r.docNo}</Link> },
     { id: "date", header: "Date", track: "110px", className: "text-ink-2", cell: (r) => formatDate(r.docDate ?? "") },
     { id: "customer", header: "Customer", track: "minmax(0,1.5fr)", className: "truncate", cell: (r) => <><span className="block truncate">{r.customerName ?? "Walk-in"}</span><span className="block font-mono text-[12px] text-ink-3">{r.buyerGstin}</span></> },
     { id: "total", header: "Total", track: "120px", className: "text-right tabular-nums", cell: (r) => formatMoney(r.grandTotal) },
@@ -61,8 +61,8 @@ export function EInvoicesScreen() {
   const stacked = (r: EInvoiceRow) => (
     <>
       <span className="flex items-center gap-2">
-        {canMake && r.status === "PENDING" && <Checkbox checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} />}
-        <Link href={`/wholesale/invoices/detail?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] underline underline-offset-4">{r.docNo}</Link>
+        {canMake && r.status === "PENDING" && <Checkbox data-testid="ei-pick" checked={picked.includes(r.id ?? "")} onChange={() => toggle(r.id ?? "")} aria-label={`Select ${r.docNo}`} />}
+        <Link href={`/wholesale/invoices/detail/?id=${encodeURIComponent(r.id ?? "")}`} className="font-mono text-[13px] underline underline-offset-4">{r.docNo}</Link>
         <Badge tint={STATUS[r.status ?? ""]?.tint ?? "slate"}>{STATUS[r.status ?? ""]?.label ?? r.status}</Badge>
       </span>
       <span className="text-[12.5px] text-ink-2">{r.customerName ?? "Walk-in"} · {formatDate(r.docDate ?? "")} · {formatMoney(r.grandTotal)}</span>
@@ -83,7 +83,7 @@ export function EInvoicesScreen() {
         <div className="flex flex-col gap-2">
           <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
             <SearchInput value={search} onChange={reset(setSearch)} placeholder="Search invoice number or customer" label="Search e-invoices" data-testid="ei-search" />
-            <Segmented aria-label="State" value={status} onValueChange={reset(setStatus)} options={[{ value: "PENDING", label: "To make" }, { value: "MADE", label: "Made" }, { value: "NOT_REGISTERED", label: "Not needed" }, { value: ALL, label: "All" }]} />
+            <Segmented aria-label="State" value={status} onValueChange={reset(setStatus)} options={[{ value: "PENDING", label: "To make" }, { value: "MADE", label: "Made" }, { value: "NOT_REGISTERED", label: "Not needed" }, ...(s?.cancelled ? [{ value: "CANCELLED", label: "Cancelled" }] : []), { value: ALL, label: "All" }]} />
           </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <Field label="From"><DatePicker value={from} onChange={reset(setFrom)} max={to || undefined} placeholder="Any date" /></Field>

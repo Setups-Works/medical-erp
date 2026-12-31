@@ -1,6 +1,6 @@
 /**
  * MSW handlers for /platform/releases (PLT-39): feature flags, per-business settings, release channels, the staged
- * desktop rollout and the change log. Local dev and e2e only; same paths, codes and rules as meno-api's
+ * desktop rollout and the change log. Local dev and e2e only; same paths, codes and rules as marunthagam-api's
  * ReleaseAdminService. Kept in memory: a reload starts again (staff sessions are memory only too).
  */
 import { http, HttpResponse } from "msw";

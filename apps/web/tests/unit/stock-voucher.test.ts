@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { stockVoucherFormFor, voucherReverseForm } from "@meno/validation";
+import { stockVoucherFormFor, voucherReverseForm } from "@marunthagam/validation";
 
 const future = `${new Date().getFullYear() + 1}-06-30`;
 const inLine = { itemId: "i", batchNo: "FG-1", expiry: future, mrp: "50", unitCost: "", qty: "20" };

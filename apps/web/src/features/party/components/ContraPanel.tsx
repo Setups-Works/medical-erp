@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Button, Callout, Field, Input, Skeleton, formatMoney } from "@meno/ui";
-import { contraForm, type ContraFormValues } from "@meno/validation";
+import { Button, Callout, Field, Input, Skeleton, formatMoney } from "@marunthagam/ui";
+import { contraForm, type ContraFormValues } from "@marunthagam/validation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { applyApiError } from "@/lib/problem";

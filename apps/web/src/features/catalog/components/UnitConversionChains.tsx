@@ -1,5 +1,5 @@
-import type { UnitConversionChain } from "@meno/api-client";
-import { Card } from "@meno/ui";
+import type { UnitConversionChain } from "@marunthagam/api-client";
+import { Card } from "@marunthagam/ui";
 
 /** Each chain written out, largest unit first: "Box → Strip → Tablet", then "1 Box = 100 Tablet". */
 export function UnitConversionChains({ chains }: { chains: UnitConversionChain[] }) {

@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { Badge, Button, Callout, Card, Field, Skeleton, Textarea, cn } from "@meno/ui";
-import { hoursText } from "@meno/validation";
+import { Badge, Button, Callout, Card, Field, Skeleton, Textarea, cn } from "@marunthagam/ui";
+import { hoursText } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useStorePage } from "../queries";
 import { WEEKDAYS, orderLink } from "../storePage";

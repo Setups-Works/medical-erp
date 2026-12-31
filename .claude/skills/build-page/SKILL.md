@@ -1,6 +1,6 @@
 ---
 name: build-page
-description: Build a MENO page end to end (every feature, validation, SQL if needed, backend, frontend, one PR) and hand it to review so the merge ticks the Hub. Use when the developer says "build / create / make the <X> page", names a route from docs/product/PAGES.md (e.g. /masters/items/[id]), pastes a page row from MENO Hub → Pages (name, route, feature IDs like CAT-20, BE ready / FE ready / Start page), or asks to start a page from Hub → Pages.
+description: Build a Marunthagam page end to end (every feature, validation, SQL if needed, backend, frontend, one PR) and hand it to review so the merge ticks the Hub. Use when the developer says "build / create / make the <X> page", names a route from docs/product/PAGES.md (e.g. /masters/items/[id]), pastes a page row from Marunthagam Hub → Pages (name, route, feature IDs like CAT-20, BE ready / FE ready / Start page), or asks to start a page from Hub → Pages.
 ---
 
 # Build a page

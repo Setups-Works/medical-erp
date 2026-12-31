@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { Badge, Callout, Card, PageHeader, Skeleton, formatInstantInZone } from "@meno/ui";
+import { Badge, Callout, Card, PageHeader, Skeleton, formatInstantInZone } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
@@ -20,7 +20,7 @@ export function BackupsScreen() {
   const recent = backups.data?.recent ?? [];
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Backup management" description="MENO's backups of the service, and your own copy of your data." />
+      <PageHeader title="Backup management" description="Marunthagam's backups of the service, and your own copy of your data." />
       {backups.isError && <Callout tone="critical">{problemMessage(backups.error, "Couldn't load the backup status.")}</Callout>}
       {backups.isLoading && <Skeleton className="h-24" />}
       {backups.data && (

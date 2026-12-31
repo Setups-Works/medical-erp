@@ -25,9 +25,9 @@ hotfix/<issue#>-name    from main; merged back to main + develop
 
 Protection: no direct pushes to `main`/`develop`; PR + 1 CODEOWNER approval + green CI; `main` also needs Nitheesh + QA label `qa-approved`.
 
-## Issue lifecycle (MENO Hub + GitHub)
+## Issue lifecycle (Marunthagam Hub + GitHub)
 
-Day-to-day tasks live in **MENO Hub** (`project-management/`, one board per phase). Code changes still go through GitHub branches and PRs: put the Hub task number in the branch and PR (`feature/123-purchase-grid`, "Hub #123").
+Day-to-day tasks live in **Marunthagam Hub** (`project-management/`, one board per phase). Code changes still go through GitHub branches and PRs: put the Hub task number in the branch and PR (`feature/123-purchase-grid`, "Hub #123").
 
 
 `Backlog → Ready (story + AC + estimate) → In progress → In review → QA → Done`

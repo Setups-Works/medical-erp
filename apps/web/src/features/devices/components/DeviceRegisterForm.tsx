@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { DeviceOptions } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select } from "@meno/ui";
-import { DEVICE_NAME_MAX, deviceRegistration, type DeviceRegistration, type DeviceRegistrationForm } from "@meno/validation";
+import type { DeviceOptions } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
+import { DEVICE_NAME_MAX, deviceRegistration, type DeviceRegistration, type DeviceRegistrationForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useRegisterDevice } from "../queries";
 

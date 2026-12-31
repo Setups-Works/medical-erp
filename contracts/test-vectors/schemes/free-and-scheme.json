@@ -250,5 +250,48 @@
       "roundOff": "0.26",
       "grandTotal": "2175.00"
     }
+  },
+  {
+    "name": "scheme 5%, trade 2%, then cash 2% and special 1% on what is left",
+    "featureId": "PTY-27",
+    "status": "draft",
+    "source": "Hand check 24-12-2026: 1000 gross; scheme 50; discount 19; cash 2% of 931 = 18.62; special 1% of 912.38 = 9.1238; taxable 903.2562; GST 5% = 45.16",
+    "input": {
+      "mode": "EXCLUSIVE",
+      "intraState": true,
+      "lines": [
+        {
+          "rate": "100.00",
+          "qty": "10",
+          "schemePct": "5",
+          "discountPct": "2",
+          "cashDiscountPct": "2",
+          "specialDiscountPct": "1",
+          "gstRate": "5"
+        }
+      ]
+    },
+    "expected": {
+      "lines": [
+        {
+          "gross": "1000.0000",
+          "scheme": "50.0000",
+          "discount": "19.0000",
+          "taxable": "903.2562",
+          "gst": "45.16",
+          "cgst": "22.58",
+          "sgst": "22.58",
+          "igst": "0.00",
+          "total": "948.4162"
+        }
+      ],
+      "taxable": "903.2562",
+      "cgst": "22.58",
+      "sgst": "22.58",
+      "igst": "0.00",
+      "total": "948.4162",
+      "roundOff": "-0.42",
+      "grandTotal": "948.00"
+    }
   }
 ]

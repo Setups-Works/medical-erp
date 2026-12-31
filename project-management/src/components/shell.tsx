@@ -2,7 +2,7 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { formatDistanceToNowStrict } from "date-fns";
-import { Activity, Bell, CheckSquare, ChevronDown, Compass, FileText, Files, GraduationCap, Hammer, Home, KanbanSquare, ListChecks, LogOut, Map, Menu as MenuIcon, Moon, Rocket, Settings, Sun, Users } from "lucide-react";
+import { Activity, Bell, CheckSquare, CircleDashed, ChevronDown, Compass, FileText, Files, GraduationCap, Hammer, Home, KanbanSquare, ListChecks, LogOut, Map, Menu as MenuIcon, Moon, Rocket, Settings, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -14,8 +14,9 @@ import { Avatar, AvatarStack, Button, Menu } from "./ui";
 const NAV = [
   { href: "/", label: "Home", icon: Home },
   { href: "/start", label: "Start here", icon: Compass },
-  { href: "/ship", label: "Ship MENO", icon: Rocket },
+  { href: "/ship", label: "Ship Marunthagam", icon: Rocket },
   { href: "/ship/pages", label: "Pages + prompts", icon: FileText },
+  { href: "/not-built", label: "Not built yet", icon: CircleDashed },
   { href: "/build", label: "Build plan", icon: Hammer },
   { href: "/my-tasks", label: "My tasks", icon: CheckSquare },
   { href: "/boards", label: "Boards", icon: KanbanSquare },
@@ -37,7 +38,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const sidebar = (
     <nav className="flex h-full flex-col gap-1 p-3">
       <Link href="/" className="mb-3 flex items-baseline gap-2 px-2 pt-1">
-        <span className="font-brand text-[26px] leading-none tracking-[-0.02em]">MENO</span>
+        <span className="font-brand text-[26px] leading-none tracking-[-0.02em]">Marunthagam</span>
         <span className="text-[12px] font-medium text-ink-3">Hub</span>
       </Link>
       {NAV.map((n) => {

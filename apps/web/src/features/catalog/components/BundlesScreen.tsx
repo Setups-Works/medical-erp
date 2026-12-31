@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
-import type { Bundle } from "@meno/api-client";
-import { Badge, Button, Callout, Card, DataList, ListPage, Pagination, SearchInput, Segmented, type DataColumn } from "@meno/ui";
+import type { Bundle } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, DataList, ListPage, Pagination, SearchInput, Segmented, type DataColumn } from "@marunthagam/ui";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

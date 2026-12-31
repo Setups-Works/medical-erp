@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { Button, Callout, Card, Checkbox, Field, Select } from "@meno/ui";
-import { routeForm } from "@meno/validation";
+import { Button, Callout, Card, Checkbox, Field, Select } from "@marunthagam/ui";
+import { routeForm } from "@marunthagam/validation";
 import { RegisterForm } from "@/features/financeRegisters/RegisterForm";
 import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Checkbox, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@meno/ui";
+import { Button, Callout, Checkbox, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -43,7 +43,7 @@ export function BillPicker({ picked, onToggle, exclude, max }: { picked: PickedB
           searching={hits.isFetching}
           active={Boolean(q)}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
-          emptyText="No active customer matches."
+          emptyText="No active customer matches." emptyAdd="customer"
           onPick={(id) => setCustomer({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}
         />
       )}

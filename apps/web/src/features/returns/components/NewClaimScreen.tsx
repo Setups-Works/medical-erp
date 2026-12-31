@@ -6,11 +6,12 @@ import { useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import type { SupplierClaimOptions } from "@meno/api-client";
-import { d, fixed } from "@meno/billing-engine";
-import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Select, Skeleton, Textarea, formatMoney } from "@meno/ui";
-import { CLAIM_DEFAULT_BATCH_NO_MAX, CLAIM_DEFAULT_LINE_NOTES_MAX, CLAIM_DEFAULT_MAX_LINES, CLAIM_DEFAULT_NOTES_MAX, supplierClaimFormFor, type SupplierClaimForm, type SupplierClaimValues } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import type { SupplierClaimDetail, SupplierClaimOptions } from "@marunthagam/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
+import { CLAIM_DEFAULT_BATCH_NO_MAX, CLAIM_DEFAULT_LINE_NOTES_MAX, CLAIM_DEFAULT_MAX_LINES, CLAIM_DEFAULT_NOTES_MAX, supplierClaimFormFor, type SupplierClaimForm, type SupplierClaimValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
@@ -19,8 +20,8 @@ import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useClaimOptions, useCreateClaim } from "../claimQueries";
-import { CLAIMS_HREF, CLAIM_NOT_BUILT, CLAIM_NUMBER_SERIES_HREF, claimErrorMessage, isClaimNumberSeriesMissing, parseClaimPrefill, type ClaimPrefill } from "../claimUtils";
+import { useClaim, useClaimOptions, useCreateClaim, useUpdateClaim } from "../claimQueries";
+import { CLAIMS_HREF, CLAIM_NOT_BUILT, canEditClaim, claimErrorMessage, parseClaimPrefill, type ClaimPrefill } from "../claimUtils";
 import { ClaimLinesGrid, lineAmount } from "./ClaimLinesGrid";
 
 /** Error codes that belong to a field when the API did not say which (it normally sends `field`). */
@@ -42,13 +43,20 @@ function initialValues(types: { code?: string }[], branches: { id?: string }[], 
   return { supplierId: "", branchId, claimType, notes: "", lines };
 }
 
-const header = (
+const plain = (v: string | undefined) => (v ? d(v).toString() : "");
+/** The form filled from a saved claim, to change it. */
+const savedValues = (c: SupplierClaimDetail): SupplierClaimForm => ({
+  supplierId: c.supplier?.id ?? "", branchId: c.branchId ?? "", claimType: c.claimType ?? "", notes: c.notes ?? "",
+  lines: (c.lines ?? []).map((l) => ({ itemId: l.itemId ?? "", itemName: l.itemName ?? "This medicine", batchNo: l.batchNo ?? "", expiryDate: l.expiryDate ?? "", qty: plain(l.qty), rate: plain(l.rate), notes: l.notes ?? "" })),
+});
+
+const header = (last: string) => (
   <>
     Purchase /{" "}
     <Link href={CLAIMS_HREF} className="hover:text-ink">
       Supplier return claims
     </Link>{" "}
-    / New
+    / {last}
   </>
 );
 
@@ -65,7 +73,10 @@ export function NewClaimScreen() {
   const permissions = usePermissions();
   const canManage = permissions.has("returns.claim.manage");
   const options = useClaimOptions(canManage);
-  const prefill = parseClaimPrefill(useSearchParams());
+  const params = useSearchParams();
+  const editId = params.get("edit");
+  const claim = useClaim(canManage ? editId : null);
+  const prefill = parseClaimPrefill(params);
   const denied = !permissions.isPending && !permissions.isError && !canManage;
 
   if (denied) {
@@ -89,11 +100,25 @@ export function NewClaimScreen() {
       </Callout>
     );
   }
-  if (!options.data) return <Skeleton className="h-64" />;
-  return <NewClaimForm options={options.data} prefill={prefill} />;
+  if (claim.isError) {
+    return (
+      <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void claim.refetch()}>Try again</Button>}>
+        {problemMessage(claim.error, "Couldn't open this claim.")}
+      </Callout>
+    );
+  }
+  if (!options.data || (editId && !claim.data)) return <Skeleton className="h-64" />;
+  if (claim.data && !canEditClaim(claim.data.status)) {
+    return (
+      <Callout tone="warning" action={<Link href={CLAIMS_HREF} className="underline">Back to the claims</Link>}>
+        <span data-testid="clm-edit-closed">Claim {claim.data.docNo} can&rsquo;t be edited. It was already sent to the supplier or closed, so it can&rsquo;t be changed.</span>
+      </Callout>
+    );
+  }
+  return <NewClaimForm key={claim.data?.id ?? "new"} options={options.data} prefill={prefill} editing={claim.data} />;
 }
 
-function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; prefill: ClaimPrefill | null }) {
+function NewClaimForm({ options, prefill, editing }: { options: SupplierClaimOptions; prefill: ClaimPrefill | null; editing?: SupplierClaimDetail }) {
   const router = useRouter();
   const permissions = usePermissions();
   const branches = options.branches ?? [];
@@ -106,20 +131,22 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
     () => supplierClaimFormFor({ maxLines, notesMaxLength: notesMax, lineNotesMaxLength: lineNotesMax, batchNoMaxLength: batchMax, branchRequired: branches.length > 1 }),
     [maxLines, notesMax, lineNotesMax, batchMax, branches.length],
   );
-  const form = useForm<SupplierClaimForm, unknown, SupplierClaimValues>({ resolver: zodResolver(schema), defaultValues: initialValues(types, branches, prefill) });
+  const form = useForm<SupplierClaimForm, unknown, SupplierClaimValues>({ resolver: zodResolver(schema), defaultValues: editing ? savedValues(editing) : initialValues(types, branches, prefill) });
   const { fields, append, remove } = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
   const notes = useWatch({ control: form.control, name: "notes" });
 
   const create = useCreateClaim();
+  const update = useUpdateClaim();
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState(false);
 
   // Supplier: search the active suppliers (the first page shows before anything is typed).
-  const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(null);
+  const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(editing?.supplier?.id ? { id: editing.supplier.id, name: editing.supplier.name ?? "", code: editing.supplier.code } : null);
   const [supplierText, setSupplierText] = useState("");
   const supplierQ = searchTerm(useDebouncedValue(supplierText));
   const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
@@ -146,23 +173,25 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
     setFormError(null);
     setSeriesError(null);
     try {
-      const claim = await create.mutateAsync({
-        body: {
-          supplierId: v.supplierId,
-          branchId: v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
-          claimType: v.claimType,
-          notes: v.notes.trim() || undefined,
-          lines: v.lines.map((l) => ({ itemId: l.itemId, batchNo: l.batchNo.trim(), expiryDate: l.expiryDate, qty: l.qty, rate: l.rate, notes: l.notes.trim() || undefined })),
-        },
-        idempotencyKey: key.get(),
-      });
+      const body = {
+        supplierId: v.supplierId,
+        branchId: v.branchId || (branches.length === 1 ? branches[0]?.id : undefined),
+        claimType: v.claimType,
+        notes: v.notes.trim() || undefined,
+        lines: v.lines.map((l) => ({ itemId: l.itemId, batchNo: l.batchNo.trim(), expiryDate: l.expiryDate, qty: l.qty, rate: l.rate, notes: l.notes.trim() || undefined })),
+      };
+      const claim = editing ? await update.mutateAsync({ id: editing.id ?? "", version: editing.version ?? 0, body }) : await create.mutateAsync({ body, idempotencyKey: key.get() });
       key.reset();
-      toast.success(`Claim ${claim.docNo} raised.`);
+      toast.success(`Claim ${claim.docNo} ${editing ? "changed" : "raised"}.`);
       router.push(CLAIMS_HREF);
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the claim. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isClaimNumberSeriesMissing(e)) return setSeriesError(claimErrorMessage(e, "Numbering for supplier claims isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(claimErrorMessage(e, "Numbering for supplier claims isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<SupplierClaimForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
       if (field) return form.setError(field as Path<SupplierClaimForm>, { type: "server", message: claimErrorMessage(e, "Check this field.") });
@@ -170,7 +199,7 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
     }
   });
 
-  const dirty = Boolean(supplier) || fields.length > 0 || Boolean(notes);
+  const dirty = editing ? form.formState.isDirty : Boolean(supplier) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(CLAIMS_HREF));
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
   const total = fixed((lines ?? []).reduce((sum, l) => sum.plus(lineAmount(l.qty, l.rate) || "0"), d(0)), 4);
@@ -178,30 +207,22 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
   return (
     <>
       <FormPage
-        eyebrow={header}
-        title="New supplier claim"
+        eyebrow={header(editing?.docNo ?? "New")}
+        title={editing ? `Edit claim ${editing.docNo}` : "New supplier claim"}
         description="Claim expired or broken stock back from a supplier: list the batches and the rate you want credited."
         onSubmit={(e) => void onSubmit(e)}
         onCancel={leave}
-        submitLabel="Save claim"
+        submitLabel={editing ? "Save changes" : "Save claim"}
         saving={isSubmitting}
         error={formError}
         data-testid="clm-form"
       >
         {seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={CLAIM_NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="clm-series-link">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={form.getValues("branchId")} onAdded={() => setSeriesError(null)} fixTestId="clm-series-link">
             <span data-testid="clm-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
 
         <Card className="flex flex-col gap-4" data-testid="clm-details">
@@ -233,7 +254,7 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
               searching={supplierHits.isFetching}
               active
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
                 const s = supplierHits.data?.items?.find((x) => x.id === id);
                 if (!s?.id) return;
@@ -245,11 +266,11 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
             />
           )}
 
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
             <Field label="Claim for" error={errors.claimType?.message} required>
               <Controller control={form.control} name="claimType" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={types.map((t) => ({ value: t.code ?? "", label: t.label ?? "" }))} placeholder="Choose" />} />
             </Field>
-            {branches.length > 1 && (
+            {branches.length > 1 && !editing && (
               <Field label="Branch" error={errors.branchId?.message} required>
                 <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
               </Field>
@@ -279,7 +300,7 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
               searching={medicineHits.isFetching}
               active={Boolean(medicineQ)}
               error={medicineHits.isError ? problemMessage(medicineHits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches. Try another name or code."
+              emptyText="No active medicine matches. Try another name or code." emptyAdd="medicine"
               onPick={addMedicine}
               disabled={isSubmitting}
               inputRef={medicineInput}
@@ -306,14 +327,14 @@ function NewClaimForm({ options, prefill }: { options: SupplierClaimOptions; pre
           </div>
         </Card>
         <p className="text-[12.5px] text-ink-3" data-testid="clm-form-not-built">
-          {CLAIM_NOT_BUILT} A saved claim can&rsquo;t be edited yet; cancel it and raise it again.
+          {CLAIM_NOT_BUILT} {editing ? "The number, the date and the branch stay as they are." : "A claim can be changed until it is sent."}
         </p>
       </FormPage>
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}
         title="Leave without saving?"
-        description="The claim you started is not saved. It will be lost."
+        description={editing ? "Your changes are not saved. The claim stays as it was." : "The claim you started is not saved. It will be lost."}
         confirmLabel="Leave"
         tone="destructive"
         onConfirm={() => router.push(CLAIMS_HREF)}

@@ -1,4 +1,4 @@
-import { d } from "@meno/billing-engine";
+import { d } from "@marunthagam/billing-engine";
 
 /** A batch the person picked, as the search showed it. */
 export type PickedBatch = { itemName: string; batchNo: string; onHand: string; label: string };

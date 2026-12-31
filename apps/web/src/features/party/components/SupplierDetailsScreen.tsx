@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect } from "react";
-import { isApiError, type SupplierDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@meno/ui";
+import { isApiError, type SupplierDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, PageHeader, Skeleton, formatDate } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSupplier } from "../queries";

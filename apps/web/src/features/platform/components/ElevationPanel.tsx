@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, Select } from "@meno/ui";
+import { Button, Field, Select } from "@marunthagam/ui";
 import { usePlatformStaff } from "../session";
 import { REQUEST_FILTER } from "../privilegedLabels";
 import { useElevations, usePrivilegedOptions } from "../privilegedQueries";

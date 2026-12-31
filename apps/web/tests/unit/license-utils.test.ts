@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 import { editionLabel, KEY_NOT_ACTIVATED, limitLines, retryAfterSeconds, waitText } from "@/features/subscription/utils";
 
 describe("license page helpers", () => {

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 /**
- * /platform/security (PLT-44, SEC-07) on the MSW mocks: MENO staff record a finding (deadline from the severity,
+ * /platform/security (PLT-44, SEC-07) on the MSW mocks: Marunthagam staff record a finding (deadline from the severity,
  * risk acceptance needs a reason), run an incident through the CERT-In clock, review a release against the ASVS
  * chapters, handle an alert, switch a detection rule and update a control. Runs on the counter-pc and phone projects.
  * Fake data only.

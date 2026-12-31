@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Button, Callout, Checkbox, Icon, Input, PageHeader, Skeleton, cn } from "@meno/ui";
+import { Button, Callout, Checkbox, Icon, Input, PageHeader, Skeleton, cn } from "@marunthagam/ui";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -63,7 +63,7 @@ export function PermissionsScreen() {
           <Link href="/admin/roles/" className="underline underline-offset-2 hover:text-ink">
             Roles
           </Link>
-          , where you can also reset a role to MENO&apos;s list.
+          , where you can also reset a role to Marunthagam&apos;s list.
         </p>
       </div>
 

@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Brand, type BrandOptions } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
-import { brandForm, type BrandForm as BrandFormValues } from "@meno/validation";
+import { isApiError, type Brand, type BrandOptions } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select } from "@marunthagam/ui";
+import { brandForm, type BrandForm as BrandFormValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateBrand, useUpdateBrand } from "../queries";
 import { NO_COMPANY, brandToForm, emptyBrandForm, formToBrandUpdate, formToNewBrand } from "../utils";

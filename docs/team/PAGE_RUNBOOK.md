@@ -21,7 +21,7 @@ The one document an AI follows from the moment a developer pastes a page prompt 
 | 6 | **Backend** | Module `api/web/service/domain/repository`, Bean Validation, audit, idempotency for money or stock, cross-tenant test per endpoint; regenerate OpenAPI and `packages/api-client`. | `./mvnw verify` green. |
 | 7 | **Frontend** | The real screen in `apps/web` from `packages/ui`; TanStack Query hooks; Zod forms; tokens only; keyboard operable; 1280 and 375 wide; light and dark; real API, no mock. | Every feature usable in the browser. |
 | 8 | **Tests** | Unit test per business rule, integration test per endpoint, Playwright spec per page. Nothing skipped or disabled. | All green locally. |
-| 9 | **Verify** | `pnpm sync:develop`; `(cd backend/meno-api && ./mvnw verify)`; `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav` | Zero failures. |
+| 9 | **Verify** | `pnpm sync:develop`; `(cd backend/marunthagam-api && ./mvnw verify)`; `pnpm typecheck && pnpm test && pnpm check:design && pnpm check:hardcode && pnpm check:hygiene && pnpm check:api && pnpm check:nav` | Zero failures. |
 | 10 | **Self-review** | Diff against `AGENTS.md` §4: module boundaries, tenant isolation, ledger stock, exact money, immutable posted documents, audit, four-layer validation, **nothing hard-coded**, docs updated. Tick DONE WHEN honestly. | Anything unbuilt is written as "not built". |
 | 11 | **Open the PR** | One PR into `develop`, titled as the brief printed, with the line `Hub tasks: #<BE#> #<FE#>`, DONE WHEN ticked, test evidence, screenshots (light and dark). No AI attribution. | PR link exists. |
 | 12 | **Hand over to the Hub** | `npm run agent-task -- finish-page "<route>" "what changed · PR link · how verified"` (do not add `--partial`: finish every feature of the page in this run, building any prerequisite page, module or feature it needs first; `--partial` only for something blocked outside the repo, named in the summary). **Run this before merging**: the merge workflow only touches cards that are In review. | Both cards In review; page shows *In review* on Pages + prompts. |
@@ -52,4 +52,4 @@ Commit to `main` or `develop` directly · merge into `main` · merge with a red 
 
 ## How the Hub shows it
 
-Hub → **Pages + prompts**: *To build* → *Building* (step 1) → *In review* (step 12) → **Implemented** (step 15). The banner turns green, "Software build complete", when every page, feature and board card is Implemented. The release gates on Ship MENO then decide when the software is complete.
+Hub → **Pages + prompts**: *To build* → *Building* (step 1) → *In review* (step 12) → **Implemented** (step 15). The banner turns green, "Software build complete", when every page, feature and board card is Implemented. The release gates on Ship Marunthagam then decide when the software is complete.

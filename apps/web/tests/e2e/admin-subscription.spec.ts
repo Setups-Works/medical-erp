@@ -23,17 +23,20 @@ test.describe("subscription management", () => {
     await expect(page.getByTestId("meter-USERS")).toContainText("1 of 10");
     await expect(page.getByTestId("meter-INVOICES")).toContainText("no limit");
     const dates = await page.getByTestId("sub-dates").innerText();
-    await page.getByTestId("plan-RETAIL_STARTER").getByRole("button", { name: "Switch to this plan" }).click();
-    await expect(page.getByTestId("sub-current")).toContainText("Retail Starter");
+    await page.getByTestId("plan-BOTH_BASIC").getByRole("button", { name: "Switch to this plan" }).click();
+    await expect(page.getByTestId("sub-current")).toContainText("Basic");
     await expect(page.getByTestId("sub-dates")).toHaveText(dates);
   });
 
   test("a bar near its limit is marked and a plan that doesn't fit is disabled", async ({ page }) => {
     await open(page, "busy");
-    await page.getByTestId("plan-RETAIL_STARTER").getByRole("button", { name: "Start 14-day trial" }).click();
+    await page.getByTestId("plan-BOTH_BASIC").getByRole("button", { name: "Start 14-day trial" }).click();
     await expect(page.getByTestId("meter-INVOICES")).toHaveAttribute("data-level", "WARN");
     await expect(page.getByTestId("meter-INVOICES")).toContainText("never blocked");
     await expect(page.getByTestId("plan-BOTH_TINY").getByRole("button")).toBeDisabled();
+    // The mock business sells retail and wholesale, so a retail-only plan can't be taken.
+    await expect(page.getByTestId("plan-RETAIL_STARTER").getByRole("button")).toBeDisabled();
+    await expect(page.getByTestId("plan-RETAIL_STARTER")).toContainText("For Retail businesses only.");
   });
 
   test("a paid plan can't be changed here and an error offers a retry", async ({ page }) => {

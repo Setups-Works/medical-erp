@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import type { PosItem, PosOptions, PosQuote } from "@meno/api-client";
-import type { PosLineColumn } from "@meno/validation";
-import { isApiError } from "@meno/api-client";
-import { Button, Callout, Input, Kbd, formatInstantInZone } from "@meno/ui";
+import type { PosItem, PosOptions, PosQuote } from "@marunthagam/api-client";
+import type { PosLineColumn } from "@marunthagam/validation";
+import { isApiError } from "@marunthagam/api-client";
+import { Button, Callout, Input, Kbd, Select, formatInstantInZone } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { pointsUsed } from "@/features/crm/benefits";
 import { PosBenefits, type AppliedBenefit } from "@/features/crm/components/PosBenefits";
@@ -20,14 +20,21 @@ import { api } from "@/lib/api";
 import { problemMessage } from "@/lib/problem";
 import { NEW_SALES_RETURN_HREF, SALES_RETURN_MANAGE_PERMISSION } from "@/features/returns/salesReturnUtils";
 import { applyConversions, billBody, canSellLoose, holdRequest, recallNotes, repeatLine, validPct, type BillService, type CartLine } from "../cart";
-import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePosSafety, usePostBill } from "../queries";
+import { useAskDiscountApproval, useBranchHeldBills, useHoldBill, useLastBill, useLastRates, usePosQuote, usePosSafety, usePostBill, useShareBill } from "../queries";
 import { keepBillForLater, keepOfflineBill } from "../offlineQueue";
+import { creditProblem, customerInCopy, offlineTenders, searchCustomers } from "../offline/customers";
 import { offlineQuote, offlineWarnings, searchOffline } from "../offline/engine";
+import { canHoldHere, heldCart, holdHere, takeHeld } from "../offline/held";
+import { useOfflineState } from "@/features/offline/store";
+import type { LocalHeld } from "@/features/offline/types";
+import { OfflineReturnDialog } from "./OfflineReturnDialog";
 import type { OfflineCounter } from "../offline/useOfflineCounter";
 import { ProvisionalSlipDialog, type ProvisionalSlip } from "./ProvisionalSlipDialog";
-import { tenderPayments, type Payment, type Tender } from "../payment";
+import { VOUCHER, machinesAt, paise, rupees, tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
+import { usePractising } from "@/stores/practice";
+import { warnPaid } from "../warnPaid";
 import { afterBill, usePoleDisplay } from "../hardware";
 import { BillServices } from "./BillServices";
 import { ConversionDialog } from "./ConversionDialog";
@@ -45,6 +52,8 @@ import { PosSearch } from "./PosSearch";
 import { PosTotals } from "./PosTotals";
 import { RecallDialog } from "./RecallDialog";
 import { RepeatWalkInsDialog } from "./RepeatWalkInsDialog";
+import { ExchangeCredit, type ExchangeUse } from "./ExchangeCredit";
+import { VoucherReminder } from "./VoucherReminder";
 import { SafetyDialog } from "./SafetyDialog";
 import { ServicesDialog } from "./ServicesDialog";
 import { ShortcutsDialog } from "./ShortcutsDialog";
@@ -54,12 +63,14 @@ import { UnknownBarcodeDialog } from "./UnknownBarcodeDialog";
 /** The API keeps up to 200 characters of notes on a held bill. */
 const HELD_NOTES_MAX = 200;
 
-type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "repeat-walk-ins" | "split" | "recall" | "services" | "convert" | "safety" | "help" | null;
+type Layer = "customer" | "prescription" | "new-customer" | "edit-customer" | "repeat-walk-ins" | "split" | "recall" | "return" | "services" | "convert" | "safety" | "help" | null;
 
 /**
  * The bill being made (docs/design/mockups/dashboard-demo.html, POS): the lines on the left, the customer, prescription, totals
  * and payment on the right. The server prices every change; F10 posts the bill once (its own Idempotency-Key).
  */
+const NO_PHARMACIST = "NONE";
+
 export function BillingCounter({ branchId, options, columns, counter, hasCashDrawer = false, offline = null }: { branchId: string | undefined; options: PosOptions; columns: PosLineColumn[]; counter: React.ReactNode; hasCashDrawer?: boolean; offline?: OfflineCounter | null }) {
   // Cut off, the bill is priced from this computer's copy; the copy must be of this counter's branch.
   const local = offline && (!branchId || offline.catalogue.branchId === branchId) ? offline : null;
@@ -70,7 +81,8 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const params = useSearchParams();
   const router = useRouter();
   const permissions = usePermissions();
-  const tenders = (local ? local.catalogue.tenders : options.tenders) ?? [];
+  const tenders = (local ? offlineTenders(local.catalogue) : options.tenders) ?? [];
+  const machines = local ? [] : machinesAt(options, branchId);
   const blankTender: Tender = { code: tenders[0]?.code ?? "", received: "", reference: "" };
 
   const [lines, setLines] = useState<CartLine[]>([]);
@@ -85,17 +97,26 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const [prescriptionId, setPrescriptionId] = useState(params.get("prescription") ?? "");
   const [walkIn, setWalkIn] = useState<WalkInDetails>(NO_WALK_IN);
   const [chosenTender, setTender] = useState<Tender>(blankTender);
-  // Credit and gift vouchers aren't offered offline: a choice made before the connection dropped falls back.
+  // Gift vouchers aren't offered offline: a choice made before the connection dropped falls back.
   const tender = tenders.some((t) => t.code === chosenTender.code) ? chosenTender : blankTender;
+  const [billNo, setBillNo] = useState(0);
+  const practising = usePractising();
   const [slip, setSlip] = useState<ProvisionalSlip | null>(null);
   const keeping = useRef(false);
   const [layer, setLayer] = useState<Layer>(params.has("recall") ? "recall" : null);
   const [seed, setSeed] = useState<CustomerSeed>({});
   const [services, setServices] = useState<BillService[]>([]);
   const [doctor, setDoctor] = useState<BillDoctor | null>(null);
+  // Who dispenses: the signed-in pharmacist, or the one chosen here; it stays for the next bills at this counter.
+  const pharmacists = (options.pharmacists ?? []).filter((p) => !p.branchId || p.branchId === branchId);
+  const [chosenPharmacist, setChosenPharmacist] = useState<string | null>(null);
+  const pharmacistId = pharmacists.find((p) => p.id === (chosenPharmacist ?? options.myPharmacistId))?.id ?? "";
   // CMP-13: the keys of the safety warnings read and confirmed on this bill.
   const [confirmed, setConfirmed] = useState<string[]>([]);
   // The payments of the split dialog, waiting for a safety confirmation.
+  /** POS-12: the credit put on this bill when it doesn't pay all of it; the rest is taken in the split dialog. */
+  const [exchange, setExchange] = useState<ExchangeUse | null>(null);
+  const exchangeReturn = params.get("exchange");
   const [waiting, setWaiting] = useState<Payment[] | null>(null);
   const [info, setInfo] = useState<PosItem | null>(null);
   const [unknownCode, setUnknownCode] = useState("");
@@ -104,6 +125,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const key = useIdempotencyKey();
   const holdKey = useIdempotencyKey();
   const post = usePostBill();
+  const share = useShareBill();
   const queryClient = useQueryClient();
   const hold = useHoldBill();
 
@@ -113,14 +135,20 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const rates = useLastRates(local ? "" : customer.id, [...new Set(lines.map((l) => l.item.id ?? ""))].sort());
   const lastRates = customer.id && !local ? new Map((rates.data?.items ?? []).map((r) => [r.itemId ?? "", r])) : undefined;
 
-  const canHold = !local && permissions.has("sales.held.manage");
+  // POS-15: cut off, a bill is held on this computer and goes to the branch's held bills later.
+  const canHold = permissions.has("sales.held.manage") && (!local || canHoldHere());
   const canRecall = canHold && permissions.has("sales.held.view");
-  const held = useBranchHeldBills(branchId, canRecall);
-  const heldCount = held.data?.summary?.openCount ?? 0;
+  const held = useBranchHeldBills(branchId, canRecall && !local);
+  const copy = useOfflineState();
+  const heldHere = copy.catalogue ? copy.held.filter((h) => h.request.branchId === (branchId ?? copy.catalogue?.branchId)) : [];
+  const heldCount = (local ? 0 : (held.data?.summary?.openCount ?? 0)) + heldHere.length;
+  /** The bill that saving was last tried with online: the server may have it, so it gets no number of this computer's own. */
+  const triedKey = useRef("");
+  const offlineCustomers = Boolean(local?.catalogue.extras?.customers);
 
   const priceable = billBody(branchId, lines, discount, customer.id, customer.name, services);
   const details = customer.id ? undefined : walkInBody(walkIn);
-  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details, couponCode: coupon || undefined } : null;
+  const body = priceable && details !== null ? { ...priceable, prescriptionId: prescriptionId || undefined, doctorId: prescriptionId ? undefined : doctor?.id, walkIn: details, couponCode: coupon || undefined, pharmacistId: (!local && pharmacistId) || undefined } : null;
   const debounced = useDebouncedValue(JSON.stringify(body), 150);
   const quoteBody = debounced === JSON.stringify(body) ? body : null;
   // The bill's own id once a manager was asked about its discount (POS-21); any edit starts a new bill, so the ask is forgotten.
@@ -193,12 +221,14 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     setCustomer(WALK_IN);
     setPrescriptionId("");
     setTender(blankTender);
+    setBillNo((n) => n + 1);
     setNotes([]);
     setWalkIn(NO_WALK_IN);
     setServices([]);
     setDoctor(null);
     setConfirmed([]);
     setWaiting(null);
+    setExchange(null);
   };
 
   const save = async (payments: Payment[], read = confirmed) => {
@@ -212,18 +242,25 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     if (local) {
       // Nothing is sent: the bill, already checked by the offline quote, is signed and kept until the server answers.
       if (!localQuote?.ok || !total || keeping.current) return;
+      const over = creditProblem(local.catalogue, local.waiting.map((w) => w.payload), request);
+      if (over) return void toast.error(over);
       keeping.current = true;
       try {
-        if (await keepOfflineBill(request, billKey, total)) kept(billKey, payments, localQuote.quote);
+        const done = await keepOfflineBill(request, billKey, total, localQuote.quote, triedKey.current === billKey);
+        if (done) kept(billKey, payments, localQuote.quote, done.docNo);
       } finally {
         keeping.current = false;
       }
       return;
     }
     try {
+      triedKey.current = billKey;
       const bill = await post.mutateAsync({ body: request, key: billKey });
       setSaved({ bill, customer: customerName(customer.name), lineCount: lines.length + services.length });
       afterBill(hasCashDrawer, payments, bill.changeDue);
+      // Not awaited: the counter moves on, and a failed message never undoes the bill.
+      if (customer.id && bill.id && permissions.has(PRINT_PERMISSION)) share.mutate(bill.id);
+      else share.reset();
       if (benefit?.points && customer.id && total) void redeemPoints(benefit.points, customer.id, total);
       clear();
       setLayer(null);
@@ -237,17 +274,18 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           return setLayer("safety");
         }
       }
-      if (!(await keepBillForLater(error, request, billKey, total))) return; // shown from post.error
-      if (priced) kept(billKey, payments, priced);
+      if (!(await keepBillForLater(error, request, billKey, total, priced))) return; // shown from post.error
+      if (priced) kept(billKey, payments, priced, null);
       if (benefit?.points) toast.warning("Take the used points off on the loyalty transactions page once you are online.");
     }
   };
   /** A bill kept on this computer: the drawer, a provisional slip and a clean counter. */
-  const kept = (billKey: string, payments: Payment[], quoted: PosQuote) => {
+  const kept = (billKey: string, payments: Payment[], quoted: PosQuote, docNo: string | null) => {
     const change = "payments" in tendered ? tendered.change : "0.00";
     setSlip({
       shop: options.branches?.find((b) => b.code === branchId)?.label ?? "",
       reference: billKey,
+      docNo,
       at: formatInstantInZone(new Date().toISOString(), "Asia/Kolkata"),
       customer: customerName(customer.name),
       quote: quoted,
@@ -268,18 +306,37 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
       toast.error(problemMessage(error, `The bill is saved but ${points} points weren't taken off. Do it on the loyalty transactions page.`));
     }
   };
+  const applyExchange = (credit: ExchangeUse) => {
+    if (total === undefined) return;
+    if (paise(credit.balance) >= paise(total)) return setTender({ code: VOUCHER, received: "", reference: credit.code });
+    setExchange(credit);
+    setLayer("split");
+  };
   const saveNow = () => {
     if (lines.length === 0 && services.length === 0) toast.info("Add a medicine or a service first.");
-    else if (canSave) void save(tendered.payments);
+    else if (canSave && !payment.current?.askOnline()) void save(tendered.payments);
+  };
+  const paidOnline = (next: Tender) => {
+    setTender(next);
+    // Kept on the bill whatever happens next, so a refused save never loses the payment id.
+    const done = total === undefined ? null : tenderPayments(next, total, Boolean(customer.id));
+    if (done && "payments" in done) void save(done.payments);
   };
 
   const holdNow = async () => {
     if (!canHold || hold.isPending) return;
     if (lines.length === 0) return void toast.info("There is nothing to hold yet.");
+    if (tender.paid) return void toast.error("This bill is already paid online. Save it instead of holding it.");
     // A held bill has no place for these, so its notes tell whoever recalls it.
     const lost = [coupon ? `Coupon was ${coupon}.` : "", discount && discount !== "0" ? `Bill discount was ${discount}%.` : "", prescriptionId ? "A prescription was added: add it again." : "", doctor && !prescriptionId ? `Doctor was ${doctor.name}.` : "", services.length > 0 ? `Services were ${services.map((s) => `${s.name} (${s.qty})`).join(", ")}.` : ""].filter(Boolean).join(" ");
     const request = validPct(discount) ? holdRequest(branchId, lines, customer, lost.slice(0, HELD_NOTES_MAX)) : null;
     if (!request) return void toast.error("Fix the highlighted quantity or discount before holding this bill.");
+    if (local) {
+      if (!(await holdHere(holdKey.get(), { ...request, branchId: request.branchId ?? local.catalogue.branchId }, customer))) return void toast.error("This bill couldn't be held on this computer.");
+      clear();
+      toast.success("Bill held on this computer. Press F7 to recall it.");
+      return focusSearch();
+    }
     try {
       await hold.mutateAsync({ body: request, key: holdKey.get() });
       clear();
@@ -294,6 +351,19 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     if (lines.length > 0) toast.info("Hold or finish this bill before recalling another.");
     else setLayer("recall");
   };
+  /** A bill held on this computer, on the stock and prices of its copy. */
+  const recallHere = async (h: LocalHeld) => {
+    if (!copy.catalogue) return;
+    const found = heldCart(h, copy.catalogue, local?.taken ?? new Map(), new Date());
+    if (found.lines.length === 0) return void toast.error("None of these medicines is in stock here now. The bill is still on hold.");
+    if (!(await takeHeld(h.key))) return void toast.info("This bill has gone to the branch's held bills. Recall it from there.");
+    clear();
+    setLines(found.lines);
+    setCurrent(found.lines[0]?.key ?? "");
+    setCustomer(h.customer);
+    setNotes([...recallNotes({ lines: h.request.lines, notes: h.request.notes }, found.lines), ...(found.missing.length ? [`Not in stock here now: ${found.missing.join(", ")}.`] : [])]);
+    setLayer(null);
+  };
   /** `typed`: a mobile or a name from the search box; what was typed about the walk-in goes along (POS-31). */
   const newCustomer = (typed: string, more: CustomerSeed = {}) => {
     if (local) return void needsConnection("A customer record");
@@ -305,9 +375,10 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   };
   const needsConnection = (what: string) => toast.info(`${what} needs the connection.`);
   const salesReturn = () => {
-    if (local) return void needsConnection("A sales return");
     if (!permissions.has(SALES_RETURN_MANAGE_PERMISSION)) return void toast.info("You don't have permission to take sales returns.");
+    if (local && !local.catalogue.extras?.returns) return void needsConnection("A sales return");
     if (lines.length > 0 || services.length > 0) return void toast.info("Hold or finish this bill before taking a return.");
+    if (local) return setLayer("return");
     router.push(NEW_SALES_RETURN_HREF);
   };
   const openConversions = () => {
@@ -357,7 +428,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const empty = !typing || (e.target as HTMLInputElement).value === "";
       // These all ask the server something.
-      if (local && (["F1", "F3", "F4", "F6", "F7"].includes(e.key) || (e.altKey && ["KeyS", "KeyV"].includes(e.code)))) needsConnection(e.altKey ? "That" : e.key);
+      if (local && (["F1", "F4", ...(offlineCustomers ? [] : ["F3"]), ...(canHoldHere() ? [] : ["F6", "F7"])].includes(e.key) || (e.altKey && ["KeyS", "KeyV"].includes(e.code)))) needsConnection(e.altKey ? "That" : e.key);
       else if (e.key === "?" && empty) setLayer("help");
       else if (e.key === "F1") {
         if (line) setInfo(line.item);
@@ -414,14 +485,14 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           }}
           local={local ? (q) => searchOffline(local.catalogue, local.taken, q, new Date()) : undefined}
           onPick={addItem}
-          onNoStock={(item) => (local ? toast.info(`${item.name} has no stock left on this computer.`) : setWanted({ item }))}
+          onNoStock={(item) => (item.blockedReason ? toast.error(item.blockedReason) : local ? toast.info(`${item.name} has no stock left on this computer.`) : setWanted({ item }))}
           onUnknownBarcode={(code) => (local ? toast.info(`No medicine in the offline copy has the barcode ${code}.`) : setUnknownCode(code))}
           onInfo={(item) => (local ? needsConnection("Medicine information") : setInfo(item))}
         />
         {local && (
           <div className="border-b border-line px-4 py-2.5 sm:px-5">
             <Callout tone="warning">
-              <span data-testid="pos-offline-note">Offline. Stock and prices are from this computer&rsquo;s copy. Walk-in bills only: prescriptions, schedule registers, offers, customer terms, credit, vouchers, services and held bills need the connection.</span>
+              <span data-testid="pos-offline-note">Offline. Stock and prices are from this computer&rsquo;s copy. Prescriptions, schedule registers, offers, vouchers and services need the connection{offlineCustomers ? "" : ", and so do saved customers and credit"}.</span>
             </Callout>
           </div>
         )}
@@ -498,7 +569,9 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onChange={chooseCustomer}
             open={layer === "customer"}
             onOpenChange={toggle("customer")}
-            canSearch={!local && permissions.has("party.customer.view")}
+            canSearch={(!local || offlineCustomers) && permissions.has("party.customer.view")}
+            searchHere={local && offlineCustomers ? (text) => searchCustomers(local.catalogue, text) ?? [] : undefined}
+            unknownHere={Boolean(local && customer.id && !customerInCopy(local.catalogue, customer.id))}
             canAdd={!local && permissions.has("party.customer.create")}
             onNew={newCustomer}
             onDone={focusSearch}
@@ -512,6 +585,8 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onRepeats={() => setLayer("repeat-walk-ins")}
             nameNeeded={nameNeeded}
           />
+          {!local && exchangeReturn && <ExchangeCredit returnId={exchangeReturn} total={total} onUse={applyExchange} />}
+          {!local && customer.id && <VoucherReminder partyId={customer.id} branchId={branchId} />}
           {!local && customer.id && lines.length === 0 && (
             <div className="border-b border-line px-4 py-2.5 2xl:px-5">
               <Button variant="outline" size="sm" loading={lastBill.isPending} onClick={() => void repeatLast()} data-testid="pos-repeat">Repeat last bill <Kbd>Alt R</Kbd></Button>
@@ -531,6 +606,22 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             onOpenChange={toggle("prescription")}
             onDone={focusSearch}
           />}
+          {!local && pharmacists.length > 0 && (
+            <div className="flex items-center gap-2 border-b border-line px-4 py-2.5 text-[13px] text-ink-3 2xl:px-5" data-testid="pos-pharmacist">
+              <span className="shrink-0">Pharmacist</span>
+              <div className="ml-auto w-48">
+                <Select
+                  aria-label="Pharmacist"
+                  value={pharmacistId || NO_PHARMACIST}
+                  onValueChange={(v) => {
+                    setChosenPharmacist(v === NO_PHARMACIST ? "" : v);
+                    edited();
+                  }}
+                  options={[...(pharmacists.some((p) => p.id === options.myPharmacistId) ? [] : [{ value: NO_PHARMACIST, label: "Not recorded" }]), ...pharmacists.map((p) => ({ value: p.id ?? "", label: p.name ?? "" }))]}
+                />
+              </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5 border-b border-line px-4 py-2.5 2xl:px-5">
             <div className="flex items-center gap-2 text-[13px] text-ink-3">
               <label htmlFor="pos-bill-discount">Bill discount %</label>
@@ -576,6 +667,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           <PosPayment
             ref={payment}
             tenders={tenders}
+            machines={machines}
             upiId={local ? local.catalogue.upiId : options.upiId}
             upiName={options.upiName}
             tender={tender}
@@ -583,9 +675,13 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             total={total}
             hasCustomer={Boolean(customer.id)}
             branchId={branchId}
-            onSplit={() => setLayer("split")}
+            onSplit={() => { setExchange(null); setLayer("split"); }}
             splitDisabled={total === undefined}
             onSave={saveNow}
+            billNo={billNo}
+            online={!local && !practising}
+            onPaidOnline={paidOnline}
+            onSkipOnline={() => { if (canSave) void save(tendered.payments); }}
           />
         </div>
         <div className="sticky bottom-0 flex flex-col gap-2 border-t border-line bg-paper px-4 py-3 lg:static 2xl:px-5">
@@ -599,7 +695,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
             <Button variant="outline" className="h-[42px] text-[14px]" onClick={() => void holdNow()} disabled={!canHold || lines.length === 0} loading={hold.isPending} data-testid="pos-hold">Hold <Kbd>F6</Kbd></Button>
             <Button className="h-[42px] text-[14.5px]" onClick={saveNow} disabled={!canSave} loading={post.isPending && layer !== "split"} data-testid="pos-pay">Save &amp; print <Kbd className="text-paper">F10</Kbd></Button>
           </div>
-          {lines.length + services.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { clear(); focusSearch(); }} data-testid="pos-clear">Clear bill</Button>}
+          {lines.length + services.length > 0 && <Button variant="link" className="self-center text-[12px]" onClick={() => { warnPaid(tender); clear(); focusSearch(); }} data-testid="pos-clear">Clear bill</Button>}
         </div>
       </aside>
 
@@ -624,10 +720,15 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           onClosed={focusSearch}
           total={total ?? priced?.totals?.grandTotal ?? "0"}
           tenders={tenders}
+          machines={machines}
           hasCustomer={Boolean(customer.id)}
           branchId={branchId}
           pending={post.isPending}
+          start={exchange ? { voucher: exchange.code, amount: rupees(paise(exchange.balance)) } : undefined}
           error={post.isError ? problemMessage(post.error, "Couldn't save the bill. Try again.") : null}
+          online={!local && !practising}
+          paidOnline={tender.paid ? { amount: tender.paid, reference: tender.reference } : undefined}
+          onPaidOnline={(p) => setTender({ code: "UPI", received: "", reference: p.reference, paid: p.amount })}
           onSave={(payments) => void save(payments)}
         />
       )}
@@ -637,12 +738,37 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
           looseSale={Boolean(options.looseSale)}
           onClose={() => setLayer(null)}
           onClosed={focusSearch}
+          cutOff={Boolean(local)}
+          here={heldHere}
+          onRecallHere={(h) => void recallHere(h)}
           onRecalled={(bill, recalled) => {
             clear();
             setLines(recalled);
             setCurrent(recalled[0]?.key ?? "");
             setCustomer({ id: bill.partyId ?? "", name: bill.customerName ?? "" });
             setNotes(recallNotes(bill, recalled));
+            setLayer(null);
+          }}
+        />
+      )}
+      {layer === "return" && local && (
+        <OfflineReturnDialog
+          offline={local}
+          onClose={() => setLayer(null)}
+          onClosed={focusSearch}
+          onKept={(returnKey, docNo, bill, refund) => {
+            setSlip({
+              kind: "RETURN",
+              shop: options.branches?.find((b) => b.code === branchId)?.label ?? "",
+              reference: returnKey,
+              docNo,
+              against: bill.docNo,
+              at: formatInstantInZone(new Date().toISOString(), "Asia/Kolkata"),
+              customer: customerName(bill.customer),
+              quote: { lines: refund.lines.map((l) => ({ itemName: l.name, batchNo: l.batchNo, qty: l.qty, total: l.amount })), totals: { grandTotal: refund.total } },
+              change: refund.total,
+            });
+            afterBill(hasCashDrawer, [{ tender: "CASH", amount: refund.total }], refund.total);
             setLayer(null);
           }}
         />
@@ -725,7 +851,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
       {info && <ItemInfoDialog item={info} onClose={() => setInfo(null)} onClosed={focusSearch} />}
       {unknownCode && <UnknownBarcodeDialog code={unknownCode} canAdd={permissions.has("catalog.item.manage")} onClose={() => setUnknownCode("")} onClosed={focusSearch} />}
       {slip && <ProvisionalSlipDialog slip={slip} onClose={() => setSlip(null)} onClosed={focusSearch} />}
-      {saved && <BillSavedDialog saved={saved} canPrint={permissions.has(PRINT_PERMISSION)} onClose={() => setSaved(null)} onClosed={focusSearch} />}
+      {saved && <BillSavedDialog whatsapp={share.isPending ? "Sending the bill on WhatsApp…" : share.isError ? problemMessage(share.error, "Couldn't send the bill on WhatsApp.") : share.data ? (share.data.sent ? "Bill sent on WhatsApp." : `Not sent on WhatsApp: ${share.data.reason}`) : undefined} saved={saved} canPrint={permissions.has(PRINT_PERMISSION)} onClose={() => setSaved(null)} onClosed={focusSearch} />}
     </div>
   );
 }

@@ -30,7 +30,7 @@ export type CheckResult = "idle" | "pass" | "fail";
 /** Stale-save answer (409): someone else saved first, so the person reloads. */
 export const STALE_MESSAGE = "Someone else changed this just now. Reload to see the latest, then try again.";
 
-/** Business errors that belong to one field of the printer profile form (meno-api error codes). */
+/** Business errors that belong to one field of the printer profile form (marunthagam-api error codes). */
 export const PROFILE_CODE_FIELDS = {
   SYNC_DEVICE_BRANCH_INVALID: "branchId",
   SYNC_PRINTER_PROFILE_NAME_TAKEN: "name",

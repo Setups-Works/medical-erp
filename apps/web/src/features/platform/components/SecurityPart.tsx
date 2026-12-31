@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Badge, Button, Callout, EmptyState, Skeleton, type Tint } from "@meno/ui";
+import { Badge, Button, Callout, EmptyState, Skeleton, type Tint } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 
 /** Words and colours for the statuses on /platform/security. Always written out, never colour alone. */

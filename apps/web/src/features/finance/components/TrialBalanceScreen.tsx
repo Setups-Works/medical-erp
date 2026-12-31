@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Callout, Card, DataTable, DatePicker, Field, PageHeader, formatMoney, isoDateInZone, type TableColumn } from "@meno/ui";
-import type { TrialRow } from "@meno/api-client";
+import { Badge, Callout, Card, DataTable, DatePicker, Field, PageHeader, formatMoney, isoDateInZone, type TableColumn } from "@marunthagam/ui";
+import type { TrialRow } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 import { StatementActions } from "@/features/finalAccounts/components/StatementActions";
 import { useTrialBalance } from "../booksQueries";

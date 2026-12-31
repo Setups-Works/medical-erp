@@ -1,6 +1,6 @@
 # Jeeva — phase plan
 
-Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORDER.md).
+Do tasks in the **Step** order shown in Marunthagam Hub and in [TASK_ORDER.md](TASK_ORDER.md).
 
 ## P0 Foundation
 - [x] GitHub org/repo `meno`, branches `main` + `develop`, protection rules, CODEOWNERS, labels, Projects board
@@ -10,7 +10,7 @@ Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORD
 
 ## P1 Platform core
 - [ ] `docker-compose.yml`: postgres, redis, minio, mailpit (+ api, web profiles)
-- [ ] Dockerfiles: `meno-api` (layered JAR, non-root), `web` (static → nginx)
+- [ ] Dockerfiles: `marunthagam-api` (layered JAR, non-root), `web` (static → nginx)
 - [ ] CI: backend verify, frontend typecheck/test/lint/design, Modulith test, dependency + image scan (Trivy), CodeQL
 - [ ] Staging VM (Bicep), Docker, Nginx + Let's Encrypt, GHCR pull, deploy workflow on `develop`
 - [ ] Azure PostgreSQL Flexible (staging), firewall to VM only

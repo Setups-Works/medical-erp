@@ -24,9 +24,10 @@ test.describe("customer details", () => {
     await expect(business).toContainText("Active");
     await expect(business).toContainText("Last updated");
 
-    // There is no edit, and nothing on the page is claimed to be missing.
+    // Nothing on the page is claimed to be missing, and the basics can be corrected here.
     await expect(page.getByTestId("customer-not-built")).toHaveCount(0);
-    await expect(page.getByRole("button", { name: /edit/i })).toHaveCount(0);
+    await page.getByTestId("customer-edit").click();
+    await expect(page.getByTestId("pos-edit-customer")).toBeVisible();
   });
 
   test("a retail customer without credit days shows 'Not set' and a Customer type", async ({ page }) => {

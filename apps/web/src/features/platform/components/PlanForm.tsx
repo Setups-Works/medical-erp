@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Controller, useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import type { Plan } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
-import { planFeatures, planForm, type PlanFormValues } from "@meno/validation";
+import type { Plan } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select } from "@marunthagam/ui";
+import { planFeatures, planForm, type PlanFormValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useSavePlan } from "../planQueries";
 

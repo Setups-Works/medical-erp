@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, Card, Input, formatInstantInZone } from "@meno/ui";
+import { Button, Callout, Card, Input, formatInstantInZone } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useQuarantinedBills, useResolveOfflineBill } from "../offlineQueries";
 
@@ -17,18 +17,18 @@ export function QuarantineCard({ canView, canManage }: { canView: boolean; canMa
   if (items.length === 0) return null;
   return (
     <Card className="flex flex-col gap-3 p-4" data-testid="quarantine">
-      <h2 className="text-[14px] font-medium text-ink">Offline bills held back</h2>
+      <h2 className="text-[14px] font-medium text-ink">Offline bills and returns held back</h2>
       <p className="text-[13px] text-ink-2">These were not posted: no stock or money has moved. Check each one.</p>
       <ul className="flex flex-col divide-y divide-line">
         {items.map((b) => (
           <li key={b.id} className="flex flex-col gap-2 py-2" data-testid="quarantine-row">
             <p className="text-[13.5px] text-ink">{b.reasonText || b.reasonCode}</p>
-            <p className="text-[12.5px] text-ink-3">Billed {formatInstantInZone(b.issuedAt, ZONE)}</p>
+            <p className="text-[12.5px] text-ink-3">{b.kind === "RETURN" ? "Sales return taken" : "Billed"} {formatInstantInZone(b.issuedAt, ZONE)}</p>
             {canManage && (
               <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 {b.retryable && (
                   <Button variant="outline" size="sm" onClick={() => resolve.mutate({ id: b.id ?? "" })}>
-                    Post this bill
+                    {b.kind === "RETURN" ? "Post this return" : "Post this bill"}
                   </Button>
                 )}
                 <Input aria-label="Why it is set aside" placeholder="Why it is set aside" maxLength={300} value={why[b.id ?? ""] ?? ""} onChange={(e) => setWhy({ ...why, [b.id ?? ""]: e.target.value })} />

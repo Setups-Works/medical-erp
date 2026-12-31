@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { bulkUpdateForm } from "@meno/validation";
+import { ApiError } from "@marunthagam/api-client";
+import { bulkUpdateForm } from "@marunthagam/validation";
 import {
   apiFieldErrors,
   bulkMessage,

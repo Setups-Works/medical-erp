@@ -2,7 +2,7 @@
 
 ## Local services (docker-compose, P1)
 
-Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`, then `docker compose up -d` (postgres, redis, mailpit) or `scripts/dev/gen-jwt-keys.sh && docker compose --profile api up -d --build` (+ meno-api on :8080). The postgres container creates `meno_owner` (Flyway) and `meno_app` (runtime) on first start. MinIO is not included yet: the `minio/minio` image is no longer published on Docker Hub, and nothing stores files yet.
+Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`, then `docker compose up -d` (postgres, redis, mailpit) or `scripts/dev/gen-jwt-keys.sh && docker compose --profile api up -d --build` (+ marunthagam-api on :8080). The postgres container creates `meno_owner` (Flyway) and `meno_app` (runtime) on first start. MinIO is not included yet: the `minio/minio` image is no longer published on Docker Hub, and nothing stores files yet.
 
 | Service | Image (pin exact version in P1) | Port | Purpose |
 |---|---|---|---|
@@ -10,7 +10,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | redis | redis:7 | 6379 | cache, rate limit, locks |
 | minio | minio/minio | 9000/9001 | S3-compatible files |
 | mailpit | axllent/mailpit | 8025 | catch-all email |
-| meno-api | built locally | 8080 | backend (profile `api`) |
+| marunthagam-api | built locally | 8080 | backend (profile `api`) |
 | web | built locally / `pnpm dev` | 3000 | frontend |
 
 ## Configuration rules
@@ -32,6 +32,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | `MENO_JWT_PRIVATE_KEY_PATH`, `MENO_JWT_PUBLIC_KEY_PATH` | api | private yes | ES256 PEM files (VM / Docker secrets) |
 | `MENO_JWT_PRIVATE_KEY`, `MENO_JWT_PUBLIC_KEY` | api | private yes | PEM text instead of files (App Service app settings / Key Vault reference, ADR-0018); used only when the paths are unset |
 | `MENO_JWT_KID`, `MENO_JWT_ISSUER` | api | no | rotated per runbook |
+| `MENO_PAYMENT_VAULT_KEYRING`, `MENO_SECURITY_VAULT_KEYRING`, `MENO_COMPLIANCE_VAULT_KEYRING`, `MENO_AUDIT_KEYRING` (each with its `_KEY_ID`), `MENO_LICENSE_KEY_PEPPER` | api | yes | Encryption keys: bank accounts, PAN + webhook secrets, prescriptions, audit signatures, license keys. Empty = that data is refused with a 503. Create the missing ones with `infrastructure/azure/setup-encryption-keys.sh`; never replace one in use |
 | `MENO_API_DOCS_ENABLED` | api | no | Swagger UI + `/v3/api-docs`; `false` in production |
 | `MENO_MIN_PASSWORD_LENGTH` | api | no | Password minimum (10, SECURITY.md) |
 | `MENO_MAIL_AUTH`, `MENO_MAIL_STARTTLS`, `MENO_MAIL_SSL` | api | no | SMTP login / STARTTLS (false for local Mailpit) / implicit TLS (true for port 465, e.g. Hostinger `smtp.hostinger.com`, with STARTTLS false). Host, port, user, password, from: `MENO_MAIL_*` above; no host = emails only logged |

@@ -5,11 +5,11 @@ import { cn } from "@/lib/cn";
 
 /*
  * Teaching-only: shows which medicine-form fields can be auto-filled from openFDA's NDC (product) directory.
- * The Hub calls openFDA from the browser; in MENO every external call goes through meno-api.
+ * The Hub calls openFDA from the browser; in Marunthagam every external call goes through marunthagam-api.
  */
 const ENDPOINT = "https://api.fda.gov/drug/ndc.json";
 
-/* Demo copy of the INN → US name map. In MENO this is a configuration table, never code. */
+/* Demo copy of the INN → US name map. In Marunthagam this is a configuration table, never code. */
 const INN_TO_US: Record<string, string> = {
   paracetamol: "acetaminophen",
   salbutamol: "albuterol",
@@ -51,7 +51,7 @@ function buildSearch(mode: Mode, q: string): { search: string; note?: string } |
 const title = (s?: string) => (s ? s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase()) : "");
 /** "500 mg/1" → "500 mg"; "1000 mg/30mL" stays as is. */
 const strength = (s?: string) => (s ? s.replace(/\/1$/, "").trim() : "");
-/** "TABLET, FILM COATED" → "Tablet" (MENO's dosage-form list is coarser; the raw value is kept as a hint). */
+/** "TABLET, FILM COATED" → "Tablet" (Marunthagam's dosage-form list is coarser; the raw value is kept as a hint). */
 const dosageForm = (s?: string) => title(s?.split(",")[0]);
 /** "1 BOTTLE … / 100 TABLET, COATED in 1 BOTTLE" → "100 tablet / bottle". */
 function pack(desc?: string) {
@@ -163,7 +163,7 @@ export function OpenFdaPlayground() {
       {state.status === "error" && <p className="text-[13px] text-critical">{state.message}</p>}
       {state.status === "done" && (
         <p className="text-[13px] text-ink-2">
-          {state.total ? `${state.total.toLocaleString("en-IN")} products match${state.results && state.results.length > 1 ? ". Pick one to fill the form." : "."}` : "No matches (HTTP 404, NOT_FOUND): MENO would open quick-create."}
+          {state.total ? `${state.total.toLocaleString("en-IN")} products match${state.results && state.results.length > 1 ? ". Pick one to fill the form." : "."}` : "No matches (HTTP 404, NOT_FOUND): Marunthagam would open quick-create."}
         </p>
       )}
 
@@ -216,7 +216,7 @@ export function OpenFdaPlayground() {
       )}
 
       <p className="text-[11.5px] leading-relaxed text-ink-3">
-        Data provided by the U.S. Food and Drug Administration (open.fda.gov). US products only: for Indian packs MENO fills this form from the Indian medicine database (CAT-10 / INT-11).
+        Data provided by the U.S. Food and Drug Administration (open.fda.gov). US products only: for Indian packs Marunthagam fills this form from the Indian medicine database (CAT-10 / INT-11).
       </p>
     </div>
   );

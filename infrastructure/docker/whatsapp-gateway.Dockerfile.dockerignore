@@ -1,0 +1,10 @@
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!apps
+apps/*
+!apps/whatsapp-gateway
+apps/whatsapp-gateway/node_modules
+apps/whatsapp-gateway/dist
+apps/whatsapp-gateway/data

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PracticeStepView, PracticeView } from "@meno/api-client";
+import type { PracticeStepView, PracticeView } from "@marunthagam/api-client";
 import { canOpen, doneCount, nextStep, orderedSteps, practiceStatus, stepShownBy, tourState, tourStateText } from "@/features/practice/utils";
 
 const step = (over: Partial<PracticeStepView>): PracticeStepView => ({ code: "BILL", sortOrder: 2, title: "Bill", description: "", needsFeature: "billing", available: false, automatic: true, completed: false, ...over });

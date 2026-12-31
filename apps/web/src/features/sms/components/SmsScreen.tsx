@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { SmsSettingView, SmsTemplateView } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, Field, Input, PageHeader, Skeleton, formatDate } from "@meno/ui";
-import { smsSettingsForm } from "@meno/validation";
+import type { SmsSettingView, SmsTemplateView } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, Field, Input, PageHeader, Skeleton, formatDate } from "@marunthagam/ui";
+import { smsSettingsForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSaveSmsSettings, useSms } from "../queries";
@@ -13,7 +13,7 @@ import { SmsTestSheet } from "./SmsTestSheet";
 
 /**
  * SMS integration (/admin/integrations/sms, NTF-04): Indian SMS goes through DLT, so the business records its sender header and principal entity id, registers each approved template (one live
- * template per purpose) and switches SMS on; a test send and the recent results with the last error show whether it works. MENO's own SMS provider is deployment configuration: until it is
+ * template per purpose) and switches SMS on; a test send and the recent results with the last error show whether it works. Marunthagam's own SMS provider is deployment configuration: until it is
  * connected the page says nothing can be sent. Owner only (notification.sms.view / .manage); the API checks every call.
  */
 export function SmsScreen() {
@@ -35,7 +35,7 @@ export function SmsScreen() {
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void q.refetch()}>Try again</Button>}>{problemMessage(q.error, "Couldn’t load the SMS settings.")}</Callout>
       ) : !d ? <Skeleton className="h-64 w-full" /> : (
         <>
-          {!d.transportAvailable && <Callout tone="warning" data-testid="sms-no-transport">MENO has no SMS provider connected yet, so no message can be sent. You can still register your details and templates; they apply once the provider is connected.</Callout>}
+          {!d.transportAvailable && <Callout tone="warning" data-testid="sms-no-transport">Marunthagam has no SMS provider connected yet, so no message can be sent. You can still register your details and templates; they apply once the provider is connected.</Callout>}
           {d.setting?.lastStatus === "FAILED" && <Callout tone="critical" data-testid="sms-last-error">The last message did not go out{d.setting.lastSentAt ? ` (${formatDate(d.setting.lastSentAt.slice(0, 10))})` : ""}: {d.setting.lastError}</Callout>}
           <SettingsCard key={d.setting?.version} setting={d.setting ?? { enabled: false, version: 0 }} canManage={canManage} />
           <Card className="flex flex-col gap-3 p-4">

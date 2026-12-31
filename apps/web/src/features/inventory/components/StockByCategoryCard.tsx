@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Callout, Card, Select, Skeleton, formatMoney } from "@meno/ui";
+import { Callout, Card, Select, Skeleton, formatMoney } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useStockBranches, useStockByCategory } from "../queries";

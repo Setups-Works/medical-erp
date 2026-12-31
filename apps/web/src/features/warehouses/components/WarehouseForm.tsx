@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { Warehouse } from "@meno/api-client";
-import { Button, Callout, Checkbox, Field, Input, Select } from "@meno/ui";
-import { warehouseForm, type WarehouseForm as WarehouseFormValues } from "@meno/validation";
+import type { Warehouse } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, Field, Input, Select } from "@marunthagam/ui";
+import { warehouseForm, type WarehouseForm as WarehouseFormValues } from "@marunthagam/validation";
 import { useBranches } from "@/features/branches/queries";
 import { applyApiError } from "@/lib/problem";
 import { useCreateWarehouse, useUpdateWarehouse } from "../queries";

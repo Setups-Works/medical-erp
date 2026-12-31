@@ -5,9 +5,10 @@ import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { isApiError, type PickableBatch } from "@meno/api-client";
-import { Badge, Callout, Card, DocumentGrid, Field, FormPage, Input, Select, Textarea, formatDate, type GridColumn } from "@meno/ui";
-import { ADJUSTMENT_MAX_LINES, ADJUSTMENT_NOTE_MAX, adjustmentForm, type AdjustmentForm, type AdjustmentValues } from "@meno/validation";
+import { isApiError, type PickableBatch } from "@marunthagam/api-client";
+import { Badge, Callout, Card, DocumentGrid, Field, FormPage, Input, Select, Textarea, formatDate, type GridColumn } from "@marunthagam/ui";
+import { ADJUSTMENT_MAX_LINES, ADJUSTMENT_NOTE_MAX, adjustmentForm, type AdjustmentForm, type AdjustmentValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError } from "@/lib/problem";
@@ -32,6 +33,7 @@ export function NewAdjustmentScreen() {
   const create = useCreateAdjustment();
   const idem = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed | undefined>();
   // What the person picked, to show each line (the form itself holds only batchId and the change).
   const [picked, setPicked] = useState<Record<string, PickableBatch>>({});
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -91,6 +93,7 @@ export function NewAdjustmentScreen() {
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
+    setSetupNeed(undefined);
     if (localProblems(v)) return;
     try {
       const done = await create.mutateAsync({ body: { reasonCode: v.reasonCode, note: v.note, lines: v.lines.map((l) => ({ batchId: l.batchId, qtyChange: l.qtyChange })) }, idempotencyKey: idem.get() });
@@ -100,6 +103,7 @@ export function NewAdjustmentScreen() {
     } catch (e) {
       // A refused request was not stored, so a corrected retry is a new intent; a network failure keeps the key.
       if (isApiError(e) && e.status < 500 && e.code !== "NETWORK_ERROR") idem.reset();
+      setSetupNeed(setupNeedOf(e));
       const mapped = isApiError(e) ? adjustmentProblem(e.code, e.detail) : undefined;
       setFormError(mapped ?? applyApiError(e, form.setError));
     }
@@ -150,7 +154,8 @@ export function NewAdjustmentScreen() {
   ];
 
   return (
-    <FormPage {...header} error={formError} onSubmit={(e) => void onSubmit(e)} submitLabel="Send for approval" onCancel={leave} saving={create.isPending} data-testid="adjustment-form">
+    <FormPage {...header} error={setupNeed ? null : formError} onSubmit={(e) => void onSubmit(e)} submitLabel="Send for approval" onCancel={leave} saving={create.isPending} data-testid="adjustment-form">
+      {setupNeed && formError && <SetupNotice tone="critical" need={setupNeed} onAdded={() => setSetupNeed(undefined)}>{formError}</SetupNotice>}
       <Card className="flex flex-col gap-4 p-4">
         <div className="grid gap-4 md:grid-cols-2">
           <Field label="Reason" error={errors.reasonCode?.message} hint={reasonCode ? directionHint(direction) : undefined} required>

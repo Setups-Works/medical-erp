@@ -1,7 +1,7 @@
 "use client";
 
-import type { CreditListRow } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, formatInstantInZone } from "@meno/ui";
+import type { CreditListRow } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, formatInstantInZone } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useCreditHistory } from "../queries";
 import { historyLine } from "../utils";

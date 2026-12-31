@@ -1,7 +1,7 @@
 "use client";
 
-import type { PosServiceView } from "@meno/api-client";
-import { Button, Icon, Input, formatMoney } from "@meno/ui";
+import type { PosServiceView } from "@marunthagam/api-client";
+import { Button, Icon, Input, formatMoney } from "@marunthagam/ui";
 import { validServiceQty, type BillService } from "../cart";
 
 /** The services on the bill, under its medicines: they take no stock and have no batch (POS-26). */

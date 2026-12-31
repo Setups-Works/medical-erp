@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { HospitalClaim } from "@meno/api-client";
-import { Badge, Button, Callout, Card, EmptyState, Field, Input, formatMoney, Skeleton } from "@meno/ui";
+import type { HospitalClaim } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, EmptyState, Field, Input, formatMoney, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useChangeClaim, useClaims } from "../queries";
 

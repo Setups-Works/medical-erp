@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { isApiError, type SettingItem, type SettingsPage } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, Field, Input, Select, Textarea } from "@meno/ui";
-import { settingFieldName, settingsForm } from "@meno/validation";
+import { isApiError, type SettingItem, type SettingsPage } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { settingFieldName, settingsForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSaveSettings } from "../queries";
 import { SETTINGS_CONFLICT_MESSAGE, changedSettings, settingFieldNames, settingsOf, settingsToForm } from "../utils";
@@ -111,7 +111,7 @@ export function BusinessSettingsForm({ page, canManage, onReload }: { page: Sett
         </Callout>
       )}
       {formError && <Callout tone="critical">{formError}</Callout>}
-      <div className="grid gap-4 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
         {(page.groups ?? []).map((g) => (
           <Card key={g.code} className="flex flex-col gap-4" data-testid={`settings-group-${g.code}`} role="group" aria-labelledby={`settings-group-${g.code}-title`}>
             <h3 id={`settings-group-${g.code}-title`} className="text-[14px] font-medium text-ink">

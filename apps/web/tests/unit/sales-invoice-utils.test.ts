@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { actionLabel, customerLabel, hasAmount, isDateRangeError, isInvoiceNotFound, linesText, salesInvoiceErrorMessage, salesInvoiceHref, salesInvoiceStatus } from "@/features/sales/utils";
-import { ApiError } from "@meno/api-client";
+import { ApiError } from "@marunthagam/api-client";
 
 describe("salesInvoiceStatus", () => {
   it("says the status in words with a tint", () => {

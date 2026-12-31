@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Badge, Button, Callout, Card, DataTable, Field, Input, PageHeader, Select, type TableColumn } from "@meno/ui";
-import type { LedgerView } from "@meno/api-client";
+import { Badge, Button, Callout, Card, DataTable, Field, Input, PageHeader, Select, type TableColumn } from "@marunthagam/ui";
+import type { LedgerView } from "@marunthagam/api-client";
 import { ChartSection } from "@/features/onboarding/components/ChartSection";
 import { OpeningCheckCard } from "@/features/onboarding/components/OpeningCheckCard";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

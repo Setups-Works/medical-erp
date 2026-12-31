@@ -1,7 +1,7 @@
 /**
  * Exact fixed-point money for the teaching examples (4 decimals, HALF_UP), mirroring
  * docs/architecture/CALCULATIONS.md. Values are BigInt "ten-thousandths" so no float ever touches money,
- * the same rule MENO itself follows (BigDecimal / decimal.js).
+ * the same rule Marunthagam itself follows (BigDecimal / decimal.js).
  */
 export type Money = bigint;
 

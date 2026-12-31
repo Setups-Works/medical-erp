@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Bundle } from "@meno/api-client";
-import { Badge, Button, Callout, ConfirmDialog } from "@meno/ui";
+import type { Bundle } from "@marunthagam/api-client";
+import { Badge, Button, Callout, ConfirmDialog } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { BUNDLE_NOT_BUILT, BUNDLE_VERSION_CONFLICT, bundleToUpdateRequest, componentIssue, isForbidden, isVersionConflict, unusableCount } from "../bundles";
 import { useUpdateBundle } from "../bundleQueries";

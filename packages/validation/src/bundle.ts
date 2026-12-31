@@ -1,5 +1,5 @@
 /**
- * Bundles / kits (CAT-26): mirror BundleController / BundleRules in meno-api. The API has the last word (a taken name, code
+ * Bundles / kits (CAT-26): mirror BundleController / BundleRules in marunthagam-api. The API has the last word (a taken name, code
  * or barcode, a medicine that is inactive or discontinued). How many medicines a bundle may have is configuration on the
  * server (GET /api/v1/item-bundles/options), so the schema is built from those limits. Quantities stay strings.
  */

@@ -15,7 +15,7 @@ async function open(): Promise<typeof mongoose> {
     console.warn("[hub] MONGODB_URI not set: using an in-memory MongoDB (data resets on restart).");
   }
   const conn = await mongoose.connect(uri, { bufferCommands: false });
-  // First start on an empty database: create the team and import the MENO plan.
+  // First start on an empty database: create the team and import the Marunthagam plan.
   const { autoSeedIfEmpty } = await import("./seed-runner");
   await autoSeedIfEmpty();
   return conn;

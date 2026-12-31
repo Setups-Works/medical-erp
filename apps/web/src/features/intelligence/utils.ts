@@ -1,5 +1,5 @@
-import type { IntelligenceCustomer, IntelligenceMedicine, IntelligenceRulesUsed } from "@meno/api-client";
-import { formatMoney, type Tint } from "@meno/ui";
+import type { IntelligenceCustomer, IntelligenceMedicine, IntelligenceRulesUsed } from "@marunthagam/api-client";
+import { formatMoney, type Tint } from "@marunthagam/ui";
 
 export const ALL = "ALL";
 

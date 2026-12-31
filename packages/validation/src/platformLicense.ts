@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** License console (LIC-02, LIC-08): the same rules as meno-api and the database. */
+/** License console (LIC-02, LIC-08): the same rules as marunthagam-api and the database. */
 const GSTIN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const limit = z.string().trim().refine((v) => v === "" || (/^[0-9]{1,7}$/.test(v) && Number(v) >= 1 && Number(v) <= 1_000_000), "Use a whole number from 1, or leave it empty.");
 const reason = z.string().trim().min(3, "Give a reason of 3 to 300 characters.").max(300, "Give a reason of 3 to 300 characters.");
@@ -28,7 +28,7 @@ export type LicenseIssueValues = z.infer<typeof licenseIssueForm>;
 export const licenseReasonForm = z.object({ reason, expiresAt: z.string(), planId: z.string(), tenantId: z.string() });
 export type LicenseReasonValues = z.infer<typeof licenseReasonForm>;
 
-/** LIC-11: MENO's own GST details, and one invoice. */
+/** LIC-11: Marunthagam's own GST details, and one invoice. */
 export const billingProfileForm = z
   .object({
     effectiveFrom: z.string(),

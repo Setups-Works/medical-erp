@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type Pharmacist, type PharmacistOptions } from "@meno/api-client";
-import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select } from "@meno/ui";
-import { pharmacistForm, type PharmacistForm as PharmacistFormInput, type PharmacistValues } from "@meno/validation";
+import { isApiError, type Pharmacist, type PharmacistOptions } from "@marunthagam/api-client";
+import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select } from "@marunthagam/ui";
+import { pharmacistForm, type PharmacistForm as PharmacistFormInput, type PharmacistValues } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSavePharmacist } from "../queries";
 import { PHARMACIST_FIELD_FOR_CODE, PHARMACIST_VERSION_CONFLICT_TEXT, formToPharmacistRequest, pharmacistToForm } from "../pharmacists";
@@ -17,7 +17,9 @@ const ALL_BRANCHES = "all";
  * every branch); the valid-until date is only a record and never blocks anything. Whether the registration is free is the
  * API's answer, shown under its field. Deactivating and reactivating are a button here, with a confirmation.
  */
-export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: Pharmacist; options: PharmacistOptions; onDone: () => void }) {
+const NO_LOGIN = "NONE";
+
+export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: Pharmacist; options: PharmacistOptions; /** `saved` is the pharmacist just added or edited; missing on cancel or a status change. */ onDone: (saved?: Pharmacist) => void }) {
   const save = useSavePharmacist();
   const [formError, setFormError] = useState<string | null>(null);
   const form = useForm<PharmacistFormInput, unknown, PharmacistValues>({ resolver: zodResolver(pharmacistForm), defaultValues: pharmacistToForm(pharmacist) });
@@ -46,8 +48,7 @@ export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: P
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
     try {
-      await save.mutateAsync({ id: pharmacist?.id, version: pharmacist?.version, body: formToPharmacistRequest(v) });
-      onDone();
+      onDone(await save.mutateAsync({ id: pharmacist?.id, version: pharmacist?.version, body: formToPharmacistRequest(v) }));
     } catch (e) {
       if (isApiError(e) && e.code === "COMMON_VERSION_CONFLICT") {
         setFormError(PHARMACIST_VERSION_CONFLICT_TEXT);
@@ -85,6 +86,11 @@ export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: P
         <Field label="Usually works at" error={errors.branchId?.message} hint="Leave as all branches if the pharmacist works at every branch." optional>
           <Controller control={form.control} name="branchId" render={({ field }) => <Select ref={field.ref} value={field.value || ALL_BRANCHES} onValueChange={(v) => field.onChange(v === ALL_BRANCHES ? "" : v)} options={branches} />} />
         </Field>
+        {(options.logins ?? []).length > 0 && (
+          <Field label="Signs in as" error={errors.userId?.message} hint="Counter bills made with this login record this pharmacist." optional>
+            <Controller control={form.control} name="userId" render={({ field }) => <Select ref={field.ref} value={field.value || NO_LOGIN} onValueChange={(v) => field.onChange(v === NO_LOGIN ? "" : v)} options={[{ value: NO_LOGIN, label: "No login" }, ...(options.logins ?? []).map((l) => ({ value: l.id ?? "", label: l.name ?? "" }))]} />} />
+          </Field>
+        )}
         <Field
           label="Registration valid until"
           error={errors.validUntil?.message}
@@ -114,7 +120,7 @@ export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: P
           <span />
         )}
         <span className="flex items-center gap-1">
-          <Button variant="ghost" size="sm" onClick={onDone}>
+          <Button variant="ghost" size="sm" onClick={() => onDone()}>
             Cancel
           </Button>
           <Button type="submit" size="sm" loading={isSubmitting} data-testid="pharmacist-save">

@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { isApiError, type PermissionCatalogue, type RoleDetail } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, Field, Icon, Input, Skeleton, Textarea } from "@meno/ui";
-import { roleForm, type RoleForm } from "@meno/validation";
+import { isApiError, type PermissionCatalogue, type RoleDetail } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, Field, Icon, Input, Skeleton, Textarea } from "@marunthagam/ui";
+import { roleForm, type RoleForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
 import { useArchiveRole, useRenameRole, useResetRole, useRole, useSetRolePermissions } from "../queries";
@@ -58,13 +58,13 @@ export function RoleEditor({ code, catalogue, canManage, onClose }: { code: stri
       {notice && <Callout tone="success">{notice}</Callout>}
       {r.locked && (
         <Callout tone="info">
-          {r.label} always has every permission, including new ones as MENO adds features, so nobody can lock the business out.
+          {r.label} always has every permission, including new ones as Marunthagam adds features, so nobody can lock the business out.
         </Callout>
       )}
 
       <PermissionsForm key={r.permissionsVersion} role={r} catalogue={catalogue} editable={editable} onSaved={() => setNotice("Saved. People with this role get the change within 30 seconds.")} />
 
-      {editable && !r.custom && r.customised && <ResetAction role={r} onReset={() => setNotice("Back to MENO's permissions for this role.")} />}
+      {editable && !r.custom && r.customised && <ResetAction role={r} onReset={() => setNotice("Back to Marunthagam's permissions for this role.")} />}
       {canManage && r.custom && <ArchiveAction role={r} onArchived={onClose} />}
     </Card>
   );
@@ -171,7 +171,7 @@ function ResetAction({ role, onReset }: { role: RoleDetail; onReset: () => void 
       {reset.isError && <Callout tone="critical">{problemMessage(reset.error, "Couldn't reset the role.")}</Callout>}
       {confirming ? (
         <div className="flex flex-wrap items-center justify-end gap-2">
-          <p className="mr-auto text-[13px] text-ink-2">Your changes to {role.label} are dropped and MENO&apos;s list comes back.</p>
+          <p className="mr-auto text-[13px] text-ink-2">Your changes to {role.label} are dropped and Marunthagam&apos;s list comes back.</p>
           <Button variant="ghost" onClick={() => setConfirming(false)}>
             Keep my changes
           </Button>
@@ -181,7 +181,7 @@ function ResetAction({ role, onReset }: { role: RoleDetail; onReset: () => void 
         </div>
       ) : (
         <Button variant="outline" className="self-start" onClick={() => setConfirming(true)} data-testid="role-reset">
-          Reset to MENO&apos;s permissions…
+          Reset to Marunthagam&apos;s permissions…
         </Button>
       )}
     </div>

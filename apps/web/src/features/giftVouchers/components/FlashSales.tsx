@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { Offer } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, Pagination, SearchInput, Segmented, formatMoney, type DataColumn } from "@meno/ui";
+import type { Offer } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, Pagination, SearchInput, Segmented, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { OFFER_PAGE_SIZE, useOfferOptions, useOffers } from "@/features/offers/queries";
 import { ALL, OFFER_MANAGE, STATE_OPTIONS, stateBadge } from "@/features/offers/utils";

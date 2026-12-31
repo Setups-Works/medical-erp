@@ -1,7 +1,7 @@
 "use client";
 
-import { Card, DataTable, formatDate, formatMoney } from "@meno/ui";
-import { taxDeductionForm, taxSectionForm } from "@meno/validation";
+import { Card, DataTable, formatDate, formatMoney } from "@marunthagam/ui";
+import { taxDeductionForm, taxSectionForm } from "@marunthagam/validation";
 import { useLedgers } from "@/features/finance/booksQueries";
 import { api } from "@/lib/api";
 import { RegisterForm } from "./RegisterForm";

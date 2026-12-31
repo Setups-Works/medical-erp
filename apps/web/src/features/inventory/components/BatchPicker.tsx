@@ -1,8 +1,8 @@
 "use client";
 
 import { useRef, useState, type RefObject } from "react";
-import type { PickableBatch } from "@meno/api-client";
-import { Badge, Input, formatDate } from "@meno/ui";
+import type { PickableBatch } from "@marunthagam/api-client";
+import { Badge, Input, formatDate } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";

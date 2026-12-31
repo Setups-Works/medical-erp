@@ -6,10 +6,11 @@ import { useMemo, useRef, useState } from "react";
 import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
-import { isApiError } from "@meno/api-client";
-import type { PurchaseOrderOptions } from "@meno/api-client";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Select, Skeleton, Textarea, formatMoney } from "@meno/ui";
-import { purchaseOrderFormFor, type PurchaseOrderForm, type PurchaseOrderValues } from "@meno/validation";
+import { isApiError } from "@marunthagam/api-client";
+import type { PurchaseOrderOptions } from "@marunthagam/api-client";
+import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
+import { purchaseOrderFormFor, type PurchaseOrderForm, type PurchaseOrderValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { useItemPick } from "@/features/catalog/queries";
 import { searchTerm, packText } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
@@ -18,7 +19,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateOrder, useOrderOptions, useRateLookup } from "../queries";
-import { NUMBER_SERIES_HREF, ORDERS_HREF, isNumberSeriesMissing, orderErrorMessage, orderSubtotal, trimDecimal } from "../utils";
+import { ORDERS_HREF, orderErrorMessage, orderSubtotal, trimDecimal } from "../utils";
 import { OrderLinesGrid } from "./OrderLinesGrid";
 import { SearchPicker } from "./SearchPicker";
 
@@ -46,8 +47,8 @@ const header = (
  * Add purchase order (/purchase/orders/new, PUR-01): pick the supplier, add medicines with quantity and the expected rate
  * (filled from the supplier's agreed rate when there is one), see the subtotal, and save a draft. The order number comes
  * from the branch's Purchase order series. Needs purchase.order.manage; the API checks everything again. Ctrl+Enter
- * saves, Esc leaves (asks first when something was entered). Sending it to the supplier, editing a draft and receiving
- * are not built yet.
+ * saves, Esc leaves (asks first when something was entered). Sending it to the supplier and receiving
+ * are not part of this form.
  */
 export function NewPurchaseOrderScreen() {
   const permissions = usePermissions();
@@ -97,6 +98,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState(false);
 
   // Supplier: search the active suppliers (the first page shows before anything is typed).
@@ -155,7 +157,11 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't create the order. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isNumberSeriesMissing(e)) return setSeriesError(orderErrorMessage(e, "Numbering for purchase orders isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(orderErrorMessage(e, "Numbering for purchase orders isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<PurchaseOrderForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
       if (field) return form.setError(field as Path<PurchaseOrderForm>, { type: "server", message: orderErrorMessage(e, "Check this field.") });
@@ -184,19 +190,11 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
         data-testid="po-form"
       >
         {seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Order numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="po-series-link">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Order numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={form.getValues("branchId")} onAdded={() => setSeriesError(null)} fixTestId="po-series-link">
             <span data-testid="po-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
 
         <Card className="flex flex-col gap-4" data-testid="po-details">
@@ -229,7 +227,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
               searching={supplierHits.isFetching}
               active
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
                 const s = supplierHits.data?.items?.find((x) => x.id === id);
                 if (!s?.id) return;
@@ -276,7 +274,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
               searching={medicineHits.isFetching}
               active={Boolean(medicineQ)}
               error={medicineHits.isError ? problemMessage(medicineHits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches. Try another name or code."
+              emptyText="No active medicine matches. Try another name or code." emptyAdd="medicine"
               onPick={addMedicine}
               disabled={isSubmitting}
               inputRef={medicineInput}
@@ -302,7 +300,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
             </span>
           </div>
         </Card>
-        <p className="text-[12.5px] text-ink-3">Not built yet: sending the order by email or WhatsApp, and editing a draft.</p>
+        <p className="text-[12.5px] text-ink-3">An issued order can be sent by email or on WhatsApp.</p>
       </FormPage>
       <ConfirmDialog
         open={leaving}

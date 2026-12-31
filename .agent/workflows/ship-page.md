@@ -1,5 +1,5 @@
 ---
-description: Take ONE MENO page from nothing to merged and Implemented: database, backend, frontend, tests, PR, finish-page, wait for green, merge, confirm in the Hub
+description: Take ONE Marunthagam page from nothing to merged and Implemented: database, backend, frontend, tests, PR, finish-page, wait for green, merge, confirm in the Hub
 ---
 
 Same playbook as `.claude/skills/ship-page/SKILL.md` (every AI agent follows the same steps):

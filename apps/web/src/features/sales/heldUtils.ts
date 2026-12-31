@@ -1,5 +1,5 @@
-import { isApiError } from "@meno/api-client";
-import { formatMoney, type Tint } from "@meno/ui";
+import { isApiError } from "@marunthagam/api-client";
+import { formatMoney, type Tint } from "@marunthagam/ui";
 import { format, parseISO } from "date-fns";
 import { problemMessage } from "@/lib/problem";
 

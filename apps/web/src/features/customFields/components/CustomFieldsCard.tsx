@@ -2,8 +2,8 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { CustomFieldValue } from "@meno/api-client";
-import { Button, Callout, Card, DatePicker, Field, Input, Select } from "@meno/ui";
+import type { CustomFieldValue } from "@marunthagam/api-client";
+import { Button, Callout, Card, DatePicker, Field, Input, Select } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCustomFieldValues, useSaveCustomFieldValues } from "../queries";

@@ -1,4 +1,4 @@
-# Deploying MENO on Azure (student plan)
+# Deploying Marunthagam on Azure (student plan)
 
 Owner: Jeeva. Approver: Nitheesh. Decision record: ADR-0005.
 
@@ -11,7 +11,7 @@ flowchart TB
     users([Browsers & desktop apps]) -- "HTTPS 443" --> nginx
     subgraph vm["Azure VM (Ubuntu LTS, B2s 2 vCPU/4 GB) — Docker Compose"]
         nginx["nginx<br/>TLS (Let's Encrypt), static web, /api proxy, rate limits, security headers"]
-        api["meno-api<br/>Spring Boot (JVM 1.5 GB heap)"]
+        api["marunthagam-api<br/>Spring Boot (JVM 1.5 GB heap)"]
         redis[(redis)]
         clam["clamav (P5)"]
         prom["prometheus + node-exporter"]
@@ -56,7 +56,7 @@ Naming: `rg-meno-<env>`, `vm-meno-<env>`, `psql-meno`, `stmeno<env>`, DNS `stagi
 Built today (`ci.yml`, `deploy-api.yml`): PR → backend verify + OpenAPI-spec check + Dockerfile build + Trivy; push to `develop` / `main` → verify → jar to the matching App Service → smoke test. The steps below are the full target.
 
 1. PR: build, unit + integration tests, Modulith verify, lint/typecheck/design check, parity vectors, CodeQL, Trivy.
-2. Merge to `develop`: build images `ghcr.io/setupsworks/meno-api:<sha>`, `meno-web:<sha>` → SSH deploy to staging (`docker compose pull && up -d`) → Flyway runs on API start (as `meno_owner`) → smoke test → Playwright smoke.
+2. Merge to `develop`: build images `ghcr.io/setupsworks/marunthagam-api:<sha>`, `meno-web:<sha>` → SSH deploy to staging (`docker compose pull && up -d`) → Flyway runs on API start (as `meno_owner`) → smoke test → Playwright smoke.
 3. Tag `vX.Y.Z` on `main`: same images re-tagged → manual approval → backup → deploy prod → smoke → rollback if smoke fails (previous tag).
 4. Desktop: tag builds Windows installer (electron-builder) → GitHub Release → auto-update channel `stable` (staged: 10 % → 100 %).
 

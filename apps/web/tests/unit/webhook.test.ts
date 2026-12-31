@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { webhookForm } from "@meno/validation";
+import { webhookForm } from "@marunthagam/validation";
 import { messageExample } from "@/features/developer/utils";
 
 const ok = { name: "Web shop", url: "https://shop.example.com/hooks", events: ["bill.posted"], enabled: true };

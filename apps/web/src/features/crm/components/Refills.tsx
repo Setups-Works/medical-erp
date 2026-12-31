@@ -1,16 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useForm } from "react-hook-form";
+import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { RefillBook } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, DataTable, Field, Input, formatDate } from "@meno/ui";
-import { refillForm, type RefillValues } from "@meno/validation";
+import type { RefillBook } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, DataTable, Field, Input, formatDate } from "@marunthagam/ui";
+import { refillForm, type RefillValues } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { api } from "@/lib/api";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { keys } from "@/lib/query/keys";
+import { TemplatePicker } from "./TemplatePicker";
 
 const STATUS: Record<string, string> = { SENT: "Sent", FAILED: "Failed", NOT_SENT: "Not sent" };
 
@@ -24,7 +25,7 @@ export function Refills() {
     <div className="flex flex-col gap-4">
       {book.isError && <Callout tone="critical">{problemMessage(book.error, "Couldn't load the refills.")}</Callout>}
       {send.isError && <Callout tone="critical">{problemMessage(send.error, "Couldn't send the reminders.")}</Callout>}
-      {book.data && !book.data.connected && <Callout tone="warning">WhatsApp is not connected, so no reminder leaves MENO yet. Call the customers on this list.</Callout>}
+      {book.data && !book.data.connected && <Callout tone="warning">WhatsApp is not connected, so no reminder leaves Marunthagam yet. Call the customers on this list.</Callout>}
       {book.data && <Settings book={book.data} />}
       <div>
         <Button size="sm" loading={send.isPending} disabled={!book.data?.connected || !book.data?.template} onClick={() => send.mutate()}>
@@ -52,7 +53,7 @@ export function Refills() {
 function Settings({ book }: { book: RefillBook }) {
   const qc = useQueryClient();
   const [error, setError] = useState<string | null>(null);
-  const form = useForm<RefillValues>({ resolver: zodResolver(refillForm), values: { template: book.template ?? "", daysBefore: String(book.daysBefore ?? 3), automatic: book.automatic ?? false } });
+  const form = useForm<RefillValues>({ resolver: zodResolver(refillForm), values: { template: book.template ?? "refill_reminder", daysBefore: String(book.daysBefore ?? 3), automatic: book.automatic ?? false } });
   const save = useMutation({
     mutationFn: (v: RefillValues) => api.put("/api/v1/crm/refills", { body: { template: v.template || undefined, daysBefore: Number(v.daysBefore), automatic: v.automatic } }),
     onSuccess: (data) => qc.setQueryData(keys.refills, data),
@@ -71,9 +72,7 @@ function Settings({ book }: { book: RefillBook }) {
       <form noValidate onSubmit={submit} className="grid gap-3 sm:grid-cols-3" data-testid="refill-form">
         {error && <Callout tone="critical">{error}</Callout>}
         {save.isSuccess && <Callout tone="info">Saved.</Callout>}
-        <Field label="Approved template name" error={errors.template?.message}>
-          <Input maxLength={80} {...form.register("template")} />
-        </Field>
+        <Controller control={form.control} name="template" render={({ field }) => <TemplatePicker label="Message" readyMade="refill_reminder" value={field.value} onChange={field.onChange} error={errors.template?.message} />} />
         <Field label="Days before it is due" error={errors.daysBefore?.message}>
           <Input inputMode="numeric" {...form.register("daysBefore")} />
         </Field>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Field, Input, Select } from "@meno/ui";
+import { Button, Field, Input, Select } from "@marunthagam/ui";
 import { useFindings, useSecurityOptions } from "../securityQueries";
 import { FindingForm } from "./FindingForm";
 import { FindingRow } from "./FindingRow";

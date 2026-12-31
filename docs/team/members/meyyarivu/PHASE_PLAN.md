@@ -1,6 +1,6 @@
 # Meyyarivu — phase plan
 
-Frontend lead. Feature tasks for POS, PUR, INV, IJX, MKT, WHS, DOC, AUT, NAV, NTF, SEC, DSK, MOB screens come from FEATURES.md in MENO Hub; this list is the foundation work around them. You also run the QA tasks for ADM (Nitheesh's screens) and DSH, RPT, ANX, OMN (Gokul's screens). Pricing and GST screens moved to Gokul on 25-11-2026. Do tasks in the **Step** order shown in MENO Hub and in [TASK_ORDER.md](TASK_ORDER.md).
+Frontend lead. Feature tasks for POS, PUR, INV, IJX, MKT, WHS, DOC, AUT, NAV, NTF, SEC, DSK, MOB screens come from FEATURES.md in Marunthagam Hub; this list is the foundation work around them. You also run the QA tasks for ADM (Nitheesh's screens) and DSH, RPT, ANX, OMN (Gokul's screens). Pricing and GST screens moved to Gokul on 25-11-2026. Do tasks in the **Step** order shown in Marunthagam Hub and in [TASK_ORDER.md](TASK_ORDER.md).
 
 ## P0 Foundation
 - [x] Learn/refresh: Next.js App Router (client-side), TanStack Query, RHF + Zod, shadcn/ui, Tailwind v4

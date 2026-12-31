@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { TenantSecurityPolicySettings } from "@meno/api-client";
-import { Button, Callout, Card, Checkbox, Field, Input } from "@meno/ui";
-import { securityPolicyForm } from "@meno/validation";
+import type { TenantSecurityPolicySettings } from "@marunthagam/api-client";
+import { Button, Callout, Card, Checkbox, Field, Input } from "@marunthagam/ui";
+import { securityPolicyForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { useSavePolicy } from "../queries";
 

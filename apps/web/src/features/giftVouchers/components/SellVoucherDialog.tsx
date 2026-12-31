@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { GiftVoucherOptions } from "@meno/api-client";
-import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@meno/ui";
-import { giftVoucherForm, type GiftVoucherValues } from "@meno/validation";
+import type { GiftVoucherOptions } from "@marunthagam/api-client";
+import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@marunthagam/ui";
+import { giftVoucherForm, type GiftVoucherValues } from "@marunthagam/validation";
 import { PosCustomerPicker } from "@/features/pos/components/PosCustomerPicker";
 import { applyApiError } from "@/lib/problem";
 import { useSellVoucher } from "../queries";

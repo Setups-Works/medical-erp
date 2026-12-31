@@ -1,6 +1,6 @@
 import Link from "next/link";
-import type { CustomerHistoryOutstanding } from "@meno/api-client";
-import { Card, formatDate, formatMoney } from "@meno/ui";
+import type { CustomerHistoryOutstanding } from "@marunthagam/api-client";
+import { Card, formatDate, formatMoney } from "@marunthagam/ui";
 import { balanceText, customerOutstandingHref } from "@/features/party/utils";
 
 /** The closing outstanding and overdue amount as of today, with a link to the full outstanding page. Receipts are taken off, so it is after receipts. */

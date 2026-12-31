@@ -1,4 +1,4 @@
-import { Button, Callout } from "@meno/ui";
+import { Button, Callout } from "@marunthagam/ui";
 
 /** A dashboard or widget that could not load, with a way to try again. */
 export function DashboardError({ message, onRetry }: { message: string; onRetry: () => void }) {

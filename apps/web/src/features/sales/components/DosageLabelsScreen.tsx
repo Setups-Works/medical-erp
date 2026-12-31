@@ -2,8 +2,8 @@
 
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Button, Callout, Card, EmptyState, PageHeader, SearchInput, Skeleton } from "@meno/ui";
-import { dosageLabelForm, type DosageLabelForm } from "@meno/validation";
+import { Button, Callout, Card, EmptyState, PageHeader, SearchInput, Skeleton } from "@marunthagam/ui";
+import { dosageLabelForm, type DosageLabelForm } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { usePrintView, useRecordLabelPrint, useSalesInvoices } from "../queries";

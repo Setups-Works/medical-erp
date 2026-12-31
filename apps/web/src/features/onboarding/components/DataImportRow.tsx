@@ -1,8 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import type { ImportTypeView } from "@meno/api-client";
-import { Badge, Button } from "@meno/ui";
+import type { ImportTypeView } from "@marunthagam/api-client";
+import { Badge, Button } from "@marunthagam/ui";
 import { DownloadButton } from "@/features/imports/components/DownloadButton";
 import { StatusBadge } from "@/features/imports/components/StatusBadge";
 import { useImportJobs, fetchTemplate } from "@/features/imports/queries";

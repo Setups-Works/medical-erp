@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { orderInvoiceForm } from "@meno/validation";
+import { orderInvoiceForm } from "@marunthagam/validation";
 
 describe("invoice from an order (WHS-02)", () => {
   const row = { orderLineId: "l", batchId: "b", qty: "6", freeQty: "" };

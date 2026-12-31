@@ -1,5 +1,5 @@
-import type { CustomerReceiptSummaryRow } from "@meno/api-client";
-import { Badge } from "@meno/ui";
+import type { CustomerReceiptSummaryRow } from "@marunthagam/api-client";
+import { Badge } from "@marunthagam/ui";
 import { receiptStatus } from "../receiptUtils";
 
 /** A status in words and colour (never colour alone). */

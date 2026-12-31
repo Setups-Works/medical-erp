@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { StockLine } from "@meno/api-client";
-import { Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@meno/ui";
+import type { StockLine } from "@marunthagam/api-client";
+import { Button, Callout, DataList, Field, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -13,7 +13,7 @@ import { ANY, STOCK_PERMISSION, STOCK_VIEW_OPTIONS, formatQty, isSearchTooShort 
 import { STOCK_COLUMNS, stockStacked } from "./StockOverviewScreen";
 import { StockItemSheet } from "./StockItemSheet";
 
-const VALUATION_NOTE = "Valued at each batch’s landed cost (rule to be confirmed).";
+const VALUATION_NOTE = "Valued at each batch’s landed cost.";
 
 /**
  * Stock report (/reports/stock, RPT-04): the stock position per branch. Same rows as Stock overview, plus a branch picker,

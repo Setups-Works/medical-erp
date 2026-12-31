@@ -1,5 +1,5 @@
 /**
- * GST configuration page (GST-09): mirrors TaxRateController / HsnRateController in meno-api and the tax_rate / hsn_tax
+ * GST configuration page (GST-09): mirrors TaxRateController / HsnRateController in marunthagam-api and the tax_rate / hsn_tax
  * constraints (V202612021100). Percentages stay strings (AGENTS.md rule 5): 0 to 100, at most 2 decimals. An HSN is
  * 4, 6 or 8 digits (free digits: there is no HSN master yet). No rate is hard-coded here: rates are whatever the
  * accountant records. Overlaps, duplicates and "the rate must cover the start" are the API's answers (TAX_…).
@@ -9,7 +9,7 @@ import { z } from "zod";
 import { HSN_PATTERN } from "./catalog";
 import { isoDate, optional } from "./fields";
 
-/** Same pattern and message as TaxRules in meno-api. */
+/** Same pattern and message as TaxRules in marunthagam-api. */
 export const PERCENT_PATTERN = /^(100(\.0{1,2})?|[0-9]{1,2}(\.[0-9]{1,2})?)$/;
 export const PERCENT_MESSAGE = "Enter a percentage from 0 to 100 with up to 2 decimals.";
 export const HSN_MESSAGE = "Enter a 4, 6 or 8 digit HSN code.";
@@ -60,7 +60,7 @@ export type EndDateForm = z.input<typeof endDateForm>;
 
 // ---------------------------------------------------------------- GST rate changes (GST-15)
 
-/** Same limits and messages as RateChangeController / RateChangeRules in meno-api (V202612051000). */
+/** Same limits and messages as RateChangeController / RateChangeRules in marunthagam-api (V202612051000). */
 export const RATE_CHANGE_MAX_HSNS = 200;
 export const RATE_CHANGE_NOTES_MAX = 200;
 const HSN_COUNT_MESSAGE = "Choose 1 to 200 HSN codes.";

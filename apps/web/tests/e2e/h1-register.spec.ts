@@ -25,14 +25,14 @@ test.describe("Schedule H / H1 register", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Statutory registers" })).toBeVisible();
     await expect(page.getByTestId("register-row")).toHaveCount(3);
     await expect(page.getByTestId("register-notes")).toContainText(
-      "Counter billing is not built yet, so entries come from captured prescriptions, not from sales.",
+      "Entries come from captured prescriptions. The bill number appears once the prescription is linked to its sale.",
     );
   });
 
   test("says entries come from prescriptions not sales, that opening it is logged, and starts empty", async ({ page }) => {
     await open(page);
     const notes = page.getByTestId("register-notes");
-    await expect(notes).toContainText("Counter billing is not built yet, so entries come from captured prescriptions, not from sales.");
+    await expect(notes).toContainText("Entries come from captured prescriptions. The bill number appears once the prescription is linked to its sale.");
     await expect(notes).toContainText("State and narcotic register formats are not confirmed.");
     await expect(notes).toContainText("every page you view and every download is logged");
     await expect(page.getByTestId("register-empty")).toContainText("No Schedule H1 entries yet.");

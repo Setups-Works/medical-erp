@@ -1,15 +1,20 @@
-import { isApiError } from "@meno/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
 
 export const SALES_CREDIT_NOTE_PERMISSION = "returns.creditnote.view";
-export const SALES_CREDIT_NOTE_EMPTY = "No credit notes yet. Credit notes appear here once counter billing and returns are in.";
+export const SALES_CREDIT_NOTE_EMPTY = "No credit notes yet. Posting a sales return makes one.";
 export const SALES_CREDIT_NOTE_EMPTY_FILTERED = "No credit notes match.";
+export const CREDIT_NOTE_PRINT_PERMISSION = "returns.creditnote.print";
+export const SALES_CREDIT_NOTES_HREF = "/sales/credit-notes/";
+/** Query id, not a path id: the static export can't pre-render ids (ADR-0003). */
+export const creditNotePrintHref = (id: string): string => `/sales/credit-notes/print/?id=${encodeURIComponent(id)}`;
+export const isCreditNoteNotFound = (error: unknown): boolean => isApiError(error) && error.status === 404;
 export const SETTLEMENT_UNDECIDED = "Not decided";
 
 /** What a note says about how the customer is settled: the API's label, or "Not decided" while it has none. */
 export const settleText = (label: string | null | undefined): string => (label && label.trim() ? label.trim() : SETTLEMENT_UNDECIDED);
 
-/** meno-api writes the RETURNS_CREDIT_NOTE_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
+/** marunthagam-api writes the RETURNS_CREDIT_NOTE_ messages for people, so they are shown as sent; the shared codes get their usual wording. */
 export function salesCreditNoteErrorMessage(error: unknown, fallback: string): string {
   if (isApiError(error) && error.code.startsWith("RETURNS_CREDIT_NOTE_") && error.detail) return error.detail;
   return problemMessage(error, fallback);
@@ -38,5 +43,5 @@ export function creditNoteActionLabel(key: string | undefined): string {
   }
 }
 
-/** Only the header action is a button; the other actions are explained in the "Not built yet" block. */
+/** The header button; every action is explained in the "Where these are done" block. */
 export const HEADER_ACTION_KEY = "NEW_CREDIT_NOTE";

@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DeliveryChallanDispatchRequest, DeliveryChallanRequest } from "@meno/api-client";
+import type { DeliveryChallanDispatchRequest, DeliveryChallanInvoiceRequest, DeliveryChallanRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
@@ -57,6 +57,30 @@ export const useDeliverChallan = () =>
   useChallanAction<{ body: { receivedBy: string } }>(({ id, version, body }) => api.post("/api/v1/delivery-challans/{id}/deliver", { params: { id }, body, ifMatch: version }));
 export const useCancelChallan = () =>
   useChallanAction<{ body: { reason: string } }>(({ id, version, body }) => api.post("/api/v1/delivery-challans/{id}/cancel", { params: { id }, body, ifMatch: version }));
+
+/** What one invoice for these challans would hold: the quantities sent, split over batches, and the other challans of the order that can join. */
+export const useChallanInvoicePlan = (id: string, challanIds: string[]) =>
+  useQuery({
+    queryKey: keys.challans.invoicePlan(id, challanIds),
+    queryFn: () => api.get("/api/v1/delivery-challans/{id}/invoice-plan", { params: { id }, query: { challanIds } }),
+    placeholderData: keepPreviousData,
+    retry: false,
+  });
+
+/** Raises and posts the invoice: stock leaves, so everything that shows stock, orders or challans reloads, also after a refusal. */
+export function useInvoiceChallans() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ body, key }: { body: DeliveryChallanInvoiceRequest; key: string }) => api.post("/api/v1/delivery-challans/invoice", { body, idempotencyKey: key }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: keys.challans.all });
+      void qc.invalidateQueries({ queryKey: keys.salesOrders.all });
+      void qc.invalidateQueries({ queryKey: keys.sales.all });
+      void qc.invalidateQueries({ queryKey: ["inventory"] });
+      void qc.invalidateQueries({ queryKey: ["stock-reservations"] });
+    },
+  });
+}
 
 // ---------------------------------------------------------------- cases (parcels) and the POD register (WHS-20)
 

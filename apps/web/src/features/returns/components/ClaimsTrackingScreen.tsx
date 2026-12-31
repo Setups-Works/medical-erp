@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Segmented } from "@meno/ui";
+import { Segmented } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { CustomerClaimsScreen } from "./CustomerClaimsScreen";
 import { SupplierClaimsScreen } from "./SupplierClaimsScreen";

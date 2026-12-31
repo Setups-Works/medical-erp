@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import { isApiError, type FreeQtyScheme } from "@meno/api-client";
-import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Icon, Input, Select, Textarea } from "@meno/ui";
-import { freeQtySchemeForm, SCHEME_NOTES_MAX, type FreeQtySchemeForm, type FreeQtySchemeValues } from "@meno/validation";
+import { isApiError, type FreeQtyScheme } from "@marunthagam/api-client";
+import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Icon, Input, Select, Textarea } from "@marunthagam/ui";
+import { freeQtySchemeForm, SCHEME_NOTES_MAX, type FreeQtySchemeForm, type FreeQtySchemeValues } from "@marunthagam/validation";
 import { useItems } from "@/features/catalog/queries";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";

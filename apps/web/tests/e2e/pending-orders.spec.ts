@@ -9,6 +9,7 @@ test.describe("pending orders", () => {
     await expect(page.getByRole("heading", { level: 1, name: "Pending orders" })).toBeVisible();
     await expect(page.getByTestId("pend-list")).toContainText("Gamma Medicals");
     await page.getByTestId("pend-open").click();
+    await expect(page.getByTestId("pick-rack")).toHaveText("Rack A-01");
     await expect(page.getByTestId("pick-short")).toContainText("6 not in stock");
     await page.getByTestId("pick-invoice").click();
     await expect(page.getByTestId("pick-error")).toContainText("Choose the pharmacist on duty.");

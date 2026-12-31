@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { SalesTarget } from "@meno/api-client";
-import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Pagination, Progress, SearchInput, Select, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, isoDateInZone, type DataColumn } from "@meno/ui";
+import type { SalesTarget } from "@marunthagam/api-client";
+import { Badge, Button, Callout, DataList, DatePicker, Field, FilterBar, PageHeader, Pagination, Progress, SearchInput, Select, Tabs, TabsContent, TabsList, TabsTrigger, formatDate, formatMoney, isoDateInZone, type DataColumn } from "@marunthagam/ui";
 import { MIN_SEARCH, searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";

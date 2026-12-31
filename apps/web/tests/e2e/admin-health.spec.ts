@@ -40,8 +40,8 @@ test.describe("tenant health", () => {
     await expect(page.getByTestId("health-FAILED_JOBS")).toContainText("medicines.csv");
     await expect(page.getByTestId("health-LICENCE-oldest")).toContainText("in 5 days");
     await expect(page.getByTestId("health-BACKUP")).toContainText("newest backup failed");
-    await expect(page.getByTestId("health-BACKUP-fix")).toHaveCount(0); // the fix for backups is with MENO, not a page
-    await expect(page.getByTestId("health-BACKUP")).toContainText("tell MENO support");
+    await expect(page.getByTestId("health-BACKUP-fix")).toHaveCount(0); // the fix for backups is with Marunthagam, not a page
+    await expect(page.getByTestId("health-BACKUP")).toContainText("tell Marunthagam support");
 
     await page.getByTestId("health-DEVICE_SYNC-fix").click();
     await expect(page).toHaveURL(/\/admin\/devices\/$/);

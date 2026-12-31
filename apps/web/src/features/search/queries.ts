@@ -1,7 +1,7 @@
 "use client";
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { formatMoney } from "@meno/ui";
+import { formatMoney } from "@marunthagam/ui";
 import { NAV_ITEMS } from "@/config/nav.generated";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";

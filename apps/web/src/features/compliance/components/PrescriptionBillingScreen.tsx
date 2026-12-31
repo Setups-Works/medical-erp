@@ -3,16 +3,16 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useState } from "react";
-import type { PrescriptionBillingView, SalesInvoiceSummary } from "@meno/api-client";
-import { prescriptionInvoiceLink } from "@meno/validation";
-import { Badge, Button, Callout, ConfirmDialog, EmptyState, ReportPage, SearchInput, Skeleton, formatDate, formatDateLong, formatMoney } from "@meno/ui";
+import type { PrescriptionBillingView, SalesInvoiceSummary } from "@marunthagam/api-client";
+import { prescriptionInvoiceLink, prescriptionInvoiceUnlink } from "@marunthagam/validation";
+import { Badge, Button, Callout, ConfirmDialog, Dialog, DialogContent, EmptyState, Field, ReportPage, SearchInput, Skeleton, Textarea, formatDate, formatDateLong, formatMoney } from "@marunthagam/ui";
 import { useSalesInvoice, useSalesInvoices } from "@/features/sales/queries";
 import { salesInvoiceHref } from "@/features/sales/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { PosBillingScreen } from "@/features/pos/components/PosBillingScreen";
 import { BILLING_INVOICE_VIEW, GATE_SETTINGS_HINT, BILLING_LINK, BILLING_MIN_SEARCH, BILLING_NOT_BUILT, BILLING_NOT_BUILT_BANNER, BILLING_VIEW, billingErrorMessage, isBillingDenied, isBillingNotFound } from "../billing";
-import { useLinkPrescriptionInvoice, usePrescriptionBilling, usePrescriptionGate } from "../queries";
+import { useLinkPrescriptionInvoice, usePrescriptionBilling, usePrescriptionGate, useUnlinkPrescriptionInvoice } from "../queries";
 
 const HEADER = {
   eyebrow: "Sales / Counter",
@@ -66,9 +66,10 @@ export function PrescriptionBillingScreen() {
           Bill this prescription at the counter
         </a>
       )}
-      {rx.linkedInvoice ? <LinkedSale rx={rx} /> : canLink ? <LinkPanel rx={rx} id={id} /> : (
+      {rx.linkedInvoice ? <LinkedSale rx={rx} id={id} /> : canLink ? <LinkPanel rx={rx} id={id} /> : (
         <div data-testid="pb-no-link"><Callout tone="warning">You can see this prescription but you don&rsquo;t have permission to link a sale to it.</Callout></div>
       )}
+      <RemovedLinks rx={rx} />
       <NotBuilt />
     </ReportPage>
   );
@@ -109,7 +110,65 @@ function Medicines({ rx }: { rx: PrescriptionBillingView }) {
   );
 }
 
-function LinkedSale({ rx }: { rx: PrescriptionBillingView }) {
+function RemovedLinks({ rx }: { rx: PrescriptionBillingView }) {
+  const removed = rx.removedLinks ?? [];
+  if (removed.length === 0) return null;
+  return (
+    <section aria-label="Links taken off" data-testid="pb-removed" className="flex flex-col gap-2 rounded-panel border border-line bg-raised p-4">
+      <h2 className="text-[14px] font-medium text-ink">Links taken off</h2>
+      <ul className="flex flex-col gap-1 text-[13px] text-ink-2">
+        {removed.map((r) => (
+          <li key={`${r.docNo}${r.removedAt}`}>
+            <span className="font-mono">{r.docNo}</span>: {r.reason}
+            <span className="text-ink-3">{` · ${formatDate(r.removedAt)}${r.removedByName ? ` · ${r.removedByName}` : ""}`}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function UnlinkDialog({ rx, id, onClose }: { rx: PrescriptionBillingView; id: string; onClose: () => void }) {
+  const unlink = useUnlinkPrescriptionInvoice(id);
+  const [reason, setReason] = useState("");
+  const [fieldError, setFieldError] = useState<string>();
+  const [error, setError] = useState<string>();
+  const save = async () => {
+    const parsed = prescriptionInvoiceUnlink.safeParse({ reason });
+    setFieldError(parsed.success ? undefined : parsed.error.issues[0]?.message);
+    setError(undefined);
+    if (!parsed.success) return;
+    try {
+      await unlink.mutateAsync({ reason: parsed.data.reason, version: rx.version ?? 0 });
+      onClose();
+    } catch (e) {
+      setError(billingErrorMessage(e, "Couldn't take the link off. Try again."));
+    }
+  };
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogContent title={`Take this prescription off ${rx.linkedInvoice?.docNo ?? "the sale"}?`} description="You can then link it to the right sale. The old link and your reason stay in the history.">
+        <div className="flex flex-col gap-3" data-testid="pb-unlink">
+          <Field label="Reason" error={fieldError} hint="Don't write the patient's name." required>
+            <Textarea rows={2} maxLength={200} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="pb-unlink-reason" />
+          </Field>
+          {error && <Callout tone="critical">{error}</Callout>}
+          <div className="flex justify-end gap-2">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} loading={unlink.isPending} data-testid="pb-unlink-save">
+              Take the link off
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function LinkedSale({ rx, id }: { rx: PrescriptionBillingView; id: string }) {
+  const [unlinking, setUnlinking] = useState(false);
   const permissions = usePermissions();
   const link = rx.linkedInvoice!;
   return (
@@ -119,7 +178,12 @@ function LinkedSale({ rx }: { rx: PrescriptionBillingView }) {
         This prescription is linked to{" "}
         {permissions.has(BILLING_INVOICE_VIEW) && link.invoiceId ? <Link className="font-mono font-medium underline underline-offset-2" href={salesInvoiceHref(link.invoiceId)}>{link.docNo}</Link> : <span className="font-mono font-medium">{link.docNo}</span>}.
       </p>
-      <p className="text-[12.5px] text-ink-3">A link is final. Removing or changing one needs a reversal, which is not built yet.</p>
+      {rx.canUnlink && (
+        <Button variant="outline" size="sm" className="self-start" onClick={() => setUnlinking(true)} data-testid="pb-unlink-open">
+          Wrong bill? Take the link off
+        </Button>
+      )}
+      {unlinking && <UnlinkDialog rx={rx} id={id} onClose={() => setUnlinking(false)} />}
     </section>
   );
 }
@@ -188,7 +252,7 @@ function LinkPanel({ rx, id }: { rx: PrescriptionBillingView; id: string }) {
         title={`Link ${picked?.docNo ?? "this sale"} to this prescription?`}
         description={
           <span className="flex flex-col gap-2">
-            <span>The sale&rsquo;s number is stored on the prescription record. A link can&rsquo;t be removed or changed here.</span>
+            <span>The sale&rsquo;s number is stored on the prescription record. A wrong link can only be taken off with a reason.</span>
             {picked?.id && <GateCheck rx={rx} id={id} invoiceId={picked.id} />}
           </span>
         }
@@ -222,8 +286,8 @@ function GateCheck({ rx, id, invoiceId }: { rx: PrescriptionBillingView; id: str
 
 function NotBuilt() {
   return (
-    <section aria-label="Not built yet" data-testid="pb-not-built" className="flex flex-col gap-2 rounded-panel border border-dashed border-line-2 p-4">
-      <h2 className="flex items-center gap-2 text-[13px] font-medium text-ink-2">Not built yet</h2>
+    <section aria-label="Good to know" data-testid="pb-not-built" className="flex flex-col gap-2 rounded-panel border border-dashed border-line-2 p-4">
+      <h2 className="flex items-center gap-2 text-[13px] font-medium text-ink-2">Good to know</h2>
       <ul className="list-disc pl-5 text-[12.5px] text-ink-3">{BILLING_NOT_BUILT.map((t) => <li key={t}>{t}</li>)}</ul>
     </section>
   );

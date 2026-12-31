@@ -4,9 +4,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import type { PortalLink, TradeConnections } from "@meno/api-client";
-import { Button, Callout, Dialog, DialogContent, Field, Select, formatDate } from "@meno/ui";
-import { inviteRetailerForm, type InviteRetailerValues } from "@meno/validation";
+import type { PortalLink, TradeConnections } from "@marunthagam/api-client";
+import { Button, Callout, Dialog, DialogContent, Field, Select, formatDate } from "@marunthagam/ui";
+import { inviteRetailerForm, type InviteRetailerValues } from "@marunthagam/validation";
 import { CustomerPick, type PickedCustomer } from "@/features/crm/components/CustomerPick";
 import { applyApiError } from "@/lib/problem";
 import { useGivePortalAccess } from "../accessQueries";
@@ -21,7 +21,7 @@ export function GivePortalAccessDialog({ open, ...rest }: Props) {
   );
 }
 
-/** The one-time link, shown once: MENO keeps only its fingerprint. */
+/** The one-time link, shown once: Marunthagam keeps only its fingerprint. */
 export function PortalLinkCard({ link, onClose }: { link: PortalLink; onClose: () => void }) {
   return (
     <DialogContent
@@ -74,7 +74,7 @@ function GiveForm({ branches, onClose }: Omit<Props, "open">) {
   return (
     <DialogContent
       title="Give portal access"
-      description="For a customer who doesn't use MENO. They see the rates on their price list."
+      description="For a customer who doesn't use Marunthagam. They see the rates on their price list."
       footer={
         <>
           <Button type="button" variant="outline" onClick={onClose} disabled={give.isPending}>

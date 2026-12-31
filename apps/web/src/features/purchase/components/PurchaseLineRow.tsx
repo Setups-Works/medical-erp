@@ -1,8 +1,8 @@
 "use client";
 
 import type { UseFormReturn } from "react-hook-form";
-import { Button, Field, Input, formatMoney } from "@meno/ui";
-import type { PurchaseEntryForm } from "@meno/validation";
+import { Button, Field, Input, formatMoney } from "@marunthagam/ui";
+import type { PurchaseEntryForm } from "@marunthagam/validation";
 
 const FIELDS = [
   ["batchNo", "Batch", "text"],
@@ -16,6 +16,8 @@ const FIELDS = [
   ["sellingRate", "Selling rate", "decimal"],
   ["schemePct", "Scheme %", "decimal"],
   ["discountPct", "Discount %", "decimal"],
+  ["cashDiscountPct", "Cash discount %", "decimal"],
+  ["specialDiscountPct", "Special discount %", "decimal"],
 ] as const;
 
 /** One medicine on the invoice. `agreed` is the supplier's agreed rate, shown when the typed rate is above it (PTY-14). */

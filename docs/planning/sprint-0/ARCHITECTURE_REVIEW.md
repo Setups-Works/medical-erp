@@ -10,7 +10,7 @@
 | Who | Read |
 |---|---|
 | All | `AGENTS.md`, `docs/architecture/ARCHITECTURE.md`, `docs/decisions/` (14 ADRs), your `docs/team/members/<you>/TASK_ORDER.md` |
-| Kamesh | `MODULES.md`, `MULTI_TENANCY.md`, `docs/database/DATA_MODEL.md` (your ER v1), `backend/meno-api/AGENTS.md` |
+| Kamesh | `MODULES.md`, `MULTI_TENANCY.md`, `docs/database/DATA_MODEL.md` (your ER v1), `backend/marunthagam-api/AGENTS.md` |
 | Meyyarivu | `DESIGN_LANGUAGE.md`, `NAVIGATION.md`, `POS_KEYBOARD.md`, `apps/web/AGENTS.md`, your wireframes |
 | Ashok | `TEST_STRATEGY.md`, `contracts/test-vectors/` draft, ADR-0009 (status codes you will assert) |
 | Jeeva | ADR-0005, `docs/deployment/AZURE_DEPLOYMENT.md`, CI design doc |
@@ -35,7 +35,7 @@ Fill the last two columns in the meeting, then update each ADR's Status and the 
 
 | ADR | Decision | Question to settle in the room | Outcome | Notes |
 |---|---|---|---|---|
-| 0001 | Monorepo, pnpm + Turborepo, Maven | ADR says repo `meno`; the GitHub repo is `Setups-Works/medical-erp`. Keep the name and update ADR-0001, or rename? | Accepted | Repo stays `medical-erp`; ADR-0001 updated; `meno-api` names stay |
+| 0001 | Monorepo, pnpm + Turborepo, Maven | ADR says repo `meno`; the GitHub repo is `Setups-Works/medical-erp`. Keep the name and update ADR-0001, or rename? | Accepted | Repo stays `medical-erp`; ADR-0001 updated; `marunthagam-api` names stay |
 | 0002 | Modular monolith, Spring Modulith | Is everyone clear that only `api` packages are public? | Accepted | |
 | 0003 | Next.js static SPA, no API routes | Any page that needs SSR? (Expected: none.) | Accepted | |
 | 0004 | Electron + SQLite/SQLCipher offline billing | Native module build (better-sqlite3) owned by Jeeva? | Accepted | |

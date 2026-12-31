@@ -23,7 +23,7 @@ const stubNotifications = () => {
 test.describe("owner overview", () => {
   for (const scheme of ["light", "dark"] as const) {
     test(`shows figures, approvals and alerts and approves a request by keyboard (${scheme})`, async ({ page }, info) => {
-      // The phone project is wider than the narrowest screen MENO supports.
+      // The phone project is wider than the narrowest screen Marunthagam supports.
       if (info.project.name === "phone") await page.setViewportSize({ width: 375, height: 812 });
       await page.emulateMedia({ colorScheme: scheme });
       await signUpThroughForm(page);

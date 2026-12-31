@@ -4,9 +4,9 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import type { ChallanCase, DeliveryChallanDetail } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select, Skeleton } from "@meno/ui";
-import { challanCaseForm, type ChallanCaseForm } from "@meno/validation";
+import type { ChallanCase, DeliveryChallanDetail } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { challanCaseForm, type ChallanCaseForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { problemMessage } from "@/lib/problem";
 import { useChallanParcels, useSetChallanParcels } from "../queries";

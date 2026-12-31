@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { Button, Callout, Icon } from "@meno/ui";
+import { Button, Callout, Icon } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { CashDrawerNote, PrintTest, ScanTest } from "@/features/devices/components/HardwareChecks";
 import { DeviceRegisterForm } from "@/features/devices/components/DeviceRegisterForm";
@@ -41,13 +41,13 @@ export function DevicesStep() {
     >
       <div className="flex flex-col gap-6">
         <Callout tone="info">
-          The MENO desktop app isn't released yet. Until it is, billing runs in the browser and the checks below use your browser.
+          The Marunthagam desktop app isn't released yet. Until it is, billing runs in the browser and the checks below use your browser.
         </Callout>
 
         {branches.length === 0 ? (
           <Callout tone="warning">
             Add a branch first: each device belongs to one branch.{" "}
-            <Link href="/onboarding/branches" className="underline underline-offset-2">
+            <Link href="/onboarding/branches/" className="underline underline-offset-2">
               Go to branches
             </Link>
           </Callout>
@@ -74,7 +74,7 @@ export function DevicesStep() {
           </div>
         )}
         <p className="text-[12.5px] text-ink-3" data-testid="desktop-note">
-          Printing without a dialog, the cash drawer test and the desktop installer come with the desktop app (not built yet).
+          Printing without a dialog and opening the cash drawer work in the desktop app. In a browser, bills print through the browser&rsquo;s own print window.
         </p>
 
         <div className="grid gap-6 border-t border-line pt-5 lg:grid-cols-3">

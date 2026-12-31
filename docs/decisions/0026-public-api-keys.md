@@ -5,7 +5,7 @@
 - Deciders: Nitheesh
 
 ## Context
-Businesses want their web shop, accountant's tool or distributor system to read and write MENO data. ENTERPRISE_READINESS asks for OAuth 2.0 client credentials, a limit per client, idempotent writes and signed webhooks.
+Businesses want their web shop, accountant's tool or distributor system to read and write Marunthagam data. ENTERPRISE_READINESS asks for OAuth 2.0 client credentials, a limit per client, idempotent writes and signed webhooks.
 
 ## Options considered
 1. **A separate partner API** (`/api/v1/partner/...`) with its own shapes. The contract is small and stable, but every resource is written and tested twice.

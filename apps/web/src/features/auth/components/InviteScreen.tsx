@@ -5,9 +5,9 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useForm } from "react-hook-form";
-import type { InvitationView } from "@meno/api-client";
-import { Button, Callout, Card, Field, Input, PasswordInput, Skeleton, formatDate } from "@meno/ui";
-import { acceptInvitationForm, type AcceptInvitationForm } from "@meno/validation";
+import type { InvitationView } from "@marunthagam/api-client";
+import { Button, Callout, Card, Field, Input, PasswordInput, Skeleton, formatDate } from "@marunthagam/ui";
+import { acceptInvitationForm, type AcceptInvitationForm } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useAcceptInvitation, useInvitation } from "../queries";
 import { AuthHeading, AuthShell } from "./AuthShell";
@@ -25,7 +25,7 @@ export function InviteScreen() {
     <AuthShell>
       {!token ? (
         <>
-          <AuthHeading title="Join your team on MENO" />
+          <AuthHeading title="Join your team on Marunthagam" />
           <Callout tone="critical">This invitation link is incomplete. Open it again from the SMS or email.</Callout>
           {process.env.NODE_ENV === "development" && (
             <LocalMockHint>
@@ -80,7 +80,7 @@ function AcceptForm({ token, invitation }: { token: string; invitation: Invitati
 
   return (
     <>
-      <AuthHeading title={`Join ${invitation.businessName}`} description={`${invitation.invitedByName} invited you to MENO.`} />
+      <AuthHeading title={`Join ${invitation.businessName}`} description={`${invitation.invitedByName} invited you to Marunthagam.`} />
       <Card className="mb-6 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-[13.5px]">
         <span className="text-ink-3">Role</span>
         <span className="font-medium text-ink">{invitation.roleName}</span>

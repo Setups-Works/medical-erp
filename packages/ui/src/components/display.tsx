@@ -12,14 +12,6 @@ export function Badge({ tint = "slate", className, children }: { tint?: Tint; cl
   return <span className={cn(`at-${tint} tint inline-flex items-center gap-1 rounded-xs px-1.5 py-px text-[11.5px] font-medium`, className)}>{children}</span>;
 }
 
-export function Kbd({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <kbd className={cn("inline-flex h-5 min-w-5 items-center justify-center rounded-xs px-1 font-mono text-[11px] text-ink-3 shadow-[inset_0_0_0_1px_var(--line-2)]", className)}>
-      {children}
-    </kbd>
-  );
-}
-
 const CALLOUT = {
   info: { Icon: Info, tone: "text-data" },
   success: { Icon: CheckCircle2, tone: "text-success" },
@@ -65,11 +57,11 @@ export function Skeleton({ className }: { className?: string }) {
   return <div aria-hidden className={cn("animate-pulse rounded-ctl bg-sunken", className)} />;
 }
 
-/** MENO wordmark. Instrument Serif is used only here (DESIGN_LANGUAGE §1). */
+/** Marunthagam wordmark. Instrument Serif is used only here (DESIGN_LANGUAGE §1). */
 export function Wordmark({ className, size = 28 }: { className?: string; size?: number }) {
   return (
     <span className={cn("font-brand leading-none tracking-[-0.01em] text-ink", className)} style={{ fontSize: size }}>
-      MENO
+      Marunthagam
     </span>
   );
 }
@@ -92,8 +84,40 @@ export function PageHeader({ eyebrow, title, description, actions, className }: 
         <h1 className="font-display text-[28px] leading-[1.15] font-semibold tracking-[-0.025em] text-ink">{title}</h1>
         {description && <p className="mt-2 max-w-[62ch] text-[14px] text-ink-3">{description}</p>}
       </div>
-      {actions && <div className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div data-slot="page-actions" className="flex max-w-full shrink-0 flex-wrap items-center gap-2">{actions}</div>}
     </header>
+  );
+}
+
+export type Stat = { label: string; value: React.ReactNode; hint?: React.ReactNode };
+
+/**
+ * The headline strip above a list: one card, hairline dividers, up to four figures across (two on a phone). Values come
+ * formatted; an `undefined` value shows a skeleton while it loads.
+ */
+export function StatStrip({ stats, className, "data-testid": testId }: { stats: readonly Stat[]; className?: string; "data-testid"?: string }) {
+  if (stats.length === 0) return null;
+  return (
+    <dl className={cn("flex flex-wrap gap-px overflow-hidden rounded-card bg-line shadow-[0_0_0_1px_var(--line)]", className)} data-testid={testId}>
+      {stats.map((s) => (
+        <div key={s.label} className="flex min-w-[calc(50%-1px)] flex-1 flex-col bg-raised px-5 py-[18px] md:min-w-0 md:basis-0">
+          <dt className="text-[12.5px] text-ink-3">{s.label}</dt>
+          <dd className="mt-2.5 mb-1.5 truncate font-display text-[24px] leading-[1.2] font-medium tracking-[-0.025em] tabular-nums text-ink">{s.value ?? <Skeleton className="h-[29px] w-20" />}</dd>
+          {s.hint && <dd className="text-[12px] text-ink-4">{s.hint}</dd>}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+const STATUS_TONE: Record<Tint, string> = { green: "text-success", amber: "text-warning", red: "text-critical", slate: "text-ink-4", blue: "text-ink-3", violet: "text-ink-3", pink: "text-ink-3" };
+
+/** A document's status as a dot and a word. The word carries the meaning, the colour only repeats it. */
+export function StatusText({ tint = "blue", className, children }: { tint?: Tint; className?: string; children: React.ReactNode }) {
+  return (
+    <span className={cn("inline-flex items-center gap-1.5 text-[12.5px] whitespace-nowrap before:size-1.5 before:rounded-full before:bg-current", STATUS_TONE[tint], className)}>
+      {children}
+    </span>
   );
 }
 

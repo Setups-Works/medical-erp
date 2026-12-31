@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { BusinessProfile, OnboardingOptions } from "@meno/api-client";
-import { ChoiceCards, Field, Select, Segmented } from "@meno/ui";
-import { businessStep, type BusinessStep as Values } from "@meno/validation";
+import type { BusinessProfile, OnboardingOptions } from "@marunthagam/api-client";
+import { ChoiceCards, Field, Select, Segmented } from "@marunthagam/ui";
+import { businessStep, type BusinessStep as Values } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useBusiness, useOnboardingOptions, useSaveBusiness } from "../queries";
 import { useGoNext } from "../useGoNext";

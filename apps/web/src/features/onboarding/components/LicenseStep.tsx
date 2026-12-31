@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Callout, Card, Icon, PageHeader } from "@meno/ui";
+import { Callout, Card, Icon, PageHeader } from "@marunthagam/ui";
 import { LicenseActivation } from "@/features/subscription/components/LicenseActivation";
 import { useChecklist } from "../queries";
 import { nextRoute, previousRoute } from "../utils";

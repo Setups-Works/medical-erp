@@ -47,6 +47,8 @@ test.describe("practice step", () => {
 
     await page.reload();
     await expect(bar).toBeVisible();
+    // The mock business has two branches and practice keeps its own choice, so a fresh load asks which one.
+    await page.getByTestId("branch-picker").getByRole("button", { name: "All branches" }).click();
     await page.getByTestId("practice-leave").click();
     await expect(page).toHaveURL(/\/onboarding\/practice\/$/);
     await expect(page.getByText("3 of 4 done")).toBeVisible();

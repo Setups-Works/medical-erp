@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Badge, Button, Callout, Card, EmptyState, Field, Input, Skeleton, formatDate } from "@meno/ui";
-import { shortBookForm, type ShortBookForm } from "@meno/validation";
+import { Badge, Button, Callout, Card, EmptyState, Field, Input, Skeleton, formatDate } from "@marunthagam/ui";
+import { shortBookForm, type ShortBookForm } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { applyApiError, problemMessage } from "@/lib/problem";
@@ -61,7 +61,7 @@ function AddForm({ branchId }: { branchId: string }) {
           searching={found.isFetching}
           active={Boolean(q)}
           error={found.isError ? problemMessage(found.error, "Couldn't search the medicines.") : null}
-          emptyText="No active medicine matches."
+          emptyText="No active medicine matches." emptyAdd="medicine"
           fieldError={errors.itemId?.message}
           onPick={(id) => {
             const item = found.data?.items?.find((i) => i.id === id);

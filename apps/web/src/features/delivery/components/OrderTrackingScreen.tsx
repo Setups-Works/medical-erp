@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams } from "next/navigation";
-import { Callout, Card, Skeleton, formatMoney } from "@meno/ui";
+import { Callout, Card, Skeleton, formatMoney } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";
 import { useTracking } from "../trackingQueries";

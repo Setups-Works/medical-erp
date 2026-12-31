@@ -38,7 +38,7 @@ export function Accounting() {
         <Callout tone="teach">Memory trick: Debit what comes in or what you spend on; credit what goes out or where it came from.</Callout>
       </Section>
 
-      <Section title="MENO posts vouchers for you">
+      <Section title="Marunthagam posts vouchers for you">
         <Flow
           steps={[
             { title: "Document posted", sub: "invoice, purchase, return, receipt", tone: "blue" },
@@ -101,7 +101,7 @@ export function Accounting() {
         <p>
           This covers only the purchase, the retail bill and the supplier payment, with no opening balances. That is why Bank Account shows a credit: in real books the opening bank balance would be a debit that covers it.
         </p>
-        <Callout tone="ok">Total debit = total credit = ₹{fmt(dr)}. If a trial balance doesn&apos;t tally, a voucher is broken, which MENO prevents with a deferred database check on every voucher.</Callout>
+        <Callout tone="ok">Total debit = total credit = ₹{fmt(dr)}. If a trial balance doesn&apos;t tally, a voucher is broken, which Marunthagam prevents with a deferred database check on every voucher.</Callout>
       </Section>
 
       <Section title="From ledgers to the books">
@@ -136,13 +136,13 @@ export function GstCompliance() {
     <>
       <Section title="Statutory honesty">
         <Callout tone="rule">
-          MENO <B>prepares, validates and exports</B> GST data. It never claims to file returns directly. A compliance workflow ships only after its rule is confirmed in <C>docs/compliance/COMPLIANCE.md</C>.
+          Marunthagam <B>prepares, validates and exports</B> GST data. It never claims to file returns directly. A compliance workflow ships only after its rule is confirmed in <C>docs/compliance/COMPLIANCE.md</C>.
         </Callout>
       </Section>
 
       <Section title="GST returns in plain words">
         <Table
-          head={["Return", "What it is", "MENO feature"]}
+          head={["Return", "What it is", "Marunthagam feature"]}
           rows={[
             ["GSTR-1", "Our outward supplies: every sale, B2B by party, B2C summary, credit/debit notes, HSN summary", "GST-03 export (portal JSON/Excel)"],
             ["GSTR-3B", "Monthly summary: output tax − input tax credit = tax to pay", "GST-04 summary"],
@@ -158,7 +158,7 @@ export function GstCompliance() {
 
       <Section title="Pharmacy compliance">
         <Table
-          head={["Area", "What MENO supports", "Status"]}
+          head={["Area", "What Marunthagam supports", "Status"]}
           rows={[
             ["Drug licence", "Retail (20/21) and wholesale (20B/21B) numbers on bills; expiry alerts", "⚠ VERIFY print rules"],
             ["Schedule H", "Prescription required before posting", "⚠ VERIFY"],
@@ -169,7 +169,7 @@ export function GstCompliance() {
             ["Privacy (DPDP Act)", "Minimise patient data, consent, deletion requests", "⚠ VERIFY with lawyer"],
           ]}
         />
-        <Callout tone="note">MENO helps a licensed pharmacy keep records. It does not replace the pharmacist&apos;s legal responsibility.</Callout>
+        <Callout tone="note">Marunthagam helps a licensed pharmacy keep records. It does not replace the pharmacist&apos;s legal responsibility.</Callout>
       </Section>
 
       <Section title="What a GST invoice must show">
@@ -187,7 +187,7 @@ export function GstCompliance() {
       <Section title="Check yourself">
         <Quiz
           items={[
-            { q: "Can our marketing say 'MENO files your GST returns'?", a: "No. MENO prepares and exports; filing is done on the portal (or via a GSP when that's built and confirmed)." },
+            { q: "Can our marketing say 'Marunthagam files your GST returns'?", a: "No. Marunthagam prepares and exports; filing is done on the portal (or via a GSP when that's built and confirmed)." },
             { q: "Which register is filled automatically when an H1 drug is sold?", a: "The Schedule H1 register." },
           ]}
         />

@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
-import type { Category } from "@meno/api-client";
-import { Button, Callout, Field, Input } from "@meno/ui";
-import { categoryForm, type CategoryForm } from "@meno/validation";
+import type { Category } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input } from "@marunthagam/ui";
+import { categoryForm, type CategoryForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateCategory, useUpdateCategory } from "../queries";
 

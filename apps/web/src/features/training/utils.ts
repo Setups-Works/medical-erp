@@ -1,4 +1,4 @@
-import type { Tint } from "@meno/ui";
+import type { Tint } from "@marunthagam/ui";
 
 export const LESSON_STATUS: Record<string, { label: string; tint: Tint }> = {
   NOT_STARTED: { label: "Not started", tint: "slate" },

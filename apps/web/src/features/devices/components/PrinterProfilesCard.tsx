@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import type { DeviceOptions, PrinterProfile } from "@meno/api-client";
-import { Badge, Button, Callout, Sheet, Skeleton } from "@meno/ui";
+import type { DeviceOptions, PrinterProfile } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Sheet, Skeleton } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { usePrinterProfiles } from "../queries";
 import { describeProfile } from "../utils";

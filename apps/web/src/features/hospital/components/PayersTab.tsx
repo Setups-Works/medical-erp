@@ -2,9 +2,9 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import type { HospitalPayer, HospitalPayers } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Select, Skeleton } from "@meno/ui";
-import { formErrors, hospitalPayerForm } from "@meno/validation";
+import type { HospitalPayer, HospitalPayers } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Checkbox, EmptyState, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { formErrors, hospitalPayerForm } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 import { usePayers, useSavePayer } from "../queries";
 

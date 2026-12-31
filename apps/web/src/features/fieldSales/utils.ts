@@ -1,7 +1,7 @@
-import { isApiError, type FieldCustomerSheet, type FieldItem, type FieldItemName, type FieldVisitRequest } from "@meno/api-client";
-import { d, fixed } from "@meno/billing-engine";
-import { formatMoney, type Tint } from "@meno/ui";
-import { isTradeQty } from "@meno/validation";
+import { isApiError, type FieldCustomerSheet, type FieldItem, type FieldItemName, type FieldVisitRequest } from "@marunthagam/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { formatMoney, type Tint } from "@marunthagam/ui";
+import { isTradeQty } from "@marunthagam/validation";
 import type { FieldPriceChange, VisitLine, WaitingVisit } from "./device";
 
 /** The API can't be reached, is failing or the sign-in ended: try again later. Anything else is an answer. */

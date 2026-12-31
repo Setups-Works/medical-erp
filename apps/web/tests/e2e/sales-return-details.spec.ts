@@ -38,7 +38,7 @@ test.describe("sales return details", () => {
     await expect(page.getByTestId("sr-net")).toContainText("₹");
   });
 
-  test("each line says in words whether it goes back to stock, with a note that nothing is restocked yet", async ({ page }) => {
+  test("each line says in words whether it goes back to stock, with a note on when that happens", async ({ page }) => {
     await signUpThroughForm(page);
     await setFlag(page, "many");
     await page.goto(urlOf(2));
@@ -47,7 +47,7 @@ test.describe("sales return details", () => {
     await expect(lines(page).nth(1)).toContainText("Not saleable, stays out");
     await expect(lines(page).nth(1)).toContainText("No batch");
     await expect(lines(page).nth(2)).toContainText("Decide at posting");
-    await expect(page.getByTestId("sr-restock-note")).toContainText("nothing has been restocked");
+    await expect(page.getByTestId("sr-restock-note")).toContainText("only when the return is posted");
   });
 
   test("totals show CGST and SGST only when they are not zero, round off and net", async ({ page }) => {

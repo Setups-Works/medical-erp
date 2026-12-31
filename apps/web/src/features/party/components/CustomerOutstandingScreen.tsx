@@ -3,9 +3,9 @@
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
-import { isApiError, type CustomerOutstandingInvoice } from "@meno/api-client";
-import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, Select, formatDate, formatMoney, type TableColumn } from "@meno/ui";
-import { customerOutstandingFilter } from "@meno/validation";
+import { isApiError, type CustomerOutstandingInvoice } from "@marunthagam/api-client";
+import { Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, Select, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
+import { customerOutstandingFilter } from "@marunthagam/validation";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { OUTSTANDING_PAGE_SIZE, useCustomerOutstanding } from "../queries";
@@ -247,7 +247,7 @@ export function CustomerOutstandingScreen() {
         {notes.slice(1).map((n) => (
           <li key={n}>{n}</li>
         ))}
-        {notes.length === 0 && <li>Payment reminders are not available yet: they need a messaging provider.</li>}
+        {notes.length === 0 && <li>Payment reminders are set on the customer&rsquo;s page.</li>}
       </ul>
     </ReportPage>
   );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ewayCancelFor, ewayGeneratedFor, ewayPartBFor } from "@meno/validation";
+import { ewayCancelFor, ewayGeneratedFor, ewayPartBFor } from "@marunthagam/validation";
 import { ewayStatus } from "@/features/ewayBills/utils";
 
 const opts = { today: "2026-12-23", invoiceDate: "2026-12-20" };

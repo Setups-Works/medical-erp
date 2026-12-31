@@ -1,4 +1,4 @@
-"""Builds docs/guide/meno-developer-guide.html: the page-by-page guide for frontend and backend developers.
+"""Builds docs/guide/marunthagam-developer-guide.html: the page-by-page guide for frontend and backend developers.
 Run: python3 scripts/docs/build_developer_guide.py   (re-run after changing PAGES.md or the screen specs below)
 
 For the core screens it states every field (API name, type, required, UI control, rule, why), the request and response
@@ -12,8 +12,8 @@ import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-OUT = ROOT / "docs/guide/meno-developer-guide.html"
-HUB = ROOT / "project-management/public/guide/meno-developer-guide.html"
+OUT = ROOT / "docs/guide/marunthagam-developer-guide.html"
+HUB = ROOT / "project-management/public/guide/marunthagam-developer-guide.html"
 E = html.escape
 
 # ---------------------------------------------------------------------------------------------------------------
@@ -97,7 +97,7 @@ screen(
     fe_notes=["Tabs: Books · Licences · Bank · Income tax · GST · Others; red dot on a tab with errors; save jumps to the first error.",
         "GSTIN Fetch calls GET /gstin/{gstin} and fills name, address, state, PAN; state field locks to the GSTIN.",
         "PIN and IFSC fields auto-fill read-only fields; never let the user type state for a billing address.",
-        "Zod schema from @meno/validation (partySchema); the server re-validates every rule."],
+        "Zod schema from @marunthagam/validation (partySchema); the server re-validates every rule."],
     be_notes=["Request record SupplierRequest with @Valid nested records; @Gstin, @Pan, @PinCode, @IndianPhone annotations.",
         "Service PartyService.createSupplier: duplicate check, licence rules, encrypt account number, publish PartyChanged.",
         "accounting listens to PartyChanged → creates the ledger under SUNDRY_CREDITORS (never by name).",
@@ -229,7 +229,7 @@ screen(
     response_extra={"id": "0193…", "status": "DRAFT", "version": 1, "taxable": "1349.5000", "cgst": "78.46", "sgst": "78.46", "igst": "0.00", "roundOff": "-0.42", "grandTotal": "1506.00"},
     errors=[("PURCHASE_DUPLICATE_SUPPLIER_INVOICE", "Same bill again", "Block with link to the existing entry"), ("PURCHASE_BATCH_EXPIRED", "Expired batch", "Row error"),
             ("PURCHASE_TOTAL_MISMATCH", "Computed ≠ typed", "Show both totals and the difference"), ("ACCOUNTING_PERIOD_LOCKED", "Locked month", "Banner")],
-    fe_notes=["Totals panel recomputed live with @meno/billing-engine calcInvoice(EXCLUSIVE); the server recomputes on post.",
+    fe_notes=["Totals panel recomputed live with @marunthagam/billing-engine calcInvoice(EXCLUSIVE); the server recomputes on post.",
         "Grid keys: Enter next cell, Ctrl+Del delete line, F10 post.", "After post: show number PUR/26-27/000001 and the read-only document."],
     be_notes=["Post = posting pipeline (BACKEND_IMPLEMENTATION §3): snapshot → engine → number → StockFacade.receive → POSTED + hash → PurchasePosted.",
         "Never trust client taxable / GST; store engine output."],
@@ -477,7 +477,7 @@ def api_for(r: str) -> str:
 PATTERNS = [
     ("ListPage", "Any list of records", "Title + count · search · filter pills · DataTable · pagination · primary New button", "GET list with ?page&size&sort&q → page envelope {items,page,size,totalItems,totalPages}", "Empty state with the New button; skeleton rows while loading; error banner with retry"),
     ("FormPage / FormSheet", "Create or edit a master", "Sections or tabs · RHF + Zod · sticky Save bar · dirty-state guard · field errors from Problem Details", "POST (Idempotency-Key) / PUT (If-Match) → resource; 422 with errors[] mapped to fields", "Disable Save while saving; keep form on error; toast 'Saved' on success"),
-    ("DocumentGrid", "Purchase, sales, returns, transfers, adjustments", "Header (party, dates) · keyboard grid · totals panel from @meno/billing-engine · Post action", "Draft POST/PUT, then POST /{id}/post; server recomputes totals", "Show posted document read-only with number; reversals via action, never edit"),
+    ("DocumentGrid", "Purchase, sales, returns, transfers, adjustments", "Header (party, dates) · keyboard grid · totals panel from @marunthagam/billing-engine · Post action", "Draft POST/PUT, then POST /{id}/post; server recomputes totals", "Show posted document read-only with number; reversals via action, never edit"),
     ("PosScreen", "Retail counter", "Search-first, F-keys, cart, payment panel, print", "Create+post in one call with client UUID; offline queue on desktop", "Never block typing; errors inline on the line; sound / focus cues"),
     ("ReportPage", "Registers and reports", "Filter bar (dates, branch, party) · summary tiles · DataTable · export", "GET with filters; large results → export job", "Totals row; export Excel / PDF as a job with status"),
     ("Dashboard", "Role home pages", "Widget grid by permission; each widget one API", "GET /api/v1/dashboard/widgets/{name}", "Each widget loads and fails independently"),
@@ -504,11 +504,11 @@ CONCEPTS = [
     ("Effective date", "Settings and tax rates have a start date; the document date picks the value.", "SettingsFacade.get(key, date); hsn_tax rows by valid_from."),
     ("Problem Details", "The standard error body with a code and field errors.", "RFC 9457: {type,title,status,detail,code,errors[{field,code}],requestId}; UI maps code → friendly text."),
     ("Hash chain", "Each posted record stores a fingerprint of itself and the previous one, so tampering is detectable.", "ADR-0016; columns prev_hash, hash; nightly verifier."),
-    ("Engine", "The shared maths library: same results on the server and offline.", "@meno/billing-engine (TS, built, 72 vectors pass) and its Java twin (to build)."),
+    ("Engine", "The shared maths library: same results on the server and offline.", "@marunthagam/billing-engine (TS, built, 72 vectors pass) and its Java twin (to build)."),
 ]
 
 CSS = r"""
-<title>MENO Developer Guide</title>
+<title>Marunthagam Developer Guide</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta charset="utf-8">
@@ -576,21 +576,21 @@ api_conv = table(["Topic", "Rule"], [
     ["Dates", "<code>yyyy-MM-dd</code>; timestamps ISO-8601 UTC; display in IST"],
     ["Errors", "RFC 9457 Problem Details with <code>code</code> = <code>MODULE_REASON</code> and <code>errors[]</code> per field; 404 for other tenants' ids"],
     ["Options", "Every dropdown comes from the API (<code>/api/v1/options/{list}</code> or its master); never hard-coded"],
-    ["Types", "Frontend never hand-writes request types: <code>packages/api-client</code> is generated from <code>contracts/openapi/meno-api.yaml</code>"]])
+    ["Types", "Frontend never hand-writes request types: <code>packages/api-client</code> is generated from <code>contracts/openapi/marunthagam-api.yaml</code>"]])
 
 fe_conv = table(["Topic", "Rule"], [
     ["Where code goes", "<code>apps/web/src/features/&lt;area&gt;/</code> with <code>components/</code>, <code>queries.ts</code>, <code>schema.ts</code>; routes stay thin"],
     ["Server data", "TanStack Query hooks only (<code>useSuppliers</code>, <code>usePostInvoice</code>); no <code>useEffect</code> fetching, no copies in state"],
-    ["Forms", "React Hook Form + Zod from <code>@meno/validation</code>; map Problem Details <code>errors[]</code> to fields"],
-    ["Money maths in UI", "<code>@meno/billing-engine</code> for live totals; <code>formatMoney</code> for display (Indian grouping, 2 dp)"],
-    ["Design", "Tokens only (no raw hex, no <code>bg-white</code>), shadcn from <code>@meno/ui</code>, lucide icons, light/dark, 1280 px and 375 px"],
+    ["Forms", "React Hook Form + Zod from <code>@marunthagam/validation</code>; map Problem Details <code>errors[]</code> to fields"],
+    ["Money maths in UI", "<code>@marunthagam/billing-engine</code> for live totals; <code>formatMoney</code> for display (Indian grouping, 2 dp)"],
+    ["Design", "Tokens only (no raw hex, no <code>bg-white</code>), shadcn from <code>@marunthagam/ui</code>, lucide icons, light/dark, 1280 px and 375 px"],
     ["Keyboard", "POS and grids fully keyboard-operable; shortcuts from the registry, never <code>if (e.key === 'F9')</code>"],
     ["Permissions", "<code>usePermission('sales.invoice.post')</code> hides or disables actions; the server still checks"],
     ["States", "Every screen: loading skeleton, empty state with next action, error with retry, success toast"],
     ["Offline (desktop)", "Datasource switch online / local; offline bills carry client UUIDs and are signed by the device"]])
 
 be_conv = table(["Topic", "Rule"], [
-    ["Package", "<code>com.setupsworks.meno.modules.&lt;module&gt;.{api,web,service,domain,repository,mapper}</code>; other modules only via <code>api</code>"],
+    ["Package", "<code>com.setupsworks.marunthagam.modules.&lt;module&gt;.{api,web,service,domain,repository,mapper}</code>; other modules only via <code>api</code>"],
     ["Controller", "Thin: <code>@Valid</code> record DTO → one service call → map to response"],
     ["Service", "<code>@Transactional</code> per use case; permission check; settings by date; domain rules; engine; facades; events; audit"],
     ["Validation", "Bean Validation (<code>@Gstin @Pan @Hsn @IndianPhone @PinCode</code>) + domain rules (<code>BusinessRuleViolation(code)</code>) + DB constraints"],
@@ -603,7 +603,7 @@ be_conv = table(["Topic", "Rule"], [
 all_pages_js = json.dumps([[p["name"], p["route"], p["what"], p["ids"], p["phase"], p["fe"], p["be"], p["roles"], p["section"], pattern_for(p["route"], p["name"]), api_for(p["route"]), SPEC_BY_ROUTE.get(p["route"].split("?")[0], "")] for p in pages], ensure_ascii=False, separators=(",", ":"))
 
 CH = [
-    ("start", "Start here", f"""<p class="lead">This guide tells frontend and backend developers exactly what to build for each MENO screen: the fields, why each one exists, the API request and response, the errors, and who builds which side. Read chapters 1–4 once, then jump to the screen you are building.</p>
+    ("start", "Start here", f"""<p class="lead">This guide tells frontend and backend developers exactly what to build for each Marunthagam screen: the fields, why each one exists, the API request and response, the errors, and who builds which side. Read chapters 1–4 once, then jump to the screen you are building.</p>
 {table(["If you are…", "Read"], [["New to pharmacy", "Chapter 1 concepts (and the Learning guide in Hub → Learn)"], ["Frontend developer", "Chapters 2, 3 (frontend part), 4 patterns, then your screen in 5 and the page list in 6"], ["Backend developer", "Chapters 2, 3 (API and backend part), 5 field specs, then docs/architecture/BACKEND_IMPLEMENTATION.md"], ["QA", "Chapter 5 rules and errors are your test cases; contracts/test-vectors for maths"]])}
 <p class="small">Sources of truth: docs/product/MASTER_FIELDS.md, DOCUMENT_FIELDS.md, PAGES.md; docs/architecture/BACKEND_IMPLEMENTATION.md, CALCULATIONS.md, VALIDATION_AND_BUSINESS_RULES.md; docs/api/API_GUIDELINES.md. If this guide and those disagree, those win.</p>"""),
     ("concepts", "Concepts every developer needs", f"""<p class="lead">What the words mean in the business, and what they mean in code.</p>{concepts_html}"""),
@@ -618,7 +618,7 @@ CH = [
 <div class="tbl"><table><thead><tr><th>Page</th><th>Route · pattern</th><th>Main API call</th><th>Features · phase</th><th>Owners (FE / BE)</th></tr></thead><tbody id="rows"></tbody></table></div>"""),
     ("checklist", "Definition of done for a page", table(["Frontend", "Backend"], [
         ["Route + nav entry match NAVIGATION.md", "Endpoint(s) with OpenAPI annotations; api-client regenerated"],
-        ["Zod schema from @meno/validation; all rules in chapter 5", "Bean Validation + domain rules + DB constraints for the same rules"],
+        ["Zod schema from @marunthagam/validation; all rules in chapter 5", "Bean Validation + domain rules + DB constraints for the same rules"],
         ["Loading, empty, error, success states", "Problem Details with codes listed in the module AGENTS.md"],
         ["Permission-gated actions", "@RequiresPermission + cross-tenant test"],
         ["Keyboard operable; 1280 px and 375 px; light and dark", "Idempotency on money / stock POSTs; If-Match on updates"],
@@ -658,8 +658,8 @@ addEventListener('scroll',()=>requestAnimationFrame(spyNow),{passive:true}); add
 document.getElementById('menu').addEventListener('click',()=>{const n=document.querySelector('nav.rail');n.classList.toggle('open');document.getElementById('menu').setAttribute('aria-expanded',n.classList.contains('open'));});
 </script>"""
 
-PAGE = CSS + f"""<div class="wrap"><nav class="rail" aria-label="Chapters"><p class="brand">MENO Developer Guide</p><p class="sub">Fields, APIs and screens</p><button class="menu-btn" id="menu" aria-expanded="false">Chapters</button>{nav}</nav>
-<main><div class="eyebrow">Frontend + backend</div><h1>What to build on every MENO screen</h1>
+PAGE = CSS + f"""<div class="wrap"><nav class="rail" aria-label="Chapters"><p class="brand">Marunthagam Developer Guide</p><p class="sub">Fields, APIs and screens</p><button class="menu-btn" id="menu" aria-expanded="false">Chapters</button>{nav}</nav>
+<main><div class="eyebrow">Frontend + backend</div><h1>What to build on every Marunthagam screen</h1>
 <p class="lead">{len(SCREENS)} core screens specified field by field with request and response JSON, {len(CONCEPTS)} concepts explained for code, {len(PATTERNS)} page patterns, and all {len(pages)} pages with their pattern, API and owners.</p>
 {body}</main></div>""" + JS.replace("__PAGES__", all_pages_js)
 

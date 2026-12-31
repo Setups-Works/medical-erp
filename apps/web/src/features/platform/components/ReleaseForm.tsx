@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { PlatformChoice } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select, Textarea } from "@meno/ui";
-import { releaseCreate, type ReleaseCreate, type ReleaseCreateForm } from "@meno/validation";
+import type { PlatformChoice } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { releaseCreate, type ReleaseCreate, type ReleaseCreateForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useCreateRelease } from "../queries";
 

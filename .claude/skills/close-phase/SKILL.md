@@ -1,6 +1,6 @@
 ---
 name: close-phase
-description: Take a MENO phase from "pages built" to fully finished: pages Completed, features Done, board cards Done, nothing stuck between them. Use when the developer or Nitheesh asks "close out P1", "what is left in P4", "why are features still open", "finish the phase", "the pages are done but the board / features are pending", or types /close-phase. Read-only diagnosis first, then fixes one page at a time with build-page / build-task.
+description: Take a Marunthagam phase from "pages built" to fully finished: pages Completed, features Done, board cards Done, nothing stuck between them. Use when the developer or Nitheesh asks "close out P1", "what is left in P4", "why are features still open", "finish the phase", "the pages are done but the board / features are pending", or types /close-phase. Read-only diagnosis first, then fixes one page at a time with build-page / build-task.
 ---
 
 # Close a phase

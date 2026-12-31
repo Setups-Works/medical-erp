@@ -5,7 +5,7 @@ import { keys } from "@/lib/query/keys";
 import { portalApi } from "@/lib/portalApi";
 
 // ---------------------------------------------------------------- the business's order page, the customer's side (OMN-02)
-// Public endpoints: no MENO sign-in is attached (same client as the retailer portal).
+// Public endpoints: no Marunthagam sign-in is attached (same client as the retailer portal).
 
 export const useShop = (key: string) => useQuery({ queryKey: keys.shop.info(key), queryFn: () => portalApi.get("/api/v1/public/shop/{key}", { params: { key } }), enabled: key !== "", retry: false });
 export const useShopItems = (key: string, q: string) =>

@@ -35,6 +35,7 @@ See [MULTI_TENANCY.md](../architecture/MULTI_TENANCY.md). Any cross-tenant read 
 - Input validation (Bean Validation + Zod), parameterised queries only (JPA/Criteria; no string SQL), output encoding by React.
 - Security headers via Nginx: HSTS, CSP (`default-src 'self'`), X-Content-Type-Options, Referrer-Policy, frame-ancestors none.
 - File uploads: type sniffing, size limits, virus scan (ClamAV container, P5), never served from the API domain path directly.
+- Desktop start (ADR-0035): the frame opens from the encrypted session kept on the computer; no call leaves without a token from the server, and a refusal ends the session. No local web server.
 - Electron: `contextIsolation: true`, `nodeIntegration: false`, `sandbox: true`, narrow preload API, signed installers, update feed over HTTPS with signature check.
 - Dependencies: Dependabot + `mvn dependency-check`/Trivy + `pnpm audit` in CI; CodeQL.
 - Secrets: GitHub Environments + VM `.env` (root-only, 600); on App Service (ADR-0018) App settings, preferably Key Vault references, and only the deploy credentials in GitHub Environments; rotation runbook. Never in git, never in logs.
@@ -112,5 +113,5 @@ Record data key → wrapped by the business's key (`tenant_data_key`) → wrappe
 - A provider signs in only people of the business that configured it; an email held by another business is refused. People are created at sign-in only for listed domains, never with the break-glass permission.
 - OIDC: authorization code with PKCE; ID token signature, issuer, audience, expiry and nonce checked; unverified emails refused. SAML: service-provider initiated only; signatures and conditions checked by Spring Security (OpenSAML); every subject confirmation must answer the request sent.
 - State is single use, stored hashed and bound to the browser by a cookie. Provider addresses must be public https (DNS is checked when used; a rebinding between check and call is not covered).
-- Enforced SSO blocks password sign-in except for holders of `security.sso.breakglass`. SSO sign-ins rely on the provider's own second factor; MENO's new-device step-up is not applied to them.
+- Enforced SSO blocks password sign-in except for holders of `security.sso.breakglass`. SSO sign-ins rely on the provider's own second factor; Marunthagam's new-device step-up is not applied to them.
 - SCIM: per-business bearer token stored as a hash, revocable; delete switches a person off and keeps records.

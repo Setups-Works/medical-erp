@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { ApiError } from "@meno/api-client";
-import { cancelChallanFormFor, challanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@meno/validation";
-import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanErrorMessage, challanStatus, isNumberSeriesMissing, isStale, statusFromQuery, trimDecimal } from "@/features/delivery-challans/utils";
+import { ApiError } from "@marunthagam/api-client";
+import { cancelChallanFormFor, challanFormFor, deliverChallanForm, dispatchChallanFormFor, lrChallanFormFor } from "@marunthagam/validation";
+import { canCancelChallan, canDeliver, canDispatch, canUpdateLr, challanErrorMessage, challanStatus, isStale, statusFromQuery, trimDecimal } from "@/features/delivery-challans/utils";
 
 const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });
 const line = (qty: string, freeQty = "") => ({ orderLineId: "l1", itemName: "Amoxicillin", qty, freeQty });
@@ -35,7 +35,6 @@ describe("delivery challan utils", () => {
     expect(isStale(problem("COMMON_VERSION_CONFLICT"))).toBe(true);
     expect(isStale(problem("SALES_CHALLAN_NOT_DISPATCHED"))).toBe(true);
     expect(isStale(problem("SALES_CHALLAN_VEHICLE_INVALID"))).toBe(false);
-    expect(isNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING"))).toBe(true);
     expect(trimDecimal("10.500")).toBe("10.5");
     expect(trimDecimal("10.000")).toBe("10");
     expect(trimDecimal("10")).toBe("10");

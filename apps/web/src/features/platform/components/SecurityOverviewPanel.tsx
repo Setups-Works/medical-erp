@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Callout, Card, formatCount, formatDateLong } from "@meno/ui";
+import { Badge, Callout, Card, formatCount, formatDateLong } from "@marunthagam/ui";
 import { useSecurityOverview } from "../securityQueries";
 import { CertificationRow } from "./CertificationRow";
 import { CONTROL_STATUS, ListState, SeverityBadge } from "./SecurityPart";

@@ -3,9 +3,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { PrivilegedAction } from "@meno/api-client";
-import { Button, Callout, Field, Input, Select, Textarea } from "@meno/ui";
-import { elevationRequest, type ElevationRequestForm as FormValues, type ElevationRequestValues } from "@meno/validation";
+import type { PrivilegedAction } from "@marunthagam/api-client";
+import { Button, Callout, Field, Input, Select, Textarea } from "@marunthagam/ui";
+import { elevationRequest, type ElevationRequestForm as FormValues, type ElevationRequestValues } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useRequestElevation } from "../privilegedQueries";
 

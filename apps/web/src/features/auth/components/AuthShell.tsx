@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { Button, Icon, Wordmark, cn } from "@meno/ui";
+import { Button, Icon, Wordmark, cn } from "@marunthagam/ui";
 import { useTheme } from "@/hooks/useTheme";
 
 /**
@@ -18,11 +18,11 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
           <p className="font-display text-[32px] leading-[1.15] font-semibold tracking-[-0.022em] text-ink">Pharmacy Management, Simplified.</p>
           <p className="mt-3 max-w-[40ch] text-[14px] text-ink-3">Billing, stock, purchase and accounts for retail and wholesale pharmacies, in one place.</p>
         </div>
-        <p className="text-[12px] text-ink-4">MENO by Setups Works</p>
+        <p className="text-[12px] text-ink-4">Marunthagam by Setups Works</p>
       </aside>
       <div className="flex min-h-dvh flex-col">
         <header className="flex h-14 items-center justify-between px-4 sm:px-6">
-          <Link href="/login/" className="rounded-tab lg:invisible" aria-label="MENO home">
+          <Link href="/login/" className="rounded-tab lg:invisible" aria-label="Marunthagam home">
             <Wordmark size={26} />
           </Link>
           <Button variant="ghost" size="icon" onClick={toggle} aria-label={scheme === "dark" ? "Switch to light" : "Switch to dark"}>
@@ -32,7 +32,7 @@ export function AuthShell({ children, wide = false }: { children: React.ReactNod
         <main className="flex w-full flex-1 flex-col px-4 pt-6 pb-12 sm:pt-12 lg:justify-center lg:pt-0">
           <div className={cn("mx-auto w-full", wide ? "max-w-[520px]" : "max-w-[420px]")}>{children}</div>
         </main>
-        <footer className="px-4 pb-6 text-center text-[12px] text-ink-4 lg:hidden">MENO by Setups Works · Pharmacy Management, Simplified.</footer>
+        <footer className="px-4 pb-6 text-center text-[12px] text-ink-4 lg:hidden">Marunthagam by Setups Works · Pharmacy Management, Simplified.</footer>
       </div>
     </div>
   );

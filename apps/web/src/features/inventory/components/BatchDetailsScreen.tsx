@@ -4,13 +4,14 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { isApiError, type BatchDetail, type BatchMovement } from "@meno/api-client";
-import { Badge, Button, Callout, Card, Field, PageHeader, Pagination, Skeleton, Textarea, cn, formatDate, formatMoney } from "@meno/ui";
-import { BATCH_REASON_MAX, batchStatusSchema } from "@meno/validation";
+import { isApiError, type BatchDetail, type BatchMovement } from "@marunthagam/api-client";
+import { Badge, Button, Callout, Card, Field, PageHeader, Pagination, Skeleton, Textarea, cn, formatDate, formatMoney } from "@marunthagam/ui";
+import { BATCH_REASON_MAX, batchStatusSchema } from "@marunthagam/validation";
 import { formatDateTime } from "@/features/reports/utils";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { BatchCategoryCard } from "./BatchCategoryCard";
+import { MrpRevisionCard } from "./MrpRevisionCard";
 import { MOVEMENT_PAGE_SIZE, useBatch, useBatchLedger, useChangeBatchStatus } from "../queries";
 import {
   BATCH_BLOCK_PERMISSION,
@@ -34,7 +35,7 @@ import {
 /**
  * Batch details (/inventory/batches/[id]; INV-01, INV-02, INV-20), served at /inventory/batches/detail?id= (ADR-0003).
  * The batch's facts and stock, the same batch in other branches or at other MRPs, its stock history, and block / recall /
- * release with a reason (inventory.batch.block). Who bought it (RPT-14) and MRP revision (INV-19) are not built.
+ * release with a reason (inventory.batch.block). MRP change (INV-19, MrpRevisionCard). Links to who bought it (RPT-14) and to a purchase return.
  * Needs inventory.stock.view; the API checks every call. Esc goes back to Batch stock.
  */
 export function BatchDetailsScreen() {
@@ -143,10 +144,11 @@ export function BatchDetailsScreen() {
       </Card>
       <Elsewhere batch={data} />
       <BatchCategoryCard key={`${data.id}-${data.version}`} batch={data} />
+      <MrpRevisionCard batch={data} />
       {permissions.has(BATCH_BLOCK_PERMISSION) && <StatusForm key={`${data.id}-${data.status}`} batch={data} />}
       <Ledger id={id} />
       <p className="text-[12.5px] text-ink-3" data-testid="batch-not-built">
-        Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can&rsquo;t be billed in MENO.
+        A blocked, recalled or expired batch can&rsquo;t be billed. See who bought it under <Link href="/reports/sales/batches/" className="underline underline-offset-2 hover:text-ink">Batch-wise sales</Link>, or start a <Link href="/purchase/returns/new/" className="underline underline-offset-2 hover:text-ink">purchase return</Link>.
       </p>
     </>,
     "batch-details",

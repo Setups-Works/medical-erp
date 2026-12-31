@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Callout } from "@meno/ui";
+import { Badge, Button, Callout } from "@marunthagam/ui";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";
 import { useBreakGlassEvents, usePrivilegedStaff, useSetBreakGlassActive } from "../privilegedQueries";

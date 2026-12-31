@@ -1,6 +1,6 @@
 /**
  * Doctor master (/masters/doctors, PTY-05, PTY-32). Mirrors DoctorController.DoctorRequest, DoctorRules and the `doctor`
- * table in meno-api: only the name is required; registration number and state council come together or not at all; an
+ * table in marunthagam-api: only the name is required; registration number and state council come together or not at all; an
  * address, once started, needs line 1, PIN, state and city. Same words as the API.
  */
 import { z } from "zod";

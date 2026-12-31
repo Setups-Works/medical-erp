@@ -1,8 +1,8 @@
 "use client";
 
 import { Fragment, useEffect, useMemo, useState } from "react";
-import { Button, Callout, EmptyState, Field, Pagination, ReportPage, SearchInput, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@meno/ui";
-import { statementFilter } from "@meno/validation";
+import { Button, Callout, EmptyState, Field, Pagination, ReportPage, SearchInput, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@marunthagam/ui";
+import { statementFilter } from "@marunthagam/validation";
 import { useManufacturers } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { indiaToday } from "@/features/platform/utils";

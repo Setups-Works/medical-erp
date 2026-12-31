@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Button, Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@meno/ui";
+import { Button, Callout, PageHeader, Tabs, TabsContent, TabsList, TabsTrigger } from "@marunthagam/ui";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useTradeConnections } from "../queries";
@@ -11,7 +11,7 @@ import { OrdersTab } from "./OrdersTab";
 import { RetailersTab } from "./RetailersTab";
 
 /**
- * /wholesale/distributor-orders (MKT-03). As a retailer: order from distributors on MENO at their live rate, schemes and
+ * /wholesale/distributor-orders (MKT-03). As a retailer: order from distributors on Marunthagam at their live rate, schemes and
  * stock. As a distributor: invite customers; their orders arrive under Retailer orders. Needs purchase.order.view;
  * ordering needs purchase.order.manage, links need trade.connection.manage. The API checks every call.
  */
@@ -39,7 +39,7 @@ export function DistributorOrdersScreen() {
       <PageHeader
         eyebrow="Wholesale"
         title={ordering ? "New distributor order" : "Distributor orders"}
-        description={ordering ? "Rates, schemes and stock come live from the distributor." : "Order from distributors who use MENO, at their live rates and stock."}
+        description={ordering ? "Rates, schemes and stock come live from the distributor." : "Order from distributors who use Marunthagam, at their live rates and stock."}
         actions={
           ordering ? (
             <Button variant="outline" onClick={() => setOrdering(false)}>

@@ -1,5 +1,5 @@
 /**
- * Batch category master (IJX-03): mirrors BatchCategoryController / BatchCategoryRules in meno-api. The API has the last
+ * Batch category master (IJX-03): mirrors BatchCategoryController / BatchCategoryRules in marunthagam-api. The API has the last
  * word (a taken code or name is answered there). Limits repeat the table's CHECKs; the code cannot change after it is
  * created, so the edit form has no code.
  */

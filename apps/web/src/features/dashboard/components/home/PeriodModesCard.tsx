@@ -1,5 +1,5 @@
-import type { HomePaymentMode } from "@meno/api-client";
-import { formatMoney } from "@meno/ui";
+import type { HomePaymentMode } from "@marunthagam/api-client";
+import { formatMoney } from "@marunthagam/ui";
 import { SplitCard } from "../SplitCard";
 
 /** How the period's bills were paid. */
