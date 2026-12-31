@@ -51,10 +51,10 @@ public class LicenceScanService {
         UUID tenantId = TenantContext.requireTenantId();
         PartyLicenceStore.Scanned licence = licence(tenantId, partyId, licenceId);
         if (licence.merged()) {
-            throw PartyMergeService.merged();
+            throw PartyErrors.merged();
         }
         boolean supplier = "SUPPLIER".equals(licence.partyType());
-        permissions.require(supplier ? PartyAddService.SUPPLIER_CREATE : PartyAddService.CUSTOMER_CREATE);
+        permissions.require(supplier ? PartyPermissions.SUPPLIER_CREATE : PartyPermissions.CUSTOMER_CREATE);
         StoredFileInfo saved = files.put("PARTY_LICENCE", fileName, bytes,
                 Set.of(FileKind.PDF, FileKind.JPEG, FileKind.PNG), MAX_BYTES);
         store.setScan(tenantId, licenceId, saved.id(), TenantContext.userId().orElse(null), clock.instant());
@@ -67,7 +67,7 @@ public class LicenceScanService {
     public StoredFileContent open(UUID partyId, UUID licenceId) {
         UUID tenantId = TenantContext.requireTenantId();
         PartyLicenceStore.Scanned licence = licence(tenantId, partyId, licenceId);
-        permissions.require("SUPPLIER".equals(licence.partyType()) ? SupplierListService.VIEW : CustomerListService.VIEW);
+        permissions.require("SUPPLIER".equals(licence.partyType()) ? PartyPermissions.SUPPLIER_VIEW : PartyPermissions.CUSTOMER_VIEW);
         if (licence.scanFileId() == null) {
             throw notFound("PARTY_LICENCE_SCAN_NOT_FOUND", "No scan has been uploaded for this licence.");
         }

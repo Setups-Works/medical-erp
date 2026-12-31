@@ -85,7 +85,7 @@ public class CreditOverrideService implements CreditGate {
         UUID tenantId = TenantContext.requireTenantId();
         Customer customer = store.customer(tenantId, customerId).orElseThrow(CreditTermsService::notFound);
         if (customer.merged()) {
-            throw PartyMergeService.merged();
+            throw PartyErrors.merged();
         }
         // Credit days alone stop nothing unless the business blocks on overdue bills.
         if (customer.effective().limit() == null && customer.maxOpenBills() == null

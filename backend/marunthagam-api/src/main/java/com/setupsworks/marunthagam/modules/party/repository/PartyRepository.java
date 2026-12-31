@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.party.repository;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -12,13 +13,43 @@ import com.setupsworks.marunthagam.modules.party.domain.PartyType;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Limit;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Suppliers, customers, retailers and doctors. Every query names the tenant; row-level security is the safety net. */
-public interface PartyRepository extends JpaRepository<Party, UUID> {
+public interface PartyRepository extends JpaRepository<Party, UUID>, JpaSpecificationExecutor<Party> {
+
+    /** A party as other modules list it. */
+    interface PartyLine {
+
+        UUID getId();
+
+        PartyType getType();
+
+        String getCode();
+
+        String getName();
+
+        String getGstin();
+
+        String getStateCode();
+    }
+
+    interface DuplicateParties {
+
+        String getKind();
+
+        String getNames();
+
+        long getCopies();
+
+        /** How many there are without the limit. */
+        long getTotal();
+    }
 
     /** Null when no party has an opening balance on that side. */
     interface OpeningSums {
@@ -28,6 +59,80 @@ public interface PartyRepository extends JpaRepository<Party, UUID> {
     }
 
     Optional<Party> findByTenantIdAndId(UUID tenantId, UUID id);
+
+    /** Empty for a customer, a doctor, an unknown id and another tenant's id. */
+    default Optional<Party> findSupplier(UUID tenantId, UUID id) {
+        return findByTenantIdAndId(tenantId, id).filter(Party::isSupplier);
+    }
+
+    /** A customer or a retailer; empty for a supplier, a doctor, an unknown id and another tenant's id. */
+    default Optional<Party> findCustomer(UUID tenantId, UUID id) {
+        return findByTenantIdAndId(tenantId, id).filter(Party::isCustomer);
+    }
+
+    /** Suppliers, customers and retailers not merged into another. */
+    @Query("""
+            select p.id as id, p.type as type, p.code as code, p.name as name, p.gstin as gstin,
+                   p.stateCode as stateCode
+              from Party p
+             where p.tenantId = :tenantId and p.mergedIntoId is null and p.type <> :doctor
+             order by p.id""")
+    List<PartyLine> findLines(@Param("tenantId") UUID tenantId, @Param("doctor") PartyType doctor);
+
+    /** Active suppliers, customers and retailers with a GSTIN. */
+    @Query("""
+            select p.id as id, p.type as type, p.code as code, p.name as name, p.gstin as gstin,
+                   p.stateCode as stateCode
+              from Party p
+             where p.tenantId = :tenantId and p.active = true and p.gstin is not null and p.type <> :doctor
+             order by lower(p.name), p.id""")
+    List<PartyLine> findWithGstin(@Param("tenantId") UUID tenantId, @Param("doctor") PartyType doctor, Limit limit);
+
+    /** Active parties of one type that share a GSTIN, a phone or a name. */
+    @Query(value = """
+            select d.kind, d.names, d.copies, count(*) over () as total
+              from (select 'GSTIN' as kind, string_agg(name, ', ' order by name) as names, count(*) as copies
+                      from party where tenant_id = :tenantId and is_active and gstin is not null
+                     group by party_type, gstin having count(*) > 1
+                    union all
+                    select 'mobile number', string_agg(name, ', ' order by name), count(*)
+                      from party where tenant_id = :tenantId and is_active and phone is not null
+                     group by party_type, phone having count(*) > 1
+                    union all
+                    select 'name', string_agg(name, ', ' order by name), count(*)
+                      from party where tenant_id = :tenantId and is_active
+                     group by party_type, lower(btrim(name)) having count(*) > 1) d
+             order by d.names, d.kind
+             limit :max""", nativeQuery = true)
+    List<DuplicateParties> findDuplicates(@Param("tenantId") UUID tenantId, @Param("max") int max);
+
+    boolean existsByTenantIdAndTypeAndGstin(UUID tenantId, PartyType type, String gstin);
+
+    /** One code per business across suppliers, customers and doctors, ignoring case. */
+    @Query("select count(p) > 0 from Party p where p.tenantId = :tenantId and lower(p.code) = lower(:code)")
+    boolean codeTaken(@Param("tenantId") UUID tenantId, @Param("code") String code);
+
+    /** One name per business and party type, ignoring case and extra spaces. {@code except}: a party, or null. */
+    default boolean nameTaken(UUID tenantId, PartyType type, String name, UUID except) {
+        return findIdsByName(tenantId, type.name(), SearchText.tidy(name).toLowerCase(Locale.ROOT)).stream()
+                .anyMatch(id -> !id.equals(except));
+    }
+
+    /**
+     * Takes the next automatic code of a party type: {@code PREFIX-000001}. PostgreSQL's own SQL because it is one atomic
+     * step, also for the very first code, so two requests never get the same one; a failed save gives it back.
+     * {@code prefix} is used the first time only.
+     */
+    @Query(nativeQuery = true, value = """
+            insert into party_code_series (tenant_id, party_type, prefix, next_value, created_at, created_by,
+                                           updated_at, updated_by)
+            values (:tenantId, :type, :prefix, 2, :now, :by, :now, :by)
+            on conflict (tenant_id, party_type) do update
+               set next_value = party_code_series.next_value + 1, updated_at = excluded.updated_at,
+                   updated_by = excluded.updated_by, version = party_code_series.version + 1
+            returning prefix || '-' || lpad(cast(next_value - 1 as text), padding, '0')""")
+    String nextCode(@Param("tenantId") UUID tenantId, @Param("type") String type, @Param("prefix") String prefix,
+            @Param("by") UUID by, @Param("now") Instant now);
 
     /** Locks the row until the transaction ends, so two people saving at once can't both pass the version check. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

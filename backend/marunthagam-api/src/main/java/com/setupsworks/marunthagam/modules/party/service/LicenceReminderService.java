@@ -65,7 +65,7 @@ public class LicenceReminderService {
             var notice = new InAppNotifier.Notice("LICENCE_EXPIRY", InAppNotifier.Severity.WARNING, title,
                     cut("Licence " + l.number() + " is valid until " + DATE.format(l.validTo()) + ".", 500),
                     "/masters/" + (supplier ? "suppliers" : "customers") + "/detail?id=" + l.partyId());
-            holders.activeUserIds(tenantId, supplier ? PartyAddService.SUPPLIER_CREATE : PartyAddService.CUSTOMER_CREATE)
+            holders.activeUserIds(tenantId, supplier ? PartyPermissions.SUPPLIER_CREATE : PartyPermissions.CUSTOMER_CREATE)
                     .forEach(user -> notifier.notify(user, notice));
             sent++;
         }

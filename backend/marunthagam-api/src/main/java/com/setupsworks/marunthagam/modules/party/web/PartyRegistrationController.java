@@ -4,7 +4,7 @@ import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.party.domain.PartyInput;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyCreateRequest;
 import com.setupsworks.marunthagam.modules.party.service.PartyRegistrationService;
 import com.setupsworks.marunthagam.modules.party.service.PartyRegistrationService.Created;
 import com.setupsworks.marunthagam.modules.party.service.PartyRegistrationService.Detail;
@@ -132,7 +132,7 @@ class PartyRegistrationController {
     @ApiResponse(responseCode = "400", description = "Field errors, PARTY_REGISTRATION_INVALID")
     @ApiResponse(responseCode = "404", description = "PARTY_REGISTRATION_LINK_INVALID")
     @PostMapping(path = "/api/v1/public/party-registration/{token}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Void> submit(@PathVariable String token, @Valid @RequestBody PartyInput.Create body) {
+    ResponseEntity<Void> submit(@PathVariable String token, @Valid @RequestBody PartyCreateRequest body) {
         service.submit(token, body);
         return ResponseEntity.noContent().build();
     }

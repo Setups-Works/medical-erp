@@ -4,13 +4,13 @@ import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.party.domain.PartyInput;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyCreateRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyCreatedResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.SupplierDetailResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.SupplierPageResponse;
 import com.setupsworks.marunthagam.modules.party.service.PartyAddService;
-import com.setupsworks.marunthagam.modules.party.service.PartyAddService.Created;
-import com.setupsworks.marunthagam.modules.party.service.SupplierDetailService;
-import com.setupsworks.marunthagam.modules.party.service.SupplierDetailService.SupplierDetail;
-import com.setupsworks.marunthagam.modules.party.service.SupplierListService;
-import com.setupsworks.marunthagam.modules.party.service.SupplierListService.SupplierPage;
+import com.setupsworks.marunthagam.modules.party.service.SupplierService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -32,23 +32,20 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Supplier list (PTY-01, {@code party.supplier.view}). Permission is checked in the service; tenant from the token
- * only. Creating and editing suppliers come with the Add supplier and Supplier details pages.
- */
+/** Suppliers (PTY-01). Permissions are checked here; tenant from the token only. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/suppliers", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Suppliers", description = "The supplier master: list and search.")
 class SupplierController {
 
-    private final SupplierListService service;
-    private final SupplierDetailService details;
+    private static final String VIEW = "party.supplier.view";
+
+    private final SupplierService service;
     private final PartyAddService adder;
 
-    SupplierController(SupplierListService service, SupplierDetailService details, PartyAddService adder) {
+    SupplierController(SupplierService service, PartyAddService adder) {
         this.service = service;
-        this.details = details;
         this.adder = adder;
     }
 
@@ -59,7 +56,8 @@ class SupplierController {
     @ApiResponse(responseCode = "400", description = "PARTY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    SupplierPage listSuppliers(@RequestParam(required = false) @Size(max = 100) String q,
+    @RequiresPermission(VIEW)
+    SupplierPageResponse listSuppliers(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) Boolean active,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
@@ -72,8 +70,9 @@ class SupplierController {
     @ApiResponse(responseCode = "404", description = "PARTY_SUPPLIER_NOT_FOUND (also a customer or doctor, or "
             + "another tenant's supplier)")
     @GetMapping("/{id}")
-    ResponseEntity<SupplierDetail> getSupplier(@PathVariable UUID id) {
-        SupplierDetail supplier = details.get(id);
+    @RequiresPermission(VIEW)
+    ResponseEntity<SupplierDetailResponse> getSupplier(@PathVariable UUID id) {
+        SupplierDetailResponse supplier = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(supplier.version())).body(supplier);
     }
 
@@ -93,8 +92,9 @@ class SupplierController {
             + "PARTY_GSTIN_NOT_ALLOWED, PARTY_GSTIN_INVALID, PARTY_GSTIN_STATE_MISMATCH, "
             + "PARTY_PRIMARY_CONTACT_REQUIRED, PARTY_BILLING_ADDRESS_REQUIRED, PARTY_LICENCE_INVALID and related")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Created> addSupplier(@Valid @RequestBody PartyInput.Create body) {
-        Created created = adder.addSupplier(body);
+    @RequiresPermission("party.supplier.create")
+    ResponseEntity<PartyCreatedResponse> addSupplier(@Valid @RequestBody PartyCreateRequest body) {
+        PartyCreatedResponse created = adder.addSupplier(body);
         return ResponseEntity.created(URI.create("/api/v1/suppliers/" + created.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(created.version())).body(created);
     }

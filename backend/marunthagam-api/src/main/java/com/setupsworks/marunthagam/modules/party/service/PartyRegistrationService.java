@@ -18,10 +18,12 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
-import com.setupsworks.marunthagam.modules.party.domain.PartyInput;
+import com.setupsworks.marunthagam.modules.party.domain.PartyFieldRules;
+import com.setupsworks.marunthagam.modules.party.dto.request.PartyCreateRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyCreatedResponse;
+import com.setupsworks.marunthagam.modules.party.dto.response.PartyOptionsResponse;
 import com.setupsworks.marunthagam.modules.party.repository.PartyRegistrationStore;
 import com.setupsworks.marunthagam.modules.party.repository.PartyRegistrationStore.Row;
-import com.setupsworks.marunthagam.modules.party.service.PartyOptionsService.PartyOptions;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -62,7 +64,7 @@ public class PartyRegistrationService {
     @Schema(name = "PartyRegistrationDetail")
     public record Detail(UUID id, String recipientName, String recipientEmail, String kind, String note, String status,
             Instant expiresAt, Instant createdAt, Instant submittedAt, Instant reviewedAt, String rejectReason, UUID partyId,
-            PartyInput.Create submitted, long version) {
+            PartyCreateRequest submitted, long version) {
     }
 
     @Schema(name = "PartyRegistrationNew")
@@ -79,7 +81,7 @@ public class PartyRegistrationService {
     }
 
     @Schema(name = "PartyRegistrationPublicForm")
-    public record PublicForm(String business, String recipientName, String kind, Instant expiresAt, PartyOptions options) {
+    public record PublicForm(String business, String recipientName, String kind, Instant expiresAt, PartyOptionsResponse options) {
     }
 
     private final PartyRegistrationStore store;
@@ -114,8 +116,8 @@ public class PartyRegistrationService {
 
     public Options options() {
         permissions.require(VIEW);
-        return tx.execute(s -> new Options(optionLists.optionsUnchecked().customerTypes(), email.enabled(),
-                (int) properties.ttl().toDays(), permissions.has(MANAGE), permissions.has(MANAGE) && permissions.has(PartyAddService.CUSTOMER_CREATE)));
+        return tx.execute(s -> new Options(optionLists.options().customerTypes(), email.enabled(),
+                (int) properties.ttl().toDays(), permissions.has(MANAGE), permissions.has(MANAGE) && permissions.has(PartyPermissions.CUSTOMER_CREATE)));
     }
 
     public Page list(String status, String q, int page, int size) {
@@ -156,8 +158,8 @@ public class PartyRegistrationService {
         UUID userId = TenantContext.userId().orElse(null);
         String name = text(cmd.recipientName(), "recipientName", 1, 200, "Enter who the link is for.");
         String mail = cmd.recipientEmail() == null || cmd.recipientEmail().isBlank() ? null : cmd.recipientEmail().trim();
-        if (mail != null && (mail.length() > 254 || !mail.matches(PartyInput.EMAIL_PATTERN))) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PARTY_REGISTRATION_EMAIL_INVALID", PartyInput.EMAIL_MESSAGE).setProperty("field", "recipientEmail");
+        if (mail != null && (mail.length() > 254 || !mail.matches(PartyFieldRules.EMAIL_PATTERN))) {
+            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PARTY_REGISTRATION_EMAIL_INVALID", PartyFieldRules.EMAIL_MESSAGE).setProperty("field", "recipientEmail");
         }
         String note = cmd.note() == null || cmd.note().isBlank() ? null : text(cmd.note(), "note", 1, 300, "Keep the note under 300 characters.");
         String kind = cmd.kind() == null || cmd.kind().isBlank() ? null : cmd.kind().trim();
@@ -165,7 +167,7 @@ public class PartyRegistrationService {
         String token = OneTimeTokens.newToken();
         UUID id = Uuids.v7();
         Detail created = tx.execute(s -> {
-            if (kind != null && optionLists.optionsUnchecked().customerTypes().stream().noneMatch(k -> kind.equals(k.code()))) {
+            if (kind != null && optionLists.options().customerTypes().stream().noneMatch(k -> kind.equals(k.code()))) {
                 throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PARTY_REGISTRATION_KIND_INVALID", "Choose the customer type from the list.")
                         .setProperty("field", "kind");
             }
@@ -210,7 +212,7 @@ public class PartyRegistrationService {
     /** Creates the customer from what the party submitted (the Add customer rules decide) and closes the request. */
     public Detail approve(UUID id, String ifMatch) {
         permissions.require(MANAGE);
-        permissions.require(PartyAddService.CUSTOMER_CREATE);
+        permissions.require(PartyPermissions.CUSTOMER_CREATE);
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         return tx.execute(s -> {
@@ -219,7 +221,7 @@ public class PartyRegistrationService {
             if (!r.status().equals("PENDING")) {
                 throw new MarunthagamException(HttpStatus.CONFLICT, "PARTY_REGISTRATION_NOT_PENDING", "Only a submitted registration can be approved. This one is " + r.status().toLowerCase(Locale.ROOT) + ".");
             }
-            PartyAddService.Created party = parties.addCustomer(read(r));
+            PartyCreatedResponse party = parties.addCustomer(read(r));
             if (!store.approve(tenantId, id, r.version(), party.id(), userId, clock.instant())) {
                 throw conflict();
             }
@@ -254,15 +256,15 @@ public class PartyRegistrationService {
         Row link = openLink(token);
         return TenantContext.callAs(link.tenantId(), link.createdBy(), () -> tx.execute(s -> new PublicForm(
                 tenants.displayName(link.tenantId()).orElse("this business"), link.recipientName(), link.kind(), link.expiresAt(),
-                optionLists.optionsUnchecked())));
+                optionLists.options())));
     }
 
     /** Keeps the submission for review. One submission per link. */
-    public void submit(String token, PartyInput.Create in) {
+    public void submit(String token, PartyCreateRequest in) {
         Row link = openLink(token);
-        PartyInput.Create body = link.kind() == null ? in : withKind(in, link.kind());
+        PartyCreateRequest body = link.kind() == null ? in : withKind(in, link.kind());
         TenantContext.callAs(link.tenantId(), link.createdBy(), () -> tx.execute(s -> {
-            PartyOptions o = optionLists.optionsUnchecked();
+            PartyOptionsResponse o = optionLists.options();
             if (o.customerTypes().stream().noneMatch(k -> body.kind().equals(k.code()))) {
                 throw invalid("kind", "Choose the type from the list.");
             }
@@ -301,8 +303,8 @@ public class PartyRegistrationService {
         return new MarunthagamException(HttpStatus.BAD_REQUEST, "PARTY_REGISTRATION_INVALID", message).setProperty("field", field);
     }
 
-    private static PartyInput.Create withKind(PartyInput.Create in, String kind) {
-        return new PartyInput.Create(in.code(), in.name(), in.printName(), kind, in.registrationType(), in.gstin(), in.rateMode(),
+    private static PartyCreateRequest withKind(PartyCreateRequest in, String kind) {
+        return new PartyCreateRequest(in.code(), in.name(), in.printName(), kind, in.registrationType(), in.gstin(), in.rateMode(),
                 in.creditDays(), in.creditLimit(), in.contacts(), in.addresses(), in.licences());
     }
 
@@ -329,11 +331,11 @@ public class PartyRegistrationService {
                 r.createdAt(), r.submittedAt(), r.reviewedAt(), r.rejectReason(), r.partyId(), r.payload() == null ? null : read(r), r.version());
     }
 
-    private PartyInput.Create read(Row r) {
-        return json.readValue(r.payload(), PartyInput.Create.class);
+    private PartyCreateRequest read(Row r) {
+        return json.readValue(r.payload(), PartyCreateRequest.class);
     }
 
-    private String write(PartyInput.Create in) {
+    private String write(PartyCreateRequest in) {
         return json.writeValueAsString(in);
     }
 

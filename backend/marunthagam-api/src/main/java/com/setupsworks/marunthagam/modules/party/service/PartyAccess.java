@@ -35,7 +35,7 @@ class PartyAccess {
     Party forChange(UUID partyId) {
         Party party = visible(parties.findForUpdate(TenantContext.requireTenantId(), partyId).orElse(null));
         if (party.isMerged()) {
-            throw PartyMergeService.merged();
+            throw PartyErrors.merged();
         }
         return party;
     }
@@ -54,7 +54,7 @@ class PartyAccess {
         if (party == null || party.getType() == PartyType.DOCTOR) {
             throw PartyErrors.notFound();
         }
-        permissions.require(party.isSupplier() ? SupplierListService.VIEW : CustomerListService.VIEW);
+        permissions.require(party.isSupplier() ? PartyPermissions.SUPPLIER_VIEW : PartyPermissions.CUSTOMER_VIEW);
         return party;
     }
 }

@@ -58,7 +58,7 @@ public class PartyRoleLinkService implements PartyRoleLinks {
         UUID tenantId = TenantContext.requireTenantId();
         PartyFacts p = store.party(tenantId, partyId).filter(x -> !"DOCTOR".equals(x.partyType())).orElseThrow(
                 () -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_NOT_FOUND", "This supplier or customer doesn't exist."));
-        permissions.require("SUPPLIER".equals(p.partyType()) ? SupplierListService.VIEW : CustomerListService.VIEW);
+        permissions.require("SUPPLIER".equals(p.partyType()) ? PartyPermissions.SUPPLIER_VIEW : PartyPermissions.CUSTOMER_VIEW);
         return store.ofParty(tenantId, partyId).map(PartyRoleLinkService::view);
     }
 
@@ -72,7 +72,7 @@ public class PartyRoleLinkService implements PartyRoleLinks {
                 .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND",
                         "This customer doesn't exist."));
         if (s.merged() || c.merged()) {
-            throw PartyMergeService.merged();
+            throw PartyErrors.merged();
         }
         if (!s.active() || !c.active()) {
             throw unprocessable("PARTY_ROLE_LINK_INACTIVE", "Both the supplier and the customer must be active.");

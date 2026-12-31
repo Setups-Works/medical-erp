@@ -87,7 +87,7 @@ public class CreditTermsService {
         UUID tenantId = TenantContext.requireTenantId();
         Customer before = load(tenantId, customerId);
         if (before.merged()) {
-            throw PartyMergeService.merged();
+            throw PartyErrors.merged();
         }
         BigDecimal limit = limit(limitText);
         if (days != null && (days < 0 || days > properties.maxDays())) {

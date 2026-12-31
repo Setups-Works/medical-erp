@@ -2,6 +2,7 @@ package com.setupsworks.marunthagam.modules.party.service;
 
 import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.modules.party.api.MergedParty;
 
 /** The refusals every party resource shares. */
 final class PartyErrors {
@@ -12,6 +13,23 @@ final class PartyErrors {
     static MarunthagamException notFound() {
         return new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_NOT_FOUND",
                 "This supplier or customer doesn't exist.");
+    }
+
+    static MarunthagamException supplierNotFound() {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist.");
+    }
+
+    static MarunthagamException customerNotFound() {
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PARTY_CUSTOMER_NOT_FOUND", "This customer doesn't exist.");
+    }
+
+    /** 409: a merged party stays readable but can't be changed. */
+    static MarunthagamException merged() {
+        return MergedParty.refusal();
+    }
+
+    static MarunthagamException conflict(String code, String message) {
+        return new MarunthagamException(ErrorKind.CONFLICT, code, message);
     }
 
     static MarunthagamException conflict() {

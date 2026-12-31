@@ -5,6 +5,7 @@ import java.math.RoundingMode;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.money.CreditRules;
 import com.setupsworks.marunthagam.common.persistence.TenantScopedEntity;
 
 import org.hibernate.annotations.DynamicUpdate;
@@ -276,6 +277,17 @@ public class Party extends TenantScopedEntity {
 
     public boolean isSupplier() {
         return type == PartyType.SUPPLIER;
+    }
+
+    /** A retail customer or a retailer. */
+    public boolean isCustomer() {
+        return type == PartyType.CUSTOMER || type == PartyType.RETAILER;
+    }
+
+    /** The customer's own limit and days, each else the group's (PTY-12). */
+    public CreditRules.Effective effectiveCredit() {
+        return CreditRules.effective(creditLimit, creditDays, group == null ? null : group.getCreditLimit(),
+                group == null ? null : group.getCreditDays());
     }
 
     public boolean isMerged() {
