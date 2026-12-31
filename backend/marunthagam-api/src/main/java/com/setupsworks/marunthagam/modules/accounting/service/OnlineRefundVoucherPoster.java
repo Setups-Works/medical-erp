@@ -5,8 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore;
-import com.setupsworks.marunthagam.modules.accounting.repository.VoucherStore.Entry;
+import com.setupsworks.marunthagam.modules.accounting.service.VoucherBook.Entry;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -27,13 +26,13 @@ class OnlineRefundVoucherPoster {
     static final String SOURCE = "ONLINE_REFUND";
     private static final String REVERSAL = SOURCE + "_REVERSAL";
 
-    private final VoucherStore store;
+    private final VoucherBook vouchers;
     private final PostingRuleService rules;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    OnlineRefundVoucherPoster(VoucherStore store, PostingRuleService rules, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    OnlineRefundVoucherPoster(VoucherBook vouchers, PostingRuleService rules, AuditRecorder audit, Clock clock) {
+        this.vouchers = vouchers;
         this.rules = rules;
         this.audit = audit;
         this.clock = clock;
@@ -42,28 +41,27 @@ class OnlineRefundVoucherPoster {
     @EventListener
     void onMoved(OnlineRefundMoved e) {
         String type = e.failed() ? REVERSAL : SOURCE;
-        if (store.exists(e.tenantId(), SOURCE, e.refundId(), type)) {
+        if (vouchers.exists(e.tenantId(), SOURCE, e.refundId(), type)) {
             return;
         }
         UUID userId = TenantContext.userId().orElse(null);
         var now = clock.instant();
         List<Entry> entries;
         if (e.failed()) {
-            var sent = store.find(e.tenantId(), SOURCE, e.refundId(), SOURCE);
+            var sent = vouchers.mirror(e.tenantId(), SOURCE, e.refundId(), SOURCE);
             if (sent.isEmpty()) {
                 return;
             }
-            entries = store.entries(e.tenantId(), sent.get().id()).stream()
-                    .map(x -> new Entry(x.ledgerId(), "DR".equals(x.side()) ? "CR" : "DR", x.amount())).toList();
+            entries = sent.get();
         } else {
-            String upi = store.modeLedger(e.tenantId(), "UPI");
-            UUID cash = store.systemLedger(e.tenantId(), rules.code(e.tenantId(), "SALE", "CASH", e.on()), userId, now);
-            UUID online = store.systemLedger(e.tenantId(),
+            String upi = vouchers.modeLedger(e.tenantId(), "UPI");
+            UUID cash = vouchers.systemLedger(e.tenantId(), rules.code(e.tenantId(), "SALE", "CASH", e.on()), userId, now);
+            UUID online = vouchers.systemLedger(e.tenantId(),
                     upi == null ? rules.code(e.tenantId(), "SALE", "CLEARING", e.on()) : upi, userId, now);
             entries = List.of(new Entry(cash, "DR", e.amount()), new Entry(online, "CR", e.amount()));
         }
         String narration = (e.failed() ? "Failed online refund of credit note " : "Online refund of credit note ") + e.creditNoteNo();
-        UUID voucher = store.insert(e.tenantId(), e.branchId(), type, e.on(), SOURCE, e.refundId(), narration, entries, userId, now);
+        UUID voucher = vouchers.insert(e.tenantId(), e.branchId(), type, e.on(), SOURCE, e.refundId(), narration, entries, userId, now);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.VOUCHER, voucher, narration).after(Map.of("type", type, "lines", 2)));
     }
 }
