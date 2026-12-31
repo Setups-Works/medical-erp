@@ -9,13 +9,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.MappedSuperclass;
 import jakarta.persistence.Version;
 
+import org.springframework.data.domain.Persistable;
+
 /**
  * A tenant's own row: UUIDv7 key, {@code tenant_id}, audit columns and the optimistic lock (DATA_MODEL.md §1).
- * {@code version} is an object on purpose: null means "not saved yet", so Spring Data inserts a new entity straight away
- * instead of looking for it first (the key is always set).
+ * {@code version} is an object on purpose: null means "not saved yet". {@link #isNew} tells Spring Data so (it would ask
+ * {@link #getVersion}, which never answers null): a new entity is inserted as it is, not looked for first and copied.
  */
 @MappedSuperclass
-public abstract class TenantScopedEntity {
+public abstract class TenantScopedEntity implements Persistable<UUID> {
 
     @Id
     private UUID id;
@@ -44,7 +46,12 @@ public abstract class TenantScopedEntity {
     }
 
     protected TenantScopedEntity(UUID tenantId, UUID by, Instant now) {
-        this.id = Uuids.v7();
+        this(Uuids.v7(), tenantId, by, now);
+    }
+
+    /** For a row whose id was handed out before it is saved. */
+    protected TenantScopedEntity(UUID id, UUID tenantId, UUID by, Instant now) {
+        this.id = id;
         this.tenantId = tenantId;
         this.createdAt = stored(now);
         this.createdBy = by;
@@ -63,6 +70,12 @@ public abstract class TenantScopedEntity {
         return now.truncatedTo(ChronoUnit.MICROS);
     }
 
+    @Override
+    public boolean isNew() {
+        return version == null;
+    }
+
+    @Override
     public UUID getId() {
         return id;
     }
