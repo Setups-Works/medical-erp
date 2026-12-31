@@ -15133,7 +15133,7 @@ export interface paths {
         put?: never;
         /**
          * Send one bill made offline
-         * @description payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total} block: a bill priced offline gets no offers, and a different server total quarantines it. Replays return the same result.
+         * @description payload is the POS bill request as the exact JSON text the device signed, with an optional offline {priced,total,docNo} block: a bill priced offline gets no offers, a different server total quarantines it, and docNo is the number the computer printed from its own series. With kind RETURN it is a sales return taken offline: {kind,branchId,invoiceId or billKey,reasonCode,returnLines[{lineNo,qty,saleable}],offline{total,docNo}}, refunded in cash; it needs returns.sales.manage. Replays return the same result.
          */
         post: operations["sendOfflineBill"];
         delete?: never;
@@ -15210,7 +15210,7 @@ export interface paths {
         put?: never;
         /**
          * What changed in the counter's offline copy
-         * @description The computer sends the hash of each part it holds and gets the copy's settings and only the parts that differ; a part with no medicines is to be removed. It changes nothing.
+         * @description The computer sends the hash of each part it holds and gets the copy's settings and only the parts that differ; a part with no medicines is to be removed. Send customersHash and returnsHash to also get extras: the computer's own number series, the customers it may bill (party.customer.view) and the bills it may take goods back from (returns.sales.manage).
          */
         post: operations["offlineCatalogueChanges"];
         delete?: never;
@@ -36434,6 +36434,7 @@ export interface components {
             id?: string;
             /** Format: date-time */
             issuedAt?: string;
+            kind?: string;
             reasonCode?: string;
             reasonText?: string;
             /** Format: date-time */
@@ -36493,14 +36494,33 @@ export interface components {
         };
         OfflineCatalogueChanges: {
             catalogue?: components["schemas"]["OfflineCatalogue"];
+            extras?: components["schemas"]["OfflineExtras"];
             parts?: components["schemas"]["OfflinePart"][];
         };
         OfflineCatalogueChangesRequest: {
             /** Format: uuid */
             branchId?: string;
+            customersHash?: string;
             /** Format: uuid */
             deviceId?: string;
             parts: components["schemas"]["OfflineHeldPart"][];
+            returnsHash?: string;
+        };
+        OfflineCustomer: {
+            creditLeft?: string;
+            /** Format: uuid */
+            id?: string;
+            maxDiscountPct?: string;
+            name?: string;
+            phone?: string;
+        };
+        OfflineExtras: {
+            credit?: components["schemas"]["OfflineOption"];
+            customers?: components["schemas"]["OfflineCustomer"][];
+            customersHash?: string;
+            returns?: components["schemas"]["OfflineReturnRules"];
+            returnsHash?: string;
+            series?: components["schemas"]["OfflineNumberSeries"][];
         };
         OfflineHeldPart: {
             hash: string;
@@ -36531,6 +36551,18 @@ export interface components {
             schedule?: string;
             unitsPerPack?: string;
         };
+        OfflineNumberSeries: {
+            docType?: string;
+            /** Format: date */
+            from?: string;
+            /** Format: int64 */
+            nextValue?: number;
+            /** Format: int32 */
+            padding?: number;
+            start?: string;
+            /** Format: date */
+            to?: string;
+        };
         OfflineOption: {
             code?: string;
             label?: string;
@@ -36540,6 +36572,35 @@ export interface components {
             items?: components["schemas"]["OfflineItem"][];
             /** Format: int32 */
             no?: number;
+        };
+        OfflineReturnBill: {
+            customerName?: string;
+            /** Format: date */
+            docDate?: string;
+            docNo?: string;
+            /** Format: uuid */
+            id?: string;
+            /** Format: uuid */
+            key?: string;
+            lines?: components["schemas"]["OfflineReturnLine"][];
+        };
+        OfflineReturnLine: {
+            batchNo?: string;
+            itemName?: string;
+            /** Format: int32 */
+            lineNo?: number;
+            qty?: string;
+            returnedQty?: string;
+            total?: string;
+        };
+        OfflineReturnReason: {
+            code?: string;
+            label?: string;
+        };
+        OfflineReturnRules: {
+            approvalAbove?: string;
+            bills?: components["schemas"]["OfflineReturnBill"][];
+            reasons?: components["schemas"]["OfflineReturnReason"][];
         };
         OfflineSaltPair: {
             otherSalt?: string;

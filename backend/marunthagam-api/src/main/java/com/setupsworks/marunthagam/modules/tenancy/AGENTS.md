@@ -52,7 +52,8 @@ audit::api (records set-up changes: business, company, licences, branches, books
   can never outgrow its digits (400 …_VALUE_TOO_LARGE; allocator 409 …_EXHAUSTED); branch, document type and FY are fixed after creation
   (PUT takes none of them); never deleted, only inactive, and an inactive series issues nothing; unchanged save = no version or audit entry;
   the FY in the number is the start and end year of its dates; closed financial years are not blocked.
-- Not built: device registry and device blocks for offline sync, creating default series at branch / FY creation, any consumer of the
+- ADR-0034: `NumberSeriesFacade.forDevice` makes a computer's own series on demand (`meno.numbering.device`), and `issued` records a number that computer gave out (`TENANCY_DEVICE_NUMBER_INVALID` when it isn't its own).
+- Not built: creating default series at branch / FY creation, any consumer of the
   allocator (no documents exist yet), a per-document-type default prefix.
 
 ## Built so far (03-12-2026, Purchase orders support, Hub BE #1102)

@@ -15,6 +15,7 @@ import java.util.stream.Collectors;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules;
 import com.setupsworks.marunthagam.modules.returns.repository.OfflineReturnStore;
 import com.setupsworks.marunthagam.modules.returns.repository.OfflineReturnStore.Row;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore;
@@ -131,20 +132,27 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_OFFLINE_NOT_PAID_IN_MONEY",
                     "This bill was on credit or paid with a voucher, so its return can't be a cash refund.");
         }
-        Map<Integer, UUID> sold = returns.invoiceLines(tenantId, invoiceId).stream()
-                .collect(Collectors.toMap(SalesReturnStore.InvoiceLine::lineNo, SalesReturnStore.InvoiceLine::id));
+        Map<Integer, SalesReturnStore.InvoiceLine> sold = returns.invoiceLines(tenantId, invoiceId).stream()
+                .collect(Collectors.toMap(SalesReturnStore.InvoiceLine::lineNo, l -> l));
         List<SalesReturnDraftService.NewLine> lines = new ArrayList<>();
+        BigDecimal ours = BigDecimal.ZERO;
         for (Line l : p.returnLines()) {
-            lines.add(new SalesReturnDraftService.NewLine(sold.get(l.lineNo()), l.qty(), l.saleable() ? "SALEABLE" : "NOT_SALEABLE"));
+            SalesReturnStore.InvoiceLine line = sold.get(l.lineNo());
+            lines.add(new SalesReturnDraftService.NewLine(line == null ? null : line.id(), l.qty(), l.saleable() ? "SALEABLE" : "NOT_SALEABLE"));
+            // A missing line or a bad quantity is refused by name when the return is saved.
+            if (line != null && l.qty() != null && QTY.matcher(l.qty()).matches()) {
+                ours = ours.add(SalesReturnRules.prorate(line.lineTotal(), new BigDecimal(l.qty()), line.qty()));
+            }
         }
-        ReturnDetail draft = drafts.create(new SalesReturnDraftService.NewReturn(invoiceId, p.reasonCode(),
-                "Taken while the counter was offline", lines), document.key(), day).salesReturn();
-        BigDecimal ours = new BigDecimal(draft.net()).setScale(2, RoundingMode.HALF_UP);
+        ours = ours.setScale(2, RoundingMode.HALF_UP);
+        // Before anything is saved: a draft would already count as goods taken back.
         if (!reviewed && ours.compareTo(p.offline().total()) != 0) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_OFFLINE_TOTAL_MISMATCH",
                     "The counter gave back ₹" + p.offline().total().toPlainString() + " but the server comes to ₹" + ours.toPlainString()
                             + ". Check the return before posting it.");
         }
+        ReturnDetail draft = drafts.create(new SalesReturnDraftService.NewReturn(invoiceId, p.reasonCode(),
+                "Taken while the counter was offline", lines), document.key(), day).salesReturn();
         String number = p.offline().docNo();
         try {
             return posted(draft, document, day, number);
@@ -156,6 +164,7 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
         }
     }
 
+    private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("\\d{1,9}(\\.\\d{1,4})?");
     private static final java.util.Set<String> NUMBER_PROBLEMS = java.util.Set.of("RETURNS_OFFLINE_NUMBER_USED", "TENANCY_DEVICE_NUMBER_INVALID");
 
     private Posted posted(ReturnDetail draft, Envelope document, LocalDate day, String number) {

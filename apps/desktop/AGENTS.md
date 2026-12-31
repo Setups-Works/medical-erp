@@ -78,6 +78,7 @@ The web pages arrive with the static build, so a new page needs nothing here. Th
 - Packaging fuses: asar only, asar integrity validation, no `runAsNode` / inspect arguments. Code signing needs the certificate secrets (outside the repo).
 - SEC-02: `signing.ts` (Ed25519, key kept through the vault) and `outbox.ts` (signed bills, encrypted, removed only when the server answers): `window.meno.offline.{add,pending,remove}`.
 - DSK-02 (ADR-0033): `offlineStore.ts` keeps the branch copy (SQLite) and who is signed in (vault): `window.meno.catalogue.{save,apply,load,clear}` and `window.meno.session.{save,load,clear}`. Input is size- and shape-checked. Search, pricing and the sync loop live in `apps/web` (`features/pos/offline`, `features/offline`).
+- ADR-0034: `offline.issue` signs a document, gives it the computer's next number and keeps it in one transaction; `held.{put,list,remove}` keeps bills on hold (not signed: they move no stock or money).
 - `src/offline/db/localDb.ts`: `offline.db` holds the copy in parts and one row per waiting bill. Values are AES-256-GCM encrypted with a key the vault keeps. Each change is one transaction. A damaged file is put aside, never deleted; a busy one is left alone. The waiting bills are also kept in the older vault file, so an older version of the app, or this one after damage, still finds them. `node:sqlite` is experimental: run its tests and `smoke` at each Electron upgrade.
 
 ## Rules

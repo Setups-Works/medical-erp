@@ -15673,6 +15673,24 @@ const offlineCopy = (tenant: MockTenant, user: MockUser) => ({
   tenders: [["CASH", "Cash"], ["UPI", "UPI"], ["CARD", "Card"]].map(([code, label]) => ({ code, label })), genders: [], interactions: [], truncated: false,
   items: POS_ITEMS.map(({ barcode, ...i }) => ({ ...i, code: i.name.slice(0, 4).toUpperCase(), barcodes: [barcode], salts: [i.composition.split(" ")[0]!.toLowerCase()], maxDiscountPct: "100", cessRate: "0", reservedQty: "0", discontinued: false })),
 });
+/** ADR-0034: the computer's own numbers, two synthetic customers and one recent bill. */
+const offlineExtras = (asked: Record<string, unknown>) => {
+  const year = Number(offerToday().slice(0, 4)) - (offerToday().slice(5, 7) < "04" ? 1 : 0);
+  const yy = `${String(year).slice(2)}-${String(year + 1).slice(2)}`;
+  const series = [["INV", "D1"], ["CN", "R1"]].map(([docType, prefix]) => ({ docType, from: `${year}-04-01`, to: `${year + 1}-03-31`, start: `${prefix}/${yy}/`, padding: 5, nextValue: 1 }));
+  const customers = [
+    { id: "c0ff1111-0000-4000-8000-000000000001", name: "Asha Synthetic", phone: "9876500011", creditLeft: "300" },
+    { id: "c0ff1111-0000-4000-8000-000000000002", name: "Bala Synthetic", phone: "9876500022", creditLeft: null },
+  ];
+  const returns = {
+    reasons: SALES_RETURN_REASONS.map(([code, label]) => ({ code, label })), approvalAbove: null,
+    bills: [{ id: "b1110000-0000-4000-8000-000000000001", key: "b1110000-0000-4000-8000-0000000000aa", docNo: `INV/${yy}/000041`, docDate: offerToday(), customerName: "Synthetic Buyer", lines: [{ lineNo: 1, itemName: "Synthetic Tablet", batchNo: "SYN1", qty: "2", returnedQty: "0", total: "100" }] }],
+  };
+  return {
+    series, credit: { code: "CREDIT", label: "Credit (pay later)" }, customersHash: "mock-c", returnsHash: "mock-r",
+    customers: asked.customersHash === "mock-c" ? null : customers, returns: asked.returnsHash === "mock-r" ? null : returns,
+  };
+};
 const posHandlers = [
   // DSK-02: the desktop counter's offline copy of the branch, and the bills it sends when the connection returns.
   http.get(`${API}/pos/offline-catalogue`, withAuth(({ tenant, user }) => (canBill(user) ? HttpResponse.json(offlineCopy(tenant, user)) : denied()))),
@@ -15680,8 +15698,9 @@ const posHandlers = [
   http.post(`${API}/pos/offline-catalogue/changes`, withAuth(async ({ request, tenant, user }) => {
     if (!canBill(user)) return denied();
     const { items, ...catalogue } = offlineCopy(tenant, user);
-    const has = ((await body(request)).parts as { no: number; hash: string }[]).some((p) => p.no === 0 && p.hash === `mock-${items.length}`);
-    return HttpResponse.json({ catalogue: { ...catalogue, items: [] }, parts: has ? [] : [{ no: 0, hash: `mock-${items.length}`, items }] });
+    const asked = await body(request);
+    const has = (asked.parts as { no: number; hash: string }[]).some((p) => p.no === 0 && p.hash === `mock-${items.length}`);
+    return HttpResponse.json({ catalogue: { ...catalogue, items: [] }, parts: has ? [] : [{ no: 0, hash: `mock-${items.length}`, items }], extras: offlineExtras(asked) });
   })),
   http.post(`${API}/pos/offline-bills`, withAuth(async ({ user }) => (canBill(user) ? HttpResponse.json({ status: "POSTED" }) : denied()))),
   http.get(`${API}/pos/options`, withAuth(({ tenant, user }) => (canBill(user)

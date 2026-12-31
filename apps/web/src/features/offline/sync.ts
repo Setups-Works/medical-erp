@@ -3,8 +3,9 @@
  * counter's branch, of which only the parts that changed travel (ADR-0033). Safe to call at any time: passes don't
  * overlap, sending is idempotent by the bill's key, and the copy changes whole or not at all.
  */
-import { isApiError, type OfflineCatalogue } from "@marunthagam/api-client";
+import { isApiError } from "@marunthagam/api-client";
 import { toast } from "sonner";
+import { loadHeld, sendHeld } from "@/features/pos/offline/held";
 import { sendWaitingBills } from "@/features/pos/offlineQueue";
 import { api } from "@/lib/api";
 import { deviceBridge, type CopyChange } from "@/lib/desktopDevice";
@@ -12,6 +13,7 @@ import { sessionStore } from "@/lib/session";
 import { isPractising } from "@/stores/practice";
 import { mergeCopy, readCopy, type HeldPart } from "./copy";
 import { offlineStore } from "./store";
+import type { OfflineCopy } from "./types";
 
 /** The parts behind the copy in the store; empty: take it whole. */
 let held: HeldPart[] = [];
@@ -26,16 +28,17 @@ export async function loadOffline(): Promise<void> {
   let catalogue = copy?.catalogue ?? null;
   if (catalogue && user && (catalogue.userId !== user.id || catalogue.tenantId !== user.tenantId)) catalogue = null;
   held = catalogue ? copy!.parts : [];
-  offlineStore.set({ catalogue, refreshedAt: catalogue?.generatedAt ?? null, waiting: pending.map((b) => b.payload), loaded: true });
+  offlineStore.set({ catalogue, refreshedAt: catalogue?.generatedAt ?? null, waiting: pending, loaded: true });
+  await loadHeld();
 }
 
 async function reloadWaiting(): Promise<void> {
   const pending = (await deviceBridge()?.offline?.pending()) ?? [];
-  offlineStore.set({ waiting: pending.map((b) => b.payload) });
+  offlineStore.set({ waiting: pending });
 }
 
 /** Whether the copy is due for another look: none yet, older than the server asks, or taken for someone else. */
-export function refreshDue(c: OfflineCatalogue | null, now: number): boolean {
+export function refreshDue(c: OfflineCopy | null, now: number): boolean {
   return !c || now - Date.parse(c.generatedAt ?? "") >= (c.refreshSeconds ?? 0) * 1000;
 }
 
@@ -51,7 +54,7 @@ async function refreshCatalogue(): Promise<void> {
   if (await bridge.catalogue.save(JSON.stringify({ catalogue }))) show(catalogue, []);
 }
 
-function show(catalogue: OfflineCatalogue, parts: HeldPart[]): void {
+function show(catalogue: OfflineCopy, parts: HeldPart[]): void {
   held = parts;
   offlineStore.set({ catalogue, refreshedAt: catalogue.generatedAt ?? null });
 }
@@ -60,16 +63,18 @@ function show(catalogue: OfflineCatalogue, parts: HeldPart[]): void {
 async function refreshParts(apply: (change: CopyChange) => Promise<boolean>, deviceId: string): Promise<boolean> {
   const user = sessionStore.get()?.user;
   const last = offlineStore.get().catalogue;
-  let from = last && last.userId === user?.id && last.tenantId === user?.tenantId ? held : [];
+  const mine = last && last.userId === user?.id && last.tenantId === user?.tenantId;
+  let from = mine ? held : [];
+  let extras = mine ? last.extras : undefined;
   for (;;) {
     let changes;
     try {
-      changes = await api.post("/api/v1/pos/offline-catalogue/changes", { body: { deviceId, parts: from.map(({ no, hash }) => ({ no, hash })) } });
+      changes = await api.post("/api/v1/pos/offline-catalogue/changes", { body: { deviceId, parts: from.map(({ no, hash }) => ({ no, hash })), customersHash: extras?.customersHash ?? "", returnsHash: extras?.returnsHash ?? "" } });
     } catch (e) {
       if (isApiError(e) && (e.status === 404 || e.status === 405)) return false;
       throw e;
     }
-    const next = mergeCopy(from, changes);
+    const next = mergeCopy(from, changes, extras);
     if (await apply(next.change)) {
       show(next.catalogue, next.parts);
       return true;
@@ -77,6 +82,7 @@ async function refreshParts(apply: (change: CopyChange) => Promise<boolean>, dev
     // What is on the disk isn't what this window thought (another window refreshed it): once more, whole.
     if (from.length === 0) return true;
     from = [];
+    extras = undefined;
   }
 }
 
@@ -93,6 +99,7 @@ export function syncNow(force = false): Promise<void> {
       // Restored without a connection there is no access token yet; this fetches one from the sign-in cookie.
       if (!sessionStore.accessToken() && !(await api.refresh())) return;
       const { sent, heldBack } = await sendWaitingBills();
+      await sendHeld();
       if (sent > 0) toast.success(`${sent} saved bill${sent === 1 ? "" : "s"} sent.`);
       if (heldBack > 0) {
         offlineStore.set({ heldBack: offlineStore.get().heldBack + heldBack });

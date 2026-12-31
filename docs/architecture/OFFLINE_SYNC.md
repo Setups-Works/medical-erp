@@ -4,15 +4,19 @@
 
 ## 0. What is built (DSK-02, POS-15, 24-12-2026)
 
-Sections 1 to 8 are the design. This is what the code does today (ADR-0029, ADR-0033).
+Sections 1 to 8 are the design. This is what the code does today (ADR-0029, ADR-0033, ADR-0034).
 
 - **Copy:** `GET /api/v1/pos/offline-catalogue` (`sales.bill.create`, the registered device's branch): medicines with sellable batches, rates, GST and cess, barcodes, salts and listed interactions, the person's discount limit per medicine, counter settings. Kept in SQLite, every value encrypted, refreshed while online (every 5 minutes, after a bill and on Sync now). A refresh is `POST /api/v1/pos/offline-catalogue/changes`: the computer sends the hash of each part it holds and gets only the parts that changed. Not billable from after 72 hours or with the clock set back.
-- **Counter:** when the server doesn't answer, search and pricing come from the copy (`@marunthagam/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Walk-in bills with cash, UPI or card only.
-- **Refused offline** because only the server can check or price them: medicines needing a prescription or a schedule register, medicines with no GST rate or whose rate has ended, saved customers, credit, gift vouchers, coupons, offers, loyalty and member benefits, services, kits, substitutes, held bills, discount approval, returns.
-- **Bill:** signed, kept in the outbox, printed as a provisional slip with no number. The server numbers it when it arrives; it applies no offers to a bill priced offline, and holds it back (quarantine) if its total differs.
+- **Counter:** when the server doesn't answer, search and pricing come from the copy (`@marunthagam/billing-engine` `counterBill`, vectors `pricing/counter.json`). Waiting bills reduce the stock shown. Cash, UPI and card; credit to a saved customer the computer knows.
+- **Refused offline** because only the server can check or price them: medicines needing a prescription or a schedule register, medicines with no GST rate or whose rate has ended, customers with a health record (or of another state when GST goes by the customer's state), gift vouchers, coupons, offers, loyalty and member benefits, services, kits, substitutes, discount approval, returns above the approval limit, of older bills or of credit bills.
+- **Numbers:** each computer has its own INV and CN series per financial year (`D1/26-27/00001`, `R1/…`), made by the server the first time the computer asks and shown on /admin/number-series. The desktop app gives the next number in the same database step that keeps the signed document, so a number is never given twice. The server takes that number, or holds the document back when it is already used or not that computer's; a manager's retry then gives the branch's next number. A bill whose online save got no answer has no number of its own: the server may already have numbered it.
+- **Credit:** the copy holds up to 5,000 customers (name, phone, credit left, own discount cap) for people with `party.customer.view`. Credit left counts the waiting bills. A bill that turns out to be past the limit is still posted, since the goods are gone; the people who may grant overrides are told.
+- **Returns:** against bills of the last 7 days that were paid in money, and bills still waiting on this computer. Cash refund only, needs `returns.sales.manage`. Sent to the same endpoint as bills with `"kind":"RETURN"` and posted by the ordinary return services on the day it was taken.
+- **Held bills:** F6 and F7 work on bills held on this computer; they go to the branch's held bills when the connection returns. Bills held online can't be recalled offline.
+- **Bill:** signed, kept in the outbox, printed as a provisional slip with its number. The server applies no offers to a bill priced offline, and holds it back (quarantine) if its total differs.
 - **Restart without a connection:** stays signed in as before (no offline password).
 - **Status bar:** online/offline, the copy's time, waiting bills, Sync now (Ctrl+Alt+S), sync issues (Ctrl+Alt+Y).
-- **Not built:** `/sync/push`, a number series per device, offline held bills, returns and day-end, credit sales, the conflict policies of §5 (today a bill the server can't post is quarantined for a manager), PIN sign-in.
+- **Not built:** `/sync/push`, offline day-end, the other conflict policies of §5 (a document the server can't post is quarantined for a manager), PIN sign-in.
 
 ## 1. Scope — what works offline
 

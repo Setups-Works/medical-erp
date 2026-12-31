@@ -15,7 +15,8 @@ meno-offline-bill/v1
 ```
 
 - The payload is signed and sent as the same string, so no canonical JSON step is needed.
-- The payload may hold `"offline": {"priced": true|false, "total": "224.00"}`: whether the counter priced it from its offline copy, and what the customer paid. It is inside the signed bytes.
+- The payload may hold `"offline": {"priced": true|false, "total": "224.00", "docNo": "D1/26-27/00001", "lines": […]}`: whether the counter priced it from its offline copy, what the customer paid, the number the computer printed, and the lines as sold (for returns on the same computer; the server ignores them). It is inside the signed bytes.
+- A sales return is signed the same way. Its payload has `"kind": "RETURN"`, `branchId`, `invoiceId` or `billKey`, `reasonCode`, `returnLines: [{lineNo, qty, saleable}]` and `offline: {total, docNo}`.
 - Signature: base64. Sent with `POST /api/v1/pos/offline-bills`.
 
 `offline-bill-vector.json` is checked by the server (`OfflineSignatureTest`) and the desktop app (`signing.test.ts`).

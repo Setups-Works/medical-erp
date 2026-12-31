@@ -32905,9 +32905,12 @@ paths:
       - Offline bills
     post:
       description: "payload is the POS bill request as the exact JSON text the device\
-        \ signed, with an optional offline {priced,total} block: a bill priced offline\
-        \ gets no offers, and a different server total quarantines it. Replays return\
-        \ the same result."
+        \ signed, with an optional offline {priced,total,docNo} block: a bill priced\
+        \ offline gets no offers, a different server total quarantines it, and docNo\
+        \ is the number the computer printed from its own series. With kind RETURN\
+        \ it is a sales return taken offline: {kind,branchId,invoiceId or billKey,reasonCode,returnLines[{lineNo,qty,saleable}],offline{total,docNo}},\
+        \ refunded in cash; it needs returns.sales.manage. Replays return the same\
+        \ result."
       operationId: sendOfflineBill
       requestBody:
         content:
@@ -33014,9 +33017,11 @@ paths:
       - Offline bills
   /api/v1/pos/offline-catalogue/changes:
     post:
-      description: The computer sends the hash of each part it holds and gets the
-        copy's settings and only the parts that differ; a part with no medicines is
-        to be removed. It changes nothing.
+      description: "The computer sends the hash of each part it holds and gets the\
+        \ copy's settings and only the parts that differ; a part with no medicines\
+        \ is to be removed. Send customersHash and returnsHash to also get extras:\
+        \ the computer's own number series, the customers it may bill (party.customer.view)\
+        \ and the bills it may take goods back from (returns.sales.manage)."
       operationId: offlineCatalogueChanges
       requestBody:
         content:
@@ -79413,6 +79418,8 @@ components:
         issuedAt:
           type: string
           format: date-time
+        kind:
+          type: string
         reasonCode:
           type: string
         reasonText:
@@ -79538,6 +79545,8 @@ components:
       properties:
         catalogue:
           $ref: "#/components/schemas/OfflineCatalogue"
+        extras:
+          $ref: "#/components/schemas/OfflineExtras"
         parts:
           type: array
           items:
@@ -79548,6 +79557,9 @@ components:
         branchId:
           type: string
           format: uuid
+        customersHash:
+          type: string
+          pattern: "[A-Za-z0-9_-]{0,64}"
         deviceId:
           type: string
           format: uuid
@@ -79557,8 +79569,44 @@ components:
             $ref: "#/components/schemas/OfflineHeldPart"
           maxItems: 4096
           minItems: 0
+        returnsHash:
+          type: string
+          pattern: "[A-Za-z0-9_-]{0,64}"
       required:
       - parts
+    OfflineCustomer:
+      type: object
+      properties:
+        creditLeft:
+          type: string
+        id:
+          type: string
+          format: uuid
+        maxDiscountPct:
+          type: string
+        name:
+          type: string
+        phone:
+          type: string
+    OfflineExtras:
+      type: object
+      properties:
+        credit:
+          $ref: "#/components/schemas/OfflineOption"
+        customers:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineCustomer"
+        customersHash:
+          type: string
+        returns:
+          $ref: "#/components/schemas/OfflineReturnRules"
+        returnsHash:
+          type: string
+        series:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineNumberSeries"
     OfflineHeldPart:
       type: object
       properties:
@@ -79623,6 +79671,25 @@ components:
           type: string
         unitsPerPack:
           type: string
+    OfflineNumberSeries:
+      type: object
+      properties:
+        docType:
+          type: string
+        from:
+          type: string
+          format: date
+        nextValue:
+          type: integer
+          format: int64
+        padding:
+          type: integer
+          format: int32
+        start:
+          type: string
+        to:
+          type: string
+          format: date
     OfflineOption:
       type: object
       properties:
@@ -79642,6 +79709,62 @@ components:
         "no":
           type: integer
           format: int32
+    OfflineReturnBill:
+      type: object
+      properties:
+        customerName:
+          type: string
+        docDate:
+          type: string
+          format: date
+        docNo:
+          type: string
+        id:
+          type: string
+          format: uuid
+        key:
+          type: string
+          format: uuid
+        lines:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineReturnLine"
+    OfflineReturnLine:
+      type: object
+      properties:
+        batchNo:
+          type: string
+        itemName:
+          type: string
+        lineNo:
+          type: integer
+          format: int32
+        qty:
+          type: string
+        returnedQty:
+          type: string
+        total:
+          type: string
+    OfflineReturnReason:
+      type: object
+      properties:
+        code:
+          type: string
+        label:
+          type: string
+    OfflineReturnRules:
+      type: object
+      properties:
+        approvalAbove:
+          type: string
+        bills:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineReturnBill"
+        reasons:
+          type: array
+          items:
+            $ref: "#/components/schemas/OfflineReturnReason"
     OfflineSaltPair:
       type: object
       properties:

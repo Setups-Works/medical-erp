@@ -604,3 +604,5 @@ Write screens in plain English as before. JSX is compiled against `@marunthagam/
 ## Look-up fields (PIN, IFSC, HSN)
 
 Reuse `PinLookup`, `IfscLookup` and `HsnFetch` (**Get GST**); rules in `docs/design/DESIGN_LANGUAGE.md` → Look-up fields.
+
+Offline counter (ADR-0034): `features/pos/offline/{customers,returns,held}.ts`. Every part is optional: show credit, returns and hold offline only when the copy (`extras`) or the desktop bridge (`issue`, `held`) has them. A bill whose online save was tried must never get a number of this computer's own.
