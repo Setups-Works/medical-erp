@@ -8,18 +8,27 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.party.api.MergedParty;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
-import com.setupsworks.marunthagam.modules.sales.repository.CustomerSalesSetupStore;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.party.api.MergedParty;
+import com.setupsworks.marunthagam.modules.sales.domain.CustomerSalesSetup;
+import com.setupsworks.marunthagam.modules.sales.domain.MasterKind;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesSetupRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.RateLevelResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesChoiceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesSetupResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.DocumentMasterMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.CustomerSalesSetupRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.DocumentMasterRepository;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -30,71 +39,80 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CustomerSalesSetupService {
 
-    static final String VIEW = "party.customer.view";
-    static final String EDIT = "party.customer.create";
+    private static final String LEVELS = "rate_level";
 
-    private final CustomerSalesSetupStore store;
+    private final CustomerSalesSetupRepository setups;
+    private final DocumentMasterRepository masters;
+    private final DocumentMasterMapper mapper;
+    private final LookupLists lookups;
     private final CustomerLookup customers;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    CustomerSalesSetupService(CustomerSalesSetupStore store, CustomerLookup customers, PermissionChecker permissions,
-            AuditRecorder audit, Clock clock) {
-        this.store = store;
+    CustomerSalesSetupService(CustomerSalesSetupRepository setups, DocumentMasterRepository masters,
+            DocumentMasterMapper mapper, LookupLists lookups, CustomerLookup customers, AuditRecorder audit, Clock clock) {
+        this.setups = setups;
+        this.masters = masters;
+        this.mapper = mapper;
+        this.lookups = lookups;
         this.customers = customers;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** What is set, and what can be picked (inactive routes and salesmen only when already set). */
-    public record SalesSetup(String rateLevel, UUID routeId, UUID salesmanId, Long version,
-            List<CustomerSalesSetupStore.Level> rateLevels, List<CustomerSalesSetupStore.Choice> routes,
-            List<CustomerSalesSetupStore.Choice> salesmen, UUID agentId, String salesmanCommissionPercent,
-            String agentCommissionPercent, List<CustomerSalesSetupStore.Choice> agents) {
-    }
-
     @Transactional(readOnly = true)
-    public SalesSetup get(UUID customerId) {
-        permissions.require(VIEW);
+    public SalesSetupResponse get(UUID customerId) {
         UUID tenantId = TenantContext.requireTenantId();
         customer(tenantId, customerId);
-        return view(tenantId, store.find(tenantId, customerId).orElse(null));
+        return view(tenantId, setups.findByTenantIdAndId(tenantId, customerId).orElse(null));
     }
 
+    /** {@code version}: null while nothing is set. */
     @Transactional
-    public SalesSetup save(UUID customerId, String rateLevel, UUID routeId, UUID salesmanId, Long version, UUID agentId,
-            BigDecimal salesmanPercent, BigDecimal agentPercent) {
-        permissions.require(EDIT);
+    public SalesSetupResponse save(UUID customerId, SalesSetupRequest r, Long version) {
         UUID tenantId = TenantContext.requireTenantId();
         CustomerLookup.CustomerRef customer = customer(tenantId, customerId);
         if (customer.merged()) {
             throw MergedParty.refusal();
         }
-        CustomerSalesSetupStore.Row current = store.find(tenantId, customerId).orElse(null);
-        if (!Objects.equals(current == null ? null : current.version(), version)) {
+        CustomerSalesSetup current = setups.findForUpdate(tenantId, customerId).orElse(null);
+        if (!Objects.equals(current == null ? null : current.getVersion(), version)) {
             throw conflict();
         }
-        String level = rateLevel == null || rateLevel.isBlank() ? null : rateLevel;
-        if (level != null && store.levels().stream().noneMatch(l -> l.code().equals(level))) {
+        String level = r.rateLevel() == null || r.rateLevel().isBlank() ? null : r.rateLevel();
+        if (level != null && !lookups.contains(LEVELS, level)) {
             throw bad("SALES_RATE_LEVEL_INVALID", "Choose a price level from the list.");
         }
-        pick(store.routes(tenantId), routeId, current == null ? null : current.routeId(), "SALES_ROUTE_INVALID",
-                "Choose an active route.");
-        pick(store.salesmen(tenantId), salesmanId, current == null ? null : current.salesmanId(),
+        pick(tenantId, MasterKind.ROUTES, r.routeId(), current == null ? null : current.getRouteId(),
+                "SALES_ROUTE_INVALID", "Choose an active route.");
+        pick(tenantId, MasterKind.SALESMEN, r.salesmanId(), current == null ? null : current.getSalesmanId(),
                 "SALES_SALESMAN_INVALID", "Choose an active salesman.");
-        pick(store.agents(tenantId), agentId, current == null ? null : current.agentId(), "SALES_AGENT_INVALID",
-                "Choose an active agent.");
-        var next = new CustomerSalesSetupStore.Row(level, routeId, salesmanId, 0, agentId,
-                percent(salesmanPercent, salesmanId, "salesman"), percent(agentPercent, agentId, "agent"));
-        if (!store.save(tenantId, customerId, next, version, TenantContext.userId().orElse(null), clock.instant())) {
-            throw conflict();
+        pick(tenantId, MasterKind.AGENTS, r.agentId(), current == null ? null : current.getAgentId(),
+                "SALES_AGENT_INVALID", "Choose an active agent.");
+        var next = new CustomerSalesSetup.Details(level, r.routeId(), r.salesmanId(), r.agentId(),
+                percent(r.salesmanCommissionPercent(), r.salesmanId(), "salesman"),
+                percent(r.agentCommissionPercent(), r.agentId(), "agent"));
+        Map<String, Object> before = values(current);
+        UUID by = TenantContext.userId().orElse(null);
+        CustomerSalesSetup saved = current;
+        if (saved == null) {
+            saved = new CustomerSalesSetup(tenantId, customerId, next, by, clock.instant());
+            try {
+                setups.saveAndFlush(saved);
+            } catch (DataIntegrityViolationException e) {
+                if (String.valueOf(e.getMostSpecificCause().getMessage()).contains("customer_sales_setup_pkey")) {
+                    throw conflict(); // someone else set it at the same moment
+                }
+                throw e;
+            }
+        } else {
+            saved.change(next, by, clock.instant());
+            setups.flush();
         }
         audit.record(AuditEvent.of(current == null ? AuditAction.CREATE : AuditAction.UPDATE,
                 AuditEntity.CUSTOMER_SALES_SETUP, customerId, "Set route and salesman of " + customer.name())
-                .before(values(current)).after(values(next)));
-        return view(tenantId, store.find(tenantId, customerId).orElseThrow());
+                .before(before).after(values(saved)));
+        return view(tenantId, saved);
     }
 
     /** A customer's own commission %: 0 to 100 with up to 2 decimals, only with the person it belongs to. */
@@ -113,38 +131,44 @@ public class CustomerSalesSetupService {
 
     private CustomerLookup.CustomerRef customer(UUID tenantId, UUID id) {
         return customers.find(tenantId, id).filter(c -> !customers.isRetail(tenantId, id))
-                .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_CUSTOMER_NOT_FOUND",
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_CUSTOMER_NOT_FOUND",
                         "This wholesale customer doesn't exist."));
     }
 
-    private static void pick(List<CustomerSalesSetupStore.Choice> choices, UUID wanted, UUID kept, String code,
-            String message) {
+    private void pick(UUID tenantId, MasterKind kind, UUID wanted, UUID kept, String code, String message) {
         if (wanted != null && !wanted.equals(kept)
-                && choices.stream().noneMatch(c -> c.active() && c.id().equals(wanted))) {
+                && masters.all(kind, tenantId).stream().noneMatch(m -> m.isActive() && m.getId().equals(wanted))) {
             throw bad(code, message);
         }
     }
 
-    private SalesSetup view(UUID tenantId, CustomerSalesSetupStore.Row row) {
-        UUID route = row == null ? null : row.routeId();
-        UUID salesman = row == null ? null : row.salesmanId();
-        UUID agent = row == null ? null : row.agentId();
-        return new SalesSetup(row == null ? null : row.rateLevel(), route, salesman, row == null ? null : row.version(),
-                store.levels(), store.routes(tenantId).stream().filter(c -> c.active() || c.id().equals(route)).toList(),
-                store.salesmen(tenantId).stream().filter(c -> c.active() || c.id().equals(salesman)).toList(), agent,
-                text(row == null ? null : row.salesmanPercent()), text(row == null ? null : row.agentPercent()),
-                store.agents(tenantId).stream().filter(c -> c.active() || c.id().equals(agent)).toList());
+    /** Inactive ones only when they are already set. */
+    private List<SalesChoiceResponse> choices(UUID tenantId, MasterKind kind, UUID set) {
+        return masters.all(kind, tenantId).stream().filter(m -> m.isActive() || m.getId().equals(set))
+                .map(mapper::toChoice).toList();
     }
 
-    private static Map<String, Object> values(CustomerSalesSetupStore.Row row) {
+    private SalesSetupResponse view(UUID tenantId, CustomerSalesSetup s) {
+        UUID route = s == null ? null : s.getRouteId();
+        UUID salesman = s == null ? null : s.getSalesmanId();
+        UUID agent = s == null ? null : s.getAgentId();
+        return new SalesSetupResponse(s == null ? null : s.getRateLevel(), route, salesman,
+                s == null ? null : s.getVersion(),
+                lookups.options(LEVELS).stream().map(l -> new RateLevelResponse(l.code(), l.label())).toList(),
+                choices(tenantId, MasterKind.ROUTES, route), choices(tenantId, MasterKind.SALESMEN, salesman), agent,
+                text(s == null ? null : s.getSalesmanCommissionPercent()),
+                text(s == null ? null : s.getAgentCommissionPercent()), choices(tenantId, MasterKind.AGENTS, agent));
+    }
+
+    private static Map<String, Object> values(CustomerSalesSetup s) {
         Map<String, Object> m = new LinkedHashMap<>();
-        if (row != null) {
-            m.put("rateLevel", row.rateLevel());
-            m.put("routeId", row.routeId());
-            m.put("salesmanId", row.salesmanId());
-            m.put("agentId", row.agentId());
-            m.put("salesmanCommissionPercent", text(row.salesmanPercent()));
-            m.put("agentCommissionPercent", text(row.agentPercent()));
+        if (s != null) {
+            m.put("rateLevel", s.getRateLevel());
+            m.put("routeId", s.getRouteId());
+            m.put("salesmanId", s.getSalesmanId());
+            m.put("agentId", s.getAgentId());
+            m.put("salesmanCommissionPercent", text(s.getSalesmanCommissionPercent()));
+            m.put("agentCommissionPercent", text(s.getAgentCommissionPercent()));
         }
         return m;
     }
@@ -154,11 +178,11 @@ public class CustomerSalesSetupService {
     }
 
     private static MarunthagamException conflict() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        return new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                 "Someone else changed this just now. Reload to see the latest and try again.");
     }
 
     private static MarunthagamException bad(String code, String message) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        return new MarunthagamException(ErrorKind.INVALID, code, message);
     }
 }

@@ -1,0 +1,31 @@
+package com.setupsworks.marunthagam.modules.sales.mapper;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+
+import org.mapstruct.Named;
+
+/** How sales amounts are written in answers and in the audit log. */
+public final class SalesText {
+
+    private SalesText() {
+    }
+
+    /** Money with 2 decimals. */
+    @Named("amount")
+    public static String amount(BigDecimal v) {
+        return v == null ? null : v.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    }
+
+    /** A quantity or a percent without the zeros at its end. */
+    @Named("plain")
+    public static String plain(BigDecimal v) {
+        return v == null ? null : v.signum() == 0 ? "0" : v.stripTrailingZeros().toPlainString();
+    }
+
+    /** As it is stored. */
+    @Named("exact")
+    public static String exact(BigDecimal v) {
+        return v == null ? null : v.toPlainString();
+    }
+}
