@@ -21,6 +21,7 @@ import com.setupsworks.marunthagam.modules.returns.dto.response.PurchaseReturnSu
 import com.setupsworks.marunthagam.modules.returns.mapper.PurchaseReturnMapper;
 import com.setupsworks.marunthagam.modules.returns.repository.PurchaseReturnRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.PurchaseReturnSpecifications;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnLabelRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -48,15 +49,18 @@ public class PurchaseReturnService {
 
     private final PurchaseReturnRepository returns;
     private final LookupLists lookups;
+    private final ReturnLabelRepository names;
     private final PurchaseReturnMapper mapper;
     private final ReturnBranches branches;
     private final PurchaseReturnProperties properties;
 
-    PurchaseReturnService(PurchaseReturnRepository returns, LookupLists lookups, PurchaseReturnMapper mapper,
+    PurchaseReturnService(PurchaseReturnRepository returns, LookupLists lookups, ReturnLabelRepository names,
+            PurchaseReturnMapper mapper,
             ReturnBranches branches,
             PurchaseReturnProperties properties) {
         this.returns = returns;
         this.lookups = lookups;
+        this.names = names;
         this.mapper = mapper;
         this.branches = branches;
         this.properties = properties;
@@ -122,8 +126,7 @@ public class PurchaseReturnService {
     }
 
     private Map<String, String> labels() {
-        return lookups.options(REASONS).stream()
-                .collect(Collectors.toMap(LookupLists.LookupItem::code, LookupLists.LookupItem::label));
+        return names.of(REASONS);
     }
 
     static MarunthagamException notFound() {

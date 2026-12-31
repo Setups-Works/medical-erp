@@ -25,6 +25,10 @@ public class ReturnParty {
 
     private String name;
 
+    /** SUPPLIER, CUSTOMER, RETAILER or DOCTOR. */
+    @Column(name = "party_type")
+    private String partyType;
+
     protected ReturnParty() {
     }
 

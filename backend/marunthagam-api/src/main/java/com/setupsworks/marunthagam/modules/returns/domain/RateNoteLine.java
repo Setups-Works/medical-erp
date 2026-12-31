@@ -109,6 +109,10 @@ public class RateNoteLine implements Persistable<UUID> {
         return added;
     }
 
+    public BigDecimal getTotal() {
+        return taxable.add(cgst).add(sgst).add(igst);
+    }
+
     public int getLineNo() {
         return lineNo;
     }

@@ -268,6 +268,15 @@ class SalesCreditNoteIntegrationTest {
         call(get(BASE + "/" + UUID.randomUUID()), owner).andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RETURNS_CREDIT_NOTE_NOT_FOUND"));
 
+        // A settlement that is no longer offered keeps its name on the notes that have it.
+        jdbc.update("update lookup_option set active = false where list_code = 'credit_note_settle_mode' and code = 'REFUND'");
+        try {
+            call(get(BASE + "/" + posted), owner).andExpect(jsonPath("$.settleLabel").value("Refund"));
+            call(get(BASE + "/options"), owner).andExpect(jsonPath("$.settleModes.length()").value(3));
+        } finally {
+            jdbc.update("update lookup_option set active = true where list_code = 'credit_note_settle_mode' and code = 'REFUND'");
+        }
+
         // Options: the three statuses and the three settlements in order, with labels.
         call(get(BASE + "/options"), owner).andExpect(status().isOk())
                 .andExpect(jsonPath("$.statuses.length()").value(3))

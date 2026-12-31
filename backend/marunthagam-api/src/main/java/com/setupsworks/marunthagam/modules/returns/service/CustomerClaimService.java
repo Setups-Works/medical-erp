@@ -45,6 +45,7 @@ import com.setupsworks.marunthagam.modules.returns.mapper.CustomerClaimMapper;
 import com.setupsworks.marunthagam.modules.returns.repository.ClaimSpecifications;
 import com.setupsworks.marunthagam.modules.returns.repository.CustomerClaimRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnItemRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnLabelRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPartyRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPlaceRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
@@ -99,6 +100,7 @@ public class CustomerClaimService {
     private final ReturnPartyRepository parties;
     private final ReturnPlaceRepository places;
     private final LookupLists lookups;
+    private final ReturnLabelRepository names;
     private final CustomerClaimMapper mapper;
     private final CustomerLookup customers;
     private final CatalogFacade catalog;
@@ -112,7 +114,8 @@ public class CustomerClaimService {
     private final Clock clock;
 
     CustomerClaimService(CustomerClaimRepository claims, ReturnItemRepository items, ReturnPartyRepository parties,
-            ReturnPlaceRepository places, LookupLists lookups, CustomerClaimMapper mapper,
+            ReturnPlaceRepository places, LookupLists lookups, ReturnLabelRepository names,
+            CustomerClaimMapper mapper,
             CustomerLookup customers, CatalogFacade catalog, BranchDirectory branches,
             UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
             SettingsFacade settings, AuditRecorder audit, CustomerClaimProperties properties, Clock clock) {
@@ -121,6 +124,7 @@ public class CustomerClaimService {
         this.parties = parties;
         this.places = places;
         this.lookups = lookups;
+        this.names = names;
         this.mapper = mapper;
         this.customers = customers;
         this.catalog = catalog;
@@ -520,8 +524,7 @@ public class CustomerClaimService {
     }
 
     private Map<String, String> labels() {
-        return lookups.options(TYPES).stream()
-                .collect(Collectors.toMap(LookupLists.LookupItem::code, LookupLists.LookupItem::label));
+        return names.of(TYPES);
     }
 
     private static Map<String, Object> snapshot(CustomerClaimDetailResponse c) {

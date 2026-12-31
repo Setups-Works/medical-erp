@@ -49,6 +49,11 @@ public class SalesCreditNote extends TenantScopedEntity implements RateNote {
     @Column(name = "customer_gstin", updatable = false)
     private String customerGstin;
 
+    /** The return it was raised for; null for a rate note. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "sales_return_id", updatable = false)
+    private SalesReturn salesReturn;
+
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sales_invoice_id", updatable = false)
     private SoldBill bill;
@@ -155,6 +160,10 @@ public class SalesCreditNote extends TenantScopedEntity implements RateNote {
 
     public String getCustomerGstin() {
         return customerGstin;
+    }
+
+    public SalesReturn getSalesReturn() {
+        return salesReturn;
     }
 
     public SoldBill getBill() {

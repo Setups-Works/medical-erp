@@ -8,7 +8,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, 41 of
+have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, 49 of
 60 have moved (31-12-2026).
 
 ## Changes that apply to every moved endpoint
@@ -684,6 +684,26 @@ Without `returns.ratenote.manage` no `If-Match` now gets 403 instead of 428. Can
 
 Without `returns.replacement.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. Supplying or cancelling without `If-Match` gets 428 even when the replacement does not exist (it was 404).
 
+### Return inspections (`/api/v1/return-inspections`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/return-inspections` | `returns.inspection.view` | same | none | same | none |
+| `GET /api/v1/return-inspections/options` | `returns.inspection.view` | same | none | same | none |
+| `POST /api/v1/return-inspections/lines/{lineId}` | `returns.inspection.manage` | same | same | same | none |
+
+Without `returns.inspection.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. Saving without `If-Match` gets 428 even when the line does not exist (it was 404).
+
+### Sales credit notes (`/api/v1/sales-credit-notes`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales-credit-notes` | `returns.creditnote.view` | same | none | same | none |
+| `GET /api/v1/sales-credit-notes/options` | `returns.creditnote.view` | same | none | same | none |
+| `GET /api/v1/sales-credit-notes/{id}` | `returns.creditnote.view` | same | none | same | none |
+| `GET /api/v1/sales-credit-notes/{id}/print` | `returns.creditnote.print` | same | none | same | none |
+| `POST /api/v1/sales-credit-notes/{id}/prints` | `returns.creditnote.print` | same | none | same | none |
+
 ### Not moved yet
 
-Return inspections (3), sales credit notes (5) and sales returns (11).
+Sales returns (11).

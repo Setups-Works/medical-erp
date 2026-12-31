@@ -10,4 +10,6 @@ import org.springframework.data.repository.Repository;
 public interface ReturnPlaceRepository extends Repository<ReturnPlace, UUID> {
 
     ReturnPlace getReferenceById(UUID id);
+
+    boolean existsByTenantIdAndId(UUID tenantId, UUID id);
 }
