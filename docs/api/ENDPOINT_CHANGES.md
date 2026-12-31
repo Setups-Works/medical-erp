@@ -7,8 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 47 of
-64 have moved (all but prescriptions, customer health and patient history, 31-12-2026).
+**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 52 of
+64 have moved (all but prescriptions, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -332,6 +332,18 @@ the same moment: the second gets 409 `COMPLIANCE_DELETION_ALREADY_OPEN` instead 
 
 A cancel without `If-Match` answers 428 before the record is looked for.
 
+### Customer health and patient history: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customers/{customerId}/health` | `compliance.patient.read` | same | none | same | none |
+| `POST /api/v1/customers/{customerId}/health/view` | `compliance.patient.read` | same | same | same | none |
+| `PUT /api/v1/customers/{customerId}/health` | `compliance.patient.manage` | same | same | same | none |
+| `DELETE /api/v1/customers/{customerId}/health` | `compliance.patient.manage` | same | none | same | none |
+| `GET /api/v1/customers/{customerId}/prescription-history` | `compliance.patient.read` | same | same | same | none |
+
+The history also needs `compliance.prescription.view`, checked in the service, because the controller annotation means any one of its permissions.
+
 ### Not moved yet
 
-Prescriptions and their billing gate, customer health and patient history.
+Prescriptions and their billing gate.

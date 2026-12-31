@@ -3,7 +3,7 @@ package com.setupsworks.marunthagam.modules.compliance.service;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.compliance.repository.CustomerHealthStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.CustomerHealthRepository;
 import com.setupsworks.marunthagam.modules.party.api.PartyLinkCounter;
 
 import org.springframework.stereotype.Component;
@@ -16,15 +16,15 @@ import org.springframework.stereotype.Component;
 @Component
 class CompliancePartyMergeListener implements PartyLinkCounter {
 
-    private final CustomerHealthStore store;
+    private final CustomerHealthRepository records;
 
-    CompliancePartyMergeListener(CustomerHealthStore store) {
-        this.store = store;
+    CompliancePartyMergeListener(CustomerHealthRepository records) {
+        this.records = records;
     }
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
         return List.of(new Link("customer_health", "Health notes (stay on the merged record)",
-                store.countNotes(tenantId, partyId), false));
+                records.countByTenantIdAndPartyId(tenantId, partyId), false));
     }
 }

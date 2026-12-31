@@ -53,6 +53,16 @@ public final class PrescriptionSpecifications {
         };
     }
 
+    /** Prescriptions linked to any of these sales, at the given branches. */
+    public static Specification<Prescription> linkedTo(UUID tenantId, Collection<UUID> invoiceIds,
+            Collection<UUID> branchIds) {
+        return (rx, query, cb) -> {
+            newestFirst(rx, query, cb);
+            return cb.and(cb.equal(rx.get("tenantId"), tenantId), rx.get("invoiceId").in(invoiceIds),
+                    rx.get("branchId").in(branchIds));
+        };
+    }
+
     /** Newest prescription date first; a stable tie-break so paging never repeats a row. */
     private static void newestFirst(Root<Prescription> rx, CriteriaQuery<?> query, CriteriaBuilder cb) {
         // Spring Data runs the same specification for the total, where an order is not allowed.
