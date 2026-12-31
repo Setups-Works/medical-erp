@@ -13200,6 +13200,123 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/platform/email-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every email with its current wording
+         * @description Marunthagam staff, platform.email.manage.
+         */
+        get: operations["listEmailTemplates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/email-templates/layout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the lines under every email
+         * @description If-Match: the layout's version.
+         */
+        put: operations["updateEmailLayout"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/email-templates/{code}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change the wording of an email
+         * @description If-Match: the email's version.
+         */
+        put: operations["updateEmailTemplate"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/email-templates/{code}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The finished email for a draft, with sample values
+         * @description Saves and sends nothing.
+         */
+        post: operations["previewEmailTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/email-templates/{code}/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Use the original wording again
+         * @description If-Match: the email's version.
+         */
+        post: operations["resetEmailTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/platform/email-templates/{code}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send a draft to one address, with sample values */
+        post: operations["testEmailTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/platform/keys": {
         parameters: {
             query?: never;
@@ -19919,12 +20036,36 @@ export interface paths {
         };
         /**
          * Sales invoices (page envelope)
-         * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), saleType (RETAIL or WHOLESALE; default both), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL), with a reason when it can't be done from the list. Needs sales.invoice.view.
+         * @description Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, CANCELLED, DRAFT or ALL, any case; default ALL = posted and cancelled; DRAFT lists only drafts, whose docNo is null), onCredit (true = only those left on a customer's account), saleType (RETAIL or WHOLESALE; default both), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not after to; at most meno.sales.invoice-max-range-days days apart when both are given). customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + SGST + IGST + cess; net is the invoice total after round-off. summary covers the whole filtered set: invoiceCount, netTotal (cancelled invoices left out) and cancelledCount. actions lists what can be done with an invoice (REPRINT, SHARE, CANCEL), with a reason when it can't be done from the list. Needs sales.invoice.view.
          */
         get: operations["list_2"];
         put?: never;
         post: operations["create_2"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/invoices/drafts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A saved draft, as the invoice form opens it
+         * @description Saving it again sends its id as replacesDraftId. Needs sales.invoice.create.
+         */
+        get: operations["draft"];
+        put?: never;
+        post?: never;
+        /**
+         * Throw a draft away
+         * @description A draft has no number and holds no stock, so it is removed for good. Needs sales.invoice.create.
+         */
+        delete: operations["discard_1"];
         options?: never;
         head?: never;
         patch?: never;
@@ -19940,6 +20081,26 @@ export interface paths {
         get: operations["printOptions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/invoices/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What an invoice being typed comes to
+         * @description The same sums as posting: the rate of each line (price list, margin rule, PTR), GST, charges and round-off, and what the retailer's record decides (due date, salesman, route, price list, licences). Saves nothing. A quantity may be 0 and stock is not checked. Needs sales.invoice.create.
+         */
+        post: operations["quote"];
         delete?: never;
         options?: never;
         head?: never;
@@ -20077,6 +20238,26 @@ export interface paths {
         get: operations["quotationOptions"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/quotations/quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * What a quotation being typed comes to
+         * @description The same prices, GST and totals as making it, from the counter engine. Saves nothing and takes no number. Needs sales.quotation.manage and sales.bill.create.
+         */
+        post: operations["quoteQuotation"];
         delete?: never;
         options?: never;
         head?: never;
@@ -28158,6 +28339,8 @@ export interface components {
             branchId: string;
             charges?: components["schemas"]["InvoiceChargeRequest"][];
             compositionScheme?: boolean;
+            /** @description The buyer's order, transport and load, printed on a wholesale invoice; may be filled in later instead. */
+            dispatch?: components["schemas"]["WholesaleDispatchRequest"];
             lines: components["schemas"]["CreateLineRequest"][];
             /** Format: uuid */
             partyId?: string;
@@ -28165,6 +28348,11 @@ export interface components {
             /** Format: uuid */
             pharmacistId: string;
             printTemplate: string;
+            /**
+             * Format: uuid
+             * @description The draft this one takes the place of; it is removed in the same step.
+             */
+            replacesDraftId?: string;
             saleType: string;
             tcsAmount?: string;
             tcsPct?: string;
@@ -28188,6 +28376,8 @@ export interface components {
             batchId: string;
             cashDiscountPct?: string;
             discountPct?: string;
+            /** @description Goods given free from the same batch, decimal text; leave out for none. They go on the invoice as their own line at 100% discount. */
+            freeQty?: string;
             /** Format: uuid */
             itemId: string;
             qty: string;
@@ -29129,6 +29319,8 @@ export interface components {
             outstanding?: string;
             outstandingSide?: string;
             overdue?: string;
+            /** Format: int64 */
+            overdueCount?: number;
             unappliedCredit?: string;
         };
         CustomerPage: {
@@ -30778,6 +30970,22 @@ export interface components {
             minutes?: number;
             reason: string;
         };
+        EmailLayout: {
+            footerText?: string;
+            supportEmail?: string;
+            /** Format: int64 */
+            version?: number;
+        };
+        EmailLayoutRequest: {
+            footerText: string;
+            /** Format: email */
+            supportEmail?: string;
+        };
+        EmailPreview: {
+            html?: string;
+            subject?: string;
+            text?: string;
+        };
         EmailSettingRequest: {
             alerts: boolean;
             enabled: boolean;
@@ -30801,6 +31009,45 @@ export interface components {
             serverConfigured?: boolean;
             /** Format: int64 */
             version?: number;
+        };
+        EmailTemplate: {
+            body?: string;
+            buttonLabel?: string;
+            category?: string;
+            code?: string;
+            customised?: boolean;
+            description?: string;
+            hasButton?: boolean;
+            heading?: string;
+            label?: string;
+            subject?: string;
+            /** Format: date-time */
+            updatedAt?: string;
+            variables?: components["schemas"]["EmailTemplateVariable"][];
+            /** Format: int64 */
+            version?: number;
+        };
+        EmailTemplateDraft: {
+            body: string;
+            buttonLabel?: string;
+            heading: string;
+            subject: string;
+        };
+        EmailTemplateList: {
+            items?: components["schemas"]["EmailTemplate"][];
+            layout?: components["schemas"]["EmailLayout"];
+            sendingEnabled?: boolean;
+        };
+        EmailTemplateTest: {
+            draft: components["schemas"]["EmailTemplateDraft"];
+            /** Format: email */
+            to: string;
+        };
+        EmailTemplateVariable: {
+            label?: string;
+            name?: string;
+            required?: boolean;
+            sample?: string;
         };
         EmailTestRequest: {
             to: string;
@@ -34335,6 +34582,11 @@ export interface components {
         InvoiceLinkRequest: {
             /** Format: uuid */
             invoiceId: string;
+        };
+        InvoicePaymentMode: {
+            code?: string;
+            label?: string;
+            onAccount?: boolean;
         };
         InvoiceShareRequest: {
             /** Format: uuid */
@@ -42244,6 +42496,50 @@ export interface components {
             tax?: string;
             taxable?: string;
         };
+        SalesInvoiceDraft: {
+            /** Format: uuid */
+            branchId?: string;
+            charges?: components["schemas"]["SalesInvoiceDraftCharge"][];
+            compositionScheme?: boolean;
+            dispatch?: components["schemas"]["WholesaleDispatch"];
+            /** Format: uuid */
+            id?: string;
+            lines?: components["schemas"]["SalesInvoiceDraftLine"][];
+            /** Format: uuid */
+            partyId?: string;
+            partyName?: string;
+            paymentMode?: string;
+            /** Format: uuid */
+            pharmacistId?: string;
+            printTemplate?: string;
+            saleType?: string;
+            tcsAmount?: string;
+            tcsPct?: string;
+            tdsAmount?: string;
+            tdsPct?: string;
+        };
+        SalesInvoiceDraftCharge: {
+            amount?: string;
+            kind?: string;
+        };
+        SalesInvoiceDraftLine: {
+            /** Format: uuid */
+            batchId?: string;
+            batchNo?: string;
+            cashDiscountPct?: string;
+            discountPct?: string;
+            /** Format: date */
+            expiryDate?: string;
+            freeQty?: string;
+            /** Format: uuid */
+            itemId?: string;
+            itemName?: string;
+            mrp?: string;
+            onHand?: string;
+            qty?: string;
+            replacement?: boolean;
+            specialDiscountPct?: string;
+        };
         SalesInvoicePage: {
             actions?: components["schemas"]["SalesInvoiceAction"][];
             items?: components["schemas"]["SalesInvoiceSummary"][];
@@ -42257,6 +42553,65 @@ export interface components {
             /** Format: int32 */
             totalPages?: number;
         };
+        SalesInvoiceQuote: {
+            billOfSupply?: boolean;
+            buyer?: components["schemas"]["SalesInvoiceQuoteBuyer"];
+            cgst?: string;
+            charges?: string;
+            chargesGst?: string;
+            discount?: string;
+            /** Format: date */
+            docDate?: string;
+            gross?: string;
+            igst?: string;
+            interState?: boolean;
+            lines?: components["schemas"]["SalesInvoiceQuoteLine"][];
+            net?: string;
+            roundOff?: string;
+            sellerLicence?: string;
+            sgst?: string;
+            taxable?: string;
+            taxes?: components["schemas"]["SalesInvoiceQuoteTax"][];
+        };
+        SalesInvoiceQuoteBuyer: {
+            /** Format: int32 */
+            creditDays?: number;
+            /** Format: date */
+            dueDate?: string;
+            gstin?: string;
+            /** Format: date */
+            licenceValidTo?: string;
+            licences?: string;
+            placeOfSupply?: string;
+            priceListName?: string;
+            routeName?: string;
+            salesmanName?: string;
+        };
+        SalesInvoiceQuoteLine: {
+            gstRate?: string;
+            rate?: string;
+            schemeFreeQty?: string;
+            tax?: string;
+            taxable?: string;
+            total?: string;
+        };
+        SalesInvoiceQuoteRequest: {
+            /** Format: uuid */
+            branchId: string;
+            charges?: components["schemas"]["InvoiceChargeRequest"][];
+            lines: components["schemas"]["CreateLineRequest"][];
+            /** Format: uuid */
+            partyId?: string;
+            saleType: string;
+            tcsAmount?: string;
+        };
+        SalesInvoiceQuoteTax: {
+            cgst?: string;
+            gstRate?: string;
+            igst?: string;
+            sgst?: string;
+            taxable?: string;
+        };
         SalesInvoiceSummary: {
             /** Format: uuid */
             branchId?: string;
@@ -42267,14 +42622,19 @@ export interface components {
             /** Format: date */
             docDate?: string;
             docNo?: string;
+            /** Format: date */
+            dueDate?: string;
             gross?: string;
             /** Format: uuid */
             id?: string;
+            interState?: boolean;
             /** Format: int64 */
             lineCount?: number;
             net?: string;
+            onCredit?: boolean;
             /** Format: uuid */
             partyId?: string;
+            paymentMode?: string;
             /** Format: date-time */
             postedAt?: string;
             roundOff?: string;
@@ -47818,6 +48178,7 @@ export interface components {
         WholesaleInvoiceOptions: {
             chargeKinds?: components["schemas"]["WholesaleChargeKind"][];
             chargesGst?: string;
+            paymentModes?: components["schemas"]["InvoicePaymentMode"][];
         };
         WholesaleReceivables: {
             ageing?: components["schemas"]["WholesaleAgeingBucket"][];
@@ -77170,6 +77531,342 @@ export interface operations {
             };
         };
     };
+    listEmailTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The emails in menu order, and the footer they share */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplateList"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplateList"];
+                };
+            };
+        };
+    };
+    updateEmailLayout: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailLayoutRequest"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailLayout"];
+                };
+            };
+            /** @description Field errors, EMAIL_TEMPLATE_INVALID */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailLayout"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailLayout"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailLayout"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailLayout"];
+                };
+            };
+        };
+    };
+    updateEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTemplateDraft"];
+            };
+        };
+        responses: {
+            /** @description Saved; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description Field errors, EMAIL_TEMPLATE_INVALID, EMAIL_TEMPLATE_VARIABLE_UNKNOWN, EMAIL_TEMPLATE_VARIABLE_REQUIRED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description EMAIL_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+        };
+    };
+    previewEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTemplateDraft"];
+            };
+        };
+        responses: {
+            /** @description Subject, HTML page and plain text */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreview"];
+                };
+            };
+            /** @description As when saving */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreview"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreview"];
+                };
+            };
+            /** @description EMAIL_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailPreview"];
+                };
+            };
+        };
+    };
+    resetEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The original wording; ETag = the new version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description EMAIL_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description COMMON_VERSION_CONFLICT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+            /** @description COMMON_PRECONDITION_REQUIRED (no If-Match) */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailTemplate"];
+                };
+            };
+        };
+    };
+    testEmailTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailTemplateTest"];
+            };
+        };
+        responses: {
+            /** @description The mail server took it */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description As when saving */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EMAIL_TEMPLATE_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EMAIL_NOT_CONFIGURED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description EMAIL_SEND_FAILED */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     getKeyInventory: {
         parameters: {
             query?: never;
@@ -91940,6 +92637,7 @@ export interface operations {
                 branchId?: string;
                 from?: string;
                 to?: string;
+                onCredit?: boolean;
                 page?: number;
                 size?: number;
             };
@@ -92013,6 +92711,64 @@ export interface operations {
             };
         };
     };
+    draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The draft */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDraft"];
+                };
+            };
+            /** @description SALES_DRAFT_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceDraft"];
+                };
+            };
+        };
+    };
+    discard_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SALES_DRAFT_GONE, SALES_DRAFT_NUMBERED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     printOptions: {
         parameters: {
             query?: never;
@@ -92029,6 +92785,30 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrintTemplateOption"][];
+                };
+            };
+        };
+    };
+    quote: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SalesInvoiceQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesInvoiceQuote"];
                 };
             };
         };
@@ -92302,6 +93082,57 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["QuotationOptions"];
+                };
+            };
+        };
+    };
+    quoteQuotation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["QuotationCreateRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
+                };
+            };
+            /** @description SALES_QUOTATION_LINES_REQUIRED, SALES_QUOTATION_BRANCH_INVALID, plus the counter's line errors (SALES_POS_*) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
+                };
+            };
+            /** @description SALES_QUOTATION_PARTY_NOT_FOUND (also another business's) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
+                };
+            };
+            /** @description SALES_QUOTATION_PARTY_INACTIVE, SALES_QUOTATION_TOO_MANY_LINES */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosQuote"];
                 };
             };
         };

@@ -117,3 +117,7 @@ Automatic halt of a desktop rollout on crash rate (needs crash reports from the 
 - Stage = the first thing still to do: `VERIFY`, a required step's code, `GO_LIVE`, `LIVE`, `FIRST_BILLS`. Suspended businesses are not listed but stay in the funnel; practice copies are left out everywhere.
 - A nudge is recorded, then sent after commit through `notification::api`. The client's id makes a repeat send nothing; one message per business per `nudge-gap-hours`. A failed delivery is logged by the notification module, not shown here.
 - WhatsApp is off (`meno.platform.onboarding.whatsapp-enabled`, R-72). Templates are rows of `onboarding_nudge_template` (no screen to edit them). Tables `onboarding_case`, `onboarding_nudge_template`, `onboarding_nudge`. Audited through `platform_change`.
+
+## Email templates (NTF-09, `/platform/email-templates`)
+- `/api/v1/platform/email-templates` (`platform.email.manage`, given to staff who hold `platform.customer.manage`): GET (every email, the shared footer, `sendingEnabled`), PUT `/{code}` and PUT `/layout` (If-Match), POST `/{code}/reset` (If-Match), `/{code}/preview` (draft + sample values, saves nothing), `/{code}/test` (sends the draft to one address). Wording and rules live in `notification::api` `EmailTemplates`; `EmailTemplateAdminService` adds the permission and the `platform_change` row (EMAIL_TEMPLATE_UPDATE / _RESET, EMAIL_LAYOUT_UPDATE).
+- Errors here: EMAIL_NOT_CONFIGURED (409), EMAIL_SEND_FAILED (502).

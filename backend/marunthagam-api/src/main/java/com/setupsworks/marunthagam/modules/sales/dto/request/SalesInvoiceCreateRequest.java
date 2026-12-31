@@ -22,5 +22,7 @@ public record SalesInvoiceCreateRequest(UUID partyId, @NotNull(message = "Choose
         @Size(max = 12) String tdsPct,
         @Size(max = 12) String tdsAmount,
         @NotEmpty(message = "Add at least one line.") @Size(max = 500) List<@Valid SalesInvoiceLineRequest> lines,
-        @Size(max = 10) List<@Valid InvoiceChargeRequest> charges) {
+        @Size(max = 10) List<@Valid InvoiceChargeRequest> charges,
+        @Schema(description = "The buyer's order, transport and load, printed on a wholesale invoice; may be filled in later instead.") @Valid WholesaleDispatchRequest dispatch,
+        @Schema(description = "The draft this one takes the place of; it is removed in the same step.") UUID replacesDraftId) {
 }

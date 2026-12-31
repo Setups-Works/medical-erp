@@ -2,6 +2,8 @@ package com.setupsworks.marunthagam.modules.sales.mapper;
 
 import com.setupsworks.marunthagam.modules.sales.domain.InvoiceCharge;
 import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDispatch;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDraft;
+import com.setupsworks.marunthagam.modules.sales.dto.request.WholesaleDispatchRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillDocumentResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.EInvoiceCancelReasonResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleChargeKindResponse;
@@ -26,6 +28,8 @@ public interface WholesaleInvoiceMapper {
     @Mapping(target = "cases", source = "details.cases")
     @Mapping(target = "weightKg", source = "details.weightKg", qualifiedByName = "plain")
     WholesaleDispatchResponse toDispatch(InvoiceDispatch dispatch);
+
+    InvoiceDraft.Dispatch toTyped(WholesaleDispatchRequest dispatch);
 
     @Mapping(target = "amount", source = "charge.amount", qualifiedByName = "amount")
     @Mapping(target = "gstRate", source = "charge.gstRate", qualifiedByName = "plain")

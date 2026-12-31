@@ -6,6 +6,15 @@
 - A linked phone falls back to the library wording when the business has no text of its own, so the automatic messages work without setup. `api.ReadyTemplates.ready(name)` (used by `crm` wherever an approved template is required) copies a library message into the list, approved, on a linked phone only. Cloud API rules are unchanged (Meta approval).
 - Library wording is signed `{{shop}}`, replaced by `api.BusinessName` (implemented by `tenancy`). See docs/product/WHATSAPP_MESSAGES.md.
 
+## Built: email templates (NTF-09, 31-12-2026)
+- Every email goes out as HTML + plain text in one light design (`service/EmailRenderer`: colours are the light tokens of `packages/ui`, written out because mail apps ignore CSS variables). The wording is a row in `email_template`, changed by Marunthagam staff on `/platform/email-templates` through `api.EmailTemplates` (the platform module checks `platform.email.manage` and writes `platform_change`).
+- **Adding an email:** a migration row in `email_template` (code, wording, `variables` with samples, `has_button`), then `new OutgoingEmail(to, subject, text).using("CODE", EmailSender.values("name", …), link)`. `subject` / `text` are the fallback when the template can't be read: an email is never lost because of its template.
+- Values are escaped and never read as template text. `required` variables can't be removed from the body. The button's address always comes from code and must be http(s).
+- The top of the email shows `senderName` (the business), else Marunthagam. A business's own footer (`OutboundPolicy.emailFooter`) stands above the shared one (`email_layout`).
+- Payment reminder emails now carry the business's sender name and reply-to (`EmailIdentity`).
+- Not here: the messages staff pick in the onboarding pipeline are still `onboarding_nudge_template` rows; SETUP_REMINDER is only the frame around them. Emails are in English only.
+- Errors: EMAIL_TEMPLATE_NOT_FOUND (404), EMAIL_TEMPLATE_INVALID / EMAIL_TEMPLATE_VARIABLE_UNKNOWN / EMAIL_TEMPLATE_VARIABLE_REQUIRED (400, with `field`), COMMON_VERSION_CONFLICT (409).
+
 ## Built so far (26-11-2026)
 - `api/EmailSender` + `SmtpEmailSender` (spring-boot-starter-mail, `spring.mail.*` from `MENO_MAIL_*`, sender `MENO_MAIL_FROM`). No host → logged (recipient domain + subject only), not sent. Used by identity for verification links, sent after commit.
 - `api/SmsSender` + `ConfiguredSmsSender` (`meno.sms.provider` from `MENO_SMS_PROVIDER`): `none` (default; `enabled()` false, callers answer NOTIFICATION_CHANNEL_DISABLED) or `log` (application-local.yml only: prints the message, which holds the OTP). A real provider (DLT templates) comes with INT-02. Used by identity for the mobile OTP, sent after commit.

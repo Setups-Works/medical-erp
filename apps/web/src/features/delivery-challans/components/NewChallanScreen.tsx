@@ -7,11 +7,16 @@ import { Controller, useFieldArray, useForm, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
-import { Button, Callout, Card, ConfirmDialog, Field, Input, PageHeader, Select, Skeleton, Textarea } from "@marunthagam/ui";
+import { d } from "@marunthagam/billing-engine";
+import { Button, Callout, ConfirmDialog, Field, Input, PageHeader, Select, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
 import { CHALLAN_DEFAULT_NOTES_MAX, challanFormFor, type ChallanForm, type ChallanValues } from "@marunthagam/validation";
-import { DocumentForm, countProblems } from "@/components/DocumentForm";
-import { DocumentLines } from "@/components/DocumentLines";
+import { BillingFrame } from "@/components/BillingFrame";
+import { BillingSetupDialog } from "@/components/BillingSetupDialog";
+import { countProblems } from "@/components/DocumentForm";
 import { LinesTable } from "@/components/LinesTable";
+import { PartyFacts } from "@/components/PartyFacts";
+import { PartyPanel } from "@/components/PartyPanel";
+import { PosPanel } from "@/features/pos/components/PosPanel";
 import { useSalesOrders } from "@/features/sales-orders/queries";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -62,6 +67,19 @@ export function NewChallanScreen() {
     replace((pending.data.lines ?? []).map((l) => ({ orderLineId: l.orderLineId ?? "", itemName: l.itemName ?? "", qty: trimDecimal(l.left ?? "0"), freeQty: trimDecimal(l.leftFree ?? "0") })));
   }, [pending.data, replace]);
 
+  // Arriving from an order (?orderId=) skips the first step.
+  const [started, setStarted] = useState(Boolean(preset));
+  const [choosing, setChoosing] = useState(!preset);
+  const picked = confirmed.data?.items?.find((o) => o.id === orderId);
+  const packing = form.watch("lines");
+  const count = (v?: string) => d(/^\d+(\.\d+)?$/.test((v ?? "").trim()) ? (v ?? "").trim() : "0");
+  const start = async () => {
+    if (!(await form.trigger("orderId"))) return;
+    setStarted(true);
+    setChoosing(false);
+    setTimeout(() => document.querySelector<HTMLInputElement>('[data-testid="dc-qty-0"]')?.focus(), 0);
+  };
+
   const pick = (id: string) => {
     setOrderId(id);
     setFormError(null);
@@ -91,10 +109,12 @@ export function NewChallanScreen() {
       // The order may have been packed by someone else meanwhile: show the fresh quantities next time.
       if (e.code === "SALES_CHALLAN_QTY_EXCEEDS_ORDER" || e.code === "SALES_CHALLAN_ORDER_NOT_CONFIRMED") void pending.refetch();
     }
+  }, (e) => {
+    if (e.orderId) setChoosing(true);
   });
 
   const leave = () => (isDirty ? setLeaving(true) : router.push(CHALLANS_HREF));
-  useGridShortcuts({ save: () => void onSubmit() }, canManage && !leaving && !isSubmitting);
+  useGridShortcuts({ party: () => setChoosing(true), save: () => void onSubmit() }, canManage && !choosing && !leaving && !isSubmitting);
   const orderOptions = (confirmed.data?.items ?? []).map((o) => ({ value: o.id ?? "", label: `${o.docNo} · ${o.customerName}` }));
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
 
@@ -111,20 +131,14 @@ export function NewChallanScreen() {
 
   return (
     <>
-      <DocumentForm
-        eyebrow={header}
+      <BillingFrame
         title="New delivery challan"
-        onSubmit={(e) => void onSubmit(e)}
+        meta="Numbered when saved"
+        onSubmit={() => void onSubmit()}
         onCancel={leave}
-        submitLabel="Create challan"
-        saving={isSubmitting}
-        dirty={isDirty}
-        problems={countProblems(errors)}
-        keys="Enter next cell · ↑ ↓ line"
-        error={formError}
-        data-testid="dc-form"
-      >
-        {seriesError && (
+        error={formError ?? linesError}
+        errorTestId={formError ? "dc-error" : "dc-lines-error"}
+        notices={seriesError && (
           <Callout
             tone="critical"
             title="Challan numbering isn't set up"
@@ -139,30 +153,40 @@ export function NewChallanScreen() {
             <span data-testid="dc-series-error">{seriesError}</span>
           </Callout>
         )}
-        <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="dc-details">
-          <Field label="Sales order" className="sm:col-span-2" error={errors.orderId?.message} hint="Only confirmed orders can be packed." required>
-            <Controller control={form.control} name="orderId" render={({ field }) => <Select value={field.value} onValueChange={(v) => { field.onChange(v); pick(v); }} options={orderOptions} placeholder={confirmed.isPending ? "Loading orders…" : orderOptions.length === 0 ? "No confirmed orders" : "Choose an order"} />} />
-          </Field>
-            <Field label="Parcels" error={errors.parcels?.message} hint="How many cases or bundles." required>
+        search={<p className="text-[13px] text-ink-3">Everything still left to pack is filled in. Set a line to 0 to leave it for a later challan.</p>}
+        emptyText="Choose a confirmed sales order to see what is left to pack."
+        keys="F3 order · Enter next cell · ↑ ↓ line"
+        side={
+          <>
+            <PartyPanel title="Sales order" name={picked?.docNo ?? pending.data?.orderNo} nameTestId="dc-order" onChange={() => setChoosing(true)} changeTestId="dc-change-order">
+              {picked?.customerName && <p>{picked.customerName}</p>}
+            </PartyPanel>
+            <PosPanel title="Parcels and notes" data-testid="dc-details">
+              <Field label="Parcels" error={errors.parcels?.message} hint="How many cases or bundles." required>
               <Input inputMode="numeric" autoComplete="off" {...form.register("parcels")} data-testid="dc-parcels" />
             </Field>
-          <div className="flex min-w-0 flex-col gap-1.5">
-            <span className="text-[12.5px] font-medium text-ink-2">Challan number</span>
-            <span className="flex min-h-9 items-center rounded-ctl bg-side px-3 text-[13.5px] text-ink">Assigned on save</span>
-          </div>
-          <Field label="Notes" className="sm:col-span-full" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
+              <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
             <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="dc-notes" />
           </Field>
-        </Card>
-
-        <DocumentLines
-          data-testid="dc-medicines"
-          heading="What to pack"
-          note={orderId ? "Set a line to 0 to leave it for a later challan." : undefined}
-          empty={!orderId ? { title: "No order chosen", text: "Choose a confirmed sales order to see what is left to pack." } : undefined}
-          error={linesError && <span data-testid="dc-lines-error">{linesError}</span>}
-        >
-          {pending.isPending ? (
+            </PosPanel>
+          </>
+        }
+        totals={[
+          { label: "Lines to pack", value: String(packing.filter((l) => count(l.qty).plus(count(l.freeQty)).gt(0)).length) },
+          { label: "Billed quantity", value: packing.reduce((sum, l) => sum.plus(count(l.qty)), d(0)).toString() },
+          { label: "Free quantity", value: packing.reduce((sum, l) => sum.plus(count(l.freeQty)), d(0)).toString() },
+        ]}
+        totalLabel="Packing now"
+        total={packing.reduce((sum, l) => sum.plus(count(l.qty)).plus(count(l.freeQty)), d(0)).toString()}
+        totalTestId="dc-total"
+        problems={countProblems(errors)}
+        submitLabel="Save challan"
+        submitTestId="dc-submit"
+        saving={isSubmitting}
+        data-testid="dc-form"
+      >
+        {orderId && (
+          pending.isPending ? (
             <Skeleton className="m-4 h-32" />
           ) : pending.isError ? (
             <div className="border-t border-line p-4">
@@ -213,9 +237,39 @@ export function NewChallanScreen() {
                 ]}
               />
             </>
-          )}
-        </DocumentLines>
-      </DocumentForm>
+          )
+        )}
+      </BillingFrame>
+      <BillingSetupDialog
+        open={choosing}
+        started={started}
+        title="New delivery challan"
+        changeTitle="Sales order"
+        description="Choose the confirmed order to pack. What is left of it is filled in for you."
+        startLabel="Create challan"
+        onStart={() => void start()}
+        onClose={() => {
+          if (!started) return router.push(CHALLANS_HREF);
+          setChoosing(false);
+        }}
+        data-testid="dc-setup"
+        startTestId="dc-start"
+      >
+          <Field label="Sales order" error={errors.orderId?.message} hint="Only confirmed orders can be packed." required>
+            <Controller control={form.control} name="orderId" render={({ field }) => <Select value={field.value} onValueChange={(v) => { field.onChange(v); pick(v); }} options={orderOptions} placeholder={confirmed.isPending ? "Loading orders…" : orderOptions.length === 0 ? "No confirmed orders" : "Choose an order"} />} />
+          </Field>
+        {picked && (
+          <PartyFacts
+            data-testid="dc-order-facts"
+            facts={[
+              ["Customer", picked.customerName ?? "—"],
+              ["Order date", picked.docDate ? formatDate(picked.docDate) : "—"],
+              ["Expected by", picked.expectedDate ? formatDate(picked.expectedDate) : "Not set"],
+              ["Lines left to pack", pending.isFetching ? "…" : String((pending.data?.lines ?? []).filter((l) => d(l.left ?? "0").plus(l.leftFree ?? "0").gt(0)).length)],
+            ]}
+          />
+        )}
+      </BillingSetupDialog>
       <ConfirmDialog open={leaving} onOpenChange={setLeaving} title="Discard this challan?" description="What you entered will be lost." confirmLabel="Discard" onConfirm={() => router.push(CHALLANS_HREF)} />
     </>
   );

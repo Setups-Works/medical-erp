@@ -146,6 +146,16 @@ public class QuotationService {
         return detail(find(tenantId, id));
     }
 
+    /** What a quotation being typed comes to: the counter engine's own figures, as {@link #create} would keep them. Saves nothing. */
+    @Transactional(readOnly = true)
+    public PosQuoteResponse quote(QuotationCreateRequest cmd) {
+        UUID tenantId = TenantContext.requireTenantId();
+        requireLines(cmd);
+        UUID branchId = usableBranch(tenantId, cmd.branchId());
+        UUID partyId = cmd.partyId() == null ? null : activeCustomer(tenantId, cmd.partyId()).id();
+        return pos.quote(pos.withEarliestBatches(toBill(branchId, partyId, null, cmd.billDiscountPct(), cmd.lines())), null);
+    }
+
     // ------------------------------------------------------------------ writes
 
     @Transactional
@@ -160,18 +170,9 @@ public class QuotationService {
                 return detail(earlier);
             }
         }
-        if (cmd.lines() == null || cmd.lines().isEmpty()) {
-            throw new MarunthagamException(ErrorKind.INVALID, "SALES_QUOTATION_LINES_REQUIRED", "Add at least one medicine to the quotation.").setProperty("field", "lines");
-        }
-        if (cmd.lines().size() > properties.maxLines()) {
-            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_QUOTATION_TOO_MANY_LINES", "A quotation can have up to " + properties.maxLines() + " lines.").setProperty("field", "lines");
-        }
+        requireLines(cmd);
         UUID branchId = usableBranch(tenantId, cmd.branchId());
-        CustomerRef customer = cmd.partyId() == null ? null : customers.find(tenantId, cmd.partyId()).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_QUOTATION_PARTY_NOT_FOUND",
-                "This customer doesn't exist.").setProperty("field", "partyId"));
-        if (customer != null && !customer.active()) {
-            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_QUOTATION_PARTY_INACTIVE", customer.name() + " is not active.").setProperty("field", "partyId");
-        }
+        CustomerRef customer = cmd.partyId() == null ? null : activeCustomer(tenantId, cmd.partyId());
         String customerName = customer != null ? customer.name() : HeldBillRules.text(cmd.customerName(), HeldBillRules.CUSTOMER_NAME_MAX, "SALES_QUOTATION_CUSTOMER_NAME_INVALID", "customerName", "customer name");
         String notes = HeldBillRules.text(cmd.notes(), NOTES_MAX, "SALES_QUOTATION_NOTES_INVALID", "notes", "notes");
         LocalDate today = today();
@@ -247,6 +248,24 @@ public class QuotationService {
     private CounterBill toBill(UUID branchId, UUID partyId, String customerName, String billDiscountPct, List<QuotationLineRequest> lines) {
         return CounterBill.ofQuotation(branchId, partyId, partyId == null ? customerName : null, billDiscountPct == null || billDiscountPct.isBlank() ? null : billDiscountPct,
                 lines.stream().map(l -> new CounterBill.Line(l.itemId(), null, l.qty(), l.looseQty(), l.discountPct(), null, null)).toList(), List.of());
+    }
+
+    private void requireLines(QuotationCreateRequest cmd) {
+        if (cmd.lines() == null || cmd.lines().isEmpty()) {
+            throw new MarunthagamException(ErrorKind.INVALID, "SALES_QUOTATION_LINES_REQUIRED", "Add at least one medicine to the quotation.").setProperty("field", "lines");
+        }
+        if (cmd.lines().size() > properties.maxLines()) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_QUOTATION_TOO_MANY_LINES", "A quotation can have up to " + properties.maxLines() + " lines.").setProperty("field", "lines");
+        }
+    }
+
+    private CustomerRef activeCustomer(UUID tenantId, UUID partyId) {
+        CustomerRef customer = customers.find(tenantId, partyId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_QUOTATION_PARTY_NOT_FOUND",
+                "This customer doesn't exist.").setProperty("field", "partyId"));
+        if (!customer.active()) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_QUOTATION_PARTY_INACTIVE", customer.name() + " is not active.").setProperty("field", "partyId");
+        }
+        return customer;
     }
 
     private UUID usableBranch(UUID tenantId, UUID wanted) {

@@ -57,6 +57,7 @@ Each role lands on its own dashboard (ROLES_AND_DASHBOARDS.md). Widgets come fro
 | Plan catalogue | `/platform/plans` | Plans, editions, limits and prices as data | LIC-01 | P5 | Nitheesh | Nitheesh | SA | Ashok |
 | Reference data | `/platform/reference-data` | PIN, IFSC, HSN, ceiling-price and banned-drug lists with refresh status | PLT-22 | P2 | Nitheesh | Nitheesh | SA | Ashok |
 | Feature flags & releases | `/platform/releases` | Per-tenant flags, channels, staged desktop rollout | PLT-39 | P4 | Nitheesh | Nitheesh | SA | Ashok |
+| Email templates | `/platform/email-templates` | Wording of every email Marunthagam sends, with preview, test email and shared footer | NTF-09 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Reliability | `/platform/reliability` | SLOs, error budgets, performance budgets, backups and restore drills | PLT-41, PLT-43, SEC-15 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Security assurance | `/platform/security` | VAPT findings, scan results, incident register, certification status | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Onboarding pipeline | `/platform/onboarding` | Tenants by set-up step, stuck owners, trial days left, funnel | PLT-28 | P5 | Nitheesh | Nitheesh | SA | Ashok |
@@ -221,7 +222,7 @@ POS must support: barcode scanner, search by name / generic or salt / manufactur
 | Distributor orders | `/wholesale/distributor-orders` | Orders placed to distributors on Marunthagam (ERP-to-ERP) | MKT-03 | P6 | Kamesh | Meyyarivu | OW BM IM | Ashok |
 | Retailer orders | `/wholesale/retailer-orders` | Incoming retailer orders | WHS-01, MKT-03 | P6 | Kamesh | Meyyarivu | OW WM SR | Ashok |
 | Sales order processing | `/wholesale/orders/processing` | Process orders, pick lists | WHS-02 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
-| Bulk billing | `/wholesale/billing` | Bulk invoice generation | WHS-03 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
+| Bulk billing | `/wholesale/billing` | New wholesale invoice: distributor to retailer, free goods, the retailer's due and overdue bills | WHS-03 | P5 | Kamesh | Meyyarivu | OW WM | Ashok |
 | Wholesale invoice | `/wholesale/invoices/[id]` | B2B billing with dispatch details, return and replacement sections, charges, e-invoice | WHS-03, WHS-06, WHS-15, WHS-16, DOC-06 | P5 | Kamesh | Meyyarivu | OW WM AC | Ashok |
 | Distributor pricing | `/wholesale/pricing` | Customer-specific rates | PRC-02, PRC-03, PRC-11 | P5 | Kamesh | Gokul | OW WM | Ashok |
 | Price list management | `/wholesale/price-lists` | Multiple price lists | PRC-02 | P5 | Kamesh | Gokul | OW WM | Ashok |

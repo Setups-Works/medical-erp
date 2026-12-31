@@ -173,7 +173,9 @@ public class PartyRegistrationService {
                     "Hello " + name + ",\n\n" + business
                             + " would like you to fill in your business details once, so we can add you as a customer."
                             + "\n\nOpen this link: " + link + "\n\nThe link works until " + properties.ttl().toDays()
-                            + " days after it was sent and can be used once."));
+                            + " days after it was sent and can be used once.")
+                    .using("CUSTOMER_REGISTRATION", EmailSender.values("name", name, "business", business,
+                            "days", properties.ttl().toDays()), link));
             return true;
         } catch (RuntimeException e) {
             return false; // the link is still shown to the person, who can send it by hand

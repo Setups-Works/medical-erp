@@ -2303,6 +2303,14 @@
           }
         }, {
           "in" : "query",
+          "name" : "onCredit",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        }, {
+          "in" : "query",
           "name" : "page",
           "required" : false,
           "schema" : {
@@ -5290,12 +5298,19 @@
           "docNo" : {
             "type" : "string"
           },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "gross" : {
             "type" : "string"
           },
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "interState" : {
+            "type" : "boolean"
           },
           "lineCount" : {
             "type" : "integer",
@@ -5304,9 +5319,15 @@
           "net" : {
             "type" : "string"
           },
+          "onCredit" : {
+            "type" : "boolean"
+          },
           "partyId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "paymentMode" : {
+            "type" : "string"
           },
           "postedAt" : {
             "type" : "string",

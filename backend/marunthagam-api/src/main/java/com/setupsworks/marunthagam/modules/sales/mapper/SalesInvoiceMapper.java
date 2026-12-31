@@ -9,6 +9,8 @@ import com.setupsworks.marunthagam.modules.sales.domain.SalesPrintTemplate;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesServiceLine;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceCreateRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceQuoteRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.WholesaleDispatchRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceCounterResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceCustomerResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailActionResponse;
@@ -37,6 +39,20 @@ public interface SalesInvoiceMapper {
     @Mapping(target = "orderFree", constant = "false")
     InvoiceDraft.Line toLine(SalesInvoiceLineRequest line);
 
+    InvoiceDraft.Dispatch toDispatch(WholesaleDispatchRequest dispatch);
+
+    @Mapping(target = "salesOrderId", ignore = true)
+    @Mapping(target = "paymentMode", ignore = true)
+    @Mapping(target = "printTemplate", ignore = true)
+    @Mapping(target = "compositionScheme", constant = "false")
+    @Mapping(target = "tcsPct", ignore = true)
+    @Mapping(target = "tdsPct", ignore = true)
+    @Mapping(target = "tdsAmount", ignore = true)
+    @Mapping(target = "pharmacistId", ignore = true)
+    @Mapping(target = "dispatch", ignore = true)
+    @Mapping(target = "replacesDraftId", ignore = true)
+    InvoiceDraft toDraft(SalesInvoiceQuoteRequest request);
+
     @Mapping(target = "itemId", source = "item.id")
     @Mapping(target = "itemName", source = "item.name")
     @Mapping(target = "batchId", source = "batch.id")
@@ -44,6 +60,7 @@ public interface SalesInvoiceMapper {
 
     SalesPrintTemplateResponse toTemplate(SalesPrintTemplate template);
 
+    @Mapping(target = "docNo", expression = "java(\"DRAFT\".equals(row.getStatus()) ? null : row.getDocNo())")
     @Mapping(target = "gross", source = "gross", qualifiedByName = "rate")
     @Mapping(target = "discount", source = "discount", qualifiedByName = "rate")
     @Mapping(target = "taxable", source = "taxable", qualifiedByName = "rate")

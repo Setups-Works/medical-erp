@@ -110,7 +110,9 @@ public class HelpCallService {
             String last4 = row.phone().substring(row.phone().length() - 4);
             OutgoingEmail mail = new OutgoingEmail(email, "Your Marunthagam set-up call: " + when,
                     "Hello,\n\n" + helper.name() + " from Marunthagam will call you on " + when + " (India time), on the number ending "
-                            + last4 + ".\n\nTo cancel, open " + props.linkBase().replaceAll("/+$", "") + "/onboarding/help/\n\nMarunthagam");
+                            + last4 + ".\n\nTo cancel, open " + props.linkBase().replaceAll("/+$", "") + "/onboarding/help/\n\nMarunthagam")
+                    .using("SETUP_CALL", EmailSender.values("helper", helper.name(), "when", when, "lastDigits", last4),
+                            props.linkBase().replaceAll("/+$", "") + "/onboarding/help/");
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {

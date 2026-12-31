@@ -8,10 +8,14 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceCreateRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceFilter;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesInvoiceQuoteRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceCreatedResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoicePageResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.SalesPrintTemplateResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDraftResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceQuoteResponse;
+import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceDraftService;
 import com.setupsworks.marunthagam.modules.sales.service.SalesInvoiceService;
 import com.setupsworks.marunthagam.security.RequiresPermission;
 
@@ -27,6 +31,7 @@ import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -44,13 +49,16 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping(path = "/api/v1/sales/invoices", produces = MediaType.APPLICATION_JSON_VALUE)
 @RequiresPermission("sales.invoice.view")
-@Tag(name = "Sales invoices", description = "Counter and wholesale invoices. Status: POSTED or CANCELLED (drafts are "
-        + "never listed). Money is decimal text with 4 decimals.")
+@Tag(name = "Sales invoices", description = "Counter and wholesale invoices. Status: POSTED, CANCELLED or DRAFT (listed only "
+        + "when asked for). Money is decimal text with 4 decimals.")
 class SalesInvoiceController {
 
     private final SalesInvoiceService service;
 
-    SalesInvoiceController(SalesInvoiceService service) {
+    private final SalesInvoiceDraftService drafts;
+
+    SalesInvoiceController(SalesInvoiceService service, SalesInvoiceDraftService drafts) {
+        this.drafts = drafts;
         this.service = service;
     }
 
@@ -70,6 +78,35 @@ class SalesInvoiceController {
         return builder.header(HttpHeaders.ETAG, Versions.etag(saved.version())).body(saved);
     }
 
+    @Operation(summary = "What an invoice being typed comes to",
+            description = "The same sums as posting: the rate of each line (price list, margin rule, PTR), GST, charges and round-off, and what the "
+                    + "retailer's record decides (due date, salesman, route, price list, licences). Saves nothing. A quantity may be 0 and stock is not checked. "
+                    + "Needs sales.invoice.create.")
+    @RequiresPermission("sales.invoice.create")
+    @PostMapping(path = "/quote", consumes = MediaType.APPLICATION_JSON_VALUE)
+    SalesInvoiceQuoteResponse quote(@Valid @RequestBody SalesInvoiceQuoteRequest r) {
+        return drafts.quote(r);
+    }
+
+    @Operation(summary = "A saved draft, as the invoice form opens it", description = "Saving it again sends its id as replacesDraftId. Needs sales.invoice.create.")
+    @ApiResponse(responseCode = "200", description = "The draft")
+    @ApiResponse(responseCode = "404", description = "SALES_DRAFT_NOT_FOUND")
+    @RequiresPermission("sales.invoice.create")
+    @GetMapping("/drafts/{id}")
+    SalesInvoiceDraftResponse draft(@PathVariable UUID id) {
+        return drafts.open(id);
+    }
+
+    @Operation(summary = "Throw a draft away", description = "A draft has no number and holds no stock, so it is removed for good. Needs sales.invoice.create.")
+    @ApiResponse(responseCode = "204", description = "Removed")
+    @ApiResponse(responseCode = "409", description = "SALES_DRAFT_GONE, SALES_DRAFT_NUMBERED")
+    @RequiresPermission("sales.invoice.create")
+    @DeleteMapping("/drafts/{id}")
+    ResponseEntity<Void> discard(@PathVariable UUID id) {
+        service.discard(id);
+        return ResponseEntity.noContent().build();
+    }
+
     @RequiresPermission("sales.invoice.post")
     @PostMapping("/{id}/post")
     ResponseEntity<SalesInvoiceDetailResponse> post(@PathVariable UUID id,
@@ -81,7 +118,8 @@ class SalesInvoiceController {
     @Operation(summary = "Sales invoices (page envelope)",
             description = "Invoices of every branch of the tenant, newest invoice date first. Filters (all optional): "
                     + "q (document number, customer name or customer GSTIN, 2+ characters), status (POSTED, "
-                    + "CANCELLED or ALL, any case; default ALL = posted and cancelled, drafts are never listed), "
+                    + "CANCELLED, DRAFT or ALL, any case; default ALL = posted and cancelled; DRAFT lists only drafts, whose docNo is null), "
+                    + "onCredit (true = only those left on a customer's account), "
                     + "saleType (RETAIL or WHOLESALE; default both), partyId (a customer), branchId, from / to (invoice date, yyyy-MM-dd, inclusive; from not "
                     + "after to; at most meno.sales.invoice-max-range-days days apart when both are given). "
                     + "customerName is the name kept on the invoice (null for a walk-in with no name). tax = CGST + "
@@ -101,9 +139,10 @@ class SalesInvoiceController {
             @RequestParam(required = false) UUID partyId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean onCredit,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return service.list(new SalesInvoiceFilter(q, status, saleType, partyId, branchId, from, to), page, size);
+        return service.list(new SalesInvoiceFilter(q, status, saleType, partyId, branchId, from, to, onCredit), page, size);
     }
 
     @Operation(summary = "One sales invoice with its lines",
