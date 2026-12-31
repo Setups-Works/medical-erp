@@ -19,7 +19,7 @@ import jakarta.persistence.Table;
 /** A debit note on a supplier. A posted note never changes; a rate note may still be cancelled. */
 @Entity
 @Table(name = "purchase_debit_note")
-public class PurchaseDebitNote extends TenantScopedEntity {
+public class PurchaseDebitNote extends TenantScopedEntity implements RateNote {
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "branch_id", nullable = false, updatable = false)
@@ -42,6 +42,14 @@ public class PurchaseDebitNote extends TenantScopedEntity {
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "return_id", updatable = false)
     private PurchaseReturn purchaseReturn;
+
+    /** The purchase a rate note is raised against; null for the note of a return. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "purchase_invoice_id", updatable = false)
+    private BoughtBill bill;
+
+    @Column(name = "rate_difference", nullable = false, updatable = false)
+    private boolean rateDifference;
 
     @Column(updatable = false)
     private String notes;
@@ -68,12 +76,8 @@ public class PurchaseDebitNote extends TenantScopedEntity {
     protected PurchaseDebitNote() {
     }
 
-    /** The number it was given. */
-    public record Number(UUID fyId, String docNo, LocalDate docDate) {
-    }
-
     /** The posted note of a posted return. */
-    public PurchaseDebitNote(PurchaseReturn goods, Number number, NoteTotals totals, UUID idempotencyKey, UUID by,
+    public PurchaseDebitNote(PurchaseReturn goods, NoteNumber number, NoteTotals totals, UUID idempotencyKey, UUID by,
             Instant now) {
         super(goods.getTenantId(), by, now);
         this.place = goods.getPlace();
@@ -87,6 +91,45 @@ public class PurchaseDebitNote extends TenantScopedEntity {
         this.postedAt = getCreatedAt();
     }
 
+    /** The posted debit note of a price difference on a posted purchase. */
+    public static PurchaseDebitNote ofRateDifference(UUID tenantId, ReturnPlace place, NoteNumber number,
+            BoughtBill bill, String notes, NoteTotals totals, UUID idempotencyKey, UUID by, Instant now) {
+        PurchaseDebitNote note = new PurchaseDebitNote(tenantId, by, now);
+        note.place = place;
+        note.fyId = number.fyId();
+        note.docNo = number.docNo();
+        note.docDate = number.docDate();
+        note.party = bill.getParty();
+        note.bill = bill;
+        note.notes = notes;
+        note.totals = totals;
+        note.rateDifference = true;
+        note.idempotencyKey = idempotencyKey;
+        note.postedAt = note.getCreatedAt();
+        return note;
+    }
+
+    private PurchaseDebitNote(UUID tenantId, UUID by, Instant now) {
+        super(tenantId, by, now);
+    }
+
+    @Override
+    public void cancel(String why, UUID by, Instant now) {
+        touched(by, now);
+        this.status = DebitNoteStatus.CANCELLED;
+        this.cancelledAt = getUpdatedAt();
+        this.cancelReason = why;
+    }
+
+    public BoughtBill getBill() {
+        return bill;
+    }
+
+    public boolean isRateDifference() {
+        return rateDifference;
+    }
+
+    @Override
     public ReturnPlace getPlace() {
         return place;
     }
@@ -95,6 +138,7 @@ public class PurchaseDebitNote extends TenantScopedEntity {
         return fyId;
     }
 
+    @Override
     public String getDocNo() {
         return docNo;
     }
@@ -115,6 +159,7 @@ public class PurchaseDebitNote extends TenantScopedEntity {
         return notes;
     }
 
+    @Override
     public DebitNoteStatus getStatus() {
         return status;
     }

@@ -11,11 +11,11 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnStatus;
-import com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore;
 import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore.Header;
 import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
@@ -67,19 +67,19 @@ public class SalesReturnService {
     private final PermissionChecker permissions;
     private final SalesReturnProperties properties;
 
-    private final RateNoteStore settlements;
+    private final LookupLists lookups;
     private final ReturnPostStore posted;
     private final ReturnCredits credits;
     private final SettingsFacade settings;
     private final ReturnBranches branches;
 
     SalesReturnService(SalesReturnStore store, PermissionChecker permissions, SalesReturnProperties properties,
-            RateNoteStore settlements, ReturnPostStore posted, ReturnCredits credits, SettingsFacade settings, ReturnBranches branches) {
+            LookupLists lookups, ReturnPostStore posted, ReturnCredits credits, SettingsFacade settings, ReturnBranches branches) {
         this.branches = branches;
         this.settings = settings;
         this.posted = posted;
         this.credits = credits;
-        this.settlements = settlements;
+        this.lookups = lookups;
         this.store = store;
         this.permissions = permissions;
         this.properties = properties;
@@ -239,7 +239,7 @@ public class SalesReturnService {
                 Arrays.stream(SalesReturnRules.RestockState.values()).map(Enum::name).toList(),
                 properties.maxLines(), properties.invoiceSearchLimit(), SalesReturnRules.NOTES_MAX,
                 SalesReturnRules.CANCEL_REASON_MAX,
-                settlements.settleOptions().stream().map(c -> new SettleOption(c.code(), c.label())).toList(),
+                lookups.options(RateNoteService.SETTLE_MODES).stream().map(c -> new SettleOption(c.code(), c.label())).toList(),
                 settings.flag(NoBillReturnService.ALLOWED), settings.number(NoBillReturnService.DAYS),
                 branches.usable(TenantContext.requireTenantId()).stream().map(b -> new BranchOption(b.id(), b.name())).toList());
     }

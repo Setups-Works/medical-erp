@@ -6,26 +6,25 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.returns.dto.request.ReplacementCancelRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.ReplacementCreateRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.ReplacementSupplyRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReplacementCreatedResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReplacementDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReplacementInvoiceResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReplacementOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReplacementPageResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReplacementReturnLineResponse;
 import com.setupsworks.marunthagam.modules.returns.service.ReplacementService;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.Created;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.Detail;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.InvoiceOption;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.NewReplacement;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.NewReplacementLine;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.Options;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.Page;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.ReturnLine;
-import com.setupsworks.marunthagam.modules.returns.service.ReplacementService.SupplyLine;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -42,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 /** Replacement management (/returns/replacements, RET-07). Thin: validates, calls the service. Permissions are checked in the service. */
 @RestController
 @RequestMapping(path = "/api/v1/replacements", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("returns.replacement.view")
 @io.swagger.v3.oas.annotations.tags.Tag(name = "Replacements", description = "Replace goods a customer returned in kind instead of raising a credit note: promise quantities of returned lines, record the invoice "
         + "the replacement goods went out on, cancel a promise nothing was supplied against. Moves no stock and no money (the replacement invoice does). Every change sends If-Match (the version).")
 class ReplacementController {
@@ -54,7 +54,7 @@ class ReplacementController {
 
     @Operation(summary = "Branches, statuses and limits", description = "Needs returns.replacement.view.")
     @GetMapping("/options")
-    Options options() {
+    ReplacementOptionsResponse options() {
         return service.options();
     }
 
@@ -63,7 +63,7 @@ class ReplacementController {
     @ApiResponse(responseCode = "400", description = "RETURNS_REPLACEMENT_STATUS_INVALID, _SEARCH_TOO_SHORT, _DATE_RANGE_INVALID")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    Page list(@RequestParam(required = false) @Size(max = 20) String status, @RequestParam(required = false) UUID customerId, @RequestParam(required = false) @Size(max = 60) String q,
+    ReplacementPageResponse list(@RequestParam(required = false) @Size(max = 20) String status, @RequestParam(required = false) UUID customerId, @RequestParam(required = false) @Size(max = 60) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from, @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.list(status, customerId, q, from, to, page, size);
@@ -73,7 +73,7 @@ class ReplacementController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "RETURNS_REPLACEMENT_CUSTOMER_NOT_FOUND")
     @GetMapping("/return-lines")
-    List<ReturnLine> returnLines(@RequestParam UUID customerId) {
+    List<ReplacementReturnLineResponse> returnLines(@RequestParam UUID customerId) {
         return service.returnLines(customerId);
     }
 
@@ -81,13 +81,13 @@ class ReplacementController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "404", description = "RETURNS_REPLACEMENT_NOT_FOUND")
     @GetMapping("/{id}")
-    ResponseEntity<Detail> get(@PathVariable UUID id) {
+    ResponseEntity<ReplacementDetailResponse> get(@PathVariable UUID id) {
         return ok(service.get(id));
     }
 
     @Operation(summary = "Invoices the replacement goods can be recorded on", description = "Posted invoices of the same customer with replacement-marked lines still free for the open lines. Needs returns.replacement.view.")
     @GetMapping("/{id}/invoices")
-    List<InvoiceOption> invoices(@PathVariable UUID id) {
+    List<ReplacementInvoiceResponse> invoices(@PathVariable UUID id) {
         return service.invoices(id);
     }
 
@@ -96,10 +96,11 @@ class ReplacementController {
     @ApiResponse(responseCode = "200", description = "Replayed")
     @ApiResponse(responseCode = "400", description = "RETURNS_REPLACEMENT_CUSTOMER_REQUIRED, _LINES_REQUIRED, _TOO_MANY_LINES, _LINE_REQUIRED, _QTY_INVALID, _NOTES_INVALID")
     @ApiResponse(responseCode = "422", description = "RETURNS_REPLACEMENT_QTY_EXCEEDS_RETURNED, _LINE_NOT_RETURNED, _DUPLICATE_LINE, _BRANCH_MIX, _CUSTOMER_INACTIVE, _NO_FINANCIAL_YEAR")
+    @RequiresPermission("returns.replacement.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Detail> create(@Valid @RequestBody CreateRequest r, @RequestHeader(value = "Idempotency-Key", required = false) UUID key) {
-        Created c = service.create(new NewReplacement(r.customerId(), r.notes(), r.lines().stream().map(l -> new NewReplacementLine(l.returnLineId(), l.qty())).toList()), key);
-        Detail d = c.replacement();
+    ResponseEntity<ReplacementDetailResponse> create(@Valid @RequestBody ReplacementCreateRequest r, @RequestHeader(value = "Idempotency-Key", required = false) UUID key) {
+        ReplacementCreatedResponse c = service.create(r, key);
+        ReplacementDetailResponse d = c.replacement();
         ResponseEntity.BodyBuilder b = c.replayed() ? ResponseEntity.ok() : ResponseEntity.created(URI.create("/api/v1/replacements/" + d.id()));
         return b.header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
@@ -108,40 +109,23 @@ class ReplacementController {
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "422", description = "RETURNS_REPLACEMENT_INVOICE_INVALID, _QTY_EXCEEDS_DUE, _QTY_EXCEEDS_INVOICE, _LINE_NOT_FOUND, _DUPLICATE_LINE")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RETURNS_REPLACEMENT_NOT_OPEN")
+    @RequiresPermission("returns.replacement.manage")
     @PostMapping(path = "/{id}/supplies", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Detail> supply(@PathVariable UUID id, @Valid @RequestBody SupplyRequest r, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        return ok(service.supply(id, r.invoiceId(), r.lines().stream().map(l -> new SupplyLine(l.lineId(), l.qty())).toList(), ifMatch));
+    ResponseEntity<ReplacementDetailResponse> supply(@PathVariable UUID id, @Valid @RequestBody ReplacementSupplyRequest r, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return ok(service.supply(id, r, Versions.fromIfMatch(ifMatch)));
     }
 
     @Operation(summary = "Cancel a replacement", description = "Only while open and with nothing supplied. If-Match = the version. Needs returns.replacement.manage.")
     @ApiResponse(responseCode = "200", description = "OK")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RETURNS_REPLACEMENT_NOT_OPEN, RETURNS_REPLACEMENT_NOT_CANCELLABLE")
+    @RequiresPermission("returns.replacement.manage")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Detail> cancel(@PathVariable UUID id, @Valid @RequestBody CancelRequest r, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        return ok(service.cancel(id, r.reason(), ifMatch));
+    ResponseEntity<ReplacementDetailResponse> cancel(@PathVariable UUID id, @Valid @RequestBody ReplacementCancelRequest r, @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
+        return ok(service.cancel(id, r.reason(), Versions.fromIfMatch(ifMatch)));
     }
 
-    private static ResponseEntity<Detail> ok(Detail d) {
+    private static ResponseEntity<ReplacementDetailResponse> ok(ReplacementDetailResponse d) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
 
-    @Schema(name = "ReplacementNewLine")
-    record LineRequest(@NotNull UUID returnLineId, @NotNull @Size(max = 20) String qty) {
-    }
-
-    @Schema(name = "ReplacementCreateRequest")
-    record CreateRequest(@NotNull UUID customerId, @Size(max = 300) String notes, @NotEmpty @Valid List<LineRequest> lines) {
-    }
-
-    @Schema(name = "ReplacementSupplyLine")
-    record SupplyLineRequest(@NotNull UUID lineId, @NotNull @Size(max = 20) String qty) {
-    }
-
-    @Schema(name = "ReplacementSupplyRequest")
-    record SupplyRequest(@NotNull UUID invoiceId, @NotEmpty @Valid List<SupplyLineRequest> lines) {
-    }
-
-    @Schema(name = "ReplacementCancelRequest")
-    record CancelRequest(@NotNull @Size(min = 1, max = 200) String reason) {
-    }
 }
