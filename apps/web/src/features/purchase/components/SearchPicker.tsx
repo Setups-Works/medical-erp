@@ -2,6 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Field, Input, Skeleton, cn } from "@marunthagam/ui";
+import { SetupFix, type SetupNeed } from "@/components/SetupFix";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 
 export type Hit = { id: string; title: string; code?: string; detail?: string; /** Why it can't be added (shown under it, dimmed). Picking it still calls onPick so the screen can explain. */ blocked?: string };
@@ -21,6 +22,8 @@ type Props = {
   active: boolean;
   error?: string | null;
   emptyText: string;
+  /** What to offer to add when nothing matches. */
+  emptyAdd?: SetupNeed;
   onPick: (id: string) => void;
   disabled?: boolean;
   required?: boolean;
@@ -35,7 +38,7 @@ type Props = {
  * them, Enter picks (Enter in the box picks the first result), ↑ on the first result returns to the box, Esc
  * clears. A result that can't be added says why when it is picked. The screen decides what picking means.
  */
-export function SearchPicker({ label, hint, placeholder, testId, text, onTextChange, hits, searching, active, error, emptyText, onPick, disabled, required, fieldError, inputRef, floating }: Props) {
+export function SearchPicker({ label, hint, placeholder, testId, text, onTextChange, hits, searching, active, error, emptyText, emptyAdd, onPick, disabled, required, fieldError, inputRef, floating }: Props) {
   const list = useRef<HTMLUListElement>(null);
   const input = useRef<HTMLInputElement | null>(null);
   const [focused, setFocused] = useState(false);
@@ -57,7 +60,10 @@ export function SearchPicker({ label, hint, placeholder, testId, text, onTextCha
         ) : hits === undefined ? (
           <Skeleton className="h-12" />
         ) : hits.length === 0 ? (
-          <p className="text-[13px] text-ink-3">{emptyText}</p>
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-ink-3">
+            <p>{emptyText}</p>
+            {emptyAdd && <SetupFix need={emptyAdd} />}
+          </div>
         ) : (
           <ul
             ref={list}

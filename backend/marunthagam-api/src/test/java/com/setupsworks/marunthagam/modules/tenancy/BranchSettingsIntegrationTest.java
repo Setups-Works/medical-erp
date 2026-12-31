@@ -115,6 +115,45 @@ class BranchSettingsIntegrationTest {
     org.springframework.transaction.support.TransactionTemplate transactions;
 
     @Test
+    void aNewBranchStartsWithItsOwnNumbersAndKeepsWhatTheOwnerSetUp() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "branchnumbers", "branches-terms");
+        Firms firms = seedFirms(owner);
+        UUID fy = Uuids.v7();
+        com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            jdbc.update("""
+                    insert into financial_year (id, tenant_id, company_id, start_date, end_date, books_start_date, created_at,
+                        updated_at) values (?, ?, ?, '2026-04-01', '2027-03-31', '2026-04-01', now(), now())""", fy,
+                    owner.tenantId(), firms.main());
+            // The head office already bills with its own series and has quotations switched off.
+            for (String[] s : new String[][] { { "INV", "AM", "true" }, { "QT", "Q", "false" } }) {
+                jdbc.update("""
+                        insert into number_series (id, tenant_id, branch_id, doc_type, fy_id, prefix, padding, next_value,
+                            is_active, created_at, updated_at) values (?, ?, ?, ?, ?, ?, 5, 7, ?, now(), now())""", Uuids.v7(),
+                        owner.tenantId(), firms.head(), s[0], fy, s[1], Boolean.valueOf(s[2]));
+            }
+            return null;
+        });
+        UUID one = branchId(owner, firms.main(), "Shop one", "ONE");
+        UUID two = branchId(owner, firms.main(), "Shop two", "TWO");
+        org.assertj.core.api.Assertions.assertThat(prefix(owner, firms.head(), "INV")).isEqualTo("AM 7 true");
+        org.assertj.core.api.Assertions.assertThat(prefix(owner, firms.head(), "QT")).isEqualTo("Q 7 false");
+        org.assertj.core.api.Assertions.assertThat(prefix(owner, one, "INV")).isEqualTo("INV 1 true");
+        org.assertj.core.api.Assertions.assertThat(prefix(owner, two, "INV")).isEqualTo("INV2 1 true");
+        org.assertj.core.api.Assertions.assertThat(prefix(owner, two, "SUPPLIER_CLAIM")).startsWith("SC");
+    }
+
+    private UUID branchId(SignedUp owner, UUID firm, String name, String code) throws Exception {
+        return UUID.fromString(JsonPath.read(postJson(owner, create(firm, name, code, null, null)).andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString(), "$.id"));
+    }
+
+    private String prefix(SignedUp owner, UUID branch, String type) {
+        return com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.queryForObject("select prefix || ' ' || next_value || ' ' || is_active from number_series where branch_id = ? and doc_type = ?",
+                        String.class, branch, type));
+    }
+
+    @Test
     void branchRules() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "branchowner", "branches-terms");
         Firms firms = seedFirms(owner);

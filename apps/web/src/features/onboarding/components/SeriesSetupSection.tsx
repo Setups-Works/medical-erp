@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import type { NumberSeries, NumberSeriesOptions } from "@marunthagam/api-client";
-import { Button, Callout, Field, Input, Select, Skeleton } from "@marunthagam/ui";
+import { Button, Callout, Field, Input, Select, Skeleton, cn } from "@marunthagam/ui";
 import { SERIES_MAX_LENGTH } from "@marunthagam/validation";
 import { useCreateSeries, useNumberSeries, useSeriesOptions } from "@/features/admin/queries";
 import { formToNewSeriesRequest, seriesPreview } from "@/features/admin/utils";
@@ -22,23 +22,28 @@ export function SeriesSetupSection() {
   return <SeriesSetup />;
 }
 
-function SeriesSetup() {
+/** `branchId`: the branch a document was being made for. `onCreated`: every missing series was created. */
+export function SeriesSetup({ branchId: wanted, onCreated }: { branchId?: string; onCreated?: () => void }) {
   const options = useSeriesOptions();
-  const [picked, setPicked] = useState("");
+  const [picked, setPicked] = useState(wanted ?? "");
   const today = todayIso();
   const year = options.data?.financialYears?.find((f) => (f.startDate ?? "") <= today && today <= (f.endDate ?? ""));
   const branches = (options.data?.branches ?? []).map((b) => ({ value: b.id ?? "", label: b.name ?? "" }));
-  const branchId = picked || branches[0]?.value || "";
+  const branchId = branches.find((b) => b.value === picked)?.value ?? branches[0]?.value ?? "";
 
   return (
-    <section className="flex flex-col gap-3 border-t border-line pt-6" data-testid="onboarding-series">
+    <section className={cn("flex flex-col gap-3", !onCreated && "border-t border-line pt-6")} data-testid="onboarding-series">
+      {onCreated ? (
+        <p className="text-[13px] text-ink-2">These documents have no numbers yet in this branch. Change any prefix, then create them all.</p>
+      ) : (
       <div>
         <h2 className="text-[14px] font-medium text-ink">Bill numbers</h2>
         <p className="text-[12.5px] text-ink-3">
-          Each branch needs a number series before it can post documents. Change any prefix, then create them. To edit later, open{" "}
+          Every branch gets its bill numbers when you add it. To change a prefix, open{" "}
           <Link href="/admin/number-series/" className="underline underline-offset-2 hover:text-ink">Number series</Link>.
         </p>
       </div>
+      )}
       {options.isError ? (
         <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void options.refetch()}>Try again</Button>}>
           {problemMessage(options.error, "Couldn't load the number series.")}
@@ -54,32 +59,36 @@ function SeriesSetup() {
               <Select value={branchId} onValueChange={setPicked} options={branches} className="sm:max-w-[280px]" />
             </Field>
           )}
-          <BranchSeries key={branchId} options={options.data} branchId={branchId} fyId={year.id ?? ""} fyLabel={year.label ?? ""} />
+          <BranchSeries key={branchId} options={options.data} branchId={branchId} fyId={year.id ?? ""} fyLabel={year.label ?? ""} onCreated={onCreated} />
         </>
       )}
     </section>
   );
 }
 
-function BranchSeries({ options, branchId, fyId, fyLabel }: { options: NumberSeriesOptions; branchId: string; fyId: string; fyLabel: string }) {
+type RowsProps = { options: NumberSeriesOptions; branchId: string; fyId: string; fyLabel: string; onCreated?: () => void };
+
+function BranchSeries({ options, branchId, fyId, fyLabel, onCreated }: RowsProps) {
   const series = useNumberSeries({ branchId, fyId }, 0);
+  const everywhere = useNumberSeries({ fyId }, 0);
+  const usedPrefixes = useMemo(() => (everywhere.data?.items ?? []).map((x) => x.prefix ?? ""), [everywhere.data]);
   if (series.isError)
     return (
       <Callout tone="critical" action={<Button variant="outline" size="sm" onClick={() => void series.refetch()}>Try again</Button>}>
         {problemMessage(series.error, "Couldn't load the number series.")}
       </Callout>
     );
-  if (series.isPending) return <Skeleton className="h-32" />;
-  return <SeriesRows options={options} existing={series.data.items ?? []} branchId={branchId} fyId={fyId} fyLabel={fyLabel} />;
+  if (series.isPending || everywhere.isPending) return <Skeleton className="h-32" />;
+  return <SeriesRows options={options} existing={series.data.items ?? []} usedPrefixes={usedPrefixes} branchId={branchId} fyId={fyId} fyLabel={fyLabel} onCreated={onCreated} />;
 }
 
-function SeriesRows({ options, existing, branchId, fyId, fyLabel }: { options: NumberSeriesOptions; existing: NumberSeries[]; branchId: string; fyId: string; fyLabel: string }) {
+function SeriesRows({ options, existing, usedPrefixes, branchId, fyId, fyLabel, onCreated }: RowsProps & { existing: NumberSeries[]; /** Prefixes of every branch: one can be used only once in a year. */ usedPrefixes: string[] }) {
   const create = useCreateSeries();
   const [prefixes, setPrefixes] = useState<Record<string, string>>({});
   const [all, setAll] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const missing = useMemo(() => suggestSeries(options.documentTypes ?? [], existing), [options.documentTypes, existing]);
+  const missing = useMemo(() => suggestSeries(options.documentTypes ?? [], existing, usedPrefixes), [options.documentTypes, existing, usedPrefixes]);
   const max = options.maxLength ?? SERIES_MAX_LENGTH;
   const prefixOf = (s: SeriesSuggestion) => (prefixes[s.docType] ?? s.prefix).trim().toUpperCase();
 
@@ -100,6 +109,7 @@ function SeriesRows({ options, existing, branchId, fyId, fyLabel }: { options: N
     }
     setBusy(false);
     if (failed.length > 0) setError(failed.join(" "));
+    else onCreated?.();
   };
 
   return (

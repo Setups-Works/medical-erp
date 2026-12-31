@@ -6,6 +6,7 @@ import type { SalesPrintCopy, SalesPrintTaxRow, SalesPrintView } from "@maruntha
 import { formatDate, formatMoney } from "@marunthagam/ui";
 import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
+import { withFreeGoods } from "../freeGoods";
 import { PAPER_PAGE, amountInWords, billTitle, isThermal, verifyPath } from "../printUtils";
 import { InvoiceQr } from "./InvoiceQr";
 import { TradeInvoiceSheet } from "./TradeInvoiceSheet";
@@ -23,7 +24,7 @@ const SIGNED = (rows: SalesPrintTaxRow[] | undefined, key: "cgst" | "sgst" | "ig
 export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }: { view: SalesPrintView; template: string; copy: SalesPrintCopy | null; token: string | null; logoUrl?: string | null; copyLabel?: string | null }) {
   // The business's print design (DOC-05): which fields show. No design means everything shows.
   const show = (code: string) => !view.design || (view.design.fields ?? []).includes(code);
-  const inv = view.invoice;
+  const inv = view.invoice && withFreeGoods(view.invoice);
   const head = view.letterhead;
   const t = inv?.totals;
   const thermal = isThermal(template);
@@ -136,7 +137,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
           </tr>
         </thead>
         <tbody>
-          {(inv.lines ?? []).map((l) => (
+          {(inv.lines ?? []).map((l, i) => (
             <tr key={l.id} className="align-top">
               {thermal ? (
                 <td className="py-0.5 pr-1">
@@ -151,7 +152,7 @@ export function InvoiceSheet({ view, template, copy, token, logoUrl, copyLabel }
                 </td>
               ) : (
                 <>
-                  <td className="py-0.5 pr-1 font-mono">{l.lineNo}</td>
+                  <td className="py-0.5 pr-1 font-mono">{i + 1}</td>
                   <td className="py-0.5 pr-1">
                     {l.itemName}
                     {showHsn && l.hsnCode && <span className="block text-[11px]">HSN {l.hsnCode}</span>}

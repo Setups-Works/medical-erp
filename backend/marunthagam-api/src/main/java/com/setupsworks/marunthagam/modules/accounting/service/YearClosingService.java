@@ -55,7 +55,8 @@ public class YearClosingService {
 
     /** Limits that are configuration, not code. */
     @ConfigurationProperties("meno.accounting.year-closing")
-    public record Properties(@DefaultValue("120") int startAheadDays) {
+    public record Properties(@DefaultValue("120") int startAheadDays, @DefaultValue("true") boolean autoStart,
+            @DefaultValue("7") int autoStartDays) {
     }
 
     private final FinancialYears years;
@@ -133,6 +134,20 @@ public class YearClosingService {
                 .after(Map.of("start", start.toString(), "end", end.toString())));
         return new YearStartedResponse(response(tenantId, years.year(tenantId, started.yearId()).orElseThrow()),
                 started.series());
+    }
+
+    /** Starts the years that begin within {@code autoStartDays}, or should already have begun; returns how many. */
+    @Transactional
+    public int startDue() {
+        LocalDate until = today().plusDays(Math.min(properties.autoStartDays(), properties.startAheadDays()));
+        int started = 0;
+        for (UUID companyId : years.years(TenantContext.requireTenantId()).stream().map(Year::companyId).distinct().toList()) {
+            while (latest(years.years(TenantContext.requireTenantId()), companyId).end().isBefore(until)) {
+                startNext(companyId);
+                started++;
+            }
+        }
+        return started;
     }
 
     @Transactional

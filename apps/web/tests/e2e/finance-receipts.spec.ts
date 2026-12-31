@@ -3,18 +3,17 @@ import { signUpThroughForm } from "./fixtures";
 
 /** Customer receipts (/finance/receipts?type=collection, ACC-01) on the MSW mocks. Runs on counter-pc and phone. */
 test.describe("customer receipts", () => {
-  test("shows the empty list, then refuses an incomplete receipt", async ({ page }) => {
+  test("shows the empty list, then asks for the customer first", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/finance/receipts/?type=collection");
     await expect(page.getByRole("heading", { level: 1, name: "Customer receipts" })).toBeVisible();
     await expect(page.getByText("No receipts yet.")).toBeVisible();
     await page.getByTestId("record-receipt").click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByTestId("receipt-review-button").click();
-    await expect(dialog.getByTestId("receipt-form")).toBeVisible();
+    const dialog = page.getByTestId("receipt-details");
+    await dialog.getByTestId("receipt-start").click();
     await expect(dialog.getByRole("alert").first()).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
+    await expect(page.getByTestId("receipt-list")).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 
@@ -33,14 +32,15 @@ test.describe("customer receipts", () => {
     await signUpThroughForm(page);
     await page.goto("/finance/receipts/?type=collection");
     await page.getByTestId("record-receipt").click();
-    const dialog = page.getByRole("dialog");
-    await dialog.getByTestId("receipt-customer-picker-search").fill("Demo Regular");
+    const dialog = page.getByTestId("receipt-details");
+    await dialog.getByTestId("receipt-picker-search").fill("Demo Regular");
     await dialog.getByRole("button", { name: /Demo Regular Customer/ }).click();
-    await dialog.getByTestId("receipt-amount").fill("250");
-    await dialog.getByRole("combobox", { name: "Received by" }).click();
+    await dialog.getByTestId("receipt-start").click();
+    await page.getByTestId("receipt-amount").fill("250");
+    await page.getByTestId("receipt-form").getByRole("combobox", { name: "Payment mode" }).click();
     await page.getByRole("option", { name: "Cash" }).click();
-    await dialog.getByTestId("receipt-review-button").click();
-    await dialog.getByTestId("receipt-confirm").click();
+    await page.getByTestId("receipt-review-button").click();
+    await page.getByTestId("receipt-confirm").click();
     await expect(page.getByTestId("receipt-list")).toContainText("RCT000001");
 
     await page.getByTestId("receipt-list").getByText("RCT000001").click();

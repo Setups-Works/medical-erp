@@ -35,7 +35,7 @@ export function CustomerPick({ picked, onPick }: { picked: PickedCustomer | null
       searching={hits.isFetching}
       active={Boolean(q)}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
-      emptyText="No active customer matches."
+      emptyText="No active customer matches." emptyAdd="customer"
       onPick={(id) => onPick({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}
     />
   );

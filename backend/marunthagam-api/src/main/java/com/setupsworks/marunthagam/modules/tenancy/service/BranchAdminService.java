@@ -66,8 +66,12 @@ public class BranchAdminService {
     private final AuditRecorder audit;
     private final Clock clock;
 
+    private final DefaultNumberSeries defaultSeries;
+
     BranchAdminService(BranchRepository branches, CompanyRepository companies, LicenceRepository licences, BranchCloseStore closing,
-            TenantFacade tenants, EntitlementGuard entitlements, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+            TenantFacade tenants, EntitlementGuard entitlements, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+            DefaultNumberSeries defaultSeries) {
+        this.defaultSeries = defaultSeries;
         this.branches = branches;
         this.companies = companies;
         this.licences = licences;
@@ -168,6 +172,7 @@ public class BranchAdminService {
         after.put("firm", firmName(firm));
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BRANCH, b.getId(), "Added branch " + in.name())
                 .after(after));
+        defaultSeries.addMissing(tenantId);
         return view(b, Map.of(firm.getId(), firm), List.of());
     }
 

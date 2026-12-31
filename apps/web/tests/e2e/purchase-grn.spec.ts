@@ -327,10 +327,11 @@ test.describe("goods received notes", () => {
     await addMedicine(page, "amox", /Amoxycillin 500 Capsule/);
     await fillLine(page, 0, { batch: "B1", expiryMonths: 24, mrp: "10", received: "1" });
     await save(page);
-    await expect(page.getByTestId("grn-series-error")).toContainText("Numbering for goods received notes isn't set up for this branch and year. Ask the business owner to add a Goods received note series under Number series.");
+    await expect(page.getByTestId("grn-series-error")).toContainText("Numbering for goods received notes isn't set up for this branch and year.");
     await expect(page).toHaveURL(/\/purchase\/grn\/new\/$/);
     await page.getByTestId("grn-series-link").click();
-    await expect(page).toHaveURL(/\/admin\/number-series\/$/);
+    await expect(page.getByRole("dialog", { name: "Create numbers" })).toBeVisible();
+    await expect(page).toHaveURL(/\/purchase\/grn\/new\/$/);
   });
 
   test("a failed load shows a friendly error and Try again", async ({ page }) => {

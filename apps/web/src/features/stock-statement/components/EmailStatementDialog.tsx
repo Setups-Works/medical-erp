@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button, Callout, Dialog, DialogContent } from "@marunthagam/ui";
+import { SetupNotice } from "@/components/SetupFix";
 import { problemMessage } from "@/lib/problem";
 import { useEmailStatement } from "../queries";
 import { monthLabel } from "../utils";
@@ -42,7 +43,7 @@ export function EmailStatementDialog({ company, month, onClose }: { company: Sta
             </>
           }
         >
-          {!company.email && <Callout tone="warning">This company has no email address yet, so it can't be sent. Add it on the company's page first.</Callout>}
+          {!company.email && <SetupNotice need="company">This company has no email address yet, so it can't be sent.</SetupNotice>}
           {error && <div data-testid="stmt-send-error"><Callout tone="critical">{error}</Callout></div>}
         </DialogContent>
       )}

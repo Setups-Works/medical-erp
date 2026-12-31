@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@marunthagam/api-client";
-import { canCancelGrn, grnErrorMessage, grnStatus, isExpiredOn, isGrnNumberSeriesMissing, isGrnStale, qtyOrUndefined, showQty, sumQty } from "@/features/purchase/grnUtils";
+import { canCancelGrn, grnErrorMessage, grnStatus, isExpiredOn, isGrnStale, qtyOrUndefined, showQty, sumQty } from "@/features/purchase/grnUtils";
 
 const problem = (code: string, status = 400, detail = "Raw server text.") => new ApiError(status, { type: "x", title: "Error", status, detail, code });
 
@@ -42,6 +42,5 @@ describe("goods received note helpers", () => {
     expect(grnErrorMessage(problem("SOMETHING_NEW"), "Couldn't save.")).toBe("Couldn't save.");
     expect(grnErrorMessage(new Error("boom"), "Couldn't save.")).toBe("Couldn't save.");
     expect(isGrnStale(problem("COMMON_VERSION_CONFLICT", 409))).toBe(true);
-    expect(isGrnNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING", 409))).toBe(true);
   });
 });

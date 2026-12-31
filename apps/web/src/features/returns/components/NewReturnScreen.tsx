@@ -10,6 +10,7 @@ import { isApiError, type PurchaseReturnOptions } from "@marunthagam/api-client"
 import { d, fixed } from "@marunthagam/billing-engine";
 import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Icon, Input, Segmented, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { RETURN_QTY_PATTERN, RETURN_RATE_PATTERN, purchaseReturnFormFor, type PurchaseReturnForm, type PurchaseReturnValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { searchTerm } from "@/features/catalog/utils";
 import { BatchPicker } from "@/features/inventory/components/BatchPicker";
 import { useDamagedStock } from "@/features/inventory/queries";
@@ -24,7 +25,6 @@ import { useCreateReturn, useReturnOptions } from "../queries";
 import { EXPIRY_REPORT_HREF, RETURNS_HREF, SUPPLIER_CLAIMS_HREF, modeReason, returnErrorMessage, returnModeOf, type ReturnMode } from "../utils";
 
 const DAMAGED_HREF = "/inventory/damaged/";
-const NUMBER_SERIES_HREF = "/admin/number-series/";
 
 const header = (
   <>
@@ -103,6 +103,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   // Damage return: the goods are in damaged stock unless the person says they are still on the shelf (or nothing tells us what is damaged).
   const canSeeDamaged = mode?.type === "damage" && permissions.has(DAMAGED_PERMISSION);
   const [damagedText, setDamagedText] = useState("");
@@ -138,7 +139,11 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the return. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (e.code.startsWith("TENANCY_NUMBER_SERIES")) return setSeriesError(returnErrorMessage(e, "Numbering for purchase returns isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(returnErrorMessage(e, "Numbering for purchase returns isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<PurchaseReturnForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : undefined;
       // A batch problem is shown under the line's quantity: the batch itself has no input.
@@ -166,19 +171,11 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
         data-testid="prn-form"
       >
         {seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={form.getValues("branchId")} onAdded={() => setSeriesError(null)}>
             <span data-testid="prn-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
 
         {reasonMissing && mode && (
@@ -208,7 +205,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
               searching={supplierHits.isFetching}
               active
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
                 const s = supplierHits.data?.items?.find((x) => x.id === id);
                 if (!s?.id) return;

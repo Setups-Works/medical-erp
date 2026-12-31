@@ -142,7 +142,7 @@ export function NewQuotationScreen() {
               searching={medicines.isFetching}
               active={Boolean(medicineQ)}
               error={medicines.isError ? problemMessage(medicines.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches."
+              emptyText="No active medicine matches." emptyAdd="medicine"
               onPick={add}
               inputRef={medicineInput}
               floating

@@ -89,3 +89,6 @@ The `/finance/cash-book` and `/finance/day-book` routes (ACC-06) are screens onl
 
 ## Transfer between two GSTINs (INV-08, V202612313300)
 `TransferInvoiceVoucherPoster` listens to `TransferInvoicePosted`: at the sender `TRANSFER_OUT` (debit Inter-branch Account, credit Branch Transfer Outward and output GST), at the receiver `TRANSFER_IN` (debit Branch Transfer Inward and input GST, credit Inter-branch Account), so the inter-branch account nets to nothing. Cancelling posts both the other way round (`_REVERSAL`). Posting event `BRANCH_TRANSFER`; the GST ledgers are those of SALE and PURCHASE.
+
+## The next financial year starts by itself
+- `NextYearJob` (daily, `meno.accounting.year-closing.auto-start`, `-days` 7, `-cron`) calls `YearClosingService.startDue`: it starts the next year of every company whose latest year ends within those days, exactly like the Start button (series copied, audited). It never closes a year.

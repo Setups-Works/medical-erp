@@ -10,6 +10,7 @@ import { d, fixed } from "@marunthagam/billing-engine";
 import { isApiError, type ReturnableInvoiceDetail, type SalesReturnDetail, type SalesReturnOptions } from "@marunthagam/api-client";
 import { Button, Callout, Card, ConfirmDialog, Field, Input, Select, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
 import { SALES_RETURN_QTY_PATTERN, isUnreturned, salesReturnFormFor, type SalesReturnForm, type SalesReturnValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { DocumentForm, countProblems } from "@/components/DocumentForm";
 import { DocumentLines } from "@/components/DocumentLines";
 import { DocumentTotals } from "@/components/DocumentTotals";
@@ -19,7 +20,6 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { useCreateSalesReturn, useUpdateSalesReturn } from "../salesReturnQueries";
 import { SALES_RETURNS_HREF, customerLabel, estimatedLineRefund, estimatedRefundTotal, plainNumber, restockChoiceLabel, salesReturnErrorMessage, salesReturnHref } from "../salesReturnUtils";
 
-const NUMBER_SERIES_HREF = "/admin/number-series/";
 const header = (last: string) => (
   <>
     Sales /{" "}
@@ -77,6 +77,7 @@ export function NewSalesReturnForm({ editing, options, detail, exchange = false,
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState<"list" | "invoice" | null>(null);
   const back = editing ? salesReturnHref(editing.id ?? "") : SALES_RETURNS_HREF;
   const [saved, setSaved] = useState<SalesReturnDetail | null>(null);
@@ -100,7 +101,11 @@ export function NewSalesReturnForm({ editing, options, detail, exchange = false,
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the return. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (e.code.startsWith("TENANCY_NUMBER_SERIES")) return setSeriesError(salesReturnErrorMessage(e, "Numbering for sales returns isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(salesReturnErrorMessage(e, "Numbering for sales returns isn't set up."));
+      }
       const place = (field: string, message: string) => {
         const m = /^lines(?:\[|\.)(\d+)\]?\.(\w+)$/.exec(field);
         const at = m ? sent[Number(m[1])]?.i : undefined;
@@ -167,12 +172,9 @@ export function NewSalesReturnForm({ editing, options, detail, exchange = false,
         data-testid="srn-form"
       >
         {seriesError && (
-          <Callout tone="critical" title="Numbering isn't set up">
-            <span data-testid="srn-series-error">{seriesError}</span>{" "}
-            <Link href={NUMBER_SERIES_HREF} className="underline">
-              Open Number series
-            </Link>
-          </Callout>
+          <SetupNotice tone="critical" title={setupNeed === "numbering" ? "Numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={invoice.branchId} onAdded={() => setSeriesError(null)}>
+            <span data-testid="srn-series-error">{seriesError}</span>
+          </SetupNotice>
         )}
 
         <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4">

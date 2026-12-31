@@ -10,6 +10,7 @@ import { isApiError } from "@marunthagam/api-client";
 import { d } from "@marunthagam/billing-engine";
 import { Button, Callout, ConfirmDialog, Field, Input, PageHeader, Select, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
 import { CHALLAN_DEFAULT_NOTES_MAX, challanFormFor, type ChallanForm, type ChallanValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { BillingFrame } from "@/components/BillingFrame";
 import { BillingSetupDialog } from "@/components/BillingSetupDialog";
 import { countProblems } from "@/components/DocumentForm";
@@ -22,7 +23,7 @@ import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { useChallanOptions, useChallanPending, useCreateChallan } from "../queries";
-import { CHALLANS_HREF, NUMBER_SERIES_HREF, challanErrorMessage, isNumberSeriesMissing, trimDecimal } from "../utils";
+import { CHALLANS_HREF, challanErrorMessage, trimDecimal } from "../utils";
 
 const header = (
   <>
@@ -56,6 +57,7 @@ export function NewChallanScreen() {
   const { fields, replace } = useFieldArray({ control: form.control, name: "lines" });
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState(false);
   const { errors, isSubmitting, isDirty } = form.formState;
   const notes = form.watch("notes");
@@ -101,7 +103,11 @@ export function NewChallanScreen() {
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the challan. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isNumberSeriesMissing(e)) return setSeriesError(challanErrorMessage(e, "Numbering for delivery challans isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(challanErrorMessage(e, "Numbering for delivery challans isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<ChallanForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : undefined;
       if (field) return form.setError(field as Path<ChallanForm>, { type: "server", message: challanErrorMessage(e, "Check this field.") });
@@ -139,19 +145,11 @@ export function NewChallanScreen() {
         error={formError ?? linesError}
         errorTestId={formError ? "dc-error" : "dc-lines-error"}
         notices={seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Challan numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Challan numbering isn't set up" : "One thing is missing"} need={setupNeed} onAdded={() => setSeriesError(null)}>
             <span data-testid="dc-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
         search={<p className="text-[13px] text-ink-3">Everything still left to pack is filled in. Set a line to 0 to leave it for a later challan.</p>}
         emptyText="Choose a confirmed sales order to see what is left to pack."

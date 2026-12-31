@@ -11,6 +11,7 @@ import type { GoodsReceiptDetail, GoodsReceiptOptions, PendingOrderLine } from "
 import { d } from "@marunthagam/billing-engine";
 import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, FormPage, Input, Select, Skeleton, Textarea } from "@marunthagam/ui";
 import { goodsReceiptFormFor, GRN_DEFAULT_BATCH_NO_MAX, GRN_DEFAULT_CHALLAN_NO_MAX, GRN_DEFAULT_LINE_NOTES_MAX, GRN_DEFAULT_MAX_LINES, GRN_DEFAULT_NOTES_MAX, type GoodsReceiptForm, type GoodsReceiptValues } from "@marunthagam/validation";
+import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useSuppliers } from "@/features/party/queries";
@@ -19,7 +20,7 @@ import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useCreateGoodsReceipt, useGoodsReceipt, useGrnOptions, useUpdateGoodsReceipt } from "../grnQueries";
-import { GRN_HREF, GRN_NUMBER_SERIES_HREF, GRN_STOCK_NOTE, canEditGrn, grnErrorMessage, isGrnNumberSeriesMissing, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
+import { GRN_HREF, GRN_STOCK_NOTE, canEditGrn, grnErrorMessage, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
 import { PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { MERGE_HREF, orderIdsFrom, pendingByMedicine } from "../mergeUtils";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
@@ -165,6 +166,7 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
   const key = useIdempotencyKey();
   const [formError, setFormError] = useState<string | null>(null);
   const [seriesError, setSeriesError] = useState<string | null>(null);
+  const [setupNeed, setSetupNeed] = useState<SetupNeed>("numbering");
   const [leaving, setLeaving] = useState(false);
 
   // Supplier: search the active suppliers (the first page shows before anything is typed).
@@ -225,7 +227,11 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
     } catch (e) {
       if (!isApiError(e)) return setFormError("Couldn't save the goods received note. Try again.");
       if (e.code === "COMMON_IDEMPOTENCY_MISMATCH") key.reset();
-      if (isGrnNumberSeriesMissing(e)) return setSeriesError(grnErrorMessage(e, "Numbering for goods received notes isn't set up."));
+      const missing = setupNeedOf(e);
+      if (missing) {
+        setSetupNeed(missing);
+        return setSeriesError(grnErrorMessage(e, "Numbering for goods received notes isn't set up."));
+      }
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<GoodsReceiptForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
       // The orders are not a field on this form: say it at the top.
@@ -259,19 +265,11 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
         data-testid="grn-form"
       >
         {seriesError && (
-          <Callout
+          <SetupNotice
             tone="critical"
-            title="Numbering isn't set up"
-            action={
-              permissions.has("tenancy.numbering.manage") ? (
-                <Link href={GRN_NUMBER_SERIES_HREF} className="inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10" data-testid="grn-series-link">
-                  Open Number series
-                </Link>
-              ) : undefined
-            }
-          >
+            title={setupNeed === "numbering" ? "Numbering isn't set up" : "One thing is missing"} need={setupNeed} branchId={form.getValues("branchId")} onAdded={() => setSeriesError(null)} fixTestId="grn-series-link">
             <span data-testid="grn-series-error">{seriesError}</span>
-          </Callout>
+          </SetupNotice>
         )}
 
         {linked && (
@@ -315,7 +313,7 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
               searching={supplierHits.isFetching}
               active
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
                 const s = supplierHits.data?.items?.find((x) => x.id === id);
                 if (!s?.id) return;
@@ -365,7 +363,7 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
               searching={medicineHits.isFetching}
               active={Boolean(medicineQ)}
               error={medicineHits.isError ? problemMessage(medicineHits.error, "Couldn't search the medicines.") : null}
-              emptyText="No active medicine matches. Try another name or code."
+              emptyText="No active medicine matches. Try another name or code." emptyAdd="medicine"
               onPick={addMedicine}
               disabled={isSubmitting}
               inputRef={medicineInput}

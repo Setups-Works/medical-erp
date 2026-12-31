@@ -225,7 +225,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
           searching={medicines.isFetching}
           active={Boolean(medicineQ)}
           error={medicines.isError ? problemMessage(medicines.error, "Couldn't search the medicines.") : null}
-          emptyText="No active medicine matches."
+          emptyText="No active medicine matches." emptyAdd="medicine"
           onPick={addLine}
           inputRef={medicineInput}
           floating
@@ -339,7 +339,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
               searching={supplierHits.isFetching}
               active
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               fieldError={errors.supplierId?.message}
               inputRef={supplierInput}
               required

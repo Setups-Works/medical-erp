@@ -9638,6 +9638,8 @@ type MockPayment = {
 };
 const PAY_SUPPLIER = "00000000-0000-4000-8000-000000000a05";
 const PAY_MODES = [{ code: "CASH", name: "Cash", cheque: false }, { code: "BANK", name: "Bank transfer", cheque: false }, { code: "UPI", name: "UPI", cheque: false }, { code: "CHQ", name: "Cheque", cheque: true }];
+/** `no-modes`: a business that has added none yet, plus what is added in Document masters meanwhile. */
+const payModesOf = (tenantId: string) => (payMode("no-modes") ? mastersOf(tenantId, "payment-modes").filter((m) => m.active).map((m) => ({ code: m.code ?? m.name, name: m.name, cheque: false })) : PAY_MODES);
 const payMode = (name: string) => mockSwitch("meno.mock.supplierpayments", name);
 const payId = (n: number) => `00000000-0000-4000-8000-0000000f${String(n).padStart(4, "0")}`;
 const PAY_INV_1 = "00000000-0000-4000-8000-0000000e0201";
@@ -9718,9 +9720,9 @@ const customerReceiptHandlers = [
     const branchId = new URL(request.url).searchParams.get("branchId");
     return HttpResponse.json([{ invoiceId: "00000000-0000-4000-8000-0000000e0c01", branchId, docNo: "INV000041", docDate: LEDGER_TODAY, dueDate: LEDGER_TODAY, open: "500.0000" }]);
   })),
-  http.get(`${API}/customer-receipts/options`, withAuth(({ user }) => {
+  http.get(`${API}/customer-receipts/options`, withAuth(({ tenant, user }) => {
     if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
-    return HttpResponse.json({ modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true, businessName: "E2E Medicals" });
+    return HttpResponse.json({ modes: payModesOf(tenant.id), chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }], limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true, businessName: "E2E Medicals" });
   })),
   http.get(`${API}/customer-receipts`, withAuth(({ user, request }) => {
     if (!permissionsOf(user).some((p) => p === "payment.customer.view" || p === "payment.collection.record")) return denied();
@@ -9779,10 +9781,10 @@ const customerReceiptHandlers = [
   })),
 ];
 const supplierPaymentHandlers = [
-  http.get(`${API}/supplier-payments/options`, withAuth(({ user }) => {
+  http.get(`${API}/supplier-payments/options`, withAuth(({ tenant, user }) => {
     if (!permissionsOf(user).includes("payment.supplier.view")) return denied();
     return HttpResponse.json({
-      modes: PAY_MODES, chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }, { id: MOCK_BRANCH_ANNA, name: "Anna Nagar shop", headOffice: false }],
+      modes: payModesOf(tenant.id), chequeModesConfigured: false, branches: [{ id: MOCK_BRANCH_MAIN, name: "Main shop", headOffice: true }, { id: MOCK_BRANCH_ANNA, name: "Anna Nagar shop", headOffice: false }],
       limits: { maxFutureDays: 0, maxPdcDays: 365, maxAllocations: 200, referenceMax: 200, chequeNoMax: 40, chequeBankMax: 100, reasonMax: 200 }, today: LEDGER_TODAY, countPdcBeforeClearance: true,
     });
   })),

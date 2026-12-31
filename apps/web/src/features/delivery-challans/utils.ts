@@ -5,7 +5,6 @@ import { problemMessage } from "@/lib/problem";
 export const CHALLANS_HREF = "/sales/challans/";
 export const NEW_CHALLAN_HREF = "/sales/challans/new/";
 export const DISPATCH_HREF = "/wholesale/dispatch/";
-export const NUMBER_SERIES_HREF = "/admin/number-series/";
 export const STATUSES = ["PACKED", "DISPATCHED", "DELIVERED", "CANCELLED"];
 
 export const statusFromQuery = (value: string | null): string | undefined => {
@@ -44,14 +43,14 @@ const MESSAGES: Record<string, string> = {
   COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
   COMMON_IDEMPOTENCY_MISMATCH: "This challan was already saved for a different order. Reload the page and start again.",
   COMMON_PERMISSION_DENIED: "You don't have permission to do this. Ask the business owner if you need it.",
-  TENANCY_NUMBER_SERIES_MISSING: "Numbering for delivery challans isn't set up for this branch and year. Ask the business owner to add a Delivery challan series under Number series.",
-  TENANCY_NUMBER_SERIES_INACTIVE: "The delivery challan series for this branch is switched off. Ask the business owner to turn it on under Number series.",
-  TENANCY_NUMBER_SERIES_EXHAUSTED: "The delivery challan series for this branch has run out of numbers. Ask the business owner to extend it under Number series.",
+  TENANCY_NUMBER_SERIES_MISSING: "Numbering for delivery challans isn't set up for this branch and year.",
+  TENANCY_NUMBER_SERIES_INACTIVE: "The delivery challan series for this branch is switched off.",
+  TENANCY_NUMBER_SERIES_EXHAUSTED: "The delivery challan series for this branch has run out of numbers.",
   SALES_ORDER_NOT_FOUND: "This sales order doesn't exist any more.",
   SALES_CHALLAN_NOT_FOUND: "This delivery challan doesn't exist any more.",
   SALES_CHALLAN_ORDER_NOT_CONFIRMED: "Only a confirmed order can be packed.",
   SALES_CHALLAN_BRANCH_INVALID: "This order belongs to a branch you don't work at.",
-  SALES_CHALLAN_NO_FINANCIAL_YEAR: "There is no financial year set up for today. Ask the business owner to add it.",
+  SALES_CHALLAN_NO_FINANCIAL_YEAR: "There is no financial year set up for today.",
   SALES_CHALLAN_LINES_REQUIRED: "Enter the quantity to pack for at least one medicine.",
   SALES_CHALLAN_LINE_NOT_FOUND: "A medicine on this form isn't on the order. Reload the page and try again.",
   SALES_CHALLAN_DUPLICATE_LINE: "A medicine is on the challan twice.",
@@ -80,8 +79,6 @@ export function challanErrorMessage(error: unknown, fallback: string): string {
 }
 
 export const isStale = (error: unknown) => isApiError(error) && ["COMMON_VERSION_CONFLICT", "SALES_CHALLAN_NOT_PACKED", "SALES_CHALLAN_NOT_DISPATCHED", "SALES_CHALLAN_NOT_CANCELLABLE"].includes(error.code);
-export const isNumberSeriesMissing = (error: unknown) => isApiError(error) && error.code.startsWith("TENANCY_NUMBER_SERIES_");
-
 /** Qty as the API prints it ("10.000") → what the person types ("10"): text only, no arithmetic. */
 export function trimDecimal(value: string): string {
   return value.includes(".") ? value.replace(/0+$/, "").replace(/\.$/, "") : value;
