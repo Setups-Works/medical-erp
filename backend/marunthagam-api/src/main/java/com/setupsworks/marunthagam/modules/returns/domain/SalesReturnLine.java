@@ -92,6 +92,58 @@ public class SalesReturnLine extends TenantScopedEntity {
     protected SalesReturnLine() {
     }
 
+    /** What comes back: the sold line (none without the bill), the quantity and its share of the amounts. */
+    public record Content(UUID salesLineId, UUID itemId, String itemName, ReturnBatch batch, String batchNo,
+            BigDecimal qty, BigDecimal rate, BigDecimal gstRate, BigDecimal taxable, BigDecimal cgst, BigDecimal sgst,
+            BigDecimal igst, BigDecimal lineTotal, SalesReturnRules.RestockState restockState) {
+
+        public Content withRestock(SalesReturnRules.RestockState state) {
+            return new Content(salesLineId, itemId, itemName, batch, batchNo, qty, rate, gstRate, taxable, cgst, sgst,
+                    igst, lineTotal, state);
+        }
+    }
+
+    public SalesReturnLine(SalesReturn salesReturn, int lineNo, Content c, UUID by, Instant now) {
+        super(salesReturn.getTenantId(), by, now);
+        this.salesReturn = salesReturn;
+        this.branchId = salesReturn.getPlace().getId();
+        this.lineNo = lineNo;
+        this.salesLineId = c.salesLineId();
+        this.itemId = c.itemId();
+        this.itemName = c.itemName();
+        this.batch = c.batch();
+        this.batchNo = c.batchNo();
+        this.rate = c.rate();
+        this.gstRate = c.gstRate();
+        put(c);
+    }
+
+    /**
+     * New content for the same sold line. The inspection stays only while the quantity does: another quantity is
+     * other goods, so they are looked at again.
+     */
+    public void change(int number, Content c, UUID by, Instant now) {
+        touched(by, now);
+        if (qty.compareTo(c.qty()) != 0) {
+            this.inspectionResult = null;
+            this.inspectedAt = null;
+            this.inspectedBy = null;
+            this.inspectionNote = null;
+        }
+        this.lineNo = number;
+        put(c);
+    }
+
+    private void put(Content c) {
+        this.qty = c.qty();
+        this.taxable = c.taxable();
+        this.cgst = c.cgst();
+        this.sgst = c.sgst();
+        this.igst = c.igst();
+        this.lineTotal = c.lineTotal();
+        this.restockState = c.restockState();
+    }
+
     /** The decision and the restock mark that goes with it. No stock moves. */
     public void inspect(ReturnInspectionResult result, String note, UUID by, Instant now) {
         touched(by, now);

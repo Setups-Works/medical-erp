@@ -44,4 +44,18 @@ public interface SalesCreditNoteRepository
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select n from SalesCreditNote n where n.tenantId = :tenantId and n.id = :id and n.rateDifference = true")
     Optional<SalesCreditNote> findRateNoteForUpdate(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
+
+    /** The credit note of an exchanged return, whose value waits for the customer's next bill. */
+    @Query("""
+            select n.id from SalesCreditNote n
+             where n.tenantId = :tenantId and n.salesReturn.id = :returnId and n.settleMode = 'EXCHANGE'
+               and n.status = 'POSTED'""")
+    Optional<UUID> findExchange(@Param("tenantId") UUID tenantId, @Param("returnId") UUID returnId);
+
+    @Query("select n.docNo from SalesCreditNote n where n.tenantId = :tenantId and n.salesReturn.id = :returnId")
+    Optional<String> findNumber(@Param("tenantId") UUID tenantId, @Param("returnId") UUID returnId);
+
+    boolean existsByTenantIdAndSalesReturnIdAndIdempotencyKey(UUID tenantId, UUID returnId, UUID key);
+
+    boolean existsByTenantIdAndPlaceIdAndFyIdAndDocNo(UUID tenantId, UUID branchId, UUID fyId, String docNo);
 }

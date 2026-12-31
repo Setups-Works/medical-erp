@@ -12,4 +12,7 @@ import org.springframework.data.repository.Repository;
 public interface ReturnBatchRepository extends Repository<ReturnBatch, UUID> {
 
     List<ReturnBatch> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
+
+    /** Points at the batch without reading it. */
+    ReturnBatch getReferenceById(UUID id);
 }

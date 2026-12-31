@@ -13,23 +13,27 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules;
-import com.setupsworks.marunthagam.modules.returns.repository.OfflineReturnStore;
-import com.setupsworks.marunthagam.modules.returns.repository.OfflineReturnStore.Row;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore;
-import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService.ReturnDetail;
+import com.setupsworks.marunthagam.modules.returns.domain.SoldLine;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SalesReturnCreateRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.request.SalesReturnLineRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesReturnDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.repository.OfflineReturnRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.OfflineReturnRepository.Row;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SoldLineRepository;
 import com.setupsworks.marunthagam.modules.sales.api.ReturnableBills;
 import com.setupsworks.marunthagam.modules.sync.api.OfflineBills.Envelope;
 import com.setupsworks.marunthagam.modules.sync.api.OfflineDocumentPoster;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import jakarta.validation.constraints.Pattern;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.core.JacksonException;
@@ -47,18 +51,23 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
     static final String KIND = "RETURN";
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
-    private final OfflineReturnStore store;
-    private final SalesReturnStore returns;
+    private final OfflineReturnRepository bills;
+    private final SoldLineRepository soldLines;
+    private final SalesCreditNoteRepository creditNotes;
+    private final LookupLists lookups;
     private final SalesReturnDraftService drafts;
     private final ReturnPostingService posting;
     private final ApprovalGate approvals;
     private final PermissionChecker permissions;
     private final JsonMapper json;
 
-    OfflineReturnService(OfflineReturnStore store, SalesReturnStore returns, SalesReturnDraftService drafts,
+    OfflineReturnService(OfflineReturnRepository bills, SoldLineRepository soldLines,
+            SalesCreditNoteRepository creditNotes, LookupLists lookups, SalesReturnDraftService drafts,
             ReturnPostingService posting, ApprovalGate approvals, PermissionChecker permissions, JsonMapper json) {
-        this.store = store;
-        this.returns = returns;
+        this.bills = bills;
+        this.soldLines = soldLines;
+        this.creditNotes = creditNotes;
+        this.lookups = lookups;
         this.drafts = drafts;
         this.posting = posting;
         this.approvals = approvals;
@@ -86,14 +95,14 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
             return Optional.empty();
         }
         UUID tenantId = TenantContext.requireTenantId();
-        Map<UUID, List<Row>> bills = store.recent(tenantId, branchId, since, limit).stream()
-                .collect(Collectors.groupingBy(Row::invoiceId, LinkedHashMap::new, Collectors.toList()));
-        return Optional.of(new Recent(returns.reasons().stream().map(r -> new Reason(r.code(), r.label())).toList(),
+        Map<UUID, List<Row>> newest = bills.recent(tenantId, branchId, since, limit).stream()
+                .collect(Collectors.groupingBy(Row::getInvoiceId, LinkedHashMap::new, Collectors.toList()));
+        return Optional.of(new Recent(lookups.options(SalesReturnService.REASONS).stream().map(r -> new Reason(r.code(), r.label())).toList(),
                 approvals.approvalAbove(ReturnPostingChecks.APPROVAL_TYPE).map(BigDecimal::toPlainString).orElse(null),
-                bills.values().stream().map(lines -> new Bill(lines.getFirst().invoiceId(), lines.getFirst().key(), lines.getFirst().docNo(),
-                        lines.getFirst().docDate(), lines.getFirst().customerName(),
-                        lines.stream().map(l -> new ReturnableBills.Line(l.lineNo(), l.itemName(), l.batchNo(), plain(l.qty()),
-                                plain(l.returnedQty()), plain(l.total()))).toList())).toList()));
+                newest.values().stream().map(lines -> new Bill(lines.getFirst().getInvoiceId(), lines.getFirst().getKey(), lines.getFirst().getDocNo(),
+                        lines.getFirst().getDocDate(), lines.getFirst().getCustomerName(),
+                        lines.stream().map(l -> new ReturnableBills.Line(l.getLineNo(), l.getItemName(), l.getBatchNo(), plain(l.getQty()),
+                                plain(l.getReturnedQty()), plain(l.getTotal()))).toList())).toList()));
     }
 
     private static String plain(BigDecimal v) {
@@ -121,39 +130,40 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
 
     @Override
     public Posted post(Envelope document, boolean reviewed) {
+        authorise(); // the services behind the screens leave the permission to their controller
         UUID tenantId = TenantContext.requireTenantId();
         Payload p = read(document.payload());
         LocalDate day = LocalDate.ofInstant(document.issuedAt(), INDIA);
         UUID invoiceId = p.invoiceId() != null ? p.invoiceId()
-                : p.billKey() == null ? null : store.invoiceByKey(tenantId, p.billKey()).orElse(null);
+                : p.billKey() == null ? null : bills.invoiceByKey(tenantId, p.billKey()).orElse(null);
         if (invoiceId == null) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_OFFLINE_BILL_MISSING",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_OFFLINE_BILL_MISSING",
                     "The bill of this return has not been accepted. Accept the bill first, then try the return again.");
         }
-        if (store.notPaidInMoney(tenantId, invoiceId)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_OFFLINE_NOT_PAID_IN_MONEY",
+        if (bills.notPaidInMoney(tenantId, invoiceId)) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_OFFLINE_NOT_PAID_IN_MONEY",
                     "This bill was on credit or paid with a voucher, so its return can't be a cash refund.");
         }
-        Map<Integer, SalesReturnStore.InvoiceLine> sold = returns.invoiceLines(tenantId, invoiceId).stream()
-                .collect(Collectors.toMap(SalesReturnStore.InvoiceLine::lineNo, l -> l));
-        List<SalesReturnDraftService.NewLine> lines = new ArrayList<>();
+        Map<Integer, SoldLine> sold = soldLines.findByTenantIdAndInvoiceIdOrderByLineNo(tenantId, invoiceId).stream()
+                .collect(Collectors.toMap(SoldLine::getLineNo, l -> l));
+        List<SalesReturnLineRequest> lines = new ArrayList<>();
         BigDecimal ours = BigDecimal.ZERO;
         for (Line l : p.returnLines()) {
-            SalesReturnStore.InvoiceLine line = sold.get(l.lineNo());
-            lines.add(new SalesReturnDraftService.NewLine(line == null ? null : line.id(), l.qty(), l.saleable() ? "SALEABLE" : "NOT_SALEABLE"));
+            SoldLine line = sold.get(l.lineNo());
+            lines.add(new SalesReturnLineRequest(line == null ? null : line.getId(), l.qty(), l.saleable() ? "SALEABLE" : "NOT_SALEABLE"));
             // A missing line or a bad quantity is refused by name when the return is saved.
             if (line != null && l.qty() != null && QTY.matcher(l.qty()).matches()) {
-                ours = ours.add(SalesReturnRules.prorate(line.lineTotal(), new BigDecimal(l.qty()), line.qty()));
+                ours = ours.add(SalesReturnRules.prorate(line.getLineTotal(), new BigDecimal(l.qty()), line.getQty()));
             }
         }
         ours = ours.setScale(2, RoundingMode.HALF_UP);
         // Before anything is saved: a draft would already count as goods taken back.
         if (!reviewed && ours.compareTo(p.offline().total()) != 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_OFFLINE_TOTAL_MISMATCH",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_OFFLINE_TOTAL_MISMATCH",
                     "The counter gave back ₹" + p.offline().total().toPlainString() + " but the server comes to ₹" + ours.toPlainString()
                             + ". Check the return before posting it.");
         }
-        ReturnDetail draft = drafts.create(new SalesReturnDraftService.NewReturn(invoiceId, p.reasonCode(),
+        SalesReturnDetailResponse draft = drafts.create(new SalesReturnCreateRequest(invoiceId, p.reasonCode(),
                 "Taken while the counter was offline", lines), document.key(), day).salesReturn();
         String number = p.offline().docNo();
         try {
@@ -169,10 +179,10 @@ class OfflineReturnService implements OfflineDocumentPoster, ReturnableBills {
     private static final java.util.regex.Pattern QTY = java.util.regex.Pattern.compile("\\d{1,9}(\\.\\d{1,4})?");
     private static final java.util.Set<String> NUMBER_PROBLEMS = java.util.Set.of("RETURNS_OFFLINE_NUMBER_USED", "TENANCY_DEVICE_NUMBER_INVALID");
 
-    private Posted posted(ReturnDetail draft, Envelope document, LocalDate day, String number) {
-        ReturnDetail done = posting.postSales(draft.id(), "REFUND", Versions.etag(draft.version()), document.key(),
+    private Posted posted(SalesReturnDetailResponse draft, Envelope document, LocalDate day, String number) {
+        SalesReturnDetailResponse done = posting.postSales(draft.id(), "REFUND", draft.version(), document.key(),
                 new ReturnPostingService.Offline(day, document.deviceId(), number));
-        return new Posted(done.id(), store.creditNoteNo(TenantContext.requireTenantId(), done.id()).orElse(done.returnNo()));
+        return new Posted(done.id(), creditNotes.findNumber(TenantContext.requireTenantId(), done.id()).orElse(done.returnNo()));
     }
 
     private Payload read(String payload) {
