@@ -1,15 +1,20 @@
 package com.setupsworks.marunthagam.modules.compliance.service;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.compliance.api.ScheduleRegisterRecorder;
-import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore;
+import com.setupsworks.marunthagam.modules.compliance.domain.Prescription;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.PrescriptionCaptureRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.RegisterLineRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.PrescriptionSummaryResponse;
+import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,12 +25,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class ScheduleRegisterRecorderService implements ScheduleRegisterRecorder {
 
-    private final PrescriptionService prescriptions;
-    private final PrescriptionStore store;
+    private final PrescriptionService service;
+    private final PrescriptionRepository prescriptions;
 
-    ScheduleRegisterRecorderService(PrescriptionService prescriptions, PrescriptionStore store) {
+    ScheduleRegisterRecorderService(PrescriptionService service, PrescriptionRepository prescriptions) {
+        this.service = service;
         this.prescriptions = prescriptions;
-        this.store = store;
     }
 
     @Override
@@ -33,23 +38,24 @@ class ScheduleRegisterRecorderService implements ScheduleRegisterRecorder {
     public Recorded record(Entry entry) {
         UUID tenantId = TenantContext.requireTenantId();
         if (entry == null || entry.invoiceId() == null || entry.schedule() == null || entry.schedule().isBlank()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+            throw new MarunthagamException(ErrorKind.INVALID, "COMMON_VALIDATION_FAILED",
                     "A register entry needs the sale and the schedule.");
         }
         if (entry.supplies() == null || entry.supplies().isEmpty()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMMON_VALIDATION_FAILED",
+            throw new MarunthagamException(ErrorKind.INVALID, "COMMON_VALIDATION_FAILED",
                     "A register entry needs at least one drug.");
         }
-        String schedule = entry.schedule().trim().toUpperCase(java.util.Locale.ROOT);
-        Optional<UUID> existing = store.findByInvoice(tenantId, entry.invoiceId(), schedule);
+        String schedule = entry.schedule().trim().toUpperCase(Locale.ROOT);
+        Optional<Prescription> existing = prescriptions
+                .findFirstByTenantIdAndInvoiceIdAndScheduleCodeOrderByCreatedAtAscIdAsc(tenantId, entry.invoiceId(), schedule);
         if (existing.isPresent()) {
-            return new Recorded(existing.get(), false);
+            return new Recorded(existing.get().getId(), false);
         }
-        List<PrescriptionService.RegisterLine> lines = entry.supplies().stream().map(s -> new PrescriptionService.RegisterLine(0,
-                s.drugName(), s.quantity(), s.manufacturer(), s.batchNo(), s.expiryDate())).toList();
-        PrescriptionService.PrescriptionSummary created = prescriptions.capture(new PrescriptionService.NewPrescription(
-                entry.branchId(), entry.invoiceId(), null, schedule, entry.rxNumber(), entry.supplyDate(),
-                entry.patientName(), entry.doctorId(), entry.patientAddress(), lines));
+        List<RegisterLineRequest> lines = entry.supplies().stream().map(s -> new RegisterLineRequest(s.drugName(),
+                s.quantity(), s.manufacturer(), s.batchNo(), s.expiryDate())).toList();
+        PrescriptionSummaryResponse created = service.capture(new PrescriptionCaptureRequest(entry.branchId(),
+                entry.invoiceId(), null, schedule, entry.rxNumber(), entry.supplyDate(), entry.patientName(),
+                entry.doctorId(), entry.patientAddress(), lines));
         return new Recorded(created.id(), true);
     }
 }

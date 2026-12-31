@@ -53,6 +53,32 @@ public final class PrescriptionSpecifications {
         };
     }
 
+    /** The prescription list at the given branches; {@code q} looks in the Rx number and the bill number. */
+    public static Specification<Prescription> list(UUID tenantId, Collection<UUID> branchIds, String q,
+            String schedule, LocalDate from, LocalDate to) {
+        return (rx, query, cb) -> {
+            List<Predicate> where = new ArrayList<>();
+            where.add(cb.equal(rx.get("tenantId"), tenantId));
+            where.add(rx.get("branchId").in(branchIds));
+            if (q != null) {
+                String contains = SearchText.contains(q);
+                where.add(cb.or(cb.like(cb.lower(rx.get("rxNumber")), contains, SearchText.ESCAPE),
+                        cb.like(cb.lower(rx.get("invoiceNumber")), contains, SearchText.ESCAPE)));
+            }
+            if (schedule != null) {
+                where.add(cb.equal(rx.get("scheduleCode"), schedule));
+            }
+            if (from != null) {
+                where.add(cb.greaterThanOrEqualTo(rx.get("rxDate"), from));
+            }
+            if (to != null) {
+                where.add(cb.lessThanOrEqualTo(rx.get("rxDate"), to));
+            }
+            newestFirst(rx, query, cb);
+            return cb.and(where.toArray(Predicate[]::new));
+        };
+    }
+
     /** Prescriptions linked to any of these sales, at the given branches. */
     public static Specification<Prescription> linkedTo(UUID tenantId, Collection<UUID> invoiceIds,
             Collection<UUID> branchIds) {

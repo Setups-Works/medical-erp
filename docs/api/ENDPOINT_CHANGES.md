@@ -8,8 +8,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved. In compliance, 52 of
-64 have moved (all but prescriptions, 31-12-2026).
+have moved, and so have all 64 compliance endpoints (31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -580,6 +579,23 @@ A cancel without `If-Match` answers 428 before the record is looked for.
 
 The history also needs `compliance.prescription.view`, checked in the service, because the controller annotation means any one of its permissions.
 
-### Not moved yet
+### Prescriptions and the billing gate: moved
 
-Prescriptions and their billing gate.
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/prescriptions` | `compliance.prescription.view` | same | same | same | none |
+| `GET /api/v1/prescriptions/options` | `compliance.prescription.view` | same | none | same | none |
+| `POST /api/v1/prescriptions` | `compliance.prescription.manage` | same | same | same | none |
+| `GET /api/v1/prescriptions/{id}` | `compliance.prescription.read` | same | same | same | none |
+| `GET /api/v1/prescriptions/{id}/billing` | `compliance.prescription.view` or `compliance.prescription.link` | same | none | same | none |
+| `POST /api/v1/prescriptions/{id}/invoice-link` | `compliance.prescription.link` | same | same | same | none |
+| `POST /api/v1/prescriptions/{id}/invoice-unlink` | `compliance.prescription.unlink` | same | same | same | none |
+| `POST /api/v1/prescriptions/{id}/attachments` | `compliance.prescription.attach` | same | same (file) | same | none |
+| `GET /api/v1/prescriptions/{id}/attachments/{attachmentId}/content` | `compliance.prescription.read` | same | same | same (file) | none |
+| `GET /api/v1/prescriptions/policy` | `compliance.prescription.view` | same | none | same | none |
+| `PUT /api/v1/prescriptions/policy/legal-hold` | `compliance.prescription.legalhold` | same | same | same | none |
+| `POST /api/v1/compliance/prescription-gate/check` | `compliance.prescription.link` | same | same | same | none |
+
+Without the permission, an invalid body or filter now gets 403 instead of 400. A `%` or `_` typed in the list search is taken literally.
+
+Nothing is left to move in compliance.
