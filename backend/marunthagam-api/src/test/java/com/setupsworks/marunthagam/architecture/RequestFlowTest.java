@@ -34,7 +34,7 @@ class RequestFlowTest {
             "compliance.BannedDrug", "compliance.CeilingPrice", "compliance.ControlledStock", "compliance.Doctor",
             "compliance.LicenceRegister", "compliance.Pharmacist", "compliance.RegulatoryAudit",
             "compliance.RestrictedAlert", "compliance.Retention", "compliance.ScheduleRegister",
-            "compliance.ScheduleX",
+            "compliance.ScheduleX", "compliance.StockDestruction",
             "party.Credit", "party.Customer", "party.CustomerGroup", "party.GstinVerification", "party.LicenceScan",
             "party.PartyInterest", "party.PartyMerge", "party.PartyOptions", "party.PartyRegistration",
             "party.PartyRoleLink", "party.PartyTax", "party.PartyTerms", "party.PartyTransport",
