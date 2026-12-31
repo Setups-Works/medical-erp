@@ -2,6 +2,7 @@ package com.setupsworks.marunthagam.modules.party.repository;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
@@ -87,6 +88,19 @@ public interface PartyRepository extends JpaRepository<Party, UUID>, JpaSpecific
              where p.tenantId = :tenantId and p.active = true and p.gstin is not null and p.type <> :doctor
              order by lower(p.name), p.id""")
     List<PartyLine> findWithGstin(@Param("tenantId") UUID tenantId, @Param("doctor") PartyType doctor, Limit limit);
+
+    /**
+     * Active customers and retailers not merged into another, with their group, by name. {@code pattern}: a
+     * {@code SearchText} pattern over names, codes and phones; {@code %} for all.
+     */
+    @Query("""
+            select p from Party p left join fetch p.group
+             where p.tenantId = :tenantId and p.type in :types and p.active = true and p.mergedIntoId is null
+               and (lower(p.name) like :pattern escape '!' or lower(p.code) like :pattern escape '!'
+                    or p.phone like :pattern escape '!')
+             order by lower(p.name), p.id""")
+    List<Party> findCreditCustomers(@Param("tenantId") UUID tenantId, @Param("types") Collection<PartyType> types,
+            @Param("pattern") String pattern);
 
     /** Active parties of one type that share a GSTIN, a phone or a name. */
     @Query(value = """
