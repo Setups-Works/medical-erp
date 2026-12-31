@@ -7,7 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved.
+**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 9 of
+64 have moved (doctors and pharmacists, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -240,3 +241,27 @@ What a caller can notice in this module:
 - Clearing a party's reminders no longer sets their version back to 0.
 
 The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+
+## compliance
+
+### Doctors and pharmacists: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/doctors` | `compliance.doctor.view` | same | same | same | none |
+| `GET /api/v1/doctors/options` | `compliance.doctor.view` | same | none | same | none |
+| `POST /api/v1/doctors` | `compliance.doctor.manage` | same | same | same | none |
+| `PUT /api/v1/doctors/{id}` | `compliance.doctor.manage` | same | same | same | none |
+| `GET /api/v1/pharmacists` | `compliance.pharmacist.view` | same | same | same | none |
+| `GET /api/v1/pharmacists/options` | `compliance.pharmacist.view` | same | none | same | none |
+| `GET /api/v1/pharmacists/{id}` | `compliance.pharmacist.view` | same | none | same | none |
+| `POST /api/v1/pharmacists` | `compliance.pharmacist.manage` | same | same | same | none |
+| `PUT /api/v1/pharmacists/{id}` | `compliance.pharmacist.manage` | same | same | same | none |
+
+If two people link the same login to two pharmacists at the same moment, the second save now gets
+`COMPLIANCE_PHARMACIST_LOGIN_TAKEN` (409); before, it was reported as `COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN` (409).
+
+### Not moved yet
+
+Prescriptions and their billing gate, banned drugs, ceiling prices, controlled stock, customer health, patient history,
+licence register, regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.

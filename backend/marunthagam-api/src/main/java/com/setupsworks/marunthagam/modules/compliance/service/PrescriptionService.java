@@ -21,9 +21,11 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
+import com.setupsworks.marunthagam.modules.compliance.domain.Doctor;
+import com.setupsworks.marunthagam.modules.compliance.domain.DoctorDetails;
 import com.setupsworks.marunthagam.modules.compliance.domain.PatientVaultCipher;
 import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionAccessPurpose;
-import com.setupsworks.marunthagam.modules.compliance.repository.DoctorStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.DoctorRepository;
 import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore;
 import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore.Attachment;
 import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore.Filter;
@@ -60,7 +62,7 @@ public class PrescriptionService {
     private final AuditPeople people;
     private final PrescriptionStore store;
     private final CatalogFacade catalog;
-    private final DoctorStore doctors;
+    private final DoctorRepository doctors;
     private final SalesInvoiceLookup invoices;
     private final BranchAccess branchAccess;
     private final BranchDirectory branchDirectory;
@@ -70,7 +72,7 @@ public class PrescriptionService {
     private final Clock clock;
     private final long maxAttachmentBytes;
 
-    public PrescriptionService(PrescriptionStore store, CatalogFacade catalog, DoctorStore doctors,
+    public PrescriptionService(PrescriptionStore store, CatalogFacade catalog, DoctorRepository doctors,
             SalesInvoiceLookup invoices, BranchAccess branchAccess,
             BranchDirectory branchDirectory,
             PermissionChecker permissions, AuditRecorder audit, PatientVaultCipher cipher, Clock clock, AuditPeople people,
@@ -238,7 +240,7 @@ public class PrescriptionService {
         UUID doctorId = command.doctorId();
         String doctorName = null;
         if (doctorId != null) {
-            DoctorStore.Values doctor = doctors.find(tenantId, doctorId, false).map(DoctorStore.Row::values).orElseThrow(() ->
+            DoctorDetails doctor = doctors.findByTenantIdAndId(tenantId, doctorId).map(Doctor::getDetails).orElseThrow(() ->
                     new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_DOCTOR_NOT_FOUND",
                             "Choose a doctor from your doctor list."));
             if (!doctor.active()) {

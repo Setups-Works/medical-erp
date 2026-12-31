@@ -13,6 +13,7 @@ import java.util.function.Predicate;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.RestrictedItem;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ScheduleRule;
@@ -20,7 +21,9 @@ import com.setupsworks.marunthagam.modules.catalog.api.DrugReference;
 import com.setupsworks.marunthagam.modules.compliance.domain.SafetyRules;
 import com.setupsworks.marunthagam.modules.compliance.domain.SafetyRules.Medicine;
 import com.setupsworks.marunthagam.modules.compliance.repository.AllergyFamilyStore;
-import com.setupsworks.marunthagam.modules.compliance.repository.DoctorStore;
+import com.setupsworks.marunthagam.modules.compliance.domain.Doctor;
+import com.setupsworks.marunthagam.modules.compliance.repository.DoctorRepository;
+import com.setupsworks.marunthagam.modules.compliance.repository.DoctorSpecifications;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts;
 
 import org.springframework.stereotype.Service;
@@ -29,13 +32,13 @@ import org.springframework.stereotype.Service;
 @Service
 class DispensingFactsService implements DispensingFacts {
 
-    private final DoctorStore doctors;
+    private final DoctorRepository doctors;
     private final CatalogFacade catalog;
     private final DrugReference reference;
     private final CustomerHealthService health;
     private final AllergyFamilyStore families;
 
-    DispensingFactsService(DoctorStore doctors, CatalogFacade catalog, DrugReference reference, CustomerHealthService health,
+    DispensingFactsService(DoctorRepository doctors, CatalogFacade catalog, DrugReference reference, CustomerHealthService health,
             AllergyFamilyStore families) {
         this.doctors = doctors;
         this.catalog = catalog;
@@ -51,16 +54,17 @@ class DispensingFactsService implements DispensingFacts {
 
     @Override
     public Optional<DoctorRef> doctor(UUID tenantId, UUID id) {
-        return doctors.find(tenantId, id, false).filter(r -> r.values().active()).map(DispensingFactsService::ref);
+        return doctors.findByTenantIdAndId(tenantId, id).filter(d -> d.getDetails().active()).map(DispensingFactsService::ref);
     }
 
     @Override
     public List<DoctorRef> doctors(UUID tenantId, String q, int limit) {
-        return doctors.page(tenantId, q, true, 0, limit).rows().stream().map(DispensingFactsService::ref).toList();
+        return doctors.findAll(DoctorSpecifications.matching(tenantId, q, true), Paging.at(0, limit)).stream()
+                .map(DispensingFactsService::ref).toList();
     }
 
-    private static DoctorRef ref(DoctorStore.Row r) {
-        return new DoctorRef(r.id(), r.values().name(), r.values().regNo(), r.values().clinic());
+    private static DoctorRef ref(Doctor d) {
+        return new DoctorRef(d.getId(), d.getDetails().name(), d.getDetails().regNo(), d.getDetails().clinic());
     }
 
     @Override

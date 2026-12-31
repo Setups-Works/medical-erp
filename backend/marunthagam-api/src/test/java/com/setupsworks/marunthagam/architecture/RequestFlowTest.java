@@ -30,7 +30,7 @@ class RequestFlowTest {
             "catalog.ItemExport", "catalog.ItemHistory", "catalog.ItemImage", "catalog.ItemList", "catalog.ItemMerge",
             "catalog.ItemProfile", "catalog.ItemSearch", "catalog.ItemSubstitute", "catalog.Manufacturer",
             "catalog.MedicineReference", "catalog.Rack", "catalog.Salt", "catalog.StorageCondition", "catalog.Unit",
-            "catalog.UnitConversion",
+            "catalog.UnitConversion", "compliance.Doctor", "compliance.Pharmacist",
             "party.Credit", "party.Customer", "party.CustomerGroup", "party.GstinVerification", "party.LicenceScan",
             "party.PartyInterest", "party.PartyMerge", "party.PartyOptions", "party.PartyRegistration",
             "party.PartyRoleLink", "party.PartyTax", "party.PartyTerms", "party.PartyTransport",
