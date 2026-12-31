@@ -828,6 +828,8 @@ export const keys = {
   // platform (Marunthagam staff, ADR-0020): reference data PLT-22 — Nitheesh
   platform: {
     plans: ["platform", "plans"] as const,
+    emailTemplates: ["platform", "email-templates"] as const,
+    emailPreview: (code: string, draft: unknown, layoutVersion: number) => ["platform", "email-preview", code, draft, layoutVersion] as const,
     licensesAll: ["platform", "licenses"] as const,
     licenses: (filter: Record<string, string | undefined>, page: number) => ["platform", "licenses", filter, page] as const,
     licenseAll: ["platform", "license"] as const,

@@ -57,6 +57,7 @@ Each role lands on its own dashboard (ROLES_AND_DASHBOARDS.md). Widgets come fro
 | Plan catalogue | `/platform/plans` | Plans, editions, limits and prices as data | LIC-01 | P5 | Nitheesh | Nitheesh | SA | Ashok |
 | Reference data | `/platform/reference-data` | PIN, IFSC, HSN, ceiling-price and banned-drug lists with refresh status | PLT-22 | P2 | Nitheesh | Nitheesh | SA | Ashok |
 | Feature flags & releases | `/platform/releases` | Per-tenant flags, channels, staged desktop rollout | PLT-39 | P4 | Nitheesh | Nitheesh | SA | Ashok |
+| Email templates | `/platform/email-templates` | Wording of every email Marunthagam sends, with preview, test email and shared footer | NTF-09 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Reliability | `/platform/reliability` | SLOs, error budgets, performance budgets, backups and restore drills | PLT-41, PLT-43, SEC-15 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Security assurance | `/platform/security` | VAPT findings, scan results, incident register, certification status | PLT-44, SEC-07, SEC-08, SEC-10, SEC-14 | P6 | Nitheesh | Nitheesh | SA | Ashok |
 | Onboarding pipeline | `/platform/onboarding` | Tenants by set-up step, stuck owners, trial days left, funnel | PLT-28 | P5 | Nitheesh | Nitheesh | SA | Ashok |

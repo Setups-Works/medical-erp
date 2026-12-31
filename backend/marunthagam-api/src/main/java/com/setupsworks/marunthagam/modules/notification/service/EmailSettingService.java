@@ -175,7 +175,8 @@ public class EmailSettingService {
         Setting saved = store.find(tenantId).orElse(null);
         sender.send(new OutgoingEmail(address, "Marunthagam test email",
                 "This is a test email from Marunthagam. If you can read it, email notifications can reach you.",
-                saved == null ? null : saved.senderName(), saved == null ? null : saved.replyTo()));
+                saved == null ? null : saved.senderName(), saved == null ? null : saved.replyTo())
+                .using("TEST_EMAIL", java.util.Map.of()));
         return new TestResult(smtpConfigured, address);
     }
 

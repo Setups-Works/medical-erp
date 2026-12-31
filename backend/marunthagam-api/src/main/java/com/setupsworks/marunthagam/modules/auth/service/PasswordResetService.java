@@ -78,7 +78,9 @@ public class PasswordResetService {
 
                 The link works once and only for %d minutes. If you did not ask for this, ignore this email:
                 your password stays the same.
-                """.formatted(target.fullName(), properties.linkBase(), token, properties.ttl().toMinutes()));
+                """.formatted(target.fullName(), properties.linkBase(), token, properties.ttl().toMinutes()))
+                .using("PASSWORD_RESET", EmailSender.values("name", target.fullName(), "minutes", properties.ttl().toMinutes()),
+                        properties.linkBase() + token);
         afterCommitInBackground(() -> emailSender.send(mail));
         log.info("Password reset link issued for user {}", target.userId());
     }

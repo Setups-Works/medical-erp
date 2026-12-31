@@ -735,6 +735,7 @@ The reviewed product is a general Indian ERP (masters, sales, purchase, inventor
 | RPT-22 | **Group register**: net sales quantity and amount, profit and growth % vs the previous period by product group, category, brand or manufacturer | B | P5 | S |
 | ANX-10 | **Risk flags**: customers approaching their credit limit and declining customers; dead and declining stock; each with drill-down to bills and items (extends ANX-04) | B | P5 | S |
 | NTF-08 | **WhatsApp usage and cost**: messages by Meta category (utility, marketing, authentication, service), template approval status, cost per branch and month, monthly cap and alert | B | P5 | S |
+| NTF-09 | **Email templates**: one light design for every email, wording changed by Marunthagam staff with preview, test email and a way back to the original | B | P6 | M |
 
 ## 31. Enterprise readiness (24-11-2026)
 

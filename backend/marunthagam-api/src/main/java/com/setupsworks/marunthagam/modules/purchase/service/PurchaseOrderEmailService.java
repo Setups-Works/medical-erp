@@ -19,7 +19,6 @@ import com.setupsworks.marunthagam.modules.party.api.PartyContact;
 import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderEmailStore;
 import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderEmailStore.OrderEmail;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderDetail;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderLine;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.http.HttpStatus;
@@ -93,7 +92,8 @@ public class PurchaseOrderEmailService {
         }
         EmailIdentity.Identity from = identity.of(tenantId);
         boolean sent = email.trySend(new OutgoingEmail(to, "Purchase order " + order.docNo(), text(order,
-                from.senderName()), from.senderName(), from.replyTo()));
+                from.senderName()), from.senderName(), from.replyTo())
+                .using("PURCHASE_ORDER", values(order, from.senderName())));
         tx.executeWithoutResult(s -> {
             store.insert(tenantId, orderId, to, sent ? "SENT" : "FAILED", clock.instant(),
                     TenantContext.userId().orElse(null));
@@ -121,15 +121,23 @@ public class PurchaseOrderEmailService {
             t.append("\nNeeded by: ").append(DAY.format(o.expectedDate()));
         }
         t.append("\n\n");
-        for (OrderLine l : o.lines()) {
-            t.append(l.lineNo()).append(". ").append(l.itemName()).append(" - quantity ").append(plain(l.qty()))
-                    .append(", rate ").append(plain(l.rate())).append("\n");
-        }
-        t.append("\nRates are expected rates before GST.\n");
+        t.append(items(o)).append("\n\nRates are expected rates before GST.\n");
         if (o.notes() != null) {
             t.append("\nNote: ").append(o.notes()).append("\n");
         }
         return t.append("\nThank you.").append(business == null ? "" : "\n" + business).toString();
+    }
+
+    private static String items(OrderDetail o) {
+        return o.lines().stream().map(l -> l.lineNo() + ". " + l.itemName() + " - quantity " + plain(l.qty()) + ", rate " + plain(l.rate()))
+                .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    private static java.util.Map<String, String> values(OrderDetail o, String business) {
+        return EmailSender.values("supplier", o.supplier().name(), "deliverTo",
+                business == null ? o.branchName() : business + " (" + o.branchName() + ")", "business", business,
+                "orderNo", o.docNo(), "date", DAY.format(o.docDate()),
+                "neededBy", o.expectedDate() == null ? null : DAY.format(o.expectedDate()), "items", items(o), "note", o.notes());
     }
 
     /** "10.000" reads as 10, "12.5000" as 12.50. */

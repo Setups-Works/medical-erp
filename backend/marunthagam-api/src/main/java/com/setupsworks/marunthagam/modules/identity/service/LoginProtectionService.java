@@ -170,7 +170,8 @@ class LoginProtectionService implements LoginProtection {
                 return null;
             });
             if (email.enabled() && account.email() != null) {
-                email.send(new EmailSender.OutgoingEmail(account.email(), title, body + "\n\nIf this was not you, change your password and tell the business owner."));
+                email.send(new EmailSender.OutgoingEmail(account.email(), title, body + "\n\nIf this was not you, change your password and tell the business owner.")
+                        .using("SECURITY_ALERT", EmailSender.values("title", title, "message", body)));
             }
         } catch (RuntimeException e) {
             // An alert that cannot go must never stop a sign-in.

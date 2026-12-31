@@ -170,3 +170,4 @@ export * from "./webhook";
 export * from "./hospital";
 export * from "./online";
 export * from "./storePage";
+export * from "./emailTemplates";

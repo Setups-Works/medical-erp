@@ -3,14 +3,15 @@ package com.setupsworks.marunthagam.modules.notification.service;
 import java.util.Locale;
 
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
+import com.setupsworks.marunthagam.modules.notification.api.EmailTemplates.Rendered;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mail.MailException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
 /**
@@ -26,11 +27,13 @@ class SmtpEmailSender implements EmailSender {
     private final ObjectProvider<JavaMailSender> mailSender;
     private final MailProperties properties;
     private final String host;
+    private final EmailTemplateService templates;
 
-    SmtpEmailSender(ObjectProvider<JavaMailSender> mailSender, MailProperties properties,
+    SmtpEmailSender(ObjectProvider<JavaMailSender> mailSender, MailProperties properties, EmailTemplateService templates,
             @Value("${spring.mail.host:}") String host) {
         this.mailSender = mailSender;
         this.properties = properties;
+        this.templates = templates;
         this.host = host;
     }
 
@@ -46,10 +49,25 @@ class SmtpEmailSender implements EmailSender {
         this.policies = policies;
     }
 
-    private String withFooter(String text) {
-        String footer = com.setupsworks.marunthagam.security.TenantContext.tenantId().map(t -> policies.stream()
+    /** The business's own footer lines (ADM-20), or blank. */
+    private String businessFooter() {
+        return com.setupsworks.marunthagam.security.TenantContext.tenantId().map(t -> policies.stream()
                 .map(p -> p.emailFooter(t)).filter(f -> !f.isBlank()).findFirst().orElse("")).orElse("");
-        return footer.isEmpty() ? text : text + "\n\n" + footer;
+    }
+
+    /** What goes out: the managed wording, a finished page, or the caller's plain text ({@code html} null). */
+    private Rendered content(OutgoingEmail email) {
+        String footer = businessFooter();
+        if (email.html() == null && email.template() != null) {
+            try {
+                return templates.render(email.template().code(), email.template().values(), email.template().link(),
+                        email.senderName(), footer);
+            } catch (RuntimeException e) {
+                // Better a plain email than none: it may hold a password link.
+                log.error("Email template {} could not be used, sending the plain text", email.template().code(), e);
+            }
+        }
+        return new Rendered(email.subject(), email.html(), footer.isEmpty() ? email.text() : email.text() + "\n\n" + footer);
     }
 
     /** PLT-38: a practice copy sends nothing. */
@@ -75,33 +93,26 @@ class SmtpEmailSender implements EmailSender {
             return false;
         }
         try {
-            if (email.attachments().isEmpty()) {
-                SimpleMailMessage message = new SimpleMailMessage();
-                message.setFrom(fromHeader(email.senderName()));
-                if (email.replyTo() != null && !email.replyTo().isBlank()) {
-                    message.setReplyTo(email.replyTo());
-                }
-                message.setTo(email.to());
-                message.setSubject(email.subject());
-                message.setText(withFooter(email.text()));
-                sender.send(message);
-            } else {
-                jakarta.mail.internet.MimeMessage mime = sender.createMimeMessage();
-                org.springframework.mail.javamail.MimeMessageHelper helper =
-                        new org.springframework.mail.javamail.MimeMessageHelper(mime, true, "UTF-8");
-                helper.setFrom(fromHeader(email.senderName()));
-                if (email.replyTo() != null && !email.replyTo().isBlank()) {
-                    helper.setReplyTo(email.replyTo());
-                }
-                helper.setTo(email.to());
-                helper.setSubject(email.subject());
-                helper.setText(withFooter(email.text()));
-                for (Attachment a : email.attachments()) {
-                    helper.addAttachment(a.fileName(), new org.springframework.core.io.ByteArrayResource(a.data()),
-                            a.contentType());
-                }
-                sender.send(mime);
+            Rendered content = content(email);
+            jakarta.mail.internet.MimeMessage mime = sender.createMimeMessage();
+            MimeMessageHelper helper = new MimeMessageHelper(mime,
+                    content.html() != null || !email.attachments().isEmpty(), "UTF-8");
+            helper.setFrom(fromHeader(email.senderName()));
+            if (email.replyTo() != null && !email.replyTo().isBlank()) {
+                helper.setReplyTo(email.replyTo());
             }
+            helper.setTo(email.to());
+            helper.setSubject(content.subject());
+            if (content.html() == null) {
+                helper.setText(content.text());
+            } else {
+                helper.setText(content.text(), content.html());
+            }
+            for (Attachment a : email.attachments()) {
+                helper.addAttachment(a.fileName(), new org.springframework.core.io.ByteArrayResource(a.data()),
+                        a.contentType());
+            }
+            sender.send(mime);
             log.info("Email '{}' sent to *@{}", email.subject(), domainOf(email.to()));
             return true;
         } catch (MailException | jakarta.mail.MessagingException e) {
