@@ -2,16 +2,16 @@ package com.setupsworks.marunthagam.modules.taxation.web;
 
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.taxation.dto.request.CancelTransferInvoiceRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.TransferInvoiceResponse;
 import com.setupsworks.marunthagam.modules.taxation.service.TransferInvoiceService;
-import com.setupsworks.marunthagam.modules.taxation.service.TransferInvoiceService.View;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,15 +21,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** The tax invoice of a stock transfer between two GSTINs. Permissions are checked in the service. */
+/** The tax invoice of a stock transfer between two GSTINs. Permissions are checked here. */
 @Tag(name = "Transfer tax invoices")
 @RestController
 @RequestMapping(path = "/api/v1/stock-transfers/{id}/tax-invoice", produces = MediaType.APPLICATION_JSON_VALUE)
 class TransferInvoiceController {
 
-    @Schema(name = "TransferInvoiceCancelRequest")
-    record CancelRequest(@NotBlank @Size(max = 200) String reason) {
-    }
+    private static final String VIEW = "inventory.transfer.view";
+    private static final String MANAGE = "inventory.transfer.manage";
 
     private final TransferInvoiceService service;
 
@@ -41,7 +40,8 @@ class TransferInvoiceController {
     @ApiResponse(responseCode = "200", description = "The invoice")
     @ApiResponse(responseCode = "404", description = "INVENTORY_TRANSFER_NOT_FOUND, TAXATION_TRANSFER_INVOICE_NOT_FOUND")
     @GetMapping
-    View get(@PathVariable UUID id) {
+    @RequiresPermission(VIEW)
+    TransferInvoiceResponse get(@PathVariable UUID id) {
         return service.get(id);
     }
 
@@ -53,7 +53,8 @@ class TransferInvoiceController {
     @ApiResponse(responseCode = "409", description = "TAXATION_TRANSFER_CANCELLED, TENANCY_NUMBER_SERIES_MISSING")
     @ApiResponse(responseCode = "422", description = "TAXATION_TRANSFER_SAME_GSTIN, _SENDER_NOT_REGULAR, _RECEIVER_NO_CREDIT, _RATE_MISSING, _NO_VALUE, _NO_FINANCIAL_YEAR")
     @PostMapping
-    View post(@PathVariable UUID id) {
+    @RequiresPermission(MANAGE)
+    TransferInvoiceResponse post(@PathVariable UUID id) {
         return service.post(id);
     }
 
@@ -62,7 +63,8 @@ class TransferInvoiceController {
     @ApiResponse(responseCode = "200", description = "The cancelled invoice")
     @ApiResponse(responseCode = "409", description = "TAXATION_TRANSFER_RECEIVED, TAXATION_TRANSFER_PERIOD_PASSED")
     @PostMapping(path = "/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    View cancel(@PathVariable UUID id, @Valid @RequestBody CancelRequest body) {
-        return service.cancel(id, body.reason());
+    @RequiresPermission(MANAGE)
+    TransferInvoiceResponse cancel(@PathVariable UUID id, @Valid @RequestBody CancelTransferInvoiceRequest body) {
+        return service.cancel(id, body);
     }
 }

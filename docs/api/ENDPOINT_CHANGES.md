@@ -7,7 +7,7 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 9 of
+**Status:** all 82 catalog endpoints (30-12-2026), all 55 party endpoints and all 40 taxation endpoints (31-12-2026) have moved. In compliance, 9 of
 64 have moved (doctors and pharmacists, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
@@ -265,3 +265,67 @@ If two people link the same login to two pharmacists at the same moment, the sec
 
 Prescriptions and their billing gate, banned drugs, ceiling prices, controlled stock, customer health, patient history,
 licence register, regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+
+## taxation
+
+### Tax rates, HSN rates, registrations and GST rate changes: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/tax-rates` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/tax-rates/presets` | `taxation.settings.manage` | same | none | same | none |
+| `POST /api/v1/tax-rates` | `taxation.settings.manage` | same | same | same | none |
+| `PUT /api/v1/tax-rates/{id}` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/hsn-rates` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/hsn-rates/lookup` | `taxation.settings.manage` or `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/hsn-rates` | `taxation.settings.manage` | same | same | same | none |
+| `PUT /api/v1/hsn-rates/{id}` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/gst/registrations` | `taxation.settings.manage` | same | none | same | none |
+| `GET /api/v1/gst/rate-changes` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/gst/rate-changes/{id}` | `taxation.settings.manage` | same | none | same | none |
+| `POST /api/v1/gst/rate-changes/preview` | `taxation.settings.manage` | same | same | same | none |
+| `POST /api/v1/gst/rate-changes` | `taxation.settings.manage` | same | same | same | none |
+
+### HSN summary, invoice validation and transfer tax invoices: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/gst/hsn-summary` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/hsn-summary/options` | `taxation.report.view` | same | none | same | none |
+| `GET /api/v1/gst/validation/invoices` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/gst/validation/invoices/{id}` | `taxation.settings.manage` | same | none | same | none |
+| `GET /api/v1/gst/validation/masters` | `taxation.settings.manage` | same | none | same | none |
+| `GET /api/v1/stock-transfers/{id}/tax-invoice` | `inventory.transfer.view` | same | none | same | none |
+| `POST /api/v1/stock-transfers/{id}/tax-invoice` | `inventory.transfer.manage` | same | none | same | none |
+| `POST /api/v1/stock-transfers/{id}/tax-invoice/cancel` | `inventory.transfer.manage` | same | same | same | none |
+
+### GST returns, credit, reconciliation, reverse charge and annual figures: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/gst/returns/summary` | `taxation.report.view` | same | same | same | none |
+| `POST /api/v1/gst/returns/filings` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr1` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr1/export` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr3b` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr3b/export` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/itc` | `taxation.report.view` | same | same | same | none |
+| `PUT /api/v1/gst/returns/itc` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/returns/reconciliation` | `taxation.report.view` | same | same | same | none |
+| `POST /api/v1/gst/returns/reconciliation` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/rcm` | `taxation.report.view` | same | same | same | none |
+| `POST /api/v1/gst/rcm` | `taxation.return.manage` | same | same | same | none |
+| `POST /api/v1/gst/rcm/{id}/cancel` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/ims` | `taxation.report.view` | same | same | same | none |
+| `PUT /api/v1/gst/ims` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/gstr9` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/gstr9/export` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/composition` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/composition/export` | `taxation.report.view` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- Recording a filing needs only `taxation.return.manage`; before, a person without `taxation.report.view` was refused too.
+
+The tax arithmetic, the GSTR files, the OpenAPI schema names and the operation ids are unchanged, so `packages/api-client`
+should not change.

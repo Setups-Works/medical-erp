@@ -69,7 +69,7 @@ class ReturnPostingIntegrationTest {
     PasswordEncoder passwordEncoder;
 
     @Autowired
-    com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries gst;
+    com.setupsworks.marunthagam.modules.taxation.repository.GstReturnRepository gst;
 
     @MockitoBean
     EmailSender emailSender;
@@ -319,7 +319,7 @@ class ReturnPostingIntegrationTest {
                 + "(select id from sales_credit_note where sales_return_id = ?)", returnId)).isEqualTo("1");
         // It is no GST credit note, so no GST return reports it.
         assertThat(TenantContext.callAs(shop.owner().tenantId(), shop.owner().userId(), () -> gst.outward(shop.owner().tenantId(), shop.books().company(),
-                LocalDate.now().minusDays(1), LocalDate.now())).stream().filter(com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries.Outward::note)).isEmpty();
+                LocalDate.now().minusDays(1), LocalDate.now())).stream().filter(com.setupsworks.marunthagam.modules.taxation.repository.GstReturnRepository.OutwardLine::isNote)).isEmpty();
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> TenantContext.callAs(shop.owner().tenantId(), shop.owner().userId(),
                 () -> jdbc.update("update sales_return set cgst_total = 1 where id = ?", returnId)))
                 .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);

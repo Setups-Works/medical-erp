@@ -10,49 +10,37 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.http.HttpStatus;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries;
-import com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries.Outward;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.taxation.domain.Outward;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.GstFileContent;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.Gstr3bRowResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.Gstr9HsnResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.Gstr9Response;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** GST-13: the figures of a financial year (April to March) for GSTR-9, from posted documents. */
 @Service
 public class Gstr9Service {
 
-    @Schema(name = "Gstr9")
-    public record Annual(String year, List<GstPeriods.Company> companies, UUID companyId, String gstin,
-            List<GstReturnService.Row3b> rows, List<HsnRow> hsn) {
-    }
-
-    @Schema(name = "Gstr9Hsn")
-    public record HsnRow(String hsn, String rate, String qty, String taxable, String tax) {
-    }
-
-    private final GstReturnQueries queries;
+    private final GstReturnReader queries;
     private final GstPeriods periods;
     private final ItcService itc;
     private final RcmService rcm;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
 
-    Gstr9Service(GstReturnQueries queries, GstPeriods periods, ItcService itc, RcmService rcm,
-            PermissionChecker permissions, AuditRecorder audit) {
+    Gstr9Service(GstReturnReader queries, GstPeriods periods, ItcService itc, RcmService rcm, AuditRecorder audit) {
         this.queries = queries;
         this.periods = periods;
         this.itc = itc;
         this.rcm = rcm;
-        this.permissions = permissions;
         this.audit = audit;
     }
 
@@ -60,10 +48,9 @@ public class Gstr9Service {
     }
 
     @Transactional(readOnly = true)
-    public Annual annual(String year, UUID companyId) {
-        permissions.require(GstReturnService.VIEW);
+    public Gstr9Response annual(String year, UUID companyId) {
         if (year == null || !year.matches("20[0-9]{2}-[0-9]{2}")) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "TAXATION_YEAR_INVALID", "Choose a financial year.")
+            throw new MarunthagamException(ErrorKind.INVALID, "TAXATION_YEAR_INVALID", "Choose a financial year.")
                     .setProperty("field", "year");
         }
         UUID tenantId = TenantContext.requireTenantId();
@@ -99,7 +86,7 @@ public class Gstr9Service {
         }
         TaxSum reverse = rcm.totals(tenantId, company.id(), from, to);
         TaxSum net = add(add(add(new TaxSum(), 1, b2b), 1, b2c), -1, notes);
-        List<GstReturnService.Row3b> rows = new ArrayList<>();
+        List<Gstr3bRowResponse> rows = new ArrayList<>();
         rows.add(row("4A", "Supplies to consumers", b2c));
         rows.add(row("4B", "Supplies to registered businesses", b2b));
         rows.add(row("4G", "Inward supplies under reverse charge", reverse));
@@ -111,16 +98,16 @@ public class Gstr9Service {
         rows.add(row("7H", "Credit reversed or not taken", blocked));
         rows.add(row("7J", "Net credit available", add(add(add(new TaxSum(), 1, available), 1, reverse), -1, blocked)));
         rows.add(row("9", "Tax payable", add(add(new TaxSum(), 1, net), 1, reverse)));
-        List<HsnRow> table = hsn.entrySet().stream().map(e -> new HsnRow(e.getKey().hsn(),
+        List<Gstr9HsnResponse> table = hsn.entrySet().stream().map(e -> new Gstr9HsnResponse(e.getKey().hsn(),
                 e.getKey().rate().stripTrailingZeros().toPlainString(),
                 qty.get(e.getKey()).stripTrailingZeros().toPlainString(), TaxSum.money(e.getValue().taxable),
                 TaxSum.money(e.getValue().tax()))).toList();
-        return new Annual(year, periods.options(), company.id(), company.gstin(), rows, table);
+        return new Gstr9Response(year, periods.options(), company.id(), company.gstin(), rows, table);
     }
 
     @Transactional
-    public GstReturnService.File export(String year, UUID companyId) {
-        Annual a = annual(year, companyId);
+    public GstFileContent export(String year, UUID companyId) {
+        Gstr9Response a = annual(year, companyId);
         audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.GST_RETURN, a.companyId(),
                 "Exported GSTR-9 figures for " + year));
         StringBuilder csv = new StringBuilder("Table,Description,Taxable,IGST,CGST,SGST,Cess\r\n");
@@ -129,7 +116,7 @@ public class Gstr9Service {
         csv.append("\r\nHSN,Rate,Quantity,Taxable,Tax\r\n");
         a.hsn().forEach(h -> csv.append(String.join(",", h.hsn().replaceAll("[^0-9A-Za-z]", ""), h.rate(), h.qty(),
                 h.taxable(), h.tax())).append("\r\n"));
-        return new GstReturnService.File("gstr9-" + year + ".csv", "text/csv",
+        return new GstFileContent("gstr9-" + year + ".csv", "text/csv",
                 csv.toString().getBytes(StandardCharsets.UTF_8));
     }
 
@@ -137,8 +124,8 @@ public class Gstr9Service {
         return into.add(sign, s.taxable, s.igst, s.cgst, s.sgst, s.cess);
     }
 
-    private static GstReturnService.Row3b row(String code, String label, TaxSum s) {
-        return new GstReturnService.Row3b(code, label, TaxSum.money(s.taxable), TaxSum.money(s.igst),
+    private static Gstr3bRowResponse row(String code, String label, TaxSum s) {
+        return new Gstr3bRowResponse(code, label, TaxSum.money(s.taxable), TaxSum.money(s.igst),
                 TaxSum.money(s.cgst), TaxSum.money(s.sgst), TaxSum.money(s.cess));
     }
 }
