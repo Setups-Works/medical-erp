@@ -1,5 +1,7 @@
 package com.setupsworks.marunthagam.modules.compliance.repository;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -17,6 +19,8 @@ import org.springframework.data.repository.query.Param;
 public interface DoctorRepository extends JpaRepository<Doctor, UUID>, JpaSpecificationExecutor<Doctor> {
 
     Optional<Doctor> findByTenantIdAndId(UUID tenantId, UUID id);
+
+    List<Doctor> findByTenantIdAndIdIn(UUID tenantId, Collection<UUID> ids);
 
     /** Locks the row until the transaction ends, so two people saving at once can't both pass the version check. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)

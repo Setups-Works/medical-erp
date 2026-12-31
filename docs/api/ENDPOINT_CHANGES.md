@@ -7,8 +7,9 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting and 40 taxation endpoints (31-12-2026)
-have moved. In compliance, 23 of 64 have moved (doctors, pharmacists, banned drugs and ceiling prices, 31-12-2026).
+**Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
+have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
+60 have moved (31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -519,10 +520,266 @@ If the same `Idempotency-Key` arrives twice at the same moment, the second reque
 (200, `Idempotent-Replayed: true`). A lift or an end without `If-Match` answers 428 before the entry is looked for, as
 before. An invalid price (422) is reported only to someone who may record prices; anyone else gets 403.
 
-### Not moved yet
+### Controlled stock, licence register, regulatory audit and restricted alerts: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/compliance/controlled-stock` | `compliance.register.view` | same | same | same | none |
+| `GET /api/v1/compliance/controlled-stock/export` | `compliance.register.view` | same | same | same (file) | none |
+| `GET /api/v1/licence-register/own` | `compliance.licence.view` | same | same | same | none |
+| `GET /api/v1/licence-register/parties` | `compliance.licence.view` | same | same | same | none |
+| `GET /api/v1/compliance/audit` | `compliance.audit.view` | same | same | same | none |
+| `GET /api/v1/compliance/audit/pack` | `compliance.audit.view` | same | same | same (file) | none |
+| `GET /api/v1/compliance/restricted-alerts` | `compliance.alerts.view` | same | same | same | none |
+| `GET /api/v1/compliance/restricted-alerts/options` | `compliance.alerts.view` | same | none | same | none |
+| `GET /api/v1/compliance/restricted-alerts/check` | `compliance.alerts.view` | same | same | same | none |
+
+The inspection pack still leaves the schedule registers out for a person without `compliance.register.view`.
+For everyone else the pack answered 400 `COMPLIANCE_ACCESS_PURPOSE_INVALID`; it now downloads, and the registers in it are
+logged as opened for `LEGAL_INSPECTION`.
+
+### Schedule registers, Schedule X and data retention: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/compliance/registers/options` | `compliance.register.view` | same | none | same | none |
+| `GET /api/v1/compliance/registers/entries` | `compliance.register.view` | same | same | same | none |
+| `GET /api/v1/compliance/registers/entries/export` | `compliance.register.view` | same | same | same (file) | none |
+| `GET /api/v1/compliance/schedule-x` | `compliance.register.view` | same | none | same | none |
+| `POST /api/v1/compliance/schedule-x/copies` | `compliance.register.manage` | same | same | same | none |
+| `GET /api/v1/compliance/retention` | `compliance.retention.view` | same | none | same | none |
+| `PUT /api/v1/compliance/retention/policies/{code}` | `compliance.retention.manage` | same | same | none | none |
+| `POST /api/v1/compliance/retention/requests` | `compliance.retention.manage` | same | same | none | none |
+| `POST /api/v1/compliance/retention/requests/{id}/decision` | `compliance.retention.manage` | same | same | none | none |
+
+Without the permission, an invalid body or filter now gets 403 instead of 400. Two deletion requests for one customer at
+the same moment: the second gets 409 `COMPLIANCE_DELETION_ALREADY_OPEN` instead of a general error.
+
+### Stock destruction: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock-destructions/options` | `compliance.destruction.view` | same | none | same | none |
+| `GET /api/v1/stock-destructions/candidates` | `compliance.destruction.manage` | same | same | same | none |
+| `GET /api/v1/stock-destructions` | `compliance.destruction.view` | same | same | same | none |
+| `GET /api/v1/stock-destructions/{id}` | `compliance.destruction.view` | same | none | same | none |
+| `POST /api/v1/stock-destructions` | `compliance.destruction.manage` | same | same | same | none |
+| `POST /api/v1/stock-destructions/{id}/cancel` | `compliance.destruction.manage` | same | same | same | none |
+
+A cancel without `If-Match` answers 428 before the record is looked for.
+
+### Customer health and patient history: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customers/{customerId}/health` | `compliance.patient.read` | same | none | same | none |
+| `POST /api/v1/customers/{customerId}/health/view` | `compliance.patient.read` | same | same | same | none |
+| `PUT /api/v1/customers/{customerId}/health` | `compliance.patient.manage` | same | same | same | none |
+| `DELETE /api/v1/customers/{customerId}/health` | `compliance.patient.manage` | same | none | same | none |
+| `GET /api/v1/customers/{customerId}/prescription-history` | `compliance.patient.read` | same | same | same | none |
+
+The history also needs `compliance.prescription.view`, checked in the service, because the controller annotation means any one of its permissions.
+
+### Prescriptions and the billing gate: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/prescriptions` | `compliance.prescription.view` | same | same | same | none |
+| `GET /api/v1/prescriptions/options` | `compliance.prescription.view` | same | none | same | none |
+| `POST /api/v1/prescriptions` | `compliance.prescription.manage` | same | same | same | none |
+| `GET /api/v1/prescriptions/{id}` | `compliance.prescription.read` | same | same | same | none |
+| `GET /api/v1/prescriptions/{id}/billing` | `compliance.prescription.view` or `compliance.prescription.link` | same | none | same | none |
+| `POST /api/v1/prescriptions/{id}/invoice-link` | `compliance.prescription.link` | same | same | same | none |
+| `POST /api/v1/prescriptions/{id}/invoice-unlink` | `compliance.prescription.unlink` | same | same | same | none |
+| `POST /api/v1/prescriptions/{id}/attachments` | `compliance.prescription.attach` | same | same (file) | same | none |
+| `GET /api/v1/prescriptions/{id}/attachments/{attachmentId}/content` | `compliance.prescription.read` | same | same | same (file) | none |
+| `GET /api/v1/prescriptions/policy` | `compliance.prescription.view` | same | none | same | none |
+| `PUT /api/v1/prescriptions/policy/legal-hold` | `compliance.prescription.legalhold` | same | same | same | none |
+| `POST /api/v1/compliance/prescription-gate/check` | `compliance.prescription.link` | same | same | same | none |
+
+Without the permission, an invalid body or filter now gets 403 instead of 400. A `%` or `_` typed in the list search is taken literally.
+
+Nothing is left to move in compliance.
+
+## returns
+
+### Supplier claims (`/api/v1/supplier-claims`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/supplier-claims` | `returns.claim.view` | same | none | same | none |
+| `GET /api/v1/supplier-claims/options` | `returns.claim.manage` | same | none | same | none |
+| `GET /api/v1/supplier-claims/{id}` | `returns.claim.view` | same | none | same | none |
+| `POST /api/v1/supplier-claims` | `returns.claim.manage` | same | same | same | none |
+| `PUT /api/v1/supplier-claims/{id}` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/supplier-claims/{id}/submit` | `returns.claim.manage` | same | none | same | none |
+| `POST /api/v1/supplier-claims/{id}/settle` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/supplier-claims/{id}/reject` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/supplier-claims/{id}/cancel` | `returns.claim.manage` | same | same | same | none |
+
+Without `returns.claim.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change without `If-Match` gets 428 even when the claim does not exist (it was 404). A `%` or `_` typed in the search is taken literally, as before.
+
+### Customer claims (`/api/v1/customer-claims`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customer-claims` | `returns.customerclaim.view` | same | none | same | none |
+| `GET /api/v1/customer-claims/options` | `returns.customerclaim.manage` | same | none | same | none |
+| `GET /api/v1/customer-claims/{id}` | `returns.customerclaim.view` | same | none | same | none |
+| `POST /api/v1/customer-claims` | `returns.customerclaim.manage` | same | same | same | none |
+| `PUT /api/v1/customer-claims/{id}` | `returns.customerclaim.manage` | same | same | same | none |
+| `POST /api/v1/customer-claims/{id}/resolve` | `returns.customerclaim.manage` | same | same | same | none |
+| `POST /api/v1/customer-claims/{id}/reject` | `returns.customerclaim.manage` | same | same | same | none |
+| `POST /api/v1/customer-claims/{id}/cancel` | `returns.customerclaim.manage` | same | same | same | none |
+
+Without `returns.customerclaim.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change without `If-Match` gets 428 even when the claim does not exist (it was 404). A `%` or `_` typed in the search is taken literally, as before.
+
+### Purchase returns (`/api/v1/purchase-returns`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/purchase-returns` | `returns.purchase.view` | same | none | same | none |
+| `GET /api/v1/purchase-returns/options` | `returns.purchase.view` | same | none | same | none |
+| `GET /api/v1/purchase-returns/{id}` | `returns.purchase.view` | same | none | same | none |
+| `POST /api/v1/purchase-returns` | `returns.purchase.manage` | same | same | same | none |
+| `POST /api/v1/purchase-returns/{id}/cancel` | `returns.purchase.manage` | same | same | same | none |
+| `POST /api/v1/purchase-returns/{id}/post` | `returns.purchase.manage` | same | none | same | none |
+
+Without `returns.purchase.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. Cancelling or posting without `If-Match` gets 428 even when the return does not exist (it was 404), and also when a posting is repeated with its `Idempotency-Key` (it was 200): send the `If-Match` of the first call again.
+
+### Purchase debit notes (`/api/v1/purchase-debit-notes`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/purchase-debit-notes` | `returns.debitnote.view` | same | none | same | none |
+| `GET /api/v1/purchase-debit-notes/options` | `returns.debitnote.view` | same | none | same | none |
+| `GET /api/v1/purchase-debit-notes/{id}` | `returns.debitnote.view` | same | none | same | none |
+
+### Rate-difference notes (`/api/v1/rate-notes`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/rate-notes` | `returns.ratenote.view` | same | none | same | none |
+| `GET /api/v1/rate-notes/options` | `returns.ratenote.view` | same | none | same | none |
+| `GET /api/v1/rate-notes/invoices` | `returns.ratenote.manage` | same | none | same | none |
+| `GET /api/v1/rate-notes/invoices/{side}/{id}` | `returns.ratenote.manage` | same | none | same | none |
+| `GET /api/v1/rate-notes/{side}/{id}` | `returns.ratenote.view` | same | none | same | none |
+| `POST /api/v1/rate-notes` | `returns.ratenote.manage` | same | same | same | none |
+| `POST /api/v1/rate-notes/{side}/{id}/cancel` | `returns.ratenote.manage` | same | same | same | none |
+
+Without `returns.ratenote.manage` no `If-Match` now gets 403 instead of 428. Cancelling without `If-Match` gets 428 even when the note does not exist (it was 404). Repeating a request with its `Idempotency-Key` but without `invoiceId` gets 422 (it was 500).
+
+### Replacements (`/api/v1/replacements`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/replacements` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/options` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/return-lines` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/{id}` | `returns.replacement.view` | same | none | same | none |
+| `GET /api/v1/replacements/{id}/invoices` | `returns.replacement.view` | same | none | same | none |
+| `POST /api/v1/replacements` | `returns.replacement.manage` | same | same | same | none |
+| `POST /api/v1/replacements/{id}/supplies` | `returns.replacement.manage` | same | same | same | none |
+| `POST /api/v1/replacements/{id}/cancel` | `returns.replacement.manage` | same | same | same | none |
+
+Without `returns.replacement.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. Supplying or cancelling without `If-Match` gets 428 even when the replacement does not exist (it was 404).
+
+### Return inspections (`/api/v1/return-inspections`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/return-inspections` | `returns.inspection.view` | same | none | same | none |
+| `GET /api/v1/return-inspections/options` | `returns.inspection.view` | same | none | same | none |
+| `POST /api/v1/return-inspections/lines/{lineId}` | `returns.inspection.manage` | same | same | same | none |
+
+Without `returns.inspection.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. Saving without `If-Match` gets 428 even when the line does not exist (it was 404).
+
+### Sales credit notes (`/api/v1/sales-credit-notes`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales-credit-notes` | `returns.creditnote.view` | same | none | same | none |
+| `GET /api/v1/sales-credit-notes/options` | `returns.creditnote.view` | same | none | same | none |
+| `GET /api/v1/sales-credit-notes/{id}` | `returns.creditnote.view` | same | none | same | none |
+| `GET /api/v1/sales-credit-notes/{id}/print` | `returns.creditnote.print` | same | none | same | none |
+| `POST /api/v1/sales-credit-notes/{id}/prints` | `returns.creditnote.print` | same | none | same | none |
+
+### Sales returns (`/api/v1/sales-returns`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales-returns` | `returns.sales.view` | same | none | same | none |
+| `GET /api/v1/sales-returns/options` | `returns.sales.view` | same | none | same | none |
+| `GET /api/v1/sales-returns/{id}` | `returns.sales.view` | same | none | same | none |
+| `GET /api/v1/sales-returns/returnable-invoices` | `returns.sales.manage` | same | none | same | none |
+| `GET /api/v1/sales-returns/returnable-invoices/{invoiceId}` | `returns.sales.manage` | same | none | same | none |
+| `GET /api/v1/sales-returns/no-bill/goods` | `returns.sales.manage` | same | none | same | none |
+| `POST /api/v1/sales-returns` | `returns.sales.manage` | same | same | same | none |
+| `POST /api/v1/sales-returns/no-bill` | `returns.sales.manage` | same | same | same | none |
+| `PUT /api/v1/sales-returns/{id}` | `returns.sales.manage` | same | same | same | none |
+| `POST /api/v1/sales-returns/{id}/cancel` | `returns.sales.manage` | same | same | same | none |
+| `POST /api/v1/sales-returns/{id}/post` | `returns.sales.manage` | same | same | same | none |
+
+Posting a return without its bill still needs `returns.sales.nobill` too. Without `returns.sales.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change, cancel or post without `If-Match` gets 428 even when the return does not exist (it was 404). Two requests with the same `Idempotency-Key` at the same moment both get the one return.
+
+Nothing is left to move in returns.
 
 Prescriptions and their billing gate, controlled stock, customer health, patient history, licence register,
 regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+
+## pricing
+
+### Price lists, margin rules and company discounts: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/price-lists` | `pricing.pricelist.view` | same | none | same | none |
+| `POST /api/v1/price-lists` | `pricing.pricelist.manage` | same | same | same | none |
+| `PUT /api/v1/price-lists/{id}` | `pricing.pricelist.manage` | same | same | same | none |
+| `GET /api/v1/price-lists/{id}/items` | `pricing.pricelist.view` | same | same | same | none |
+| `PUT /api/v1/price-lists/{id}/items/{itemId}` | `pricing.pricelist.manage` | same | same | none (204) | none |
+| `DELETE /api/v1/price-lists/{id}/items/{itemId}` | `pricing.pricelist.manage` | same | none | none (204) | none |
+| `GET /api/v1/price-rules` | `pricing.rule.view` | same | same | same | none |
+| `POST /api/v1/price-rules` | `pricing.rule.manage` | same | same | same | none |
+| `PUT /api/v1/price-rules/{id}` | `pricing.rule.manage` | same | same | same | none |
+| `GET /api/v1/company-discounts` | `pricing.rule.view` | same | same | same | none |
+| `POST /api/v1/company-discounts` | `pricing.rule.manage` | same | same | same | none |
+| `PUT /api/v1/company-discounts/{id}` | `pricing.rule.manage` | same | same | same | none |
+
+### Free-quantity schemes, trade schemes and discount policy: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/free-qty-schemes` | `pricing.scheme.view` | same | same | same | none |
+| `GET /api/v1/free-qty-schemes/{id}` | `pricing.scheme.view` | same | none | same | none |
+| `POST /api/v1/free-qty-schemes` | `pricing.scheme.manage` | same | same | same | none |
+| `PUT /api/v1/free-qty-schemes/{id}` | `pricing.scheme.manage` | same | same | same | none |
+| `GET /api/v1/trade-schemes` | `pricing.scheme.view` | same | same | same | none |
+| `GET /api/v1/trade-schemes/{id}` | `pricing.scheme.view` | same | none | same | none |
+| `POST /api/v1/trade-schemes` | `pricing.scheme.manage` | same | same | same | none |
+| `PUT /api/v1/trade-schemes/{id}` | `pricing.scheme.manage` | same | same | same | none |
+| `POST /api/v1/trade-schemes/evaluate` | `pricing.scheme.view` | same | same | same | none |
+| `POST /api/v1/pricing/discount-policy/check` | `pricing.discount.evaluate` | same | same | same | none |
+
+### Offers and coupons: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/offers` | `pricing.offer.view` | same | same | same | none |
+| `GET /api/v1/offers/options` | `pricing.offer.view` | same | none | same | none |
+| `GET /api/v1/offers/usage` | `pricing.offer.view` | same | same | same | none |
+| `GET /api/v1/offers/{id}` | `pricing.offer.view` | same | none | same | none |
+| `POST /api/v1/offers` | `pricing.offer.manage` | same | same | same | none |
+| `PUT /api/v1/offers/{id}` | `pricing.offer.manage` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- A change without a readable `If-Match` is now refused (428 or 400) before the record is looked up and the values are
+  checked; before, an unknown id gave 404 and an invalid value 400 first.
+- Adding or changing an offer needs only `pricing.offer.manage`; before, a person without `pricing.offer.view` was refused
+  too. No built-in role has one without the other.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
 
 ## taxation
 

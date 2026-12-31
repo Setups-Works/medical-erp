@@ -1,31 +1,39 @@
 package com.setupsworks.marunthagam.modules.returns.service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.returns.domain.CreditNotePrint;
+import com.setupsworks.marunthagam.modules.returns.domain.ReturnStaff;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNote;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNoteStatus;
-import com.setupsworks.marunthagam.modules.returns.repository.CreditNotePrintStore;
-import com.setupsworks.marunthagam.modules.returns.repository.CreditNotePrintStore.PrintRow;
-import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.NoteDetail;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintCopyResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintLineResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintResultResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintSupplierResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintViewResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.mapper.CreditNotePrintMapper;
+import com.setupsworks.marunthagam.modules.returns.repository.CreditNotePrintRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.RateNoteLineRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnStaffRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnLineRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.PracticeCompanies;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -43,37 +51,28 @@ public class CreditNotePrintService {
     public static final String PRINT = "returns.creditnote.print";
     static final int HISTORY_LIMIT = 20;
 
-    @Schema(name = "CreditNotePrintCopy")
-    public record Copy(int copyNo, boolean duplicate, UUID printedBy, String printedByName, Instant printedAt) {}
-
-    @Schema(name = "CreditNotePrintSupplier")
-    public record Supplier(String companyName, String tradeName, String gstin, String address, String phone) {}
-
-    /** {@code itemName}, {@code qty} and {@code rate} are null on a rate-difference note (one line per GST rate). */
-    @Schema(name = "CreditNotePrintLine")
-    public record Line(int lineNo, String itemName, String batchNo, String qty, String rate, String gstRate,
-            String taxable, String cgst, String sgst, String igst, String total) {}
-
-    @Schema(name = "CreditNotePrintView")
-    public record View(NoteDetail note, Supplier supplier, String customerAddress, List<Line> lines, String headerLines,
-            String terms, boolean practice, int printCount, int nextCopyNo, List<Copy> history) {}
-
-    @Schema(name = "CreditNotePrintResult")
-    public record Result(Copy copy, int printCount, boolean replayed) {}
-
     private final SalesCreditNoteService notes;
-    private final CreditNotePrintStore store;
-    private final PermissionChecker permissions;
+    private final SalesCreditNoteRepository creditNotes;
+    private final CreditNotePrintRepository prints;
+    private final SalesReturnLineRepository goods;
+    private final RateNoteLineRepository rateLines;
+    private final ReturnStaffRepository staff;
+    private final CreditNotePrintMapper mapper;
     private final SettingsFacade settings;
     private final PracticeCompanies practice;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    CreditNotePrintService(SalesCreditNoteService notes, CreditNotePrintStore store, PermissionChecker permissions,
-            SettingsFacade settings, PracticeCompanies practice, AuditRecorder audit, Clock clock) {
+    CreditNotePrintService(SalesCreditNoteService notes, SalesCreditNoteRepository creditNotes,
+            CreditNotePrintRepository prints, SalesReturnLineRepository goods, RateNoteLineRepository rateLines,
+            ReturnStaffRepository staff, CreditNotePrintMapper mapper, SettingsFacade settings, PracticeCompanies practice, AuditRecorder audit, Clock clock) {
         this.notes = notes;
-        this.store = store;
-        this.permissions = permissions;
+        this.creditNotes = creditNotes;
+        this.prints = prints;
+        this.goods = goods;
+        this.rateLines = rateLines;
+        this.staff = staff;
+        this.mapper = mapper;
         this.settings = settings;
         this.practice = practice;
         this.audit = audit;
@@ -81,67 +80,71 @@ public class CreditNotePrintService {
     }
 
     @Transactional(readOnly = true)
-    public View view(UUID id) {
-        permissions.require(PRINT);
+    public CreditNotePrintViewResponse view(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        NoteDetail note = notes.load(id);
+        SalesCreditNoteDetailResponse note = notes.load(id);
         requirePosted(note.status());
-        CreditNotePrintStore.Paper p = store.paper(tenantId, id).orElseThrow(SalesCreditNoteService::notFound);
-        int last = store.lastCopyNo(tenantId, id);
-        return new View(note,
-                new Supplier(p.companyName(), p.tradeName(), p.gstin(),
-                        blank(p.branchAddress()) ? p.companyAddress() : p.branchAddress(),
-                        blank(p.branchPhone()) ? p.companyPhone() : p.branchPhone()),
-                blank(p.customerAddress()) ? null : p.customerAddress(),
-                store.lines(tenantId, id).stream().map(CreditNotePrintService::line).toList(),
+        CreditNotePrintRepository.Paper paper = prints.paper(tenantId, id).orElseThrow(SalesCreditNoteService::notFound);
+        int last = prints.lastCopyNo(tenantId, id);
+        return new CreditNotePrintViewResponse(note,
+                new CreditNotePrintSupplierResponse(paper.getCompanyName(), paper.getTradeName(), paper.getGstin(),
+                        blank(paper.getBranchAddress()) ? paper.getCompanyAddress() : paper.getBranchAddress(),
+                        blank(paper.getBranchPhone()) ? paper.getCompanyPhone() : paper.getBranchPhone()),
+                blank(paper.getCustomerAddress()) ? null : paper.getCustomerAddress(), lines(tenantId, note),
                 settings.text("invoice.header_lines"), settings.text("invoice.terms"), practice.isPractice(tenantId),
-                last, last + 1,
-                store.history(tenantId, id, HISTORY_LIMIT).stream().map(CreditNotePrintService::copy).toList());
+                last, last + 1, copies(tenantId, prints.findByTenantIdAndCreditNoteIdOrderByCopyNoDesc(tenantId, id,
+                        Limit.of(HISTORY_LIMIT))));
     }
 
     @Transactional
-    public Result print(UUID id, UUID idempotencyKey) {
-        permissions.require(PRINT);
+    public CreditNotePrintResultResponse print(UUID id, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        requirePosted(store.lockStatus(tenantId, id).orElseThrow(SalesCreditNoteService::notFound));
+        SalesCreditNote note = creditNotes.findForUpdate(tenantId, id).orElseThrow(SalesCreditNoteService::notFound);
+        requirePosted(note.getStatus().name());
         // After the lock, so two retries at the same moment can't both miss the first one's copy.
-        Optional<PrintRow> done = idempotencyKey == null || userId == null ? Optional.empty()
-                : store.findByKey(tenantId, userId, idempotencyKey);
-        if (done.isPresent()) {
-            if (!done.get().creditNoteId().equals(id)) {
-                throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_IDEMPOTENCY_KEY_REUSED",
+        CreditNotePrint done = idempotencyKey == null || userId == null ? null
+                : prints.findByTenantIdAndPrintedByAndIdempotencyKey(tenantId, userId, idempotencyKey).orElse(null);
+        if (done != null) {
+            if (!done.getCreditNoteId().equals(id)) {
+                throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_IDEMPOTENCY_KEY_REUSED",
                         "This request was already used for another credit note. Try again.");
             }
-            return new Result(copy(done.get()), store.lastCopyNo(tenantId, id), true);
+            return new CreditNotePrintResultResponse(copies(tenantId, List.of(done)).getFirst(),
+                    prints.lastCopyNo(tenantId, id), true);
         }
-        int copyNo = store.lastCopyNo(tenantId, id) + 1;
-        store.insert(tenantId, Uuids.v7(), id, copyNo, userId, idempotencyKey, clock.instant());
-        String no = notes.load(id).creditNoteNo();
+        int copyNo = prints.lastCopyNo(tenantId, id) + 1;
+        CreditNotePrint copy = prints.saveAndFlush(new CreditNotePrint(tenantId, id, copyNo, userId, idempotencyKey,
+                clock.instant()));
+        String no = note.getDocNo();
         audit.record(AuditEvent.of(AuditAction.PRINT, AuditEntity.SALES_CREDIT_NOTE, id,
                 copyNo == 1 ? "Printed credit note " + no + " (original)"
                         : "Reprinted credit note " + no + " (duplicate copy " + copyNo + ")"));
-        return new Result(copy(store.history(tenantId, id, 1).getFirst()), copyNo, false);
+        return new CreditNotePrintResultResponse(copies(tenantId, List.of(copy)).getFirst(), copyNo, false);
+    }
+
+    /** The goods that came back, or one line per GST rate on a rate-difference note. */
+    private List<CreditNotePrintLineResponse> lines(UUID tenantId, SalesCreditNoteDetailResponse note) {
+        return note.salesReturn() == null
+                ? rateLines.findByTenantIdAndCreditNoteIdOrderByLineNo(tenantId, note.id()).stream()
+                        .map(mapper::toLine).toList()
+                : goods.findByTenantIdAndSalesReturnIdOrderByLineNo(tenantId, note.salesReturn().id()).stream()
+                        .map(mapper::toLine).toList();
+    }
+
+    private List<CreditNotePrintCopyResponse> copies(UUID tenantId, List<CreditNotePrint> printed) {
+        Map<UUID, String> names = staff.findByTenantIdAndIdIn(tenantId, printed.stream().map(CreditNotePrint::getPrintedBy)
+                .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(ReturnStaff::getId, ReturnStaff::getFullName));
+        return printed.stream().map(p -> mapper.toCopy(p, p.getPrintedBy() == null ? null : names.get(p.getPrintedBy())))
+                .toList();
     }
 
     private static void requirePosted(String status) {
         if (!SalesCreditNoteStatus.POSTED.name().equals(status)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CREDIT_NOTE_NOT_POSTED",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_CREDIT_NOTE_NOT_POSTED",
                     "Only a posted credit note can be printed.");
         }
-    }
-
-    private static Copy copy(PrintRow r) {
-        return new Copy(r.copyNo(), r.copyNo() > 1, r.printedBy(), r.printedByName(), r.printedAt());
-    }
-
-    private static Line line(CreditNotePrintStore.Line l) {
-        return new Line(l.lineNo(), l.itemName(), l.batchNo(), text(l.qty()), text(l.rate()), text(l.gstRate()),
-                text(l.taxable()), text(l.cgst()), text(l.sgst()), text(l.igst()), text(l.total()));
-    }
-
-    private static String text(BigDecimal v) {
-        return v == null ? null : v.setScale(SalesCreditNoteService.MONEY_SCALE, RoundingMode.HALF_UP).toPlainString();
     }
 
     private static boolean blank(String s) {

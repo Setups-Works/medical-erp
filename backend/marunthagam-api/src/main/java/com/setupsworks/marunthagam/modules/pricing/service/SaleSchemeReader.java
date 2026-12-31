@@ -8,30 +8,28 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import com.setupsworks.marunthagam.modules.pricing.api.SaleSchemes;
-import com.setupsworks.marunthagam.modules.pricing.domain.FreeQtyRules;
 import com.setupsworks.marunthagam.modules.pricing.domain.SchemeState;
 import com.setupsworks.marunthagam.modules.pricing.domain.SchemeUse;
+import com.setupsworks.marunthagam.modules.pricing.domain.TradeScheme;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeKind;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules;
-import com.setupsworks.marunthagam.modules.pricing.repository.FreeQtySchemeStore;
-import com.setupsworks.marunthagam.modules.pricing.repository.TradeSchemeStore;
+import com.setupsworks.marunthagam.modules.pricing.repository.FreeQtySchemeRepository;
+import com.setupsworks.marunthagam.modules.pricing.repository.TradeSchemeRepository;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** {@link SaleSchemes} over the saved schemes, with the same precedence as the scheme screens. */
 @Service
 class SaleSchemeReader implements SaleSchemes {
 
-    private static final UUID NONE = new UUID(0, 0);
+    private final FreeQtySchemeRepository freeSchemes;
+    private final TradeSchemeRepository tradeSchemes;
 
-    private final FreeQtySchemeStore freeStore;
-    private final TradeSchemeStore tradeStore;
-
-    SaleSchemeReader(FreeQtySchemeStore freeStore, TradeSchemeStore tradeStore) {
-        this.freeStore = freeStore;
-        this.tradeStore = tradeStore;
+    SaleSchemeReader(FreeQtySchemeRepository freeSchemes, TradeSchemeRepository tradeSchemes) {
+        this.freeSchemes = freeSchemes;
+        this.tradeSchemes = tradeSchemes;
     }
 
     @Override
@@ -39,14 +37,14 @@ class SaleSchemeReader implements SaleSchemes {
     public Schemes of(UUID tenantId, UUID partyId, Collection<UUID> itemIds, LocalDate day) {
         List<UUID> ids = itemIds.stream().distinct().toList();
         Map<UUID, FreeSlab> free = new HashMap<>();
-        for (UUID id : ids) {
+        if (!ids.isEmpty()) {
             // Active schemes of one medicine never overlap for the same use, so at most one is current.
-            freeStore.activeOfItem(tenantId, id, NONE).stream().filter(r -> r.appliesTo() != SchemeUse.PURCHASE
-                    && FreeQtyRules.state(r.active(), r.validFrom(), r.validTo(), day) == SchemeState.CURRENT)
-                    .findFirst().ifPresent(r -> free.put(id, new FreeSlab(r.buyQty(), r.freeQty())));
+            freeSchemes.findActive(tenantId, ids).stream()
+                    .filter(s -> s.getAppliesTo() != SchemeUse.PURCHASE && s.stateOn(day) == SchemeState.CURRENT)
+                    .forEach(s -> free.putIfAbsent(s.getItemId(), new FreeSlab(s.getBuyQty(), s.getFreeQty())));
         }
-        List<TradeSchemeRules.Scheme> schemes = tradeStore.allActive(tenantId, null).stream()
-                .map(TradeSchemeService::scheme).toList();
+        List<TradeSchemeRules.Scheme> schemes = tradeSchemes.findActive(tenantId).stream()
+                .map(TradeScheme::rule).toList();
         Map<UUID, ItemDiscount> discounts = new HashMap<>();
         TradeSchemeRules.evaluate(schemes, partyId, day,
                 ids.stream().map(i -> new TradeSchemeRules.Line(i, BigDecimal.ZERO)).toList()).lines().stream()

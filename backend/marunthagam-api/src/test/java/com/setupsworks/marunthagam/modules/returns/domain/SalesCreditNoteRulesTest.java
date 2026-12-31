@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.time.LocalDate;
 
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import org.junit.jupiter.api.Test;
 
 class SalesCreditNoteRulesTest {
@@ -41,6 +42,6 @@ class SalesCreditNoteRulesTest {
     void blankFiltersMeanNoFilterAndLikeWildcardsAreEscaped() {
         assertThat(SalesCreditNoteRules.blankToNull("  ")).isNull();
         assertThat(SalesCreditNoteRules.blankToNull(" REFUND ")).isEqualTo("REFUND");
-        assertThat(SalesCreditNoteRules.likePattern("A%_\\b")).isEqualTo("%a\\%\\_\\\\b%");
+        assertThat(SearchText.contains("A%_!b")).isEqualTo("%a!%!_!!b%");
     }
 }

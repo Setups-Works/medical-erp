@@ -8,32 +8,42 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.compliance.domain.CustomerHealth;
+import com.setupsworks.marunthagam.modules.compliance.domain.CustomerHealthAccess;
+import com.setupsworks.marunthagam.modules.compliance.domain.HealthProfile;
 import com.setupsworks.marunthagam.modules.compliance.domain.PatientVaultCipher;
 import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionAccessPurpose;
-import com.setupsworks.marunthagam.modules.compliance.repository.CustomerHealthStore;
-import com.setupsworks.marunthagam.modules.party.api.MergedParty;
+import com.setupsworks.marunthagam.modules.compliance.domain.SealedText;
+import com.setupsworks.marunthagam.modules.compliance.dto.request.HealthRequest;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.GenderOptionResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.HealthResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.HealthStatusResponse;
+import com.setupsworks.marunthagam.modules.compliance.mapper.CustomerHealthMapper;
+import com.setupsworks.marunthagam.modules.compliance.repository.CustomerHealthAccessRepository;
+import com.setupsworks.marunthagam.modules.compliance.repository.CustomerHealthRepository;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
+import com.setupsworks.marunthagam.modules.party.api.MergedParty;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 import tools.jackson.databind.json.JsonMapper;
 
 /**
  * A retail customer's patient profile (PTY-02, PTY-30): gender, age (date of birth or year), allergies, long-term
  * conditions, regular doctor and ABHA number, kept only with the patient's recorded consent (DPDP). Encrypted in the patient vault; reading needs
- * {@code compliance.patient.read} and a purpose, which is logged; changing needs {@code compliance.patient.manage}. The
+ * a purpose, which is logged; changing needs {@code compliance.patient.manage}. The
  * values never reach a log or the audit trail: the audit says only which fields changed.
  */
 @Service
@@ -46,7 +56,13 @@ public class CustomerHealthService {
     static final int EARLIEST_BIRTH_YEAR = 1900;
     static final int DOCTOR_MAX = 120;
 
-    private final CustomerHealthStore store;
+    private static final String GENDERS = "gender";
+    private static final String CONSENT_TEXTS = "patient_consent";
+
+    private final CustomerHealthRepository records;
+    private final CustomerHealthAccessRepository accesses;
+    private final CustomerHealthMapper mapper;
+    private final LookupLists lookups;
     private final CustomerLookup customers;
     private final PatientVaultCipher cipher;
     private final PermissionChecker permissions;
@@ -54,9 +70,13 @@ public class CustomerHealthService {
     private final JsonMapper json;
     private final Clock clock;
 
-    CustomerHealthService(CustomerHealthStore store, CustomerLookup customers, PatientVaultCipher cipher,
+    CustomerHealthService(CustomerHealthRepository records, CustomerHealthAccessRepository accesses,
+            CustomerHealthMapper mapper, LookupLists lookups, CustomerLookup customers, PatientVaultCipher cipher,
             PermissionChecker permissions, AuditRecorder audit, JsonMapper json, Clock clock) {
-        this.store = store;
+        this.records = records;
+        this.accesses = accesses;
+        this.mapper = mapper;
+        this.lookups = lookups;
         this.customers = customers;
         this.cipher = cipher;
         this.permissions = permissions;
@@ -65,87 +85,52 @@ public class CustomerHealthService {
         this.clock = clock;
     }
 
-    public record GenderOption(String code, String label) {
-    }
-
-    /**
-     * What may be shown without a purpose: whether anything is recorded, whether consent is, the choices for the form,
-     * and the wording of the current consent (the notice that comes before asking, DPDP s.5).
-     */
-    public record HealthStatus(boolean recorded, boolean consentRecorded, Instant consentAt, String consentVersion,
-            String consentText, String currentConsentVersion, List<GenderOption> genders) {
-    }
-
-    /** {@code toString} never shows the values. */
-    public record Health(String gender, Integer birthYear, LocalDate birthDate, String allergies,
-            String chronicConditions, String regularDoctor, String abhaNumber, Instant consentAt, String consentVersion,
-            Long version) {
-        @Override
-        public String toString() {
-            return "Health[version=" + version + "]";
-        }
-    }
-
-    /** What the person typed. {@code consent} is the clear affirmative act, needed once, before anything is kept. */
-    public record HealthInput(String gender, Integer birthYear, LocalDate birthDate, String allergies,
-            String chronicConditions, String regularDoctor, String abhaNumber, boolean consent) {
-        @Override
-        public String toString() {
-            return "HealthInput";
-        }
-    }
-
-    private record Payload(String gender, Integer birthYear, LocalDate birthDate, String allergies,
-            String chronicConditions, String regularDoctor, String abhaNumber) {
-        boolean empty() {
-            return gender == null && birthYear == null && birthDate == null && allergies == null
-                    && chronicConditions == null && regularDoctor == null && abhaNumber == null;
-        }
-    }
-
     /** The wording shown before asking for consent: the newest one. Not about any customer, so no permission is needed. */
     @Transactional(readOnly = true)
-    public java.util.Optional<String> currentConsentText() {
-        var texts = store.consentTexts();
-        return texts.isEmpty() ? java.util.Optional.empty() : java.util.Optional.of((String) texts.getLast().get("label"));
+    public Optional<String> currentConsentText() {
+        return currentConsent().map(LookupLists.LookupItem::label);
     }
 
     @Transactional(readOnly = true)
-    public HealthStatus status(UUID customerId) {
-        permissions.require(READ);
+    public HealthStatusResponse status(UUID customerId) {
         UUID tenantId = TenantContext.requireTenantId();
         retail(tenantId, customerId);
-        List<GenderOption> genders = store.genders().stream()
-                .map((Map<String, Object> m) -> new GenderOption((String) m.get("code"), (String) m.get("label"))).toList();
-        var row = store.find(tenantId, customerId);
-        var texts = store.consentTexts();
-        String current = texts.isEmpty() ? null : (String) texts.get(texts.size() - 1).get("code");
-        String shown = row.map(CustomerHealthStore.Row::consentVersion).orElse(current);
-        String text = texts.stream().filter(m -> m.get("code").equals(shown)).map(m -> (String) m.get("label")).findFirst()
-                .orElse(null);
-        return new HealthStatus(row.isPresent(), row.map(r -> r.consentAt() != null).orElse(false),
-                row.map(CustomerHealthStore.Row::consentAt).orElse(null),
-                row.map(CustomerHealthStore.Row::consentVersion).orElse(null), text, current, genders);
+        List<GenderOptionResponse> genders = lookups.options(GENDERS).stream()
+                .map(o -> new GenderOptionResponse(o.code(), o.label())).toList();
+        Optional<CustomerHealth> kept = records.findByTenantIdAndPartyId(tenantId, customerId);
+        String current = currentConsent().map(LookupLists.LookupItem::code).orElse(null);
+        String version = kept.map(CustomerHealth::getConsentVersion).orElse(null);
+        String shown = version == null ? current : version;
+        String text = lookups.options(CONSENT_TEXTS).stream().filter(o -> o.code().equals(shown))
+                .map(LookupLists.LookupItem::label).findFirst().orElse(null);
+        return new HealthStatusResponse(kept.isPresent(), kept.map(CustomerHealth::hasConsent).orElse(false),
+                kept.map(CustomerHealth::getConsentAt).orElse(null), version, text, current, genders);
+    }
+
+    /** The newest wording; the option list is in version order. */
+    private Optional<LookupLists.LookupItem> currentConsent() {
+        List<LookupLists.LookupItem> texts = lookups.options(CONSENT_TEXTS);
+        return texts.isEmpty() ? Optional.empty() : Optional.of(texts.getLast());
     }
 
     /** Writes the access record in the same transaction as the read, so nothing is shown unlogged. */
     @Transactional
-    public Health read(UUID customerId, PrescriptionAccessPurpose purpose) {
-        permissions.require(READ);
+    public HealthResponse read(UUID customerId, PrescriptionAccessPurpose purpose) {
         UUID tenantId = TenantContext.requireTenantId();
         retail(tenantId, customerId);
-        store.recordAccess(tenantId, customerId, TenantContext.userId().orElseThrow(), purpose.name(), clock.instant());
-        return store.find(tenantId, customerId).map(row -> {
-            Payload p = open(tenantId, row);
-            return new Health(p.gender(), p.birthYear(), p.birthDate(), p.allergies(), p.chronicConditions(),
-                    p.regularDoctor(), p.abhaNumber(), row.consentAt(), row.consentVersion(), row.version());
-        }).orElseGet(() -> new Health(null, null, null, null, null, null, null, null, null, null));
+        logAccess(tenantId, customerId, purpose);
+        return records.findByTenantIdAndPartyId(tenantId, customerId).map(h -> mapper.toResponse(open(tenantId, h), h))
+                .orElseGet(() -> new HealthResponse(null, null, null, null, null, null, null, null, null, null));
+    }
+
+    private void logAccess(UUID tenantId, UUID customerId, PrescriptionAccessPurpose purpose) {
+        accesses.save(new CustomerHealthAccess(tenantId, customerId, TenantContext.userId().orElseThrow(), purpose, clock.instant()));
     }
 
     /** Who has a profile at all; nothing in it is read, so nothing goes in the access log. */
     @Transactional(readOnly = true)
-    public java.util.Set<UUID> withRecord(UUID tenantId) {
-        return java.util.Set.copyOf(store.withProfile(tenantId));
+    public Set<UUID> withRecord(UUID tenantId) {
+        return records.withProfile(tenantId);
     }
 
     /**
@@ -158,10 +143,9 @@ public class CustomerHealthService {
         if (!customers.isRetail(tenantId, customerId)) {
             return Optional.empty();
         }
-        Optional<String> note = store.find(tenantId, customerId).map(row -> open(tenantId, row).allergies());
+        Optional<String> note = records.findByTenantIdAndPartyId(tenantId, customerId).map(h -> open(tenantId, h).allergies());
         if (note.isPresent()) {
-            store.recordAccess(tenantId, customerId, TenantContext.userId().orElseThrow(),
-                    PrescriptionAccessPurpose.DISPENSING.name(), clock.instant());
+            logAccess(tenantId, customerId, PrescriptionAccessPurpose.DISPENSING);
         }
         return note;
     }
@@ -171,15 +155,14 @@ public class CustomerHealthService {
      * is kept without the patient's consent: given now ({@code consent}) or recorded before.
      */
     @Transactional
-    public long save(UUID customerId, HealthInput in, Long version) {
-        permissions.require(MANAGE);
+    public long save(UUID customerId, HealthRequest in, Long version) {
         UUID tenantId = TenantContext.requireTenantId();
         retail(tenantId, customerId);
         if (customers.find(tenantId, customerId).map(CustomerLookup.CustomerRef::merged).orElse(false)) {
             throw MergedParty.refusal();
         }
         String sex = blankToNull(in.gender());
-        if (sex != null && store.genders().stream().noneMatch(m -> sex.equals(m.get("code")))) {
+        if (sex != null && !lookups.contains(GENDERS, sex)) {
             throw bad("COMPLIANCE_GENDER_INVALID", "Choose a gender from the list.");
         }
         LocalDate today = LocalDate.now(clock);
@@ -203,34 +186,38 @@ public class CustomerHealthService {
         String doctor = text(in.regularDoctor(), DOCTOR_MAX, "COMPLIANCE_DOCTOR_INVALID", "Keep the doctor's name under 120 characters.");
         String abha = abha(in.abhaNumber());
 
-        store.lock(tenantId, customerId);
-        CustomerHealthStore.Row current = store.find(tenantId, customerId).orElse(null);
-        if (current == null ? version != null : !Objects.equals(version, current.version())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        lock(tenantId, customerId);
+        CustomerHealth current = records.findByTenantIdAndPartyId(tenantId, customerId).orElse(null);
+        if (current == null ? version != null : !Objects.equals(version, current.getVersion())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Payload before = current == null ? new Payload(null, null, null, null, null, null, null) : open(tenantId, current);
-        Payload next = new Payload(sex, year, born, note, chronic, doctor, abha);
-        boolean consented = current != null && current.consentAt() != null;
+        HealthProfile before = current == null ? HealthProfile.NOTHING : open(tenantId, current);
+        HealthProfile next = new HealthProfile(sex, year, born, note, chronic, doctor, abha);
+        boolean consented = current != null && current.hasConsent();
         String consentNow = null;
         if (!next.empty() && !consented) {
-            if (!in.consent()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMPLIANCE_CONSENT_REQUIRED",
+            if (!Boolean.TRUE.equals(in.consent())) {
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMPLIANCE_CONSENT_REQUIRED",
                         "Ask the customer to agree before their health details are kept.");
             }
-            var texts = store.consentTexts();
-            consentNow = texts.isEmpty() ? null : (String) texts.get(texts.size() - 1).get("code");
+            consentNow = currentConsent().map(LookupLists.LookupItem::code).orElse(null);
             if (consentNow == null) {
-                throw new MarunthagamException(HttpStatus.SERVICE_UNAVAILABLE, "COMPLIANCE_CONSENT_NOT_CONFIGURED",
+                throw new MarunthagamException(ErrorKind.UNAVAILABLE, "COMPLIANCE_CONSENT_NOT_CONFIGURED",
                         "The consent wording is not set up. Ask the owner.");
             }
         }
         if (before.equals(next) && current != null && consentNow == null) {
-            return current.version();
+            return current.getVersion();
         }
-        UUID id = current == null ? Uuids.v7() : current.id();
-        store.save(tenantId, customerId, id, cipher.seal(tenantId, id, json.writeValueAsBytes(next)), consentNow,
-                TenantContext.userId().orElse(null), clock.instant());
+        UUID userId = TenantContext.userId().orElse(null);
+        Instant now = clock.instant();
+        CustomerHealth kept = current == null ? new CustomerHealth(tenantId, customerId, userId, now) : current;
+        kept.keep(SealedText.of(cipher.seal(tenantId, kept.getId(), json.writeValueAsBytes(next))), userId, now);
+        if (consentNow != null) {
+            kept.consented(consentNow, userId, now);
+        }
+        long saved = records.saveAndFlush(kept).getVersion();
 
         List<String> changed = new ArrayList<>();
         if (!Objects.equals(before.gender(), next.gender())) {
@@ -260,20 +247,18 @@ public class CustomerHealthService {
         audit.record(AuditEvent.of(current == null ? AuditAction.CREATE : AuditAction.UPDATE,
                 AuditEntity.CUSTOMER_HEALTH, customerId, "Changed a customer's health notes")
                 .after(Map.of("changedFields", changed)));
-        return current == null ? 0 : current.version() + 1;
+        return saved;
     }
 
     /** The customer withdraws consent: the profile is erased (DPDP s.6); the log of who looked stays. */
     @Transactional
     public void withdrawConsent(UUID customerId) {
-        permissions.require(MANAGE);
+        permissions.require(MANAGE); // checked here too: a decided deletion request also ends up here
         UUID tenantId = TenantContext.requireTenantId();
         retail(tenantId, customerId);
-        if (store.find(tenantId, customerId).isEmpty()) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "COMPLIANCE_HEALTH_NOT_FOUND", "Nothing is recorded for this customer.");
-        }
-        store.lock(tenantId, customerId);
-        store.erase(tenantId, customerId);
+        lock(tenantId, customerId);
+        records.delete(records.findByTenantIdAndPartyId(tenantId, customerId)
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "COMPLIANCE_HEALTH_NOT_FOUND", "Nothing is recorded for this customer.")));
         audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.CUSTOMER_HEALTH, customerId,
                 "Consent withdrawn: the customer's health notes were erased"));
     }
@@ -299,14 +284,18 @@ public class CustomerHealthService {
         return digits;
     }
 
-    private Payload open(UUID tenantId, CustomerHealthStore.Row row) {
-        return json.readValue(cipher.open(tenantId, row.id(), row.ciphertext(), row.nonce(), row.wrappedKey(), row.keyId()),
-                Payload.class);
+    private HealthProfile open(UUID tenantId, CustomerHealth h) {
+        SealedText p = h.getPayload();
+        return json.readValue(cipher.open(tenantId, h.getId(), p.ciphertext(), p.nonce(), p.wrappedKey(), p.keyId()), HealthProfile.class);
+    }
+
+    private void lock(UUID tenantId, UUID customerId) {
+        records.lock("customer_health:" + tenantId + ":" + customerId);
     }
 
     private void retail(UUID tenantId, UUID customerId) {
         if (!customers.isRetail(tenantId, customerId)) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "COMPLIANCE_CUSTOMER_NOT_FOUND",
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "COMPLIANCE_CUSTOMER_NOT_FOUND",
                     "This retail customer doesn't exist.");
         }
     }
@@ -316,6 +305,6 @@ public class CustomerHealthService {
     }
 
     private static MarunthagamException bad(String code, String message) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        return new MarunthagamException(ErrorKind.INVALID, code, message);
     }
 }

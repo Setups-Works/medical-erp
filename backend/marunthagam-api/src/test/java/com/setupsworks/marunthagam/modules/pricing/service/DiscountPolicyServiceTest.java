@@ -11,8 +11,8 @@ import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogDiscountCaps;
 import com.setupsworks.marunthagam.modules.identity.api.RoleDiscountLimits;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.DiscountPolicyRequest;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
@@ -26,16 +26,14 @@ class DiscountPolicyServiceTest {
         PartyDiscounts parties = Mockito.mock(PartyDiscounts.class);
         RoleDiscountLimits roles = Mockito.mock(RoleDiscountLimits.class);
         SettingsFacade settings = Mockito.mock(SettingsFacade.class);
-        PermissionChecker permissions = Mockito.mock(PermissionChecker.class);
         Mockito.when(settings.flag("pricing.discount_caps_enabled")).thenReturn(false);
-        DiscountPolicyService service = new DiscountPolicyService(catalog, parties, roles, settings, permissions);
+        DiscountPolicyService service = new DiscountPolicyService(catalog, parties, roles, settings);
 
-        var result = service.evaluate(new DiscountPolicyService.Request(UUID.randomUUID(), null, "100"));
+        var result = service.evaluate(new DiscountPolicyRequest(UUID.randomUUID(), null, "100"));
 
         assertThat(result.enabled()).isFalse();
         assertThat(result.allowed()).isTrue();
         assertThat(result.approvalRequired()).isFalse();
-        Mockito.verify(permissions).require(DiscountPolicyService.EVALUATE);
         Mockito.verifyNoInteractions(catalog, parties, roles);
     }
 
@@ -45,7 +43,6 @@ class DiscountPolicyServiceTest {
         PartyDiscounts parties = Mockito.mock(PartyDiscounts.class);
         RoleDiscountLimits roles = Mockito.mock(RoleDiscountLimits.class);
         SettingsFacade settings = Mockito.mock(SettingsFacade.class);
-        PermissionChecker permissions = Mockito.mock(PermissionChecker.class);
         UUID tenantId = UUID.randomUUID();
         UUID itemId = UUID.randomUUID();
         UUID partyId = UUID.randomUUID();
@@ -56,10 +53,10 @@ class DiscountPolicyServiceTest {
         Mockito.when(parties.of(tenantId, partyId))
                 .thenReturn(Optional.of(new PartyDiscounts.Defaults(null, null, null, new BigDecimal("8"))));
         Mockito.when(roles.currentUserMaxDiscountPct()).thenReturn(Optional.of(new BigDecimal("10")));
-        DiscountPolicyService service = new DiscountPolicyService(catalog, parties, roles, settings, permissions);
+        DiscountPolicyService service = new DiscountPolicyService(catalog, parties, roles, settings);
 
         var result = TenantContext.callAs(tenantId, UUID.randomUUID(),
-                () -> service.evaluate(new DiscountPolicyService.Request(itemId, partyId, "8.01")));
+                () -> service.evaluate(new DiscountPolicyRequest(itemId, partyId, "8.01")));
 
         assertThat(result.enabled()).isTrue();
         assertThat(result.maxDiscountPct()).isEqualTo("8.00");
@@ -73,12 +70,11 @@ class DiscountPolicyServiceTest {
         PartyDiscounts parties = Mockito.mock(PartyDiscounts.class);
         RoleDiscountLimits roles = Mockito.mock(RoleDiscountLimits.class);
         SettingsFacade settings = Mockito.mock(SettingsFacade.class);
-        PermissionChecker permissions = Mockito.mock(PermissionChecker.class);
         Mockito.when(settings.flag("pricing.discount_caps_enabled")).thenReturn(false);
-        DiscountPolicyService service = new DiscountPolicyService(catalog, parties, roles, settings, permissions);
+        DiscountPolicyService service = new DiscountPolicyService(catalog, parties, roles, settings);
 
         assertThatThrownBy(() -> service.evaluate(
-                new DiscountPolicyService.Request(UUID.randomUUID(), null, "100.001")))
+                new DiscountPolicyRequest(UUID.randomUUID(), null, "100.001")))
                 .isInstanceOf(MarunthagamException.class)
                 .satisfies(e -> {
                     MarunthagamException problem = (MarunthagamException) e;

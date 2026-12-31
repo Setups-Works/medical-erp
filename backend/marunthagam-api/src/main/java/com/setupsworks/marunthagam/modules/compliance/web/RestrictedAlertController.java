@@ -2,15 +2,15 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RestrictedAlertCheckResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RestrictedAlertOptionsResponse;
+import com.setupsworks.marunthagam.modules.compliance.dto.response.RestrictedAlertPageResponse;
 import com.setupsworks.marunthagam.modules.compliance.service.RestrictedAlertService;
-import com.setupsworks.marunthagam.modules.compliance.service.RestrictedAlertService.RestrictedAlertCheck;
-import com.setupsworks.marunthagam.modules.compliance.service.RestrictedAlertService.RestrictedAlertOptions;
-import com.setupsworks.marunthagam.modules.compliance.service.RestrictedAlertService.RestrictedAlertPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
 
@@ -21,11 +21,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Restricted medicine alerts (/compliance/alerts, CMP-09). Read only; permission is checked in the service and the
+ * Restricted medicine alerts (/compliance/alerts, CMP-09). Read only; permission is checked here and the
  * tenant comes from the token. Built from what the pharmacy recorded: Marunthagam ships no rule.
  */
 @RestController
 @RequestMapping(path = "/api/v1/compliance/restricted-alerts", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("compliance.alerts.view")
 @Tag(name = "Restricted medicine alerts",
         description = "The warnings and steps counter billing will show for restricted medicines, from the pharmacy's own drug classification.")
 class RestrictedAlertController {
@@ -49,7 +50,7 @@ class RestrictedAlertController {
             + "COMPLIANCE_ALERT_SCHEDULE_INVALID, COMMON_VALIDATION_FAILED")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    RestrictedAlertPage listRestrictedAlerts(@RequestParam(required = false) @Size(max = 100) String q,
+    RestrictedAlertPageResponse listRestrictedAlerts(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 20) String schedule,
             @RequestParam(required = false) Boolean onlyBanned, @RequestParam(required = false) @Min(0) Integer page,
             @RequestParam(required = false) Integer size) {
@@ -63,7 +64,7 @@ class RestrictedAlertController {
     @ApiResponse(responseCode = "200", description = "The choices")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    RestrictedAlertOptions getRestrictedAlertOptions() {
+    RestrictedAlertOptionsResponse getRestrictedAlertOptions() {
         return service.options();
     }
 
@@ -76,7 +77,7 @@ class RestrictedAlertController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "COMPLIANCE_ALERT_ITEM_NOT_FOUND (also another business's)")
     @GetMapping("/check")
-    RestrictedAlertCheck checkRestrictedMedicine(@RequestParam UUID itemId) {
+    RestrictedAlertCheckResponse checkRestrictedMedicine(@RequestParam UUID itemId) {
         return service.check(itemId);
     }
 }
