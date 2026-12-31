@@ -7,8 +7,8 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 9 of
-64 have moved (doctors and pharmacists, 31-12-2026).
+**Status:** all 82 catalog endpoints (30-12-2026) and all 55 party endpoints (31-12-2026) have moved. In compliance, 23 of
+64 have moved (doctors, pharmacists, banned drugs and ceiling prices, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -261,7 +261,30 @@ The OpenAPI schema names and operation ids are kept, so `packages/api-client` sh
 If two people link the same login to two pharmacists at the same moment, the second save now gets
 `COMPLIANCE_PHARMACIST_LOGIN_TAKEN` (409); before, it was reported as `COMPLIANCE_PHARMACIST_REGISTRATION_TAKEN` (409).
 
+### Banned drugs and ceiling prices: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/compliance/banned-drugs` | `compliance.banned.view` | same | same | same | none |
+| `GET /api/v1/compliance/banned-drugs/options` | `compliance.banned.view` | same | none | same | none |
+| `GET /api/v1/compliance/banned-drugs/check` | `compliance.banned.view` | same | same | same | none |
+| `GET /api/v1/compliance/banned-drugs/matches` | `compliance.banned.view` | same | none | same | none |
+| `POST /api/v1/compliance/banned-drugs/matches/dismiss` | `compliance.banned.manage` | same | same | none | none |
+| `GET /api/v1/compliance/banned-drugs/{id}` | `compliance.banned.view` | same | none | same | none |
+| `POST /api/v1/compliance/banned-drugs` | `compliance.banned.manage` | same | same | same | none |
+| `POST /api/v1/compliance/banned-drugs/{id}/lift` | `compliance.banned.manage` | same | same | same | none |
+| `GET /api/v1/compliance/ceiling-prices` | `compliance.ceiling.view` | same | same | same | none |
+| `GET /api/v1/compliance/ceiling-prices/options` | `compliance.ceiling.view` | same | none | same | none |
+| `GET /api/v1/compliance/ceiling-prices/check` | `compliance.ceiling.view` | same | same | same | none |
+| `GET /api/v1/compliance/ceiling-prices/mrp-check` | `compliance.ceiling.view` | same | same | same | none |
+| `POST /api/v1/compliance/ceiling-prices` | `compliance.ceiling.manage` | same | same | same | none |
+| `POST /api/v1/compliance/ceiling-prices/{id}/end` | `compliance.ceiling.manage` | same | same | same | none |
+
+If the same `Idempotency-Key` arrives twice at the same moment, the second request now waits and gets the first entry back
+(200, `Idempotent-Replayed: true`). A lift or an end without `If-Match` answers 428 before the entry is looked for, as
+before. An invalid price (422) is reported only to someone who may record prices; anyone else gets 403.
+
 ### Not moved yet
 
-Prescriptions and their billing gate, banned drugs, ceiling prices, controlled stock, customer health, patient history,
-licence register, regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+Prescriptions and their billing gate, controlled stock, customer health, patient history, licence register,
+regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
