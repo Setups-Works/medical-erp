@@ -31,7 +31,7 @@
 		<pdfbox.version>3.0.8</pdfbox.version>
 		<fastexcel-reader.version>0.20.4</fastexcel-reader.version>
 		<!-- Entity to DTO mappers, generated at compile time (module template: mapper/) -->
-		<mapstruct.version>1.6.3</mapstruct.version>
+		<mapstruct.version>1.7.0</mapstruct.version>
 	</properties>
 
 	<dependencies>
