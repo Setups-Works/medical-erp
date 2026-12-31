@@ -135,7 +135,7 @@ public interface DeliveryChallanRepository extends JpaRepository<DeliveryChallan
     List<DeliveryChallan> findBillable(@Param("tenantId") UUID tenantId, @Param("orderId") UUID orderId);
 
     /** Whether this invoice was made with this Idempotency-Key (a retried request). */
-    @Query("select count(i) > 0 from SaleInvoice i where i.tenantId = :tenantId and i.id = :invoiceId and i.idempotencyKey = :key")
+    @Query("select count(i) > 0 from SalesInvoice i where i.tenantId = :tenantId and i.id = :invoiceId and i.idempotencyKey = :key")
     boolean invoiceHasKey(@Param("tenantId") UUID tenantId, @Param("invoiceId") UUID invoiceId, @Param("key") UUID key);
 
     /** The order's lines with what live (not cancelled) challans have already taken. */

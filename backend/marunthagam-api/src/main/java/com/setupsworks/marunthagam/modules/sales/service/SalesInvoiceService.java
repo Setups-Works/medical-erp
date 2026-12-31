@@ -1,18 +1,18 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
-import com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck;
-import com.setupsworks.marunthagam.modules.sales.api.TenderAccounts;
-import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
-import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
-import com.setupsworks.marunthagam.modules.party.api.CreditGate;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Clock;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
@@ -25,23 +25,30 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockIssues;
+import com.setupsworks.marunthagam.modules.party.api.CreditGate;
+import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
+import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
-import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
-import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
-import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
+import com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck;
+import com.setupsworks.marunthagam.modules.sales.api.SalePosted;
+import com.setupsworks.marunthagam.modules.sales.api.TenderAccounts;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceRules;
 import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceRules.StatusFilter;
+import com.setupsworks.marunthagam.modules.sales.domain.SellerTax;
 import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceStore;
 import com.setupsworks.marunthagam.modules.sales.repository.TradeInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.api.SalePosted;
-import com.setupsworks.marunthagam.modules.sales.repository.SellerTaxStore.SellerTax;
+import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
+import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
+import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import io.swagger.v3.oas.annotations.media.Schema;
+import jakarta.validation.constraints.Pattern;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
