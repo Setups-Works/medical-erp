@@ -9,7 +9,7 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, 95 of 182 have moved.
+60 have moved (31-12-2026). In sales, 114 of 182 have moved.
 
 ## Changes that apply to every moved endpoint
 
@@ -971,6 +971,30 @@ The changes to routes, trips and scheme claims answer with the whole list, so th
 | `POST /api/v1/sales/cash-shifts` | `sales.shift.manage` | same | same | same | none |
 | `POST /api/v1/sales/cash-shifts/{id}/close` | `sales.shift.manage` | same | same | same | none |
 
+### Quotations and sales orders: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/sales/quotations/options` | `sales.quotation.view` | same | none | same | none |
+| `GET /api/v1/sales/quotations` | `sales.quotation.view` | same | none | same | none |
+| `GET /api/v1/sales/quotations/{id}` | `sales.quotation.view` | same | none | same | none |
+| `POST /api/v1/sales/quotations` | `sales.quotation.manage` | same | same | same | none |
+| `POST /api/v1/sales/quotations/{id}/cancel` | `sales.quotation.manage` | same | same | same | none |
+| `POST /api/v1/sales/quotations/{id}/convert` | `sales.quotation.manage` | same | same | same | none |
+| `GET /api/v1/sales-orders/sources` | `sales.order.view` | same | none | same | none |
+| `GET /api/v1/sales-orders` | `sales.order.view` | same | none | same | none |
+| `GET /api/v1/sales-orders/options` | `sales.order.manage` | same | none | same | none |
+| `GET /api/v1/sales-orders/customer-terms/{customerId}` | `sales.order.manage` | same | none | same | none |
+| `GET /api/v1/sales-orders/customer-terms/{customerId}/rate` | `sales.order.manage` | same | none | same | none |
+| `GET /api/v1/sales-orders/{id}` | `sales.order.view` | same | none | same | none |
+| `POST /api/v1/sales-orders` | `sales.order.manage` | same | same | same | none |
+| `PUT /api/v1/sales-orders/{id}` | `sales.order.manage` | same | same | same | none |
+| `POST /api/v1/sales-orders/{id}/confirm` | `sales.order.manage` | same | none | same | none |
+| `POST /api/v1/sales-orders/{id}/cancel` | `sales.order.manage` | same | same | same | none |
+| `GET /api/v1/sales-orders/pending` | `sales.order.view` | same | none | same | none |
+| `GET /api/v1/sales-orders/{id}/pick-list` | `sales.order.fulfil` | same | none | same | none |
+| `POST /api/v1/sales-orders/{id}/invoice` | `sales.order.fulfil` | same | same | same | none |
+
 ### Sales: not moved yet
 
-The other sales endpoints (87).
+The other sales endpoints (68).

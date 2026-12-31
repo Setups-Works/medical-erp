@@ -11,17 +11,22 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
 import com.setupsworks.marunthagam.modules.pricing.api.SaleSchemes;
 import com.setupsworks.marunthagam.modules.sales.api.RetailerOrdering;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderStore;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesOrder;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderLine;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.SalesOrderLineRequest;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesOrderRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
+
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /**
  * {@link RetailerOrdering}: the distributor's price list, schemes and stock as one retailer gets them. The discount is
@@ -40,11 +45,11 @@ class RetailerOrderingService implements RetailerOrdering {
     private final StockReservations reservations;
     private final SettingsFacade settings;
     private final SalesOrderService orders;
-    private final SalesOrderStore store;
+    private final SalesOrderRepository store;
     private final Clock clock;
 
     RetailerOrderingService(DistributorRateService rates, PartyDiscounts discounts, SaleSchemes schemes, SaleStock stock,
-            StockReservations reservations, SettingsFacade settings, SalesOrderService orders, SalesOrderStore store, Clock clock) {
+            StockReservations reservations, SettingsFacade settings, SalesOrderService orders, SalesOrderRepository store, Clock clock) {
         this.rates = rates;
         this.discounts = discounts;
         this.schemes = schemes;
@@ -106,8 +111,8 @@ class RetailerOrderingService implements RetailerOrdering {
         if (!ONLINE_SOURCES.contains(source) && !VISIT.equals(source)) {
             throw new IllegalArgumentException("Not a source placed here: " + source);
         }
-        var o = orders.insert(TenantContext.requireTenantId(), new SalesOrderService.NewOrder(customerId, branchId, source,
-                expectedDate, notes, lines.stream().map(l -> new SalesOrderService.NewLine(l.itemId(), plain(l.qty()),
+        var o = orders.insert(TenantContext.requireTenantId(), new SalesOrderCreateRequest(customerId, branchId, source,
+                expectedDate, notes, lines.stream().map(l -> new SalesOrderLineRequest(l.itemId(), plain(l.qty()),
                         plain(l.freeQty()), plain(l.rate()), plain(l.discountPct()))).toList()), key, () -> branchId).order();
         return new Placed(o.id(), o.docNo());
     }
@@ -121,30 +126,28 @@ class RetailerOrderingService implements RetailerOrdering {
     @Override
     @Transactional(readOnly = true)
     public Optional<Placed> placed(UUID key) {
-        return store.findByIdempotencyKey(TenantContext.requireTenantId(), key).map(o -> new Placed(o.id(), o.docNo()));
+        return store.findByTenantIdAndIdempotencyKey(TenantContext.requireTenantId(), key)
+                .map(o -> new Placed(o.getId(), o.getDocNo()));
     }
 
     @Override
     @Transactional(readOnly = true)
     public OrderPage orders(UUID customerId, int page, int size) {
-        UUID tenantId = TenantContext.requireTenantId();
-        SalesOrderStore.Filter mine = new SalesOrderStore.Filter(null, customerId, null, null, null, null, null);
-        return new OrderPage(store.page(tenantId, mine, Math.multiplyExact(page, size), size).stream()
-                .map(o -> view(o, List.of())).toList(), store.count(tenantId, mine));
+        var found = store.findOfCustomer(TenantContext.requireTenantId(), customerId, Paging.at(page, size));
+        return new OrderPage(found.map(o -> view(o, List.of())).getContent(), found.getTotalElements());
     }
 
     @Override
     @Transactional(readOnly = true)
     public Optional<OrderView> order(UUID customerId, UUID orderId) {
-        UUID tenantId = TenantContext.requireTenantId();
-        return store.find(tenantId, orderId, false).filter(o -> o.customerId().equals(customerId))
-                .map(o -> view(o, store.lines(tenantId, o.id())));
+        return store.findByTenantIdAndId(TenantContext.requireTenantId(), orderId)
+                .filter(o -> o.getCustomerId().equals(customerId)).map(o -> view(o, o.getLines()));
     }
 
-    static OrderView view(SalesOrderStore.Header o, List<SalesOrderStore.Line> lines) {
-        return new OrderView(o.id(), o.docNo(), o.docDate(), o.expectedDate(), o.source(), o.status(), o.notes(),
-                o.cancelReason(), o.subtotal(), o.lineCount(), lines.stream().map(l -> new OrderLine(l.itemCode(), l.itemName(),
-                        l.qty(), l.freeQty(), l.rate(), l.discountPct(), l.amount())).toList());
+    static OrderView view(SalesOrder o, List<SalesOrderLine> lines) {
+        return new OrderView(o.getId(), o.getDocNo(), o.getDocDate(), o.getExpectedDate(), o.getSource(), o.getStatus().name(),
+                o.getNotes(), o.getCancelReason(), o.getSubtotal(), o.getLineCount(), lines.stream().map(l -> new OrderLine(l.getItemCode(),
+                        l.getItemName(), l.getQty(), l.getFreeQty(), l.getRate(), l.getDiscountPct(), l.getAmount())).toList());
     }
 
     private static String plain(BigDecimal v) {

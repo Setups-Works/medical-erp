@@ -18,10 +18,11 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.SaleStock.Batch;
+import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceLineRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.OrderInvoiceRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.OrderInvoicedResponse;
 import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore;
 import com.setupsworks.marunthagam.modules.sales.repository.DeliveryChallanStore.Header;
-import com.setupsworks.marunthagam.modules.sales.service.OrderFulfilmentService.InvoiceLine;
-import com.setupsworks.marunthagam.modules.sales.service.OrderFulfilmentService.Invoiced;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -121,7 +122,7 @@ public class ChallanInvoiceService {
     }
 
     @Transactional
-    public Invoiced invoice(List<UUID> challanIds, UUID pharmacistId, String paymentMode, List<InvoiceLine> lines, UUID idempotencyKey) {
+    public OrderInvoicedResponse invoice(List<UUID> challanIds, UUID pharmacistId, String paymentMode, List<OrderInvoiceLineRequest> lines, UUID idempotencyKey) {
         permissions.require(OrderFulfilmentService.FULFIL);
         UUID tenantId = TenantContext.requireTenantId();
         if (challanIds == null || challanIds.isEmpty()) {
@@ -137,7 +138,7 @@ public class ChallanInvoiceService {
         check(chosen);
         exactly(sent(tenantId, chosen), lines);
         Header first = chosen.getFirst();
-        Invoiced made = fulfilment.invoice(first.orderId(), pharmacistId, paymentMode, lines, idempotencyKey);
+        OrderInvoicedResponse made = fulfilment.invoice(first.orderId(), new OrderInvoiceRequest(pharmacistId, paymentMode, lines), idempotencyKey);
         store.markInvoiced(tenantId, chosen.stream().map(Header::id).toList(), made.invoiceId(), TenantContext.userId().orElse(null), clock.instant());
         for (Header h : chosen) {
             audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.DELIVERY_CHALLAN, h.id(), "Invoiced delivery challan " + h.docNo() + " as " + made.invoiceNo())
@@ -189,11 +190,11 @@ public class ChallanInvoiceService {
     }
 
     /** The invoice bills what went out: not less, not more, and nothing that wasn't on the challans. */
-    private static void exactly(Map<UUID, Sent> sent, List<InvoiceLine> lines) {
+    private static void exactly(Map<UUID, Sent> sent, List<OrderInvoiceLineRequest> lines) {
         Map<UUID, BigDecimal> paid = new HashMap<>();
         Map<UUID, BigDecimal> free = new HashMap<>();
         for (int i = 0; lines != null && i < lines.size(); i++) {
-            InvoiceLine l = lines.get(i);
+            OrderInvoiceLineRequest l = lines.get(i);
             if (!sent.containsKey(l.orderLineId())) {
                 throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_CHALLAN_INVOICE_QTY_MISMATCH", "A medicine on the invoice isn't on the challans.")
                         .setProperty("field", "lines[" + i + "].orderLineId");
