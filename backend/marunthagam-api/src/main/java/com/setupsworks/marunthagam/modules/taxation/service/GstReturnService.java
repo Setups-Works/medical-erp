@@ -3,7 +3,6 @@ package com.setupsworks.marunthagam.modules.taxation.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.nio.charset.StandardCharsets;
-import java.sql.Date;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
@@ -15,27 +14,29 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.regex.Pattern;
 
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries;
-import com.setupsworks.marunthagam.modules.taxation.repository.GstReturnQueries.Outward;
+import com.setupsworks.marunthagam.modules.taxation.domain.GstFiling;
+import com.setupsworks.marunthagam.modules.taxation.domain.Outward;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.GstFilingRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.GstFileContent;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.GstMonthResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.GstSectionResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.GstSummaryResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.Gstr1Response;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.Gstr3bResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.Gstr3bRowResponse;
+import com.setupsworks.marunthagam.modules.taxation.repository.GstFilingRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.CompanyDirectory.CompanyRegistration;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
-import jakarta.validation.constraints.Size;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.json.JsonMapper;
 
 /**
@@ -45,70 +46,26 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class GstReturnService {
 
-    public static final String VIEW = "taxation.report.view";
-    public static final String MANAGE = "taxation.return.manage";
     private static final Pattern GSTIN = Pattern.compile("[0-9]{2}[A-Z0-9]{13}");
     private static final DateTimeFormatter PORTAL_DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
     private static final int TREND_MONTHS = 6;
 
-    @Schema(name = "GstSection")
-    public record Section(String code, String label, long documents, String taxable, String igst, String cgst,
-            String sgst, String cess) {
-    }
-
-    @Schema(name = "Gstr1")
-    public record Gstr1(String period, List<GstPeriods.Company> companies, UUID companyId, String gstin,
-            List<Section> sections, List<String> issues) {
-    }
-
-    @Schema(name = "Gstr3bRow")
-    public record Row3b(String code, String label, String taxable, String igst, String cgst, String sgst,
-            String cess) {
-    }
-
-    @Schema(name = "Gstr3b")
-    public record Gstr3b(String period, List<GstPeriods.Company> companies, UUID companyId, String gstin,
-            List<Row3b> rows, String outputTax, String inputCredit, String cashPayable) {
-    }
-
-    @Schema(name = "GstMonth")
-    public record Month(String period, String outputTax, String inputCredit, String cashPayable, LocalDate gstr1Filed,
-            LocalDate gstr3bFiled) {
-    }
-
-    @Schema(name = "GstSummary")
-    public record Summary(List<GstPeriods.Company> companies, UUID companyId, String gstin, List<Month> months) {
-    }
-
-    @Schema(name = "GstFilingRequest")
-    public record Filing(UUID companyId,
-            @NotNull @jakarta.validation.constraints.Pattern(regexp = "[0-9]{4}-(0[1-9]|1[0-2])") String period,
-            @NotNull @jakarta.validation.constraints.Pattern(regexp = "GSTR1|GSTR3B") String returnType,
-            @NotNull @PastOrPresent LocalDate filedOn, @Size(max = 20) String arn) {
-    }
-
-    public record File(String filename, String contentType, byte[] bytes) {
-    }
-
-    private final GstReturnQueries queries;
+    private final GstReturnReader queries;
     private final GstPeriods periods;
     private final ItcService itc;
     private final RcmService rcm;
-    private final JdbcTemplate jdbc;
-    private final PermissionChecker permissions;
+    private final GstFilingRepository filings;
     private final AuditRecorder audit;
     private final JsonMapper json;
     private final BigDecimal b2clAbove;
 
-    GstReturnService(GstReturnQueries queries, GstPeriods periods, ItcService itc, RcmService rcm, JdbcTemplate jdbc,
-            PermissionChecker permissions, AuditRecorder audit, JsonMapper json,
+    GstReturnService(GstReturnReader queries, GstPeriods periods, ItcService itc, RcmService rcm, GstFilingRepository filings, AuditRecorder audit, JsonMapper json,
             @Value("${meno.gst.b2cl-threshold:100000}") BigDecimal b2clAbove) {
         this.queries = queries;
         this.periods = periods;
         this.itc = itc;
         this.rcm = rcm;
-        this.jdbc = jdbc;
-        this.permissions = permissions;
+        this.filings = filings;
         this.audit = audit;
         this.json = json;
         this.b2clAbove = b2clAbove;
@@ -141,9 +98,9 @@ public class GstReturnService {
         return b;
     }
 
-    private static Section section(String code, String label, List<Outward> lines) {
+    private static GstSectionResponse section(String code, String label, List<Outward> lines) {
         TaxSum sum = sum(lines, code.equals("B2CS") || code.equals("NIL"));
-        return new Section(code, label, lines.stream().map(Outward::docId).distinct().count(),
+        return new GstSectionResponse(code, label, lines.stream().map(Outward::docId).distinct().count(),
                 TaxSum.money(sum.taxable), TaxSum.money(sum.igst), TaxSum.money(sum.cgst), TaxSum.money(sum.sgst),
                 TaxSum.money(sum.cess));
     }
@@ -160,8 +117,7 @@ public class GstReturnService {
     }
 
     @Transactional(readOnly = true)
-    public Gstr1 gstr1(String period, UUID companyId) {
-        permissions.require(VIEW);
+    public Gstr1Response gstr1(String period, UUID companyId) {
         UUID tenantId = TenantContext.requireTenantId();
         CompanyRegistration company = periods.company(companyId);
         Buckets b = buckets(tenantId, company.id(), GstPeriods.month(period));
@@ -173,7 +129,7 @@ public class GstReturnService {
                 .map(l -> l.docNo() + ": the customer GSTIN is not valid.").distinct().forEach(issues::add);
         b.all().stream().filter(l -> !l.note() && (l.hsn() == null || l.hsn().isBlank()))
                 .map(l -> l.docNo() + ": a line has no HSN code.").distinct().forEach(issues::add);
-        return new Gstr1(period, periods.options(), company.id(), company.gstin(), List.of(
+        return new Gstr1Response(period, periods.options(), company.id(), company.gstin(), List.of(
                 section("B2B", "To registered businesses", b.b2b()),
                 section("B2CL", "Large inter-state to consumers", b.b2cl()),
                 section("B2CS", "Other sales to consumers (net)", b.b2cs()),
@@ -185,8 +141,7 @@ public class GstReturnService {
 
     /** The offline-tool JSON, or a CSV of the same lines. */
     @Transactional
-    public File exportGstr1(String period, UUID companyId, String format) {
-        permissions.require(VIEW);
+    public GstFileContent exportGstr1(String period, UUID companyId, String format) {
         UUID tenantId = TenantContext.requireTenantId();
         CompanyRegistration company = periods.company(companyId);
         YearMonth month = GstPeriods.month(period);
@@ -201,7 +156,7 @@ public class GstReturnService {
                         TaxSum.money(l.taxable()), TaxSum.money(l.igst()), TaxSum.money(l.cgst()),
                         TaxSum.money(l.sgst()))).append("\r\n");
             }
-            return new File("gstr1-" + period + ".csv", "text/csv", csv.toString().getBytes(StandardCharsets.UTF_8));
+            return new GstFileContent("gstr1-" + period + ".csv", "text/csv", csv.toString().getBytes(StandardCharsets.UTF_8));
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("gstin", company.gstin());
@@ -216,10 +171,10 @@ public class GstReturnService {
         out.put("hsn", Map.of("data", hsn(b.all())));
         out.put("doc_issue", Map.of("doc_det", List.of(Map.of("doc_num", 1, "docs",
                 numbered(queries.series(tenantId, company.id(), month.atDay(1), month.atEndOfMonth()).stream()
-                        .map(s -> ordered("from", s.from(), "to", s.to(), "totnum", s.total(), "cancel", s.cancelled(),
-                                "net_issue", s.total() - s.cancelled()))
+                        .map(s -> ordered("from", s.getFirst(), "to", s.getLast(), "totnum", s.getTotal(), "cancel", s.getCancelled(),
+                                "net_issue", s.getTotal() - s.getCancelled()))
                         .toList())))));
-        return new File("gstr1-" + period + ".json", "application/json", json.writeValueAsBytes(out));
+        return new GstFileContent("gstr1-" + period + ".json", "application/json", json.writeValueAsBytes(out));
     }
 
     private static String cell(String v) {
@@ -397,21 +352,20 @@ public class GstReturnService {
         return v.signum() > 0 ? v : BigDecimal.ZERO;
     }
 
-    private static Row3b row(String code, String label, TaxSum s) {
-        return new Row3b(code, label, TaxSum.money(s.taxable), TaxSum.money(s.igst), TaxSum.money(s.cgst),
+    private static Gstr3bRowResponse row(String code, String label, TaxSum s) {
+        return new Gstr3bRowResponse(code, label, TaxSum.money(s.taxable), TaxSum.money(s.igst), TaxSum.money(s.cgst),
                 TaxSum.money(s.sgst), TaxSum.money(s.cess));
     }
 
     @Transactional(readOnly = true)
-    public Gstr3b gstr3b(String period, UUID companyId) {
-        permissions.require(VIEW);
+    public Gstr3bResponse gstr3b(String period, UUID companyId) {
         UUID tenantId = TenantContext.requireTenantId();
         CompanyRegistration company = periods.company(companyId);
         Position p = position(tenantId, company.id(), GstPeriods.month(period));
         TaxSum net = new TaxSum().add(1, p.available().taxable, p.available().igst, p.available().cgst,
                 p.available().sgst, p.available().cess)
                 .add(-1, p.blocked().taxable, p.blocked().igst, p.blocked().cgst, p.blocked().sgst, p.blocked().cess);
-        return new Gstr3b(period, periods.options(), company.id(), company.gstin(), List.of(
+        return new Gstr3bResponse(period, periods.options(), company.id(), company.gstin(), List.of(
                 row("3.1(a)", "Outward taxable supplies", p.outward()),
                 row("3.1(c)", "Nil rated and exempt supplies", p.nil()),
                 row("3.1(d)", "Inward supplies under reverse charge", p.reverse()),
@@ -422,11 +376,11 @@ public class GstReturnService {
     }
 
     @Transactional
-    public File exportGstr3b(String period, UUID companyId) {
-        Gstr3b view = gstr3b(period, companyId);
+    public GstFileContent exportGstr3b(String period, UUID companyId) {
+        Gstr3bResponse view = gstr3b(period, companyId);
         audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.GST_RETURN, view.companyId(),
                 "Exported GSTR-3B for " + period));
-        return new File("gstr3b-" + period + ".json", "application/json", json.writeValueAsBytes(
+        return new GstFileContent("gstr3b-" + period + ".json", "application/json", json.writeValueAsBytes(
                 ordered("gstin", view.gstin(), "period", period, "rows", view.rows(), "cashPayable",
                         view.cashPayable())));
     }
@@ -434,47 +388,38 @@ public class GstReturnService {
     // ---------------------------------------------------------------- summary and filing status
 
     @Transactional(readOnly = true)
-    public Summary summary(String period, UUID companyId) {
-        permissions.require(VIEW);
+    public GstSummaryResponse summary(String period, UUID companyId) {
         UUID tenantId = TenantContext.requireTenantId();
         CompanyRegistration company = periods.company(companyId);
         YearMonth last = GstPeriods.month(period);
-        List<Month> months = new ArrayList<>();
+        List<GstMonthResponse> months = new ArrayList<>();
         for (int back = 0; back < TREND_MONTHS; back++) {
             YearMonth m = last.minusMonths(back);
             Position p = position(tenantId, company.id(), m);
-            months.add(new Month(m.toString(), TaxSum.money(p.outward().tax()),
+            months.add(new GstMonthResponse(m.toString(), TaxSum.money(p.outward().tax()),
                     TaxSum.money(p.available().tax().subtract(p.blocked().tax())), TaxSum.money(p.cash()),
                     filed(tenantId, company.id(), m.toString(), "GSTR1"),
                     filed(tenantId, company.id(), m.toString(), "GSTR3B")));
         }
-        return new Summary(periods.options(), company.id(), company.gstin(), months);
+        return new GstSummaryResponse(periods.options(), company.id(), company.gstin(), months);
     }
 
     private LocalDate filed(UUID tenantId, UUID companyId, String period, String type) {
-        return jdbc.query("""
-                select filed_on from gst_filing_status
-                 where tenant_id = ? and company_id = ? and period = ? and return_type = ?""",
-                rs -> rs.next() ? rs.getObject(1, LocalDate.class) : null, tenantId, companyId, period, type);
+        return filings.findByTenantIdAndCompanyIdAndPeriodAndReturnType(tenantId, companyId, period, type)
+                .map(GstFiling::getFiledOn).orElse(null);
     }
 
     /** Records that the user filed on the portal. */
     @Transactional
-    public Summary recordFiling(Filing in) {
-        permissions.require(MANAGE);
+    public GstSummaryResponse recordFiling(GstFilingRequest in) {
         UUID tenantId = TenantContext.requireTenantId();
         CompanyRegistration company = periods.company(in.companyId());
         if (!GstPeriods.month(in.period()).atEndOfMonth().isBefore(in.filedOn())) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "TAXATION_FILING_DATE",
+            throw new MarunthagamException(ErrorKind.INVALID, "TAXATION_FILING_DATE",
                     "The filing date is after the month ends.").setProperty("field", "filedOn");
         }
-        jdbc.update("""
-                insert into gst_filing_status (tenant_id, company_id, period, return_type, filed_on, arn, created_by)
-                values (?, ?, ?, ?, ?, ?, ?)
-                on conflict (tenant_id, company_id, period, return_type)
-                do update set filed_on = excluded.filed_on, arn = excluded.arn""",
-                tenantId, company.id(), in.period(), in.returnType(), Date.valueOf(in.filedOn()),
-                in.arn() == null || in.arn().isBlank() ? null : in.arn().strip(), TenantContext.userId().orElse(null));
+        filings.put(tenantId, company.id(), in.period(), in.returnType(), in.filedOn(), in.arn() == null ? "" : in.arn().strip(),
+                TenantContext.userId().orElseThrow());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.GST_RETURN, company.id(),
                 "Recorded " + in.returnType() + " for " + in.period() + " as filed"));
         return summary(in.period(), company.id());

@@ -7,7 +7,7 @@ JSON -> Request DTO -> Controller -> Service -> Mapper -> Entity -> Repository -
 JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
-**Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
+**Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
 60 have moved (31-12-2026). In sales, 39 of 182 have moved.
 
@@ -723,6 +723,127 @@ Without `returns.inspection.manage` an invalid body, or no `If-Match`, now gets 
 Posting a return without its bill still needs `returns.sales.nobill` too. Without `returns.sales.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change, cancel or post without `If-Match` gets 428 even when the return does not exist (it was 404). Two requests with the same `Idempotency-Key` at the same moment both get the one return.
 
 Nothing is left to move in returns.
+
+Prescriptions and their billing gate, controlled stock, customer health, patient history, licence register,
+regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+
+## pricing
+
+### Price lists, margin rules and company discounts: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/price-lists` | `pricing.pricelist.view` | same | none | same | none |
+| `POST /api/v1/price-lists` | `pricing.pricelist.manage` | same | same | same | none |
+| `PUT /api/v1/price-lists/{id}` | `pricing.pricelist.manage` | same | same | same | none |
+| `GET /api/v1/price-lists/{id}/items` | `pricing.pricelist.view` | same | same | same | none |
+| `PUT /api/v1/price-lists/{id}/items/{itemId}` | `pricing.pricelist.manage` | same | same | none (204) | none |
+| `DELETE /api/v1/price-lists/{id}/items/{itemId}` | `pricing.pricelist.manage` | same | none | none (204) | none |
+| `GET /api/v1/price-rules` | `pricing.rule.view` | same | same | same | none |
+| `POST /api/v1/price-rules` | `pricing.rule.manage` | same | same | same | none |
+| `PUT /api/v1/price-rules/{id}` | `pricing.rule.manage` | same | same | same | none |
+| `GET /api/v1/company-discounts` | `pricing.rule.view` | same | same | same | none |
+| `POST /api/v1/company-discounts` | `pricing.rule.manage` | same | same | same | none |
+| `PUT /api/v1/company-discounts/{id}` | `pricing.rule.manage` | same | same | same | none |
+
+### Free-quantity schemes, trade schemes and discount policy: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/free-qty-schemes` | `pricing.scheme.view` | same | same | same | none |
+| `GET /api/v1/free-qty-schemes/{id}` | `pricing.scheme.view` | same | none | same | none |
+| `POST /api/v1/free-qty-schemes` | `pricing.scheme.manage` | same | same | same | none |
+| `PUT /api/v1/free-qty-schemes/{id}` | `pricing.scheme.manage` | same | same | same | none |
+| `GET /api/v1/trade-schemes` | `pricing.scheme.view` | same | same | same | none |
+| `GET /api/v1/trade-schemes/{id}` | `pricing.scheme.view` | same | none | same | none |
+| `POST /api/v1/trade-schemes` | `pricing.scheme.manage` | same | same | same | none |
+| `PUT /api/v1/trade-schemes/{id}` | `pricing.scheme.manage` | same | same | same | none |
+| `POST /api/v1/trade-schemes/evaluate` | `pricing.scheme.view` | same | same | same | none |
+| `POST /api/v1/pricing/discount-policy/check` | `pricing.discount.evaluate` | same | same | same | none |
+
+### Offers and coupons: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/offers` | `pricing.offer.view` | same | same | same | none |
+| `GET /api/v1/offers/options` | `pricing.offer.view` | same | none | same | none |
+| `GET /api/v1/offers/usage` | `pricing.offer.view` | same | same | same | none |
+| `GET /api/v1/offers/{id}` | `pricing.offer.view` | same | none | same | none |
+| `POST /api/v1/offers` | `pricing.offer.manage` | same | same | same | none |
+| `PUT /api/v1/offers/{id}` | `pricing.offer.manage` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- A change without a readable `If-Match` is now refused (428 or 400) before the record is looked up and the values are
+  checked; before, an unknown id gave 404 and an invalid value 400 first.
+- Adding or changing an offer needs only `pricing.offer.manage`; before, a person without `pricing.offer.view` was refused
+  too. No built-in role has one without the other.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+
+## taxation
+
+### Tax rates, HSN rates, registrations and GST rate changes: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/tax-rates` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/tax-rates/presets` | `taxation.settings.manage` | same | none | same | none |
+| `POST /api/v1/tax-rates` | `taxation.settings.manage` | same | same | same | none |
+| `PUT /api/v1/tax-rates/{id}` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/hsn-rates` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/hsn-rates/lookup` | `taxation.settings.manage` or `catalog.item.manage` | same | same | same | none |
+| `POST /api/v1/hsn-rates` | `taxation.settings.manage` | same | same | same | none |
+| `PUT /api/v1/hsn-rates/{id}` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/gst/registrations` | `taxation.settings.manage` | same | none | same | none |
+| `GET /api/v1/gst/rate-changes` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/gst/rate-changes/{id}` | `taxation.settings.manage` | same | none | same | none |
+| `POST /api/v1/gst/rate-changes/preview` | `taxation.settings.manage` | same | same | same | none |
+| `POST /api/v1/gst/rate-changes` | `taxation.settings.manage` | same | same | same | none |
+
+### HSN summary, invoice validation and transfer tax invoices: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/gst/hsn-summary` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/hsn-summary/options` | `taxation.report.view` | same | none | same | none |
+| `GET /api/v1/gst/validation/invoices` | `taxation.settings.manage` | same | same | same | none |
+| `GET /api/v1/gst/validation/invoices/{id}` | `taxation.settings.manage` | same | none | same | none |
+| `GET /api/v1/gst/validation/masters` | `taxation.settings.manage` | same | none | same | none |
+| `GET /api/v1/stock-transfers/{id}/tax-invoice` | `inventory.transfer.view` | same | none | same | none |
+| `POST /api/v1/stock-transfers/{id}/tax-invoice` | `inventory.transfer.manage` | same | none | same | none |
+| `POST /api/v1/stock-transfers/{id}/tax-invoice/cancel` | `inventory.transfer.manage` | same | same | same | none |
+
+### GST returns, credit, reconciliation, reverse charge and annual figures: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/gst/returns/summary` | `taxation.report.view` | same | same | same | none |
+| `POST /api/v1/gst/returns/filings` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr1` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr1/export` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr3b` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/gstr3b/export` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/returns/itc` | `taxation.report.view` | same | same | same | none |
+| `PUT /api/v1/gst/returns/itc` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/returns/reconciliation` | `taxation.report.view` | same | same | same | none |
+| `POST /api/v1/gst/returns/reconciliation` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/rcm` | `taxation.report.view` | same | same | same | none |
+| `POST /api/v1/gst/rcm` | `taxation.return.manage` | same | same | same | none |
+| `POST /api/v1/gst/rcm/{id}/cancel` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/ims` | `taxation.report.view` | same | same | same | none |
+| `PUT /api/v1/gst/ims` | `taxation.return.manage` | same | same | same | none |
+| `GET /api/v1/gst/gstr9` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/gstr9/export` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/composition` | `taxation.report.view` | same | same | same | none |
+| `GET /api/v1/gst/composition/export` | `taxation.report.view` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- Recording a filing needs only `taxation.return.manage`; before, a person without `taxation.report.view` was refused too.
+
+The tax arithmetic, the GSTR files, the OpenAPI schema names and the operation ids are unchanged, so `packages/api-client`
+should not change.
 
 ## sales
 
