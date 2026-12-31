@@ -7,14 +7,32 @@ import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNote;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Credit notes to customers. Every query names the tenant; row-level security is the safety net behind it. */
-public interface SalesCreditNoteRepository extends JpaRepository<SalesCreditNote, UUID> {
+public interface SalesCreditNoteRepository
+        extends JpaRepository<SalesCreditNote, UUID>, JpaSpecificationExecutor<SalesCreditNote> {
+
+    /** The note with everything its screen shows. */
+    @EntityGraph(attributePaths = { "place", "party", "salesReturn", "bill" })
+    Optional<SalesCreditNote> findByTenantIdAndId(UUID tenantId, UUID id);
+
+    @Override
+    @EntityGraph(attributePaths = { "place", "party", "salesReturn", "bill" })
+    Page<SalesCreditNote> findAll(Specification<SalesCreditNote> spec, Pageable pageable);
+
+    /** Holds the note's row, so two people printing at once never share a copy number. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select n from SalesCreditNote n where n.tenantId = :tenantId and n.id = :id")
+    Optional<SalesCreditNote> findForUpdate(@Param("tenantId") UUID tenantId, @Param("id") UUID id);
 
     @EntityGraph(attributePaths = { "place", "party", "bill" })
     Optional<SalesCreditNote> findByTenantIdAndIdAndRateDifferenceTrue(UUID tenantId, UUID id);

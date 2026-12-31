@@ -43,6 +43,7 @@ import com.setupsworks.marunthagam.modules.returns.dto.response.SupplierClaimSum
 import com.setupsworks.marunthagam.modules.returns.mapper.SupplierClaimMapper;
 import com.setupsworks.marunthagam.modules.returns.repository.ClaimSpecifications;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnItemRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnLabelRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPartyRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.ReturnPlaceRepository;
 import com.setupsworks.marunthagam.modules.returns.repository.SupplierClaimRepository;
@@ -96,6 +97,7 @@ public class SupplierClaimService {
     private final ReturnPartyRepository parties;
     private final ReturnPlaceRepository places;
     private final LookupLists lookups;
+    private final ReturnLabelRepository names;
     private final SupplierClaimMapper mapper;
     private final SupplierLookup suppliers;
     private final CatalogFacade catalog;
@@ -108,7 +110,8 @@ public class SupplierClaimService {
     private final Clock clock;
 
     SupplierClaimService(SupplierClaimRepository claims, ReturnItemRepository items, ReturnPartyRepository parties,
-            ReturnPlaceRepository places, LookupLists lookups, SupplierClaimMapper mapper,
+            ReturnPlaceRepository places, LookupLists lookups, ReturnLabelRepository names,
+            SupplierClaimMapper mapper,
             SupplierLookup suppliers, CatalogFacade catalog, BranchDirectory branches,
             UserBranches userBranches, BranchFiscalYear years, NumberSeriesFacade numbers,
             AuditRecorder audit, SupplierClaimProperties properties, Clock clock) {
@@ -117,6 +120,7 @@ public class SupplierClaimService {
         this.parties = parties;
         this.places = places;
         this.lookups = lookups;
+        this.names = names;
         this.mapper = mapper;
         this.suppliers = suppliers;
         this.catalog = catalog;
@@ -514,8 +518,7 @@ public class SupplierClaimService {
     }
 
     private Map<String, String> labels() {
-        return lookups.options(TYPES).stream()
-                .collect(Collectors.toMap(LookupLists.LookupItem::code, LookupLists.LookupItem::label));
+        return names.of(TYPES);
     }
 
     private static Map<String, Object> snapshot(SupplierClaimDetailResponse c) {
