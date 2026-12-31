@@ -8,7 +8,8 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved, and so have all 64 compliance endpoints (31-12-2026).
+have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, 17 of
+60 have moved (31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -599,3 +600,41 @@ The history also needs `compliance.prescription.view`, checked in the service, b
 Without the permission, an invalid body or filter now gets 403 instead of 400. A `%` or `_` typed in the list search is taken literally.
 
 Nothing is left to move in compliance.
+
+## returns
+
+### Supplier claims (`/api/v1/supplier-claims`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/supplier-claims` | `returns.claim.view` | same | none | same | none |
+| `GET /api/v1/supplier-claims/options` | `returns.claim.manage` | same | none | same | none |
+| `GET /api/v1/supplier-claims/{id}` | `returns.claim.view` | same | none | same | none |
+| `POST /api/v1/supplier-claims` | `returns.claim.manage` | same | same | same | none |
+| `PUT /api/v1/supplier-claims/{id}` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/supplier-claims/{id}/submit` | `returns.claim.manage` | same | none | same | none |
+| `POST /api/v1/supplier-claims/{id}/settle` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/supplier-claims/{id}/reject` | `returns.claim.manage` | same | same | same | none |
+| `POST /api/v1/supplier-claims/{id}/cancel` | `returns.claim.manage` | same | same | same | none |
+
+Without `returns.claim.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change without `If-Match` gets 428 even when the claim does not exist (it was 404). A `%` or `_` typed in the search is taken literally, as before.
+
+### Customer claims (`/api/v1/customer-claims`): moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/customer-claims` | `returns.customerclaim.view` | same | none | same | none |
+| `GET /api/v1/customer-claims/options` | `returns.customerclaim.manage` | same | none | same | none |
+| `GET /api/v1/customer-claims/{id}` | `returns.customerclaim.view` | same | none | same | none |
+| `POST /api/v1/customer-claims` | `returns.customerclaim.manage` | same | same | same | none |
+| `PUT /api/v1/customer-claims/{id}` | `returns.customerclaim.manage` | same | same | same | none |
+| `POST /api/v1/customer-claims/{id}/resolve` | `returns.customerclaim.manage` | same | same | same | none |
+| `POST /api/v1/customer-claims/{id}/reject` | `returns.customerclaim.manage` | same | same | same | none |
+| `POST /api/v1/customer-claims/{id}/cancel` | `returns.customerclaim.manage` | same | same | same | none |
+
+Without `returns.customerclaim.manage` an invalid body, or no `If-Match`, now gets 403 instead of 400 or 428. A change without `If-Match` gets 428 even when the claim does not exist (it was 404). A `%` or `_` typed in the search is taken literally, as before.
+
+### Not moved yet
+
+Purchase returns (6), purchase debit notes (3), rate notes (7), replacements (8), return inspections (3), sales credit
+notes (5) and sales returns (11).
