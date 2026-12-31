@@ -142,6 +142,12 @@ public class CustomerHealthService {
         }).orElseGet(() -> new Health(null, null, null, null, null, null, null, null, null, null));
     }
 
+    /** Who has a profile at all; nothing in it is read, so nothing goes in the access log. */
+    @Transactional(readOnly = true)
+    public java.util.Set<UUID> withRecord(UUID tenantId) {
+        return java.util.Set.copyOf(store.withProfile(tenantId));
+    }
+
     /**
      * The allergy note for the safety check of a bill (CMP-13). No permission: the person billing never sees the note, only
      * that a medicine may match it. The read is logged like any other.

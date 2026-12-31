@@ -214,12 +214,23 @@ meno:
       min-search-length: ${MENO_COMPLIANCE_ALERTS_MIN_SEARCH_LENGTH:2}
       default-page-size: ${MENO_COMPLIANCE_ALERTS_DEFAULT_PAGE_SIZE:25}
       max-page-size: ${MENO_COMPLIANCE_ALERTS_MAX_PAGE_SIZE:100}
+  # POS-15: a computer's own number series starts as these letters and a counter, e.g. D1/26-27/00001.
+  numbering:
+    device:
+      prefixes:
+        INV: D
+        CN: R
+      padding: ${MENO_NUMBERING_DEVICE_PADDING:5}
   sync:
     # Most copies a printer profile may ask for (1-20; the database holds 20 as the hard ceiling). Builder's choice,
     # Prakalya to confirm. The screen reads it from GET /api/v1/sync/devices/options.
     printer-max-copies: ${MENO_SYNC_PRINTER_MAX_COPIES:5}
     # SEC-02: an offline bill older than this many days is quarantined for review instead of posting.
     offline-bill-max-age-days: ${MENO_SYNC_OFFLINE_BILL_MAX_AGE_DAYS:7}
+    # POS-15: how much a computer keeps to sell on credit and take goods back while it is cut off (ADR-0034).
+    offline-max-customers: ${MENO_SYNC_OFFLINE_MAX_CUSTOMERS:5000}
+    offline-return-days: ${MENO_SYNC_OFFLINE_RETURN_DAYS:7}
+    offline-max-return-bills: ${MENO_SYNC_OFFLINE_MAX_RETURN_BILLS:500}
   security:
     vault:
       # Keys that encrypt the PAN of a customer or supplier and webhook secrets (PLT-36). Same format as the payment

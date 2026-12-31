@@ -151,6 +151,14 @@ public class ReturnPostStore {
         return (UUID) p.getValue("id");
     }
 
+    public boolean creditNoteNoUsed(UUID tenantId, UUID branchId, UUID fyId, String number) {
+        return !jdbc.queryForList("""
+                select 1 from sales_credit_note
+                 where tenant_id = :tenantId and branch_id = :branch and fy_id = :fy and credit_note_no = :no""",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("branch", branchId).addValue("fy", fyId)
+                        .addValue("no", number), Integer.class).isEmpty();
+    }
+
     /** The credit note of an exchanged return, whose value waits for the customer's next bill. */
     public Optional<UUID> exchangeNote(UUID tenantId, UUID returnId) {
         return jdbc.queryForList("""
