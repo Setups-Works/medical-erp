@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { join, normalize, sep } from "node:path";
+import { extname, join, normalize, sep } from "node:path";
 
 /**
  * Maps a request path of the static export (`output: "export"`, `trailingSlash: true`) to a file under `root`.
@@ -24,3 +24,26 @@ export function resolveStaticFile(root: string, urlPath: string): { file: string
   const notFound = join(rootN, "404.html");
   return isFile(notFound) ? { file: notFound, status: 404 } : null;
 }
+
+const TYPES: Record<string, string> = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".mjs": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".webmanifest": "application/manifest+json",
+  ".txt": "text/plain; charset=utf-8",
+  ".xml": "application/xml",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".jpg": "image/jpeg",
+  ".webp": "image/webp",
+  ".ico": "image/x-icon",
+  ".woff2": "font/woff2",
+  ".woff": "font/woff",
+  ".wasm": "application/wasm",
+  ".pdf": "application/pdf",
+};
+
+/** `nosniff` is on, so the type must be right; anything unknown is only ever downloaded. */
+export const contentType = (file: string): string => TYPES[extname(file).toLowerCase()] ?? "application/octet-stream";

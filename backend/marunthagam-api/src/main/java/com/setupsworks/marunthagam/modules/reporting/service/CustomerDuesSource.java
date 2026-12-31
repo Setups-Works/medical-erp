@@ -1,7 +1,9 @@
 package com.setupsworks.marunthagam.modules.reporting.service;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 import com.setupsworks.marunthagam.modules.party.api.CustomerDues;
 import org.springframework.stereotype.Component;
@@ -21,7 +23,17 @@ class CustomerDuesSource implements CustomerDues {
     @Transactional(readOnly = true)
     public Dues of(UUID tenantId, UUID customerId) {
         return credit.figuresOf(tenantId, customerId)
-                .map(f -> new Dues(f.outstanding(), f.overdue(), f.openBills(), f.oldestAge(), f.averagePaymentDays()))
+                .map(CustomerDuesSource::dues)
                 .orElse(new Dues(BigDecimal.ZERO, BigDecimal.ZERO, 0, null, null));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<UUID, Dues> ofAll(UUID tenantId) {
+        return credit.allFigures(tenantId).stream().collect(Collectors.toMap(f -> f.customer().id(), CustomerDuesSource::dues));
+    }
+
+    private static Dues dues(CreditListService.Figures f) {
+        return new Dues(f.outstanding(), f.overdue(), f.openBills(), f.oldestAge(), f.averagePaymentDays());
     }
 }

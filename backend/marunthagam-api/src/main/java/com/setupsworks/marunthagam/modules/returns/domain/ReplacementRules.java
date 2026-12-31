@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.returns.domain;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -10,7 +11,8 @@ public final class ReplacementRules {
     public static final int NOTES_MAX = 300;
     public static final int REASON_MAX = 200;
     public static final BigDecimal QTY_MAX = new BigDecimal("999999999");
-    public static final List<String> STATUSES = List.of("OPEN", "FULFILLED", "CANCELLED");
+    public static final List<String> STATUSES = Arrays.stream(ReplacementStatus.values()).map(Enum::name)
+            .toList();
 
     private ReplacementRules() {
     }

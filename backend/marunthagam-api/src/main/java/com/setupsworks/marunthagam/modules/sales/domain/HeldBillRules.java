@@ -4,9 +4,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * The field rules of a held bill, free of Spring beans and the database so they unit-test alone. Every limit is this
@@ -105,6 +104,6 @@ public final class HeldBillRules {
     }
 
     private static MarunthagamException bad(String code, String message, String field) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
+        return new MarunthagamException(ErrorKind.INVALID, code, message).setProperty("field", field);
     }
 }

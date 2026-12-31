@@ -30,9 +30,4 @@ class ValuationRulesTest {
         assertThat(ValuationRules.inTheFuture(today.minusDays(400), today)).isFalse();
         assertThat(ValuationRules.inTheFuture(today.plusDays(1), today)).isTrue();
     }
-
-    @Test
-    void theOnlyMethodIsBatchCost() {
-        assertThat(ValuationRules.METHOD).isEqualTo("BATCH_COST");
-    }
 }

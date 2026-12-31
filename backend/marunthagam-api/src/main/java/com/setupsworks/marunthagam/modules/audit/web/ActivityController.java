@@ -46,18 +46,18 @@ class ActivityController {
     }
 
     @Operation(summary = "Recent activity, newest first (page envelope)",
-            description = "Filter by person, area of the product and period (from inclusive, to exclusive, "
+            description = "Filter by person, area of the product, branch and period (from inclusive, to exclusive, "
                     + "ISO-8601 instants). Shows the one-line summary only; values are in the Audit report.")
     @ApiResponse(responseCode = "200", description = "One page of activity")
     @ApiResponse(responseCode = "400", description = "AUDIT_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
     ActivityPage recentActivity(@RequestParam(required = false) UUID userId,
-            @RequestParam(required = false) ActivityModule module,
+            @RequestParam(required = false) ActivityModule module, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return service.recent(new Query(userId, module, from, to, page, size));
+        return service.recent(new Query(userId, module, branchId, from, to, page, size));
     }
 }

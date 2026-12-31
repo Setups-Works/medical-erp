@@ -46,10 +46,12 @@ test.describe("supplier payments", () => {
     await signUpThroughForm(page);
     await page.goto(`${PAYMENTS}?supplier=${SUPPLIER}`);
     await page.getByTestId("record-payment").click();
-    await expect(page.getByTestId("payment-supplier-name")).toHaveText("Placeholder Drug House");
+    await expect(page.getByTestId("payment-details")).toContainText("Placeholder Drug House");
     await page.getByRole("combobox", { name: /Branch/ }).click();
     await page.getByRole("option", { name: "Main shop" }).click();
-    await page.getByRole("combobox", { name: /Paid by/ }).click();
+    await expect(page.getByTestId("payment-due")).toContainText("PI/26-27/000011");
+    await page.getByTestId("payment-start").click();
+    await page.getByRole("combobox", { name: "Payment mode" }).click();
     await page.getByRole("option", { name: "Bank transfer" }).click();
     await page.getByTestId("payment-amount").fill("0.3");
     await expect(page.getByTestId("payment-bills")).toContainText("PI/26-27/000011");
@@ -68,13 +70,30 @@ test.describe("supplier payments", () => {
     await expect(page.getByTestId("outstanding-bills")).toContainText("Paid by payments");
   });
 
+  test("a business with no payment modes adds one from the message and carries on", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto(PAYMENTS);
+    await useMock(page, "no-modes");
+    await page.goto(`/finance/payments/new/?type=supplier&supplier=${SUPPLIER}`);
+    await page.getByTestId("payment-details").getByTestId("fix-payment-mode").click();
+    const sheet = page.getByRole("dialog", { name: "Add payment mode" });
+    await sheet.getByLabel(/^Code/).fill("CASH");
+    await sheet.getByLabel(/^Name/).fill("Cash");
+    await sheet.getByRole("button", { name: /^(Add|Save)/ }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByTestId("payment-details").getByTestId("fix-payment-mode")).toHaveCount(0);
+    await expect(page.getByTestId("payment-details")).toContainText("Placeholder Drug House");
+  });
+
   test("more than the bill has open is refused with a friendly sentence", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto(`${PAYMENTS}?supplier=${SUPPLIER}`);
     await page.getByTestId("record-payment").click();
     await page.getByRole("combobox", { name: /Branch/ }).click();
     await page.getByRole("option", { name: "Main shop" }).click();
-    await page.getByRole("combobox", { name: /Paid by/ }).click();
+    await expect(page.getByTestId("payment-due")).toContainText("PI/26-27/000011");
+    await page.getByTestId("payment-start").click();
+    await page.getByRole("combobox", { name: "Payment mode" }).click();
     await page.getByRole("option", { name: "Cash" }).click();
     await page.getByTestId("payment-amount").fill("1000");
     await page.getByLabel("Amount to pay on bill PI/26-27/000011").fill("900");

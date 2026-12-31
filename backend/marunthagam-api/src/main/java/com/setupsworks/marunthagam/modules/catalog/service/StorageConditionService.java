@@ -2,130 +2,140 @@ package com.setupsworks.marunthagam.modules.catalog.service;
 
 import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.catalog.repository.StorageConditionStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.StorageConditionStore.Values;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.domain.StorageCondition;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.StorageConditionRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.StorageConditionResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.StorageConditionMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.StorageConditionRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Storage conditions (/masters/categories, CAT-06): a name, an optional temperature range in °C and whether it is a
- * cold-chain condition. Needs {@code catalog.item.manage}. Made inactive, never deleted; audited; optimistic updates.
- * What the cold-chain flag triggers at goods receipt comes with the purchase module.
+ * cold-chain condition. The controller checks the permission. Made inactive, never deleted; audited; optimistic updates.
  */
 @Service
 public class StorageConditionService {
 
-    private final StorageConditionStore store;
-    private final PermissionChecker permissions;
+    private static final String NAME_INDEX = "ux_storage_condition_name";
+
+    private final StorageConditionRepository conditions;
+    private final StorageConditionMapper mapper;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    StorageConditionService(StorageConditionStore store, PermissionChecker permissions, AuditRecorder audit,
+    StorageConditionService(StorageConditionRepository conditions, StorageConditionMapper mapper, AuditRecorder audit,
             Clock clock) {
-        this.store = store;
-        this.permissions = permissions;
+        this.conditions = conditions;
+        this.mapper = mapper;
         this.audit = audit;
         this.clock = clock;
     }
 
-    public record StorageCondition(UUID id, String name, BigDecimal minTempC, BigDecimal maxTempC, boolean coldChain,
-            boolean active, Instant updatedAt, long version) {
-    }
-
-    /** The whole set of values (create and PUT). */
-    public record StorageChange(String name, BigDecimal minTempC, BigDecimal maxTempC, boolean coldChain,
-            boolean active, long version) {
-    }
-
     @Transactional(readOnly = true)
-    public List<StorageCondition> list(Boolean active) {
-        permissions.require(ItemEditService.MANAGE);
-        return store.list(TenantContext.requireTenantId(), active).stream().map(StorageConditionService::view)
-                .toList();
+    public List<StorageConditionResponse> list(Boolean active) {
+        UUID tenantId = TenantContext.requireTenantId();
+        List<StorageCondition> found = active == null ? conditions.findAllByName(tenantId)
+                : conditions.findByStatus(tenantId, active);
+        return found.stream().map(mapper::toResponse).toList();
     }
 
     @Transactional
-    public StorageCondition create(StorageChange c) {
-        permissions.require(ItemEditService.MANAGE);
+    public StorageConditionResponse create(StorageConditionRequest request) {
         UUID tenantId = TenantContext.requireTenantId();
-        Values v = checked(c);
-        if (store.nameTaken(tenantId, v.name(), null)) {
+        checkRange(request);
+        String name = request.name().trim();
+        if (conditions.nameTaken(tenantId, name, UUID.randomUUID())) {
             throw nameTaken();
         }
-        UUID id;
-        try {
-            id = store.insert(tenantId, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw nameTaken();
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.STORAGE_CONDITION, id,
-                "Added storage condition " + v.name()).after(auditValues(v)));
-        return view(store.find(tenantId, id, false).orElseThrow(StorageConditionService::notFound));
+        StorageCondition condition = save(new StorageCondition(tenantId, name, request.minTempC(), request.maxTempC(),
+                request.coldChain(), isActive(request), userId(), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.STORAGE_CONDITION, condition.getId(),
+                "Added storage condition " + name).after(auditValues(request)));
+        return mapper.toResponse(condition);
     }
 
     @Transactional
-    public StorageCondition update(UUID id, StorageChange c) {
-        permissions.require(ItemEditService.MANAGE);
+    public StorageConditionResponse update(UUID id, StorageConditionRequest request, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        StorageConditionStore.Row current = store.find(tenantId, id, true)
-                .orElseThrow(StorageConditionService::notFound);
-        if (current.version() != c.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        StorageCondition condition = conditions.findForUpdate(tenantId, id)
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND, "CATALOG_STORAGE_NOT_FOUND",
+                        "This storage condition doesn't exist."));
+        if (condition.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Values next = checked(c);
-        Map<String, Object> before = auditValues(current.values());
-        Map<String, Object> after = auditValues(next);
+        checkRange(request);
+        String name = request.name().trim();
+        Map<String, Object> before = auditValues(condition.getName(), condition.getMinTempC(),
+                condition.getMaxTempC(), condition.isColdChain(), condition.isActive());
+        Map<String, Object> after = auditValues(request);
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         after.keySet().retainAll(before.keySet());
         if (before.isEmpty()) {
-            return view(current); // nothing changed: no new version, no audit entry
+            return mapper.toResponse(condition); // nothing changed: no new version, no audit entry
         }
-        if (!current.values().name().equalsIgnoreCase(next.name()) && store.nameTaken(tenantId, next.name(), id)) {
+        if (conditions.nameTaken(tenantId, name, id)) {
             throw nameTaken();
         }
-        try {
-            store.update(tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw nameTaken();
-        }
+        condition.change(name, request.minTempC(), request.maxTempC(), request.coldChain(), isActive(request),
+                userId(), clock.instant());
+        save(condition);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.STORAGE_CONDITION, id,
-                "Changed storage condition " + next.name()).before(before).after(after));
-        return view(store.find(tenantId, id, false).orElseThrow(StorageConditionService::notFound));
+                "Changed storage condition " + name).before(before).after(after));
+        return mapper.toResponse(condition);
     }
 
-    private static Values checked(StorageChange c) {
-        if (c.minTempC() != null && c.maxTempC() != null && c.minTempC().compareTo(c.maxTempC()) > 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "CATALOG_STORAGE_RANGE_INVALID",
+    /** Writes at once, so a name another save took since the check is answered here. */
+    private StorageCondition save(StorageCondition condition) {
+        try {
+            return conditions.saveAndFlush(condition);
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains(NAME_INDEX)) {
+                throw nameTaken();
+            }
+            throw e;
+        }
+    }
+
+    private static void checkRange(StorageConditionRequest r) {
+        if (r.minTempC() != null && r.maxTempC() != null && r.minTempC().compareTo(r.maxTempC()) > 0) {
+            throw new MarunthagamException(ErrorKind.INVALID, "CATALOG_STORAGE_RANGE_INVALID",
                     "The lowest temperature can't be above the highest.");
         }
-        return new Values(c.name(), c.minTempC(), c.maxTempC(), c.coldChain(), c.active());
     }
 
-    private static Map<String, Object> auditValues(Values v) {
+    private static boolean isActive(StorageConditionRequest r) {
+        return r.active() == null || r.active();
+    }
+
+    private static Map<String, Object> auditValues(StorageConditionRequest r) {
+        return auditValues(r.name().trim(), r.minTempC(), r.maxTempC(), r.coldChain(), isActive(r));
+    }
+
+    private static Map<String, Object> auditValues(String name, BigDecimal minTempC, BigDecimal maxTempC,
+            boolean coldChain, boolean active) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("name", v.name());
-        m.put("minTempC", plain(v.minTempC()));
-        m.put("maxTempC", plain(v.maxTempC()));
-        m.put("coldChain", v.coldChain());
-        m.put("active", v.active());
+        m.put("name", name);
+        m.put("minTempC", plain(minTempC));
+        m.put("maxTempC", plain(maxTempC));
+        m.put("coldChain", coldChain);
+        m.put("active", active);
         return m;
     }
 
@@ -133,19 +143,12 @@ public class StorageConditionService {
         return n == null ? null : n.stripTrailingZeros().toPlainString();
     }
 
-    private static StorageCondition view(StorageConditionStore.Row r) {
-        Values v = r.values();
-        return new StorageCondition(r.id(), v.name(), v.minTempC(), v.maxTempC(), v.coldChain(), v.active(),
-                r.updatedAt(), r.version());
-    }
-
-    private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "CATALOG_STORAGE_NOT_FOUND",
-                "This storage condition doesn't exist.");
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
     }
 
     private static MarunthagamException nameTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "CATALOG_STORAGE_NAME_TAKEN",
+        return new MarunthagamException(ErrorKind.CONFLICT, "CATALOG_STORAGE_NAME_TAKEN",
                 "A storage condition with this name already exists.");
     }
 }

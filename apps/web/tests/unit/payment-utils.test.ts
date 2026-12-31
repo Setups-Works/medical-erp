@@ -40,7 +40,7 @@ describe("words", () => {
   });
   it("gives friendly text for the API's problems and none for unknown ones", () => {
     expect(paymentProblem("PAYMENT_OVER_ALLOCATED", undefined)).toMatch(/more than the payment/);
-    expect(paymentProblem("TENANCY_NUMBER_SERIES_MISSING", undefined)).toMatch(/Number series/);
+    expect(paymentProblem("TENANCY_NUMBER_SERIES_MISSING", undefined)).toMatch(/No payment number series is set up/);
     expect(paymentProblem("SOMETHING_ELSE", undefined)).toBeUndefined();
   });
   it("links to the page with the supplier when given", () => {

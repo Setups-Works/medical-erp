@@ -202,7 +202,7 @@ function ItemRow({ item }: { item: PosItem }) {
           {!item.gstRate && <Badge tint="red">No GST rate</Badge>}
           {item.blockedReason && <Badge tint="red">Not for sale</Badge>}
         </span>
-        <small className="block truncate text-[12px] text-ink-3">{[item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ")}</small>
+        <small className="block truncate text-[12px] text-ink-3">{[item.rack && `Rack ${item.rack}`, item.composition, item.packLabel, item.manufacturerName].filter(Boolean).join(" · ")}</small>
       </span>
       <span className="text-right tabular-nums text-ink-3">{first ? totalStock(item) : <><span className="block">{item.blockedReason ? "Blocked" : "None"}</span>{!item.blockedReason && <small className="block text-[11px] text-ink-2 underline underline-offset-2">Substitutes</small>}</>}</span>
       <span className="hidden text-right sm:block">{item.schedule ? <Badge tint={scheduleTint(item.schedule)}>{item.schedule}</Badge> : "—"}</span>

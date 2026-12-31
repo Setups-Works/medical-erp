@@ -1,7 +1,8 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
+import com.setupsworks.marunthagam.modules.sales.dto.response.RetailDashboardResponse;
 import com.setupsworks.marunthagam.modules.sales.service.RetailDashboardService;
-import com.setupsworks.marunthagam.modules.sales.service.RetailDashboardService.RetailDashboard;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -12,9 +13,10 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Retail dashboard (DSH-02, {@code sales.dashboard.view}). Permission is checked in the service. */
+/** Retail dashboard (DSH-02, {@code sales.dashboard.view}).  */
 @RestController
 @RequestMapping(path = "/api/v1/dashboard/retail", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.dashboard.view")
 @Tag(name = "Retail dashboard", description = "Headline counter numbers for the retail dashboard.")
 class RetailDashboardController {
 
@@ -30,7 +32,7 @@ class RetailDashboardController {
     @ApiResponse(responseCode = "200", description = "The dashboard tiles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    RetailDashboard getRetailDashboard() {
+    RetailDashboardResponse getRetailDashboard() {
         return service.get();
     }
 }

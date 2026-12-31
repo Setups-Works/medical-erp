@@ -16,6 +16,9 @@ public interface SalesmanLookup {
     /** The tenant's ACTIVE salesmen, by name. */
     List<SalesmanRef> activeSalesmen(UUID tenantId);
 
+    /** Every salesman of the tenant, active or not, by name: the names on old sheets and reports. */
+    List<SalesmanRef> salesmen(UUID tenantId);
+
     /** Any salesman of the tenant (active or not); empty when unknown or another tenant's. */
     Optional<SalesmanRef> find(UUID tenantId, UUID id);
 }

@@ -17,6 +17,8 @@ const ALL_BRANCHES = "all";
  * every branch); the valid-until date is only a record and never blocks anything. Whether the registration is free is the
  * API's answer, shown under its field. Deactivating and reactivating are a button here, with a confirmation.
  */
+const NO_LOGIN = "NONE";
+
 export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: Pharmacist; options: PharmacistOptions; /** `saved` is the pharmacist just added or edited; missing on cancel or a status change. */ onDone: (saved?: Pharmacist) => void }) {
   const save = useSavePharmacist();
   const [formError, setFormError] = useState<string | null>(null);
@@ -84,6 +86,11 @@ export function PharmacistForm({ pharmacist, options, onDone }: { pharmacist?: P
         <Field label="Usually works at" error={errors.branchId?.message} hint="Leave as all branches if the pharmacist works at every branch." optional>
           <Controller control={form.control} name="branchId" render={({ field }) => <Select ref={field.ref} value={field.value || ALL_BRANCHES} onValueChange={(v) => field.onChange(v === ALL_BRANCHES ? "" : v)} options={branches} />} />
         </Field>
+        {(options.logins ?? []).length > 0 && (
+          <Field label="Signs in as" error={errors.userId?.message} hint="Counter bills made with this login record this pharmacist." optional>
+            <Controller control={form.control} name="userId" render={({ field }) => <Select ref={field.ref} value={field.value || NO_LOGIN} onValueChange={(v) => field.onChange(v === NO_LOGIN ? "" : v)} options={[{ value: NO_LOGIN, label: "No login" }, ...(options.logins ?? []).map((l) => ({ value: l.id ?? "", label: l.name ?? "" }))]} />} />
+          </Field>
+        )}
         <Field
           label="Registration valid until"
           error={errors.validUntil?.message}

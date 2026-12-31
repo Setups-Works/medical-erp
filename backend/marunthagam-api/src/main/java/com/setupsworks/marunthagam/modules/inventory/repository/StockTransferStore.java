@@ -245,6 +245,12 @@ public class StockTransferStore {
     }
 
     /** The sending and receiving sites of a transfer for the challan (read as the business; the tenant is named). */
+    /** The live tax invoice of a transfer between two GSTINs; the taxation module makes it. */
+    public Optional<String> taxInvoiceNo(UUID tenantId, UUID transferId) {
+        return jdbc.queryForList("select doc_no from transfer_invoice where tenant_id = :t and transfer_id = :id and status = 'POSTED'",
+                new MapSqlParameterSource("t", tenantId).addValue("id", transferId), String.class).stream().findFirst();
+    }
+
     public List<Site> sites(UUID tenantId, UUID fromBranchId, UUID toBranchId) {
         return java.util.stream.Stream.of(fromBranchId, toBranchId).map(id -> jdbc.query("""
                 select b.name, c.legal_name, c.gstin, b.address_line1, b.address_line2, b.city, b.pin, b.state_code

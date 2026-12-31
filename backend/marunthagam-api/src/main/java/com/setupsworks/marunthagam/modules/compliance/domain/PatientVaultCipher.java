@@ -87,6 +87,12 @@ public final class PatientVaultCipher {
         }
     }
 
+    /** The text of a sealed column, null when nothing was kept. */
+    public String openText(UUID tenantId, UUID recordId, SealedText sealed) {
+        return sealed == null ? null : new String(open(tenantId, recordId, sealed.ciphertext(), sealed.nonce(),
+                sealed.wrappedKey(), sealed.keyId()), java.nio.charset.StandardCharsets.UTF_8);
+    }
+
     public boolean ready() {
         return !keyId.isBlank() && activeKeyOrNull() != null;
     }

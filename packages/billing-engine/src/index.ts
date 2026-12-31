@@ -6,7 +6,7 @@
 export { Dec, type DecimalString, d, fixed, round } from "./decimal";
 export { type CalcOptions, type CessInvoiceInput, type CessLineInput, type CessLineResult, type DiscountOrder, type InvoiceInput, type LineInput, type LineResult, type PriceMode, type SplitRounding, calcInvoice, calcInvoiceWithCess, calcLine, calcLineWithCess, cessInvoiceToStrings, invoiceToStrings } from "./invoice";
 export { type SupplyType, placeOfSupply } from "./placeOfSupply";
-export { type TieBreak, allocateBillDiscount, landedCost, largestRemainder, looseSale, margin, suggestedPtr, weightedAverage } from "./pricing";
+export { type TieBreak, allocateBillDiscount, landedCost, largestRemainder, looseSale, margin, stockValuation, suggestedPtr, weightedAverage } from "./pricing";
 export { allocatePayment, changeDue, creditCheck, interestCompoundMonthly, interestSimple, tds } from "./accounting";
 export { expiryStatus, reorder } from "./inventory";
 export { type BillSection, type CombinedLine, combinedBill } from "./combined";

@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import type { PurchaseOrderDetail } from "@marunthagam/api-client";
-import { SendTextButton } from "@/components/SendTextButton";
 import { problemMessage } from "@/lib/problem";
 import { useOrder } from "../queries";
 import { canCancel, canEdit, canIssue, editOrderHref, orderHref, orderStatus } from "../utils";
+import { OrderSendPanel } from "./OrderSendPanel";
 
 /**
  * Read-only look at one order in the side drawer (the full order page, PUR-13, is linked from here): who and
@@ -41,12 +41,6 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
                 Open the full page
               </Link>
             )}
-            {o.status === "ISSUED" && (
-              <SendTextButton
-                data-testid="po-drawer-send"
-                message={[`Purchase order ${o.docNo} dated ${formatDate(o.docDate)}`, ...(o.lines ?? []).map((l) => `${l.itemName} x ${l.qty}`), o.expectedDate ? `Needed by ${formatDate(o.expectedDate)}` : ""].filter(Boolean).join("\n")}
-              />
-            )}
             {canManage && (canIssue(o.status) || canCancel(o.status)) && (
               <span className="ml-auto flex gap-2">
                 {canEdit(o.status) && o.id && (
@@ -67,6 +61,7 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
               </span>
             )}
           </div>
+          {o.status === "ISSUED" && <OrderSendPanel key={o.id} order={o} canManage={canManage} />}
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-1.5 text-[13.5px]">
             <Row label="Supplier" value={[o.supplier?.name, o.supplier?.code].filter(Boolean).join(" · ")} />
             <Row label="Branch" value={o.branchName} />
@@ -103,7 +98,7 @@ export function OrderDrawer({ id, onClose, canManage, onIssue, onCancel }: { id:
           <p className="text-right text-[14px] font-medium text-ink">
             Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="po-drawer-subtotal">{formatMoney(o.subtotal)}</span>
           </p>
-          <p className="text-[12.5px] text-ink-3">Rates are before GST. Sending by email is not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Rates are before GST.</p>
         </div>
       )}
     </Sheet>

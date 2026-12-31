@@ -1,38 +1,6 @@
 {
   "notices": [
     {
-      "file": "apps/web/src/features/catalog/bundles.ts",
-      "line": 12,
-      "text": "Selling a bundle and taking stock from its components needs billing, which is not built yet.",
-      "routes": [
-        "/masters/items/bundles"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/catalog/components/BulkUpdateScreen.tsx",
-      "line": 44,
-      "text": "[\"Rack or location\", \"Category\", \"Discount caps\", \"Reorder levels\", \"Price list\", \"Salesman\", \"Customers and suppliers (the party masters are not built yet)\"];",
-      "routes": [
-        "/masters/bulk-update"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/catalog/components/ExportMedicinesScreen.tsx",
-      "line": 142,
-      "text": "The file is a CSV. It opens in Excel and in any spreadsheet app. An Excel (.xlsx) file is not available yet.",
-      "routes": [
-        "/masters/items/export"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/catalog/components/MedicineHistoryScreen.tsx",
-      "line": 149,
-      "text": "A history of price revisions is not built yet.",
-      "routes": [
-        "/masters/items/history"
-      ]
-    },
-    {
       "file": "apps/web/src/features/catalog/components/PrintLabelsPanel.tsx",
       "line": 93,
       "text": "thermal printer comes with the desktop app and QR labels are not built yet.",
@@ -41,174 +9,11 @@
       ]
     },
     {
-      "file": "apps/web/src/features/compliance/billing.ts",
-      "line": 18,
-      "text": "Removing or changing a link. A link is final; correcting one needs a reversal, which is not built yet.",
-      "routes": [
-        "/sales/pos"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/compliance/components/PrescriptionBillingScreen.tsx",
-      "line": 122,
-      "text": "A link is final. Removing or changing one needs a reversal, which is not built yet.",
-      "routes": [
-        "/sales/pos"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
-      "line": 95,
-      "text": "Counter billing is not built yet, so these alerts are not shown at the sale yet. This is what the counter will show.",
-      "routes": [
-        "/compliance/alerts"
-      ]
-    },
-    {
       "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
       "line": 98,
       "text": "Marunthagam does not come with the legal rules. Every step here is what your pharmacy recorded in",
       "routes": [
         "/compliance/alerts"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
-      "line": 102,
-      "text": ". \"Not confirmed yet\" means nobody has recorded that choice. The NPPA ceiling price is the one your pharmacy recorded under Ceiling prices. Not built: blocking a sale, rules per customer, and acknowledging an alert.",
-      "routes": [
-        "/compliance/alerts"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/compliance/components/ScheduleRegisterScreen.tsx",
-      "line": 185,
-      "text": "Counter billing is not built yet, so entries come from captured prescriptions, not from sales. State and narcotic register formats are not confirmed.",
-      "routes": [
-        "/compliance/registers",
-        "/compliance/registers/h1",
-        "/compliance/registers/x"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/compliance/pharmacists.ts",
-      "line": 74,
-      "text": "Not built yet: linking a pharmacist to a login, signing the bill, and matching with the pharmacist in charge entered at onboarding.",
-      "routes": [
-        "/compliance/pharmacists"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/delivery-challans/components/DeliveryChallansScreen.tsx",
-      "line": 128,
-      "text": "Not built yet: scanning items before dispatch, and raising the invoice from a challan.",
-      "routes": [
-        "/sales/challans",
-        "/wholesale/dispatch"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/finance/components/LedgerGroupsScreen.tsx",
-      "line": 90,
-      "text": "The system’s groups can be renamed but never removed; a group of yours can sit under any group. Move and delete are not available yet.",
-      "routes": [
-        "/finance/account-groups"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/components/BatchDetailsScreen.tsx",
-      "line": 149,
-      "text": "Not built yet: who bought this batch, changing its MRP and returning it to the supplier. A blocked or expired batch can’t be billed in Marunthagam.",
-      "routes": [
-        "/inventory/batches/detail"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/components/BatchRecallsScreen.tsx",
-      "line": 89,
-      "text": "Not built yet: who bought a batch, and returning it to the supplier. To block, recall or release a batch, open it.",
-      "routes": [
-        "/inventory/recalls"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/components/DamageManagementScreen.tsx",
-      "line": 143,
-      "text": "Only approved write-offs with the damage reason count, and a claim covers a batch once it names the same medicine, batch number and expiry date. Recording how damaged stock was destroyed is not built yet.",
-      "routes": [
-        "/inventory/damaged"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/components/ExpiredStockScreen.tsx",
-      "line": 129,
-      "text": "Not built yet: expired stock by supplier. Returning or writing off here does not move stock until the return is posted or the adjustment approved.",
-      "routes": [
-        "/inventory/expired"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/components/ExpiryScreen.tsx",
-      "line": 120,
-      "text": "These are not built yet, so nothing here changes your stock.",
-      "routes": [
-        "/inventory/expiry"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/utils.ts",
-      "line": 358,
-      "text": "Putting medicines on racks is not built yet. For now this list only records the places in each branch.",
-      "routes": [
-        "/inventory/racks"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/utils.ts",
-      "line": 397,
-      "text": "Ordering from these suggestions is not built yet. Purchase from low stock comes later, so for now this page tells you what to buy.",
-      "routes": [
-        "/inventory/low-stock"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/utils.ts",
-      "line": 451,
-      "text": "Valued at each batch’s landed cost, rule to be confirmed. FIFO and weighted average are not built.",
-      "routes": [
-        "/inventory/valuation"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/inventory/utils.ts",
-      "line": 475,
-      "text": "This compares each batch’s stock balance with its ledger of movements. Counting the shelf against the system needs stock count, which is not built yet.",
-      "routes": [
-        "/inventory/reconciliation"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/onboarding/components/ConfigurationStep.tsx",
-      "line": 145,
-      "text": "A discount limit for each role is set in Settings. Logo and signature images come in a later release. Everything here can be changed in Settings at any time.",
-      "routes": [
-        "/onboarding/configuration"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/onboarding/components/DevicesStep.tsx",
-      "line": 77,
-      "text": "Printing without a dialog, the cash drawer test and the desktop installer come with the desktop app (not built yet).",
-      "routes": [
-        "/onboarding/devices"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/onboarding/components/HelpCallCard.tsx",
-      "line": 25,
-      "text": "Handling call requests is not built into Marunthagam’s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.",
-      "routes": [
-        "/onboarding/help"
       ]
     },
     {
@@ -221,44 +26,10 @@
     },
     {
       "file": "apps/web/src/features/onboarding/help.ts",
-      "line": 8,
-      "text": "Support tools that use this access are not available yet. Nothing can be viewed or changed with it today.",
+      "line": 19,
+      "text": "{ value: \"ASSIST\", label: \"Assist\", description: \"They can look, and later also make changes for you. Changing things is not built yet. Every action is listed below.\" },",
       "routes": [
         "/onboarding/help"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/party/components/CustomerOutstandingScreen.tsx",
-      "line": 250,
-      "text": "{notes.length === 0 && Payment reminders are not available yet: they need a messaging provider. }",
-      "routes": [
-        "/masters/customers/outstanding"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/party/components/PartyFormScreen.tsx",
-      "line": 384,
-      "text": "{PARTY_RULES_NOTE} Scans and expiry reminders are not built yet.",
-      "routes": [
-        "/masters/customers/new",
-        "/masters/suppliers/new",
-        "/register"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/party/components/SupplierOutstandingScreen.tsx",
-      "line": 257,
-      "text": "{notes.length === 0 && Payment reminders are not available yet: they need a messaging provider. }",
-      "routes": [
-        "/masters/suppliers/outstanding"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/platform/components/AnalyticsPanel.tsx",
-      "line": 77,
-      "text": "From plan list prices; billing and payments are not built yet, so this is not money received.",
-      "routes": [
-        "/platform"
       ]
     },
     {
@@ -278,49 +49,8 @@
       ]
     },
     {
-      "file": "apps/web/src/features/purchase/components/OrderDetailsScreen.tsx",
-      "line": 287,
-      "text": "Received quantity for each line is not available yet. What is still to come on issued orders is under Purchase orders, \"Pending lines and merge\". This page can’t yet say whether the order is pending, partly received or closed, and it shows no linked goods received notes or invoices.",
-      "routes": [
-        "/purchase/orders/detail"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/purchase/components/OrderDrawer.tsx",
-      "line": 106,
-      "text": "Rates are before GST. Sending by email is not built yet.",
-      "routes": [
-        "/purchase/orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/purchase/components/PurchaseOrdersScreen.tsx",
-      "line": 126,
-      "text": "Open an issued order to send it on WhatsApp. Sending by email is not built yet. See Suppliers for each supplier’s agreed rates.",
-      "routes": [
-        "/purchase/orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/CustomerClaimsScreen.tsx",
-      "line": 123,
-      "text": "{CUSTOMER_CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and record it again.",
-      "routes": [
-        "/purchase/claims",
-        "/wholesale/claims"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/NewReturnScreen.tsx",
-      "line": 251,
-      "text": "Any batch of the branch with stock can be listed. A separate damaged-stock bucket is not built yet, so damaged stock is still counted in the batch’s balance. Tracking the supplier’s credit note is on",
-      "routes": [
-        "/purchase/returns/new"
-      ]
-    },
-    {
       "file": "apps/web/src/features/returns/components/NewSalesReturnForm.tsx",
-      "line": 241,
+      "line": 252,
       "text": "This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can’t be edited; cancel it and write it again. A return without the original bill and exchange are not available.",
       "routes": [
         "/sales/returns/new"
@@ -328,42 +58,10 @@
     },
     {
       "file": "apps/web/src/features/returns/components/NewSalesReturnScreen.tsx",
-      "line": 91,
-      "text": "Not available yet: a return without the original bill (the rule is not confirmed) and exchange.",
+      "line": 93,
+      "text": "Not available yet: a return without the original bill (the rule is not confirmed).",
       "routes": [
         "/sales/returns/new"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SalesCreditNoteDrawer.tsx",
-      "line": 72,
-      "text": "The settlement was chosen when the return was posted. Printing is not built yet. This credit note is read only.",
-      "routes": [
-        "/sales/credit-notes"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SalesCreditNotesScreen.tsx",
-      "line": 164,
-      "text": "A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.",
-      "routes": [
-        "/sales/credit-notes"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SalesReturnsScreen.tsx",
-      "line": 173,
-      "text": "A new return saves a draft. Open it to post it: saleable stock goes back and a credit note is raised. Exchange is not built yet.",
-      "routes": [
-        "/sales/returns"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/SupplierClaimsScreen.tsx",
-      "line": 122,
-      "text": "{CLAIM_NOT_BUILT} Editing a saved claim is not built; cancel it and raise it again.",
-      "routes": [
-        "/purchase/claims"
       ]
     },
     {
@@ -373,43 +71,25 @@
       "routes": [
         "/returns/inspection"
       ]
-    },
-    {
-      "file": "apps/web/src/features/sales-orders/components/NewSalesOrderScreen.tsx",
-      "line": 370,
-      "text": "Pack and dispatch the confirmed order from Delivery challans. Editing a draft is not built yet.",
-      "routes": [
-        "/sales/orders/new"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/sales-orders/components/SalesOrderDrawer.tsx",
-      "line": 101,
-      "text": "Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Editing a draft is not built yet.",
-      "routes": [
-        "/sales/orders",
-        "/wholesale/retailer-orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/sales-orders/components/SalesOrdersScreen.tsx",
-      "line": 121,
-      "text": "Pack and dispatch confirmed orders from Delivery challans. Editing a draft is not built yet.",
-      "routes": [
-        "/sales/orders",
-        "/wholesale/retailer-orders"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/transfers/components/TransfersScreen.tsx",
-      "line": 202,
-      "text": "The two branches have different GSTINs, so this is a supply: it needs a tax invoice, not just a challan. The tax invoice is not built yet; raise it outside Marunthagam.",
-      "routes": [
-        "/inventory/transfers"
-      ]
     }
   ],
   "unverified": [
+    {
+      "area": "Printed wholesale invoice (25-12-2026, DOC-07)",
+      "note": "The A4 invoice a distributor gives a retailer is the ruled trade form: buyer code, address, PIN, mobile and licences, sales agent, due date, transport and cases, pack, maker, HSN, GST table per rate, freight, total outstanding and due bills, bank details, UPI QR, signature. Kept on the invoice when posted (`V202612312600`). Same form in the WhatsApp PDF (UPI ID as text there). Older invoices show "
+    },
+    {
+      "area": "Keyboard navigation on every screen (24-12-2026)",
+      "note": "Rows with ↑ ↓, Enter to the next field, Tally keys (Alt+G, Ctrl+A, Alt+C), Mac / Windows key names. Audit of 312 pages: `docs/testing/KEYBOARD_AUDIT.md`; manual test sheet: `docs/testing/KEYBOARD_TEST_SHEET.xlsx`."
+    },
+    {
+      "area": "POS bill to WhatsApp, address optional (24-12-2026)",
+      "note": "A saved online POS bill with a named customer is sent with `POST /api/v1/crm/invoice-shares` (consent, number, connection and bill template still apply) and the Bill saved window says what happened. Text only until the bill PDF change merges. Bills kept offline are not sent when they sync. The POS new-customer form no longer needs an address; a person with no GSTIN can be saved without one."
+    },
+    {
+      "area": "Branch picker cards (24-12-2026)",
+      "note": "\"Choose your branch\" shows each branch as a card: name, Head office badge, code, city and its firm's GSTIN (or \"No GSTIN\"), with the picked one outlined and ticked. Web only; uses `firmGstin` from `GET /api/v1/branches`."
+    },
     {
       "area": "Invoice actions and purchase/sales placeholders wired (24-12-2026)",
       "note": "Invoice details: Send on WhatsApp, Send by SMS (new `POST /api/v1/crm/invoice-shares/sms`, SMS purpose `INVOICE`, variables name, bill number, total; needs the business's DLT template switched on and an SMS provider on the server) and Cancel invoice, which opens a sales return on that invoice (posting it raises the credit note). Issued purchase orders and confirmed sales orders can be sent from th"
@@ -421,10 +101,6 @@
     {
       "area": "Purchase inbox `/purchase/inbox` (PUR-21)",
       "note": "Emailed CSV / text-PDF bills become draft purchases, rate changes flagged. Needs a mail provider and domain posting to the inbound endpoint (`MENO_PURCHASE_INBOX_DOMAIN` / `_SECRET`); not verified on staging."
-    },
-    {
-      "area": "Billing & invoices `/admin/billing` (ADM-10)",
-      "note": "Marunthagam invoices with print, balance and payment history; platform staff record payments received. Online collection is not built."
     },
     {
       "area": "Data retention `/admin/retention` (ADM-09, CMP-07)",
@@ -568,7 +244,7 @@
     },
     {
       "area": "`/compliance/controlled-stock`, payment links on `/admin/integrations`",
-      "note": "Restricted-stock ledger with running balance (CMP-10); Razorpay keys connect/test/status (ADM-01). E-invoice has only the TEST provider. No payment links are created. Java not compiled or tested."
+      "note": "Restricted-stock ledger with running balance (CMP-10); Razorpay keys connect/test/status (ADM-01). E-invoice has only the TEST provider. With the keys on, `/sales/pos` and the phone bill take UPI through Razorpay (POS-08, V202612312700; not yet tried against a real account). Java not compiled or tested."
     },
     {
       "area": "`/finance/tds-sections`, `/finance/assets`, `/finance/loans`, `/finance/cash-forecast`, `/finance/bank-reconciliation`",

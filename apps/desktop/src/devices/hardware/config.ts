@@ -1,16 +1,21 @@
 /**
- * Where this computer's drawer and pole display are plugged in. It is about the machine, not the business, so it stays
+ * Where this computer's drawer, pole display and label printer are plugged in. It is about the machine, not the business, so it stays
  * on the machine (user-data `hardware.json`). The page that writes it is not trusted: every field is checked here.
  */
+
+import { LABEL_LANGUAGES, type LabelPaper } from "./label";
 
 export type DrawerConfig =
   | { kind: "off" }
   | { kind: "network"; host: string; port: number; pin: 2 | 5; onMs: number; offMs: number }
   | { kind: "system"; printer: string; pin: 2 | 5; onMs: number; offMs: number };
 export type DisplayConfig = { kind: "off" } | { kind: "serial"; path: string; columns: number } | { kind: "network"; host: string; port: number; columns: number };
-export type HardwareConfig = { drawer: DrawerConfig; display: DisplayConfig };
+/** A label printer: the language it speaks, 8 dots per mm (203 dpi) or 12 (300 dpi), and die-cut labels (with the gap between them) or a plain roll. */
+type LabelSetup = LabelPaper;
+export type LabelPrinterConfig = { kind: "off" } | ({ kind: "network"; host: string; port: number } & LabelSetup) | ({ kind: "system"; printer: string } & LabelSetup);
+export type HardwareConfig = { drawer: DrawerConfig; display: DisplayConfig; label: LabelPrinterConfig };
 
-export const NO_HARDWARE: HardwareConfig = { drawer: { kind: "off" }, display: { kind: "off" } };
+export const NO_HARDWARE: HardwareConfig = { drawer: { kind: "off" }, display: { kind: "off" }, label: { kind: "off" } };
 
 /** Epson's usual pulse: pin 2, 50 ms on, 500 ms off. */
 const PULSE = { pin: 2 as const, onMs: 50, offMs: 500 };
@@ -38,7 +43,16 @@ function display(raw: unknown): DisplayConfig {
   return { kind: "off" };
 }
 
+function label(raw: unknown): LabelPrinterConfig {
+  const d = object(raw);
+  const gap = typeof d.gapMm === "number" && d.gapMm >= 0 && d.gapMm <= 25 ? Math.round(d.gapMm * 10) / 10 : 2;
+  const setup: LabelSetup = { language: LABEL_LANGUAGES.find((l) => l === d.language) ?? "escpos", gapMm: gap, dotsPerMm: d.dotsPerMm === 12 ? 12 : 8, paper: d.paper === "roll" ? "roll" : "gap", cut: d.cut === true };
+  if (d.kind === "network" && host(d.host)) return { kind: "network", host: host(d.host)!, port: whole(d.port, 1, 65535, 9100), ...setup };
+  if (d.kind === "system" && printerName(d.printer)) return { kind: "system", printer: printerName(d.printer)!, ...setup };
+  return { kind: "off" };
+}
+
 export function parseHardware(raw: unknown): HardwareConfig {
   const c = object(raw);
-  return { drawer: drawer(c.drawer), display: display(c.display) };
+  return { drawer: drawer(c.drawer), display: display(c.display), label: label(c.label) };
 }

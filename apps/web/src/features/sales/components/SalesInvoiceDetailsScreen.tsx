@@ -9,6 +9,7 @@ import { formatQty } from "@/features/inventory/utils";
 import { formatStamp } from "@/features/purchase/utils";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { usePermissions } from "@/hooks/usePermissions";
+import { withFreeGoods } from "../freeGoods";
 import { useSalesInvoice } from "../queries";
 import { PRINT_PERMISSION, printHref } from "../printUtils";
 import { SALES_INVOICES_HREF, SALES_INVOICE_PERMISSION, actionLabel, customerLabel, hasAmount, isInvoiceNotFound, salesInvoiceErrorMessage, salesInvoiceStatus } from "../utils";
@@ -115,6 +116,7 @@ export function SalesInvoiceDetailsScreen() {
     );
   }
 
+  const read = withFreeGoods(inv);
   return (
     <div className="flex flex-col gap-6" data-testid="si-details">
       {header}
@@ -126,8 +128,8 @@ export function SalesInvoiceDetailsScreen() {
         </div>
       )}
       <Summary invoice={inv} />
-      <Lines lines={inv.lines ?? []} />
-      <Totals invoice={inv} />
+      <Lines lines={read.lines ?? []} />
+      <Totals invoice={read} />
       <Actions invoice={inv} />
     </div>
   );
@@ -202,9 +204,9 @@ function Lines({ lines }: { lines: SalesInvoiceDetailLine[] }) {
             </tr>
           </THead>
           <TBody>
-            {lines.map((l) => (
+            {lines.map((l, i) => (
               <Tr key={l.id ?? l.lineNo} data-testid="si-line">
-                <Td numeric>{l.lineNo}</Td>
+                <Td numeric>{i + 1}</Td>
                 <Td>{l.itemName}</Td>
                 <Td>{l.batchNo ? <span className="font-mono text-[12.5px]">{l.batchNo}</span> : <span className="text-ink-4">—</span>}</Td>
                 <Td>{l.expiryDate ? formatDate(l.expiryDate) : <span className="text-ink-4">—</span>}</Td>
@@ -220,10 +222,10 @@ function Lines({ lines }: { lines: SalesInvoiceDetailLine[] }) {
         </Table>
       ) : (
         <ul className="flex flex-col divide-y divide-line rounded-card shadow-[inset_0_0_0_1px_var(--line)]" data-testid="si-lines">
-          {lines.map((l) => (
+          {lines.map((l, i) => (
             <li key={l.id ?? l.lineNo} className="flex flex-col gap-1 px-4 py-3" data-testid="si-line">
               <span className="text-[13.5px] text-ink">
-                {l.lineNo}. {l.itemName}
+                {i + 1}. {l.itemName}
               </span>
               <span className="text-[12.5px] text-ink-3">
                 {[l.batchNo ? `Batch ${l.batchNo}` : null, l.expiryDate ? `Exp ${formatDate(l.expiryDate)}` : null].filter(Boolean).join(" · ") || "No batch"}

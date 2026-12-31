@@ -64,3 +64,32 @@ test.describe("payment settings", () => {
     await expect(row).toContainText("Switched off");
   });
 });
+
+test.describe("card machines", () => {
+  test("owner adds a machine, a card number is refused, and it can be switched off", async ({ page }) => {
+    await signUpThroughForm(page);
+    await page.goto("/admin/payment-modes/");
+    await expect(page.getByText("No card machines yet.")).toBeVisible();
+    await page.getByTestId("add-terminal").click();
+    await page.getByTestId("terminal-name").fill("Front desk");
+    await page.getByTestId("terminal-code").fill("A-1");
+    await page.getByTestId("terminal-save").click();
+    await expect(page.getByText("Never a card number.")).toBeVisible();
+    await page.getByTestId("terminal-code").fill("ab12cd34");
+    await page.getByTestId("terminal-save").click();
+    const row = page.getByTestId("terminal-row");
+    await expect(row).toContainText("Front desk");
+    await expect(row).toContainText("AB12CD34");
+
+    await page.getByTestId("add-terminal").click();
+    await page.getByTestId("terminal-name").fill("front desk");
+    await page.getByTestId("terminal-save").click();
+    await expect(page.getByText("This branch already has a card machine with this name.")).toBeVisible();
+    await page.getByRole("button", { name: "Cancel" }).click();
+
+    await page.getByTestId("terminal-edit").click();
+    await page.getByLabel("In use at the counter").uncheck();
+    await page.getByTestId("terminal-save").click();
+    await expect(row).toContainText("Switched off");
+  });
+});

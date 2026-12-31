@@ -111,6 +111,20 @@ class QuotationIntegrationTest {
 
     /** INV-17: with the setting on, the counter can't sell stock that is reserved; off (the default), it can. */
     @Test
+    void aQuotationBeingTypedIsPricedWithoutSavingAnything() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "qtquotea", "pos-terms");
+        Shop shop = shop(owner);
+        String body = "{\"lines\":[{\"itemId\":\"%s\",\"qty\":\"2\"}]}".formatted(shop.item());
+        send(owner.bearer(), QT + "/quote", body, null).andExpect(status().isOk()).andExpect(jsonPath("$.totals.grandTotal").value("224.00")).andExpect(jsonPath("$.lines.length()").value(1));
+        assertThat(one(owner, "select count(*) from quotation", Long.class)).isZero();
+        send(owner.bearer(), QT + "/quote", "{\"lines\":[]}", null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_QUOTATION_LINES_REQUIRED"));
+        // Another business can't price this one's medicine or work in its branch.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "qtquoteb", "pos-terms");
+        send(other.bearer(), QT + "/quote", body, null).andExpect(status().is4xxClientError());
+        send(other.bearer(), QT + "/quote", body.replace("{\"lines\"", "{\"branchId\":\"" + shop.branch() + "\",\"lines\""), null).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("SALES_QUOTATION_BRANCH_INVALID"));
+    }
+
+    @Test
     void theCounterCanBeStoppedFromSellingReservedStock() throws Exception {
         SignedUp o = CrossTenantSupport.signUp(mvc, "qtresv", "pos-terms");
         Shop shop = shop(o);

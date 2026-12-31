@@ -11,6 +11,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.RestrictedItem;
@@ -18,11 +19,10 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ScheduleRul
 import com.setupsworks.marunthagam.modules.compliance.api.PrescriptionGate;
 import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionGateRules;
 import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionGateRules.Given;
-import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,11 +36,11 @@ class PrescriptionGateService implements PrescriptionGate {
     private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
 
     private final CatalogFacade catalog;
-    private final PrescriptionStore prescriptions;
+    private final PrescriptionRepository prescriptions;
     private final SettingsFacade settings;
     private final Clock clock;
 
-    PrescriptionGateService(CatalogFacade catalog, PrescriptionStore prescriptions, SettingsFacade settings, Clock clock) {
+    PrescriptionGateService(CatalogFacade catalog, PrescriptionRepository prescriptions, SettingsFacade settings, Clock clock) {
         this.catalog = catalog;
         this.prescriptions = prescriptions;
         this.settings = settings;
@@ -75,8 +75,8 @@ class PrescriptionGateService implements PrescriptionGate {
             if (prescriptionId == null) {
                 problem = PrescriptionGateRules.REQUIRED;
             } else {
-                Given given = prescriptions.find(tenantId, prescriptionId)
-                        .map(p -> new Given(p.branchId(), p.invoiceId(), p.rxDate())).orElse(null);
+                Given given = prescriptions.findGateFactsByTenantIdAndId(tenantId, prescriptionId)
+                        .map(p -> new Given(p.getBranchId(), p.getInvoiceId(), p.getRxDate())).orElse(null);
                 problem = PrescriptionGateRules.problem(given, branchId, invoiceId, days, LocalDate.now(clock.withZone(ZONE)));
             }
         }
@@ -89,7 +89,7 @@ class PrescriptionGateService implements PrescriptionGate {
     public void enforce(UUID branchId, Collection<UUID> itemIds, UUID prescriptionId, UUID invoiceId) {
         Decision d = check(branchId, itemIds, prescriptionId, invoiceId);
         if (!d.satisfied()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, d.problemCode(), d.problem());
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, d.problemCode(), d.problem());
         }
     }
 }

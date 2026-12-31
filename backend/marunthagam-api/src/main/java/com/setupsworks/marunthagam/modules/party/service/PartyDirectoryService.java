@@ -4,28 +4,25 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.party.api.PartyDirectory;
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 class PartyDirectoryService implements PartyDirectory {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private final PartyRepository parties;
 
-    PartyDirectoryService(NamedParameterJdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    PartyDirectoryService(PartyRepository parties) {
+        this.parties = parties;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<PartyName> all(UUID tenantId) {
-        return jdbc.query("""
-                select id, party_type, code, name from party
-                 where tenant_id = :tenantId and merged_into_id is null and party_type in ('SUPPLIER', 'CUSTOMER', 'RETAILER')
-                 order by id""", new MapSqlParameterSource("tenantId", tenantId),
-                (rs, n) -> new PartyName(rs.getObject("id", UUID.class), "SUPPLIER".equals(rs.getString("party_type")),
-                        rs.getString("code"), rs.getString("name")));
+        return parties.findLines(tenantId, PartyType.DOCTOR).stream()
+                .map(p -> new PartyName(p.getId(), p.getType() == PartyType.SUPPLIER, p.getCode(), p.getName())).toList();
     }
 }

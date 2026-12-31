@@ -3,7 +3,7 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.LocalDate;
+import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -11,29 +11,44 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory;
-import com.setupsworks.marunthagam.modules.party.api.TransporterDirectory.TransporterRef;
-import com.setupsworks.marunthagam.modules.sales.domain.DeliveryChallanRules;
-import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
-import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore;
-import com.setupsworks.marunthagam.modules.sales.repository.WholesaleInvoiceStore.Facts;
+import com.setupsworks.marunthagam.modules.sales.api.PaymentModeLookup;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceCharge;
+import com.setupsworks.marunthagam.modules.sales.domain.InvoiceDispatch;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoice;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesInvoiceStatus;
+import com.setupsworks.marunthagam.modules.sales.domain.SalesLine;
+import com.setupsworks.marunthagam.modules.sales.dto.request.EInvoiceCancelRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.WholesaleDispatchRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillDocumentResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.CombinedBillSectionResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.EInvoiceCancelReasonResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.InvoicePaymentModeResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.SalesInvoiceDetailResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleChargeResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleDispatchResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleEInvoiceResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleInvoiceOptionsResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.WholesaleInvoiceResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.WholesaleInvoiceMapper;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceDispatchRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository;
+import com.setupsworks.marunthagam.modules.sales.repository.InvoiceReadRepository.InvoiceFacts;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesInvoiceRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,51 +57,30 @@ import org.springframework.transaction.annotation.Transactional;
  * bill (sales, less sales return, less breakage / expiry return, add replacement, netted) and its e-invoice. Reading needs sales.invoice.view; dispatch
  * details need sales.invoice.dispatch and the e-invoice sales.invoice.einvoice. The tax invoice and each credit note stay separate documents with their own
  * numbers; the combined bill is a presentation that adds them up. E-invoicing ships OFF (einvoice.enabled) and goes through the provider chosen in
- * einvoice.provider; only the TEST provider exists here. Builder's rules, confidence C (see RESEARCHED_ANSWERS.md).
+ * einvoice.provider; TEST (never leaves the server) or GSP (the business's own account). Builder's rules, confidence C (see RESEARCHED_ANSWERS.md).
  */
 @Service
 public class WholesaleInvoiceService {
 
     public static final String DISPATCH = "sales.invoice.dispatch";
     public static final String EINVOICE = "sales.invoice.einvoice";
+    /** The portal's CnlRem field. */
+    private static final int CANCEL_REMARK_MAX = 100;
     private static final DateTimeFormatter IRP_DATE = DateTimeFormatter.ofPattern("dd/MM/yyyy");
     private static final BigDecimal CRORE = new BigDecimal("10000000");
 
-    @Schema(name = "WholesaleDispatch")
-    public record DispatchView(String orderNo, LocalDate orderDate, String lrNo, LocalDate lrDate, UUID transporterId, String transporterName, String vehicleNo, Integer cases, String weightKg, long version) {
-    }
-
-    @Schema(name = "WholesaleCharge")
-    public record ChargeView(String kind, String label, String amount, String gstRate, String gstAmount) {
-    }
-
-    @Schema(name = "WholesaleEInvoice")
-    public record EInvoiceView(boolean applicable, boolean enabled, String provider, String irn, String ackNo, java.time.Instant ackAt, String signedQr, String issuedBy, boolean canGenerate, String reason) {
-    }
-
-    @Schema(name = "CombinedBillDocument")
-    public record DocumentLine(String docNo, LocalDate date, String taxable, String tax, String total) {
-    }
-
-    @Schema(name = "CombinedBillSection")
-    public record SectionView(String section, String label, int sign, List<DocumentLine> documents, String taxable, String tax, String total) {
-    }
-
-    @Schema(name = "CombinedBill")
-    public record CombinedView(List<SectionView> sections, String charges, String chargesGst, String other, String netPayable) {
-    }
-
-    @Schema(name = "WholesaleInvoice")
-    public record InvoiceView(SalesInvoiceService.InvoiceDetail invoice, DispatchView dispatch, List<ChargeView> charges, EInvoiceView einvoice, CombinedView combined, boolean canDispatch) {
-    }
-
-    public record DispatchCommand(String orderNo, LocalDate orderDate, String lrNo, LocalDate lrDate, UUID transporterId, String transporterName, String vehicleNo, Integer cases, String weightKg) {
-    }
-
-    private final WholesaleInvoiceStore store;
+    private final SalesInvoiceRepository invoiceRows;
+    private final InvoiceReadRepository reads;
+    private final InvoiceDispatchRepository dispatches;
+    private final WholesaleInvoiceMapper mapper;
     private final SalesInvoiceService invoices;
     private final WholesaleInvoiceProperties properties;
-    private final TransporterDirectory transporters;
+    private final GspProperties gsp;
+    private static final String ON_ACCOUNT = "CREDIT";
+    private static final String COUNTER_ONLY = "VOUCHER";
+
+    private final DispatchDetails dispatchDetails;
+    private final PaymentModeLookup paymentModes;
     private final LookupLists lookups;
     private final SettingsFacade settings;
     private final List<EInvoiceProvider> providers;
@@ -94,12 +88,17 @@ public class WholesaleInvoiceService {
     private final PermissionChecker permissions;
     private final Clock clock;
 
-    WholesaleInvoiceService(WholesaleInvoiceStore store, SalesInvoiceService invoices, WholesaleInvoiceProperties properties, TransporterDirectory transporters, LookupLists lookups, SettingsFacade settings,
+    WholesaleInvoiceService(SalesInvoiceRepository invoiceRows, InvoiceReadRepository reads, InvoiceDispatchRepository dispatches, WholesaleInvoiceMapper mapper, SalesInvoiceService invoices, WholesaleInvoiceProperties properties, GspProperties gsp, DispatchDetails dispatchDetails, PaymentModeLookup paymentModes, LookupLists lookups, SettingsFacade settings,
             List<EInvoiceProvider> providers, AuditRecorder audit, PermissionChecker permissions, Clock clock) {
-        this.store = store;
+        this.invoiceRows = invoiceRows;
+        this.reads = reads;
+        this.dispatches = dispatches;
+        this.mapper = mapper;
         this.invoices = invoices;
         this.properties = properties;
-        this.transporters = transporters;
+        this.gsp = gsp;
+        this.dispatchDetails = dispatchDetails;
+        this.paymentModes = paymentModes;
         this.lookups = lookups;
         this.settings = settings;
         this.providers = providers;
@@ -108,155 +107,174 @@ public class WholesaleInvoiceService {
         this.clock = clock;
     }
 
-    @Schema(name = "WholesaleInvoiceOptions")
-    public record Options(List<KindOption> chargeKinds, String chargesGst) {
-    }
-
-    @Schema(name = "WholesaleChargeKind")
-    public record KindOption(String code, String label) {
-    }
-
     /** What the invoice form needs: the kinds of additional charge and how GST is treated on them (the setting billing.charges_gst). */
     @Transactional(readOnly = true)
-    public Options options() {
-        permissions.require("sales.invoice.view");
-        return new Options(lookups.options("invoice_charge_kind").stream().map(o -> new KindOption(o.code(), o.label())).toList(), settings.option("billing.charges_gst"));
+    public WholesaleInvoiceOptionsResponse options() {
+        return new WholesaleInvoiceOptionsResponse(lookups.options("invoice_charge_kind").stream().map(mapper::toChargeKind).toList(), settings.option("billing.charges_gst"),
+                paymentModes(TenantContext.requireTenantId()));
+    }
+
+    /** Left on account first, then the business's own payment modes and the usual ones. A gift voucher is only taken at the counter. */
+    private List<InvoicePaymentModeResponse> paymentModes(UUID tenantId) {
+        Map<String, String> labels = new LinkedHashMap<>();
+        var usual = lookups.options("pos_tender");
+        usual.stream().filter(o -> ON_ACCOUNT.equals(o.code())).forEach(o -> labels.put(o.code(), o.label()));
+        paymentModes.activeModes(tenantId).forEach(m -> labels.put(m.code(), m.name()));
+        usual.stream().filter(o -> !COUNTER_ONLY.equals(o.code())).forEach(o -> labels.putIfAbsent(o.code(), o.label()));
+        return labels.entrySet().stream().map(e -> new InvoicePaymentModeResponse(e.getKey(), e.getValue(), ON_ACCOUNT.equals(e.getKey()))).toList();
     }
 
     @Transactional(readOnly = true)
-    public InvoiceView get(UUID id) {
+    public WholesaleInvoiceResponse get(UUID id) {
         var invoice = invoices.get(id); // needs sales.invoice.view; a draft or another business's invoice is a 404 there
         UUID tenantId = TenantContext.requireTenantId();
-        Facts facts = store.facts(tenantId, id).orElseThrow(() -> notFound());
-        var d = store.dispatch(tenantId, id).map(x -> new DispatchView(x.orderNo(), x.orderDate(), x.lrNo(), x.lrDate(), x.transporterId(), x.transporterName(), x.vehicleNo(), x.cases(), x.weightKg() == null ? null : x.weightKg().stripTrailingZeros().toPlainString(), x.version())).orElse(null);
+        InvoiceFacts facts = reads.findFacts(tenantId, id).orElseThrow(() -> notFound());
+        SalesInvoice row = invoiceRow(tenantId, id);
+        var d = dispatches.findByTenantIdAndInvoiceId(tenantId, id).map(mapper::toDispatch).orElse(null);
         Map<String, String> kindLabels = lookups.options("invoice_charge_kind").stream().collect(Collectors.toMap(LookupLists.LookupItem::code, LookupLists.LookupItem::label));
-        List<ChargeView> charges = store.charges(tenantId, id).stream().map(c -> new ChargeView(c.kind(), kindLabels.getOrDefault(c.kind(), c.kind()), money(c.amount()), c.gstRate().stripTrailingZeros().toPlainString(), money(c.gstAmount()))).toList();
-        boolean posted = "POSTED".equals(facts.status());
-        return new InvoiceView(invoice, d, charges, einvoice(facts), combined(tenantId, id, invoice, facts), posted && permissions.has(DISPATCH));
+        List<WholesaleChargeResponse> charges = row.getCharges().stream().map(InvoiceCharge::getBilled).map(c -> mapper.toCharge(c, kindLabels.getOrDefault(c.kind(), c.kind()))).toList();
+        boolean posted = "POSTED".equals(facts.getStatus());
+        return new WholesaleInvoiceResponse(invoice, d, charges, einvoice(facts), combined(tenantId, id, invoice, facts), posted && permissions.has(DISPATCH));
     }
 
     // ------------------------------------------------------------------ dispatch (WHS-16)
 
     @Transactional
-    public DispatchView saveDispatch(UUID id, DispatchCommand cmd, String ifMatch) {
-        permissions.require(DISPATCH);
+    public WholesaleDispatchResponse saveDispatch(UUID id, WholesaleDispatchRequest cmd, Long version) {
+        permissions.require(SalesInvoiceService.VIEW); // the endpoint's own permission is on the controller
         UUID tenantId = TenantContext.requireTenantId();
-        invoices.get(id);
-        Facts facts = store.facts(tenantId, id).orElseThrow(() -> notFound());
-        if (!"POSTED".equals(facts.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "SALES_INVOICE_NOT_POSTED", "Dispatch details can be added to a posted invoice.");
+        // Locked, so two people saving the first details go one after the other.
+        SalesInvoice invoice = invoiceRows.findForUpdate(tenantId, id).filter(i -> i.getStatus() != SalesInvoiceStatus.DRAFT).orElseThrow(WholesaleInvoiceService::notFound);
+        if (invoice.getStatus() != SalesInvoiceStatus.POSTED) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "SALES_INVOICE_NOT_POSTED", "Dispatch details can be added to a posted invoice.");
         }
-        var existing = store.dispatch(tenantId, id).orElse(null);
-        if (existing != null && Versions.fromIfMatch(ifMatch) != existing.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
+        InvoiceDispatch dispatch = dispatches.findByTenantIdAndInvoiceId(tenantId, id).orElse(null);
+        if (dispatch != null && version == null) {
+            throw new MarunthagamException(ErrorKind.VERSION_REQUIRED, "COMMON_PRECONDITION_REQUIRED", "Reload the page and try again.");
         }
-        String orderNo = SalesOrderRules.clean(cmd.orderNo());
-        if (orderNo != null && orderNo.length() > 40) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DISPATCH_ORDER_NO_INVALID", "The order number can be at most 40 characters.").setProperty("field", "orderNo");
+        if (dispatch != null && version != dispatch.getVersion()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT", "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        if (cmd.orderDate() != null && cmd.orderDate().isAfter(facts.docDate())) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DISPATCH_ORDER_DATE_INVALID", "The order date can't be after the invoice date.").setProperty("field", "orderDate");
-        }
-        if (cmd.orderDate() != null && orderNo == null) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DISPATCH_ORDER_NO_INVALID", "Enter the order number as well, or leave the order date out.").setProperty("field", "orderNo");
-        }
-        String lr = DeliveryChallanRules.lrNo(cmd.lrNo());
-        DeliveryChallanRules.checkLrDate(cmd.lrDate(), facts.docDate());
-        if (cmd.lrDate() != null && lr == null) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_CHALLAN_LR_INVALID", "Enter the L.R. number as well, or leave the L.R. date out.").setProperty("field", "lrNo");
-        }
-        String vehicle = DeliveryChallanRules.vehicle(cmd.vehicleNo());
-        String transporterName = SalesOrderRules.clean(cmd.transporterName());
-        if (cmd.transporterId() != null) {
-            TransporterRef t = transporters.find(tenantId, cmd.transporterId()).orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_DISPATCH_TRANSPORTER_INVALID",
-                    "This transporter doesn't exist.").setProperty("field", "transporterId"));
-            if (!t.active()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "SALES_DISPATCH_TRANSPORTER_INVALID", t.name() + " is not active. Choose another transporter.").setProperty("field", "transporterId");
-            }
-            transporterName = t.name();
-        } else if (transporterName != null && transporterName.length() > 200) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DISPATCH_TRANSPORTER_INVALID", "The transporter name can be at most 200 characters.").setProperty("field", "transporterName");
-        }
-        if (cmd.cases() != null && (cmd.cases() < 1 || cmd.cases() > 100000)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DISPATCH_CASES_INVALID", "Enter the number of cases, 1 to 100000.").setProperty("field", "cases");
-        }
-        BigDecimal weight = null;
-        if (cmd.weightKg() != null && !cmd.weightKg().isBlank()) {
-            try {
-                weight = new BigDecimal(cmd.weightKg().trim());
-            } catch (NumberFormatException e) {
-                weight = null;
-            }
-            if (weight == null || weight.signum() <= 0 || weight.scale() > 3 || weight.compareTo(new BigDecimal("999999.999")) > 0) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "SALES_DISPATCH_WEIGHT_INVALID", "Enter the weight in kg, above 0 with up to 3 decimals.").setProperty("field", "weightKg");
-            }
-        }
-        var saved = new WholesaleInvoiceStore.Dispatch(orderNo, cmd.orderDate(), lr, cmd.lrDate(), cmd.transporterId(), transporterName, vehicle, cmd.cases(), weight, 0);
-        store.saveDispatch(tenantId, id, saved, TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Set the dispatch details of " + facts.docNo()
-                + (vehicle == null ? "" : ", vehicle " + vehicle) + (lr == null ? "" : ", L.R. " + lr)));
-        var d = store.dispatch(tenantId, id).orElseThrow();
-        return new DispatchView(d.orderNo(), d.orderDate(), d.lrNo(), d.lrDate(), d.transporterId(), d.transporterName(), d.vehicleNo(), d.cases(), d.weightKg() == null ? null : d.weightKg().stripTrailingZeros().toPlainString(), d.version());
+        InvoiceDispatch.Details details = dispatchDetails.check(tenantId, mapper.toTyped(cmd), invoice.getDocDate());
+        InvoiceDispatch saved = dispatch == null ? new InvoiceDispatch(invoice) : dispatch;
+        saved.change(details, TenantContext.userId().orElse(null), clock.instant());
+        dispatches.saveAndFlush(saved);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Set the dispatch details of " + invoice.getDocNo()
+                + (details.vehicleNo() == null ? "" : ", vehicle " + details.vehicleNo()) + (details.lrNo() == null ? "" : ", L.R. " + details.lrNo())));
+        return mapper.toDispatch(saved);
     }
 
     // ------------------------------------------------------------------ e-invoice (WHS-06)
 
     @Transactional
-    public EInvoiceView generateEInvoice(UUID id) {
-        permissions.require(EINVOICE);
+    public WholesaleEInvoiceResponse generateEInvoice(UUID id) {
+        permissions.require(EINVOICE); // the bulk action comes here too
         UUID tenantId = TenantContext.requireTenantId();
         var invoice = invoices.get(id);
-        Facts f = store.facts(tenantId, id).orElseThrow(() -> notFound());
+        InvoiceFacts f = reads.findFacts(tenantId, id).orElseThrow(() -> notFound());
         String why = blocker(f);
         if (why != null) {
             throw refusal(f, why);
         }
         List<String> missing = new ArrayList<>();
-        if (blank(f.sellerGstin())) {
+        if (blank(f.getSellerGstin())) {
             missing.add("your company's GSTIN");
         }
-        if (blank(f.sellerPin()) || blank(f.sellerAddress())) {
+        if (blank(f.getSellerPin()) || blank(f.getSellerAddress())) {
             missing.add("your company's address and PIN");
         }
-        if (blank(f.buyerPin()) || blank(f.buyerAddress())) {
+        if (blank(f.getBuyerPin()) || blank(f.getBuyerAddress())) {
             missing.add("the customer's address and PIN");
         }
-        List<String> hsn = store.itemHsn(tenantId, id);
+        List<String> hsn = reads.findItemHsn(tenantId, id);
         if (hsn.stream().anyMatch(this::blank)) {
             missing.add("an HSN code on every medicine");
         }
         if (!missing.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_DATA_MISSING", "The e-invoice needs " + String.join(", ", missing) + ".");
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "EINVOICE_DATA_MISSING", "The e-invoice needs " + String.join(", ", missing) + ".");
         }
         EInvoiceProvider provider = providers.stream().filter(p -> p.code().equals(settings.option("einvoice.provider"))).findFirst().orElseThrow();
         String payload = payload(invoice, f, hsn);
-        EInvoiceProvider.Receipt receipt = provider.generate(f.sellerGstin(), f.docNo(), f.financialYear(), payload);
-        if (!store.saveEinvoice(tenantId, id, receipt.irn(), receipt.ackNo(), receipt.ackAt(), receipt.signedQr(), provider.code(), TenantContext.userId().orElse(null), clock.instant())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_ALREADY_MADE", "This invoice already has an IRN.");
+        EInvoiceProvider.Receipt receipt = provider.generate(f.getSellerGstin(), f.getDocNo(), f.getFinancialYear(), payload);
+        if (invoiceRows.saveEInvoice(tenantId, id, receipt.irn(), receipt.ackNo(), receipt.ackAt(), receipt.signedQr(), provider.code(), TenantContext.userId().orElseThrow(), clock.instant()) == 0) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_ALREADY_MADE", "This invoice already has an IRN.");
         }
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Made the e-invoice of " + f.docNo() + " (" + provider.code() + "), IRN " + receipt.irn().substring(0, 8) + "..."));
-        return einvoice(store.facts(tenantId, id).orElseThrow());
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Made the e-invoice of " + f.getDocNo() + " (" + provider.code() + "), IRN " + receipt.irn().substring(0, 8) + "..."));
+        return einvoice(reads.findFacts(tenantId, id).orElseThrow());
     }
 
-    private EInvoiceView einvoice(Facts f) {
+    /**
+     * Cancels the IRN through the provider that issued it. The bill stays posted (a credit note takes the sale back) and keeps the IRN: the portal does
+     * not take the same number again. Refused after the portal's window and while a live e-way bill hangs on the invoice (R-77).
+     */
+    @Transactional
+    public WholesaleEInvoiceResponse cancelEInvoice(UUID id, EInvoiceCancelRequest in) {
+        String reasonCode = in.reason();
+        String remark = in.remark();
+        UUID tenantId = TenantContext.requireTenantId();
+        invoices.get(id);
+        InvoiceFacts f = reads.findFacts(tenantId, id).orElseThrow(() -> notFound());
+        if (f.getIrn() == null) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_NOT_MADE", "This invoice has no e-invoice to cancel.");
+        }
+        if (f.getCancelledAt() != null) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_CANCELLED", "This e-invoice is already cancelled.");
+        }
+        if (cancelReasons().stream().noneMatch(r -> r.code().equals(reasonCode))) {
+            throw new MarunthagamException(ErrorKind.INVALID, "EINVOICE_CANCEL_REASON_INVALID", "Choose why it is cancelled.").setProperty("field", "reason");
+        }
+        String why = remark == null ? "" : remark.strip();
+        if (why.isEmpty() || why.length() > CANCEL_REMARK_MAX) {
+            throw new MarunthagamException(ErrorKind.INVALID, "EINVOICE_CANCEL_REMARK_INVALID", "Write a short note of up to " + CANCEL_REMARK_MAX + " characters.").setProperty("field", "remark");
+        }
+        if (f.getAckAt() == null || !clock.instant().isBefore(cancelUntil(f))) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_CANCEL_TOO_LATE", "The portal takes a cancellation only within " + gsp.cancelWindow().toHours() + " hours. Make a credit note instead.");
+        }
+        if (f.getLiveEwayBill()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_HAS_EWAY_BILL", "Cancel the e-way bill of this invoice first.");
+        }
+        EInvoiceProvider provider = providers.stream().filter(p -> p.code().equals(f.getProvider())).findFirst()
+                .orElseThrow(() -> new MarunthagamException(ErrorKind.RULE_VIOLATION, "EINVOICE_PROVIDER_NOT_SET", "The provider that made this e-invoice is not set up."));
+        Instant at = provider.cancel(f.getIrn(), reasonCode, why);
+        if (invoiceRows.cancelEInvoice(tenantId, id, f.getIrn(), at, reasonCode, why, TenantContext.userId().orElseThrow(), clock.instant()) == 0) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_CANCELLED", "This e-invoice is already cancelled.");
+        }
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_INVOICE, id, "Cancelled the e-invoice of " + f.getDocNo() + " (" + reasonCode + ")"));
+        return einvoice(reads.findFacts(tenantId, id).orElseThrow());
+    }
+
+    private Instant cancelUntil(InvoiceFacts f) {
+        return f.getAckAt().plus(gsp.cancelWindow());
+    }
+
+    private List<EInvoiceCancelReasonResponse> cancelReasons() {
+        return lookups.options("einvoice_cancel_reason").stream().map(mapper::toCancelReason).toList();
+    }
+
+    private WholesaleEInvoiceResponse einvoice(InvoiceFacts f) {
         boolean enabled = settings.flag("einvoice.enabled");
         boolean applicable = settings.number("einvoice.turnover_crore") > settings.number("einvoice.threshold_crore");
         String why = blocker(f);
-        return new EInvoiceView(applicable, enabled, settings.option("einvoice.provider"), f.irn(), f.ackNo(), f.ackAt(), f.signedQr(), f.provider(), why == null && permissions.has(EINVOICE), why);
+        boolean canCancel = f.getIrn() != null && f.getCancelledAt() == null && f.getAckAt() != null && clock.instant().isBefore(cancelUntil(f)) && permissions.has(EINVOICE);
+        return new WholesaleEInvoiceResponse(applicable, enabled, settings.option("einvoice.provider"), f.getIrn(), f.getAckNo(), f.getAckAt(), f.getSignedQr(), f.getProvider(), why == null && permissions.has(EINVOICE), why,
+                f.getCancelledAt(), f.getCancelRemark(), canCancel, canCancel ? cancelUntil(f) : null, canCancel ? cancelReasons() : List.of());
     }
 
     /** Why an e-invoice can't be made now, or null. */
-    private String blocker(Facts f) {
-        if (f.irn() != null) {
+    private String blocker(InvoiceFacts f) {
+        if (f.getCancelledAt() != null) {
+            return "The e-invoice of this bill was cancelled, and the portal does not take the same number again.";
+        }
+        if (f.getIrn() != null) {
             return "This invoice already has an IRN.";
         }
-        if (!"POSTED".equals(f.status())) {
+        if (!"POSTED".equals(f.getStatus())) {
             return "Only a posted invoice can have an e-invoice.";
         }
-        if (f.billOfSupply()) {
+        if (f.getBillOfSupply()) {
             return "A bill of supply has no GST, so it needs no e-invoice.";
         }
-        if (blank(f.buyerGstin())) {
+        if (blank(f.getBuyerGstin())) {
             return "E-invoices are for sales to registered customers; this customer has no GSTIN.";
         }
         if (!settings.flag("einvoice.enabled")) {
@@ -268,33 +286,36 @@ public class WholesaleInvoiceService {
         return null;
     }
 
-    private MarunthagamException refusal(Facts f, String why) {
-        if (f.irn() != null) {
-            return new MarunthagamException(HttpStatus.CONFLICT, "EINVOICE_ALREADY_MADE", why);
+    private MarunthagamException refusal(InvoiceFacts f, String why) {
+        if (f.getCancelledAt() != null) {
+            return new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_CANCELLED", why);
         }
-        if (!"POSTED".equals(f.status())) {
-            return new MarunthagamException(HttpStatus.CONFLICT, "SALES_INVOICE_NOT_POSTED", why);
+        if (f.getIrn() != null) {
+            return new MarunthagamException(ErrorKind.CONFLICT, "EINVOICE_ALREADY_MADE", why);
         }
-        if (f.billOfSupply()) {
-            return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_BILL_OF_SUPPLY", why);
+        if (!"POSTED".equals(f.getStatus())) {
+            return new MarunthagamException(ErrorKind.CONFLICT, "SALES_INVOICE_NOT_POSTED", why);
         }
-        if (blank(f.buyerGstin())) {
-            return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_BUYER_NOT_REGISTERED", why);
+        if (f.getBillOfSupply()) {
+            return new MarunthagamException(ErrorKind.RULE_VIOLATION, "EINVOICE_BILL_OF_SUPPLY", why);
+        }
+        if (blank(f.getBuyerGstin())) {
+            return new MarunthagamException(ErrorKind.RULE_VIOLATION, "EINVOICE_BUYER_NOT_REGISTERED", why);
         }
         if (!settings.flag("einvoice.enabled")) {
-            return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_NOT_ENABLED", why);
+            return new MarunthagamException(ErrorKind.RULE_VIOLATION, "EINVOICE_NOT_ENABLED", why);
         }
-        return new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "EINVOICE_PROVIDER_NOT_SET", why);
+        return new MarunthagamException(ErrorKind.RULE_VIOLATION, "EINVOICE_PROVIDER_NOT_SET", why);
     }
 
     /** The invoice as the e-invoice schema (INV-01, version 1.1) wants it: transaction, document, seller, buyer, items and values. */
-    private String payload(SalesInvoiceService.InvoiceDetail inv, Facts f, List<String> hsn) {
+    private String payload(SalesInvoiceDetailResponse inv, InvoiceFacts f, List<String> hsn) {
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("Version", "1.1");
         root.put("TranDtls", Map.of("TaxSch", "GST", "SupTyp", "B2B", "RegRev", "N", "IgstOnIntra", "N"));
-        root.put("DocDtls", Map.of("Typ", "INV", "No", f.docNo(), "Dt", f.docDate().format(IRP_DATE)));
-        root.put("SellerDtls", party(f.sellerGstin(), f.sellerName(), f.sellerAddress(), f.sellerCity(), f.sellerPin(), f.sellerState(), false));
-        root.put("BuyerDtls", party(f.buyerGstin(), f.buyerName(), f.buyerAddress(), f.buyerCity(), f.buyerPin(), f.buyerState(), true));
+        root.put("DocDtls", Map.of("Typ", "INV", "No", f.getDocNo(), "Dt", f.getDocDate().format(IRP_DATE)));
+        root.put("SellerDtls", party(f.getSellerGstin(), f.getSellerName(), f.getSellerAddress(), f.getSellerCity(), f.getSellerPin(), f.getSellerState(), false));
+        root.put("BuyerDtls", party(f.getBuyerGstin(), f.getBuyerName(), f.getBuyerAddress(), f.getBuyerCity(), f.getBuyerPin(), f.getBuyerState(), true));
         List<Map<String, Object>> items = new ArrayList<>();
         for (int i = 0; i < inv.lines().size(); i++) {
             var l = inv.lines().get(i);
@@ -322,9 +343,9 @@ public class WholesaleInvoiceService {
         val.put("SgstVal", num(inv.totals().sgst()));
         val.put("IgstVal", num(inv.totals().igst()));
         val.put("Discount", num(inv.totals().discount()));
-        val.put("OthChrg", f.chargesTotal());
+        val.put("OthChrg", f.getChargesTotal());
         val.put("RndOffAmt", num(inv.totals().roundOff()));
-        val.put("TotInvVal", f.grandTotal());
+        val.put("TotInvVal", f.getGrandTotal());
         root.put("ValDtls", val);
         return Json.write(root);
     }
@@ -345,8 +366,8 @@ public class WholesaleInvoiceService {
 
     // ------------------------------------------------------------------ combined distributor bill (WHS-15)
 
-    private CombinedView combined(UUID tenantId, UUID id, SalesInvoiceService.InvoiceDetail inv, Facts f) {
-        Set<Integer> replacement = store.replacementLines(tenantId, id);
+    private CombinedBillResponse combined(UUID tenantId, UUID id, SalesInvoiceDetailResponse inv, InvoiceFacts f) {
+        Set<Integer> replacement = invoiceRow(tenantId, id).getLines().stream().filter(l -> l.getTerms().replacement()).map(SalesLine::getLineNo).collect(Collectors.toSet());
         BigDecimal saleTax = BigDecimal.ZERO;
         BigDecimal saleTaxable = BigDecimal.ZERO;
         BigDecimal saleTotal = BigDecimal.ZERO;
@@ -368,35 +389,39 @@ public class WholesaleInvoiceService {
             }
         }
         Set<String> breakage = Set.copyOf(properties.breakageExpiryReasons());
-        List<DocumentLine> salesReturns = new ArrayList<>();
-        List<DocumentLine> breakageReturns = new ArrayList<>();
+        List<CombinedBillDocumentResponse> salesReturns = new ArrayList<>();
+        List<CombinedBillDocumentResponse> breakageReturns = new ArrayList<>();
         BigDecimal[] sr = { BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO };
         BigDecimal[] br = { BigDecimal.ZERO, BigDecimal.ZERO, BigDecimal.ZERO };
-        for (var c : store.creditNotes(tenantId, id)) {
-            boolean isBreakage = c.reasonCode() != null && breakage.contains(c.reasonCode());
-            (isBreakage ? breakageReturns : salesReturns).add(new DocumentLine(c.docNo(), c.date(), money(c.taxable()), money(c.tax()), money(c.total())));
+        for (var c : reads.findCreditNotes(tenantId, id)) {
+            boolean isBreakage = c.getReasonCode() != null && breakage.contains(c.getReasonCode());
+            (isBreakage ? breakageReturns : salesReturns).add(mapper.toDocument(c));
             BigDecimal[] acc = isBreakage ? br : sr;
-            acc[0] = acc[0].add(c.taxable());
-            acc[1] = acc[1].add(c.tax());
-            acc[2] = acc[2].add(c.total());
+            acc[0] = acc[0].add(c.getTaxable());
+            acc[1] = acc[1].add(c.getTax());
+            acc[2] = acc[2].add(c.getTotal());
         }
-        List<SectionView> sections = List.of(
-                new SectionView("SALE", "Sales", 1, List.of(new DocumentLine(inv.docNo(), inv.docDate(), money(saleTaxable), money(saleTax), money(saleTotal))), money(saleTaxable), money(saleTax), money(saleTotal)),
-                new SectionView("SALES_RETURN", "Less sales return", -1, salesReturns, money(sr[0]), money(sr[1]), money(sr[2])),
-                new SectionView("BRK_EXP_RETURN", "Less breakage / expiry return", -1, breakageReturns, money(br[0]), money(br[1]), money(br[2])),
-                new SectionView("REPLACEMENT", "Add replacement", 1, List.of(), money(repTaxable), money(repTax), money(repTotal)));
-        BigDecimal charges = f.chargesTotal();
-        BigDecimal chargesGst = f.chargesGst();
-        BigDecimal grand = f.grandTotal();
+        List<CombinedBillSectionResponse> sections = List.of(
+                new CombinedBillSectionResponse("SALE", "Sales", 1, List.of(new CombinedBillDocumentResponse(inv.docNo(), inv.docDate(), money(saleTaxable), money(saleTax), money(saleTotal))), money(saleTaxable), money(saleTax), money(saleTotal)),
+                new CombinedBillSectionResponse("SALES_RETURN", "Less sales return", -1, salesReturns, money(sr[0]), money(sr[1]), money(sr[2])),
+                new CombinedBillSectionResponse("BRK_EXP_RETURN", "Less breakage / expiry return", -1, breakageReturns, money(br[0]), money(br[1]), money(br[2])),
+                new CombinedBillSectionResponse("REPLACEMENT", "Add replacement", 1, List.of(), money(repTaxable), money(repTax), money(repTotal)));
+        BigDecimal charges = f.getChargesTotal();
+        BigDecimal chargesGst = f.getChargesGst();
+        BigDecimal grand = f.getGrandTotal();
         BigDecimal other = grand.subtract(saleTotal).subtract(repTotal).subtract(charges).subtract(chargesGst);
         BigDecimal net = grand.subtract(sr[2]).subtract(br[2]);
-        return new CombinedView(sections, money(charges), money(chargesGst), money(other), money(net));
+        return new CombinedBillResponse(sections, money(charges), money(chargesGst), money(other), money(net));
     }
 
     // ------------------------------------------------------------------ helpers
 
+    private SalesInvoice invoiceRow(UUID tenantId, UUID id) {
+        return invoiceRows.findByTenantIdAndIdAndStatusNot(tenantId, id, SalesInvoiceStatus.DRAFT).orElseThrow(WholesaleInvoiceService::notFound);
+    }
+
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
     }
 
     private boolean blank(String s) {

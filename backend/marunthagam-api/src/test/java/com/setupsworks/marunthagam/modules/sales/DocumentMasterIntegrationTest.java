@@ -201,10 +201,25 @@ class DocumentMasterIntegrationTest {
         save(o, "payment-modes", "{\"code\":\"LONG\",\"name\":\"" + "p".repeat(61) + "\"}").andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("SALES_MASTER_NAME_INVALID"));
 
+        // CASH settles to the cash ledger, any other code to the bank; renaming keeps the ledger, a new code picks it again.
+        UUID cash = UUID.fromString(JsonPath.read(save(o, "payment-modes", "{\"code\":\"cash\",\"name\":\"Cash\"}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString(), "$.id"));
+        assertThat(modeLedger(o, "CASH")).isEqualTo("CASH");
+        assertThat(modeLedger(o, "UPI")).isEqualTo("BANK_DEFAULT");
+        putMaster(o, "payment-modes", cash, 0, "{\"code\":\"CASH\",\"name\":\"Counter cash\",\"active\":true}").andExpect(status().isOk());
+        assertThat(modeLedger(o, "CASH")).isEqualTo("CASH");
+        putMaster(o, "payment-modes", cash, 1, "{\"code\":\"CARD\",\"name\":\"Card\",\"active\":true}").andExpect(status().isOk());
+        assertThat(modeLedger(o, "CARD")).isEqualTo("BANK_DEFAULT");
+
         // A list that doesn't exist is a 404, and the kinds don't see each other's rows.
         call(get(URL + "/drivers"), o).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SALES_MASTER_KIND_UNKNOWN"));
         call(get(URL + "/narrations"), o).andExpect(jsonPath("$.totalItems").value(1));
         call(get(URL + "/transporters"), o).andExpect(jsonPath("$.totalItems").value(2));
+    }
+
+    private String modeLedger(SignedUp who, String code) {
+        return TenantContext.callAs(who.tenantId(), who.userId(), () -> jdbc.queryForObject(
+                "select ledger_system_code from payment_mode where code = ?", String.class, code));
     }
 
     @Test

@@ -1,72 +1,62 @@
 package com.setupsworks.marunthagam.modules.catalog.service;
 
 import java.util.List;
+import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemSubstituteQueries;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.ItemSubstitutesResponse;
+import com.setupsworks.marunthagam.modules.catalog.mapper.ItemMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Substitute medicines (/masters/items/[id]/substitutes, CAT-09): other active medicines of the business with the same
  * composition (same salts, same strengths, in any order) in the same dosage form. A medicine with no composition or no
- * dosage form has no substitutes, and the answer says why instead of an empty list. Read only; needs
- * {@code catalog.item.view}. Stock and "shown at POS when out of stock" wait for inventory and billing.
+ * dosage form has no substitutes, and the answer says why instead of an empty list. Read only; the controller checks
+ * the permission.
  */
 @Service
 public class ItemSubstituteService {
 
-    public static final int LIMIT = 100;
+    static final int LIMIT = 100;
+    /** Why a medicine has no lookup. */
+    private static final String NO_COMPOSITION = "NO_COMPOSITION";
+    private static final String NO_DOSAGE_FORM = "NO_DOSAGE_FORM";
 
-    /** Why a medicine has no lookup: null when it can be looked up. */
-    public static final String NO_COMPOSITION = "NO_COMPOSITION";
-    public static final String NO_DOSAGE_FORM = "NO_DOSAGE_FORM";
+    private final ItemRepository items;
+    private final DrugScheduleList schedules;
+    private final ItemMapper mapper;
 
-    public record SubstituteSource(UUID id, String name, String composition, String dosageForm) {
-    }
-
-    public record Substitute(UUID id, String code, String name, String brand, String manufacturerName, String packLabel,
-            String schedule, String scheduleLabel, Boolean rxRequired, boolean scheduleDiffers, boolean discontinued) {
-    }
-
-    public record ItemSubstitutes(SubstituteSource item, String unavailableReason, List<Substitute> items, boolean truncated) {
-    }
-
-    private final ItemStore store;
-    private final ItemSubstituteQueries queries;
-    private final PermissionChecker permissions;
-
-    ItemSubstituteService(ItemStore store, ItemSubstituteQueries queries, PermissionChecker permissions) {
-        this.store = store;
-        this.queries = queries;
-        this.permissions = permissions;
+    ItemSubstituteService(ItemRepository items, DrugScheduleList schedules, ItemMapper mapper) {
+        this.items = items;
+        this.schedules = schedules;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
-    public ItemSubstitutes substitutes(UUID id) {
-        permissions.require(ItemListService.VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        ItemStore.Detail d = store.find(tenantId, id, false).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "CATALOG_ITEM_NOT_FOUND", "This medicine doesn't exist."));
-        SubstituteSource source = new SubstituteSource(d.id(), d.values().name(), d.values().composition(), d.values().dosageForm());
-        if (isBlank(d.values().composition()) || !queries.hasKey(tenantId, id)) {
-            return new ItemSubstitutes(source, NO_COMPOSITION, List.of(), false);
+    public ItemSubstitutesResponse substitutes(UUID id) {
+        Item item = items.findByTenantIdAndId(TenantContext.requireTenantId(), id).orElseThrow(ItemTexts::notFound);
+        if (ItemTexts.text(item.getComposition()) == null || item.getCompositionKey() == null) {
+            return none(item, NO_COMPOSITION);
         }
-        if (isBlank(d.values().dosageForm())) {
-            return new ItemSubstitutes(source, NO_DOSAGE_FORM, List.of(), false);
+        if (ItemTexts.text(item.getDosageForm()) == null) {
+            return none(item, NO_DOSAGE_FORM);
         }
-        List<Substitute> rows = queries.find(tenantId, id, LIMIT + 1);
-        boolean truncated = rows.size() > LIMIT;
-        return new ItemSubstitutes(source, null, truncated ? rows.subList(0, LIMIT) : rows, truncated);
+        List<Item> found = items.findSubstitutes(item.getTenantId(), id, item.getCompositionKey(),
+                item.getDosageForm(), Limit.of(LIMIT + 1));
+        Map<String, String> labels = schedules.labels();
+        return new ItemSubstitutesResponse(mapper.toSubstituteSource(item), null, found.stream().limit(LIMIT)
+                .map(s -> mapper.toSubstitute(s, DrugScheduleList.label(labels, s.getSchedule()),
+                        !Objects.equals(s.getSchedule(), item.getSchedule()))).toList(), found.size() > LIMIT);
     }
 
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
+    private ItemSubstitutesResponse none(Item item, String reason) {
+        return new ItemSubstitutesResponse(mapper.toSubstituteSource(item), reason, List.of(), false);
     }
 }

@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.party.api.OpeningBills;
-import com.setupsworks.marunthagam.modules.party.repository.OpeningBillStore;
+import com.setupsworks.marunthagam.modules.party.repository.OpeningBillRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,15 +13,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class OpeningBillsService implements OpeningBills {
 
-    private final OpeningBillStore store;
+    private final OpeningBillRepository bills;
 
-    OpeningBillsService(OpeningBillStore store) {
-        this.store = store;
+    OpeningBillsService(OpeningBillRepository bills) {
+        this.bills = bills;
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<Bill> list(UUID tenantId, UUID partyId) {
-        return store.list(tenantId, partyId);
+        return bills.findOfParty(tenantId, partyId).stream().map(b -> new Bill(b.getId(), b.getBillNo(),
+                b.getBillDate(), b.getDueDate(), b.getAmount())).toList();
     }
 }

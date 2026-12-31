@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { isApiError } from "@marunthagam/api-client";
 import { Button, Callout, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Segmented, Select, formatCount, formatMoney } from "@marunthagam/ui";
@@ -10,6 +11,7 @@ import { useDocEyebrow } from "@/features/branches/useDocEyebrow";
 import { usePermissions } from "@/hooks/usePermissions";
 import { SALES_CREDIT_NOTE_PAGE_SIZE, useSalesCreditNoteOptions, useSalesCreditNotes } from "../salesCreditNoteQueries";
 import { HEADER_ACTION_KEY, SALES_CREDIT_NOTE_PERMISSION, creditNoteActionLabel, isCreditNoteDateRangeError, salesCreditNoteErrorMessage } from "../salesCreditNoteUtils";
+import { SALES_RETURN_MANAGE_PERMISSION } from "../salesReturnUtils";
 import { returnStatus } from "../utils";
 import { SalesCreditNoteDrawer } from "./SalesCreditNoteDrawer";
 import { SalesCreditNotesList } from "./SalesCreditNotesList";
@@ -22,12 +24,12 @@ const FALLBACK_STATUSES = ["DRAFT", "POSTED", "CANCELLED"];
  * filtered by status and settlement (both lists come from the API), text (note number, customer name or sales return
  * number, 2+ letters) and note date, with server paging and the Credit notes / Net value / Drafts figures of the whole
  * filtered set. Zod `salesCreditNoteFilter` checks from <= to. A row opens a read-only drawer. Needs
- * returns.creditnote.view; the API checks every call. "/" focuses search. Not built yet: making a credit note, refund,
- * adjusting against outstanding, keeping it for future bills, printing and GST. Those are shown disabled with the API's
- * reason, so the list is empty until counter billing and returns exist.
+ * returns.creditnote.view; the API checks every call. "/" focuses search. A credit note is raised and settled by posting a
+ * sales return, so "New credit note" opens that form. The drawer prints a posted note.
  */
 export function SalesCreditNotesScreen() {
   const permissions = usePermissions();
+  const router = useRouter();
   const area = useDocEyebrow("Sales");
   const canView = permissions.has(SALES_CREDIT_NOTE_PERMISSION);
   const [status, setStatus] = useState(ALL);
@@ -61,13 +63,12 @@ export function SalesCreditNotesScreen() {
     title: "Credit notes",
     actions: (
       <div className="flex flex-wrap items-center gap-2" data-testid="scn-header-actions">
-        {actions
-          .filter((a) => a.key === HEADER_ACTION_KEY)
-          .map((a) => (
-            <Button key={a.key} disabled={!a.available} title={a.available ? undefined : a.reason} data-testid={`scn-action-btn-${(a.key ?? "").toLowerCase()}`}>
-              {creditNoteActionLabel(a.key)}
-            </Button>
-          ))}
+        {/* A credit note is made by posting a sales return, so that form is where "New" goes. */}
+        {permissions.has(SALES_RETURN_MANAGE_PERMISSION) && (
+          <Button onClick={() => router.push("/sales/returns/new/")} data-testid="scn-new">
+            {creditNoteActionLabel(HEADER_ACTION_KEY)}
+          </Button>
+        )}
       </div>
     ),
   };
@@ -159,8 +160,8 @@ export function SalesCreditNotesScreen() {
               </li>
             ))}
           </ul>
-          <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="scn-not-built">
-            A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Printing is not built yet. This list is read only.
+          <p className="mt-3 text-center text-[12px] text-ink-4" data-testid="scn-how">
+            A credit note is raised by posting a sales return, where you choose refund, adjust against dues or carry forward. Open a posted credit note to print it.
           </p>
         </section>
       </ReportPage>

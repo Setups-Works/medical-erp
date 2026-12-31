@@ -124,6 +124,40 @@ class ActivityTimelineIntegrationTest {
     }
 
     @Test
+    void anEntryCarriesTheBranchOfItsRecord() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "activitybr", "activity-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "activitybx", "activity-terms");
+        UUID ho = UUID.fromString(headOffice(owner));
+        UUID theirs = UUID.fromString(headOffice(other));
+        com.setupsworks.marunthagam.security.TenantContext.callAs(owner.tenantId(), owner.userId(), () -> {
+            // Every kind of record can be looked up, whatever table it lives in.
+            for (var kind : com.setupsworks.marunthagam.modules.audit.api.AuditEntity.values()) {
+                assertThat(branchStore.branchOf(owner.tenantId(), kind.name(), UUID.randomUUID().toString(), null)).isNull();
+            }
+            // Another business's branch is never recorded.
+            assertThat(branchStore.branchOf(owner.tenantId(), "ITEM", null, theirs)).isNull();
+            recorder.record(com.setupsworks.marunthagam.modules.audit.api.AuditEvent.of(
+                    com.setupsworks.marunthagam.modules.audit.api.AuditAction.UPDATE,
+                    com.setupsworks.marunthagam.modules.audit.api.AuditEntity.ITEM, UUID.randomUUID(), "Set the stock limits")
+                    .after(java.util.Map.of("branchId", ho.toString())));
+            return null;
+        });
+        int before = JsonPath.read(call(get(URL), owner.bearer(), null).andReturn().getResponse().getContentAsString(), "$.totalItems");
+        call(get(URL + "?branchId=" + ho), owner.bearer(), null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items[0].summary").value("Set the stock limits"))
+                .andExpect(jsonPath("$.items[0].branchName").isNotEmpty())
+                .andExpect(jsonPath("$.totalItems").value(org.hamcrest.Matchers.lessThan(before)));
+        call(get(URL + "?branchId=" + ho), other.bearer(), null).andExpect(jsonPath("$.totalItems").value(0));
+        call(get(URL + "/options"), owner.bearer(), null).andExpect(jsonPath("$.branches[0].id").value(ho.toString()));
+    }
+
+    @Autowired
+    com.setupsworks.marunthagam.modules.audit.repository.AuditBranchStore branchStore;
+
+    @Autowired
+    com.setupsworks.marunthagam.modules.audit.api.AuditRecorder recorder;
+
+    @Test
     void branchManagerMayReadButAPharmacistMayNot() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "activityp", "activity-terms");
         String ho = headOffice(owner);

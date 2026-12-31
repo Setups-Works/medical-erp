@@ -3,9 +3,10 @@ package com.setupsworks.marunthagam.modules.taxation.web;
 import java.time.LocalDate;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.taxation.dto.response.HsnSummaryOptionsResponse;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.HsnSummaryResponse;
 import com.setupsworks.marunthagam.modules.taxation.service.HsnSummaryService;
-import com.setupsworks.marunthagam.modules.taxation.service.HsnSummaryService.HsnSummary;
-import com.setupsworks.marunthagam.modules.taxation.service.HsnSummaryService.HsnSummaryOptions;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,7 +19,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** HSN summary (/gst/hsn-summary, GST-02). Read-only. Permission is checked in the service; tenant from the token. */
+/** HSN summary (/gst/hsn-summary, GST-02). Read-only. Permission is checked here; tenant from the token. */
+@RequiresPermission("taxation.report.view")
 @RestController
 @RequestMapping(path = "/api/v1/gst/hsn-summary", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "HSN summary", description = "Outward supplies by HSN, for review. Prepares data; files nothing.")
@@ -42,7 +44,7 @@ class HsnSummaryController {
     @ApiResponse(responseCode = "404", description = "TAX_HSN_SUMMARY_COMPANY_NOT_FOUND, "
             + "TAX_HSN_SUMMARY_BRANCH_NOT_FOUND (also another tenant's)")
     @GetMapping
-    HsnSummary get(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+    HsnSummaryResponse get(@RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) UUID companyId, @RequestParam(required = false) UUID branchId) {
         return service.summary(from, to, companyId, branchId);
@@ -53,7 +55,7 @@ class HsnSummaryController {
     @ApiResponse(responseCode = "200", description = "The options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    HsnSummaryOptions options() {
+    HsnSummaryOptionsResponse options() {
         return service.options();
     }
 }

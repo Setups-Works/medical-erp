@@ -15,11 +15,11 @@ public final class SalesInvoiceRules {
     public static final int MIN_SEARCH = 2;
 
     /**
-     * The status filter of the list. DRAFT is not a choice: a draft is not an invoice yet, so the list never shows it.
+     * The status filter of the list. A draft is not an invoice yet, so it is only listed when DRAFT is asked for.
      * ALL means POSTED and CANCELLED.
      */
     public enum StatusFilter {
-        ALL, POSTED, CANCELLED;
+        ALL, POSTED, CANCELLED, DRAFT;
 
         /** The filter for text typed in the query (any case, spaces around ignored); empty when it is not one. */
         public static Optional<StatusFilter> parse(String text) {

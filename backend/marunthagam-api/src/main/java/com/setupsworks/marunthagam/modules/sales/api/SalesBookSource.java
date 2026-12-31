@@ -9,7 +9,8 @@ import java.util.UUID;
 /** What the books need of a posted sales invoice (ACC-04): the snapshot on the document, never recomputed. */
 public interface SalesBookSource {
 
-    record Paid(String tender, BigDecimal amount) {
+    /** {@code reference} is what was noted with it (a UPI or card number), or null. */
+    record Paid(String tender, BigDecimal amount, String reference) {
     }
 
     /** {@code payments} is empty for a back-office invoice; a counter bill's add up to {@code grandTotal}. */
@@ -19,6 +20,9 @@ public interface SalesBookSource {
     }
 
     Optional<Sale> find(UUID tenantId, UUID invoiceId);
+
+    /** The posted invoice with a UPI payment carrying this reference: the oldest, when several do. */
+    Optional<UUID> postedWithUpiReference(UUID tenantId, String reference);
 
     /** Every posted invoice, oldest first. */
     List<UUID> postedIds(UUID tenantId);

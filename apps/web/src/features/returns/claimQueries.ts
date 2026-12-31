@@ -42,6 +42,16 @@ export function useCreateClaim() {
   });
 }
 
+/** Changes an open claim under the version the person saw (If-Match). The number, the date and the branch stay. */
+export function useUpdateClaim() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, version, body }: { id: string; version: number; body: SupplierClaimRequest }) => api.put("/api/v1/supplier-claims/{id}", { params: { id }, ifMatch: version, body }),
+    // Settled, not success: a stale-version answer means the list is out of date too.
+    onSettled: () => qc.invalidateQueries({ queryKey: keys.supplierClaims.all }),
+  });
+}
+
 export type ClaimAction =
   | { kind: "submit" }
   | { kind: "settle"; creditNoteNo: string; creditNoteDate: string; creditAmount: string }

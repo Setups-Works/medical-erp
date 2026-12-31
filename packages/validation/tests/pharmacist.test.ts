@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PHARMACIST_MESSAGES, pharmacistForm, type PharmacistForm } from "../src/pharmacist";
 
-const empty: PharmacistForm = { name: "", regNo: "", councilState: "", qualification: "", phone: "", branchId: "", validUntil: "", notes: "", active: true };
+const empty: PharmacistForm = { name: "", regNo: "", councilState: "", qualification: "", phone: "", branchId: "", userId: "", validUntil: "", notes: "", active: true };
 const valid: PharmacistForm = { ...empty, name: "Test Priya", regNo: "TNPC 1001", councilState: "33" };
 const errorsOf = (v: Partial<PharmacistForm>) => {
   const r = pharmacistForm.safeParse({ ...valid, ...v });

@@ -122,6 +122,7 @@ class CustomerOutstandingIntegrationTest {
                 .andExpect(jsonPath("$.totals.outstanding").value("550.0000"))
                 .andExpect(jsonPath("$.totals.outstandingSide").value("DR"))
                 .andExpect(jsonPath("$.totals.overdue").value("450.0000"))
+                .andExpect(jsonPath("$.totals.overdueCount").value(2))
                 .andExpect(jsonPath("$.totals.notYetDue").value("100.0000"))
                 .andExpect(jsonPath("$.totals.unappliedCredit").value("0.0000"))
                 .andExpect(jsonPath("$.ageing.buckets.length()").value(5))

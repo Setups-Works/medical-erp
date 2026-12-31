@@ -790,7 +790,7 @@
             "description" : "BULK_FIELD_NOT_ALLOWED, BULK_ENTITY_NOT_SUPPORTED, BULK_NOTHING_TO_CHANGE, BULK_TOO_MANY"
           }
         },
-        "summary" : "Ask for a bulk change; someone approves it in MENO",
+        "summary" : "Ask for a bulk change; someone approves it in Marunthagam",
         "security" : [ {
           "oauth2" : [ "items.write" ]
         } ],
@@ -1954,7 +1954,7 @@
     },
     "/api/v1/sales-orders/{id}" : {
       "get" : {
-        "operationId" : "get_11",
+        "operationId" : "get_3",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2262,6 +2262,15 @@
           }
         }, {
           "in" : "query",
+          "name" : "saleType",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 10,
+            "minLength" : 0
+          }
+        }, {
+          "in" : "query",
           "name" : "partyId",
           "required" : false,
           "schema" : {
@@ -2291,6 +2300,14 @@
           "schema" : {
             "type" : "string",
             "format" : "date"
+          }
+        }, {
+          "in" : "query",
+          "name" : "onCredit",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
           }
         }, {
           "in" : "query",
@@ -2333,7 +2350,7 @@
                 }
               }
             },
-            "description" : "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_DATE_RANGE_INVALID, field errors"
+            "description" : "SALES_SEARCH_TOO_SHORT, SALES_STATUS_INVALID, SALES_TYPE_INVALID, SALES_DATE_RANGE_INVALID, field errors"
           },
           "403" : {
             "content" : {
@@ -2364,7 +2381,7 @@
     },
     "/api/v1/sales/invoices/{id}" : {
       "get" : {
-        "operationId" : "get_9",
+        "operationId" : "get_13",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -2557,7 +2574,7 @@
     },
     "/api/v1/sales-credit-notes/{id}" : {
       "get" : {
-        "operationId" : "get_12",
+        "operationId" : "get_14",
         "parameters" : [ {
           "in" : "path",
           "name" : "id",
@@ -5281,12 +5298,19 @@
           "docNo" : {
             "type" : "string"
           },
+          "dueDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "gross" : {
             "type" : "string"
           },
           "id" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "interState" : {
+            "type" : "boolean"
           },
           "lineCount" : {
             "type" : "integer",
@@ -5295,15 +5319,24 @@
           "net" : {
             "type" : "string"
           },
+          "onCredit" : {
+            "type" : "boolean"
+          },
           "partyId" : {
             "type" : "string",
             "format" : "uuid"
+          },
+          "paymentMode" : {
+            "type" : "string"
           },
           "postedAt" : {
             "type" : "string",
             "format" : "date-time"
           },
           "roundOff" : {
+            "type" : "string"
+          },
+          "saleType" : {
             "type" : "string"
           },
           "status" : {
@@ -6593,6 +6626,10 @@
           },
           "onHandQty" : {
             "type" : "string"
+          },
+          "racks" : {
+            "type" : "string",
+            "description" : "Rack it is kept on; several codes when branches differ"
           },
           "stockValue" : {
             "type" : "string"

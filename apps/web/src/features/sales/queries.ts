@@ -1,13 +1,13 @@
 "use client";
 
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { DocumentMasterUpdateRequest, NewDocumentMasterRequest } from "@marunthagam/api-client";
+import type { DocumentMasterUpdateRequest, NewDocumentMasterRequest, SalesInvoiceQuoteRequest } from "@marunthagam/api-client";
 import type { DocumentMasterKind } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
 /** Wholesale dashboard (DSH-03). Needs sales.wholesale.view; the API checks it. */
-export const useWholesaleDashboard = () => useQuery({ queryKey: keys.wholesaleDashboard, queryFn: () => api.get("/api/v1/dashboard/wholesale") });
+export const useWholesaleDashboard = (enabled = true) => useQuery({ queryKey: keys.wholesaleDashboard, queryFn: () => api.get("/api/v1/dashboard/wholesale"), enabled });
 
 /** The five headline tiles of the Retail dashboard (DSH-02). Needs sales.dashboard.view; the API checks it. */
 export const useRetailDashboard = () => useQuery({ queryKey: keys.sales.dashboard, queryFn: () => api.get("/api/v1/dashboard/retail") });
@@ -54,13 +54,13 @@ export function useUpdateDocumentMaster(kind: DocumentMasterKind) {
 export const SALES_INVOICE_PAGE_SIZE = 25;
 
 /** Filters as the screen holds them (all optional; `q` is searched from 2 letters, dates are yyyy-MM-dd). */
-export type SalesInvoiceFilter = { q?: string; status?: string; partyId?: string; branchId?: string; from?: string; to?: string };
+export type SalesInvoiceFilter = { q?: string; status?: string; saleType?: "RETAIL" | "WHOLESALE"; partyId?: string; branchId?: string; from?: string; to?: string; onCredit?: "true" };
 
 /** One page of sales invoices, newest first, with the summary of the whole filtered set. The previous page stays on screen while the next loads. */
 export function useSalesInvoices(filter: SalesInvoiceFilter, page: number, enabled = true) {
   return useQuery({
     queryKey: keys.sales.invoices(filter, page),
-    queryFn: () => api.get("/api/v1/sales/invoices", { query: { ...filter, page, size: SALES_INVOICE_PAGE_SIZE } }),
+    queryFn: () => api.get("/api/v1/sales/invoices", { query: { ...filter, onCredit: filter.onCredit ? true : undefined, page, size: SALES_INVOICE_PAGE_SIZE } }),
     placeholderData: keepPreviousData,
     enabled,
     retry: false,
@@ -93,6 +93,7 @@ export type CreateSalesInvoiceLine = {
   discountPct?: string;
   cashDiscountPct?: string;
   specialDiscountPct?: string;
+  freeQty?: string;
   replacement?: boolean;
 };
 
@@ -110,7 +111,31 @@ export type CreateSalesInvoiceBody = {
   tdsAmount?: string;
   lines: CreateSalesInvoiceLine[];
   charges?: { kind: string; amount: string }[];
+  dispatch?: { orderNo?: string; orderDate?: string; lrNo?: string; lrDate?: string; transporterName?: string; vehicleNo?: string; cases?: number; weightKg?: string };
+  /** The draft this one takes the place of. */
+  replacesDraftId?: string;
 };
+
+/** What an invoice being typed comes to, from the same sums as posting. The last answer stays while the next loads. */
+export function useInvoiceQuote(body: SalesInvoiceQuoteRequest | null) {
+  return useQuery({
+    queryKey: keys.sales.invoiceQuote(body),
+    queryFn: () => api.post("/api/v1/sales/invoices/quote", { body: body! }),
+    enabled: body !== null,
+    placeholderData: keepPreviousData,
+    staleTime: 30_000,
+    retry: false,
+  });
+}
+
+/** A saved draft, as the invoice form opens it. Read once: what is typed on top of it must never be replaced. */
+export const useInvoiceDraft = (id: string) =>
+  useQuery({ queryKey: keys.sales.invoiceDraft(id), queryFn: () => api.get("/api/v1/sales/invoices/drafts/{id}", { params: { id } }), enabled: id !== "", retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false });
+
+export function useDiscardInvoiceDraft() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: (id: string) => api.delete("/api/v1/sales/invoices/drafts/{id}", { params: { id } }), onSettled: () => qc.invalidateQueries({ queryKey: keys.sales.all }) });
+}
 
 export function useCreateSalesInvoice() {
   const qc = useQueryClient();
@@ -129,6 +154,9 @@ export function usePostSalesInvoice(_id?: string) {
     onSettled: (_data, _error, variables) => Promise.all([
       qc.invalidateQueries({ queryKey: keys.sales.all }),
       qc.invalidateQueries({ queryKey: keys.sales.invoice(variables.id) }),
+      // A credit bill changes what its customer owes, which the next bill shows.
+      qc.invalidateQueries({ queryKey: keys.credit.all }),
+      qc.invalidateQueries({ queryKey: ["party", "customer-outstanding"] }),
     ]),
   });
 }

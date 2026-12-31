@@ -197,7 +197,8 @@ class SupplierPaymentIntegrationTest {
         UUID draft = fx.invoice(owner, books, books.branch(), supplier, "PI/2", day(20), "DRAFT", "500");
         UUID reversed = fx.invoice(owner, books, books.branch(), supplier, "PI/3", day(20), "REVERSED", "500");
         UUID others = fx.invoice(owner, books, books.branch(), other, "PI/4", day(20), "POSTED", "500");
-        UUID elsewhere = fx.invoice(owner, books, second, supplier, "PI/5", day(20), "POSTED", "500");
+        // A day later than PI/1: the debit note clears the oldest bill, and bills of one day have no fixed order.
+        UUID elsewhere = fx.invoice(owner, books, second, supplier, "PI/5", day(19), "POSTED", "500");
         fx.debitNote(owner, books, books.branch(), supplier, "DN/1", day(10), "300");
 
         // Allocations above the payment: PAYMENT_OVER_ALLOCATED.

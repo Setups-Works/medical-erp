@@ -1,12 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Controller, useController, useFieldArray, useForm } from "react-hook-form";
+import { Controller, useFieldArray, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type { GoodsReceiptDetail } from "@marunthagam/api-client";
-import { useKeyText, Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Kbd, PageHeader, Select, Skeleton, Textarea, formatDate, formatMoney, isoDateInZone } from "@marunthagam/ui";
+import { useKeyText, Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney, isoDateInZone } from "@marunthagam/ui";
 import { purchaseEntryForm, type PurchaseEntryForm } from "@marunthagam/validation";
+import { BillingFrame } from "@/components/BillingFrame";
+import { BillingSetupDialog } from "@/components/BillingSetupDialog";
+import { PartyFacts } from "@/components/PartyFacts";
+import { PartyPanel } from "@/components/PartyPanel";
+import { PickedParty } from "@/components/PickedParty";
+import { PosPanel } from "@/features/pos/components/PosPanel";
 import { searchTerm } from "@/features/catalog/utils";
 import { usePartyOptions, useSupplier, useSuppliers } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -19,9 +25,10 @@ import { useCreatePurchaseInvoice, useLineItems, useMedicineSearch } from "../en
 import { addDays, checkBillTotal, estimateEntry } from "../entryTotals";
 import { useGoodsReceipt } from "../grnQueries";
 import { canInvoiceGrn, grnErrorMessage, invoiceLinesFromGrn } from "../grnUtils";
+import { FieldRow } from "@/components/FieldRow";
 import { useOrderOptions, useRateLookup } from "../queries";
 import { EntryLinesGrid } from "./EntryLinesGrid";
-import { EntryTotals } from "./EntryTotals";
+import { BillTotalCheck } from "./BillTotalCheck";
 import { usePartyTerms } from "@/features/party/groupQueries";
 import { PurchaseInvoiceView } from "./PurchaseInvoiceView";
 import { PurchaseLineRow } from "./PurchaseLineRow";
@@ -55,19 +62,19 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const [formError, setFormError] = useState<string | null>(null);
   const [received] = useState(() => (note ? invoiceLinesFromGrn(note, today()) : { lines: [], leftOut: [] }));
   const form = useForm<PurchaseEntryForm>({ resolver: zodResolver(purchaseEntryForm), defaultValues: { supplierId: note?.supplier?.id ?? "", branchId: note?.branchId ?? "", supplierInvoiceNo: "", supplierInvoiceDate: today(), notes: note ? `Goods received note ${note.docNo}` : "", freight: "", otherCharges: "", lines: received.lines } });
-  const { ref: supplierRef } = useController({ control: form.control, name: "supplierId" }).field;
   const lines = useFieldArray({ control: form.control, name: "lines" });
   const { errors, isSubmitting, isDirty } = form.formState;
   const wide = useMediaQuery("(min-width: 768px)");
   const [leaving, setLeaving] = useState(false);
   const [billTotal, setBillTotal] = useState("");
 
+  const supplierId = form.watch("supplierId");
   const [supplierName, setSupplierName] = useState<string | null>(note?.supplier?.name ?? null);
   const [supplierText, setSupplierText] = useState("");
   const supplierQ = searchTerm(useDebouncedValue(supplierText));
   const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
-  const rates = useRateLookup(form.watch("supplierId"));
-  const terms = usePartyTerms(form.watch("supplierId")).data;
+  const rates = useRateLookup(supplierId);
+  const terms = usePartyTerms(supplierId).data;
   const agreed = useMemo(() => new Map((rates.data?.items ?? []).filter((r) => r.itemId && r.agreedRate).map((r) => [r.itemId as string, r.agreedRate as string])), [rates.data]);
 
   const [medicineText, setMedicineText] = useState("");
@@ -81,7 +88,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const medicineHits = medicineQ && searchTerm(medicineText) === medicineQ && !medicines.isPlaceholderData ? medicines.data?.items : undefined;
   const supplierList = searchTerm(supplierText) === supplierQ && !supplierHits.isPlaceholderData ? supplierHits.data?.items : undefined;
 
-  const supplier = useSupplier(form.watch("supplierId")).data;
+  const supplier = useSupplier(supplierId).data;
   const party = usePartyOptions().data;
   const invoiceDate = form.watch("supplierInvoiceDate");
   // The same rule as the server: a supplier who may not collect GST (composition, unregistered) bills none.
@@ -94,16 +101,19 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const estimate = estimateEntry(watched, gstRates, [form.watch("freight"), form.watch("otherCharges")]);
   const problems = Object.keys(errors).filter((k) => k !== "lines").length + (Array.isArray(errors.lines) ? errors.lines.reduce((n, l) => n + Object.keys(l ?? {}).length, 0) : errors.lines ? 1 : 0);
 
-  // The search box stands in for supplierId, so a missing supplier gets the focus when the form is checked.
-  useEffect(() => {
-    const onBox = (act: (el: HTMLInputElement) => void) => () => supplierInput.current && act(supplierInput.current);
-    supplierRef({ focus: onBox((el) => el.focus()), select: onBox((el) => el.select()), setCustomValidity: () => undefined, reportValidity: () => undefined });
-  }, [supplierRef]);
-  // The supplier comes first; from a goods received note it is already known.
-  const pickSupplierFirst = !note;
-  useEffect(() => {
-    if (pickSupplierFirst) supplierInput.current?.focus();
-  }, [pickSupplierFirst]);
+  // The supplier and their bill number are asked for in a dialog first; Change (F3) opens it again.
+  const [started, setStarted] = useState(false);
+  const [choosing, setChoosing] = useState(true);
+  const licenceOver = Boolean(drugLicence && invoiceDate && drugLicence < invoiceDate);
+  const inclusive = supplier?.profile?.rateMode === "INCLUSIVE";
+  const dueDate = supplier?.creditDays == null || !invoiceDate ? undefined : addDays(invoiceDate, supplier.creditDays);
+  const toSearch = () => setTimeout(() => medicineInput.current?.focus(), 0);
+  const startEntry = async () => {
+    if (!(await form.trigger(["supplierId", "branchId", "supplierInvoiceNo", "supplierInvoiceDate"]))) return;
+    setStarted(true);
+    setChoosing(false);
+    toSearch();
+  };
 
   const addLine = (id: string) => {
     const item = medicineHits?.find((i) => i.id === id);
@@ -144,6 +154,8 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
       key.reset();
       setFormError(problemMessage(e, "Couldn't save the invoice."));
     }
+  }, (e) => {
+    if (e.supplierId || e.branchId || e.supplierInvoiceNo || e.supplierInvoiceDate) setChoosing(true);
   });
   const removeLine = (i: number) => {
     lines.remove(i);
@@ -155,11 +167,11 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const changeSupplier = () => { setSupplierName(null); form.setValue("supplierId", ""); setTimeout(() => supplierInput.current?.focus(), 0); };
   useGridShortcuts({
     item: () => medicineInput.current?.focus(),
-    party: () => (supplierName ? changeSupplier() : supplierInput.current?.focus()),
+    party: () => setChoosing(true),
     batch: () => { const last = lines.fields.length - 1; if (last >= 0) form.setFocus(`lines.${last}.batchNo`); },
     save: () => void onSubmit(),
     newLine: () => medicineInput.current?.focus(),
-  });
+  }, !choosing && !leaving && !isSubmitting);
   // Ctrl+Delete removes the line the cursor is in (the same key as the order grids).
   const onLinesKey = (e: React.KeyboardEvent<HTMLUListElement>) => {
     if (!e.ctrlKey || e.key !== "Delete") return;
@@ -170,14 +182,9 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
     removeLine(at);
   };
 
-  return (
-    <form onSubmit={onSubmit} noValidate data-full-bleed className="flex min-h-0 flex-1 flex-col gap-4 px-4 pt-6 sm:px-6 lg:overflow-y-auto" data-testid="purchase-entry" onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void onSubmit(); } }}>
-      <PageHeader
-        eyebrow="Purchase · supplier bills"
-        title="Create purchase invoice"
-        className="mb-0"
-        actions={<Button variant="outline" onClick={cancel} data-testid="purchase-cancel">Cancel</Button>}
-      />
+  const billsNoGst = Boolean(supplier) && !chargesTax;
+  const notices = (note || received.leftOut.length > 0 || licenceOver || billsNoGst || inclusive) && (
+    <>
       {note && (
         <Callout tone="info">
           <span data-testid="purchase-from-grn">
@@ -188,27 +195,148 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
       {received.leftOut.length > 0 && (
         <Callout tone="warning"><span data-testid="purchase-grn-left-out">{`Left out because the batch has expired or everything was damaged: ${received.leftOut.join(", ")}.`}</span></Callout>
       )}
-      {formError && <Callout tone="critical"><span data-testid="purchase-error">{formError}</span></Callout>}
-      {drugLicence && invoiceDate && drugLicence < invoiceDate && (
+      {licenceOver && (
         <Callout tone="critical"><span data-testid="supplier-licence-expired">{`${supplierName}'s drug licence expired on ${formatDate(drugLicence)}. Check it with the supplier before you post this bill.`}</span></Callout>
       )}
-      {supplier?.profile?.rateMode === "INCLUSIVE" && (
+      {billsNoGst && (
+        <Callout tone="warning">
+          <span data-testid="supplier-no-gst">
+            {`GST is 0% on this bill because ${supplierName ?? "this supplier"} ${registration?.label ? `is saved with GST registration type "${registration.label}"` : "has no GSTIN"}. If the supplier's bill charges GST, correct the GST details in the supplier's record first.`}
+          </span>
+        </Callout>
+      )}
+      {inclusive && (
         <Callout tone="warning">This supplier usually bills rates including GST. Enter each rate before GST.</Callout>
       )}
-      <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4">
-        <div className="sm:col-span-2">
-          {supplierName ? (
-            <div className="flex flex-col gap-1.5">
-              <span className="text-[12.5px] font-medium text-ink-2">Supplier</span>
-              <div className="flex min-h-9 items-center justify-between gap-2 rounded-ctl pr-1 pl-3 shadow-[inset_0_0_0_1px_var(--line-2)]">
-                <span className="min-w-0 truncate text-[14px] font-medium text-ink" data-testid="purchase-supplier">{supplierName}</span>
-                <Button variant="ghost" size="sm" onClick={changeSupplier}>Change <Kbd>F3</Kbd></Button>
+    </>
+  );
+
+  return (
+    <>
+      <BillingFrame
+        title="New purchase invoice"
+        meta="Numbered when saved"
+        onSubmit={() => void onSubmit()}
+        onCancel={cancel}
+        saveKey
+        error={formError ?? errors.lines?.message}
+        errorTestId="purchase-error"
+        notices={notices}
+        search={
+          <SearchPicker
+          label="Add a medicine"
+          placeholder="Search by name, salt, code or barcode, then press Enter"
+          testId="purchase-medicine-picker"
+          text={medicineText}
+          onTextChange={setMedicineText}
+          hits={medicineHits?.map((i) => ({ id: i.id ?? "", title: i.name ?? "", code: i.code, detail: i.manufacturerName }))}
+          searching={medicines.isFetching}
+          active={Boolean(medicineQ)}
+          error={medicines.isError ? problemMessage(medicines.error, "Couldn't search the medicines.") : null}
+          emptyText="No active medicine matches." emptyAdd="medicine"
+          onPick={addLine}
+          inputRef={medicineInput}
+          floating
+        />
+        }
+        emptyText="Search above or scan a barcode to add the first medicine."
+        keys={keyText("F2 medicine · F3 supplier · F5 batch · Enter next cell · Ctrl+Delete remove line")}
+        side={
+          <>
+            <PartyPanel title="Supplier" name={supplierName ?? undefined} nameTestId="purchase-supplier-name" onChange={() => setChoosing(true)} changeTestId="purchase-change-supplier">
+              {supplier && <p>{supplier.gstin ? `GSTIN ${supplier.gstin}` : "No GSTIN"}</p>}
+              <p>{[form.watch("supplierInvoiceNo") && `Bill ${form.watch("supplierInvoiceNo")}`, invoiceDate && formatDate(invoiceDate)].filter(Boolean).join(" · ")}</p>
+              {dueDate && <p>Due {formatDate(dueDate)}</p>}
+            </PartyPanel>
+            <PosPanel title="Charges, bill total and notes (optional)" className="gap-2.5">
+              <FieldRow className="grid-cols-2 gap-x-3">
+            <Field label="Freight" error={errors.freight?.message}>
+              <Input inputMode="decimal" maxLength={12} autoComplete="off" placeholder="0.00" className="text-right font-mono" data-testid="purchase-freight" {...form.register("freight")} />
+            </Field>
+            <Field label="Other charges" error={errors.otherCharges?.message}>
+              <Input inputMode="decimal" maxLength={12} autoComplete="off" placeholder="0.00" className="text-right font-mono" data-testid="purchase-other-charges" {...form.register("otherCharges")} />
+            </Field>
+            <Field label="Supplier bill total" className="col-span-2">
+              <Input inputMode="decimal" maxLength={15} autoComplete="off" placeholder="As printed" className="text-right font-mono" value={billTotal} onChange={(e) => setBillTotal(e.target.value)} data-testid="purchase-bill-total" />
+            </Field>
+              </FieldRow>
+            <Field label="Notes" error={errors.notes?.message}>
+              <Textarea rows={1} {...form.register("notes")} />
+            </Field>
+            </PosPanel>
+          </>
+        }
+        totals={[
+          { label: `Gross · ${lines.fields.length}${maxLines ? ` of ${maxLines}` : ""} ${lines.fields.length === 1 && !maxLines ? "line" : "lines"}`, value: formatMoney(estimate.gross), testId: "estimate-gross" },
+          { label: "Quantity", value: `${estimate.qty} + ${estimate.free} free` },
+          { label: "Discounts", value: formatMoney(estimate.discount) },
+          { label: "Taxable value", value: formatMoney(estimate.taxable), testId: "estimate-taxable" },
+          ...estimate.rates.map((x) => ({ label: `GST ${x.rate}% on ${formatMoney(x.taxable)}`, value: formatMoney(x.gst) })),
+          ...(estimate.complete ? [] : [{ label: "Other GST", value: "Worked out on save" }]),
+          { label: "Freight and other charges", value: formatMoney(estimate.charges) },
+        ]}
+        totalsTestId="purchase-estimate"
+        totalLabel={estimate.complete ? "Estimated total" : "Total before missing GST"}
+        total={formatMoney(estimate.total)}
+        totalTestId="estimate-total"
+        note={
+          <>
+            <p>Round-off and the final total are set when you save. The bill&rsquo;s scan is attached after saving.</p>
+            {lines.fields.length > 0 && estimate.complete && <BillTotalCheck billTotal={billTotal} total={estimate.total} />}
+          </>
+        }
+        problems={problems}
+        submitLabel="Save draft"
+        submitTestId="purchase-save"
+        saving={isSubmitting}
+        data-testid="purchase-entry"
+      >
+        {(lines.fields.length > 0 || supplierId) && (
+          <>
+            {lines.fields.length === 0 ? (
+              <div className="px-4 py-16 text-center text-[13.5px] text-ink-3">
+                <p className="font-medium text-ink">No items yet</p>
+                <p>Search above or scan a barcode to add the first medicine.</p>
               </div>
-              <span className="text-[12.5px] text-ink-3">
-                {[supplier?.gstin ? `GSTIN ${supplier.gstin}` : supplier && "No GSTIN", drugLicence && `Drug licence valid till ${formatDate(drugLicence)}`, supplier?.phone].filter(Boolean).join(" · ")}
-              </span>
-            </div>
-          ) : (
+            ) : wide ? (
+          <EntryLinesGrid form={form} rows={lines.fields} estimates={estimate.lines} gstRates={gstRates} items={items} agreed={agreed} onRemove={removeLine} onDone={() => medicineInput.current?.focus()} />
+        ) : (
+          <ul onKeyDown={onLinesKey} className="flex flex-col divide-y divide-line border-t border-line">
+            {lines.fields.map((l, i) => (
+              <PurchaseLineRow key={l.id} form={form} index={i} agreed={agreed.get(l.itemId)} onRemove={() => removeLine(i)} />
+            ))}
+          </ul>
+        )}
+            {supplierId && <div className="border-t border-line p-4 sm:p-5"><RateContractsPanel supplierId={supplierId} /></div>}
+          </>
+        )}
+      </BillingFrame>
+      <BillingSetupDialog
+        open={choosing}
+        started={started}
+        title="New purchase invoice"
+        changeTitle="Supplier and bill"
+        description="Choose the supplier and enter their bill number, then add the medicines."
+        startLabel="Create invoice"
+        onStart={() => void startEntry()}
+        onClose={() => {
+          if (!started) return router.push(INVOICES_HREF);
+          setChoosing(false);
+          toSearch();
+        }}
+        data-testid="purchase-setup"
+        startTestId="purchase-start"
+      >
+        {supplierName ? (
+          <PickedParty label="Supplier" name={supplierName} onChange={changeSupplier} testId="purchase-supplier">
+            <PartyFacts facts={[
+              ["GSTIN", supplier ? (supplier.gstin ?? "Not saved") : "…"],
+              ["Drug licence", supplier ? (drugLicence ? `Valid till ${formatDate(drugLicence)}` : "Not saved") : "…"],
+              ["Credit days", supplier ? (supplier.creditDays ?? "Not set") : "…"],
+              ["Due date", dueDate ? formatDate(dueDate) : "—"],
+            ]} />
+          </PickedParty>
+        ) : (
             <SearchPicker
               label="Supplier"
               placeholder="Search by name, code, GSTIN or phone"
@@ -219,10 +347,9 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
               searching={supplierHits.isFetching}
               active
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
-              emptyText="No active supplier matches."
+              emptyText="No active supplier matches." emptyAdd="supplier"
               fieldError={errors.supplierId?.message}
               inputRef={supplierInput}
-              floating
               required
               onPick={(id) => {
                 setSupplierName(supplierList?.find((s) => s.id === id)?.name ?? "");
@@ -230,9 +357,9 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
                 form.setFocus("supplierInvoiceNo");
               }}
             />
-          )}
-        </div>
-        <ReadOnly label="Purchase number" value="Assigned on save" />
+        )}
+        {notices}
+        <FieldRow className="sm:grid-cols-2">
         {branches.length > 1 ? (
           <Field label="Receive into (branch)" required error={errors.branchId?.message}>
             <Controller control={form.control} name="branchId" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: b.name ?? "" }))} />} />
@@ -246,78 +373,8 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
         <Field label="Supplier invoice date" required error={errors.supplierInvoiceDate?.message}>
           <Controller control={form.control} name="supplierInvoiceDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} max={today()} />} />
         </Field>
-        <ReadOnly label="Credit days" value={supplier?.creditDays == null ? "—" : supplier.creditDays} hint="From the supplier master" />
-        <ReadOnly label="Due date" value={supplier?.creditDays == null || !invoiceDate ? "—" : formatDate(addDays(invoiceDate, supplier.creditDays))} hint="Bill date + credit days" />
-      </Card>
-      <section aria-label="Lines" className="rounded-card border border-line bg-raised">
-        <div className="flex flex-wrap items-end gap-3 px-4 py-3.5">
-          <div className="min-w-0 max-w-xl flex-1 basis-64">
-        <SearchPicker
-          label="Add a medicine"
-          hint="Search by name, salt, code or barcode, then press Enter."
-          placeholder="Search a medicine"
-          testId="purchase-medicine-picker"
-          text={medicineText}
-          onTextChange={setMedicineText}
-          hits={medicineHits?.map((i) => ({ id: i.id ?? "", title: i.name ?? "", code: i.code, detail: i.manufacturerName }))}
-          searching={medicines.isFetching}
-          active={Boolean(medicineQ)}
-          error={medicines.isError ? problemMessage(medicines.error, "Couldn't search the medicines.") : null}
-          emptyText="No active medicine matches."
-          onPick={addLine}
-          inputRef={medicineInput}
-          floating
-        />
-          </div>
-          <span className="pb-2 text-[12.5px] text-ink-3" data-testid="purchase-line-count">{`${lines.fields.length}${maxLines ? ` of ${maxLines}` : ""} ${lines.fields.length === 1 && !maxLines ? "line" : "lines"}`}</span>
-        </div>
-        {lines.fields.length === 0 ? (
-          <div className="border-t border-line px-4 py-10 text-center text-[13.5px] text-ink-3">
-            <p className="font-medium text-ink">No items yet</p>
-            <p>Search above or scan a barcode to add the first medicine.</p>
-          </div>
-        ) : wide ? (
-          <EntryLinesGrid form={form} rows={lines.fields} estimates={estimate.lines} gstRates={gstRates} items={items} agreed={agreed} onRemove={removeLine} onDone={() => medicineInput.current?.focus()} />
-        ) : (
-          <ul onKeyDown={onLinesKey} className="flex flex-col divide-y divide-line border-t border-line">
-            {lines.fields.map((l, i) => (
-              <PurchaseLineRow key={l.id} form={form} index={i} agreed={agreed.get(l.itemId)} onRemove={() => removeLine(i)} />
-            ))}
-          </ul>
-        )}
-        {errors.lines?.message && <p role="alert" className="border-t border-line px-4 py-2.5 text-[12.5px] text-critical">{errors.lines.message}</p>}
-      </section>
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
-        <Card>
-          <h2 className="mb-3 text-[14px] font-medium text-ink">Charges, bill total and notes</h2>
-          <div className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2">
-            <Field label="Freight" optional hint="Billed without GST; shared over the lines into each batch's cost." error={errors.freight?.message}>
-              <Input inputMode="decimal" maxLength={12} autoComplete="off" placeholder="0.00" className="text-right font-mono" data-testid="purchase-freight" {...form.register("freight")} />
-            </Field>
-            <Field label="Other charges" optional hint="Packing, loading and the like." error={errors.otherCharges?.message}>
-              <Input inputMode="decimal" maxLength={12} autoComplete="off" placeholder="0.00" className="text-right font-mono" data-testid="purchase-other-charges" {...form.register("otherCharges")} />
-            </Field>
-            <Field label="Supplier bill total" optional hint="If entered, it must match the lines. It isn't saved.">
-              <Input inputMode="decimal" maxLength={15} autoComplete="off" placeholder="As printed" className="text-right font-mono" value={billTotal} onChange={(e) => setBillTotal(e.target.value)} data-testid="purchase-bill-total" />
-            </Field>
-            <ReadOnly label="Supplier bill scan or PDF" value="Attach it after saving" />
-            <Field label="Notes" optional error={errors.notes?.message} className="sm:col-span-2">
-              <Textarea rows={2} {...form.register("notes")} />
-            </Field>
-          </div>
-        </Card>
-        <EntryTotals estimate={estimate} lineCount={lines.fields.length} billTotal={billTotal} />
-      </div>
-      {form.watch("supplierId") && <RateContractsPanel supplierId={form.watch("supplierId")} />}
-      <div className="sticky bottom-0 z-10 -mx-4 mt-auto flex flex-wrap items-center gap-3 border-t border-line bg-paper px-4 py-3 sm:-mx-6 sm:px-6">
-        <span role="status" className={problems ? "text-[13px] text-critical" : "text-[13px] text-ink-3"}>
-          {problems ? `${problems} ${problems === 1 ? "thing" : "things"} to fix` : isDirty ? "Unsaved changes" : "No changes yet"}
-        </span>
-        <span className="ml-auto hidden text-[12.5px] text-ink-3 lg:block">{keyText("F2 medicine · F3 supplier · F5 batch · Enter next cell · Ctrl+Delete remove line")}</span>
-        <Button type="submit" className="ml-auto lg:ml-0" loading={isSubmitting} data-testid="purchase-save">
-          Save draft <span aria-hidden className="font-mono text-[11px] opacity-70">F10</span>
-        </Button>
-      </div>
+        </FieldRow>
+      </BillingSetupDialog>
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}
@@ -328,7 +385,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
         tone="destructive"
         onConfirm={() => router.push(INVOICES_HREF)}
       />
-    </form>
+    </>
   );
 }
 

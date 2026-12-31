@@ -78,7 +78,7 @@ function Summary({ voucher: v }: { voucher: GiftVoucher }) {
             <dd className="text-ink">{[v.recipient, v.partyName].filter(Boolean).join(" · ")}</dd>
           </>
         )}
-        <dt className="text-ink-3">Sold at</dt>
+        <dt className="text-ink-3">{v.fromReturn ? "Goods returned at" : "Sold at"}</dt>
         <dd className="text-ink">{v.branchName}</dd>
       </dl>
     </div>
@@ -96,7 +96,7 @@ function History({ voucher }: { voucher: GiftVoucher }) {
               <span className="block text-ink">{entryLabel(e.kind)}{e.docNo ? ` ${e.docNo}` : ""}</span>
               <span className="block text-[12px] text-ink-3">{[formatDate(e.on ?? ""), e.reference, e.note].filter(Boolean).join(" · ")}</span>
             </span>
-            <span className="tabular-nums text-ink">{e.kind === "SALE" ? "" : "−"}{formatMoney(e.amount)}</span>
+            <span className="tabular-nums text-ink">{e.kind === "SALE" || e.kind === "RETURN" ? "" : "−"}{formatMoney(e.amount)}</span>
           </li>
         ))}
       </ul>

@@ -1,7 +1,6 @@
 package com.setupsworks.marunthagam.modules.returns.domain;
 
 import java.time.LocalDate;
-import java.util.Locale;
 
 /**
  * Pure rules of the credit notes list (RET-02). No Spring, no database, so they are easy to unit test. Rules chosen by
@@ -37,10 +36,5 @@ public final class SalesCreditNoteRules {
     /** A blank status or settlement from the query string means "no filter". */
     public static String blankToNull(String text) {
         return text == null || text.isBlank() ? null : text.trim();
-    }
-
-    /** The LIKE pattern for a typed search: case-insensitive "contains", with the wildcards escaped. */
-    public static String likePattern(String search) {
-        return "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
     }
 }

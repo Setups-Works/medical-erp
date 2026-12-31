@@ -217,7 +217,9 @@ public class StatementService {
                                 + ". The closing balance is " + properties.currencyLabel() + " " + l.closing()
                                 + ".\n\nIf anything looks different from your records, please tell us.\n\n" + company,
                         company, null, List.of(new EmailSender.Attachment(
-                                fileName(kind, l.partyName(), req.from(), req.to()), "application/pdf", b.pdf()))));
+                                fileName(kind, l.partyName(), req.from(), req.to()), "application/pdf", b.pdf())))
+                        .using("ACCOUNT_STATEMENT", EmailSender.values("partyName", l.partyName(), "business", company,
+                                "period", period, "closingBalance", properties.currencyLabel() + " " + l.closing())));
             } else {
                 whatsapp.send(new WhatsAppSender.OutgoingWhatsApp("+91" + c.phone(), properties.whatsappTemplate(),
                         List.of(l.partyName(), period, properties.currencyLabel() + " " + l.closing()),

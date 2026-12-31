@@ -1,20 +1,23 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import type { SalesOrderDetail } from "@marunthagam/api-client";
 import { Button, Callout, Sheet, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney, StatusText } from "@marunthagam/ui";
 import { SendTextButton } from "@/components/SendTextButton";
 import { problemMessage } from "@/lib/problem";
-import { useSalesOrder } from "../queries";
-import { canCancel, canConfirm, salesOrderStatus } from "../utils";
+import { useSalesOrder, useSalesOrderOptions } from "../queries";
+import { canCancel, canConfirm, canEdit, editSalesOrderHref, salesOrderStatus } from "../utils";
 
 /**
  * Read-only look at one order in the side drawer: who and where, the dates, the source, the notes, every line with its
  * free quantity, discount and amount, the subtotal, the credit position it was confirmed under, and, for people who can
- * manage orders, Confirm and Cancel. Fetched only while open.
+ * manage orders, Confirm, Change (a draft) and Cancel. Fetched only while open.
  */
 export function SalesOrderDrawer({ id, onClose, canManage, onConfirm, onCancel }: { id: string | null; onClose: () => void; canManage: boolean; onConfirm: (o: SalesOrderDetail) => void; onCancel: (o: SalesOrderDetail) => void }) {
   const order = useSalesOrder(id);
   const o = order.data;
+  const router = useRouter();
+  const options = useSalesOrderOptions(canManage && id !== null);
   const status = salesOrderStatus(o?.status);
   return (
     <Sheet open={id !== null} onOpenChange={(open) => !open && onClose()} title={o?.docNo ? `Sales order ${o.docNo}` : "Sales order"} description={o?.customer?.name}>
@@ -46,6 +49,11 @@ export function SalesOrderDrawer({ id, onClose, canManage, onConfirm, onCancel }
                 {canConfirm(o.status) && (
                   <Button size="sm" onClick={() => onConfirm(o)} data-testid="so-drawer-confirm">
                     Confirm
+                  </Button>
+                )}
+                {o.id && canEdit(o, options.data?.sources) && (
+                  <Button size="sm" variant="outline" onClick={() => router.push(editSalesOrderHref(o.id ?? ""))} data-testid="so-drawer-edit">
+                    Change
                   </Button>
                 )}
                 {canCancel(o.status) && (
@@ -98,7 +106,7 @@ export function SalesOrderDrawer({ id, onClose, canManage, onConfirm, onCancel }
           <p className="text-right text-[14px] font-medium text-ink">
             Subtotal <span className="ml-2 font-mono tabular-nums" data-testid="so-drawer-subtotal">{formatMoney(o.subtotal)}</span>
           </p>
-          <p className="text-[12.5px] text-ink-3">Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Editing a draft is not built yet.</p>
+          <p className="text-[12.5px] text-ink-3">Rates are before GST. The order is not a tax document; the invoice is made at dispatch. Pack and dispatch it from Delivery challans. Only a draft can be changed.</p>
         </div>
       )}
     </Sheet>

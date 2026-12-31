@@ -28,7 +28,7 @@ import org.springframework.stereotype.Repository;
 public class HelpStore {
 
     public record CallRow(UUID id, String status, LocalDate preferredDate, String window, String phone, String language,
-            String note, Instant requestedAt, long version) {
+            String note, Instant requestedAt, long version, String helperName, Instant scheduledAt) {
     }
 
     /** {@code active} and {@code timeLeftSeconds} are computed by the database for this very statement. */
@@ -50,12 +50,12 @@ public class HelpStore {
     }
 
     private static final String CALL_COLUMNS = "id, status, preferred_date, time_window, phone, language, note, "
-            + "requested_at, version";
+            + "requested_at, version, helper_name, scheduled_at";
 
     private static final RowMapper<CallRow> CALL = (rs, n) -> new CallRow(rs.getObject("id", UUID.class),
             rs.getString("status"), rs.getObject("preferred_date", LocalDate.class), rs.getString("time_window"),
             rs.getString("phone"), rs.getString("language"), rs.getString("note"), instant(rs, "requested_at"),
-            rs.getLong("version"));
+            rs.getLong("version"), rs.getString("helper_name"), instant(rs, "scheduled_at"));
 
     private static final String GRANT_COLUMNS = "id, scope, granted_to_kind, partner_code, status, "
             + "(status = 'ACTIVE' and expires_at > now()) as active, duration_hours, granted_at, granted_by, expires_at, "
@@ -98,7 +98,7 @@ public class HelpStore {
 
     public Optional<CallRow> openCall(UUID tenantId) {
         return jdbc.query("select " + CALL_COLUMNS + " from help_call_request where tenant_id = :tenantId "
-                + "and status = 'REQUESTED'", tenant(tenantId), CALL).stream().findFirst();
+                + "and status in ('REQUESTED', 'SCHEDULED')", tenant(tenantId), CALL).stream().findFirst();
     }
 
     public Optional<CallRow> call(UUID tenantId, UUID id) {
@@ -125,7 +125,7 @@ public class HelpStore {
         return jdbc.update("""
                 update help_call_request set status = 'CANCELLED', cancelled_at = now(), cancelled_by = :by,
                     updated_at = now(), updated_by = :by, version = version + 1
-                where tenant_id = :tenantId and id = :id and version = :version and status = 'REQUESTED'""",
+                where tenant_id = :tenantId and id = :id and version = :version and status in ('REQUESTED', 'SCHEDULED')""",
                 tenant(tenantId).addValue("id", id).addValue("version", version).addValue("by", by)) == 1;
     }
 

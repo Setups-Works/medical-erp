@@ -91,10 +91,10 @@ public class CustomerOutstandingService {
             String bucketLabel) {
     }
 
-    /** {@code overdue} + {@code notYetDue} = {@code outstanding} when the side is DR; {@code outstanding} is the whole balance as of the date. */
+    /** {@code overdue} + {@code notYetDue} = {@code outstanding} when the side is DR; {@code outstanding} is the whole balance as of the date; {@code overdueCount} is how many open invoices are past their due date (an undated opening balance is not one). */
     @Schema(name = "CustomerOutstandingTotals")
     public record OutstandingTotals(String invoiced, String creditNotes, String outstanding, String outstandingSide,
-            String overdue, String notYetDue, String unappliedCredit) {
+            String overdue, String notYetDue, String unappliedCredit, long overdueCount) {
     }
 
     @Schema(name = "CustomerOutstandingBucket")
@@ -217,7 +217,8 @@ public class CustomerOutstandingService {
                 new OutstandingTotals(SupplierLedgerMaths.money(invoiced).toPlainString(),
                         SupplierLedgerMaths.money(credited).toPlainString(), balance.abs().toPlainString(),
                         CustomerLedgerMaths.side(balance), SupplierLedgerMaths.money(overdue).toPlainString(),
-                        notYetDue.toPlainString(), ageing.unappliedCredit().toPlainString()),
+                        notYetDue.toPlainString(), ageing.unappliedCredit().toPlainString(),
+                        open.stream().filter(i -> i.daysOverdue() > 0).count()),
                 new OutstandingAgeing(ageing.buckets().stream().map(b -> new OutstandingBucket(b.label(), b.fromDays(),
                         b.toDays(), b.amount().toPlainString())).toList(), ageing.total().toPlainString()),
                 branches, notes(openingRecorded, branchId != null, openingStillOpen, opening),

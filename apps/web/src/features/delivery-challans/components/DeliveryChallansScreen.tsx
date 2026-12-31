@@ -15,6 +15,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { CHALLAN_PAGE_SIZE, useChallanOptions, useChallans, useShipments } from "../queries";
 import { NEW_CHALLAN_HREF, STATUSES, challanErrorMessage, challanStatus, statusFromQuery, type ChallanRef } from "../utils";
 import { ChallanActionDialog, type ChallanAction } from "./ChallanActionDialog";
+import { ChallanInvoiceSheet } from "./ChallanInvoiceSheet";
 import { ChallanDrawer } from "./ChallanDrawer";
 import { ChallansList, type ChallanRowAction } from "./ChallansList";
 import { PodReport } from "./PodReport";
@@ -40,6 +41,8 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
   const area = useDocEyebrow("Sales");
   const canView = permissions.has("sales.challan.view");
   const canManage = permissions.has("sales.challan.manage");
+  const canInvoice = permissions.has("sales.order.fulfil");
+  const [invoicing, setInvoicing] = useState<DeliveryChallanDetail | null>(null);
   const [view, setView] = useState("register");
   const [status, setStatus] = useState(fromQuery ?? (register ? "PACKED" : ALL));
   const [search, setSearch] = useState("");
@@ -126,7 +129,7 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
         footer={<Pagination page={page} size={CHALLAN_PAGE_SIZE} totalItems={challans.data?.totalItems ?? 0} totalPages={challans.data?.totalPages ?? 0} onPageChange={setPage} busy={challans.isFetching} noun="challans" />}
         note={
           <span data-testid="dc-not-built">
-          Scan the packed items before they leave under <Link href="/wholesale/dispatch/check/" className="underline underline-offset-2 hover:text-ink">Dispatch checking</Link>. The tax invoice is raised from the sales order.
+          Scan the packed items before they leave under <Link href="/wholesale/dispatch/check/" className="underline underline-offset-2 hover:text-ink">Dispatch checking</Link>. Open a sent challan to raise its tax invoice.
           </span>
         }
       >
@@ -154,7 +157,8 @@ export function DeliveryChallansScreen({ variant }: { variant: "challans" | "dis
         )}
       </ListPage>
 
-      <ChallanDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} onDispatch={(c) => act("dispatch", c)} onLr={(c) => act("lr", c)} onDeliver={(c) => act("deliver", c)} onCancel={(c) => act("cancel", c)} />
+      <ChallanDrawer id={openId} onClose={() => setOpenId(null)} canManage={canManage} onDispatch={(c) => act("dispatch", c)} onLr={(c) => act("lr", c)} onDeliver={(c) => act("deliver", c)} onCancel={(c) => act("cancel", c)} onInvoice={canInvoice ? (c) => { setOpenId(null); setInvoicing(c); } : undefined} />
+      <ChallanInvoiceSheet challan={invoicing} onClose={() => setInvoicing(null)} />
       <ChallanActionDialog
         action={action}
         reasonMax={options.data?.reasonMaxLength}

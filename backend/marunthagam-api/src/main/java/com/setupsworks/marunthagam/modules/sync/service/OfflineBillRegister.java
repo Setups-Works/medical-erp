@@ -96,7 +96,7 @@ class OfflineBillRegister implements OfflineBills {
     public Received posted(Envelope e, Check check, UUID invoiceId, String docNo) {
         save(e, check, "POSTED", null, null, invoiceId, docNo);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.DEVICE, e.deviceId(),
-                "Offline bill " + docNo + " accepted"));
+                "Offline " + word(e) + " " + docNo + " accepted"));
         return find(e.key()).orElseThrow();
     }
 
@@ -106,9 +106,9 @@ class OfflineBillRegister implements OfflineBills {
         String text = reasonText == null || reasonText.length() <= 500 ? reasonText : reasonText.substring(0, 500);
         save(e, check, "QUARANTINED", reasonCode, text, null, null);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.DEVICE, e.deviceId(),
-                "Offline bill quarantined: " + reasonCode));
+                "Offline " + word(e) + " quarantined: " + reasonCode));
         InAppNotifier.Notice notice = new InAppNotifier.Notice("OFFLINE_BILL_QUARANTINED",
-                InAppNotifier.Severity.CRITICAL, "An offline bill was quarantined", text, "/admin/devices/");
+                InAppNotifier.Severity.CRITICAL, "An offline " + word(e) + " was quarantined", text, "/admin/devices/");
         recipients.holdersOf(TenantContext.requireTenantId(), DeviceService.MANAGE)
                 .forEach(user -> notifier.notify(user, notice));
         return find(e.key()).orElseThrow();
@@ -143,14 +143,18 @@ class OfflineBillRegister implements OfflineBills {
                 params().addValue("status", status).addValue("limit", LIST_LIMIT), OfflineBillRegister::row);
     }
 
+    private static String word(Envelope e) {
+        return BILL.equals(e.kind()) ? "bill" : "return";
+    }
+
     private void save(Envelope e, Check check, String status, String code, String text, UUID invoiceId,
             String docNo) {
         jdbc.update("""
                 insert into offline_bill (id, tenant_id, device_id, branch_id, issued_at, payload, signature,
-                    signature_ok, status, reason_code, reason_text, invoice_id, doc_no, created_at, created_by,
+                    signature_ok, status, reason_code, reason_text, invoice_id, doc_no, kind, created_at, created_by,
                     updated_at, updated_by)
                 values (:id, :t, :device, :branch, :issued, :payload, :signature, :ok, :status, :code, :text,
-                    :invoice, :docNo, :now, :user, :now, :user)
+                    :invoice, :docNo, :kind, :now, :user, :now, :user)
                 on conflict (id) do update set status = excluded.status, reason_code = excluded.reason_code,
                     reason_text = excluded.reason_text, invoice_id = excluded.invoice_id, doc_no = excluded.doc_no,
                     updated_at = excluded.updated_at, updated_by = excluded.updated_by,
@@ -160,7 +164,7 @@ class OfflineBillRegister implements OfflineBills {
                         .addValue("branch", check.branchId()).addValue("issued", Timestamp.from(e.issuedAt()))
                         .addValue("payload", e.payload()).addValue("signature", e.signature())
                         .addValue("ok", check.signatureOk()).addValue("status", status).addValue("code", code)
-                        .addValue("text", text).addValue("invoice", invoiceId).addValue("docNo", docNo)
+                        .addValue("text", text).addValue("invoice", invoiceId).addValue("docNo", docNo).addValue("kind", e.kind())
                         .addValue("now", Timestamp.from(clock.instant()))
                         .addValue("user", TenantContext.userId().orElse(null)));
     }
@@ -174,6 +178,6 @@ class OfflineBillRegister implements OfflineBills {
                 rs.getObject("branch_id", UUID.class), rs.getTimestamp("issued_at").toInstant(),
                 rs.getString("payload"), rs.getBoolean("signature_ok"), rs.getString("status"),
                 rs.getString("reason_code"), rs.getString("reason_text"), rs.getObject("invoice_id", UUID.class),
-                rs.getString("doc_no"), rs.getString("resolution"), rs.getTimestamp("created_at").toInstant());
+                rs.getString("doc_no"), rs.getString("resolution"), rs.getTimestamp("created_at").toInstant(), rs.getString("kind"));
     }
 }

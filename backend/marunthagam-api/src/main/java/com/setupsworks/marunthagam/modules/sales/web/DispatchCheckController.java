@@ -4,21 +4,19 @@ import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.sales.domain.DispatchCheckRules;
+import com.setupsworks.marunthagam.modules.sales.dto.request.DispatchCheckScanRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DispatchCheckPageResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DispatchCheckResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.DispatchCheckScanResultResponse;
 import com.setupsworks.marunthagam.modules.sales.service.DispatchCheckService;
-import com.setupsworks.marunthagam.modules.sales.service.DispatchCheckService.Detail;
-import com.setupsworks.marunthagam.modules.sales.service.DispatchCheckService.ListPage;
-import com.setupsworks.marunthagam.modules.sales.service.DispatchCheckService.ScanResult;
-import com.setupsworks.marunthagam.modules.sales.domain.SalesOrderRules;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,9 +31,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Dispatch checking (WHS-19). Thin: validates, calls the service. Permissions are checked in the service. */
+/** Dispatch checking (WHS-19). Thin: validates, calls the service. The permission is checked here. */
 @RestController
 @RequestMapping(path = "/api/v1/dispatch-checks", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.dispatch-check.view")
 @Tag(name = "Dispatch checks", description = "Scan every medicine and batch of a packed delivery challan against the "
         + "challan before it leaves. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED. Quantities "
         + "are decimal text with 3 decimals.")
@@ -53,7 +52,7 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "400", description = "SALES_DISPATCH_CHECK_STATUS_INVALID")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    ListPage list(@RequestParam(required = false) @Size(max = 20) String status) {
+    DispatchCheckPageResponse list(@RequestParam(required = false) @Size(max = 20) String status) {
         return service.list(status);
     }
 
@@ -63,7 +62,7 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_DISPATCH_CHECK_NOT_FOUND (also another tenant's check)")
     @GetMapping("/{id}")
-    ResponseEntity<Detail> get(@PathVariable UUID id) {
+    ResponseEntity<DispatchCheckResponse> get(@PathVariable UUID id) {
         return ok(service.get(id));
     }
 
@@ -73,7 +72,7 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_DISPATCH_CHECK_NOT_FOUND")
     @GetMapping("/by-challan/{challanId}")
-    ResponseEntity<Detail> byChallan(@PathVariable UUID challanId) {
+    ResponseEntity<DispatchCheckResponse> byChallan(@PathVariable UUID challanId) {
         return ok(service.forChallan(challanId));
     }
 
@@ -84,9 +83,10 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "SALES_CHALLAN_NOT_FOUND (also another tenant's challan)")
     @ApiResponse(responseCode = "422", description = "SALES_DISPATCH_CHECK_NOT_PACKED, SALES_DISPATCH_CHECK_BRANCH_INVALID")
+    @RequiresPermission("sales.dispatch-check.manage")
     @PostMapping(path = "/by-challan/{challanId}")
-    ResponseEntity<Detail> start(@PathVariable UUID challanId) {
-        Detail d = service.start(challanId);
+    ResponseEntity<DispatchCheckResponse> start(@PathVariable UUID challanId) {
+        DispatchCheckResponse d = service.start(challanId);
         return ResponseEntity.status(HttpStatus.CREATED).location(URI.create("/api/v1/dispatch-checks/" + d.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
@@ -102,9 +102,10 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "404", description = "SALES_DISPATCH_CHECK_NOT_FOUND, SALES_DISPATCH_CHECK_ITEM_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "SALES_DISPATCH_CHECK_CLOSED")
     @ApiResponse(responseCode = "422", description = "SALES_DISPATCH_CHECK_BATCH_UNKNOWN")
+    @RequiresPermission("sales.dispatch-check.manage")
     @PostMapping(path = "/{id}/scans", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ScanResult scan(@PathVariable UUID id, @Valid @RequestBody ScanRequest r) {
-        return service.scan(id, new DispatchCheckService.NewScan(r.code(), r.batchNo(), r.qty()));
+    DispatchCheckScanResultResponse scan(@PathVariable UUID id, @Valid @RequestBody DispatchCheckScanRequest r) {
+        return service.scan(id, r);
     }
 
     @Operation(summary = "Remove a scan",
@@ -114,8 +115,9 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED, SALES_DISPATCH_CHECK_SCAN_NOT_YOURS")
     @ApiResponse(responseCode = "404", description = "SALES_DISPATCH_CHECK_NOT_FOUND, SALES_DISPATCH_CHECK_SCAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "SALES_DISPATCH_CHECK_CLOSED")
+    @RequiresPermission("sales.dispatch-check.manage")
     @DeleteMapping("/{id}/scans/{scanId}")
-    ResponseEntity<Detail> removeScan(@PathVariable UUID id, @PathVariable UUID scanId) {
+    ResponseEntity<DispatchCheckResponse> removeScan(@PathVariable UUID id, @PathVariable UUID scanId) {
         return ok(service.removeScan(id, scanId));
     }
 
@@ -128,21 +130,15 @@ class DispatchCheckController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, SALES_DISPATCH_CHECK_CLOSED")
     @ApiResponse(responseCode = "422", description = "SALES_DISPATCH_CHECK_MISMATCH")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("sales.dispatch-check.manage")
     @PostMapping("/{id}/complete")
-    ResponseEntity<Detail> complete(@PathVariable UUID id,
+    ResponseEntity<DispatchCheckResponse> complete(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        return ok(service.complete(id, ifMatch));
+        return ok(service.complete(id, Versions.fromIfMatch(ifMatch)));
     }
 
-    private static ResponseEntity<Detail> ok(Detail d) {
+    private static ResponseEntity<DispatchCheckResponse> ok(DispatchCheckResponse d) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
 
-    @Schema(name = "DispatchCheckScanRequest")
-    record ScanRequest(
-            @NotBlank @Size(max = 48) @Schema(description = "Barcode or item code, as the scanner reads it") String code,
-            @NotBlank @Size(max = DispatchCheckRules.BATCH_MAX) String batchNo,
-            @Pattern(regexp = SalesOrderRules.QTY_PATTERN, message = SalesOrderRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text; leave out for 1") String qty) {
-    }
 }

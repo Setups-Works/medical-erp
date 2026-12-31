@@ -84,6 +84,8 @@ public class OnboardingService implements OnboardingSteps {
     private final EditionService editions;
     private final com.setupsworks.marunthagam.modules.subscription.api.EntitlementGuard entitlements;
 
+    private final DefaultNumberSeries defaultSeries;
+
     OnboardingService(TenantRepository tenants, CompanyRepository companies, LicenceRepository licences,
             BranchRepository branches, FinancialYearRepository financialYears, TenantSettingRepository settings,
             OnboardingProgressRepository progress, LookupOptionRepository options,
@@ -92,7 +94,9 @@ public class OnboardingService implements OnboardingSteps {
             TenantService tenantService, List<GoLiveCheck> goLiveChecks, ApplicationEventPublisher events,
             OnboardingProperties properties, AuditRecorder audit, TenantSettingsService tenantSettings,
             Clock clock, CompanyRules companyRules, EditionService editions,
-            com.setupsworks.marunthagam.modules.subscription.api.EntitlementGuard entitlements) {
+            com.setupsworks.marunthagam.modules.subscription.api.EntitlementGuard entitlements,
+            DefaultNumberSeries defaultSeries) {
+        this.defaultSeries = defaultSeries;
         this.entitlements = entitlements;
         this.companyRules = companyRules;
         this.editions = editions;
@@ -392,6 +396,7 @@ public class OnboardingService implements OnboardingSteps {
         branches.save(b);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BRANCH, b.getId(), "Added branch " + d.name())
                 .after(d));
+        defaultSeries.addMissing(tenant.getId());
         mark(tenant.getId(), "BRANCHES", DONE);
         return new BranchView(b.getId(), b.isHeadOffice(), b.details());
     }
@@ -455,6 +460,7 @@ public class OnboardingService implements OnboardingSteps {
         fy.update(start, end, booksStart);
         fy.touched(by, now);
         financialYears.save(fy);
+        defaultSeries.addMissing(tenant.getId());
         mark(tenant.getId(), "BOOKS", DONE);
         events.publishEvent(new CompanySetUp(tenant.getId()));
         Books after = toBooks(start, end, booksStart);

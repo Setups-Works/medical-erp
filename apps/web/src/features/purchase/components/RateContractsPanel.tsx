@@ -70,7 +70,7 @@ export function RateContractsPanel({ supplierId }: { supplierId: string }) {
           {form.watch("itemId") ? (
             <p className="text-[13.5px] font-medium text-ink">{form.watch("itemName")} <Button type="button" variant="ghost" size="sm" onClick={() => form.setValue("itemId", "")}>Change</Button></p>
           ) : (
-            <SearchPicker label="Medicine" placeholder="Search a medicine" testId="contract-medicine" text={text} onTextChange={setText} hits={q ? medicines.data?.items?.map((i) => ({ id: i.id ?? "", title: i.name ?? "", code: i.code, detail: i.manufacturerName })) : undefined} searching={medicines.isFetching} active={Boolean(q)} error={null} emptyText="No active medicine matches." fieldError={errors.itemId?.message} inputRef={picker}
+            <SearchPicker label="Medicine" placeholder="Search a medicine" testId="contract-medicine" text={text} onTextChange={setText} hits={q ? medicines.data?.items?.map((i) => ({ id: i.id ?? "", title: i.name ?? "", code: i.code, detail: i.manufacturerName })) : undefined} searching={medicines.isFetching} active={Boolean(q)} error={null} emptyText="No active medicine matches." emptyAdd="medicine" fieldError={errors.itemId?.message} inputRef={picker}
               onPick={(id) => { form.setValue("itemId", id, { shouldValidate: true }); form.setValue("itemName", medicines.data?.items?.find((i) => i.id === id)?.name ?? ""); setText(""); }} />
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">

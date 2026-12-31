@@ -124,7 +124,7 @@ public class InvitationService {
         UUID tenantId = TenantContext.requireTenantId();
         List<RoleOption> roleOptions = roles.findVisible(tenantId).stream().filter(RoleDefinition::isInvitable)
                 .map(r -> new RoleOption(r.getCode(), r.getLabel())).toList();
-        List<BranchOption> branches = branchDirectory.branches(tenantId).stream().map(InvitationService::option)
+        List<BranchOption> branches = branchDirectory.open(tenantId).stream().map(InvitationService::option)
                 .toList();
         return new TeamOptions(roleOptions, branches, smsSender.enabled(), properties.ttl().toDays());
     }
@@ -344,13 +344,15 @@ public class InvitationService {
                     %s
 
                     The link works for %d days. If you weren't expecting this, ignore this email.
-                    """.formatted(invitation.getFullName(), from, roleLabel, link, days));
+                    """.formatted(invitation.getFullName(), from, roleLabel, link, days))
+                    .using("TEAM_INVITATION", EmailSender.values("name", invitation.getFullName(), "business", business,
+                            "invitedBy", from, "role", roleLabel, "days", days), link);
             afterCommit(() -> emailSender.send(email));
         }
-        if (invitation.getMobile() != null && smsSender.enabled()) {
+        if (invitation.getMobile() != null && smsSender.ready(SmsSender.INVITATION)) {
             String template = "%s invited you to Marunthagam as %s. Join: %s (valid %d days)";
             // The log-only channel prints logText, so the link token never reaches a log file.
-            OutgoingSms sms = new OutgoingSms(invitation.getMobile(),
+            OutgoingSms sms = OutgoingSms.platform(SmsSender.INVITATION, invitation.getMobile(),
                     template.formatted(business, roleLabel, link, days),
                     template.formatted(business, roleLabel, "[invite link]", days));
             afterCommit(() -> smsSender.send(sms));

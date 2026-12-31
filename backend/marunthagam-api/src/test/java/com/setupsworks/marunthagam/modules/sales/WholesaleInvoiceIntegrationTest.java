@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import com.jayway.jsonpath.JsonPath;
@@ -142,7 +143,8 @@ class WholesaleInvoiceIntegrationTest {
     private String postedInvoice(SignedUp o, Stock s, String extra) throws Exception {
         String created = call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(invoiceBody(s, extra)), o).andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String id = JsonPath.read(created, "$.id");
-        call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk())
+                .andExpect(jsonPath("$.version").value(1)); // what the paper keeps is no second change
         return id;
     }
 
@@ -182,7 +184,98 @@ class WholesaleInvoiceIntegrationTest {
             assertThat(gsp.keys).containsOnly("test-gsp-key");
             assertThat(gsp.bodies.getLast()).contains("33ABCDE1234F1Z7");
             get(o.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.lastError").doesNotExist()).andExpect(jsonPath("$.lastOkAt").isNotEmpty());
+
+            // More headers: sealed, never shown, kept when their value is left out, and sent on every call.
+            String more = "{\"einvoiceUrl\":\"%s\",\"cancelUrl\":\"%s\",\"authHeader\":\"X-Api-Key\",\"key\":\"test-gsp-key\",\"extraHeaders\":[%s]}";
+            String urls = more.formatted(gsp.url("/einvoice"), gsp.url("/cancel"), "%s");
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"gstin\"}")), o).andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("GSP_HEADER_INVALID"));
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"Host\",\"value\":\"x\"}")), o).andExpect(status().isUnprocessableEntity());
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"x-api-key\",\"value\":\"x\"}")), o).andExpect(status().isUnprocessableEntity());
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"bad name\",\"value\":\"x\"}")), o).andExpect(status().isBadRequest());
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.formatted("{\"name\":\"gstin\",\"value\":\"33ABCDE1234F1Z7\"},{\"name\":\"x-product\",\"value\":\"EInvoice\"}")), o)
+                    .andExpect(status().isOk()).andExpect(jsonPath("$.extraHeaders[1]").value("x-product")).andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("33ABCDE1234F1Z7"))));
+            call(put("/api/v1/gst-provider").contentType(JSON).content(urls.replace("\"key\":\"test-gsp-key\",", "").formatted("{\"name\":\"gstin\"},{\"name\":\"x-product\",\"value\":\"Changed\"}")), o).andExpect(status().isOk());
+
+            String cancel = WH + "/" + id + "/einvoice/cancel";
+            String body = "{\"reason\":\"DATA_ENTRY\",\"remark\":\"Wrong address\"}";
+            call(post(cancel).contentType(JSON).content(body), other).andExpect(status().isNotFound());
+            call(post(cancel).contentType(JSON).content(body.replace("DATA_ENTRY", "NOPE")), o).andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("EINVOICE_CANCEL_REASON_INVALID"));
+            call(post(cancel).contentType(JSON).content(body.replace("Wrong address", " ")), o).andExpect(status().isBadRequest());
+            // The acknowledgement above is long past, so the window is shut; a fresh one opens it.
+            TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update sales_invoice set einvoice_ack_at = now() - interval '25 hours' where id = ?::uuid", id));
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_CANCEL_TOO_LATE"));
+            TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update sales_invoice set einvoice_ack_at = now() where id = ?::uuid", id));
+            get(o.bearer(), WH + "/" + id).andExpect(jsonPath("$.einvoice.canCancel").value(true)).andExpect(jsonPath("$.einvoice.cancelReasons.length()").value(4));
+            // ClearTax's shape of a refusal, answered as 200.
+            gsp.answer(200, "{\"Success\":\"N\",\"ErrorDetails\":[{\"error_code\":\"9999\",\"error_message\":\"Active e-way bill\"}]}");
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isBadGateway());
+            get(o.bearer(), "/api/v1/gst-provider").andExpect(jsonPath("$.lastError").value("The provider refused it: Active e-way bill"));
+            // The portal's own shape: the answer as text inside Data.
+            gsp.answer(200, "{\"Status\":1,\"Data\":\"{\\\"Irn\\\":\\\"%s\\\",\\\"CancelDate\\\":\\\"2026-12-23 11:15:00\\\"}\"}".formatted("a".repeat(64)));
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isOk()).andExpect(jsonPath("$.cancelledAt").value("2026-12-23T05:45:00Z"))
+                    .andExpect(jsonPath("$.canCancel").value(false)).andExpect(jsonPath("$.canGenerate").value(false)).andExpect(jsonPath("$.irn").value("a".repeat(64)));
+            assertThat(gsp.bodies.getLast()).contains("\"CnlRsn\":\"2\"");
+            assertThat(gsp.headers.getLast().get("Gstin")).containsExactly("33ABCDE1234F1Z7");
+            assertThat(gsp.headers.getLast().get("X-product")).containsExactly("Changed");
+            call(post(cancel).contentType(JSON).content(body), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_CANCELLED"));
+            call(post(WH + "/" + id + "/einvoice"), o).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("EINVOICE_CANCELLED"));
+            get(o.bearer(), "/api/v1/gst/e-invoices?status=CANCELLED").andExpect(jsonPath("$.items[0].status").value("CANCELLED")).andExpect(jsonPath("$.summary.cancelled").value(1)).andExpect(jsonPath("$.summary.made").value(0));
         }
+    }
+
+    private static final String FREE_LINE = "{\"branchId\":\"%s\",\"pharmacistId\":\"%s\",\"saleType\":\"WHOLESALE\",\"printTemplate\":\"A4\",\"compositionScheme\":false,\"partyId\":\"%s\","
+            + "\"lines\":[{\"itemId\":\"%s\",\"batchId\":\"%s\",\"qty\":\"%s\",\"freeQty\":\"%s\",\"discountPct\":\"0\",\"cashDiscountPct\":\"0\",\"specialDiscountPct\":\"0\"}]%s}";
+
+    private String freeBody(Stock s, String qty, String free, String extra) {
+        return FREE_LINE.formatted(s.branch(), s.pharmacist(), s.customer(), s.amox(), s.amoxBatch(), qty, free, extra);
+    }
+
+    /** Free goods cost nothing but leave the stock, and the sums while typing are the sums that are posted. */
+    @Test
+    void freeGoodsLeaveTheStockAtNoCharge() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-free", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-free-b", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        String quote = "{\"branchId\":\"%s\",\"partyId\":\"%s\",\"saleType\":\"WHOLESALE\",\"lines\":[{\"itemId\":\"%s\",\"batchId\":\"%s\",\"qty\":\"5\",\"freeQty\":\"1\"}]}"
+                .formatted(s.branch(), s.customer(), s.amox(), s.amoxBatch());
+        call(post(INV + "/quote").contentType(JSON).content(quote), other).andExpect(status().isBadRequest());
+        call(post(INV + "/quote").contentType(JSON).content(quote), o).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.taxable").value("500.00")).andExpect(jsonPath("$.net").value("560.00")).andExpect(jsonPath("$.taxes.length()").value(1));
+
+        // 6 in stock: 6 billed and 1 free are more than there is.
+        call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(freeBody(s, "6", "1", "")), o)
+                .andExpect(jsonPath("$.code").value("INVENTORY_INSUFFICIENT_STOCK"));
+        String id = draft(o, freeBody(s, "5", "1", ""));
+        call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        assertThat(column(o, id, "grand_total")).isEqualByComparingTo("560");
+        assertThat(column(o, id, "(select sum(qty) from sales_line l where l.invoice_id = sales_invoice.id)")).isEqualByComparingTo("6");
+        assertThat(column(o, id, "(select qty from stock_balance b where b.batch_id = '" + s.amoxBatch() + "')")).isEqualByComparingTo("0");
+    }
+
+    /** A draft has no number until it is posted; saving it again replaces it, and another business never sees it. */
+    @Test
+    void aDraftIsOpenedChangedThrownAwayAndNumberedOnlyWhenPosted() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-draft", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-draft-b", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        String first = draft(o, freeBody(s, "3", "1", ",\"dispatch\":{\"orderNo\":\"PO-7\",\"cases\":2}"));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV).param("status", "DRAFT"), o).andExpect(jsonPath("$.items[0].id").value(first)).andExpect(jsonPath("$.items[0].docNo").doesNotExist());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV), o).andExpect(jsonPath("$.items.length()").value(0));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV + "/drafts/" + first), other).andExpect(status().isNotFound());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(INV + "/drafts/" + first), other).andExpect(status().isConflict());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV + "/drafts/" + first), o).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.lines[0].qty").value("3")).andExpect(jsonPath("$.lines[0].freeQty").value("1")).andExpect(jsonPath("$.dispatch.orderNo").value("PO-7"));
+
+        String second = draft(o, freeBody(s, "2", "", ",\"replacesDraftId\":\"" + first + "\""));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV + "/drafts/" + first), o).andExpect(status().isNotFound());
+        call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(freeBody(s, "2", "", ",\"replacesDraftId\":\"" + first + "\"")), o)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_DRAFT_GONE"));
+        String dropped = draft(o, freeBody(s, "1", "", ""));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(INV + "/drafts/" + dropped), o).andExpect(status().isNoContent());
+        call(post(INV + "/" + second + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV), o).andExpect(jsonPath("$.items[0].docNo").value(org.hamcrest.Matchers.endsWith("1")));
     }
 
     private java.math.BigDecimal column(SignedUp o, String invoiceId, String column) {

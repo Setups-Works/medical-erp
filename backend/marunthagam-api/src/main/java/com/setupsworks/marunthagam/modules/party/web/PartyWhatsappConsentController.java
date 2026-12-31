@@ -2,16 +2,16 @@ package com.setupsworks.marunthagam.modules.party.web;
 
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.party.dto.request.WhatsappConsentRequest;
+import com.setupsworks.marunthagam.modules.party.dto.response.PaymentReminderResponse;
 import com.setupsworks.marunthagam.modules.party.service.PaymentReminderService;
-import com.setupsworks.marunthagam.modules.party.service.PaymentReminderService.ReminderView;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
 
 import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -20,15 +20,14 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A customer's consent to WhatsApp messages. Permissions in the service; tenant from the token. */
+/**
+ * A customer's consent to WhatsApp messages. Whoever adds or corrects a customer, at the counter too, may record what the
+ * customer said. Permissions checked here; tenant from the token.
+ */
 @RestController
 @RequestMapping(path = "/api/v1/parties/{id}/whatsapp-consent", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Payment reminders", description = "When to remind about a party's bills.")
 class PartyWhatsappConsentController {
-
-    @Schema(name = "PartyWhatsappConsentRequest")
-    record PartyWhatsappConsentRequest(@NotNull Boolean agreed) {
-    }
 
     private final PaymentReminderService service;
 
@@ -41,7 +40,8 @@ class PartyWhatsappConsentController {
     @ApiResponse(responseCode = "404", description = "PARTY_NOT_FOUND")
     @ApiResponse(responseCode = "422", description = "PARTY_REMINDER_PHONE_REQUIRED, PARTY_REMINDER_SMS_CUSTOMER_ONLY")
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ReminderView setPartyWhatsappConsent(@PathVariable UUID id, @Valid @RequestBody PartyWhatsappConsentRequest r) {
+    @RequiresPermission({ "party.reminder.manage", "party.customer.create" })
+    PaymentReminderResponse setPartyWhatsappConsent(@PathVariable UUID id, @Valid @RequestBody WhatsappConsentRequest r) {
         return service.setWhatsappConsent(id, r.agreed());
     }
 }

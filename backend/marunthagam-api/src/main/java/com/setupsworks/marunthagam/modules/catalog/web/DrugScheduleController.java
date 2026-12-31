@@ -1,19 +1,17 @@
 package com.setupsworks.marunthagam.modules.catalog.web;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.catalog.service.ScheduleRuleService;
-import com.setupsworks.marunthagam.modules.catalog.service.ScheduleRuleService.DrugSchedule;
-import com.setupsworks.marunthagam.modules.catalog.service.ScheduleRuleService.DrugScheduleList;
-import com.setupsworks.marunthagam.modules.catalog.service.ScheduleRuleService.ScheduleRuleChange;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.UpdateDrugScheduleRequest;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.DrugScheduleListResponse;
+import com.setupsworks.marunthagam.modules.catalog.dto.response.DrugScheduleResponse;
+import com.setupsworks.marunthagam.modules.catalog.service.DrugScheduleService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
@@ -27,17 +25,16 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Drug classification (/masters/schedules, CAT-03). Permission checked in the service; tenant from the token only. */
+/** Drug classification (/masters/schedules, CAT-03). Permission checked here; tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/drug-schedules", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("catalog.schedule.manage")
 @Tag(name = "Drug schedules", description = "The drug schedules and the rules the pharmacy has recorded for each.")
 class DrugScheduleController {
 
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
+    private final DrugScheduleService service;
 
-    private final ScheduleRuleService service;
-
-    DrugScheduleController(ScheduleRuleService service) {
+    DrugScheduleController(DrugScheduleService service) {
         this.service = service;
     }
 
@@ -48,7 +45,7 @@ class DrugScheduleController {
     @ApiResponse(responseCode = "200", description = "The schedules")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    DrugScheduleList listDrugSchedules() {
+    DrugScheduleListResponse listDrugSchedules() {
         return service.list();
     }
 
@@ -62,23 +59,10 @@ class DrugScheduleController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
     @PutMapping(path = "/{code}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<DrugSchedule> updateDrugSchedule(@PathVariable @Size(max = 50) String code,
+    ResponseEntity<DrugScheduleResponse> updateDrugSchedule(@PathVariable @Size(max = 50) String code,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ScheduleRuleRequest r) {
-        long version = Versions.fromIfMatch(ifMatch);
-        DrugSchedule s = service.update(code.toUpperCase(java.util.Locale.ROOT), new ScheduleRuleChange(
-                r.rxRequired(), r.registerRequired(), r.retentionYears(), text(r.source()), version));
-        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(s.version())).body(s);
-    }
-
-    /** Trimmed, blank = not set. */
-    private static String text(String s) {
-        return s == null || s.isBlank() ? null : s.trim();
-    }
-
-    /** Limits follow schedule_rule (V202612012000): retention 0–100 years (a sanity bound), source up to 300 characters. */
-    record ScheduleRuleRequest(Boolean rxRequired, Boolean registerRequired,
-            @Min(0) @Max(100) Integer retentionYears,
-            @Size(max = 300) @Pattern(regexp = NO_CONTROL) String source) {
+            @Valid @RequestBody UpdateDrugScheduleRequest request) {
+        DrugScheduleResponse schedule = service.update(code, request, Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(schedule.version())).body(schedule);
     }
 }

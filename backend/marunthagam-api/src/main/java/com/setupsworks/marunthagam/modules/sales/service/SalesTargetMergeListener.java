@@ -1,7 +1,7 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
 import com.setupsworks.marunthagam.modules.catalog.api.ItemsMerged;
-import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetStore;
+import com.setupsworks.marunthagam.modules.sales.repository.SalesTargetRepository;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
@@ -10,14 +10,14 @@ import org.springframework.stereotype.Component;
 @Component
 class SalesTargetMergeListener {
 
-    private final SalesTargetStore store;
+    private final SalesTargetRepository targets;
 
-    SalesTargetMergeListener(SalesTargetStore store) {
-        this.store = store;
+    SalesTargetMergeListener(SalesTargetRepository targets) {
+        this.targets = targets;
     }
 
     @EventListener
     void on(ItemsMerged e) {
-        store.repointItem(e.tenantId(), e.keepId(), e.mergedId());
+        targets.repointItem(e.tenantId(), e.keepId(), e.mergedId());
     }
 }

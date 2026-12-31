@@ -14,7 +14,7 @@ export const BILLING_NOT_BUILT_BANNER = "The billing counter asks for a prescrip
 /** What a person should know before linking. */
 export const BILLING_NOT_BUILT: readonly string[] = [
   "An old prescription is not refused you turn that on in Settings, because the Drugs Rules do not state a period.",
-  "A link to a sale is final. Check the bill number before you confirm: it can't be removed or changed.",
+  "Linked to the wrong bill? The owner, a pharmacist or the branch manager can take the link off with a reason. The old link stays in the history.",
 ];
 
 /** Said by the gate's own `problem` text; these are only the codes the screen knows how to word if the API sends none. */
@@ -25,6 +25,8 @@ const MESSAGES: Record<string, string> = {
   COMPLIANCE_PRESCRIPTION_ALREADY_LINKED: "This prescription is already linked to another sale. It has been reloaded.",
   COMPLIANCE_INVOICE_NOT_FOUND: "That sale wasn't found, or it is not a posted sale of this pharmacy. Search again and choose another.",
   COMPLIANCE_INVOICE_BRANCH_MISMATCH: "That sale belongs to a different branch from the prescription. Choose a sale from the same branch.",
+  COMPLIANCE_PRESCRIPTION_NOT_LINKED: "This prescription is not linked to a sale any more. It has been reloaded.",
+  COMPLIANCE_PRESCRIPTION_LINK_PERMANENT: "This record was written by the sale itself, so it stays with that sale.",
   COMMON_VERSION_CONFLICT: "Someone else changed this prescription just now. It has been reloaded; check it and try again.",
   COMMON_PERMISSION_DENIED: "You don't have permission to do this.",
 };

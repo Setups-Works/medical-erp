@@ -7,7 +7,7 @@ import { http, HttpResponse } from "msw";
 
 const API = "*/api/v1";
 const KEY = "meno.mock-platform.v1";
-export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "Marunthagam Admin", password: "platform-pass-12", permissions: ["platform.support.manage", "platform.customer.manage", "platform.billing.manage", "platform.customer.view", "platform.license.manage", "platform.license.view", "platform.onboarding.manage", "platform.plan.manage", "platform.privileged.approve", "platform.privileged.manage", "platform.privileged.request", "platform.privileged.view", "platform.reference.manage", "platform.reliability.manage", "platform.reliability.view", "platform.reference.view", "platform.release.manage", "platform.release.view", "platform.security.manage", "platform.security.view", "platform.support.start"] };
+export const STAFF = { id: "0192f3a4-0000-7000-8000-000000000001", email: "admin@meno.test", fullName: "Marunthagam Admin", password: "platform-pass-12", permissions: ["platform.support.manage", "platform.customer.manage", "platform.email.manage", "platform.billing.manage", "platform.customer.view", "platform.license.manage", "platform.license.view", "platform.onboarding.manage", "platform.plan.manage", "platform.privileged.approve", "platform.privileged.manage", "platform.privileged.request", "platform.privileged.view", "platform.reference.manage", "platform.reliability.manage", "platform.reliability.view", "platform.reference.view", "platform.release.manage", "platform.release.view", "platform.security.manage", "platform.security.view", "platform.support.start"] };
 
 type Dataset = {
   code: string; name: string; description: string; sourceName: string; sourceUrl?: string; licence: string; attribution?: string;
@@ -25,10 +25,11 @@ const SEED: Dataset[] = [
   { code: "IFSC", name: "IFSC codes", description: "IFSC to bank, branch and address. Fills bank account details.", sourceName: "Reserve Bank of India, NEFT / RTGS bank branch lists", sourceUrl: "https://www.rbi.org.in/Scripts/bs_viewcontent.aspx?Id=2009", licence: "RBI public list; redistribution terms to confirm (R-30)", attribution: "Bank branch data from the Reserve Bank of India.", refreshMonths: 1, ownerModule: "platform", phase: "P2", loadable: true, rowCount: 0, onlineLookup: "razorpay" },
   { code: "HSN", name: "HSN codes and GST rates", description: "HSN / SAC codes with their GST rates, effective-dated.", sourceName: "CBIC GST rate notifications", licence: "Government notification (public)", refreshMonths: 3, ownerModule: "taxation", phase: "P3", loadable: false, rowCount: 0 },
   { code: "CEILING_PRICE", name: "Ceiling prices", description: "NPPA / DPCO ceiling prices for scheduled formulations.", sourceName: "NPPA price notifications", licence: "Government notification (public)", refreshMonths: 1, ownerModule: "compliance", phase: "P4", loadable: false, rowCount: 0 },
-  { code: "BANNED_DRUG", name: "Banned drugs", description: "Banned fixed-dose combinations and recalls (section 26A).", sourceName: "CDSCO banned FDC list and e-Gazette notifications", licence: "Government notification (public)", refreshMonths: 1, ownerModule: "compliance", phase: "P4", loadable: false, rowCount: 0 },
+  { code: "BANNED_DRUG", name: "Banned drugs", description: "Drugs and combinations prohibited under section 26A. Each pharmacy is shown its medicines with the same salts.", sourceName: "CDSCO banned FDC list and e-Gazette notifications", licence: "Government notification (public)", refreshMonths: 1, ownerModule: "platform", phase: "P4", loadable: true, rowCount: 0 },
 ];
 const REQUIRED: Record<string, string[][]> = {
   PINCODE: [["pincode", "pin"], ["district", "districtname"], ["statename", "state"]],
+  BANNED_DRUG: [["composition"], ["notificationno"], ["notificationdate"]],
   IFSC: [["ifsc", "ifsccode"], ["bank", "bankname"], ["branch", "branchname"]],
 };
 

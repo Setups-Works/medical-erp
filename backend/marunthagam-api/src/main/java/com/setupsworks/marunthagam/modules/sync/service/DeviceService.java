@@ -118,7 +118,7 @@ public class DeviceService {
     @Transactional(readOnly = true)
     public DeviceOptions options() {
         permissions.require(VIEW);
-        return new DeviceOptions(branches.branches(TenantContext.requireTenantId()).stream()
+        return new DeviceOptions(branches.open(TenantContext.requireTenantId()).stream()
                 .map(b -> new DeviceBranchOption(b.id(), b.name(), b.code(), b.headOffice())).toList(),
                 lookups.options(PrinterProfileService.PAPER_SIZE_LIST).stream()
                         .map(o -> new PaperSizeOption(o.code(), o.label())).toList(),

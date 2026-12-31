@@ -18,6 +18,9 @@ test.describe("medicine export", () => {
     await expect(page.getByTestId("export-columns")).toContainText("HSN code");
     await expect(page.getByTestId("export-note")).toContainText("opens in Excel");
 
+    const [excel] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download Excel" }).click()]);
+    expect(excel.suggestedFilename()).toMatch(/^medicines-\d{8}\.xlsx$/);
+    await page.getByRole("radio", { name: "CSV" }).click();
     await page.getByRole("radio", { name: "All" }).click();
     await page.getByTestId("export-download").focus();
     const [download] = await Promise.all([page.waitForEvent("download"), page.keyboard.press("Enter")]);
@@ -32,6 +35,7 @@ test.describe("medicine export", () => {
     await signUpThroughForm(page);
     await page.goto("/masters/items/export/");
     await page.getByTestId("export-search").fill("para");
+    await page.getByRole("radio", { name: "CSV" }).click();
     const [download] = await Promise.all([page.waitForEvent("download"), page.getByTestId("export-download").click()]);
     const text = await readFile(await download.path(), "utf8");
     expect(text).toContain("Paracetamol 650 Tablet");

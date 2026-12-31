@@ -20,7 +20,6 @@ import { CustomerHistoryReturns } from "./CustomerHistoryReturns";
 const LINK_CLASS = "inline-flex h-8 items-center rounded-ctl border border-line px-3 text-[13px] font-medium text-ink hover:bg-hover pointer-coarse:h-10";
 
 /** What this page does not do (said on the page, never silently missing). */
-const NOT_BUILT = ["Refill reminders or any message to the customer", "Loyalty, complaints and a log of messages", "Changing anything: this page only reads", "Printing or exporting the history", "Predicting when a customer will need a medicine"];
 
 /**
  * Customer purchase history, "customer 360" (/crm/customers/[id], CRM-01), served at /crm/customers/detail?id= because the static
@@ -212,8 +211,8 @@ export function CustomerHistoryScreen() {
           <li key={n}>{n}</li>
         ))}
       </ul>
-      <p className="text-[12px] text-ink-3" data-testid="history-not-built">
-        Not on this page yet: {NOT_BUILT.join("; ")}.
+      <p className="text-[12px] text-ink-3" data-testid="history-more">
+        This page only reads. Send refill reminders from <Link href="/crm/reminders/?type=refill" className="underline underline-offset-2 hover:text-ink">Reminders</Link>, see points in <Link href="/crm/loyalty/transactions/" className="underline underline-offset-2 hover:text-ink">Loyalty</Link> and problems in <Link href="/crm/complaints/" className="underline underline-offset-2 hover:text-ink">Complaints</Link>.
       </p>
     </div>
   );

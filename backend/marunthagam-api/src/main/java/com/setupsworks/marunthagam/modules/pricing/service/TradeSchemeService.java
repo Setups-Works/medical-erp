@@ -1,19 +1,19 @@
 package com.setupsworks.marunthagam.modules.pricing.service;
 
 import java.math.BigDecimal;
-import java.sql.SQLException;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -24,29 +24,37 @@ import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup.CustomerRef;
 import com.setupsworks.marunthagam.modules.party.api.PartyDiscounts;
 import com.setupsworks.marunthagam.modules.pricing.domain.FreeQtyRules;
-import com.setupsworks.marunthagam.modules.pricing.domain.SchemeState;
+import com.setupsworks.marunthagam.modules.pricing.domain.TradeScheme;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeKind;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules.Line;
+import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules.LinePick;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules.Outcome;
 import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeRules.Scheme;
-import com.setupsworks.marunthagam.modules.pricing.repository.TradeSchemeStore;
-import com.setupsworks.marunthagam.modules.pricing.repository.TradeSchemeStore.Row;
-import com.setupsworks.marunthagam.modules.pricing.repository.TradeSchemeStore.Values;
+import com.setupsworks.marunthagam.modules.pricing.domain.TradeSchemeTerms;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.CreateTradeSchemeRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.EvaluateSchemesRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.SchemeStateFilter;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.TradeSchemeKindFilter;
+import com.setupsworks.marunthagam.modules.pricing.dto.request.UpdateTradeSchemeRequest;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.SchemeEvaluationResponse;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.TradeSchemePageResponse;
+import com.setupsworks.marunthagam.modules.pricing.dto.response.TradeSchemeResponse;
+import com.setupsworks.marunthagam.modules.pricing.mapper.TradeSchemeMapper;
+import com.setupsworks.marunthagam.modules.pricing.mapper.TwoDecimals;
+import com.setupsworks.marunthagam.modules.pricing.repository.PricingNameRepository;
+import com.setupsworks.marunthagam.modules.pricing.repository.PricingNameRepository.ItemLabel;
+import com.setupsworks.marunthagam.modules.pricing.repository.TradeSchemeRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.core.NestedExceptionUtils;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Trade schemes (/wholesale/schemes: PRC-05 scheme %, PRC-10 value-based schemes, WHS-08 retailer / item overrides).
- * Reading and evaluating need {@code pricing.scheme.view}, adding and changing {@code pricing.scheme.manage}; the
- * tenant comes from the token. Rules are the builder's (Hub #1338, Prakalya to confirm), see {@link TradeSchemeRules}.
+ * The controller checks the permission; the tenant comes from the token. Rules are the builder's (Hub #1338, Prakalya to confirm), see {@link TradeSchemeRules}.
  * The kind, medicine and retailer of a scheme are fixed once saved (another scope is another scheme); a scheme is
  * switched off, never deleted, so the history stays; changes need the current version (If-Match); no two active
  * schemes of one scope overlap in dates (friendly check here, database trigger for concurrent saves).
@@ -54,232 +62,188 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class TradeSchemeService {
 
-    public static final String VIEW = "pricing.scheme.view";
-    public static final String MANAGE = "pricing.scheme.manage";
-
-    static final int MIN_SEARCH = 2;
-    static final int MAX_LINES = 200;
     private static final String DISCOUNT_ORDER_KEY = "pricing.discount_order";
 
-    /** "Today" for a scheme's dates is the pharmacy's calendar day, not UTC's. */
-    private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
-    private static final String EXCLUSION_VIOLATION = "23P01";
+    /** Stands for "no retailer" where a query needs a value. */
+    private static final UUID NONE = new UUID(0, 0);
 
-    private final TradeSchemeStore store;
+    private final TradeSchemeRepository schemes;
+    private final PricingNameRepository names;
+    private final TradeSchemeMapper mapper;
     private final CatalogFacade catalog;
     private final CustomerLookup customers;
     private final PartyDiscounts partyDiscounts;
     private final SettingsFacade settings;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    TradeSchemeService(TradeSchemeStore store, CatalogFacade catalog, CustomerLookup customers,
-            PartyDiscounts partyDiscounts, SettingsFacade settings, PermissionChecker permissions,
+    TradeSchemeService(TradeSchemeRepository schemes, PricingNameRepository names, TradeSchemeMapper mapper,
+            CatalogFacade catalog, CustomerLookup customers, PartyDiscounts partyDiscounts, SettingsFacade settings,
             AuditRecorder audit, Clock clock) {
-        this.store = store;
+        this.schemes = schemes;
+        this.names = names;
+        this.mapper = mapper;
         this.catalog = catalog;
         this.customers = customers;
         this.partyDiscounts = partyDiscounts;
         this.settings = settings;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** Amounts and percentages are exact decimal text, never JSON numbers. */
-    public record TradeScheme(UUID id, String name, TradeSchemeKind kind, UUID itemId, String itemName, UUID partyId,
-            String partyName, String minSpend, String discountPct, UUID freeItemId, String freeItemName,
-            String freeQty, LocalDate validFrom, LocalDate validTo, boolean active, SchemeState state, String notes,
-            long version, Instant updatedAt) {
-    }
-
-    public record TradeSchemePage(List<TradeScheme> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    /** What a save asks for (already shape-checked by Bean Validation). Kind, item and party are ignored on a change. */
-    public record SchemeInput(String name, TradeSchemeKind kind, UUID itemId, UUID partyId, String minSpend,
-            String discountPct, UUID freeItemId, String freeQty, LocalDate validFrom, LocalDate validTo,
-            Boolean active, String notes) {
-    }
-
-    public record BillLine(UUID itemId, String amount) {
-    }
-
-    public record EvaluateInput(UUID partyId, LocalDate date, List<BillLine> lines) {
-    }
-
-    public record SchemeLineResult(int index, UUID itemId, UUID schemeId, String schemeName, String schemePct,
-            boolean retailerWise) {
-    }
-
-    public record SchemeValueResult(UUID schemeId, String schemeName, String discountPct, String spend, String minSpend,
-            boolean retailerWise) {
-    }
-
-    public record SchemeFreeGoodsResult(UUID schemeId, String schemeName, UUID freeItemId, String freeItemName,
-            String freeQty, String spend, String minSpend, boolean retailerWise) {
-    }
-
-    /** {@code tradeDiscountPct} and {@code cashDiscountPct} are the customer's defaults (null without a customer). */
-    public record SchemeEvaluation(LocalDate date, String billSpend, List<SchemeLineResult> lines, SchemeValueResult valueDiscount,
-            SchemeFreeGoodsResult freeGoods, String discountOrder, String tradeDiscountPct, String cashDiscountPct) {
+    /** What a save asks for (already shape-checked by Bean Validation). */
+    private record Input(String name, TradeSchemeKind kind, UUID itemId, UUID partyId, String minSpend, String discountPct,
+            UUID freeItemId, String freeQty, LocalDate validFrom, LocalDate validTo, boolean active, String notes) {
     }
 
     @Transactional(readOnly = true)
-    public TradeSchemePage list(String q, TradeSchemeKind kind, SchemeState state, UUID partyId, int page, int size) {
-        permissions.require(VIEW);
+    public TradeSchemePageResponse list(String q, TradeSchemeKindFilter kind, SchemeStateFilter state, UUID partyId,
+            int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        String search = search(q);
-        LocalDate today = today();
-        long total = store.count(tenantId, search, kind, state, partyId, today);
-        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<TradeScheme> rows = offset >= total ? List.of()
-                : store.page(tenantId, search, kind, state, partyId, today, (int) offset, size).stream()
-                        .map(r -> view(r, today)).toList();
-        return new TradeSchemePage(rows, page, size, total, (int) ((total + size - 1) / size));
+        String pattern = SchemeSearch.pattern(q);
+        List<String> kinds = kind != null ? List.of(kind.name())
+                : Arrays.stream(TradeSchemeKind.values()).map(Enum::name).toList();
+        String wanted = state == null ? SchemeSearch.ALL : state.name();
+        boolean anyParty = partyId == null;
+        UUID party = anyParty ? NONE : partyId;
+        LocalDate today = SchemeSearch.today(clock);
+        long total = schemes.countMatching(tenantId, pattern, kinds, wanted, anyParty, party, today);
+        List<TradeScheme> found = schemes.findMatching(tenantId, pattern, kinds, wanted, anyParty, party, today,
+                (long) page * size, size);
+        return new TradeSchemePageResponse(responses(tenantId, found), page, size, total,
+                (int) ((total + size - 1) / size));
     }
 
     @Transactional(readOnly = true)
-    public TradeScheme get(UUID id) {
-        permissions.require(VIEW);
-        return view(find(TenantContext.requireTenantId(), id), today());
+    public TradeSchemeResponse get(UUID id) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return response(tenantId, schemes.findByTenantIdAndId(tenantId, id).orElseThrow(TradeSchemeService::notFound));
     }
 
     @Transactional
-    public TradeScheme create(SchemeInput in) {
-        permissions.require(MANAGE);
+    public TradeSchemeResponse create(CreateTradeSchemeRequest r) {
         UUID tenantId = TenantContext.requireTenantId();
-        if (in.itemId() != null) {
-            usableItem(in.itemId(), "itemId");
+        if (r.itemId() != null) {
+            usableItem(r.itemId(), "itemId");
         }
-        if (in.partyId() != null) {
-            CustomerRef party = customers.find(tenantId, in.partyId()).orElseThrow(() -> new MarunthagamException(
-                    HttpStatus.NOT_FOUND, "PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.")
-                    .setProperty("field", "partyId"));
+        if (r.partyId() != null) {
+            CustomerRef party = retailer(tenantId, r.partyId());
             if (!party.active() || party.merged()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PRICING_PARTY_INACTIVE",
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PRICING_PARTY_INACTIVE",
                         "This retailer is not active, so it can't get a new scheme.").setProperty("field", "partyId");
             }
         }
-        Values v = values(in.kind(), in, true);
-        if (v.freeItemId() != null) {
-            usableItem(v.freeItemId(), "freeItemId");
+        TradeSchemeTerms terms = checked(new Input(r.name(), r.kind(), r.itemId(), r.partyId(), r.minSpend(),
+                r.discountPct(), r.freeItemId(), r.freeQty(), r.validFrom(), r.validTo(), true, r.notes()));
+        if (terms.freeItemId() != null) {
+            usableItem(terms.freeItemId(), "freeItemId");
         }
-        checkOverlap(tenantId, null, v);
-        UUID id;
-        try {
-            id = store.insert(tenantId, v, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DataIntegrityViolationException e) {
-            throw translate(e);
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.TRADE_SCHEME, id, "Trade scheme " + v.name())
-                .after(snapshot(v)));
-        return view(find(tenantId, id), today());
+        checkOverlap(tenantId, null, terms);
+        TradeScheme scheme = save(new TradeScheme(tenantId, terms, userId(), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.TRADE_SCHEME, scheme.getId(),
+                "Trade scheme " + terms.name()).after(snapshot(terms)));
+        return response(tenantId, scheme);
     }
 
     @Transactional
-    public TradeScheme update(UUID id, String ifMatch, SchemeInput in) {
-        permissions.require(MANAGE);
+    public TradeSchemeResponse update(UUID id, UpdateTradeSchemeRequest r, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Row current = find(tenantId, id);
-        if (Versions.fromIfMatch(ifMatch) != current.version()) {
-            throw conflict();
+        TradeScheme scheme = schemes.findForUpdate(tenantId, id).orElseThrow(TradeSchemeService::notFound);
+        if (scheme.getVersion() != version) {
+            throw PricingErrors.versionConflict();
         }
-        Values before = valuesOf(current);
-        Values after = values(current.kind(), new SchemeInput(in.name(), current.kind(), current.itemId(),
-                current.partyId(), in.minSpend(), in.discountPct(), in.freeItemId(), in.freeQty(), in.validFrom(),
-                in.validTo(), in.active(), in.notes()), current.active());
+        TradeSchemeTerms before = scheme.terms();
+        TradeSchemeTerms after = checked(new Input(r.name(), before.kind(), before.itemId(), before.partyId(), r.minSpend(),
+                r.discountPct(), r.freeItemId(), r.freeQty(), r.validFrom(), r.validTo(), r.active(), r.notes()));
         if (same(before, after)) {
-            return view(current, today()); // nothing changed: no new version, no audit entry
+            return response(tenantId, scheme); // nothing changed: no new version, no audit entry
         }
         if (after.freeItemId() != null && !after.freeItemId().equals(before.freeItemId())) {
             usableItem(after.freeItemId(), "freeItemId");
         }
         checkOverlap(tenantId, id, after);
-        try {
-            if (!store.update(tenantId, id, current.version(), after, TenantContext.userId().orElse(null),
-                    clock.instant())) {
-                throw conflict();
-            }
-        } catch (DataIntegrityViolationException e) {
-            throw translate(e);
-        }
+        scheme.change(after, userId(), clock.instant());
+        scheme = save(scheme);
         String what = before.active() && !after.active() ? "switched off"
                 : !before.active() && after.active() ? "switched on" : "changed";
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.TRADE_SCHEME, id,
                 "Trade scheme " + after.name() + " " + what).before(snapshot(before)).after(snapshot(after)));
-        return view(find(tenantId, id), today());
+        return response(tenantId, scheme);
     }
 
-    /**
-     * What would apply to a bill: no document is created or changed. Read with {@code pricing.scheme.view}.
-     */
-    @Transactional(readOnly = true)
-    public SchemeEvaluation evaluate(EvaluateInput in) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        LocalDate day = in.date() == null ? today() : in.date();
-        PartyDiscounts.Defaults defaults = null;
-        if (in.partyId() != null) {
-            customers.find(tenantId, in.partyId()).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                    "PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.").setProperty("field", "partyId"));
-            defaults = partyDiscounts.of(tenantId, in.partyId()).orElse(null);
+    /** Writes at once, so the trigger's refusal of an overlap is answered here. */
+    private TradeScheme save(TradeScheme scheme) {
+        try {
+            return schemes.saveAndFlush(scheme);
+        } catch (DataIntegrityViolationException e) {
+            throw SchemeSearch.overlaps(e) ? overlap() : e;
         }
-        List<Line> lines = new java.util.ArrayList<>();
-        for (BillLine l : in.lines()) {
-            lines.add(new Line(l.itemId(), new BigDecimal(l.amount().trim())));
-        }
-        List<Row> rows = store.allActive(tenantId, null);
-        Map<UUID, Row> byId = new LinkedHashMap<>();
-        rows.forEach(r -> byId.put(r.id(), r));
-        Outcome out = TradeSchemeRules.evaluate(rows.stream().map(TradeSchemeService::scheme).toList(), in.partyId(),
-                day, lines);
+    }
 
-        List<SchemeLineResult> lineResults = new java.util.ArrayList<>();
-        for (var pick : out.lines()) {
-            Scheme s = pick.scheme();
-            lineResults.add(new SchemeLineResult(pick.index(), lines.get(pick.index()).itemId(), s == null ? null : s.id(),
-                    s == null ? null : s.name(), s == null ? null : pct(s.discountPct()),
-                    s != null && s.partyId() != null));
+    /** What would apply to a bill: no document is created or changed. */
+    @Transactional(readOnly = true)
+    public SchemeEvaluationResponse evaluate(EvaluateSchemesRequest r) {
+        UUID tenantId = TenantContext.requireTenantId();
+        LocalDate day = r.date() == null ? SchemeSearch.today(clock) : r.date();
+        PartyDiscounts.Defaults defaults = null;
+        if (r.partyId() != null) {
+            retailer(tenantId, r.partyId());
+            defaults = partyDiscounts.of(tenantId, r.partyId()).orElse(null);
         }
-        SchemeValueResult value = out.valueDiscount() == null ? null : new SchemeValueResult(out.valueDiscount().id(),
-                out.valueDiscount().name(), pct(out.valueDiscount().discountPct()), money(out.valueDiscountSpend()),
-                money(out.valueDiscount().minSpend()), out.valueDiscount().partyId() != null);
-        SchemeFreeGoodsResult free = null;
-        if (out.freeGoods() != null) {
-            Scheme s = out.freeGoods();
-            free = new SchemeFreeGoodsResult(s.id(), s.name(), s.freeItemId(), byId.get(s.id()).freeItemName(),
-                    qty(s.freeQty()), money(out.freeGoodsSpend()), money(s.minSpend()), s.partyId() != null);
-        }
-        return new SchemeEvaluation(day, money(out.billSpend()), lineResults, value, free,
+        List<Line> lines = r.lines().stream().map(l -> new Line(l.itemId(), new BigDecimal(l.amount().trim()))).toList();
+        Outcome out = TradeSchemeRules.evaluate(schemes.findActive(tenantId).stream().map(TradeScheme::rule).toList(),
+                r.partyId(), day, lines);
+        return new SchemeEvaluationResponse(day, TwoDecimals.text(out.billSpend()),
+                out.lines().stream().map(p -> line(p, lines)).toList(), valueDiscount(out), freeGoods(tenantId, out),
                 settings.option(DISCOUNT_ORDER_KEY), defaults == null ? null : pctOrNull(defaults.discountPct()),
                 defaults == null ? null : pctOrNull(defaults.cashDiscountPct()));
+    }
+
+    private static SchemeEvaluationResponse.Line line(LinePick pick, List<Line> lines) {
+        Scheme s = pick.scheme();
+        UUID itemId = lines.get(pick.index()).itemId();
+        return s == null ? new SchemeEvaluationResponse.Line(pick.index(), itemId, null, null, null, false)
+                : new SchemeEvaluationResponse.Line(pick.index(), itemId, s.id(), s.name(),
+                        TwoDecimals.text(s.discountPct()), s.partyId() != null);
+    }
+
+    private static SchemeEvaluationResponse.ValueDiscount valueDiscount(Outcome out) {
+        Scheme s = out.valueDiscount();
+        return s == null ? null : new SchemeEvaluationResponse.ValueDiscount(s.id(), s.name(),
+                TwoDecimals.text(s.discountPct()), TwoDecimals.text(out.valueDiscountSpend()),
+                TwoDecimals.text(s.minSpend()), s.partyId() != null);
+    }
+
+    private SchemeEvaluationResponse.FreeGoods freeGoods(UUID tenantId, Outcome out) {
+        Scheme s = out.freeGoods();
+        return s == null ? null : new SchemeEvaluationResponse.FreeGoods(s.id(), s.name(), s.freeItemId(),
+                names.items(tenantId, List.of(s.freeItemId())).get(s.freeItemId()).getName(), mapper.qty(s.freeQty()),
+                TwoDecimals.text(out.freeGoodsSpend()), TwoDecimals.text(s.minSpend()), s.partyId() != null);
     }
 
     // ---------------------------------------------------------------- rules
 
     /** Builds the values to save and enforces which fields each kind needs and which it must leave empty. */
-    private Values values(TradeSchemeKind kind, SchemeInput in, boolean activeDefault) {
-        String name = in.name() == null ? "" : in.name().trim().replaceAll("\\s+", " ");
+    private static TradeSchemeTerms checked(Input in) {
+        String name = in.name() == null ? "" : SearchText.tidy(in.name());
         if (name.isEmpty() || name.length() > TradeSchemeRules.NAME_MAX) {
-            throw invalid("PRICING_SCHEME_NAME_INVALID", "Give the scheme a name of up to "
+            throw PricingErrors.invalid("PRICING_SCHEME_NAME_INVALID", "Give the scheme a name of up to "
                     + TradeSchemeRules.NAME_MAX + " characters.", "name");
         }
         if (in.validFrom() == null) {
-            throw invalid("PRICING_DATES_INVALID", "Choose the first day.", "validFrom");
+            throw PricingErrors.invalid("PRICING_DATES_INVALID", "Choose the first day.", "validFrom");
         }
         if (in.validTo() != null && in.validTo().isBefore(in.validFrom())) {
-            throw invalid("PRICING_DATES_INVALID", "The last day can't be before the first day.", "validTo");
+            throw PricingErrors.invalid("PRICING_DATES_INVALID", "The last day can't be before the first day.", "validTo");
         }
         BigDecimal minSpend = null;
         BigDecimal pct = null;
         BigDecimal freeQty = null;
         UUID freeItem = null;
-        switch (kind) {
+        switch (in.kind()) {
             case ITEM_PERCENT -> {
                 if (in.itemId() == null) {
-                    throw invalid("PRICING_SCHEME_SHAPE_INVALID", "Choose the medicine this scheme is for.", "itemId");
+                    throw PricingErrors.invalid("PRICING_SCHEME_SHAPE_INVALID", "Choose the medicine this scheme is for.", "itemId");
                 }
                 pct = requirePct(in.discountPct());
                 forbid(in.minSpend() != null, "minSpend", "A scheme % on a medicine has no spend threshold.");
@@ -295,26 +259,25 @@ public class TradeSchemeService {
             case VALUE_FREE_GOODS -> {
                 minSpend = requireSpend(in.minSpend());
                 if (in.freeItemId() == null) {
-                    throw invalid("PRICING_SCHEME_SHAPE_INVALID", "Choose the medicine given free.", "freeItemId");
+                    throw PricingErrors.invalid("PRICING_SCHEME_SHAPE_INVALID", "Choose the medicine given free.", "freeItemId");
                 }
                 freeItem = in.freeItemId();
                 freeQty = FreeQtyRules.quantity(in.freeQty());
                 if (freeQty == null) {
-                    throw invalid("PRICING_QTY_INVALID", FreeQtyRules.QTY_MESSAGE, "freeQty");
+                    throw PricingErrors.invalid("PRICING_QTY_INVALID", FreeQtyRules.QTY_MESSAGE, "freeQty");
                 }
                 forbid(in.discountPct() != null, "discountPct", "A free-goods scheme has no discount %.");
             }
         }
         String notes = in.notes() == null || in.notes().isBlank() ? null : in.notes().trim();
-        boolean active = in.active() == null ? activeDefault : in.active();
-        return new Values(name, kind, in.itemId(), in.partyId(), minSpend, pct, freeItem, freeQty, in.validFrom(),
-                in.validTo(), active, notes);
+        return new TradeSchemeTerms(name, in.kind(), in.itemId(), in.partyId(), minSpend, pct, freeItem, freeQty, in.validFrom(),
+                in.validTo(), in.active(), notes);
     }
 
     private static BigDecimal requirePct(String text) {
         BigDecimal v = TradeSchemeRules.percent(text);
         if (v == null) {
-            throw invalid("PRICING_DISCOUNT_INVALID", TradeSchemeRules.PCT_MESSAGE, "discountPct");
+            throw PricingErrors.invalid("PRICING_DISCOUNT_INVALID", TradeSchemeRules.PCT_MESSAGE, "discountPct");
         }
         return v;
     }
@@ -322,43 +285,47 @@ public class TradeSchemeService {
     private static BigDecimal requireSpend(String text) {
         BigDecimal v = TradeSchemeRules.amount(text);
         if (v == null) {
-            throw invalid("PRICING_AMOUNT_INVALID", TradeSchemeRules.AMOUNT_MESSAGE, "minSpend");
+            throw PricingErrors.invalid("PRICING_AMOUNT_INVALID", TradeSchemeRules.AMOUNT_MESSAGE, "minSpend");
         }
         return v;
     }
 
     private static void forbid(boolean present, String field, String message) {
         if (present) {
-            throw invalid("PRICING_SCHEME_SHAPE_INVALID", message, field);
+            throw PricingErrors.invalid("PRICING_SCHEME_SHAPE_INVALID", message, field);
         }
     }
 
     private void usableItem(UUID itemId, String field) {
-        ItemRef item = catalog.findItem(itemId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PRICING_ITEM_NOT_FOUND", "This medicine doesn't exist.").setProperty("field", field));
+        ItemRef item = catalog.findItem(itemId)
+                .orElseThrow(() -> PricingErrors.itemNotFound().setProperty("field", field));
         if (!item.active() || item.discontinued()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PRICING_ITEM_INACTIVE",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PRICING_ITEM_INACTIVE",
                     "This medicine is not active, so it can't be used in a new scheme.").setProperty("field", field);
         }
     }
 
+    private CustomerRef retailer(UUID tenantId, UUID partyId) {
+        return customers.find(tenantId, partyId).orElseThrow(() -> PricingErrors
+                .notFound("PRICING_PARTY_NOT_FOUND", "This retailer doesn't exist.").setProperty("field", "partyId"));
+    }
+
     /** The friendly check; the trigger repeats it under a lock for two saves at the same moment. */
-    private void checkOverlap(UUID tenantId, UUID exceptId, Values v) {
+    private void checkOverlap(UUID tenantId, UUID exceptId, TradeSchemeTerms v) {
         if (!v.active()) {
             return;
         }
-        for (Row other : store.allActive(tenantId, exceptId)) {
-            if (other.kind() == v.kind() && Objects.equals(other.itemId(), v.itemId())
-                    && Objects.equals(other.partyId(), v.partyId())
-                    && (other.minSpend() == null ? v.minSpend() == null
-                            : v.minSpend() != null && other.minSpend().compareTo(v.minSpend()) == 0)
-                    && FreeQtyRules.datesOverlap(v.validFrom(), v.validTo(), other.validFrom(), other.validTo())) {
-                throw overlap().setProperty("otherSchemeId", other.id());
+        for (TradeScheme other : schemes.findActive(tenantId)) {
+            if (!other.getId().equals(exceptId) && other.getKind() == v.kind()
+                    && Objects.equals(other.getItemId(), v.itemId()) && Objects.equals(other.getPartyId(), v.partyId())
+                    && eq(other.getMinSpend(), v.minSpend()) && FreeQtyRules.datesOverlap(v.validFrom(), v.validTo(),
+                            other.getValidFrom(), other.getValidTo())) {
+                throw overlap().setProperty("otherSchemeId", other.getId());
             }
         }
     }
 
-    private static boolean same(Values a, Values b) {
+    private static boolean same(TradeSchemeTerms a, TradeSchemeTerms b) {
         return a.name().equals(b.name()) && eq(a.minSpend(), b.minSpend()) && eq(a.discountPct(), b.discountPct())
                 && Objects.equals(a.freeItemId(), b.freeItemId()) && eq(a.freeQty(), b.freeQty())
                 && a.validFrom().equals(b.validFrom()) && Objects.equals(a.validTo(), b.validTo())
@@ -369,69 +336,41 @@ public class TradeSchemeService {
         return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 
-    private static Values valuesOf(Row r) {
-        return new Values(r.name(), r.kind(), r.itemId(), r.partyId(), r.minSpend(), r.discountPct(), r.freeItemId(),
-                r.freeQty(), r.validFrom(), r.validTo(), r.active(), r.notes());
+    private TradeSchemeResponse response(UUID tenantId, TradeScheme scheme) {
+        return responses(tenantId, List.of(scheme)).getFirst();
     }
 
-    static Scheme scheme(Row r) {
-        return new Scheme(r.id(), r.name(), r.kind(), r.itemId(), r.partyId(), r.minSpend(), r.discountPct(),
-                r.freeItemId(), r.freeQty(), r.validFrom(), r.validTo(), r.active());
+    private List<TradeSchemeResponse> responses(UUID tenantId, List<TradeScheme> found) {
+        Map<UUID, ItemLabel> items = names.items(tenantId, found.stream()
+                .flatMap(s -> Stream.of(s.getItemId(), s.getFreeItemId())).filter(Objects::nonNull).distinct().toList());
+        Map<UUID, String> parties = names.parties(tenantId,
+                found.stream().map(TradeScheme::getPartyId).filter(Objects::nonNull).distinct().toList());
+        LocalDate today = SchemeSearch.today(clock);
+        return found.stream().map(s -> mapper.toResponse(s, itemName(items, s.getItemId()),
+                s.getPartyId() == null ? null : parties.get(s.getPartyId()), itemName(items, s.getFreeItemId()),
+                s.stateOn(today))).toList();
     }
 
-    private Row find(UUID tenantId, UUID id) {
-        return store.find(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist."));
+    private static String itemName(Map<UUID, ItemLabel> items, UUID id) {
+        return id == null || !items.containsKey(id) ? null : items.get(id).getName();
     }
 
-    private LocalDate today() {
-        return LocalDate.now(clock.withZone(BUSINESS_ZONE));
-    }
-
-    private static String search(String q) {
-        String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
-        if (search != null && search.isEmpty()) {
-            return null;
-        }
-        if (search != null && search.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PRICING_SEARCH_TOO_SHORT",
-                    "Type at least " + MIN_SEARCH + " letters to search.");
-        }
-        return search;
-    }
-
-    private static TradeScheme view(Row r, LocalDate today) {
-        return new TradeScheme(r.id(), r.name(), r.kind(), r.itemId(), r.itemName(), r.partyId(), r.partyName(),
-                money(r.minSpend()), pct(r.discountPct()), r.freeItemId(), r.freeItemName(), qty(r.freeQty()),
-                r.validFrom(), r.validTo(), r.active(),
-                TradeSchemeRules.state(r.active(), r.validFrom(), r.validTo(), today), r.notes(), r.version(),
-                r.updatedAt());
-    }
-
-    private static String money(BigDecimal v) {
-        return v == null ? null : v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static String pct(BigDecimal v) {
-        return v == null ? null : v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString();
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
     }
 
     private static String pctOrNull(BigDecimal v) {
-        return v == null || v.signum() == 0 ? null : pct(v);
+        return v == null || v.signum() == 0 ? null : TwoDecimals.text(v);
     }
 
-    private static String qty(BigDecimal v) {
-        return v == null ? null : v.setScale(FreeQtyRules.QTY_SCALE, java.math.RoundingMode.HALF_UP).toPlainString();
-    }
-
-    private static Map<String, Object> snapshot(Values v) {
+    private static Map<String, Object> snapshot(TradeSchemeTerms v) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", v.name());
         m.put("kind", v.kind().name());
         m.put("itemId", v.itemId() == null ? null : v.itemId().toString());
         m.put("partyId", v.partyId() == null ? null : v.partyId().toString());
-        m.put("minSpend", money(v.minSpend()));
-        m.put("discountPct", pct(v.discountPct()));
+        m.put("minSpend", TwoDecimals.text(v.minSpend()));
+        m.put("discountPct", TwoDecimals.text(v.discountPct()));
         m.put("freeItemId", v.freeItemId() == null ? null : v.freeItemId().toString());
         m.put("freeQty", v.freeQty() == null ? null : FreeQtyRules.text(v.freeQty()));
         m.put("validFrom", v.validFrom().toString());
@@ -441,27 +380,13 @@ public class TradeSchemeService {
         return m;
     }
 
-    private static MarunthagamException invalid(String code, String message, String field) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
+    private static MarunthagamException notFound() {
+        return PricingErrors.notFound("PRICING_SCHEME_NOT_FOUND", "This scheme doesn't exist.");
     }
 
     private static MarunthagamException overlap() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "PRICING_SCHEME_OVERLAP",
+        return new MarunthagamException(ErrorKind.CONFLICT, "PRICING_SCHEME_OVERLAP",
                 "A scheme with the same scope is already active on some of these dates. Change the dates or "
                         + "switch the other scheme off first.");
-    }
-
-    /** The trigger's overlap error becomes the same friendly answer; anything else is a real failure. */
-    private static RuntimeException translate(DataIntegrityViolationException e) {
-        Throwable cause = NestedExceptionUtils.getMostSpecificCause(e);
-        if (cause instanceof SQLException sql && EXCLUSION_VIOLATION.equals(sql.getSQLState())) {
-            return overlap();
-        }
-        return e;
-    }
-
-    private static MarunthagamException conflict() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
-                "Someone else changed this just now. Reload to see the latest and try again.");
     }
 }

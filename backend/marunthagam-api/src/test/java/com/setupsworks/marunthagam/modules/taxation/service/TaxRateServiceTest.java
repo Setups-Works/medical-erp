@@ -3,7 +3,6 @@ package com.setupsworks.marunthagam.modules.taxation.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -21,95 +20,95 @@ import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.taxation.repository.TaxRateStore;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.taxation.domain.TaxRate;
+import com.setupsworks.marunthagam.modules.taxation.dto.request.CreateTaxRateRequest;
+import com.setupsworks.marunthagam.modules.taxation.dto.response.TaxRateResponse;
+import com.setupsworks.marunthagam.modules.taxation.mapper.TaxRateMapper;
+import com.setupsworks.marunthagam.modules.taxation.repository.TaxRatePresetRepository;
+import com.setupsworks.marunthagam.modules.taxation.repository.TaxRateRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 
-/** The service's decisions with the store mocked: permission first, order of checks, no write and no audit on no-ops. */
+/**
+ * The service's decisions with the repository mocked: order of checks, no write and no audit on no-ops. The permission is
+ * on the controller (RequestFlowTest, GstConfigurationIntegrationTest).
+ */
 class TaxRateServiceTest {
 
-    private final TaxRateStore store = mock(TaxRateStore.class);
-    private final PermissionChecker permissions = mock(PermissionChecker.class);
+    private final TaxRateRepository rates = mock(TaxRateRepository.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final Clock clock = Clock.fixed(Instant.parse("2026-12-02T00:00:00Z"), ZoneOffset.UTC);
-    private final TaxRateService service = new TaxRateService(store, permissions, audit, clock, mock(ApprovalGate.class));
+    private final TaxRateService service = new TaxRateService(rates, mock(TaxRatePresetRepository.class),
+            Mappers.getMapper(TaxRateMapper.class), audit, clock, mock(ApprovalGate.class));
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID id = UUID.randomUUID();
     private final LocalDate from = LocalDate.of(2026, 1, 1);
 
-    private TaxRateStore.Row row(LocalDate validTo, long version) {
-        return new TaxRateStore.Row(id, new BigDecimal("7.5000"), new BigDecimal("0.0000"), from, validTo, 0,
-                clock.instant(), version);
+    /** Not saved yet, so its version is 0. */
+    private TaxRate rate(LocalDate validTo) {
+        return new TaxRate(tenant, new BigDecimal("7.5000"), new BigDecimal("0.0000"), from, validTo, null, clock.instant());
     }
 
     private <T> T asTenant(java.util.function.Supplier<T> body) {
         return TenantContext.callAs(tenant, UUID.randomUUID(), body);
     }
 
-    @BeforeEach
-    void setUp() {
-        when(store.find(tenant, id, true)).thenReturn(Optional.of(row(null, 3)));
+    private void refused(LocalDate validTo, long version, String code) {
+        assertThatThrownBy(() -> asTenant(() -> service.endDate(id, validTo, version)))
+                .isInstanceOf(MarunthagamException.class).extracting(e -> ((MarunthagamException) e).code())
+                .isEqualTo(code);
+        verify(rates, never()).flush();
+        verify(audit, never()).record(any(AuditEvent.class));
     }
 
-    @Test
-    void permissionIsCheckedBeforeAnythingElse() {
-        doThrow(new MarunthagamException(org.springframework.http.HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
-                .when(permissions).require(TaxRateService.MANAGE);
-        assertThatThrownBy(() -> asTenant(() -> service.endDate(id, from, 3))).isInstanceOf(MarunthagamException.class);
-        verify(store, never()).find(any(), any(), org.mockito.ArgumentMatchers.anyBoolean());
+    @BeforeEach
+    void setUp() {
+        when(rates.findForUpdate(tenant, id)).thenReturn(Optional.of(rate(null)));
+        when(rates.findLatestCodeStart(any(), any())).thenReturn(Optional.empty());
     }
 
     @Test
     void staleVersionIsAConflict() {
-        assertThatThrownBy(() -> asTenant(() -> service.endDate(id, from.plusDays(5), 2)))
-                .isInstanceOf(MarunthagamException.class).extracting(e -> ((MarunthagamException) e).code())
-                .isEqualTo("COMMON_VERSION_CONFLICT");
-        verify(store, never()).updateValidTo(any(), any(), any(), any(), any());
+        refused(from.plusDays(5), 2, "COMMON_VERSION_CONFLICT");
     }
 
     @Test
     void sameEndDateWritesNothingAndAuditsNothing() {
-        when(store.find(tenant, id, true)).thenReturn(Optional.of(row(from.plusDays(10), 3)));
-        TaxRateService.TaxRate r = asTenant(() -> service.endDate(id, from.plusDays(10), 3));
-        assertThat(r.version()).isEqualTo(3);
-        verify(store, never()).updateValidTo(any(), any(), any(), any(), any());
+        when(rates.findForUpdate(tenant, id)).thenReturn(Optional.of(rate(from.plusDays(10))));
+        TaxRateResponse r = asTenant(() -> service.endDate(id, from.plusDays(10), 0));
+        assertThat(r.version()).isZero();
+        assertThat(r.rate()).isEqualTo("7.50");
+        verify(rates, never()).flush();
         verify(audit, never()).record(any(AuditEvent.class));
     }
 
     @Test
     void endDateBeforeStartIsRejected() {
-        assertThatThrownBy(() -> asTenant(() -> service.endDate(id, from.minusDays(1), 3)))
-                .isInstanceOf(MarunthagamException.class).extracting(e -> ((MarunthagamException) e).code())
-                .isEqualTo("TAX_PERIOD_INVALID");
+        refused(from.minusDays(1), 0, "TAX_PERIOD_INVALID");
     }
 
     @Test
     void endDateBeforeAnHsnMappingStartIsRejected() {
-        when(store.latestMappingStart(tenant, id)).thenReturn(Optional.of(from.plusDays(30)));
-        assertThatThrownBy(() -> asTenant(() -> service.endDate(id, from.plusDays(10), 3)))
-                .isInstanceOf(MarunthagamException.class).extracting(e -> ((MarunthagamException) e).code())
-                .isEqualTo("TAX_RATE_PERIOD_MISMATCH");
+        when(rates.findLatestCodeStart(any(), any())).thenReturn(Optional.of(from.plusDays(30)));
+        refused(from.plusDays(10), 0, "TAX_RATE_PERIOD_MISMATCH");
     }
 
     @Test
     void overlapIsRefusedBeforeWriting() {
-        when(store.overlaps(any(), any(), any(), any(), any(), any())).thenReturn(true);
-        assertThatThrownBy(() -> asTenant(() -> service.endDate(id, from.plusDays(10), 3)))
-                .isInstanceOf(MarunthagamException.class).extracting(e -> ((MarunthagamException) e).code())
-                .isEqualTo("TAX_RATE_OVERLAP");
-        verify(store, never()).updateValidTo(any(), any(), any(), any(), any());
+        when(rates.overlaps(any(), any(), any(), any(), any(), any())).thenReturn(true);
+        refused(from.plusDays(10), 0, "TAX_RATE_OVERLAP");
     }
 
     @Test
     void createChecksDuplicateBeforeOverlap() {
-        when(store.startTaken(any(), any(), any(), any())).thenReturn(true);
-        assertThatThrownBy(() -> asTenant(() -> service.create(
-                new TaxRateService.NewRate("7.50", null, from, null)))).isInstanceOf(MarunthagamException.class)
-                .extracting(e -> ((MarunthagamException) e).code()).isEqualTo("TAX_RATE_DUPLICATE");
-        verify(store, never()).overlaps(any(), any(), any(), any(), any(), any());
+        when(rates.startTaken(any(), any(), any(), any())).thenReturn(true);
+        assertThatThrownBy(() -> asTenant(() -> service.create(new CreateTaxRateRequest("7.50", null, from, null))))
+                .isInstanceOf(MarunthagamException.class).extracting(e -> ((MarunthagamException) e).code())
+                .isEqualTo("TAX_RATE_DUPLICATE");
+        verify(rates, never()).overlaps(any(), any(), any(), any(), any(), any());
     }
 }

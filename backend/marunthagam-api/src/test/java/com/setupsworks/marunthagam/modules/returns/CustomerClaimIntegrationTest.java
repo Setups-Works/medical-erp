@@ -1,8 +1,10 @@
 package com.setupsworks.marunthagam.modules.returns;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,6 +80,41 @@ class CustomerClaimIntegrationTest {
     EmailSender emailSender;
 
     private record Books(UUID company, UUID branch, UUID fy) {
+    }
+
+    @Test
+    void anOpenClaimCanBeChangedUnderItsVersionAndAClosedOneCannot() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "cus-edit", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "cus-edit-two", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "EDT");
+        UUID party1 = party(owner, "First Party", "RETAILER", true);
+        UUID party2 = party(owner, "Second Party", "RETAILER", true);
+        UUID item1 = item(owner, "Test Edit Tablet", true);
+        String id = createClaim(owner, party1, item1, "SHORT_SUPPLY");
+        String change = body(party2, null, "RATE_DIFFERENCE", "THEIRS-9", "Changed", line(item1, "NEW-1", "2", "5", null), line(item1, "NEW-2", "1", "2.5", null));
+
+        call(put("/api/v1/customer-claims/" + id).contentType(JSON).content(change), owner)
+                .andExpect(status().isPreconditionRequired());
+        call(put(BASE + "/" + id).header("If-Match", "\"7\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("COMMON_VERSION_CONFLICT"));
+        call(put(BASE + "/" + id).header("If-Match", "\"0\"").contentType(JSON).content(change), other)
+                .andExpect(status().isNotFound());
+        call(put(BASE + "/" + id).header("If-Match", "\"0\"").contentType(JSON).content(
+                body(party2, null, "RATE_DIFFERENCE", "THEIRS-9", "Changed", line(item1, "B-1", "0", "5", null))), owner).andExpect(status().isBadRequest());
+        String no = JsonPath.read(call(get(BASE + "/" + id), owner).andReturn().getResponse().getContentAsString(), "$.docNo");
+        call(put(BASE + "/" + id).header("If-Match", "\"0\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.version").value(1))
+                .andExpect(jsonPath("$.docNo").value(no)).andExpect(jsonPath("$.status").value("OPEN"))
+                .andExpect(jsonPath("$.customer.name").value("Second Party"))
+                .andExpect(jsonPath("$.claimType").value("RATE_DIFFERENCE")).andExpect(jsonPath("$.lines.length()").value(2))
+                .andExpect(jsonPath("$.lines[0].batchNo").value("NEW-1")).andExpect(jsonPath("$.claimedTotal").value("12.5000"));
+        assertThat(auditCount(owner)).isEqualTo(2);
+
+        call(act(id, "cancel", "1", "{\"reason\":\"Entered twice\"}"), owner).andExpect(status().isOk());
+        call(put(BASE + "/" + id).header("If-Match", "\"2\"").contentType(JSON).content(change), owner)
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.code").value("RETURNS_CUSTOMER_CLAIM_NOT_OPEN"));
     }
 
     @Test

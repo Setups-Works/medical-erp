@@ -396,6 +396,86 @@ class IndentIntegrationTest {
                 .andExpect(jsonPath("$.to.gstin").value("27AAAAA0000A1Z2")).andExpect(jsonPath("$.to.legalName").value("Second Medicals"));
     }
 
+    /** INV-08 between two GSTINs: the tax invoice, its number, IGST, both branches' books, GSTR-1 of the sender and the credit of the receiver. */
+    @Test
+    void aTransferBetweenTwoGstinsGetsATaxInvoiceThatReachesTheReturnsAndTheBooks() throws Exception {
+        World w = world("indtti");
+        SignedUp o = w.owner();
+        stock(o, w.books().branch(), w.paracetamol(), "B-1", 100, "30");
+        UUID company2 = Uuids.v7();
+        UUID mumbai = Uuids.v7();
+        UUID rate = Uuids.v7();
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("update company set registration_type = 'REGULAR', pan = 'BBBBB1111B', gstin = '33BBBBB1111B1ZU'");
+            jdbc.update("""
+                    insert into company (id, tenant_id, registration_type, legal_name, gstin, pan, address_line1, pin, city, state_code, is_primary, created_at, updated_at)
+                    values (?, ?, 'REGULAR', 'Second Medicals', '27AAAAA0000A1Z2', 'AAAAA0000A', '9 Test Road', '400001', 'Mumbai', '27', false, now(), now())""", company2, o.tenantId());
+            jdbc.update("""
+                    insert into branch (id, tenant_id, company_id, name, code, is_head_office, address_line1, pin, city, state_code, created_at, updated_at)
+                    values (?, ?, ?, 'Mumbai shop', 'MUM', false, '9 Test Road', '400001', 'Mumbai', '27', now(), now())""", mumbai, o.tenantId(), company2);
+            return null;
+        });
+        String body = "{\"fromBranchId\":\"%s\",\"toBranchId\":\"%s\",\"lines\":[{\"itemId\":\"%s\",\"qty\":\"4\"}]}";
+        String sameId = JsonPath.read(post1(o.bearer(), TRANSFERS, body.formatted(w.books().branch(), w.outletA(), w.paracetamol())).andReturn().getResponse().getContentAsString(), "$.id");
+        post1(o.bearer(), TRANSFERS + "/" + sameId + "/tax-invoice", "").andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("TAXATION_TRANSFER_SAME_GSTIN"));
+
+        String id = JsonPath.read(post1(o.bearer(), TRANSFERS, body.formatted(w.books().branch(), mumbai, w.paracetamol())).andReturn().getResponse().getContentAsString(), "$.id");
+        String url = TRANSFERS + "/" + id + "/tax-invoice";
+        get1(o.bearer(), url).andExpect(status().isNotFound());
+        // No HSN, then no rate, then no number series: each says what to set up, and nothing is written.
+        post1(o.bearer(), url, "").andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("TAXATION_TRANSFER_RATE_MISSING"));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.update("update item set hsn_code = '30049099' where id = ?", w.paracetamol()));
+        post1(o.bearer(), url, "").andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("TAXATION_TRANSFER_RATE_MISSING"));
+        TenantContext.callAs(o.tenantId(), o.userId(), () -> {
+            jdbc.update("insert into tax_rate (id, tenant_id, rate, cess, valid_from, created_at, updated_at) values (?, ?, 5, 0, current_date - 400, now(), now())", rate, o.tenantId());
+            jdbc.update("insert into hsn_tax (id, tenant_id, hsn, tax_rate_id, valid_from, created_at, updated_at) values (?, ?, '30049099', ?, current_date - 400, now(), now())", Uuids.v7(), o.tenantId(), rate);
+            return null;
+        });
+        post1(o.bearer(), url, "").andExpect(status().is4xxClientError()).andExpect(jsonPath("$.code").value("TENANCY_NUMBER_SERIES_MISSING"));
+        assertThat(count(o, "select count(*) from transfer_invoice")).isZero();
+        series(o, w.books().branch(), w.books().fy(), "TTI", "TT");
+
+        // 4 at 30 = 120, 5% IGST = 6 (another state).
+        String made = post1(o.bearer(), url, "").andExpect(status().isOk()).andExpect(jsonPath("$.interState").value(true)).andExpect(jsonPath("$.taxableTotal").value("120.00"))
+                .andExpect(jsonPath("$.igstTotal").value("6.00")).andExpect(jsonPath("$.cgstTotal").value("0.00")).andExpect(jsonPath("$.grandTotal").value("126.00"))
+                .andExpect(jsonPath("$.placeOfSupply").value("27")).andExpect(jsonPath("$.to.gstin").value("27AAAAA0000A1Z2")).andExpect(jsonPath("$.canCancel").value(true))
+                .andReturn().getResponse().getContentAsString();
+        String docNo = JsonPath.read(made, "$.docNo");
+        post1(o.bearer(), url, "").andExpect(status().isOk()).andExpect(jsonPath("$.docNo").value(docNo));
+        assertThat(count(o, "select count(*) from transfer_invoice")).isEqualTo(1);
+        // Two vouchers that balance, and the inter-branch account nets to nothing.
+        assertThat(count(o, "select count(*) from voucher where source_type = 'TRANSFER_INVOICE'")).isEqualTo(2);
+        assertThat(TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("""
+                select coalesce(sum(case when e.side = 'DR' then e.amount else -e.amount end), -1) from voucher_entry e
+                  join ledger_account a on a.id = e.ledger_id where a.system_code = 'INTER_BRANCH'""", java.math.BigDecimal.class))).isEqualByComparingTo("0");
+
+        // While the invoice is live the transfer can't be cancelled; only the sender's people may cancel the invoice.
+        mvc.perform(post(TRANSFERS + "/" + id + "/cancel").header("Authorization", o.bearer()).header("If-Match", "\"0\"").contentType(JSON).content("{\"reason\":\"Wrong branch\"}"))
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("INVENTORY_TRANSFER_INVOICED"));
+        post1(w.managerA(), url + "/cancel", "{\"reason\":\"Wrong branch\"}").andExpect(status().isForbidden());
+        post1(o.bearer(), url + "/cancel", "{\"reason\":\"x\"}").andExpect(status().isBadRequest());
+        post1(o.bearer(), url + "/cancel", "{\"reason\":\"Wrong quantity\"}").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("CANCELLED"));
+        assertThat(count(o, "select count(*) from voucher where source_type = 'TRANSFER_INVOICE'")).isEqualTo(4);
+
+        // Made again: a new number. The sender's GSTR-1 has it; the receiver's credit waits for the goods.
+        String second = JsonPath.read(post1(o.bearer(), url, "").andExpect(status().isOk()).andReturn().getResponse().getContentAsString(), "$.docNo");
+        assertThat(second).isNotEqualTo(docNo);
+        String period = java.time.YearMonth.now(java.time.ZoneId.of("Asia/Kolkata")).toString();
+        String gstr1 = get1(o.bearer(), "/api/v1/gst/returns/gstr1/export?format=json&period=" + period + "&companyId=" + w.books().company()).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        assertThat(gstr1).contains(second).contains("27AAAAA0000A1Z2");
+        String itc = "/api/v1/gst/returns/itc?period=" + period + "&companyId=" + company2;
+        assertThat(get1(o.bearer(), itc).andExpect(status().isOk()).andReturn().getResponse().getContentAsString()).doesNotContain(second);
+        mvc.perform(post(TRANSFERS + "/" + id + "/receive").header("Authorization", o.bearer()).header("If-Match", "\"0\"")).andExpect(status().isOk()).andExpect(jsonPath("$.taxInvoiceNo").value(second));
+        assertThat(get1(o.bearer(), itc).andReturn().getResponse().getContentAsString()).contains(second).contains("6.00");
+        post1(o.bearer(), url + "/cancel", "{\"reason\":\"Too late\"}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("TAXATION_TRANSFER_RECEIVED"));
+
+        // Another business.
+        SignedUp other = CrossTenantSupport.signUp(mvc, "indtti2", "items-terms");
+        mvc.perform(get("/api/v1/stock-transfers/{id}/tax-invoice", id).header("Authorization", other.bearer())).andExpect(status().isNotFound());
+        post1(other.bearer(), url, "").andExpect(status().isNotFound());
+        post1(other.bearer(), url + "/cancel", "{\"reason\":\"Not mine\"}").andExpect(status().isNotFound());
+    }
+
     @SuppressWarnings("unchecked")
     /** INV-22: stock that will not sell here is offered to the branch that sells it, else the warehouse; the transfer is made with the transfer API. */
     @Test

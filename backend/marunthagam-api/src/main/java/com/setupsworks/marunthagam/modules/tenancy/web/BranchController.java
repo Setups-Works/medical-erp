@@ -109,6 +109,21 @@ class BranchController {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(v.version())).body(v);
     }
 
+    @Operation(summary = "Switch a branch off or on", description = "If-Match: its version. Off: only when it holds no "
+            + "stock and has nothing open; it then takes no new documents and its history stays.")
+    @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
+    @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED, or the plan has no room for one more branch")
+    @ApiResponse(responseCode = "404", description = "TENANCY_BRANCH_NOT_FOUND (also another business's branch)")
+    @ApiResponse(responseCode = "409", description = "TENANCY_BRANCH_IN_USE, TENANCY_BRANCH_IS_HEAD_OFFICE, COMMON_VERSION_CONFLICT")
+    @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @PutMapping(path = "/{id}/status", consumes = MediaType.APPLICATION_JSON_VALUE)
+    ResponseEntity<BranchSettingsView> setBranchStatus(@PathVariable UUID id,
+            @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
+            @Valid @RequestBody BranchStatusRequest r) {
+        BranchSettingsView v = service.setActive(id, r.active(), Versions.fromIfMatch(ifMatch));
+        return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(v.version())).body(v);
+    }
+
     @Operation(summary = "Set the branch's own licences (whole set)", description = "If-Match: its version. A kind "
             + "left out is removed. Drug licences need a future expiry; FSSAI is 14 digits.")
     @ApiResponse(responseCode = "200", description = "Saved; ETag = the new version")
@@ -155,6 +170,9 @@ class BranchController {
             @Size(max = 100) @Pattern(regexp = NO_CONTROL) String district,
             @Pattern(regexp = "|[6-9][0-9]{9}", message = "must be 10 digits starting with 6-9") String phone,
             @Email @Size(max = 254) String email) {
+    }
+
+    record BranchStatusRequest(@NotNull Boolean active) {
     }
 
     record NewBranchRequest(@NotNull UUID companyId, @NotNull @Valid BranchSettingsRequest branch) {

@@ -245,6 +245,47 @@ class BulkUpdateIntegrationTest {
     // ---------------------------------------------------------------- large job: approval
 
     @Test
+    void categoryAndMaximumDiscountChangeInBulk() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "bulkcategory", "bulk-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "bulkcategory-two", "bulk-terms");
+        List<UUID> ids = items(owner, 2);
+        items(other, 1);
+        UUID parent = category(owner, null, "Heart care");
+        UUID child = category(owner, parent, "Statins");
+
+        send(owner, URL + "/preview", body("Tablet", Map.of("category", "heart care > statins", "maxDiscountPct", "12.50"), null))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.affectedCount").value(2))
+                .andExpect(jsonPath("$.sample[0].after.category").value("Heart care > Statins"))
+                .andExpect(jsonPath("$.sample[0].after.maxDiscountPct").value("12.5"));
+        send(owner, URL, create("Tablet", Map.of("category", "heart care > statins", "maxDiscountPct", "12.50"), 2))
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.status").value("APPLIED"));
+        assertThat(row(owner, ids.get(0), "category_id")).isEqualTo(child.toString());
+        assertThat(row(owner, ids.get(1), "max_discount_pct")).isEqualTo("12.50");
+        assertThat(audit(owner, "ITEM", ids.get(0), "UPDATE").get("after").toString()).contains("Heart care > Statins", "12.5");
+
+        // The same again changes nothing; a new value shows the old one; blank clears.
+        send(owner, URL + "/preview", body("Tablet", Map.of("category", "Heart care > Statins", "maxDiscountPct", "12.5"), null))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("BULK_NOTHING_TO_CHANGE"));
+        send(owner, URL + "/preview", body("Tablet", Map.of("category", "Heart care"), null))
+                .andExpect(jsonPath("$.sample[0].before.category").value("Heart care > Statins"));
+        send(owner, URL, create("Tablet", Map.of("category", ""), 2)).andExpect(status().isCreated());
+        assertThat(row(owner, ids.get(0), "category_id")).isNull();
+
+        // Another business's category, a number that is no percentage, and a usual discount above the new maximum.
+        send(other, URL + "/preview", body("Tablet", Map.of("category", "Heart care"), null)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("CATALOG_CATEGORY_NOT_FOUND"));
+        for (String bad : List.of("101", "-1", "5.123", "ten")) {
+            send(owner, URL + "/preview", body("Tablet", Map.of("maxDiscountPct", bad), null)).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("changes.maxDiscountPct"));
+        }
+        TenantContext.callAs(owner.tenantId(), owner.userId(),
+                () -> jdbc.update("update item set sale_discount_pct = 8 where id = ?", ids.get(0)));
+        send(owner, URL + "/preview", body("Tablet", Map.of("maxDiscountPct", "5"), null))
+                .andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("CATALOG_DISCOUNT_ORDER_INVALID"));
+    }
+
+    @Test
     void largeJobWaitsAndADifferentOwnerApprovesIt() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "bulkapprove", "bulk-terms");
         List<UUID> ids = items(owner, 5);
@@ -655,6 +696,14 @@ class BulkUpdateIntegrationTest {
                 select action, summary, before::text as before, after::text as after from audit_log
                  where entity_type = ? and entity_id = ? and (?::text is null or action = ?) limit 1""",
                 entityType, id.toString(), action, action));
+    }
+
+    private UUID category(SignedUp owner, UUID parent, String name) {
+        UUID id = Uuids.v7();
+        TenantContext.callAs(owner.tenantId(), owner.userId(), () -> jdbc.update("""
+                insert into item_category (id, tenant_id, kind, parent_id, name, created_at, updated_at)
+                values (?, ?, 'CATEGORY', ?, ?, now(), now())""", id, owner.tenantId(), parent, name));
+        return id;
     }
 
     private UUID manufacturer(SignedUp owner, String name) {

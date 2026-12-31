@@ -4,21 +4,20 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.returns.dto.request.ReturnInspectionRequest;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReturnInspectionLineResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReturnInspectionOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.ReturnInspectionPageResponse;
 import com.setupsworks.marunthagam.modules.returns.service.ReturnInspectionService;
 import com.setupsworks.marunthagam.modules.returns.service.ReturnInspectionService.Filters;
-import com.setupsworks.marunthagam.modules.returns.service.ReturnInspectionService.Line;
-import com.setupsworks.marunthagam.modules.returns.service.ReturnInspectionService.LinePage;
-import com.setupsworks.marunthagam.modules.returns.service.ReturnInspectionService.Options;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -41,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/return-inspections", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("returns.inspection.view")
 @Tag(name = "Return inspection", description = "A pharmacist decides, for each line of a returned sale, whether it is "
         + "saleable, damaged or expired, before stock goes back. Only the decision is recorded: no stock moves, and "
         + "posting a return, the damaged-stock bucket and the ledger entry are not built. Quantities are decimal text "
@@ -51,11 +51,6 @@ class ReturnInspectionController {
 
     ReturnInspectionController(ReturnInspectionService service) {
         this.service = service;
-    }
-
-    /** The body of a save: the result and an optional note. */
-    @Schema(name = "ReturnInspectionRequest")
-    record InspectRequest(@NotNull @Size(max = 20) String result, @Size(max = 500) String note) {
     }
 
     @Operation(summary = "Returned items to inspect (page envelope)",
@@ -71,7 +66,7 @@ class ReturnInspectionController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_INSPECTION_BRANCH_NOT_FOUND")
     @GetMapping
-    LinePage list(@RequestParam(required = false) @Size(max = 20) String status,
+    ReturnInspectionPageResponse list(@RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) @Size(max = 100) String q, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -86,7 +81,7 @@ class ReturnInspectionController {
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    Options options() {
+    ReturnInspectionOptionsResponse options() {
         return service.options();
     }
 
@@ -103,10 +98,11 @@ class ReturnInspectionController {
     @ApiResponse(responseCode = "404", description = "RETURNS_INSPECTION_LINE_NOT_FOUND (also another tenant's line)")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, RETURNS_INSPECTION_NOT_DRAFT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("returns.inspection.manage")
     @PostMapping("/lines/{lineId}")
-    ResponseEntity<Line> record(@PathVariable UUID lineId, @Valid @RequestBody InspectRequest body,
+    ResponseEntity<ReturnInspectionLineResponse> record(@PathVariable UUID lineId, @Valid @RequestBody ReturnInspectionRequest body,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        Line line = service.record(lineId, body.result(), body.note(), ifMatch);
+        ReturnInspectionLineResponse line = service.record(lineId, body, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(line.version())).body(line);
     }
 }

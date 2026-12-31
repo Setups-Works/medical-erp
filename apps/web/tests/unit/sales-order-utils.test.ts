@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@marunthagam/api-client";
 import { salesOrderFormFor } from "@marunthagam/validation";
-import { canCancel, canConfirm, isNumberSeriesMissing, isStale, salesLineAmount, salesOrderErrorMessage, salesOrderStatus, salesOrderSubtotal, statusFromQuery, trimDecimal } from "@/features/sales-orders/utils";
+import { canCancel, canConfirm, isStale, salesLineAmount, salesOrderErrorMessage, salesOrderStatus, salesOrderSubtotal, statusFromQuery, trimDecimal } from "@/features/sales-orders/utils";
 
 const problem = (code: string, detail = "raw server text", status = 409) => new ApiError(status, { code, detail });
 
@@ -51,7 +51,6 @@ describe("sales order utils", () => {
     expect(salesOrderErrorMessage(problem("COMMON_VERSION_CONFLICT"), "x")).toMatch(/Someone else changed/);
     expect(salesOrderErrorMessage(problem("SOMETHING_NEW"), "Couldn't save.")).toBe("Couldn't save.");
     expect(salesOrderErrorMessage(problem("SALES_CREDIT_LIMIT_EXCEEDED", "Example Medicals is over their credit limit.", 422), "x")).toBe("Example Medicals is over their credit limit.");
-    expect(isNumberSeriesMissing(problem("TENANCY_NUMBER_SERIES_MISSING"))).toBe(true);
     expect(isStale(problem("SALES_ORDER_NOT_DRAFT"))).toBe(true);
     expect(isStale(problem("SALES_CREDIT_LIMIT_EXCEEDED"))).toBe(false);
   });

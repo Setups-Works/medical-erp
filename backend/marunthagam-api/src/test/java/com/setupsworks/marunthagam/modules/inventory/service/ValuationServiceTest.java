@@ -37,13 +37,15 @@ class ValuationServiceTest {
 
     private final ValuationStore store = mock(ValuationStore.class);
     private final StockStore stock = mock(StockStore.class);
+    private final com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade settings = mock(com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final ValuationService service = new ValuationService(store, stock, permissions, CLOCK);
+    private final ValuationService service = new ValuationService(store, stock, permissions, settings, CLOCK);
     private final UUID tenant = UUID.randomUUID();
 
     @Test
     void defaultsToTodayInIndiaByBranchAndMapsTheGroups() {
         Instant cutoff = Instant.parse("2026-12-05T18:30:00Z");
+        when(settings.option("stock.valuation_method")).thenReturn("FIFO");
         when(store.totals(tenant, cutoff, null, null, ValuationGroup.BRANCH))
                 .thenReturn(new Totals(new BigDecimal("15"), new BigDecimal("123.4"), 3, 1, 1));
         when(store.groups(eq(tenant), eq(cutoff), any(), any(), eq(ValuationGroup.BRANCH), anyInt(), anyInt()))
@@ -54,7 +56,7 @@ class ValuationServiceTest {
 
         verify(permissions).require("inventory.valuation.view");
         assertThat(page.asOn()).isEqualTo(LocalDate.of(2026, 12, 5));
-        assertThat(page.method()).isEqualTo("BATCH_COST");
+        assertThat(page.method()).isEqualTo("FIFO");
         assertThat(page.groupBy()).isEqualTo(ValuationGroup.BRANCH);
         assertThat(page.groups()).hasSize(1);
         assertThat(page.groups().get(0).value()).isEqualTo("123.4000");

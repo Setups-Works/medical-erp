@@ -272,6 +272,7 @@ public class GrnCheckService {
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
         requireOpen(check);
+        receipts.find(tenantId, check.receiptId(), true); // no edit of the note while its lines are compared
         Detail now = detail(tenantId, check);
         if (!now.allMatch()) {
             throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_CHECK_MISMATCH",

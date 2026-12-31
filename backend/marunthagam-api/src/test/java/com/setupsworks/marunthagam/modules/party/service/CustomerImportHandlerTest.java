@@ -18,7 +18,9 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportColumn;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
-import com.setupsworks.marunthagam.modules.party.repository.CustomerStore;
+import com.setupsworks.marunthagam.modules.party.domain.PartyDetails;
+import com.setupsworks.marunthagam.modules.party.domain.PartyType;
+import com.setupsworks.marunthagam.modules.party.repository.PartyRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.TenantFacade;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -32,8 +34,8 @@ class CustomerImportHandlerTest {
 
     private static final UUID TENANT = UUID.randomUUID();
 
-    private final CustomerStore store = mock(CustomerStore.class);
-    private final CustomerCreateService creator = mock(CustomerCreateService.class);
+    private final PartyRepository store = mock(PartyRepository.class);
+    private final PartyCreateService creator = mock(PartyCreateService.class);
     private final TenantFacade tenants = mock(TenantFacade.class);
     private final CustomerImportHandler handler = new CustomerImportHandler(store, creator, tenants,
             Validation.buildDefaultValidatorFactory().getValidator());
@@ -113,8 +115,8 @@ class CustomerImportHandlerTest {
     @Test
     void existingNameGstinAndCodeAreReportedPerColumn() {
         String g = gstin("33ABCDE1234F1Z");
-        when(store.nameTaken(TENANT, "CUSTOMER", "Acme")).thenReturn(true);
-        when(store.gstinTaken(TENANT, "CUSTOMER", g)).thenReturn(true);
+        when(store.nameTaken(TENANT, PartyType.CUSTOMER, "Acme", null)).thenReturn(true);
+        when(store.existsByTenantIdAndTypeAndGstin(TENANT, PartyType.CUSTOMER, g)).thenReturn(true);
         when(store.codeTaken(TENANT, "S1")).thenReturn(true);
         assertThat(validate(row("name", "Acme", "gstin", g, "code", "S1"))).extracting(RowError::code)
                 .containsExactlyInAnyOrder("PARTY_CUSTOMER_NAME_TAKEN", "PARTY_CUSTOMER_GSTIN_TAKEN", "PARTY_CODE_TAKEN");
@@ -149,7 +151,7 @@ class CustomerImportHandlerTest {
     @Test
     void aRetailerWithoutGstinIsAllowedAndTheTypeGoesToTheDuplicateChecks() {
         assertThat(validate(row("name", "Wholesale Shop", "type", "Retailer"))).isEmpty();
-        when(store.nameTaken(TENANT, "RETAILER", "Acme")).thenReturn(true);
+        when(store.nameTaken(TENANT, PartyType.RETAILER, "Acme", null)).thenReturn(true);
         assertThat(validate(row("name", "Acme", "type", "retailer"))).extracting(RowError::code)
                 .containsExactly("PARTY_CUSTOMER_NAME_TAKEN");
         // The same name as a retailer does not stop a Customer row.
@@ -163,14 +165,14 @@ class CustomerImportHandlerTest {
         when(creator.create(any())).thenReturn(id);
         TenantContext.callAs(TENANT, null,
                 () -> assertThat(handler.create(row("name", "A", "gstin", g, "creditDays", "15"))).isEqualTo(id));
-        verify(creator).create(new CustomerStore.Values("CUSTOMER", null, "A", null, g, "33", null, 15));
+        verify(creator).create(new PartyDetails(PartyType.CUSTOMER, null, null, "A", null, null, g, "33", null, null, 15, null));
     }
 
     @Test
     void createPassesTheRetailerType() {
         when(creator.create(any())).thenReturn(UUID.randomUUID());
         TenantContext.callAs(TENANT, null, () -> handler.create(row("name", "Shop", "type", "Retailer")));
-        verify(creator).create(new CustomerStore.Values("RETAILER", null, "Shop", null, null, null, null, null));
+        verify(creator).create(new PartyDetails(PartyType.RETAILER, null, null, "Shop", null, null, null, null, null, null, null, null));
     }
 
     @Test

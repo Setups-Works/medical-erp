@@ -9,6 +9,7 @@ import { problemMessage } from "@/lib/problem";
 import { daysHereText, progressText, trialText } from "../onboardingLabels";
 import { PIPELINE_PAGE_SIZE, useOnboardingBusinesses, useOnboardingOverview } from "../onboardingQueries";
 import { usePlatformStaff } from "../session";
+import { HelpCallsPanel } from "./HelpCallsPanel";
 import { OnboardingBusinessPanel } from "./OnboardingBusinessPanel";
 import { OnboardingFunnelCard } from "./OnboardingFunnelCard";
 import { OnboardingStages } from "./OnboardingStages";
@@ -78,6 +79,7 @@ export function OnboardingPipelineScreen() {
           <OnboardingStages stages={o.stages ?? []} selected={stage} onSelect={setStage} />
         </div>
       )}
+      <HelpCallsPanel helpers={helpers} canManage={canManage} />
       <FilterBar onClear={clear} canClear={filtered}>
         <Field label="Search">
           <SearchInput value={search} onChange={setSearch} placeholder="Business name or code" label="Search businesses" className="w-full sm:w-full md:w-full" data-testid="pipeline-search" />

@@ -6,10 +6,10 @@ import { Badge, Button, Callout, ConfirmDialog, Sheet, formatCount, formatDate }
 import { toast } from "sonner";
 import { formatDateTime } from "@/features/reports/utils";
 import { problemMessage } from "@/lib/problem";
-import { env } from "@/config/env";
 import { useRenewApiKey, useRevokeApiKey } from "../queries";
 import { KEY_STATUS, tokenExample } from "../utils";
 import { ApiKeyForm } from "./ApiKeyForm";
+import { publicApiOrigin } from "@/lib/publicAddress";
 
 /** One key: what it may do, its use, how to call the API with it, and change, renew or revoke it. */
 export function ApiKeySheet({ apiKey, list, onClose, onSecret }: { apiKey: ApiKey | null; list: ApiKeyList; onClose: () => void; onSecret: (made: ApiKeySecret) => void }) {
@@ -19,7 +19,7 @@ export function ApiKeySheet({ apiKey, list, onClose, onSecret }: { apiKey: ApiKe
   const revoke = useRevokeApiKey();
   const status = KEY_STATUS[apiKey?.status ?? ""];
   const scopes = (list.scopes ?? []).filter((s) => apiKey?.scopes?.includes(s.code ?? ""));
-  const origin = env.apiBaseUrl || (typeof window === "undefined" ? "" : window.location.origin);
+  const origin = publicApiOrigin();
   const first = scopes[0]?.endpoints?.find((e) => e.method === "GET" && !e.path?.includes("*"))?.path ?? "/api/v1/items";
 
   async function confirmed() {

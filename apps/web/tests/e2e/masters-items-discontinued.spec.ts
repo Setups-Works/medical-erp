@@ -15,7 +15,7 @@ test.describe("discontinued items", () => {
     await page.goto("/masters/items/discontinued/");
     await expect(page.getByRole("heading", { name: "Discontinued items" })).toBeVisible();
     await expect(page.getByText("No discontinued medicines.")).toBeVisible();
-    await expect(page.getByTestId("discontinued-not-built")).toContainText("Blocking sales at the counter");
+    await expect(page.getByTestId("discontinued-effects")).toContainText("can still be sold");
     await expect(page.getByTestId("discontinued-rules")).toContainText("stays in use and in search");
 
     // Validation under the fields; Esc closes and focus returns to the button.

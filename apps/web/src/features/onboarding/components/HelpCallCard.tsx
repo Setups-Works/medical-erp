@@ -22,7 +22,7 @@ export function HelpCallCard({ help, canManage }: { help: HelpView; canManage: b
         <h2 className="text-[15px] font-medium text-ink">Book a set-up call</h2>
         <p className="mt-1 text-[13.5px] text-ink-2">Tell us when you would like a call and on which number.</p>
       </div>
-      <Callout tone="info">Handling call requests is not built into Marunthagam&rsquo;s team tools yet, so nobody is assigned to a request and you will not get a confirmation message. We keep your request safe until it is.</Callout>
+      {!call && <p className="text-[13px] text-ink-3">Someone from Marunthagam picks a time close to what you ask for. You see it here and get an email.</p>}
       {call ? <OpenCall help={help} canManage={canManage} /> : canManage ? <CallForm help={help} /> : <p className="text-[13.5px] text-ink-3">Only the owner can ask for a call.</p>}
     </Card>
   );
@@ -36,11 +36,11 @@ function OpenCall({ help, canManage }: { help: HelpView; canManage: boolean }) {
   const language = help.limits?.languages?.find((l) => l.code === call.language)?.label;
   return (
     <div className="flex flex-col gap-3" data-testid="help-call-open">
-      <Callout tone="success" title="Call requested">
-        Asked on {formatInstantInZone(call.requestedAt, zone)}.
+      <Callout tone="success" title={call.scheduledAt ? "Call arranged" : "Call requested"}>
+        {call.scheduledAt ? `${call.helperName ?? "Marunthagam"} will call you on ${formatInstantInZone(call.scheduledAt, zone)}.` : `Asked on ${formatInstantInZone(call.requestedAt, zone)}.`}
       </Callout>
       <dl className="grid gap-x-6 gap-y-2 text-[13.5px] sm:grid-cols-[10rem_1fr]">
-        <dt className="text-ink-3">Day</dt>
+        <dt className="text-ink-3">{call.scheduledAt ? "You asked for" : "Day"}</dt>
         <dd className="text-ink">{formatDateLong(call.preferredDate)}</dd>
         <dt className="text-ink-3">Time of day</dt>
         <dd className="text-ink">{call.windowLabel}</dd>

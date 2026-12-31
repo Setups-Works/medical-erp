@@ -1,25 +1,21 @@
 package com.setupsworks.marunthagam.modules.sales.web;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
-import java.time.LocalTime;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.sales.dto.request.FleetRiderRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.FleetShiftRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.FleetVehicleRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.request.FleetZoneRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.FleetResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.RiderPerformanceResponse;
 import com.setupsworks.marunthagam.modules.sales.service.DeliveryFleetService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Max;
-import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,54 +35,8 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Delivery fleet")
 @RestController
 @RequestMapping(path = "/api/v1/sales/fleet", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.fleet.view")
 class DeliveryFleetController {
-
-    private static final String MONEY = "[0-9]{1,7}(\\.[0-9]{1,2})?";
-    private static final String TIME = "([01][0-9]|2[0-3]):[0-5][0-9]";
-
-    @Schema(name = "FleetVehicleRequest")
-    record VehicleRequest(@NotBlank(message = "Enter the name.") @Size(max = 60) String name,
-            @NotBlank(message = "Choose the kind of vehicle.") @Size(max = 20) String kind,
-            @Pattern(regexp = "|[A-Za-z0-9 -]{4,20}", message = "Enter a registration number like TN 09 AB 1234.") String registrationNo,
-            LocalDate insuranceUntil, LocalDate pollutionUntil, Boolean active) {
-
-        DeliveryFleetService.VehicleInput toInput() {
-            return new DeliveryFleetService.VehicleInput(name, kind, registrationNo, insuranceUntil, pollutionUntil, active == null || active);
-        }
-    }
-
-    @Schema(name = "FleetShiftRequest")
-    record ShiftRequest(@NotBlank(message = "Enter the name.") @Size(max = 60) String name,
-            @NotNull @Pattern(regexp = TIME, message = "Enter a time like 09:00.") String startsAt,
-            @NotNull @Pattern(regexp = TIME, message = "Enter a time like 09:00.") String endsAt,
-            @NotEmpty(message = "Choose at least one day.") @Size(max = 7) List<@NotNull @Min(1) @Max(7) Integer> days, Boolean active) {
-
-        DeliveryFleetService.ShiftInput toInput() {
-            return new DeliveryFleetService.ShiftInput(name, LocalTime.parse(startsAt), LocalTime.parse(endsAt), days, active == null || active);
-        }
-    }
-
-    @Schema(name = "FleetZoneRequest")
-    record ZoneRequest(@NotBlank(message = "Enter the name.") @Size(max = 60) String name,
-            @NotEmpty(message = "Enter at least one PIN code.") @Size(max = 200, message = "Enter up to 200 PIN codes.") List<@NotNull @Pattern(regexp = "[1-9][0-9]{5}", message = "Enter 6-digit PIN codes.") String> pincodes,
-            @NotNull(message = "Enter the charge, or 0.") @Pattern(regexp = MONEY, message = "Enter an amount.") String charge,
-            @Pattern(regexp = MONEY, message = "Enter an amount.") String freeFrom, Boolean active) {
-
-        DeliveryFleetService.ZoneInput toInput() {
-            BigDecimal free = freeFrom == null ? null : new BigDecimal(freeFrom);
-            return new DeliveryFleetService.ZoneInput(name, pincodes, new BigDecimal(charge), free == null || free.signum() == 0 ? null : free, active == null || active);
-        }
-    }
-
-    @Schema(name = "FleetRiderRequest")
-    record RiderRequest(@NotBlank(message = "Enter the name.") @Size(max = 100) String name,
-            @NotNull @Pattern(regexp = "[6-9][0-9]{9}", message = "Enter a 10-digit mobile number.") String phone, UUID vehicleId,
-            UUID shiftId, LocalDate licenceUntil, Boolean active) {
-
-        DeliveryFleetService.RiderInput toInput() {
-            return new DeliveryFleetService.RiderInput(name, phone, vehicleId, shiftId, licenceUntil, active == null || active);
-        }
-    }
 
     private final DeliveryFleetService service;
 
@@ -95,64 +45,72 @@ class DeliveryFleetController {
     }
 
     @GetMapping
-    DeliveryFleetService.Fleet getFleet(@RequestParam(required = false) UUID branchId) {
+    FleetResponse getFleet(@RequestParam(required = false) UUID branchId) {
         return service.fleet(branchId);
     }
 
     @GetMapping("/performance")
-    List<DeliveryFleetService.Performance> getRiderPerformance(@RequestParam UUID branchId, @RequestParam LocalDate from, @RequestParam LocalDate to) {
+    List<RiderPerformanceResponse> getRiderPerformance(@RequestParam UUID branchId, @RequestParam LocalDate from, @RequestParam LocalDate to) {
         return service.performance(branchId, from, to);
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PostMapping(path = "/vehicles", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    void addFleetVehicle(@RequestParam UUID branchId, @Valid @RequestBody VehicleRequest r) {
-        service.saveVehicle(null, branchId, null, r.toInput());
+    void addFleetVehicle(@RequestParam UUID branchId, @Valid @RequestBody FleetVehicleRequest r) {
+        service.addVehicle(branchId, r);
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PutMapping(path = "/vehicles/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateFleetVehicle(@PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody VehicleRequest r) {
-        service.saveVehicle(id, null, Versions.fromIfMatch(ifMatch), r.toInput());
+            @Valid @RequestBody FleetVehicleRequest r) {
+        service.updateVehicle(id, r, Versions.fromIfMatch(ifMatch));
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PostMapping(path = "/shifts", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    void addFleetShift(@RequestParam UUID branchId, @Valid @RequestBody ShiftRequest r) {
-        service.saveShift(null, branchId, null, r.toInput());
+    void addFleetShift(@RequestParam UUID branchId, @Valid @RequestBody FleetShiftRequest r) {
+        service.addShift(branchId, r);
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PutMapping(path = "/shifts/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateFleetShift(@PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ShiftRequest r) {
-        service.saveShift(id, null, Versions.fromIfMatch(ifMatch), r.toInput());
+            @Valid @RequestBody FleetShiftRequest r) {
+        service.updateShift(id, r, Versions.fromIfMatch(ifMatch));
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PostMapping(path = "/zones", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    void addFleetZone(@RequestParam UUID branchId, @Valid @RequestBody ZoneRequest r) {
-        service.saveZone(null, branchId, null, r.toInput());
+    void addFleetZone(@RequestParam UUID branchId, @Valid @RequestBody FleetZoneRequest r) {
+        service.addZone(branchId, r);
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PutMapping(path = "/zones/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateFleetZone(@PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ZoneRequest r) {
-        service.saveZone(id, null, Versions.fromIfMatch(ifMatch), r.toInput());
+            @Valid @RequestBody FleetZoneRequest r) {
+        service.updateZone(id, r, Versions.fromIfMatch(ifMatch));
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PostMapping(path = "/riders", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    void addFleetRider(@RequestParam UUID branchId, @Valid @RequestBody RiderRequest r) {
-        service.saveRider(null, branchId, null, r.toInput());
+    void addFleetRider(@RequestParam UUID branchId, @Valid @RequestBody FleetRiderRequest r) {
+        service.addRider(branchId, r);
     }
 
+    @RequiresPermission("sales.fleet.manage")
     @PutMapping(path = "/riders/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.NO_CONTENT)
     void updateFleetRider(@PathVariable UUID id, @RequestHeader(name = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody RiderRequest r) {
-        service.saveRider(id, null, Versions.fromIfMatch(ifMatch), r.toInput());
+            @Valid @RequestBody FleetRiderRequest r) {
+        service.updateRider(id, r, Versions.fromIfMatch(ifMatch));
     }
 }

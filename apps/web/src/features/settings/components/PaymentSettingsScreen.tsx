@@ -8,6 +8,7 @@ import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useSaveSettings, useSettings } from "../queries";
 import { BankAccountsSection } from "./BankAccountsSection";
+import { CardTerminalsSection } from "./CardTerminalsSection";
 
 const UPI_KEY = "invoice.upi_id";
 const SETTINGS_VIEW = "tenancy.settings.view";
@@ -70,13 +71,13 @@ function UpiCard({ canManage }: { canManage: boolean }) {
 }
 
 /**
- * Payment settings (/admin/payment-modes, ADM-02): the business UPI ID and the list of payment modes. Each part shows
+ * Payment settings (/admin/payment-modes, ADM-02): the business UPI ID, the payment modes, the card machines and the bank accounts. Each part shows
  * only with its view permission (tenancy.settings.view, sales.master.view, payment.bank.view) and changes need the matching
- * manage one; the API checks every call. Not built: card terminals (no fields defined yet).
+ * manage one; the API checks every call.
  */
 export function PaymentSettingsScreen() {
   const permissions = usePermissions();
-  const header = <PageHeader eyebrow="Administration" title="Payment settings" description="How you take and make payments: your UPI ID, your payment modes and your bank accounts." className="mb-0" />;
+  const header = <PageHeader eyebrow="Administration" title="Payment settings" description="How you take and make payments: your UPI ID, your payment modes, your card machines and your bank accounts." className="mb-0" />;
 
   if (permissions.isPending) return <div className="flex flex-col gap-4">{header}<Skeleton className="h-48" /></div>;
   const showUpi = permissions.isError || permissions.has(SETTINGS_VIEW);
@@ -104,6 +105,12 @@ export function PaymentSettingsScreen() {
         <section className="flex flex-col gap-3" aria-labelledby="modes-heading">
           <h2 id="modes-heading" className="font-display text-[15px] font-semibold text-ink">Payment modes</h2>
           <DocumentMasterList kind="payment-modes" canManage={permissions.has(MODES_MANAGE)} />
+        </section>
+      )}
+      {showModes && (
+        <section className="flex flex-col gap-3" aria-labelledby="terminals-heading">
+          <h2 id="terminals-heading" className="font-display text-[15px] font-semibold text-ink">Card machines</h2>
+          <CardTerminalsSection canManage={permissions.has(MODES_MANAGE)} />
         </section>
       )}
       {showBanks && (

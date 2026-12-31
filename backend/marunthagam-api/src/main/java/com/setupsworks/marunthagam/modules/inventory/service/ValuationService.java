@@ -12,6 +12,7 @@ import com.setupsworks.marunthagam.modules.inventory.domain.ValuationRules;
 import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
 import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore;
 import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore.Totals;
+import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
@@ -21,9 +22,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Stock valuation (/inventory/valuation, INV-10), read only, needs {@code inventory.valuation.view}. The stock on a past
- * date is the ledger replayed up to the end of that day, valued batch by batch at the cost it came in at (method
- * {@code BATCH_COST}). Rules (builder's, Prakalya to confirm): see {@link ValuationRules}; free goods are already inside
- * the landed cost; FIFO and weighted average are not built, so there is no method to choose.
+ * date is the ledger replayed up to the end of that day, valued by the method
+ * chosen in the setting {@code stock.valuation_method}: each batch at its own cost, weighted average, or FIFO). Rules (builder's, Prakalya to confirm): see {@link ValuationRules}; free goods are already inside
+ * the landed cost.
  */
 @Service
 public class ValuationService {
@@ -33,12 +34,15 @@ public class ValuationService {
     private final ValuationStore store;
     private final StockStore stock;
     private final PermissionChecker permissions;
+    private final SettingsFacade settings;
     private final Clock clock;
 
-    ValuationService(ValuationStore store, StockStore stock, PermissionChecker permissions, Clock clock) {
+    ValuationService(ValuationStore store, StockStore stock, PermissionChecker permissions,
+            SettingsFacade settings, Clock clock) {
         this.store = store;
         this.stock = stock;
         this.permissions = permissions;
+        this.settings = settings;
         this.clock = clock;
     }
 
@@ -80,7 +84,7 @@ public class ValuationService {
                         .map(g -> new ValuationLine(g.key(), g.label(), StockRules.text(g.qty()),
                                 StockRules.text(g.value()), g.batchCount(), g.missingCostBatches()))
                         .toList();
-        return new ValuationPage(date, ValuationRules.METHOD, by, rows,
+        return new ValuationPage(date, settings.option(ValuationRules.METHOD_SETTING), by, rows,
                 new ValuationTotals(StockRules.text(totals.qty()), StockRules.text(totals.value()),
                         totals.batchCount(), totals.missingCostBatches()),
                 page, size, totals.groupCount(), StockService.pages(totals.groupCount(), size));

@@ -39,7 +39,7 @@ test.describe("customer purchase history", () => {
     await expect(first).toContainText("₹125.50");
     await expect(first).toContainText("Cash");
     await expect(page.getByTestId("history-bills-total")).toContainText("5 bills in all");
-    await expect(page.getByTestId("history-not-built")).toContainText("Refill reminders");
+    await expect(page.getByTestId("history-more")).toContainText("Send refill reminders from Reminders");
   });
 
   test("the bill number opens the invoice and the outstanding link opens the outstanding page", async ({ page }) => {

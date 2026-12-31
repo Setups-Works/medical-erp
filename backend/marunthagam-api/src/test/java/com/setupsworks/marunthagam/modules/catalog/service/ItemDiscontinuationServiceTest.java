@@ -3,7 +3,6 @@ package com.setupsworks.marunthagam.modules.catalog.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -19,17 +18,18 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemQueries;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore.Candidate;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore.Detail;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore.Discontinuation;
-import com.setupsworks.marunthagam.modules.catalog.repository.ItemStore.Values;
-import com.setupsworks.marunthagam.modules.catalog.service.ItemDiscontinuationService.Discontinue;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.catalog.domain.Item;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemDetails;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemGroups;
+import com.setupsworks.marunthagam.modules.catalog.domain.ItemProductFields;
+import com.setupsworks.marunthagam.modules.catalog.dto.request.DiscontinueItemRequest;
+import com.setupsworks.marunthagam.modules.catalog.mapper.ItemMapper;
+import com.setupsworks.marunthagam.modules.catalog.repository.ItemRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** ItemDiscontinuationService rules without a database: order of checks, unchanged saves, resume. */
 class ItemDiscontinuationServiceTest {
@@ -37,128 +37,130 @@ class ItemDiscontinuationServiceTest {
     private static final Instant NOW = Instant.parse("2026-12-03T06:00:00Z");
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 3);
 
-    private final ItemStore store = mock(ItemStore.class);
-    private final ItemQueries queries = mock(ItemQueries.class);
-    private final PermissionChecker permissions = mock(PermissionChecker.class);
+    private final ItemRepository items = mock(ItemRepository.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
-    private final ItemDiscontinuationService service = new ItemDiscontinuationService(store, queries, permissions,
-            audit, Clock.fixed(NOW, ZoneOffset.UTC));
+    private final ItemDiscontinuationService service = new ItemDiscontinuationService(items,
+            mock(DrugScheduleList.class), Mappers.getMapper(ItemMapper.class), audit,
+            Clock.fixed(NOW, ZoneOffset.UTC));
     private final UUID tenantId = UUID.randomUUID();
     private final UUID userId = UUID.randomUUID();
     private final UUID id = UUID.randomUUID();
     private final UUID replacementId = UUID.randomUUID();
 
     @Test
-    void checksThePermissionFirst() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, null, 0)));
-        when(store.find(tenantId, id, false)).thenReturn(Optional.of(detail(true, flag("Maker stopped", null), 1)));
-
-        as(() -> service.discontinue(id, new Discontinue(TODAY, "Maker stopped", null, 0)));
-
-        verify(permissions).require("catalog.item.discontinue");
-    }
-
-    @Test
     void flagsAndAuditsTheNewValues() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, null, 0)));
-        when(store.find(tenantId, id, false)).thenReturn(Optional.of(detail(true, flag("Old reason", null), 1)));
-        when(store.candidate(tenantId, replacementId)).thenReturn(Optional.of(new Candidate(replacementId, "Better", true, false)));
+        Item medicine = given(true, 0);
+        Item better = item(tenantId, replacementId, details("Better", true), 0);
+        when(items.findByTenantIdAndId(tenantId, replacementId)).thenReturn(Optional.of(better));
 
-        as(() -> service.discontinue(id, new Discontinue(TODAY, "  Maker stopped ", replacementId, 0)));
+        as(() -> service.discontinue(id, new DiscontinueItemRequest(TODAY, "  Maker stopped ", replacementId), 0));
 
-        verify(store).setDiscontinuation(eq(tenantId), eq(id), eq(TODAY), eq("Maker stopped"), eq(replacementId), eq(userId), eq(NOW));
+        assertThat(medicine.getDiscontinuedAt()).isEqualTo(TODAY);
+        assertThat(medicine.getDiscontinuedReason()).isEqualTo("Maker stopped");
+        assertThat(medicine.getReplacement()).isSameAs(better);
+        verify(items).saveAndFlush(medicine);
         verify(audit).record(any(AuditEvent.class));
     }
 
     @Test
     void staleVersionIsAConflictAndNothingIsWritten() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, null, 2)));
+        given(true, 2);
 
-        assertThatThrownBy(() -> as(() -> service.discontinue(id, new Discontinue(TODAY, "Maker stopped", null, 1))))
-                .isInstanceOfSatisfying(MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("COMMON_VERSION_CONFLICT"));
-        verify(store, never()).setDiscontinuation(any(), any(), any(), any(), any(), any(), any());
+        assertCode(new DiscontinueItemRequest(TODAY, "Maker stopped", null), 1, "COMMON_VERSION_CONFLICT");
+        verify(items, never()).saveAndFlush(any());
     }
 
     @Test
     void aFutureDateAndAnInactiveMedicineAreRefused() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, null, 0)));
-        assertThatThrownBy(() -> as(() -> service.discontinue(id, new Discontinue(TODAY.plusDays(1), "Maker stopped", null, 0))))
-                .isInstanceOfSatisfying(MarunthagamException.class,
-                        e -> assertThat(e.code()).isEqualTo("CATALOG_ITEM_DISCONTINUE_DATE_FUTURE"));
+        given(true, 0);
+        assertCode(new DiscontinueItemRequest(TODAY.plusDays(1), "Maker stopped", null), 0,
+                "CATALOG_ITEM_DISCONTINUE_DATE_FUTURE");
 
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(false, null, 0)));
-        assertThatThrownBy(() -> as(() -> service.discontinue(id, new Discontinue(TODAY, "Maker stopped", null, 0))))
-                .isInstanceOfSatisfying(MarunthagamException.class,
-                        e -> assertThat(e.code()).isEqualTo("CATALOG_ITEM_DISCONTINUE_INACTIVE"));
-        verify(store, never()).setDiscontinuation(any(), any(), any(), any(), any(), any(), any());
+        given(false, 0);
+        assertCode(new DiscontinueItemRequest(TODAY, "Maker stopped", null), 0, "CATALOG_ITEM_DISCONTINUE_INACTIVE");
+        verify(items, never()).saveAndFlush(any());
     }
 
     @Test
     void anUnknownOrSelfReplacementIsRefused() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, null, 0)));
-        when(store.candidate(tenantId, replacementId)).thenReturn(Optional.empty());
+        Item medicine = given(true, 0);
+        when(items.findByTenantIdAndId(tenantId, replacementId)).thenReturn(Optional.empty());
+        when(items.findByTenantIdAndId(tenantId, id)).thenReturn(Optional.of(medicine));
 
-        assertThatThrownBy(() -> as(() -> service.discontinue(id, new Discontinue(TODAY, "Maker stopped", replacementId, 0))))
-                .isInstanceOfSatisfying(MarunthagamException.class,
-                        e -> assertThat(e.code()).isEqualTo("CATALOG_ITEM_REPLACEMENT_INVALID"));
-        assertThatThrownBy(() -> as(() -> service.discontinue(id, new Discontinue(TODAY, "Maker stopped", id, 0))))
-                .isInstanceOfSatisfying(MarunthagamException.class,
-                        e -> assertThat(e.code()).isEqualTo("CATALOG_ITEM_REPLACEMENT_INVALID"));
+        assertCode(new DiscontinueItemRequest(TODAY, "Maker stopped", replacementId), 0,
+                "CATALOG_ITEM_REPLACEMENT_INVALID");
+        assertCode(new DiscontinueItemRequest(TODAY, "Maker stopped", id), 0, "CATALOG_ITEM_REPLACEMENT_INVALID");
+        verify(items, never()).saveAndFlush(any());
     }
 
     @Test
     void savingTheSameValuesWritesNothingEvenIfTheReplacementWentInactiveSince() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, flag("Maker stopped", replacementId), 3)));
+        Item medicine = given(true, 3);
+        medicine.discontinue(TODAY, "Maker stopped", item(tenantId, replacementId, details("Better", false), 0), null,
+                NOW);
 
-        var result = as(() -> service.discontinue(id, new Discontinue(TODAY, " Maker stopped ", replacementId, 3)));
+        var result = as(() -> service.discontinue(id,
+                new DiscontinueItemRequest(TODAY, " Maker stopped ", replacementId), 3));
 
         assertThat(result.version()).isEqualTo(3);
-        verify(store, never()).candidate(any(), any());
-        verify(store, never()).setDiscontinuation(any(), any(), any(), any(), any(), any(), any());
+        verify(items, never()).findByTenantIdAndId(any(), any());
+        verify(items, never()).saveAndFlush(any());
         verify(audit, never()).record(any(AuditEvent.class));
     }
 
     @Test
     void resumeClearsTheFlagAndAudits() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, flag("Maker stopped", null), 1)));
-        when(store.find(tenantId, id, false)).thenReturn(Optional.of(detail(true, null, 2)));
+        Item medicine = given(true, 1);
+        medicine.discontinue(TODAY, "Maker stopped", null, null, NOW);
 
         var result = as(() -> service.resume(id, 1));
 
         assertThat(result.discontinuedAt()).isNull();
-        verify(store).clearDiscontinuation(eq(tenantId), eq(id), eq(userId), eq(NOW));
+        assertThat(medicine.isDiscontinued()).isFalse();
+        verify(items).saveAndFlush(medicine);
         verify(audit).record(any(AuditEvent.class));
     }
 
     @Test
     void resumeOnAMedicineInUseWritesNothing() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, null, 4)));
+        given(true, 4);
 
         var result = as(() -> service.resume(id, 4));
 
         assertThat(result.version()).isEqualTo(4);
-        verify(store, never()).clearDiscontinuation(any(), any(), any(), any());
+        verify(items, never()).saveAndFlush(any());
         verify(audit, never()).record(any(AuditEvent.class));
     }
 
     @Test
     void resumeNeedsTheCurrentVersion() {
-        when(store.find(tenantId, id, true)).thenReturn(Optional.of(detail(true, flag("Maker stopped", null), 5)));
+        given(true, 5).discontinue(TODAY, "Maker stopped", null, null, NOW);
 
         assertThatThrownBy(() -> as(() -> service.resume(id, 1)))
                 .isInstanceOfSatisfying(MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("COMMON_VERSION_CONFLICT"));
     }
 
-    private Discontinuation flag(String reason, UUID replacement) {
-        return new Discontinuation(TODAY, reason, replacement, replacement == null ? null : "Better");
+    private void assertCode(DiscontinueItemRequest request, long version, String code) {
+        assertThatThrownBy(() -> as(() -> service.discontinue(id, request, version)))
+                .isInstanceOfSatisfying(MarunthagamException.class, e -> assertThat(e.code()).isEqualTo(code));
     }
 
-    private Detail detail(boolean active, Discontinuation flag, long version) {
-        Values v = new Values(null, "Old Tablet", null, null, null, null, null, null, null, null, null, null, null,
-                null, active, null);
-        return new Detail(id, v, null, "MANUAL", flag, NOW, NOW, version, null, null, null, ItemStore.Groups.NONE);
+    private Item given(boolean active, long version) {
+        Item medicine = item(tenantId, id, details("Old Tablet", active), version);
+        when(items.findForUpdate(tenantId, id)).thenReturn(Optional.of(medicine));
+        return medicine;
     }
 
+    private static ItemDetails details(String name, boolean active) {
+        return new ItemDetails(null, name, null, null, null, null, null, null, null, null, null, null, null, null,
+                active, null);
+    }
+    private static Item item(UUID tenantId, UUID id, ItemDetails details, long version) {
+        Item item = new Item(tenantId, details, ItemGroups.NONE, ItemProductFields.DEFAULT, null, NOW);
+        ReflectionTestUtils.setField(item, "id", id);
+        ReflectionTestUtils.setField(item, "version", version);
+        return item;
+    }
     private <T> T as(java.util.function.Supplier<T> work) {
         return TenantContext.callAs(tenantId, userId, work);
     }

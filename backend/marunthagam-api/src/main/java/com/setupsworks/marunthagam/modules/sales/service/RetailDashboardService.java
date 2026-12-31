@@ -1,7 +1,6 @@
 package com.setupsworks.marunthagam.modules.sales.service;
 
 import java.math.BigDecimal;
-import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -11,9 +10,12 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.sales.api.DayReturns;
-import com.setupsworks.marunthagam.modules.sales.repository.RetailDayQueries;
+import com.setupsworks.marunthagam.modules.sales.dto.response.RetailDashboardResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.RetailPartResponse;
+import com.setupsworks.marunthagam.modules.sales.dto.response.RetailTileResponse;
+import com.setupsworks.marunthagam.modules.sales.mapper.SalesText;
+import com.setupsworks.marunthagam.modules.sales.repository.RetailDayRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Service;
@@ -26,15 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RetailDashboardService {
 
-    public static final String VIEW = "sales.dashboard.view";
-
     public static final String READY = "READY";
 
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
 
-    private final PermissionChecker permissions;
-
-    private final RetailDayQueries queries;
+    private final RetailDayRepository days;
 
     private final DayReturns returns;
 
@@ -46,10 +44,9 @@ public class RetailDashboardService {
 
     private final Clock clock;
 
-    RetailDashboardService(PermissionChecker permissions, RetailDayQueries queries, DayReturns returns,
+    RetailDashboardService(RetailDayRepository days, DayReturns returns,
             BranchDirectory branches, BranchAccess access, SalesProperties properties, Clock clock) {
-        this.permissions = permissions;
-        this.queries = queries;
+        this.days = days;
         this.returns = returns;
         this.branches = branches;
         this.access = access;
@@ -57,54 +54,40 @@ public class RetailDashboardService {
         this.clock = clock;
     }
 
-    /** One named amount inside a tile (a payment mode or a medicine). */
-    public record RetailPart(String label, String value) {
-    }
-
-    /**
-     * One headline figure. {@code value} is a decimal string (never a JSON number): money for MONEY, a whole number for
-     * COUNT, and for TOP the best seller's name (null when nothing sold). {@code count} is the documents behind it.
-     */
-    public record RetailTile(String key, String status, String kind, String value, Long count, List<RetailPart> parts) {
-    }
-
-    public record RetailDashboard(LocalDate date, List<RetailTile> tiles) {
-    }
-
     @Transactional(readOnly = true)
-    public RetailDashboard get() {
-        permissions.require(VIEW);
+    public RetailDashboardResponse get() {
         UUID tenantId = TenantContext.requireTenantId();
         List<UUID> all = branches.branches(tenantId).stream().map(BranchDirectory.BranchSummary::id).toList();
         Set<UUID> mine = access.usable(tenantId, TenantContext.userId().orElseThrow(), all);
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
 
-        RetailDayQueries.Bills bills = mine.isEmpty() ? new RetailDayQueries.Bills(0, BigDecimal.ZERO)
-                : queries.bills(tenantId, mine, today);
-        List<RetailDayQueries.Amount> collected = mine.isEmpty() ? List.of() : queries.collections(tenantId, mine, today);
-        List<RetailDayQueries.Amount> top = mine.isEmpty() ? List.of()
-                : queries.topItems(tenantId, mine, today, properties.dashboardTopItems());
+        RetailDayRepository.Bills bills = mine.isEmpty() ? null : days.countBills(tenantId, mine, today);
+        long billCount = bills == null ? 0 : bills.getCount();
+        BigDecimal billTotal = bills == null ? BigDecimal.ZERO : bills.getTotal();
+        List<RetailDayRepository.Amount> collected = mine.isEmpty() ? List.of() : days.findCollections(tenantId, mine, today);
+        List<RetailDayRepository.Amount> top = mine.isEmpty() ? List.of()
+                : days.findTopItems(tenantId, mine, today, properties.dashboardTopItems());
         DayReturns.Posted returned = returns.posted(tenantId, mine, today);
-        BigDecimal collectedTotal = collected.stream().map(RetailDayQueries.Amount::amount)
+        BigDecimal collectedTotal = collected.stream().map(RetailDayRepository.Amount::getAmount)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return new RetailDashboard(today, List.of(
-                tile("COUNTER_SALES", "MONEY", money(bills.total()), bills.count(), List.of()),
-                tile("BILLS_TODAY", "COUNT", Long.toString(bills.count()), bills.count(), List.of()),
+        return new RetailDashboardResponse(today, List.of(
+                tile("COUNTER_SALES", "MONEY", money(billTotal), billCount, List.of()),
+                tile("BILLS_TODAY", "COUNT", Long.toString(billCount), billCount, List.of()),
                 tile("COLLECTIONS_BY_MODE", "MONEY", money(collectedTotal), null, parts(collected)),
                 tile("RETURNS", "MONEY", money(returned.total()), returned.count(), List.of()),
-                tile("TOP_ITEMS", "TOP", top.isEmpty() ? null : top.getFirst().label(), null, parts(top))));
+                tile("TOP_ITEMS", "TOP", top.isEmpty() ? null : top.getFirst().getLabel(), null, parts(top))));
     }
 
-    private static RetailTile tile(String key, String kind, String value, Long count, List<RetailPart> parts) {
-        return new RetailTile(key, READY, kind, value, count, parts);
+    private static RetailTileResponse tile(String key, String kind, String value, Long count, List<RetailPartResponse> parts) {
+        return new RetailTileResponse(key, READY, kind, value, count, parts);
     }
 
-    private static List<RetailPart> parts(List<RetailDayQueries.Amount> amounts) {
-        return amounts.stream().map(a -> new RetailPart(a.label(), money(a.amount()))).toList();
+    private static List<RetailPartResponse> parts(List<RetailDayRepository.Amount> amounts) {
+        return amounts.stream().map(a -> new RetailPartResponse(a.getLabel(), money(a.getAmount()))).toList();
     }
 
     private static String money(BigDecimal value) {
-        return value.setScale(2, RoundingMode.HALF_UP).toPlainString();
+        return SalesText.amount(value);
     }
 }

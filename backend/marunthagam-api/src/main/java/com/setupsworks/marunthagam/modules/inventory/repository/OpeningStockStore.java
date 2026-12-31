@@ -41,13 +41,13 @@ public class OpeningStockStore {
     }
 
     public UUID branchByCode(UUID tenantId, String code) {
-        return one("select id from branch where tenant_id = :tenantId and upper(code) = :code",
+        return one("select id from branch where tenant_id = :tenantId and upper(code) = :code and is_active",
                 new MapSqlParameterSource("tenantId", tenantId).addValue("code", code.toUpperCase(java.util.Locale.ROOT)));
     }
 
     /** The only branch when there is exactly one, else null. */
     public UUID onlyBranch(UUID tenantId) {
-        List<UUID> ids = jdbc.queryForList("select id from branch where tenant_id = :tenantId limit 2",
+        List<UUID> ids = jdbc.queryForList("select id from branch where tenant_id = :tenantId and is_active limit 2",
                 new MapSqlParameterSource("tenantId", tenantId), UUID.class);
         return ids.size() == 1 ? ids.get(0) : null;
     }

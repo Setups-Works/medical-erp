@@ -113,6 +113,12 @@ public class OrderReceiptStore {
                         .addValue("now", Timestamp.from(now)).addValue("userId", userId));
     }
 
+    /** Takes back what a note counted against its orders (before the note is changed). */
+    public void deleteShares(UUID tenantId, UUID receiptId) {
+        jdbc.update("delete from goods_receipt_order_alloc where tenant_id = :tenantId and receipt_id = :receiptId",
+                new MapSqlParameterSource("tenantId", tenantId).addValue("receiptId", receiptId));
+    }
+
     /** The orders a note received goods against, oldest first. */
     public List<OrderRef> ordersOf(UUID tenantId, UUID receiptId) {
         return jdbc.query("""
