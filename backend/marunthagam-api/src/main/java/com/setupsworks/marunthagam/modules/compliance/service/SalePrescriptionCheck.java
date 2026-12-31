@@ -4,14 +4,14 @@ import java.time.Clock;
 import java.util.Collection;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.security.TenantContext;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.compliance.api.PrescriptionGate;
-import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionRepository;
 import com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck;
+import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -21,13 +21,13 @@ import org.springframework.transaction.annotation.Transactional;
 class SalePrescriptionCheck implements PrescriptionCheck {
 
     private final PrescriptionGate gate;
-    private final PrescriptionStore store;
+    private final PrescriptionRepository prescriptions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    SalePrescriptionCheck(PrescriptionGate gate, PrescriptionStore store, AuditRecorder audit, Clock clock) {
+    SalePrescriptionCheck(PrescriptionGate gate, PrescriptionRepository prescriptions, AuditRecorder audit, Clock clock) {
         this.gate = gate;
-        this.store = store;
+        this.prescriptions = prescriptions;
         this.audit = audit;
         this.clock = clock;
     }
@@ -42,12 +42,11 @@ class SalePrescriptionCheck implements PrescriptionCheck {
     @Transactional(propagation = Propagation.MANDATORY)
     public void attach(UUID prescriptionId, UUID invoiceId, String docNo) {
         UUID tenantId = TenantContext.requireTenantId();
-        store.find(tenantId, prescriptionId).filter(row -> row.invoiceId() == null).ifPresent(row -> {
-            if (store.linkInvoice(tenantId, prescriptionId, invoiceId, docNo, row.version(),
-                    TenantContext.userId().orElseThrow(), clock.instant())) {
-                audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRESCRIPTION, prescriptionId,
-                        "Linked a prescription to a sale"));
-            }
+        prescriptions.findForUpdate(tenantId, prescriptionId).filter(p -> !p.isLinked()).ifPresent(p -> {
+            p.link(invoiceId, docNo, TenantContext.userId().orElseThrow(), clock.instant());
+            prescriptions.flush();
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PRESCRIPTION, prescriptionId,
+                    "Linked a prescription to a sale"));
         });
     }
 }

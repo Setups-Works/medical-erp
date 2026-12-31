@@ -7,20 +7,26 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.compliance.api.InvoicePrescriptions;
+import com.setupsworks.marunthagam.modules.compliance.domain.Prescription;
+import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionAccess;
 import com.setupsworks.marunthagam.modules.compliance.domain.PrescriptionAccessPurpose;
-import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionStore;
+import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionAccessRepository;
+import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionRepository;
+import com.setupsworks.marunthagam.modules.compliance.repository.PrescriptionSpecifications;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,16 +40,18 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class InvoicePrescriptionsService implements InvoicePrescriptions {
 
-    private final PrescriptionStore store;
+    private final PrescriptionRepository prescriptions;
+    private final PrescriptionAccessRepository accesses;
     private final BranchAccess branchAccess;
     private final BranchDirectory branchDirectory;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    InvoicePrescriptionsService(PrescriptionStore store, BranchAccess branchAccess, BranchDirectory branchDirectory,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    InvoicePrescriptionsService(PrescriptionRepository prescriptions, PrescriptionAccessRepository accesses,
+            BranchAccess branchAccess, BranchDirectory branchDirectory, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+        this.prescriptions = prescriptions;
+        this.accesses = accesses;
         this.branchAccess = branchAccess;
         this.branchDirectory = branchDirectory;
         this.permissions = permissions;
@@ -69,27 +77,27 @@ class InvoicePrescriptionsService implements InvoicePrescriptions {
         if (usable.isEmpty() || invoiceIds.isEmpty()) {
             return new Result(List.of(), 0, List.of(), 0);
         }
-        long total = store.countLinked(tenantId, invoiceIds, usable);
-        List<PrescriptionStore.LinkedRow> rows = offset >= total ? List.of()
-                : store.pageLinked(tenantId, invoiceIds, usable, offset, limit);
-        for (PrescriptionStore.LinkedRow r : rows) {
-            store.logAccess(tenantId, r.id(), actor, reason, clock.instant());
-            audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, r.id(),
+        // The caller asks for whole pages, so the offset is always a multiple of the limit.
+        Page<Prescription> found = prescriptions.findAll(PrescriptionSpecifications.linkedTo(tenantId, invoiceIds, usable),
+                Paging.at(offset / limit, limit));
+        for (Prescription p : found) {
+            accesses.save(new PrescriptionAccess(tenantId, p.getId(), actor, reason, clock.instant()));
+            audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PRESCRIPTION_ACCESS, p.getId(),
                     "Listed prescription metadata for a recorded purpose").after(Map.of("purpose", reason)));
         }
-        List<DoctorCount> doctors = store.doctorTallies(tenantId, invoiceIds, usable).stream()
-                .map(t -> new DoctorCount(t.doctorId(), t.doctorName(), t.prescriptions())).toList();
+        List<DoctorCount> doctors = prescriptions.doctorTallies(tenantId, invoiceIds, usable).stream()
+                .map(t -> new DoctorCount(t.getDoctorId(), t.getDoctorName(), t.getPrescriptions())).toList();
         long named = doctors.stream().mapToLong(DoctorCount::prescriptions).sum();
-        List<Item> items = rows.stream().map(r -> new Item(r.id(), r.rxDate(), r.schedule(), r.rxNumber(), r.branchId(),
-                r.invoiceId(), r.invoiceNumber(), r.doctorId(), r.doctorName())).toList();
-        return new Result(items, total, doctors, total - named);
+        List<Item> items = found.stream().map(p -> new Item(p.getId(), p.getRxDate(), p.getScheduleCode(), p.getRxNumber(),
+                p.getBranchId(), p.getInvoiceId(), p.getInvoiceNumber(), p.getDoctorId(), p.getDoctorName())).toList();
+        return new Result(items, found.getTotalElements(), doctors, found.getTotalElements() - named);
     }
 
     private static String accessPurpose(String value) {
         try {
             return PrescriptionAccessPurpose.valueOf(value == null ? "" : value.trim().toUpperCase(Locale.ROOT)).name();
         } catch (IllegalArgumentException e) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMPLIANCE_ACCESS_PURPOSE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "COMPLIANCE_ACCESS_PURPOSE_INVALID",
                     "Choose a purpose for viewing restricted prescription data.");
         }
     }

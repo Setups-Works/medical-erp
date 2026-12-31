@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.compliance.domain;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
@@ -41,6 +42,21 @@ public class PrescriptionLine extends TenantScopedEntity {
     private LocalDate expiryDate;
 
     protected PrescriptionLine() {
+    }
+
+    /** What was supplied, already checked and tidied. */
+    public record Supply(String drugName, BigDecimal quantity, String manufacturer, String batchNo, LocalDate expiryDate) {
+    }
+
+    public PrescriptionLine(UUID tenantId, UUID prescriptionId, int lineNo, Supply supply, UUID by, Instant now) {
+        super(tenantId, by, now);
+        this.prescriptionId = prescriptionId;
+        this.lineNo = lineNo;
+        this.drugName = supply.drugName();
+        this.quantity = supply.quantity();
+        this.manufacturer = supply.manufacturer();
+        this.batchNo = supply.batchNo();
+        this.expiryDate = supply.expiryDate();
     }
 
     public UUID getPrescriptionId() {
