@@ -2,19 +2,18 @@ package com.setupsworks.marunthagam.modules.payment.web;
 
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.payment.service.BankAccountService;
-import com.setupsworks.marunthagam.modules.payment.service.SupplierBankService;
-import com.setupsworks.marunthagam.modules.payment.service.SupplierBankService.SupplierBank;
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.payment.dto.request.SupplierBankChangeRejectRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.SupplierBankRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.response.SupplierBankResponse;
+import com.setupsworks.marunthagam.modules.payment.service.SupplierBankService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -29,11 +28,14 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** A supplier's bank account (PTY-01). Permissions are checked in the service; tenant from the token only. */
+/** A supplier's bank account (PTY-01). Permissions are checked here; tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/suppliers/{supplierId}/bank-account", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Supplier bank account", description = "The number is stored encrypted and only its last four digits come back.")
 class SupplierBankController {
+
+    private static final String MANAGE = SupplierBankService.MANAGE;
+    private static final String APPROVE = SupplierBankService.APPROVE;
 
     private final SupplierBankService service;
 
@@ -46,7 +48,8 @@ class SupplierBankController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PAYMENT_SUPPLIER_NOT_FOUND (also another business's)")
     @GetMapping
-    SupplierBank supplierBankAccount(@PathVariable UUID supplierId) {
+    @RequiresPermission("party.supplier.view")
+    SupplierBankResponse supplierBankAccount(@PathVariable UUID supplierId) {
         return service.get(supplierId);
     }
 
@@ -59,12 +62,12 @@ class SupplierBankController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "503", description = "PAYMENT_VAULT_NOT_CONFIGURED")
     @PutMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    SupplierBank saveSupplierBankAccount(@PathVariable UUID supplierId,
+    @RequiresPermission(MANAGE)
+    SupplierBankResponse saveSupplierBankAccount(@PathVariable UUID supplierId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody SupplierBankRequest r) {
         Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
-        return service.save(supplierId, new BankAccountService.NewAccount(r.holderName(), r.ifsc(), r.bankName(),
-                r.branchName(), r.accountNumber(), r.confirmAccountNumber()), version, r.upiId());
+        return service.save(supplierId, r, version);
     }
 
     @Operation(summary = "Add another bank account", description = "After the main one; at most party.bank_max_accounts in all. With approval on it waits like a change.")
@@ -75,9 +78,9 @@ class SupplierBankController {
     @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_PRIMARY_FIRST, PAYMENT_BANK_CHANGE_PENDING")
     @ApiResponse(responseCode = "422", description = "PAYMENT_BANK_TOO_MANY")
     @PostMapping(path = "/accounts", consumes = MediaType.APPLICATION_JSON_VALUE)
-    SupplierBank addSupplierBankAccount(@PathVariable UUID supplierId, @Valid @RequestBody SupplierBankRequest r) {
-        return service.addAccount(supplierId, new BankAccountService.NewAccount(r.holderName(), r.ifsc(), r.bankName(),
-                r.branchName(), r.accountNumber(), r.confirmAccountNumber()), r.upiId());
+    @RequiresPermission(MANAGE)
+    SupplierBankResponse addSupplierBankAccount(@PathVariable UUID supplierId, @Valid @RequestBody SupplierBankRequest r) {
+        return service.addAccount(supplierId, r);
     }
 
     @Operation(summary = "Remove an extra bank account", description = "The main account can't be removed.")
@@ -86,7 +89,8 @@ class SupplierBankController {
     @ApiResponse(responseCode = "404", description = "PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BANK_ACCOUNT_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_PRIMARY_KEPT")
     @DeleteMapping("/accounts/{accountId}")
-    SupplierBank removeSupplierBankAccount(@PathVariable UUID supplierId, @PathVariable UUID accountId) {
+    @RequiresPermission(MANAGE)
+    SupplierBankResponse removeSupplierBankAccount(@PathVariable UUID supplierId, @PathVariable UUID accountId) {
         return service.removeAccount(supplierId, accountId);
     }
 
@@ -95,7 +99,8 @@ class SupplierBankController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PAYMENT_SUPPLIER_NOT_FOUND, PAYMENT_BANK_ACCOUNT_NOT_FOUND")
     @PostMapping("/accounts/{accountId}/make-primary")
-    SupplierBank makeSupplierBankAccountPrimary(@PathVariable UUID supplierId, @PathVariable UUID accountId) {
+    @RequiresPermission({ MANAGE, APPROVE }) // which one depends on the approval setting: the service decides
+    SupplierBankResponse makeSupplierBankAccountPrimary(@PathVariable UUID supplierId, @PathVariable UUID accountId) {
         return service.makePrimary(supplierId, accountId);
     }
 
@@ -105,7 +110,8 @@ class SupplierBankController {
     @ApiResponse(responseCode = "404", description = "PAYMENT_BANK_CHANGE_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_CHANGE_CLOSED, PAYMENT_BANK_CHANGE_STALE")
     @PostMapping("/changes/{changeId}/approve")
-    SupplierBank approveSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId) {
+    @RequiresPermission(APPROVE)
+    SupplierBankResponse approveSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId) {
         return service.approve(supplierId, changeId);
     }
 
@@ -115,8 +121,9 @@ class SupplierBankController {
     @ApiResponse(responseCode = "404", description = "PAYMENT_BANK_CHANGE_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_CHANGE_CLOSED")
     @PostMapping(path = "/changes/{changeId}/reject", consumes = MediaType.APPLICATION_JSON_VALUE)
-    SupplierBank rejectSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId,
-            @Valid @RequestBody BankChangeDecision r) {
+    @RequiresPermission(APPROVE)
+    SupplierBankResponse rejectSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId,
+            @Valid @RequestBody SupplierBankChangeRejectRequest r) {
         return service.reject(supplierId, changeId, r.note());
     }
 
@@ -126,25 +133,8 @@ class SupplierBankController {
     @ApiResponse(responseCode = "404", description = "PAYMENT_BANK_CHANGE_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PAYMENT_BANK_CHANGE_CLOSED")
     @PostMapping("/changes/{changeId}/withdraw")
-    SupplierBank withdrawSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId) {
+    @RequiresPermission(MANAGE)
+    SupplierBankResponse withdrawSupplierBankChange(@PathVariable UUID supplierId, @PathVariable UUID changeId) {
         return service.withdraw(supplierId, changeId);
-    }
-
-    record BankChangeDecision(@Size(max = 200) String note) {
-    }
-
-    /** Limits follow the table (V202612121400). The messages repeat the service's; {@code toString} hides the number. */
-    record SupplierBankRequest(
-            @NotBlank(message = "Enter the account holder's name.") @Size(max = 200) String holderName,
-            @NotBlank(message = "Enter an 11-character IFSC like HDFC0001234.") @Pattern(regexp = "\\s*[A-Za-z]{4}0[A-Za-z0-9]{6}\\s*", message = "Enter an 11-character IFSC like HDFC0001234.") String ifsc,
-            @Size(max = 200) String bankName,
-            @Size(max = 200) String branchName,
-            @Size(max = 100) String upiId,
-            @NotBlank(message = "Enter an account number of 9 to 18 digits.") @Pattern(regexp = "\\s*[0-9]{9,18}\\s*", message = "Enter an account number of 9 to 18 digits.") String accountNumber,
-            @NotBlank(message = "Type the account number again.") @Size(max = 20) String confirmAccountNumber) {
-        @Override
-        public String toString() {
-            return "SupplierBankRequest[ifsc=" + ifsc + "]";
-        }
     }
 }

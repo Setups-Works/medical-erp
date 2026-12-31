@@ -19,7 +19,7 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.modules.payment.repository.BankAccountStore;
+import com.setupsworks.marunthagam.modules.payment.repository.BankAccountRepository;
 import com.setupsworks.marunthagam.modules.payment.repository.ChequeStore;
 import com.setupsworks.marunthagam.modules.payment.repository.ChequeStore.Book;
 import com.setupsworks.marunthagam.modules.payment.repository.ChequeStore.Format;
@@ -101,13 +101,13 @@ public class ChequeService {
     }
 
     private final ChequeStore store;
-    private final BankAccountStore banks;
+    private final BankAccountRepository banks;
     private final ChequeProperties properties;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    ChequeService(ChequeStore store, BankAccountStore banks, ChequeProperties properties, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    ChequeService(ChequeStore store, BankAccountRepository banks, ChequeProperties properties, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
         this.store = store;
         this.banks = banks;
         this.properties = properties;
@@ -214,8 +214,8 @@ public class ChequeService {
         if (in.bankAccountId() == null) {
             throw bad("CHEQUE_BOOK_BANK_REQUIRED", "Choose the bank account.", "bankAccountId");
         }
-        var bank = banks.find(tenantId, in.bankAccountId(), false).orElseThrow(() -> bad("CHEQUE_BOOK_BANK_INVALID", "This bank account doesn't exist.", "bankAccountId"));
-        if (!bank.active()) {
+        var bank = banks.findByTenantIdAndId(tenantId, in.bankAccountId()).orElseThrow(() -> bad("CHEQUE_BOOK_BANK_INVALID", "This bank account doesn't exist.", "bankAccountId"));
+        if (!bank.isActive()) {
             throw bad("CHEQUE_BOOK_BANK_INVALID", "This bank account is switched off.", "bankAccountId");
         }
         Format format = in.formatId() == null ? null : store.format(tenantId, in.formatId(), false).orElse(null);
@@ -235,7 +235,7 @@ public class ChequeService {
         }
         int digits = Math.max(6, String.valueOf(to).length());
         UUID id = store.insertBook(tenantId, in.bankAccountId(), in.formatId(), from, to, digits, TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.CHEQUE, id, "Added cheque book " + pad(from, digits) + " to " + pad(to, digits) + " for the account ending " + bank.last4())
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.CHEQUE, id, "Added cheque book " + pad(from, digits) + " to " + pad(to, digits) + " for the account ending " + bank.getDetails().last4())
                 .after(Map.of("from", from, "to", to)));
         return detail(tenantId, id);
     }
@@ -351,7 +351,7 @@ public class ChequeService {
         }
         Book book = store.book(tenantId, leaf.bookId(), false).orElseThrow(ChequeService::bookNotFound);
         Format format = store.format(tenantId, book.formatId(), false).orElseThrow();
-        String holder = banks.find(tenantId, book.bankAccountId(), false).map(BankAccountStore.Row::holderName).orElse("");
+        String holder = banks.findByTenantIdAndId(tenantId, book.bankAccountId()).map(b -> b.getDetails().holderName()).orElse("");
         return new PrintView(leafView(leaf, book.digits(), book.bankName(), book.last4()), view(format), holder);
     }
 
