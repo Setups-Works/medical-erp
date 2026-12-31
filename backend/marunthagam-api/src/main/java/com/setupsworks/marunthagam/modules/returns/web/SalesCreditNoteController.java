@@ -4,17 +4,19 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintResultResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.CreditNotePrintViewResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNotePageResponse;
 import com.setupsworks.marunthagam.modules.returns.service.CreditNotePrintService;
 import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService;
 import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.Filters;
-import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.NoteDetail;
-import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.NoteOptions;
-import com.setupsworks.marunthagam.modules.returns.service.SalesCreditNoteService.NotePage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.Size;
@@ -33,11 +35,12 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Credit notes given to customers (RET-02, /sales/credit-notes): read and print. Thin: validates the request, calls the
- * service. The permission is checked in the service; the tenant comes from the token only.
+ * service. The permission is checked here; the tenant comes from the token only.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/sales-credit-notes", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("returns.creditnote.view")
 @Tag(name = "Sales credit notes", description = "Credit notes given to customers. Status: DRAFT, POSTED, CANCELLED. "
         + "Settlement: refund, adjust against outstanding or use on future bills. Money is decimal text with 4 "
         + "decimals. A note is raised and settled by posting a sales return.")
@@ -67,7 +70,7 @@ class SalesCreditNoteController {
     @ApiResponse(responseCode = "404", description = "RETURNS_CREDIT_NOTE_BRANCH_NOT_FOUND, "
             + "RETURNS_CREDIT_NOTE_CUSTOMER_NOT_FOUND")
     @GetMapping
-    NotePage list(@RequestParam(required = false) @Size(max = 100) String q,
+    SalesCreditNotePageResponse list(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID partyId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 30) String settleMode,
@@ -83,7 +86,7 @@ class SalesCreditNoteController {
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping("/options")
-    NoteOptions options() {
+    SalesCreditNoteOptionsResponse options() {
         return service.options();
     }
 
@@ -94,8 +97,8 @@ class SalesCreditNoteController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note)")
     @GetMapping("/{id}")
-    ResponseEntity<NoteDetail> get(@PathVariable UUID id) {
-        NoteDetail n = service.get(id);
+    ResponseEntity<SalesCreditNoteDetailResponse> get(@PathVariable UUID id) {
+        SalesCreditNoteDetailResponse n = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(n.version())).body(n);
     }
 
@@ -107,8 +110,9 @@ class SalesCreditNoteController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "RETURNS_CREDIT_NOTE_NOT_FOUND (also another tenant's note)")
     @ApiResponse(responseCode = "422", description = "RETURNS_CREDIT_NOTE_NOT_POSTED")
+    @RequiresPermission("returns.creditnote.print")
     @GetMapping("/{id}/print")
-    CreditNotePrintService.View printView(@PathVariable UUID id) {
+    CreditNotePrintViewResponse printView(@PathVariable UUID id) {
         return prints.view(id);
     }
 
@@ -121,10 +125,11 @@ class SalesCreditNoteController {
     @ApiResponse(responseCode = "404", description = "RETURNS_CREDIT_NOTE_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_IDEMPOTENCY_KEY_REUSED")
     @ApiResponse(responseCode = "422", description = "RETURNS_CREDIT_NOTE_NOT_POSTED")
+    @RequiresPermission("returns.creditnote.print")
     @PostMapping("/{id}/prints")
-    ResponseEntity<CreditNotePrintService.Result> print(@PathVariable UUID id,
+    ResponseEntity<CreditNotePrintResultResponse> print(@PathVariable UUID id,
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        CreditNotePrintService.Result r = prints.print(id, idempotencyKey);
+        CreditNotePrintResultResponse r = prints.print(id, idempotencyKey);
         return ResponseEntity.status(r.replayed() ? 200 : 201).body(r);
     }
 }

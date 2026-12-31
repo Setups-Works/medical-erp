@@ -16,6 +16,12 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.Future;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Callable;
 
 import com.jayway.jsonpath.JsonPath;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
@@ -29,6 +35,7 @@ import com.setupsworks.marunthagam.support.TestcontainersConfiguration;
 
 import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -362,6 +369,32 @@ class SupplierClaimIntegrationTest {
         if (jdbcCount(owner, "select count(*) from supplier_claim") != 1) {
             throw new AssertionError("a replay makes no second claim");
         }
+    }
+
+    @Test
+    void theSameKeySentTwiceAtOnceMakesOneClaimAndBothCallsAnswerWithIt() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "clm-twice", "items-terms");
+        Books books = books(owner);
+        series(owner, books.branch(), books.fy(), "TWC");
+        String json = body(party(owner, "Alpha Distributors", true), null, "EXPIRY", null,
+                line(item(owner, "Amoxicillin 250", true), "B1", expiry(), "10", "5", null));
+        String key = UUID.randomUUID().toString();
+        CyclicBarrier together = new CyclicBarrier(2);
+        Callable<MockHttpServletResponse> send = () -> {
+            together.await(20, TimeUnit.SECONDS);
+            return call(post(BASE).contentType(JSON).header("Idempotency-Key", key).content(json), owner)
+                    .andReturn().getResponse();
+        };
+        try (ExecutorService pool = Executors.newFixedThreadPool(2)) {
+            Future<MockHttpServletResponse> one = pool.submit(send);
+            Future<MockHttpServletResponse> two = pool.submit(send);
+            MockHttpServletResponse a = one.get(60, TimeUnit.SECONDS);
+            MockHttpServletResponse b = two.get(60, TimeUnit.SECONDS);
+            assertThat(List.of(a.getStatus(), b.getStatus())).containsExactlyInAnyOrder(201, 200);
+            assertThat((String) JsonPath.read(a.getContentAsString(), "$.id"))
+                    .isEqualTo(JsonPath.read(b.getContentAsString(), "$.id"));
+        }
+        assertThat(jdbcCount(owner, "select count(*) from supplier_claim")).isEqualTo(1);
     }
 
     @Test

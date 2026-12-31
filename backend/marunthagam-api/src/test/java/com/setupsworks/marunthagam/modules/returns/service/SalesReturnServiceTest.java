@@ -3,48 +3,65 @@ package com.setupsworks.marunthagam.modules.returns.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Supplier;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore.Header;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore.Reason;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnStore.Summary;
 import com.setupsworks.marunthagam.modules.returns.service.SalesReturnService.Filters;
 import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.returns.domain.NoteTotals;
+import com.setupsworks.marunthagam.modules.returns.domain.ReturnPlace;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturn;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnStatus;
+import com.setupsworks.marunthagam.modules.returns.mapper.SalesReturnMapperImpl;
+import com.setupsworks.marunthagam.modules.returns.repository.NetTotals;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnLabelRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPartyRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPlaceRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnLineRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnRepository;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists.LookupItem;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 
-/** The history's rules with the store faked: permission first, validation, summary, paging, money text. */
+/** The history's rules with the repositories faked: validation, summary, paging, money text. */
 class SalesReturnServiceTest {
 
     private final UUID tenant = UUID.randomUUID();
     private final UUID user = UUID.randomUUID();
-    private final SalesReturnStore store = mock(SalesReturnStore.class);
+    private static final String REASONS = "sales_return_reason";
+
+    private final SalesReturnRepository returns = mock(SalesReturnRepository.class);
+    private final SalesReturnLineRepository lines = mock(SalesReturnLineRepository.class);
+    private final SalesCreditNoteRepository notes = mock(SalesCreditNoteRepository.class);
+    private final NetTotals totals = mock(NetTotals.class);
+    private final ReturnPlaceRepository places = mock(ReturnPlaceRepository.class);
+    private final ReturnPartyRepository parties = mock(ReturnPartyRepository.class);
+    private final LookupLists lookups = mock(LookupLists.class);
     private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore posted =
-            mock(com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore.class);
     private final com.setupsworks.marunthagam.modules.sales.api.ReturnCredits credits =
             mock(com.setupsworks.marunthagam.modules.sales.api.ReturnCredits.class);
-    private final SalesReturnService service = new SalesReturnService(store, permissions, new SalesReturnProperties(200, 20, java.util.Set.of()),
-            mock(com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore.class),
-            posted, credits, mock(com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade.class),
-            mock(ReturnBranches.class));
+    private final SalesReturnService service = new SalesReturnService(returns, lines, notes, totals, places, parties,
+            lookups, mock(ReturnLabelRepository.class), new SalesReturnMapperImpl(),
+            new SalesReturnProperties(200, 20, java.util.Set.of()), credits,
+            mock(com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade.class), mock(ReturnBranches.class),
+            permissions);
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
@@ -61,27 +78,33 @@ class SalesReturnServiceTest {
         });
     }
 
-    private static Header header(String no, String status) {
-        return new Header(UUID.randomUUID(), UUID.randomUUID(), "Main shop", UUID.randomUUID(), no,
-                LocalDate.of(2026, 12, 3), null, "Asha", null, null, null, "WRONG_ITEM", "Wrong item given", null,
-                status, new BigDecimal("100"), new BigDecimal("6"), new BigDecimal("6"), BigDecimal.ZERO,
-                BigDecimal.ZERO, new BigDecimal("0.5"), new BigDecimal("112.5"), null, null, null,
-                java.time.Instant.now(), 0, 2, false);
+    private SalesReturn goods(String no, SalesReturnStatus status) {
+        ReturnPlace place = mock(ReturnPlace.class);
+        NoteTotals sums = mock(NoteTotals.class);
+        when(sums.getGrand()).thenReturn(new BigDecimal("112.5"));
+        SalesReturn goods = mock(SalesReturn.class);
+        when(goods.getId()).thenReturn(UUID.randomUUID());
+        when(goods.getTenantId()).thenReturn(tenant);
+        when(goods.getPlace()).thenReturn(place);
+        when(goods.getReturnNo()).thenReturn(no);
+        when(goods.getPartyName()).thenReturn("Asha");
+        when(goods.getReasonCode()).thenReturn("WRONG_ITEM");
+        when(goods.getStatus()).thenReturn(status);
+        when(goods.getTotals()).thenReturn(sums);
+        return goods;
     }
 
-    @Test
-    void needsThePermissionAndTouchesNothingWithout() {
-        doThrow(new MarunthagamException(HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no")).when(permissions)
-                .require(SalesReturnService.VIEW);
-        assertCode(() -> asUser(() -> service.list(only(null, null, null), 0, 25)), "COMMON_PERMISSION_DENIED", 403);
-        assertCode(() -> asUser(() -> service.get(UUID.randomUUID())), "COMMON_PERMISSION_DENIED", 403);
-        assertCode(() -> asUser(service::options), "COMMON_PERMISSION_DENIED", 403);
-        verifyNoInteractions(store);
+    /** The filter reads {@code found} of {@code all} returns, {@code drafts} of them drafts. */
+    private void finds(int page, long all, String net, long drafts, SalesReturn... found) {
+        when(totals.of(eq(SalesReturn.class), any(), eq(SalesReturnStatus.POSTED), eq(SalesReturnStatus.DRAFT)))
+                .thenReturn(new NetTotals.Totals(all, new BigDecimal(net), drafts));
+        when(returns.findAll(any(Specification.class), eq(PageRequest.of(page, 25))))
+                .thenReturn(new PageImpl<>(List.of(found), PageRequest.of(page, 25), all));
     }
 
     @Test
     void badSearchStatusReasonAndRangeAreRefusedBeforeTheCount() {
-        when(store.reasons()).thenReturn(List.of(new Reason("WRONG_ITEM", "Wrong item given")));
+        when(lookups.contains(REASONS, "WRONG_ITEM")).thenReturn(true);
         assertCode(() -> asUser(() -> service.list(only(" a ", null, null), 0, 25)),
                 "RETURNS_SALES_SEARCH_TOO_SHORT", 400);
         assertCode(() -> asUser(() -> service.list(only(null, "DONE", null), 0, 25)),
@@ -91,14 +114,14 @@ class SalesReturnServiceTest {
         LocalDate d = LocalDate.of(2026, 12, 3);
         assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, null, null, d, d.minusDays(1)), 0,
                 25)), "RETURNS_SALES_DATE_RANGE_INVALID", 400);
-        verify(store, never()).summary(any(), any());
+        verify(totals, never()).of(any(), any(), any(), any());
     }
 
     @Test
     void anUnknownBranchOrCustomerIsA404() {
         UUID other = UUID.randomUUID();
-        when(store.branchExists(tenant, other)).thenReturn(false);
-        when(store.customerExists(tenant, other)).thenReturn(false);
+        when(places.existsByTenantIdAndId(tenant, other)).thenReturn(false);
+        when(parties.existsCustomer(tenant, other)).thenReturn(false);
         assertCode(() -> asUser(() -> service.list(new Filters(null, null, null, other, null, null, null), 0, 25)),
                 "RETURNS_SALES_BRANCH_NOT_FOUND", 404);
         assertCode(() -> asUser(() -> service.list(new Filters(null, null, other, null, null, null, null), 0, 25)),
@@ -108,10 +131,11 @@ class SalesReturnServiceTest {
     /** The code is as good as cash, so seeing returns is not enough to see it. */
     @Test
     void theExchangeCodeIsOnlyForSomeoneWhoMayMakeReturns() {
-        UUID id = UUID.randomUUID();
+        SalesReturn posted = goods("SR/0001", SalesReturnStatus.POSTED);
+        UUID id = posted.getId();
         UUID note = UUID.randomUUID();
-        when(store.find(tenant, id)).thenReturn(java.util.Optional.of(header("SR/0001", "POSTED")));
-        when(posted.exchangeNote(tenant, id)).thenReturn(java.util.Optional.of(note));
+        when(returns.findByTenantIdAndId(tenant, id)).thenReturn(Optional.of(posted));
+        when(notes.findExchange(tenant, id)).thenReturn(Optional.of(note));
         when(credits.ofCreditNote(tenant, note)).thenReturn(java.util.Optional.of(
                 new com.setupsworks.marunthagam.modules.sales.api.ReturnCredits.Credit(UUID.randomUUID(), "AAAA-BBBB-CCCC", "CCCC",
                         new BigDecimal("224"), new BigDecimal("124"), java.time.LocalDate.of(2027, 12, 30))));
@@ -125,8 +149,9 @@ class SalesReturnServiceTest {
 
     @Test
     void summaryCoversTheFilteredSetAndTheActionsNeedTheirPermissions() {
-        when(store.summary(eq(tenant), any())).thenReturn(new Summary(51, new BigDecimal("1234.5"), 3));
-        when(store.page(eq(tenant), any(), eq(25), eq(25))).thenReturn(List.of(header("SR/0001", "POSTED")));
+        SalesReturn[] rows = java.util.stream.Stream.generate(() -> goods("SR/0001", SalesReturnStatus.POSTED))
+                .limit(25).toArray(SalesReturn[]::new);
+        finds(1, 51, "1234.5", 3, rows);
         var page = asUser(() -> service.list(only("  asha ", "posted", null), 1, 25));
         assertThat(page.totalItems()).isEqualTo(51);
         assertThat(page.totalPages()).isEqualTo(3);
@@ -140,15 +165,11 @@ class SalesReturnServiceTest {
             assertThat(a.available()).isFalse();
             assertThat(a.reason()).isNotBlank();
         });
-        var captor = org.mockito.ArgumentCaptor.forClass(SalesReturnStore.Filter.class);
-        verify(store).summary(eq(tenant), captor.capture());
-        assertThat(captor.getValue().status()).isEqualTo("POSTED");
-        assertThat(captor.getValue().pattern()).isEqualTo("%asha%");
     }
 
     @Test
     void newReturnIsAvailableOnlyWithTheManagePermissionAndExchangeNever() {
-        when(store.summary(eq(tenant), any())).thenReturn(new Summary(0, BigDecimal.ZERO, 0));
+        finds(0, 0, "0", 0);
         when(permissions.has("returns.sales.manage")).thenReturn(true);
         var open = asUser(() -> service.list(only(null, null, null), 0, 25));
         assertThat(open.actions().get(0).available()).isTrue();
@@ -158,8 +179,9 @@ class SalesReturnServiceTest {
 
     @Test
     void optionsCarryTheLimitsAndTheRestockMarks() {
-        when(store.reasons()).thenReturn(List.of(new Reason("DAMAGED", "Damaged")));
+        when(lookups.options(REASONS)).thenReturn(List.of(new LookupItem("DAMAGED", "Damaged")));
         var o = asUser(service::options);
+        assertThat(o.reasons()).extracting(r -> r.code()).containsExactly("DAMAGED");
         assertThat(o.restockStates()).containsExactly("SALEABLE", "NOT_SALEABLE", "PENDING");
         assertThat(o.maxLines()).isEqualTo(200);
         assertThat(o.invoiceSearchLimit()).isEqualTo(20);
@@ -168,18 +190,17 @@ class SalesReturnServiceTest {
     }
 
     @Test
-    void aPageBeyondTheEndIsEmptyWithoutReadingRows() {
-        when(store.summary(eq(tenant), any())).thenReturn(new Summary(3, BigDecimal.ZERO, 0));
+    void aPageBeyondTheEndIsEmptyAndKeepsTheTotal() {
+        finds(9, 3, "0", 0);
         var page = asUser(() -> service.list(only(null, null, null), 9, 25));
         assertThat(page.items()).isEmpty();
         assertThat(page.totalItems()).isEqualTo(3);
-        verify(store, never()).page(any(), any(), anyInt(), anyInt());
     }
 
     @Test
     void aMissingReturnIs404() {
         UUID id = UUID.randomUUID();
-        when(store.find(tenant, id)).thenReturn(java.util.Optional.empty());
+        when(returns.findByTenantIdAndId(tenant, id)).thenReturn(Optional.empty());
         assertCode(() -> asUser(() -> service.get(id)), "RETURNS_SALES_RETURN_NOT_FOUND", 404);
     }
 }

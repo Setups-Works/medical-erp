@@ -7,9 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * Pure rules of the Schedule H / H1 register view, shared by the service and the tests. The register has only the
@@ -41,11 +40,11 @@ public final class ScheduleRegisterRules {
     public static void checkRange(LocalDate from, LocalDate to, int maxDays) {
         if (from != null && to != null) {
             if (from.isAfter(to)) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMPLIANCE_DATE_RANGE_INVALID",
+                throw new MarunthagamException(ErrorKind.INVALID, "COMPLIANCE_DATE_RANGE_INVALID",
                         "The start date must be on or before the end date.");
             }
             if (ChronoUnit.DAYS.between(from, to) + 1 > maxDays) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "COMPLIANCE_REGISTER_RANGE_TOO_LONG",
+                throw new MarunthagamException(ErrorKind.INVALID, "COMPLIANCE_REGISTER_RANGE_TOO_LONG",
                         "Choose a date range of " + maxDays + " days or fewer.");
             }
         }

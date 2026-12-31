@@ -18,10 +18,11 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.RestrictedItem;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ScheduleRule;
 import com.setupsworks.marunthagam.modules.catalog.api.DrugReference;
+import com.setupsworks.marunthagam.modules.compliance.domain.AllergyFamily;
+import com.setupsworks.marunthagam.modules.compliance.domain.Doctor;
 import com.setupsworks.marunthagam.modules.compliance.domain.SafetyRules;
 import com.setupsworks.marunthagam.modules.compliance.domain.SafetyRules.Medicine;
-import com.setupsworks.marunthagam.modules.compliance.repository.AllergyFamilyStore;
-import com.setupsworks.marunthagam.modules.compliance.domain.Doctor;
+import com.setupsworks.marunthagam.modules.compliance.repository.AllergyFamilyRepository;
 import com.setupsworks.marunthagam.modules.compliance.repository.DoctorRepository;
 import com.setupsworks.marunthagam.modules.compliance.repository.DoctorSpecifications;
 import com.setupsworks.marunthagam.modules.sales.api.DispensingFacts;
@@ -36,10 +37,10 @@ class DispensingFactsService implements DispensingFacts {
     private final CatalogFacade catalog;
     private final DrugReference reference;
     private final CustomerHealthService health;
-    private final AllergyFamilyStore families;
+    private final AllergyFamilyRepository families;
 
     DispensingFactsService(DoctorRepository doctors, CatalogFacade catalog, DrugReference reference, CustomerHealthService health,
-            AllergyFamilyStore families) {
+            AllergyFamilyRepository families) {
         this.doctors = doctors;
         this.catalog = catalog;
         this.reference = reference;
@@ -96,7 +97,7 @@ class DispensingFactsService implements DispensingFacts {
         List<Medicine> medicines = billed.stream().map(m -> new Medicine(m.id(), m.name(), m.salts())).toList();
         Map<String, Warning> out = new LinkedHashMap<>();
         String note = partyId == null ? null : health.allergiesForDispensing(partyId).orElse(null);
-        for (Medicine m : SafetyRules.allergic(note, medicines, note == null ? Map.of() : families.saltsOfFamily())) {
+        for (Medicine m : SafetyRules.allergic(note, medicines, note == null ? Map.of() : saltsOfFamily())) {
             put(out, WarningKind.ALLERGY, "", m.name() + " may match an allergy on this customer's record.", List.of(m));
         }
         SafetyRules.repeated(medicines).forEach((salt, same) -> put(out, WarningKind.DUPLICATE, salt,
@@ -112,6 +113,11 @@ class DispensingFactsService implements DispensingFacts {
                     + ": the drug reference lists an interaction (" + i.salt() + ", " + i.otherSalt() + ").", pair);
         }
         return new Safety(new ArrayList<>(out.values()), known.complete());
+    }
+
+    private Map<String, Set<String>> saltsOfFamily() {
+        return families.findAll().stream().collect(Collectors.groupingBy(AllergyFamily::getFamily,
+                Collectors.mapping(AllergyFamily::getSalt, Collectors.toSet())));
     }
 
     private static void put(Map<String, Warning> out, WarningKind kind, String about, String message, List<Medicine> of) {

@@ -1,31 +1,44 @@
 package com.setupsworks.marunthagam.modules.returns.service;
 
-import java.math.BigDecimal;
-import java.math.RoundingMode;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
+import com.setupsworks.marunthagam.modules.returns.domain.CreditNoteActionKey;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNote;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNoteRules;
 import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNoteStatus;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteStore;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteStore.Header;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteActionResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteOptionsResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNotePageResponse;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesCreditNoteTotalsResponse;
+import com.setupsworks.marunthagam.modules.returns.mapper.AmountText;
+import com.setupsworks.marunthagam.modules.returns.mapper.SalesCreditNoteMapper;
+import com.setupsworks.marunthagam.modules.returns.repository.NetTotals;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnLabelRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPartyRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.ReturnPlaceRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteSpecifications;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Page;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Credit notes given to customers (RET-02, /sales/credit-notes "Customer adjustments"): the list and one note, read
  * side only. A note is raised and settled by posting a sales return ({@link ReturnPostingService}) or as a
- * rate-difference note; {@link CreditNotePrintService} prints it. Reading needs {@code returns.creditnote.view}. Tenant from the token only.
+ * rate-difference note; {@link CreditNotePrintService} prints it. Reading needs {@code returns.creditnote.view} (checked on the controller). Tenant from the token only.
  *
  * <p>Rules this task set itself (Prakalya to confirm; also in the module AGENTS.md):
  * <ul>
@@ -41,80 +54,27 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SalesCreditNoteService {
 
-    public static final String VIEW = "returns.creditnote.view";
-    /** Money is shown at the stored scale: numeric(18,4). */
-    static final int MONEY_SCALE = 4;
-
-    /** What a person may look for on this page. Raising and settling are done on the sales return; printing is done here. */
-    public enum ActionKey {
-        NEW_CREDIT_NOTE("A credit note is raised by posting a sales return."),
-        REFUND("The settlement is chosen when the sales return is posted."),
-        ADJUST_OUTSTANDING("The settlement is chosen when the sales return is posted."),
-        CARRY_FORWARD("The settlement is chosen when the sales return is posted."),
-        PRINT("Open a posted credit note and choose Print.");
-
-        private final String reason;
-
-        ActionKey(String reason) {
-            this.reason = reason;
-        }
-    }
-
-    private final SalesCreditNoteStore store;
+    private final SalesCreditNoteRepository creditNotes;
+    private final NetTotals totals;
+    private final ReturnPlaceRepository places;
+    private final ReturnPartyRepository parties;
+    private final LookupLists lookups;
+    private final ReturnLabelRepository names;
+    private final SalesCreditNoteMapper mapper;
     private final PermissionChecker permissions;
 
-    SalesCreditNoteService(SalesCreditNoteStore store, PermissionChecker permissions) {
-        this.store = store;
+    SalesCreditNoteService(SalesCreditNoteRepository creditNotes, NetTotals totals, ReturnPlaceRepository places,
+            ReturnPartyRepository parties, LookupLists lookups, ReturnLabelRepository names,
+            SalesCreditNoteMapper mapper,
+            PermissionChecker permissions) {
+        this.creditNotes = creditNotes;
+        this.totals = totals;
+        this.places = places;
+        this.parties = parties;
+        this.lookups = lookups;
+        this.names = names;
+        this.mapper = mapper;
         this.permissions = permissions;
-    }
-
-    // ------------------------------------------------------------------ what the screens receive (money as text)
-
-    @Schema(name = "SalesCreditNoteSummary")
-    public record NoteSummary(UUID id, String creditNoteNo, LocalDate noteDate, UUID branchId, String branchName,
-            String customerName, UUID partyId, UUID salesReturnId, String salesReturnNo, UUID salesInvoiceId,
-            String salesInvoiceNo, String status, String settleMode, String settleLabel, String net,
-            Instant postedAt) {
-    }
-
-    @Schema(name = "SalesCreditNoteTotals")
-    public record Totals(long noteCount, String netTotal, long draftCount) {
-    }
-
-    @Schema(name = "SalesCreditNoteAction")
-    public record Action(ActionKey key, boolean available, String reason) {
-    }
-
-    /** API_GUIDELINES.md page envelope plus the summary of the whole filtered set and what can be done where. */
-    @Schema(name = "SalesCreditNotePage")
-    public record NotePage(List<NoteSummary> items, int page, int size, long totalItems, int totalPages,
-            Totals summary, List<Action> actions) {
-    }
-
-    @Schema(name = "SalesCreditNoteReturnLink")
-    public record ReturnLink(UUID id, String returnNo, LocalDate returnDate) {
-    }
-
-    @Schema(name = "SalesCreditNoteInvoiceLink")
-    public record InvoiceLink(UUID id, String docNo, LocalDate docDate) {
-    }
-
-    @Schema(name = "SalesCreditNoteDetail")
-    public record NoteDetail(UUID id, String creditNoteNo, LocalDate noteDate, UUID branchId, String branchName,
-            UUID fyId, UUID partyId, String customerName, String customerGstin, ReturnLink salesReturn,
-            InvoiceLink invoice, String settleMode, String settleLabel, String notes, String status,
-            String taxableTotal, String cgstTotal, String sgstTotal, String igstTotal, String cessTotal,
-            String roundOff, String net, Instant postedAt, Instant cancelledAt, String cancelReason,
-            Instant createdAt, long version) {
-    }
-
-    @Schema(name = "SalesCreditNoteSettleOption")
-    public record SettleOption(String code, String label) {
-    }
-
-    /** What the filters need: the settlements and the statuses, never hard-coded in the screen. */
-    @Schema(name = "SalesCreditNoteOptions")
-    public record NoteOptions(List<String> statuses, List<SettleOption> settleModes) {
     }
 
     /** The list filters as the API receives them (all optional). */
@@ -125,105 +85,93 @@ public class SalesCreditNoteService {
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public NotePage list(Filters f, int page, int size) {
-        permissions.require(VIEW);
+    public SalesCreditNotePageResponse list(Filters f, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String search = SalesCreditNoteRules.normaliseSearch(f.q());
         if (SalesCreditNoteRules.searchTooShort(search)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CREDIT_NOTE_SEARCH_TOO_SHORT",
                     "Type at least " + SalesCreditNoteRules.MIN_SEARCH + " letters to search.")
                     .setProperty("field", "q");
         }
-        String status = null;
+        SalesCreditNoteStatus status = null;
         String wantedStatus = SalesCreditNoteRules.blankToNull(f.status());
         if (wantedStatus != null) {
             status = SalesCreditNoteStatus.parse(wantedStatus).orElseThrow(() -> new MarunthagamException(
-                    HttpStatus.BAD_REQUEST, "RETURNS_CREDIT_NOTE_STATUS_INVALID", "Choose a status from the list.")
-                    .setProperty("field", "status")).name();
+                    ErrorKind.INVALID, "RETURNS_CREDIT_NOTE_STATUS_INVALID", "Choose a status from the list.")
+                    .setProperty("field", "status"));
         }
         if (!SalesCreditNoteRules.rangeValid(f.from(), f.to())) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CREDIT_NOTE_DATE_RANGE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CREDIT_NOTE_DATE_RANGE_INVALID",
                     "The 'from' date can't be after the 'to' date.").setProperty("field", "from");
         }
         String settle = SalesCreditNoteRules.blankToNull(f.settleMode());
         if (settle != null) {
-            String code = settle;
-            if (store.settleOptions().stream().noneMatch(o -> o.code().equals(code))) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID",
+            if (!lookups.contains(RateNoteService.SETTLE_MODES, settle)) {
+                throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_CREDIT_NOTE_SETTLE_MODE_INVALID",
                         "Choose a settlement from the list.").setProperty("field", "settleMode");
             }
         }
-        if (f.branchId() != null && !store.branchExists(tenantId, f.branchId())) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "RETURNS_CREDIT_NOTE_BRANCH_NOT_FOUND",
+        if (f.branchId() != null && !places.existsByTenantIdAndId(tenantId, f.branchId())) {
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "RETURNS_CREDIT_NOTE_BRANCH_NOT_FOUND",
                     "This branch doesn't exist.");
         }
-        if (f.partyId() != null && !store.customerExists(tenantId, f.partyId())) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "RETURNS_CREDIT_NOTE_CUSTOMER_NOT_FOUND",
+        if (f.partyId() != null && !parties.existsCustomer(tenantId, f.partyId())) {
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "RETURNS_CREDIT_NOTE_CUSTOMER_NOT_FOUND",
                     "This customer doesn't exist.");
         }
-        SalesCreditNoteStore.Filter filter = new SalesCreditNoteStore.Filter(status, f.partyId(), f.branchId(),
-                settle, search == null ? null : SalesCreditNoteRules.likePattern(search), f.from(), f.to());
-        SalesCreditNoteStore.Summary sum = store.summary(tenantId, filter);
-        long total = sum.noteCount();
-        long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<NoteSummary> rows = offset >= total ? List.of()
-                : store.page(tenantId, filter, (int) offset, size).stream().map(SalesCreditNoteService::summary)
-                        .toList();
-        return new NotePage(rows, page, size, total, (int) ((total + size - 1) / size),
-                new Totals(total, money(sum.netTotal()), sum.draftCount()), actions());
+        Specification<SalesCreditNote> filter = SalesCreditNoteSpecifications.matching(tenantId,
+                new SalesCreditNoteSpecifications.Filter(status, f.partyId(), f.branchId(), settle, search, f.from(),
+                        f.to()));
+        NetTotals.Totals sum = totals.of(SalesCreditNote.class, filter, SalesCreditNoteStatus.POSTED,
+                SalesCreditNoteStatus.DRAFT);
+        Page<SalesCreditNote> found = creditNotes.findAll(filter, Paging.at(page, size));
+        Map<String, String> labels = labels();
+        return new SalesCreditNotePageResponse(found.map(n -> mapper.toSummary(n, label(labels, n))).getContent(), page,
+                size, found.getTotalElements(), found.getTotalPages(),
+                new SalesCreditNoteTotalsResponse(sum.count(), AmountText.money(sum.net()), sum.drafts()), actions());
     }
 
     @Transactional(readOnly = true)
-    public NoteDetail get(UUID id) {
-        permissions.require(VIEW);
+    public SalesCreditNoteDetailResponse get(UUID id) {
         return load(id);
     }
 
     /** One note of the caller's tenant; the caller checks its own permission. */
-    NoteDetail load(UUID id) {
-        return detail(store.find(TenantContext.requireTenantId(), id).orElseThrow(SalesCreditNoteService::notFound));
+    SalesCreditNoteDetailResponse load(UUID id) {
+        return detail(creditNotes.findByTenantIdAndId(TenantContext.requireTenantId(), id)
+                .orElseThrow(SalesCreditNoteService::notFound));
     }
 
     static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "RETURNS_CREDIT_NOTE_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "RETURNS_CREDIT_NOTE_NOT_FOUND",
                 "This credit note isn't there.");
     }
 
     @Transactional(readOnly = true)
-    public NoteOptions options() {
-        permissions.require(VIEW);
-        return new NoteOptions(Arrays.stream(SalesCreditNoteStatus.values()).map(Enum::name).toList(),
-                store.settleOptions().stream().map(o -> new SettleOption(o.code(), o.label())).toList());
+    public SalesCreditNoteOptionsResponse options() {
+        return new SalesCreditNoteOptionsResponse(Arrays.stream(SalesCreditNoteStatus.values()).map(Enum::name).toList(),
+                lookups.options(RateNoteService.SETTLE_MODES).stream().map(mapper::toSettle).toList());
     }
 
     // ------------------------------------------------------------------ mapping
 
-    private List<Action> actions() {
+    private List<SalesCreditNoteActionResponse> actions() {
         boolean canPrint = permissions.has(CreditNotePrintService.PRINT);
-        return Arrays.stream(ActionKey.values())
-                .map(k -> new Action(k, k == ActionKey.PRINT && canPrint, k.reason)).toList();
+        return Arrays.stream(CreditNoteActionKey.values())
+                .map(k -> new SalesCreditNoteActionResponse(k, k == CreditNoteActionKey.PRINT && canPrint, k.reason())).toList();
     }
 
-    private static NoteSummary summary(Header h) {
-        return new NoteSummary(h.id(), h.creditNoteNo(), h.noteDate(), h.branchId(), h.branchName(),
-                h.customerName(), h.partyId(), h.salesReturnId(), h.salesReturnNo(), h.salesInvoiceId(),
-                h.salesInvoiceNo(), h.status(), h.settleMode(), h.settleLabel(), money(h.grandTotal()),
-                h.postedAt());
+    /** What the screen shows of a note whose return and invoice are read. */
+    SalesCreditNoteDetailResponse detail(SalesCreditNote note) {
+        return mapper.toDetail(note, label(labels(), note));
     }
 
-    private static NoteDetail detail(Header h) {
-        ReturnLink ret = h.salesReturnId() == null ? null
-                : new ReturnLink(h.salesReturnId(), h.salesReturnNo(), h.salesReturnDate());
-        InvoiceLink invoice = h.salesInvoiceId() == null ? null
-                : new InvoiceLink(h.salesInvoiceId(), h.salesInvoiceNo(), h.salesInvoiceDate());
-        return new NoteDetail(h.id(), h.creditNoteNo(), h.noteDate(), h.branchId(), h.branchName(), h.fyId(),
-                h.partyId(), h.customerName(), h.customerGstin(), ret, invoice, h.settleMode(), h.settleLabel(),
-                h.notes(), h.status(), money(h.taxableTotal()), money(h.cgstTotal()), money(h.sgstTotal()),
-                money(h.igstTotal()), money(h.cessTotal()), money(h.roundOff()), money(h.grandTotal()),
-                h.postedAt(), h.cancelledAt(), h.cancelReason(), h.createdAt(), h.version());
+    private Map<String, String> labels() {
+        return names.of(RateNoteService.SETTLE_MODES);
     }
 
-    private static String money(BigDecimal v) {
-        return v.setScale(MONEY_SCALE, RoundingMode.HALF_UP).toPlainString();
+    /** Null while a draft has no settlement. */
+    private static String label(Map<String, String> labels, SalesCreditNote note) {
+        return note.getSettleMode() == null ? null : labels.getOrDefault(note.getSettleMode(), note.getSettleMode());
     }
 }

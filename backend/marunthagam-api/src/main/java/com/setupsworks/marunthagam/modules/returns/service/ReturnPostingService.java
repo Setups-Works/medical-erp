@@ -6,17 +6,15 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.MonthDay;
-import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.UUID;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.approval.api.ApprovalGate;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -24,149 +22,84 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.api.DamagedStock;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReturns;
 import com.setupsworks.marunthagam.modules.returns.api.ReturnNoteEvents;
-import com.setupsworks.marunthagam.modules.returns.repository.PurchaseReturnWriteStore;
-import com.setupsworks.marunthagam.modules.returns.repository.RateNoteStore;
-import com.setupsworks.marunthagam.modules.returns.repository.ReturnPostStore;
-import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnWriteStore;
+import com.setupsworks.marunthagam.modules.returns.domain.NoteNumber;
+import com.setupsworks.marunthagam.modules.returns.domain.NoteTotals;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesCreditNote;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturn;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnLine;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnRules.RestockState;
+import com.setupsworks.marunthagam.modules.returns.domain.SalesReturnStatus;
+import com.setupsworks.marunthagam.modules.returns.domain.SoldBill;
+import com.setupsworks.marunthagam.modules.returns.domain.SoldLine;
+import com.setupsworks.marunthagam.modules.returns.dto.response.SalesReturnDetailResponse;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesCreditNoteRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnLineRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SalesReturnRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SoldBillRepository;
+import com.setupsworks.marunthagam.modules.returns.repository.SoldLineRepository;
 import com.setupsworks.marunthagam.modules.sales.api.ReturnCredits;
-import com.setupsworks.marunthagam.modules.tenancy.api.BranchFiscalYear;
-import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
+import com.setupsworks.marunthagam.modules.tenancy.api.LookupLists;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Posts a draft return (RET-01, RET-02, RET-03): stock, the credit or debit note and, through
+ * Posts a draft sales return (RET-01, RET-02): stock, the credit note and, through
  * {@link ReturnNoteEvents}, the voucher, all in one transaction. A posted return is never edited.
  *
- * <p>Rules: a purchase return's GST is the rate and split the supplier billed for that batch (a batch never bought from
- * them can't be posted); a sales return is posted only when every line is inspected, and only saleable lines go back to
+ * <p>Rules: a sales return is posted only when every line is inspected, and only saleable lines go back to
  * stock; a credit note that reduces GST is refused after the configured last date following the invoice's financial
  * year (R-08, CGST section 34(2)). A return without its bill (RET-09) carries no GST and is posted by a manager.
  */
 @Service
 public class ReturnPostingService {
 
-    private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
-    private static final BigDecimal HUNDRED = BigDecimal.valueOf(100);
-    static final String APPROVAL_TYPE = "RETURN";
-
-    private final ReturnPostStore store;
-    private final PurchaseReturnWriteStore purchaseWrites;
-    private final SalesReturnWriteStore salesWrites;
-    private final PurchaseReturnService purchaseReads;
-    private final SalesReturnService salesReads;
-    private final RateNoteStore settlements;
+    private final SalesReturnRepository returns;
+    private final SalesReturnLineRepository returnLines;
+    private final SoldBillRepository bills;
+    private final SoldLineRepository soldLines;
+    private final SalesCreditNoteRepository creditNotes;
+    private final SalesReturnService reads;
+    private final LookupLists lookups;
     private final StockReturns stock;
     private final DamagedStock damaged;
     private final ReturnCredits credits;
     private final NoBillReturnService noBill;
-    private final ReturnBranches branches;
-    private final BranchFiscalYear years;
+    private final ReturnPostingChecks checks;
     private final NumberSeriesFacade numbers;
-    private final ApprovalGate approvals;
     private final ApplicationEventPublisher events;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
     private final MonthDay creditNoteLastDay;
 
-    ReturnPostingService(ReturnPostStore store, PurchaseReturnWriteStore purchaseWrites,
-            SalesReturnWriteStore salesWrites, PurchaseReturnService purchaseReads, SalesReturnService salesReads,
-            RateNoteStore settlements, StockReturns stock, DamagedStock damaged, ReturnCredits credits, NoBillReturnService noBill, ReturnBranches branches, BranchFiscalYear years,
-            NumberSeriesFacade numbers, ApprovalGate approvals, ApplicationEventPublisher events,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock,
+    ReturnPostingService(SalesReturnRepository returns, SalesReturnLineRepository returnLines, SoldBillRepository bills,
+            SoldLineRepository soldLines, SalesCreditNoteRepository creditNotes, SalesReturnService reads,
+            LookupLists lookups, StockReturns stock, DamagedStock damaged, ReturnCredits credits,
+            NoBillReturnService noBill, ReturnPostingChecks checks, NumberSeriesFacade numbers,
+            ApplicationEventPublisher events, AuditRecorder audit, Clock clock,
             @Value("${meno.returns.sales.credit-note-last-month-day:--11-30}") String creditNoteLastDay) {
-        this.store = store;
-        this.purchaseWrites = purchaseWrites;
-        this.salesWrites = salesWrites;
-        this.purchaseReads = purchaseReads;
-        this.salesReads = salesReads;
-        this.settlements = settlements;
+        this.returns = returns;
+        this.returnLines = returnLines;
+        this.bills = bills;
+        this.soldLines = soldLines;
+        this.creditNotes = creditNotes;
+        this.reads = reads;
+        this.lookups = lookups;
         this.stock = stock;
         this.damaged = damaged;
         this.credits = credits;
         this.noBill = noBill;
-        this.branches = branches;
-        this.years = years;
+        this.checks = checks;
         this.numbers = numbers;
-        this.approvals = approvals;
         this.events = events;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
         this.creditNoteLastDay = MonthDay.parse(creditNoteLastDay);
-    }
-
-    @Transactional
-    public PurchaseReturnService.ReturnDetail postPurchase(UUID id, String ifMatch, UUID key) {
-        permissions.require(PurchaseReturnDraftService.MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        if (!purchaseWrites.lock(tenantId, id)) {
-            throw PurchaseReturnService.notFound();
-        }
-        var before = purchaseReads.read(tenantId, id);
-        requireBranch(tenantId, before.branchId(), PurchaseReturnService.notFound());
-        if ("POSTED".equals(before.status()) && key != null
-                && store.debitNoteKey(tenantId, id).filter(key::equals).isPresent()) {
-            return before;
-        }
-        requireDraft(before.status(), before.version(), ifMatch);
-        List<ReturnPostStore.PurchaseLine> lines = store.purchaseLines(tenantId, id, before.supplier().id());
-        UUID userId = TenantContext.userId().orElse(null);
-        Instant now = clock.instant();
-        BigDecimal taxable = BigDecimal.ZERO;
-        BigDecimal cgst = BigDecimal.ZERO;
-        BigDecimal sgst = BigDecimal.ZERO;
-        BigDecimal igst = BigDecimal.ZERO;
-        for (var l : lines) {
-            if (l.gstRate() == null) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_BATCH_NOT_BOUGHT",
-                        l.itemName() + ": there is no posted purchase invoice of this batch from "
-                                + before.supplier().name() + ", so its GST is unknown.");
-            }
-            BigDecimal tax = l.taxed() ? l.taxable().multiply(l.gstRate()).divide(HUNDRED, 2, RoundingMode.HALF_UP)
-                    : BigDecimal.ZERO;
-            BigDecimal c = l.interState() ? BigDecimal.ZERO : tax.divide(BigDecimal.valueOf(2), 2, RoundingMode.HALF_UP);
-            BigDecimal s = l.interState() ? BigDecimal.ZERO : tax.subtract(c);
-            BigDecimal i = l.interState() ? tax : BigDecimal.ZERO;
-            store.setPurchaseLineTax(tenantId, l.id(), l.gstRate(), c, s, i, l.taxable().add(tax), userId, now);
-            taxable = taxable.add(l.taxable());
-            cgst = cgst.add(c);
-            sgst = sgst.add(s);
-            igst = igst.add(i);
-        }
-        BigDecimal grand = taxable.add(cgst).add(sgst).add(igst);
-        approve(id, before.docNo(), before.branchId(), grand, "Purchase return " + before.docNo() + " to "
-                + before.supplier().name(), userId);
-        if (before.fromDamaged()) {
-            damaged.toSupplier(tenantId, before.branchId(), id,
-                    lines.stream().map(l -> new DamagedStock.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
-        } else {
-            stock.toSupplier(tenantId, before.branchId(), id,
-                    lines.stream().map(l -> new StockReturns.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
-        }
-        store.markPurchaseReturnPosted(tenantId, id, cgst, sgst, igst, grand, userId, now);
-        LocalDate today = today();
-        UUID fyId = financialYear(before.branchId(), today);
-        String docNo = numbers.next(before.branchId(), "DN", fyId, null).number();
-        UUID noteId = store.insertDebitNote(new ReturnPostStore.Note(tenantId, before.branchId(), fyId, docNo, today,
-                before.supplier().id(), id, taxable, cgst, sgst, igst, BigDecimal.ZERO, BigDecimal.ZERO, grand, key,
-                userId, now));
-        events.publishEvent(new ReturnNoteEvents.DebitNotePosted(tenantId, before.branchId(),
-                noteId, docNo, today, before.supplier().id(), taxable, cgst, sgst, igst,
-                BigDecimal.ZERO, grand, false, settlements.returnInputCredit(tenantId, id)));
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.PURCHASE_RETURN, id,
-                "Posted purchase return " + before.docNo() + " with debit note " + docNo)
-                .before(Map.of("status", "DRAFT"))
-                .after(Map.of("status", "POSTED", "debitNote", docNo, "grandTotal", grand.toPlainString())));
-        return purchaseReads.read(tenantId, id);
     }
 
     /** A return taken offline: the day, and the credit note number the computer gave it ({@code number} null: the branch's next). */
@@ -174,154 +107,148 @@ public class ReturnPostingService {
     }
 
     @Transactional
-    public SalesReturnService.ReturnDetail postSales(UUID id, String settleText, String ifMatch, UUID key) {
-        return postSales(id, settleText, ifMatch, key, null);
+    public SalesReturnDetailResponse postSales(UUID id, String settleText, long version, UUID key) {
+        return postSales(id, settleText, version, key, null);
     }
 
     @Transactional
-    public SalesReturnService.ReturnDetail postSales(UUID id, String settleText, String ifMatch, UUID key, Offline offline) {
-        permissions.require(SalesReturnDraftService.MANAGE);
+    public SalesReturnDetailResponse postSales(UUID id, String settleText, long version, UUID key, Offline offline) {
         UUID tenantId = TenantContext.requireTenantId();
-        if (!salesWrites.lock(tenantId, id)) {
-            throw SalesReturnService.notFound();
+        SalesReturn goods = returns.findForUpdate(tenantId, id).orElseThrow(SalesReturnService::notFound);
+        UUID branchId = goods.getPlace().getId();
+        checks.requireBranch(tenantId, branchId, SalesReturnService.notFound());
+        if (goods.getStatus() == SalesReturnStatus.POSTED && key != null
+                && creditNotes.existsByTenantIdAndSalesReturnIdAndIdempotencyKey(tenantId, id, key)) {
+            return reads.detail(goods);
         }
-        var before = salesReads.read(tenantId, id);
-        requireBranch(tenantId, before.branchId(), SalesReturnService.notFound());
-        if ("POSTED".equals(before.status()) && key != null
-                && store.creditNoteKey(tenantId, id).filter(key::equals).isPresent()) {
-            return before;
+        ReturnPostingChecks.requireDraft(goods.getStatus() == SalesReturnStatus.DRAFT, goods.getVersion(), version);
+        if (settleText == null || !lookups.contains(RateNoteService.SETTLE_MODES, settleText)) {
+            throw new MarunthagamException(ErrorKind.INVALID, "RETURNS_SETTLE_MODE_INVALID",
+                    "Choose how the customer is settled.").setProperty("field", "settleMode");
         }
-        requireDraft(before.status(), before.version(), ifMatch);
-        String settle = settlements.settleOptions().stream().map(RateNoteStore.Settle::code)
-                .filter(c -> c.equals(settleText)).findFirst().orElseThrow(() -> new MarunthagamException(
-                        HttpStatus.BAD_REQUEST, "RETURNS_SETTLE_MODE_INVALID", "Choose how the customer is settled.")
-                        .setProperty("field", "settleMode"));
-        var invoice = before.invoice() == null ? null
-                : store.invoice(tenantId, before.invoice().id()).orElse(null);
-        if (before.noBill()) {
+        // Held first, so none is inspected again and the invoice isn't cancelled while the return is posted.
+        returnLines.findAllForUpdate(tenantId, id);
+        SoldBill bill = goods.getBill();
+        if (bill == null) {
             noBill.requirePosting();
-        } else if (invoice == null || !"POSTED".equals(invoice.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_SALES_INVOICE_NOT_POSTED",
+        } else if (bills.lock(tenantId, bill.getId()).filter("POSTED"::equals).isEmpty()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_SALES_INVOICE_NOT_POSTED",
                     "The invoice of this return is no longer posted.");
         }
-        boolean exchange = "EXCHANGE".equals(settle);
-        if (before.partyId() == null && !"REFUND".equals(settle) && !exchange) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_SETTLE_NEEDS_CUSTOMER",
+        boolean exchange = "EXCHANGE".equals(settleText);
+        if (goods.getParty() == null && !"REFUND".equals(settleText) && !exchange) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_SETTLE_NEEDS_CUSTOMER",
                     "A walk-in customer has no account. Choose refund or exchange.").setProperty("field", "settleMode");
         }
-        List<ReturnPostStore.SaleLine> lines = store.saleLines(tenantId, id);
-        if (lines.stream().anyMatch(l -> "PENDING".equals(l.restockState()))) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_INSPECTION_PENDING",
-                    "Mark every line saleable or not saleable under Return inspection first.");
-        }
-        List<StockReturns.Line> back = new ArrayList<>();
-        for (var l : lines) {
-            if (!"SALEABLE".equals(l.restockState())) {
-                continue;
-            }
-            if (l.batchId() == null) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_BATCH_UNKNOWN",
-                        l.itemName() + " has no batch on the invoice, so it can't go back into stock.");
-            }
-            back.add(new StockReturns.Line(l.id(), l.batchId(), l.qty()));
-        }
-        BigDecimal taxable = new BigDecimal(before.taxableTotal());
-        BigDecimal cgst = new BigDecimal(before.cgstTotal());
-        BigDecimal sgst = new BigDecimal(before.sgstTotal());
-        BigDecimal igst = new BigDecimal(before.igstTotal());
-        BigDecimal grand = new BigDecimal(before.net());
-        if (exchange) {
-            // The next bill is paid in paise, so nothing smaller may stay behind on the credit.
-            grand = grand.setScale(2, RoundingMode.HALF_UP);
-            if (grand.signum() <= 0) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_EXCHANGE_NO_VALUE",
-                        "This return has no value to use on another bill.").setProperty("field", "settleMode");
-            }
-        }
-        BigDecimal cess = lines.stream().map(ReturnPostStore.SaleLine::cess).filter(Objects::nonNull)
-                .reduce(BigDecimal.ZERO, BigDecimal::add);
-        BigDecimal roundOff = grand.subtract(taxable).subtract(cgst).subtract(sgst).subtract(igst).subtract(cess);
-        LocalDate today = offline == null ? today() : offline.day();
-        if (cgst.add(sgst).add(igst).add(cess).signum() > 0 && invoice != null
-                && today.isAfter(lastCreditDate(invoice.docDate()))) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "RETURNS_CREDIT_NOTE_TOO_LATE",
-                    "The last date for a GST credit note on this invoice was " + lastCreditDate(invoice.docDate())
+        List<SalesReturnLine> lines = returnLines.findByTenantIdAndSalesReturnIdOrderByLineNo(tenantId, id);
+        List<StockReturns.Line> back = saleable(lines);
+        NoteTotals drafted = goods.getTotals();
+        NoteTotals totals = noteTotals(drafted, cess(tenantId, bill, lines), exchange);
+        LocalDate today = offline == null ? checks.today() : offline.day();
+        if (totals.getGst().add(totals.getCess()).signum() > 0 && bill != null
+                && today.isAfter(lastCreditDate(bill.getDocDate()))) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_CREDIT_NOTE_TOO_LATE",
+                    "The last date for a GST credit note on this invoice was " + lastCreditDate(bill.getDocDate())
                             + ". Raise a financial note instead.");
         }
         UUID userId = TenantContext.userId().orElse(null);
         Instant now = clock.instant();
-        approve(id, before.returnNo(), before.branchId(), grand, "Sales return " + before.returnNo(), userId);
+        checks.approve(id, goods.getReturnNo(), branchId, totals.getGrand(), "Sales return " + goods.getReturnNo(), userId);
         if (!back.isEmpty()) {
-            stock.fromCustomer(tenantId, before.branchId(), id, back, userId);
+            stock.fromCustomer(tenantId, branchId, id, back, userId);
         }
         // The rest can't be sold: it waits in damaged stock. A line without a batch has nowhere to be kept.
-        damaged.fromCustomer(tenantId, before.branchId(), id, lines.stream()
-                .filter(l -> !"SALEABLE".equals(l.restockState()) && l.batchId() != null)
-                .map(l -> new DamagedStock.Line(l.id(), l.batchId(), l.qty())).toList(), userId);
-        store.markSalesReturnPosted(tenantId, id, cess, roundOff, userId, now);
-        UUID fyId = financialYear(before.branchId(), today);
-        if (offline != null && offline.number() != null && store.creditNoteNoUsed(tenantId, before.branchId(), fyId, offline.number())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_OFFLINE_NUMBER_USED",
+        damaged.fromCustomer(tenantId, branchId, id, lines.stream()
+                .filter(l -> l.getRestockState() != RestockState.SALEABLE && l.getBatch() != null)
+                .map(l -> new DamagedStock.Line(l.getId(), l.getBatch().getId(), l.getQty())).toList(), userId);
+        // The return keeps its own total; only the note of an exchange is rounded to paise.
+        goods.post(new NoteTotals(drafted.getTaxable(), drafted.getCgst(), drafted.getSgst(), drafted.getIgst(),
+                totals.getCess(), totals.getRoundOff(), drafted.getGrand()), userId, now);
+        returns.flush();
+        NoteNumber number = number(tenantId, branchId, today, offline);
+        SalesCreditNote note = creditNotes.saveAndFlush(
+                SalesCreditNote.ofReturn(goods, number, settleText, totals, key, userId, now)); // the voucher is posted from it
+        UUID partyId = goods.getParty() == null ? null : goods.getParty().getId();
+        if (exchange) {
+            credits.hold(tenantId, new ReturnCredits.NewCredit(branchId, note.getId(), number.docNo(), totals.getGrand(),
+                    partyId, today));
+        }
+        events.publishEvent(new ReturnNoteEvents.CreditNotePosted(tenantId, branchId, note.getId(), number.docNo(), today,
+                partyId, goods.getPartyName(), totals.getTaxable(), totals.getCgst(), totals.getSgst(), totals.getIgst(),
+                totals.getCess(), totals.getRoundOff(), totals.getGrand(), settleText, false));
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_RETURN, id,
+                "Posted sales return " + goods.getReturnNo() + " with credit note " + number.docNo())
+                .before(Map.of("status", "DRAFT"))
+                .after(Map.of("status", "POSTED", "creditNote", number.docNo(), "settleMode", settleText, "restockedLines",
+                        back.stream().map(l -> l.lineId().toString()).collect(Collectors.joining(",")))));
+        return reads.detail(goods);
+    }
+
+    /** What goes back to its batch. Every line must have been inspected. */
+    private static List<StockReturns.Line> saleable(List<SalesReturnLine> lines) {
+        if (lines.stream().anyMatch(l -> l.getRestockState() == RestockState.PENDING)) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_INSPECTION_PENDING",
+                    "Mark every line saleable or not saleable under Return inspection first.");
+        }
+        List<StockReturns.Line> back = new ArrayList<>();
+        for (SalesReturnLine l : lines) {
+            if (l.getRestockState() != RestockState.SALEABLE) {
+                continue;
+            }
+            if (l.getBatch() == null) {
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_BATCH_UNKNOWN",
+                        l.getItemName() + " has no batch on the invoice, so it can't go back into stock.");
+            }
+            back.add(new StockReturns.Line(l.getId(), l.getBatch().getId(), l.getQty()));
+        }
+        return back;
+    }
+
+    /** Each line's share of the sold line's cess. */
+    private BigDecimal cess(UUID tenantId, SoldBill bill, List<SalesReturnLine> lines) {
+        if (bill == null) {
+            return BigDecimal.ZERO;
+        }
+        Map<UUID, SoldLine> sold = soldLines.findByTenantIdAndInvoiceIdOrderByLineNo(tenantId, bill.getId()).stream()
+                .collect(Collectors.toMap(SoldLine::getId, Function.identity()));
+        return lines.stream().map(l -> sold.get(l.getSalesLineId()) == null ? BigDecimal.ZERO
+                : SalesReturnRules.prorate(sold.get(l.getSalesLineId()).getCess(), l.getQty(),
+                        sold.get(l.getSalesLineId()).getQty())).reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private static NoteTotals noteTotals(NoteTotals drafted, BigDecimal cess, boolean exchange) {
+        BigDecimal grand = drafted.getGrand();
+        if (exchange) {
+            // The next bill is paid in paise, so nothing smaller may stay behind on the credit.
+            grand = grand.setScale(2, RoundingMode.HALF_UP);
+            if (grand.signum() <= 0) {
+                throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "RETURNS_EXCHANGE_NO_VALUE",
+                        "This return has no value to use on another bill.").setProperty("field", "settleMode");
+            }
+        }
+        BigDecimal roundOff = grand.subtract(drafted.getTaxable()).subtract(drafted.getCgst())
+                .subtract(drafted.getSgst()).subtract(drafted.getIgst()).subtract(cess);
+        return new NoteTotals(drafted.getTaxable(), drafted.getCgst(), drafted.getSgst(), drafted.getIgst(), cess,
+                roundOff, grand);
+    }
+
+    /** The branch's next credit note number, or the one the computer gave while it was offline. */
+    private NoteNumber number(UUID tenantId, UUID branchId, LocalDate today, Offline offline) {
+        UUID fyId = checks.financialYear(branchId, today);
+        if (offline == null || offline.number() == null) {
+            return new NoteNumber(fyId, numbers.next(branchId, "CN", fyId, null).number(), today);
+        }
+        if (creditNotes.existsByTenantIdAndPlaceIdAndFyIdAndDocNo(tenantId, branchId, fyId, offline.number())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "RETURNS_OFFLINE_NUMBER_USED",
                     "Credit note number " + offline.number() + " is already on another credit note.");
         }
-        String docNo = (offline == null || offline.number() == null ? numbers.next(before.branchId(), "CN", fyId, null)
-                : numbers.issued(before.branchId(), "CN", fyId, offline.deviceId(), offline.number())).number();
-        UUID noteId = store.insertCreditNote(new ReturnPostStore.Note(tenantId, before.branchId(), fyId, docNo, today,
-                before.partyId(), id, taxable, cgst, sgst, igst, cess, roundOff, grand, key, userId, now),
-                invoice == null ? null : before.invoice().id(), before.customerName(),
-                invoice == null ? null : invoice.gstin(), settle);
-        if (exchange) {
-            credits.hold(tenantId, new ReturnCredits.NewCredit(before.branchId(), noteId, docNo, grand, before.partyId(), today));
-        }
-        events.publishEvent(new ReturnNoteEvents.CreditNotePosted(tenantId, before.branchId(),
-                noteId, docNo, today, before.partyId(), before.customerName(), taxable,
-                cgst, sgst, igst, cess, roundOff, grand, settle, false));
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SALES_RETURN, id,
-                "Posted sales return " + before.returnNo() + " with credit note " + docNo)
-                .before(Map.of("status", "DRAFT"))
-                .after(Map.of("status", "POSTED", "creditNote", docNo, "settleMode", settle, "restockedLines",
-                        back.stream().map(l -> l.lineId().toString()).collect(Collectors.joining(",")))));
-        return salesReads.read(tenantId, id);
+        return new NoteNumber(fyId, numbers.issued(branchId, "CN", fyId, offline.deviceId(), offline.number()).number(),
+                today);
     }
 
     /** The configured day following the end of the financial year (April to March) of the invoice. */
     private LocalDate lastCreditDate(LocalDate invoiceDate) {
         int yearEnd = invoiceDate.getMonthValue() >= 4 ? invoiceDate.getYear() + 1 : invoiceDate.getYear();
         return creditNoteLastDay.atYear(yearEnd);
-    }
-
-    private void approve(UUID id, String docNo, UUID branchId, BigDecimal total, String summary, UUID userId) {
-        String line = summary.length() > 200 ? summary.substring(0, 200) : summary;
-        if (approvals.check(APPROVAL_TYPE, id, docNo, branchId, total, line, userId).outcome()
-                == ApprovalGate.Outcome.PENDING) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_APPROVAL_PENDING",
-                    "This return is waiting for approval. Post it once it is approved.");
-        }
-    }
-
-    private void requireBranch(UUID tenantId, UUID branchId, MarunthagamException notFound) {
-        if (branches.usable(tenantId).stream().map(BranchSummary::id).noneMatch(branchId::equals)) {
-            throw notFound;
-        }
-    }
-
-    private static void requireDraft(String status, long version, String ifMatch) {
-        if (Versions.fromIfMatch(ifMatch) != version) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
-                    "Someone else changed this just now. Reload to see the latest and try again.");
-        }
-        if (!"DRAFT".equals(status)) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "RETURNS_NOT_POSTABLE", "Only a draft return can be posted.");
-        }
-    }
-
-    private UUID financialYear(UUID branchId, LocalDate date) {
-        return years.on(branchId, date).orElseThrow(() -> new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY,
-                "RETURNS_NO_FINANCIAL_YEAR",
-                "There is no financial year for today's date. Ask the owner to set up the books.")).id();
-    }
-
-    private LocalDate today() {
-        return LocalDate.now(clock.withZone(INDIA));
     }
 }

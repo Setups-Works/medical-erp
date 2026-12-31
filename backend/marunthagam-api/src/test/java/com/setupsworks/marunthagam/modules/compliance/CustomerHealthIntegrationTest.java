@@ -10,6 +10,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.Map;
+import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
@@ -151,6 +152,60 @@ class CustomerHealthIntegrationTest {
         String operator = staffBearer(owner, "BILLING_OPERATOR");
         call(post(url + "/view"), operator, PURPOSE, null).andExpect(status().isForbidden());
         call(put(url), operator, BODY, "\"0\"").andExpect(status().isForbidden());
+    }
+
+    /** CMP-07: one open request per customer, decided once; completing it erases the health notes. */
+    @Test
+    void aDeletionRequestIsDecidedOnceAndErasesTheHealthNotes() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "health5", "items-terms");
+        SignedUp stranger = CrossTenantSupport.signUp(mvc, "health6", "items-terms");
+        String customer = customer(owner);
+        call(put(url(customer)), owner.bearer(), BODY, null).andExpect(status().isOk());
+        String base = "/api/v1/compliance/retention";
+        String ask = "{\"customerId\":\"" + customer + "\",\"note\":\"  Asked at the counter \"}";
+
+        call(post(base + "/requests"), stranger.bearer(), ask, null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_CUSTOMER_NOT_FOUND"));
+        call(post(base + "/requests"), staffBearer(owner, "BILLING_OPERATOR"), ask, null).andExpect(status().isForbidden());
+        String auditor = staffBearer(owner, "AUDITOR");
+        call(post(base + "/requests"), auditor, ask, null).andExpect(status().isForbidden());
+
+        // Two people record it at the same moment: one request, and the other is told it is already open.
+        List<Integer> answers;
+        try (var pool = java.util.concurrent.Executors.newFixedThreadPool(4)) {
+            var calls = java.util.Collections.nCopies(4, (java.util.concurrent.Callable<Integer>) () ->
+                    call(post(base + "/requests"), owner.bearer(), ask, null).andReturn().getResponse().getStatus());
+            answers = pool.invokeAll(calls).stream().map(r -> {
+                try {
+                    return r.get();
+                } catch (Exception e) {
+                    throw new AssertionError(e);
+                }
+            }).sorted().toList();
+        }
+        assertThat(answers).containsExactly(201, 409, 409, 409);
+
+        String listed = call(get(base), auditor, null, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.requests.length()").value(1)).andExpect(jsonPath("$.requests[0].status").value("OPEN"))
+                .andExpect(jsonPath("$.requests[0].customerName").value("Synthetic Customer"))
+                .andExpect(jsonPath("$.requests[0].note").value("Asked at the counter"))
+                .andReturn().getResponse().getContentAsString();
+        call(get(base), stranger.bearer(), null, null).andExpect(jsonPath("$.requests.length()").value(0));
+        String decision = base + "/requests/" + JsonPath.read(listed, "$.requests[0].id") + "/decision";
+        call(post(decision), owner.bearer(), "{\"done\":false,\"note\":\" \"}", null).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("COMPLIANCE_DELETION_REASON"));
+        call(post(decision), stranger.bearer(), "{\"done\":true}", null).andExpect(status().isNotFound());
+        call(post(decision), owner.bearer(), "{\"done\":true}", null).andExpect(status().isNoContent());
+        call(post(decision), owner.bearer(), "{\"done\":true}", null).andExpect(status().isNotFound());
+        call(get(url(customer)), owner.bearer(), null, null).andExpect(jsonPath("$.recorded").value(false));
+
+        // Decided, so the customer may ask again; without health notes there is nothing to erase.
+        call(post(base + "/requests"), owner.bearer(), ask, null).andExpect(status().isCreated());
+        String again = call(get(base), owner.bearer(), null, null).andExpect(jsonPath("$.requests[0].status").value("OPEN"))
+                .andExpect(jsonPath("$.requests[1].status").value("DONE")).andReturn().getResponse().getContentAsString();
+        call(post(base + "/requests/" + JsonPath.read(again, "$.requests[0].id") + "/decision"), owner.bearer(),
+                "{\"done\":false,\"note\":\"Bills must be kept\"}", null).andExpect(status().isNoContent());
+        call(get(base), owner.bearer(), null, null).andExpect(jsonPath("$.requests[?(@.status=='REFUSED')].decisionNote").value("Bills must be kept"));
     }
 
     private static String url(String customerId) {
