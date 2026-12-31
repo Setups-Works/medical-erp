@@ -3,22 +3,29 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Controller, useController, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
+import { Controller, useFieldArray, useForm, useWatch, type Path } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError } from "@marunthagam/api-client";
-import type { SalesOrderDetail, SalesOrderOptions } from "@marunthagam/api-client";
-import { Button, Callout, Card, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
+import type { ItemDetail, SalesOrderDetail, SalesOrderOptions } from "@marunthagam/api-client";
+import { d, fixed } from "@marunthagam/billing-engine";
+import { Button, Callout, ConfirmDialog, DatePicker, Field, Input, Select, Skeleton, Textarea, formatDate, formatMoney } from "@marunthagam/ui";
 import { salesOrderFormFor, type SalesOrderForm, type SalesOrderValues } from "@marunthagam/validation";
-import { DocumentForm, countProblems } from "@/components/DocumentForm";
-import { DocumentLines } from "@/components/DocumentLines";
-import { DocumentTotals } from "@/components/DocumentTotals";
+import { BillingFrame } from "@/components/BillingFrame";
+import { BillingSetupDialog } from "@/components/BillingSetupDialog";
+import { countProblems } from "@/components/DocumentForm";
+import { FieldRow } from "@/components/FieldRow";
 import { LinesTable } from "@/components/LinesTable";
+import { PartyFacts } from "@/components/PartyFacts";
+import { PartyPanel } from "@/components/PartyPanel";
 import { PickedParty } from "@/components/PickedParty";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
 import { useCustomers } from "@/features/party/queries";
+import { PosPanel } from "@/features/pos/components/PosPanel";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
+import { useLineItems } from "@/features/purchase/entryQueries";
+import { qtyWithFree } from "@/features/sales/invoiceForm";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -26,7 +33,8 @@ import { CreditStandingNote } from "@/features/credit/components/CreditStandingN
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { fetchCustomerRate, useCreateSalesOrder, useCustomerTerms, useSalesOrder, useSalesOrderOptions, useUpdateSalesOrder } from "../queries";
-import { NUMBER_SERIES_HREF, SALES_ORDERS_HREF, canEdit, isNumberSeriesMissing, isStale, salesLineAmount, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
+import { useOrderStock } from "../orderStock";
+import { NUMBER_SERIES_HREF, SALES_ORDERS_HREF, canEdit, isNumberSeriesMissing, isStale, salesLineAmount, salesLineTax, salesOrderErrorMessage, salesOrderSubtotal, trimDecimal } from "../utils";
 
 const CODE_FIELD: Partial<Record<string, string>> = {
   SALES_ORDER_EXPECTED_DATE_INVALID: "expectedDate",
@@ -39,19 +47,13 @@ const CODE_FIELD: Partial<Record<string, string>> = {
   SALES_ORDER_TOO_MANY_LINES: "lines",
 };
 
-const header = (last: string) => (
-  <>
-    Sales /{" "}
-    <Link href={SALES_ORDERS_HREF} className="hover:text-ink">
-      Sales orders
-    </Link>{" "}
-    / {last}
-  </>
-);
+/** The fields asked for in the dialog, not on the billing screen. */
+const HEAD_FIELDS = ["customerId", "branchId", "source", "expectedDate"];
 
 /**
- * Add sales order (/sales/orders/new, WHS-01): pick the customer (their credit position and discount cap show at once),
- * say how the order came in, add medicines with quantity, free quantity, rate and discount, see the subtotal, and save a
+ * Add sales order (/sales/orders/new, WHS-01), typed like a counter bill: a dialog asks for the customer (their credit
+ * position and discount cap show at once) and how the order came in, then medicines are added with quantity, free quantity, rate and discount beside their stock, MRP and GST,
+ * see what it comes to, and save a
  * draft. The order number comes from the branch's Sales order series. Needs sales.order.manage; the API checks everything
  * again. Esc leaves (asks first when something was entered).
  *
@@ -156,6 +158,8 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
   const { errors, isSubmitting, isDirty } = form.formState;
   const lines = useWatch({ control: form.control, name: "lines" });
   const notes = useWatch({ control: form.control, name: "notes" });
+  const source = useWatch({ control: form.control, name: "source" });
+  const expected = useWatch({ control: form.control, name: "expectedDate" });
 
   const create = useCreateSalesOrder();
   const update = useUpdateSalesOrder();
@@ -176,18 +180,31 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
   const [addError, setAddError] = useState<string | null>(null);
   const onOrder = new Set((lines ?? []).map((l) => l.itemId));
 
+  const branchId = useWatch({ control: form.control, name: "branchId" }) || order?.branchId || (branches.length === 1 ? branches[0]?.id : undefined);
+  const about = (item: ItemDetail | undefined) => [item?.packLabel, item?.manufacturerName].filter(Boolean).join(" · ");
+  const itemIds = (lines ?? []).map((l) => l.itemId ?? "").filter(Boolean);
+  const { items, gstOf } = useLineItems(itemIds);
+  const shelf = useOrderStock(itemIds, branchId);
+
   const customerInput = useRef<HTMLInputElement | null>(null);
   const medicineInput = useRef<HTMLInputElement | null>(null);
-  // The customer comes first, as the supplier does on a purchase bill.
-  useEffect(() => (order ? medicineInput : customerInput).current?.focus(), [order]);
-  // The search box stands in for customerId, so a missing customer gets the focus when the form is checked.
-  const { ref: customerRef } = useController({ control: form.control, name: "customerId" }).field;
-  useEffect(() => customerRef({ focus: () => customerInput.current?.focus(), select: () => customerInput.current?.select(), setCustomValidity: () => undefined, reportValidity: () => undefined }), [customerRef]);
+  // A new order starts with its customer in a dialog; Change (F3) opens it again.
+  const [started, setStarted] = useState(Boolean(order));
+  const [choosing, setChoosing] = useState(!order);
+  const toSearch = () => setTimeout(() => medicineInput.current?.focus(), 0);
+  useEffect(() => { if (order) medicineInput.current?.focus(); }, [order]);
   const changeCustomer = () => {
     setCustomer(null);
     form.setValue("customerId", "", { shouldDirty: true });
     setCustomerText("");
     setTimeout(() => customerInput.current?.focus(), 0);
+  };
+
+  const startOrder = async () => {
+    if (!(await form.trigger(["customerId", "branchId", "source", "expectedDate"]))) return;
+    setStarted(true);
+    setChoosing(false);
+    toSearch();
   };
 
   const addMedicine = async (id: string) => {
@@ -201,7 +218,9 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
     const listed = terms.data?.priceListName && customer ? await fetchCustomerRate(customer.id, id).catch(() => undefined) : undefined;
     // PRC-11: the manufacturer's company discount for this customer's rate level replaces the customer's default discount.
     const discount = listed?.companyDiscountPct ?? (terms.data?.discountPct ? trimDecimal(terms.data.discountPct) : "");
-    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? "", discountPct: discount }, { focusName: `lines.${fields.length}.qty` });
+    // Without a price list the batch's trade rate (PTR) is the usual one. It can be typed over.
+    const ptr = listed?.rate ? undefined : (await shelf.fetch(id))?.ptr;
+    append({ itemId: id, itemName: name, qty: "", freeQty: "", rate: listed?.rate ?? (ptr && Number(ptr) ? trimDecimal(ptr) : ""), discountPct: discount }, { focusName: `lines.${fields.length}.qty` });
     setAddError(null);
     setMedicineText("");
   };
@@ -234,36 +253,43 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
       if (isNumberSeriesMissing(e)) return setSeriesError(salesOrderErrorMessage(e, "Numbering for sales orders isn't set up."));
       for (const fe of e.fieldErrors) form.setError(fe.field as Path<SalesOrderForm>, { type: "server", message: fe.message ?? "Check this field." });
       const field = typeof e.problem.field === "string" ? e.problem.field : CODE_FIELD[e.code];
+      if (field && HEAD_FIELDS.includes(field)) setChoosing(true);
       if (field) return form.setError(field as Path<SalesOrderForm>, { type: "server", message: salesOrderErrorMessage(e, "Check this field.") });
+      if (e.fieldErrors.some((f) => HEAD_FIELDS.includes(f.field))) setChoosing(true);
       setFormError(e.fieldErrors.length > 0 ? "Some details need a fix. Check the highlighted fields." : salesOrderErrorMessage(e, failed));
     }
+  }, (e) => {
+    if (HEAD_FIELDS.some((f) => f in e)) setChoosing(true);
   });
 
   const dirty = order ? isDirty : Boolean(customer) || fields.length > 0 || Boolean(notes);
   const leave = () => (dirty ? setLeaving(true) : router.push(SALES_ORDERS_HREF));
-  useGridShortcuts({ item: () => medicineInput.current?.focus(), party: () => (customer ? changeCustomer() : customerInput.current?.focus()), save: () => void onSubmit(), newLine: () => medicineInput.current?.focus() }, !leaving && !isSubmitting);
+  useGridShortcuts({ item: () => medicineInput.current?.focus(), party: () => setChoosing(true), save: () => void onSubmit(), newLine: () => medicineInput.current?.focus() }, !choosing && !leaving && !isSubmitting);
   const today = new Date();
   const todayIso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
   const subtotal = salesOrderSubtotal((lines ?? []).map((l) => ({ qty: l.qty ?? "", rate: l.rate ?? "", discountPct: l.discountPct ?? "" })));
   const t = terms.data;
+  const lineMoney = (i: number) => {
+    const l = lines?.[i];
+    const taxable = salesLineAmount(l?.qty ?? "", l?.rate ?? "", l?.discountPct ?? "") || "0";
+    const tax = salesLineTax(taxable, gstOf(l?.itemId ?? ""));
+    return { taxable, tax, total: fixed(d(taxable).plus(tax), 4) };
+  };
+  const taxTotal = fixed((lines ?? []).reduce((sum, _, i) => sum.plus(lineMoney(i).tax), d(0)), 4);
+  const gstMissing = itemIds.some((id) => gstOf(id) === undefined);
+  const sumOf = (field: "qty" | "freeQty") => (lines ?? []).reduce((sum, l) => sum.plus(/^\d+(\.\d+)?$/.test((l[field] ?? "").trim()) ? (l[field] ?? "").trim() : "0"), d(0)).toString();
 
   return (
     <>
-      <DocumentForm
-        eyebrow={header(order ? "Change" : "New")}
+      <BillingFrame
         title={order ? `Change ${order.docNo}` : "New sales order"}
-        onSubmit={(e) => void onSubmit(e)}
+        meta={`${formatDate(order?.docDate ?? todayIso)}${order ? "" : " · numbered when saved"}`}
+        onSubmit={() => void onSubmit()}
         onCancel={leave}
-        submitLabel={order ? "Save changes" : "Create order"}
-        saving={isSubmitting}
-        dirty={dirty}
-        problems={countProblems(errors)}
-        keys="F2 medicine · F3 customer · Enter next cell · Ctrl+Delete remove line"
-        error={formError}
-        data-testid="so-form"
-      >
-        {seriesError && (
+        error={formError ?? addError ?? linesError}
+        errorTestId={formError ? "so-error" : addError ? "so-add-error" : "so-lines-error"}
+        notices={seriesError && (
           <Callout
             tone="critical"
             title="Order numbering isn't set up"
@@ -278,66 +304,10 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
             <span data-testid="so-series-error">{seriesError}</span>
           </Callout>
         )}
-
-        <Card className="grid items-start gap-x-4 gap-y-3.5 sm:grid-cols-2 xl:grid-cols-4" data-testid="so-details">
-          <div className="sm:col-span-2 xl:row-span-2">
-          {customer ? (
-            <PickedParty label="Customer" name={customer.name} code={customer.code} onChange={changeCustomer} testId="so-customer">
-              <CreditStandingNote customerId={customer.id} />
-              {t && (
-                <p className="text-[12.5px] text-ink-3" data-testid="so-terms">
-                  {t.creditLimit ? `Credit limit ${formatMoney(t.creditLimit)}, owes ${formatMoney(t.outstanding)}, other confirmed orders ${formatMoney(t.openOrders)}, available ${formatMoney(t.available)}.` : "No credit limit is set, so the credit check does not apply."}
-                  {t.maxDiscountPct ? ` Discount up to ${t.maxDiscountPct} %.` : ""}
-                  {t.priceListName ? ` Rates from the price list ${t.priceListName}.` : ""}
-                </p>
-              )}
-            </PickedParty>
-          ) : (
-            <SearchPicker
-              label="Customer"
-              hint="Search by name, code, GSTIN or phone."
-              placeholder="Search a customer or retailer"
-              testId="so-customer-picker"
-              text={customerText}
-              onTextChange={setCustomerText}
-              hits={customerHits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: [c.gstin, c.phone].filter(Boolean).join(" · ") || undefined }))}
-              searching={customerHits.isFetching}
-              active
-              error={customerHits.isError ? problemMessage(customerHits.error, "Couldn't search the customers.") : null}
-              emptyText="No active customer matches."
-              onPick={(id) => {
-                const c = customerHits.data?.items?.find((x) => x.id === id);
-                if (!c?.id) return;
-                setCustomer({ id: c.id, name: c.name ?? "", code: c.code });
-                form.setValue("customerId", c.id, { shouldValidate: true, shouldDirty: true });
-              }}
-              required
-              floating
-              inputRef={customerInput}
-              fieldError={errors.customerId?.message}
-            />
-          )}
-          </div>
-            <Field label="Came in by" error={errors.source?.message} required>
-              <Controller control={form.control} name="source" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={sources.map((s) => ({ value: s.code ?? "", label: s.label ?? s.code ?? "" }))} placeholder="Choose" />} />
-            </Field>
-            {branches.length > 1 && !order && (
-              <Field label="Branch" error={errors.branchId?.message} required>
-                <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
-              </Field>
-            )}
-            <Field label="Expected by" error={errors.expectedDate?.message} hint={order ? "Not before the order date." : "Not before today."} optional>
-              <Controller control={form.control} name="expectedDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} min={order?.docDate ?? todayIso} placeholder="Pick a date" />} />
-            </Field>
-        </Card>
-
-        <DocumentLines
-          data-testid="so-medicines"
-          search={
-            <SearchPicker
+        search={
+          <SearchPicker
               label="Add a medicine"
-              hint="Search by name, salt or code, then press Enter or pick one."
-              placeholder="Search a medicine"
+              placeholder="Search by name, salt or code, then press Enter"
               testId="so-medicine-picker"
               text={medicineText}
               onTextChange={(v) => { setMedicineText(v); setAddError(null); }}
@@ -357,12 +327,39 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
               floating
               inputRef={medicineInput}
             />
-          }
-          count={`${fields.length} of ${maxLines} medicines`}
-          note="Rates are before GST. Free quantity is not charged."
-          empty={fields.length === 0 ? { title: "No items yet", text: "Search above to add the first medicine." } : undefined}
-          error={addError ? <span data-testid="so-add-error">{addError}</span> : linesError ? <span data-testid="so-lines-error">{linesError}</span> : undefined}
-        >
+        }
+        keys="F2 medicine · F3 customer · Enter next cell · Ctrl+Delete remove line"
+        side={
+          <>
+            <PartyPanel title="Customer" name={customer?.name} nameTestId="so-party-name" onChange={() => setChoosing(true)} changeTestId="so-change-party">
+              {t && <p>{t.creditLimit ? `Credit left ${formatMoney(t.available)} of ${formatMoney(t.creditLimit)}` : "No credit limit set"}</p>}
+              {t?.priceListName && <p>Rates from the price list {t.priceListName}</p>}
+              <p>{[sources.find((x) => x.code === source)?.label, expected && `expected by ${formatDate(expected)}`].filter(Boolean).join(" · ")}</p>
+            </PartyPanel>
+            <PosPanel title="Notes (optional)">
+              <Field label={<span className="sr-only">Notes</span>} error={errors.notes?.message} hint={notes ? `${notes.length} / ${notesMax}` : undefined}>
+            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="so-notes" />
+          </Field>
+            </PosPanel>
+          </>
+        }
+        totals={[
+          { label: "Medicines", value: String(fields.length) },
+          { label: "Quantity", value: `${sumOf("qty")} + ${sumOf("freeQty")} free` },
+          { label: "Taxable value", value: formatMoney(subtotal), testId: "so-subtotal" },
+          { label: "GST", value: formatMoney(taxTotal) },
+        ]}
+        totalLabel="Order value"
+        total={formatMoney(fixed(d(subtotal).plus(taxTotal), 2))}
+        totalTestId="so-total"
+        note={`${gstMissing ? "Some medicines have no GST rate yet, so their GST is left out. " : ""}Rates are before GST. The order is saved as a draft.`}
+        problems={countProblems(errors)}
+        submitLabel={order ? "Save changes" : "Save order"}
+        submitTestId="so-submit"
+        saving={isSubmitting}
+        data-testid="so-form"
+      >
+        {fields.length > 0 && (
           <LinesTable
             label="Order lines"
             data-testid="so-lines"
@@ -379,33 +376,112 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
                 header: "Item",
                 cell: (f, i) => {
                   const e = errors.lines?.[i];
+                  const stock = shelf.of(f.itemId)?.stock;
+                  const over = stock !== undefined && d(qtyWithFree({ qty: lines?.[i]?.qty ?? "", freeQty: lines?.[i]?.freeQty })).gt(stock);
                   const message = e?.itemId?.message ?? e?.qty?.message ?? e?.freeQty?.message ?? e?.rate?.message ?? e?.discountPct?.message;
                   return (
                     <>
                       <span className="block">{f.itemName}</span>
+                      <span className="block text-[12px] font-normal text-ink-3">
+                        {[about(items.get(f.itemId)), items.get(f.itemId)?.hsnCode && `HSN ${items.get(f.itemId)?.hsnCode}`].filter(Boolean).join(" · ")}
+                        {stock !== undefined && <span className={over ? "text-warning" : undefined} data-testid="so-stock"> · stock {stock}{over && " (less than ordered)"}</span>}
+                      </span>
                       {message && <span role="alert" className="block text-[12px] font-normal text-critical" data-testid="so-line-error">{message}</span>}
                     </>
                   );
                 },
               },
-              { key: "qty", header: "Qty", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Quantity of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.qty ? true : undefined} className="w-24" {...form.register(`lines.${i}.qty`)} data-testid="so-qty" /> },
-              { key: "free", header: "Free", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Free quantity of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.freeQty ? true : undefined} className="w-20" {...form.register(`lines.${i}.freeQty`)} data-testid="so-free" /> },
-              { key: "rate", header: "Rate", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Rate of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.rate ? true : undefined} className="w-28" {...form.register(`lines.${i}.rate`)} data-testid="so-rate" /> },
-              { key: "disc", header: "Disc %", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Discount percent of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.discountPct ? true : undefined} className="w-20" {...form.register(`lines.${i}.discountPct`)} data-testid="so-discount" /> },
-              { key: "amount", header: "Amount", numeric: true, cell: (_, i) => <span className="font-medium" data-testid="so-amount">{formatMoney(salesLineAmount(lines?.[i]?.qty ?? "", lines?.[i]?.rate ?? "", lines?.[i]?.discountPct ?? "") || "0")}</span> },
+              { key: "mrp", header: "MRP", numeric: true, cell: (f) => (shelf.of(f.itemId)?.mrp ? formatMoney(shelf.of(f.itemId)?.mrp) : "—") },
+              { key: "qty", header: "Qty", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Quantity of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.qty ? true : undefined} className="w-20" {...form.register(`lines.${i}.qty`)} data-testid="so-qty" /> },
+              { key: "free", header: "Free", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Free quantity of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.freeQty ? true : undefined} className="w-16" {...form.register(`lines.${i}.freeQty`)} data-testid="so-free" /> },
+              { key: "rate", header: "Rate", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Rate of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.rate ? true : undefined} className="w-24" {...form.register(`lines.${i}.rate`)} data-testid="so-rate" /> },
+              { key: "disc", header: "Disc %", numeric: true, cell: (f, i) => <Input inputMode="decimal" autoComplete="off" aria-label={`Discount percent of ${f.itemName}`} aria-invalid={errors.lines?.[i]?.discountPct ? true : undefined} className="w-16" {...form.register(`lines.${i}.discountPct`)} data-testid="so-discount" /> },
+              { key: "gst", header: "GST", numeric: true, cell: (f) => <span className="text-ink-3">{gstOf(f.itemId) === undefined ? "—" : `${gstOf(f.itemId)}%`}</span> },
+              {
+                key: "amount",
+                header: "Amount",
+                numeric: true,
+                cell: (_, i) => (
+                  <>
+                    <span className="block font-medium" data-testid="so-line-total">{formatMoney(lineMoney(i).total)}</span>
+                    <span className="block text-[12px] whitespace-nowrap text-ink-3"><span data-testid="so-amount">{formatMoney(lineMoney(i).taxable)}</span> + {formatMoney(lineMoney(i).tax)}</span>
+                  </>
+                ),
+              },
             ]}
           />
-        </DocumentLines>
-
-        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_400px]">
-          <Card>
-          <Field label="Notes" error={errors.notes?.message} hint={`${notes?.length ?? 0} / ${notesMax}`} optional>
-            <Textarea rows={2} maxLength={notesMax + 50} {...form.register("notes")} data-testid="so-notes" />
-          </Field>
-          </Card>
-          <DocumentTotals rows={[{ label: "Medicines", value: String(fields.length) }]} label="Subtotal" value={formatMoney(subtotal)} valueTestId="so-subtotal" note="Before GST. The order is saved as a draft; the credit limit is checked when you confirm it from the list." />
-        </div>
-      </DocumentForm>
+        )}
+      </BillingFrame>
+      <BillingSetupDialog
+        open={choosing}
+        started={started}
+        title="New sales order"
+        changeTitle="Customer and order details"
+        description="Choose the customer, check their credit and terms, then add the medicines."
+        startLabel="Create order"
+        onStart={() => void startOrder()}
+        onClose={() => {
+          if (!started) return router.push(SALES_ORDERS_HREF);
+          setChoosing(false);
+          toSearch();
+        }}
+        data-testid="so-details"
+        startTestId="so-start"
+      >
+          {customer ? (
+            <PickedParty label="Customer" name={customer.name} code={customer.code} onChange={changeCustomer} testId="so-customer">
+              <CreditStandingNote customerId={customer.id} />
+              <PartyFacts
+                data-testid="so-terms"
+                facts={[
+                  ["Credit limit", !t ? "…" : t.creditLimit ? formatMoney(t.creditLimit) : "No limit set"],
+                  ["Credit left", !t ? "…" : t.creditLimit ? formatMoney(t.available) : "—"],
+                  ["Owes now", !t ? "…" : formatMoney(t.outstanding)],
+                  ["Other confirmed orders", !t ? "…" : formatMoney(t.openOrders)],
+                  ["Price list", !t ? "…" : (t.priceListName ?? "None, rates start from PTR")],
+                  ["Discount up to", !t ? "…" : t.maxDiscountPct ? `${t.maxDiscountPct} %` : "No cap"],
+                ]}
+              />
+            </PickedParty>
+          ) : (
+            <SearchPicker
+              label="Customer"
+              hint="Search by name, code, GSTIN or phone."
+              placeholder="Search a customer or retailer"
+              testId="so-customer-picker"
+              text={customerText}
+              onTextChange={setCustomerText}
+              hits={customerHits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: [c.gstin, c.phone].filter(Boolean).join(" · ") || undefined }))}
+              searching={customerHits.isFetching}
+              active
+              error={customerHits.isError ? problemMessage(customerHits.error, "Couldn't search the customers.") : null}
+              emptyText="No active customer matches."
+              onPick={(id) => {
+                const c = customerHits.data?.items?.find((x) => x.id === id);
+                if (!c?.id) return;
+                setCustomer({ id: c.id, name: c.name ?? "", code: c.code });
+                form.setValue("customerId", c.id, { shouldValidate: true, shouldDirty: true });
+                setTimeout(() => document.querySelector<HTMLElement>("[data-billing-start]")?.focus(), 0);
+              }}
+              required
+              inputRef={customerInput}
+              fieldError={errors.customerId?.message}
+            />
+          )}
+        <FieldRow className="sm:grid-cols-2">
+            <Field label="Came in by" error={errors.source?.message} required>
+              <Controller control={form.control} name="source" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={sources.map((s) => ({ value: s.code ?? "", label: s.label ?? s.code ?? "" }))} placeholder="Choose" />} />
+            </Field>
+            {branches.length > 1 && !order && (
+              <Field label="Branch" error={errors.branchId?.message} required>
+                <Controller control={form.control} name="branchId" render={({ field }) => <Select value={field.value} onValueChange={field.onChange} options={branches.map((b) => ({ value: b.id ?? "", label: [b.name, b.code].filter(Boolean).join(" · ") }))} placeholder="Choose a branch" />} />
+              </Field>
+            )}
+            <Field label="Expected by" error={errors.expectedDate?.message} hint={order ? "Not before the order date." : "Not before today."} optional>
+              <Controller control={form.control} name="expectedDate" render={({ field }) => <DatePicker value={field.value} onChange={field.onChange} min={order?.docDate ?? todayIso} placeholder="Pick a date" />} />
+            </Field>
+        </FieldRow>
+      </BillingSetupDialog>
       <ConfirmDialog
         open={leaving}
         onOpenChange={setLeaving}

@@ -6,6 +6,7 @@ import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationCancelRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationConvertRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.QuotationCreateRequest;
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosQuoteResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.QuotationConvertedResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.QuotationDetailResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.QuotationOptionsResponse;
@@ -71,6 +72,18 @@ class QuotationController {
     ResponseEntity<QuotationDetailResponse> get(@PathVariable UUID id) {
         QuotationDetailResponse d = service.get(id);
         return ResponseEntity.ok().eTag("\"" + d.version() + "\"").body(d);
+    }
+
+    @Operation(operationId = "quoteQuotation", summary = "What a quotation being typed comes to",
+            description = "The same prices, GST and totals as making it, from the counter engine. Saves nothing and takes no number. Needs sales.quotation.manage and sales.bill.create.")
+    @ApiResponse(responseCode = "200", description = "OK", content = @Content(mediaType = MediaType.APPLICATION_JSON_VALUE, schema = @Schema(implementation = PosQuoteResponse.class)))
+    @ApiResponse(responseCode = "400", description = "SALES_QUOTATION_LINES_REQUIRED, SALES_QUOTATION_BRANCH_INVALID, plus the counter's line errors (SALES_POS_*)")
+    @ApiResponse(responseCode = "404", description = "SALES_QUOTATION_PARTY_NOT_FOUND (also another business's)")
+    @ApiResponse(responseCode = "422", description = "SALES_QUOTATION_PARTY_INACTIVE, SALES_QUOTATION_TOO_MANY_LINES")
+    @RequiresPermission("sales.quotation.manage")
+    @PostMapping("/quote")
+    PosQuoteResponse quote(@RequestBody QuotationCreateRequest body) {
+        return service.quote(body);
     }
 
     @Operation(operationId = "createQuotation", summary = "Make a quotation",

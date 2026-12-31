@@ -142,7 +142,9 @@ test.describe("goods received notes", () => {
     await page.getByTestId("grn-invoice").click();
     await expect(page).toHaveURL(/\/purchase\/invoices\/new\/\?grn=/);
     await expect(page.getByTestId("purchase-from-grn")).toContainText("Filled from goods received note HO/");
-    await expect(page.getByTestId("purchase-supplier")).toHaveText("Sample Distributors");
+    await expect(page.getByTestId("purchase-supplier-name")).toHaveText("Sample Distributors");
+    await page.getByTestId("purchase-number").fill("SI-GRN-1");
+    await page.getByTestId("purchase-start").click();
     await expect(page.getByTestId("line-0-batchNo")).toHaveValue("B101");
     await expect(page.getByTestId("line-0-qty")).toHaveValue("8");
     await expect(page.getByTestId("line-0-freeQty")).toHaveValue("0");
@@ -150,7 +152,6 @@ test.describe("goods received notes", () => {
     const { d } = shifted(24, 15);
     await expect(page.getByTestId("line-0-expiry")).toHaveValue(`${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`);
 
-    await page.getByTestId("purchase-number").fill("SI-GRN-1");
     await page.getByTestId("line-0-rate").fill("100");
     await page.getByTestId("purchase-save").click();
     await expect(page.getByTestId("purchase-status")).toHaveText("DRAFT");

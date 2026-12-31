@@ -6,14 +6,15 @@ test.describe("purchase invoice entry", () => {
   test("owner enters a bill, posts it into stock and reverses it", async ({ page }) => {
     await signUpThroughForm(page);
     await page.goto("/purchase/invoices/new/");
-    await expect(page.getByRole("heading", { level: 1, name: "Create purchase invoice" })).toBeVisible();
+    await expect(page.getByRole("heading", { level: 1, name: "New purchase invoice" })).toBeVisible();
 
-    // Saving nothing says what is missing.
-    await page.getByTestId("purchase-save").click();
+    // Starting with nothing says what is missing.
+    await page.getByTestId("purchase-start").click();
     await expect(page.getByText("Choose a supplier.")).toBeVisible();
 
     await page.getByTestId("purchase-supplier-picker-results").getByRole("button").first().click();
     await page.getByTestId("purchase-number").fill("SI-100");
+    await page.getByTestId("purchase-start").click();
     await page.getByTestId("purchase-medicine-picker-search").fill("para");
     await page.getByTestId("purchase-medicine-picker-results").getByRole("button").first().click();
     await page.getByTestId("line-0-batchNo").fill("B1");
@@ -43,6 +44,9 @@ test.describe("purchase invoice entry", () => {
     await page.goto("/purchase/invoices/new/");
     await page.getByTestId("purchase-supplier-picker-results").getByRole("button").first().click();
 
+    await page.getByTestId("purchase-number").fill("SI-ATT");
+    await page.getByTestId("purchase-start").click();
+
     // A contract can be added as soon as a supplier is chosen.
     await page.getByTestId("contract-add").click();
     await page.getByTestId("contract-medicine-search").fill("para");
@@ -51,7 +55,6 @@ test.describe("purchase invoice entry", () => {
     await page.getByTestId("contract-save").click();
     await expect(page.getByTestId("contract-row")).toHaveCount(1);
 
-    await page.getByTestId("purchase-number").fill("SI-ATT");
     await page.getByTestId("purchase-freight").fill("60.50");
     await page.getByTestId("purchase-medicine-picker-search").fill("para");
     await page.getByTestId("purchase-medicine-picker-results").getByRole("button").first().click();
@@ -78,8 +81,11 @@ test.describe("purchase invoice entry", () => {
     await page.getByTestId("purchase-supplier-picker-search").fill("Test Healthcare");
     await expect(page.getByTestId("purchase-supplier-picker-results").getByRole("button")).toHaveCount(1);
     await page.getByTestId("purchase-supplier-picker-search").press("Enter");
-    await expect(page.getByTestId("purchase-supplier")).toHaveText("Test Healthcare Agencies");
+    await expect(page.getByTestId("purchase-supplier-name")).toHaveText("Test Healthcare Agencies");
     await expect(page.getByTestId("purchase-number")).toBeFocused();
+    await page.keyboard.type("SI-101");
+    await page.getByTestId("purchase-start").click();
+    await expect(page.getByTestId("purchase-medicine-picker-search")).toBeFocused();
 
     await page.getByTestId("purchase-medicine-picker-search").fill("para");
     await expect(page.getByTestId("purchase-medicine-picker-results")).toBeVisible();
@@ -105,7 +111,7 @@ test.describe("purchase invoice entry", () => {
     }
 
     // Leaving with typed work asks first.
-    await page.getByTestId("purchase-cancel").click();
+    await page.getByRole("button", { name: "Cancel", exact: true }).click();
     await expect(page.getByText("Leave without saving?")).toBeVisible();
     await page.getByTestId("confirm-action").click();
     await expect(page).toHaveURL(/\/purchase\/invoices\/$/);

@@ -4530,7 +4530,8 @@ const adjustmentHandlers = [
       const p = new URL(request.url).searchParams;
       const q = (p.get("q") ?? "").trim().toLowerCase();
       if (q && q.length < 2) return invalid("INVENTORY_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
-      const branchId = p.get("branchId");
+      // The branch master's Head office holds the main shop's sample stock.
+      const branchId = p.get("branchId") === SERIES_BRANCHES[0]!.id ? MOCK_BRANCH_MAIN : p.get("branchId");
       const expiredOnly = p.get("expiredOnly") === "true"; // expired (before today) and still in stock, like the API
       const all = stockItems()
         .flatMap((i) => i.batches.map((b) => ({ i, b })))
@@ -5257,6 +5258,24 @@ const quotationHandlers = [
     c.version += 1;
     return HttpResponse.json(quotationView(c));
   })),
+  http.post(`${API}/sales/quotations/quote`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
+    const b = (await request.json()) as { billDiscountPct?: string; lines?: { itemId: string; qty: string; discountPct?: string }[] };
+    if (!b.lines?.length) return problem(400, "SALES_QUOTATION_LINES_REQUIRED", "Add at least one medicine to the quotation.");
+    const priced = b.lines.map((l) => {
+      const gross = d(l.qty).times(112);
+      const discount = gross.times(l.discountPct || "0").div(100);
+      return { itemId: l.itemId, qty: l.qty, mrp: "112.00", rate: "112.00", gstRate: "12", gross, discount, after: gross.minus(discount).times(d(100).minus(b.billDiscountPct || "0")).div(100) };
+    });
+    const sum = (pick: (l: (typeof priced)[number]) => typeof priced[number]["gross"]) => priced.reduce((n, l) => n.plus(pick(l)), d(0));
+    const after = sum((l) => l.after);
+    const taxable = after.div("1.12");
+    const half = fixed(after.minus(taxable).div(2), 2);
+    return HttpResponse.json({
+      lines: priced.map((l) => ({ itemId: l.itemId, qty: l.qty, mrp: l.mrp, rate: l.rate, gstRate: l.gstRate, total: fixed(l.after, 2) })),
+      totals: { subTotal: fixed(sum((l) => l.gross), 2), itemDiscount: fixed(sum((l) => l.discount), 2), billDiscount: fixed(sum((l) => l.gross.minus(l.discount)).minus(after), 2), taxable: fixed(taxable, 2), cgst: half, sgst: half, igst: "0.00", cess: "0.00", roundOff: fixed(d(fixed(after, 0)).minus(after), 2), grandTotal: fixed(d(fixed(after, 0)), 2) },
+    });
+  })),
   http.post(`${API}/sales/quotations`, withAuth(async ({ user, request }) => {
     if (!permissionsOf(user).includes("sales.quotation.manage")) return denied();
     const b = (await request.json()) as { customerName?: string; notes?: string; validUntil?: string; lines?: { itemId: string; qty: string; discountPct?: string }[] };
@@ -5352,7 +5371,7 @@ const whiView = (canDispatch: boolean, canEinvoice: boolean) => ({
   canDispatch,
 });
 const wholesaleInvoiceHandlers = [
-  http.get(`${API}/wholesale/invoices/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.invoice.view") ? HttpResponse.json({ chargeKinds: [{ code: "FREIGHT", label: "Freight" }, { code: "INSURANCE", label: "Insurance" }, { code: "PACKING", label: "Packing" }, { code: "OTHER", label: "Other charges" }], chargesGst: "HIGHEST_LINE_RATE" }) : denied()))),
+  http.get(`${API}/wholesale/invoices/options`, withAuth(({ user }) => (permissionsOf(user).includes("sales.invoice.view") ? HttpResponse.json({ chargeKinds: [{ code: "FREIGHT", label: "Freight" }, { code: "INSURANCE", label: "Insurance" }, { code: "PACKING", label: "Packing" }, { code: "OTHER", label: "Other charges" }], chargesGst: "HIGHEST_LINE_RATE", paymentModes: [{ code: "CREDIT", label: "Credit (pay later)", onAccount: true }, { code: "CASH", label: "Cash", onAccount: false }, { code: "UPI", label: "UPI", onAccount: false }, { code: "CHEQUE", label: "Cheque", onAccount: false }, { code: "NEFT", label: "NEFT / RTGS", onAccount: false }] }) : denied()))),
   http.get(`${API}/wholesale/invoices/:id`, withAuth(({ user, params }) => {
     const p = permissionsOf(user);
     if (!p.includes("sales.invoice.view")) return denied();
@@ -10241,7 +10260,7 @@ const customerOutstandingHandlers = [
         openingRecorded: Boolean(rec),
         openingStillOpen: paise4(openingOpen),
         invoices: page.items,
-        totals: { invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
+        totals: { overdueCount: invoices.filter((x) => x.daysOverdue > 0).length, invoiced: paise4(invoiced), creditNotes: paise4(credited), outstanding: paise4(balance), outstandingSide: customerSideOf(balance), overdue: paise4(ageTotal - (sums[0] ?? 0)), notYetDue: paise4(sums[0] ?? 0), unappliedCredit: paise4(credit) },
         ageing: { buckets: labels.map(([label, fromDays, toDays], i) => ({ label, ...(fromDays == null ? {} : { fromDays }), ...(toDays == null ? {} : { toDays }), amount: paise4(sums[i]!) })), total: paise4(ageTotal) },
         branches,
         notes: [
@@ -11021,13 +11040,114 @@ const PRINT_TEMPLATES = [
 ];
 const mockToken = (id: string) => id.replace(/[^0-9a-f]/g, "").padEnd(32, "0").slice(0, 32);
 const printCopy = (c: { copyNo: number; template: string; printedByName: string; printedAt: string }) => ({ ...c, duplicate: c.copyNo > 1 });
+// ---- the invoice form: sums while typing, drafts and posting, kept in memory (a reload clears them). Rates: PTR = 80 % of the MRP without GST.
+type MockInvoiceLine = { itemId: string; batchId: string; qty: string; freeQty?: string; discountPct?: string; cashDiscountPct?: string; specialDiscountPct?: string; replacement?: boolean };
+type MockInvoiceBody = { partyId?: string; branchId: string; pharmacistId?: string; saleType: string; paymentMode?: string; printTemplate?: string; tcsPct?: string; tcsAmount?: string; tdsPct?: string; tdsAmount?: string; lines: MockInvoiceLine[]; charges?: { kind: string; amount: string }[]; dispatch?: Json; replacesDraftId?: string };
+type MockInvoiceRow = Omit<(typeof SAMPLE_SALES_INVOICES)[number], "docNo" | "postedAt"> & { docNo: string; postedAt: string; paymentMode?: string; onCredit?: boolean; dueDate?: string; interState?: boolean };
+const mockInvoiceDrafts = new Map<string, MockInvoiceBody>();
+const mockInvoiceRows = new Map<string, MockInvoiceRow>();
+const mockInvoiceKeys = new Map<string, string>();
+const MOCK_INVOICE_GST = "12";
+const mockDay = (days: number) => new Date(Date.parse(today()) + days * 86_400_000).toISOString().slice(0, 10);
+const mockInvoiceQuote = (b: MockInvoiceBody) => {
+  const party = MOCK_CUSTOMERS.find((c) => c.id === b.partyId);
+  const inter = Boolean(party && party.stateCode !== "33");
+  const trade = b.saleType === "WHOLESALE";
+  let gross = d(0), discount = d(0), taxable = d(0), tax = d(0);
+  const lines = b.lines.map((l) => {
+    const mrp = d(adjBatch(l.batchId)?.b.mrp ?? 0);
+    const rate = d(fixed(trade ? mrp.div("1.12").times("0.8") : mrp, 4));
+    const left = [l.discountPct, l.cashDiscountPct, l.specialDiscountPct].reduce((v, p) => v.times(d(100).minus(p || "0")).div(100), rate.times(l.qty || "0"));
+    const net = d(fixed(trade ? left : left.div("1.12"), 2));
+    const gst = d(fixed(net.times(MOCK_INVOICE_GST).div(100), 2));
+    gross = gross.plus(rate.times(l.qty || "0")).plus(rate.times(l.freeQty || "0"));
+    discount = discount.plus(rate.times(l.qty || "0")).minus(left).plus(rate.times(l.freeQty || "0"));
+    taxable = taxable.plus(net);
+    tax = tax.plus(gst);
+    // Buy 10 get 1 free runs on every medicine here, so the scheme hint can be seen.
+    const free = Math.floor(Number(l.qty || "0") / 10);
+    return { rate: fixed(rate, 2), gstRate: MOCK_INVOICE_GST, taxable: fixed(net, 2), tax: fixed(gst, 2), total: fixed(net.plus(gst), 2), schemeFreeQty: trade && free > 0 ? String(free) : undefined };
+  });
+  const charges = (b.charges ?? []).reduce((sum, c) => sum.plus(c.amount || "0"), d(0));
+  const chargesGst = d(fixed(charges.times(MOCK_INVOICE_GST).div(100), 2));
+  const exact = taxable.plus(tax).plus(charges).plus(chargesGst).plus(b.tcsAmount || "0");
+  const net = d(fixed(exact, 0));
+  const all = tax.plus(chargesGst);
+  const half = fixed(all.div(2), 2);
+  const taxableAll = taxable.plus(charges);
+  return {
+    docDate: today(), interState: inter, billOfSupply: false, sellerLicence: "SAMPLE/20B/1, SAMPLE/21B/1",
+    buyer: party ? { gstin: party.gstin, licences: "SAMPLE/20/9, SAMPLE/21/9", licenceValidTo: party.id.endsWith("b05") ? mockDay(-20) : mockDay(400), placeOfSupply: party.stateCode, creditDays: party.creditDays, dueDate: mockDay(party.creditDays ?? 0), salesmanName: "Sample Salesman", routeName: "North route" } : undefined,
+    lines, taxes: taxableAll.gt(0) ? [{ gstRate: MOCK_INVOICE_GST, taxable: fixed(taxableAll, 2), cgst: inter ? "0.00" : half, sgst: inter ? "0.00" : half, igst: inter ? fixed(all, 2) : "0.00" }] : [],
+    gross: fixed(gross, 2), discount: fixed(discount, 2), taxable: fixed(taxable, 2), cgst: inter ? "0.00" : half, sgst: inter ? "0.00" : half, igst: inter ? fixed(all, 2) : "0.00", charges: fixed(charges, 2), chargesGst: fixed(chargesGst, 2), roundOff: fixed(net.minus(exact), 2), net: fixed(net, 2),
+  };
+};
+const mockInvoiceList = () => [...(salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES : []), ...mockInvoiceRows.values()] as MockInvoiceRow[];
+const invoiceFormHandlers = [
+  http.get(`${API}/sales/invoices/print-options`, withAuth(() => HttpResponse.json(PRINT_TEMPLATES))),
+  http.post(`${API}/sales/invoices/quote`, withAuth(async ({ user, request }) => (permissionsOf(user).includes("sales.invoice.create") ? HttpResponse.json(mockInvoiceQuote((await request.json()) as MockInvoiceBody)) : denied()))),
+  http.get(`${API}/sales/invoices/drafts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.invoice.create")) return denied();
+    const b = mockInvoiceDrafts.get(String(params.id));
+    if (!b) return problem(404, "SALES_DRAFT_NOT_FOUND", "This draft doesn't exist. It may have been posted or removed.");
+    return HttpResponse.json({ ...b, id: params.id, partyName: MOCK_CUSTOMERS.find((c) => c.id === b.partyId)?.name, lines: b.lines.map((l) => {
+      const f = adjBatch(l.batchId);
+      return { ...l, itemName: f?.i.name, batchNo: f?.b.batchNo, expiryDate: f ? stockDay(f.b.expiryInDays) : undefined, mrp: money(f?.b.mrp ?? 0), onHand: String(f?.b.qty ?? 0), discountPct: l.discountPct ?? "0", cashDiscountPct: l.cashDiscountPct ?? "0", specialDiscountPct: l.specialDiscountPct ?? "0", replacement: Boolean(l.replacement) };
+    }) });
+  })),
+  http.delete(`${API}/sales/invoices/drafts/:id`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.invoice.create")) return denied();
+    if (!mockInvoiceDrafts.delete(String(params.id))) return problem(409, "SALES_DRAFT_GONE", "This draft was changed, posted or removed by someone else. Open it again from Sales invoices.");
+    mockInvoiceRows.delete(String(params.id));
+    return new HttpResponse(null, { status: 204 });
+  })),
+  http.post(`${API}/sales/invoices`, withAuth(async ({ user, request }) => {
+    if (!permissionsOf(user).includes("sales.invoice.create")) return denied();
+    const b = (await request.json()) as MockInvoiceBody;
+    const key = request.headers.get("Idempotency-Key") ?? "";
+    const seen = mockInvoiceKeys.get(key);
+    if (seen) return HttpResponse.json({ id: seen, version: 0, replayed: true });
+    if (b.replacesDraftId) {
+      if (!mockInvoiceDrafts.delete(b.replacesDraftId)) return problem(409, "SALES_DRAFT_GONE", "This draft was changed, posted or removed by someone else. Open it again from Sales invoices.");
+      mockInvoiceRows.delete(b.replacesDraftId);
+    }
+    const used = new Map<string, number>();
+    for (const [n, l] of b.lines.entries()) {
+      const f = adjBatch(l.batchId);
+      const total = (used.get(l.batchId) ?? 0) + Number(l.qty) + Number(l.freeQty || 0);
+      used.set(l.batchId, total);
+      if (!f || total > f.b.qty) return problem(400, "INVENTORY_INSUFFICIENT_STOCK", `Not enough stock is available for batch ${f?.b.batchNo ?? ""}.`, { field: `lines[${n}].batchId` });
+    }
+    const id = newId();
+    const q = mockInvoiceQuote(b);
+    const party = MOCK_CUSTOMERS.find((c) => c.id === b.partyId);
+    mockInvoiceKeys.set(key, id);
+    mockInvoiceDrafts.set(id, b);
+    const credit = Boolean(party) && (!b.paymentMode || b.paymentMode === "CREDIT");
+    mockInvoiceRows.set(id, { id, docDate: today(), branchId: b.branchId, branchName: SERIES_BRANCHES.find((x) => x.id === b.branchId)?.name ?? "Head office", customerName: party?.name ?? null, customerGstin: party?.gstin ?? null, partyId: party?.id ?? null, status: "DRAFT", saleType: b.saleType, lineCount: b.lines.length, gross: q.gross, discount: q.discount, taxable: q.taxable, tax: fixed(d(q.cgst).plus(q.sgst).plus(q.igst), 4), roundOff: q.roundOff, net: q.net, paymentMode: b.paymentMode, onCredit: credit, dueDate: credit ? q.buyer?.dueDate : undefined, interState: q.interState } as MockInvoiceRow);
+    return HttpResponse.json({ id, version: 0, replayed: false }, { status: 201 });
+  })),
+  http.post(`${API}/sales/invoices/:id/post`, withAuth(({ user, params }) => {
+    if (!permissionsOf(user).includes("sales.invoice.post")) return denied();
+    const row = mockInvoiceRows.get(String(params.id));
+    if (row?.status !== "DRAFT") return problem(400, "SALES_INVOICE_STATUS_CONFLICT", "Only a draft invoice can be posted.");
+    const credit = CREDIT_ROWS.find((c) => c.id === row.partyId);
+    const limit = credit && creditRowView(credit).creditLimit;
+    if (row.onCredit && limit && d(row.net).gt(limit)) return problem(422, "SALES_CREDIT_LIMIT_EXCEEDED", `${row.customerName} would go over their credit limit. Ask a manager for an override.`, { field: "paymentMode" });
+    const numbered = [...mockInvoiceRows.values()].filter((x) => x.docNo).length;
+    Object.assign(row, { status: "POSTED", docNo: `INV/26-27/${3001 + numbered}`, postedAt: new Date().toISOString() });
+    mockInvoiceDrafts.delete(row.id);
+    return HttpResponse.json({ ...salesInvoiceDetail(row as (typeof SAMPLE_SALES_INVOICES)[number]), version: 1 });
+  })),
+];
 const salesInvoiceHandlers = [
+  ...invoiceFormHandlers,
   http.get(
     `${API}/sales/invoices/:id/print`,
     withAuth(({ user, params }) => {
       if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
       const id = String(params.id);
-      const row = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined) ?? posPrintRow(id);
+      const row = (mockInvoiceList().find((i) => i.id === id && i.status !== "DRAFT") as (typeof SAMPLE_SALES_INVOICES)[number] | undefined) ?? posPrintRow(id);
       if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
       if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
       const done = mockPrints.get(id) ?? [];
@@ -11064,7 +11184,7 @@ const salesInvoiceHandlers = [
     withAuth(async ({ user, params, request }) => {
       if (!permissionsOf(user).includes("sales.invoice.print")) return denied();
       const id = String(params.id);
-      const row = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined) ?? posPrintRow(id);
+      const row = (mockInvoiceList().find((i) => i.id === id && i.status !== "DRAFT") as (typeof SAMPLE_SALES_INVOICES)[number] | undefined) ?? posPrintRow(id);
       if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
       if (row.status !== "POSTED") return problem(422, "SALES_PRINT_NOT_POSTED", "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
       const b = await body(request);
@@ -11122,7 +11242,7 @@ const salesInvoiceHandlers = [
       if (!permissionsOf(user).includes("sales.invoice.view")) return denied();
       const id = String(params.id);
       if (!/^[0-9a-f-]{36}$/i.test(id)) return problem(400, "HTTP_400", "Bad request.");
-      const row = salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES.find((i) => i.id === id) : undefined;
+      const row = mockInvoiceList().find((i) => i.id === id && i.status !== "DRAFT") as (typeof SAMPLE_SALES_INVOICES)[number] | undefined;
       if (!row) return problem(404, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
       return HttpResponse.json(salesInvoiceDetail(row), { headers: { ETag: '"0"' } });
     }),
@@ -11136,14 +11256,14 @@ const salesInvoiceHandlers = [
       const q = tidyName(p.get("q") ?? "").toLowerCase();
       if (q && q.length < 2) return invalid("SALES_SEARCH_TOO_SHORT", "Type at least 2 letters to search.");
       const status = (p.get("status") ?? "ALL").toUpperCase();
-      if (!["ALL", "POSTED", "CANCELLED"].includes(status)) return invalid("SALES_STATUS_INVALID", "Status must be one of ALL, POSTED, CANCELLED.");
+      if (!["ALL", "POSTED", "CANCELLED", "DRAFT"].includes(status)) return invalid("SALES_STATUS_INVALID", "Status must be one of ALL, POSTED, CANCELLED, DRAFT.");
       const from = p.get("from");
       const to = p.get("to");
       if (from && to && from > to) return invalid("SALES_DATE_RANGE_INVALID", "The 'from' date can't be after the 'to' date.");
       if (from && to && (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1 > SALES_MAX_RANGE_DAYS) return invalid("SALES_DATE_RANGE_INVALID", `Pick a period of at most ${SALES_MAX_RANGE_DAYS} days.`);
-      const all = (salesInvoiceFlag() === "many" ? SAMPLE_SALES_INVOICES : [])
-        .filter((i) => (status === "ALL" || i.status === status) && (!p.get("saleType") || p.get("saleType") === i.saleType) && (!q || `${i.docNo} ${i.customerName ?? ""} ${i.customerGstin ?? ""}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
-        .sort((a, b) => b.docDate.localeCompare(a.docDate) || b.docNo.localeCompare(a.docNo));
+      const all = mockInvoiceList()
+        .filter((i) => (status === "ALL" ? i.status !== "DRAFT" : i.status === status) && (p.get("onCredit") !== "true" || i.onCredit) && (!p.get("saleType") || p.get("saleType") === i.saleType) && (!q || `${i.docNo} ${i.customerName ?? ""} ${i.customerGstin ?? ""}`.toLowerCase().includes(q)) && (!from || i.docDate >= from) && (!to || i.docDate <= to))
+        .sort((a, b) => b.docDate.localeCompare(a.docDate) || (b.docNo ?? "").localeCompare(a.docNo ?? ""));
       const net = all.filter((i) => i.status !== "CANCELLED").reduce((sum, i) => sum + Number(i.net), 0);
       return HttpResponse.json({
         ...pageOf(all, p),

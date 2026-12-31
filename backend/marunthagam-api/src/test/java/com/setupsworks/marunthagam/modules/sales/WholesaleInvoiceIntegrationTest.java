@@ -223,6 +223,60 @@ class WholesaleInvoiceIntegrationTest {
         }
     }
 
+    private static final String FREE_LINE = "{\"branchId\":\"%s\",\"pharmacistId\":\"%s\",\"saleType\":\"WHOLESALE\",\"printTemplate\":\"A4\",\"compositionScheme\":false,\"partyId\":\"%s\","
+            + "\"lines\":[{\"itemId\":\"%s\",\"batchId\":\"%s\",\"qty\":\"%s\",\"freeQty\":\"%s\",\"discountPct\":\"0\",\"cashDiscountPct\":\"0\",\"specialDiscountPct\":\"0\"}]%s}";
+
+    private String freeBody(Stock s, String qty, String free, String extra) {
+        return FREE_LINE.formatted(s.branch(), s.pharmacist(), s.customer(), s.amox(), s.amoxBatch(), qty, free, extra);
+    }
+
+    /** Free goods cost nothing but leave the stock, and the sums while typing are the sums that are posted. */
+    @Test
+    void freeGoodsLeaveTheStockAtNoCharge() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-free", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-free-b", "items-terms");
+        Stock s = shop(o);
+        gst(o, s);
+        String quote = "{\"branchId\":\"%s\",\"partyId\":\"%s\",\"saleType\":\"WHOLESALE\",\"lines\":[{\"itemId\":\"%s\",\"batchId\":\"%s\",\"qty\":\"5\",\"freeQty\":\"1\"}]}"
+                .formatted(s.branch(), s.customer(), s.amox(), s.amoxBatch());
+        call(post(INV + "/quote").contentType(JSON).content(quote), other).andExpect(status().isBadRequest());
+        call(post(INV + "/quote").contentType(JSON).content(quote), o).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.taxable").value("500.00")).andExpect(jsonPath("$.net").value("560.00")).andExpect(jsonPath("$.taxes.length()").value(1));
+
+        // 6 in stock: 6 billed and 1 free are more than there is.
+        call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(freeBody(s, "6", "1", "")), o)
+                .andExpect(jsonPath("$.code").value("INVENTORY_INSUFFICIENT_STOCK"));
+        String id = draft(o, freeBody(s, "5", "1", ""));
+        call(post(INV + "/" + id + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        assertThat(column(o, id, "grand_total")).isEqualByComparingTo("560");
+        assertThat(column(o, id, "(select sum(qty) from sales_line l where l.sales_invoice_id = sales_invoice.id)")).isEqualByComparingTo("6");
+        assertThat(column(o, id, "(select qty from stock_balance b where b.batch_id = '" + s.amoxBatch() + "')")).isEqualByComparingTo("0");
+    }
+
+    /** A draft has no number until it is posted; saving it again replaces it, and another business never sees it. */
+    @Test
+    void aDraftIsOpenedChangedThrownAwayAndNumberedOnlyWhenPosted() throws Exception {
+        SignedUp o = CrossTenantSupport.signUp(mvc, "wh-draft", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "wh-draft-b", "items-terms");
+        Stock s = shop(o);
+        String first = draft(o, freeBody(s, "3", "1", ",\"dispatch\":{\"orderNo\":\"PO-7\",\"cases\":2}"));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV).param("status", "DRAFT"), o).andExpect(jsonPath("$.items[0].id").value(first)).andExpect(jsonPath("$.items[0].docNo").doesNotExist());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV), o).andExpect(jsonPath("$.items.length()").value(0));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV + "/drafts/" + first), other).andExpect(status().isNotFound());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(INV + "/drafts/" + first), other).andExpect(status().isConflict());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV + "/drafts/" + first), o).andExpect(status().isOk()).andExpect(jsonPath("$.lines.length()").value(1))
+                .andExpect(jsonPath("$.lines[0].qty").value("3")).andExpect(jsonPath("$.lines[0].freeQty").value("1")).andExpect(jsonPath("$.dispatch.orderNo").value("PO-7"));
+
+        String second = draft(o, freeBody(s, "2", "", ",\"replacesDraftId\":\"" + first + "\""));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV + "/drafts/" + first), o).andExpect(status().isNotFound());
+        call(post(INV).contentType(JSON).header("Idempotency-Key", UUID.randomUUID().toString()).content(freeBody(s, "2", "", ",\"replacesDraftId\":\"" + first + "\"")), o)
+                .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("SALES_DRAFT_GONE"));
+        String dropped = draft(o, freeBody(s, "1", "", ""));
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete(INV + "/drafts/" + dropped), o).andExpect(status().isNoContent());
+        call(post(INV + "/" + second + "/post").header("If-Match", "\"0\""), o).andExpect(status().isOk());
+        call(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(INV), o).andExpect(jsonPath("$.items[0].docNo").value(org.hamcrest.Matchers.endsWith("1")));
+    }
+
     private java.math.BigDecimal column(SignedUp o, String invoiceId, String column) {
         return TenantContext.callAs(o.tenantId(), o.userId(), () -> jdbc.queryForObject("select " + column + " from sales_invoice where id = ?::uuid", java.math.BigDecimal.class, invoiceId));
     }

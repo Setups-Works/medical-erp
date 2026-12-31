@@ -101,6 +101,9 @@ export function salesLineAmount(qty: string, rate: string, discountPct: string):
   return fixed(d(q).times(d(r)).times(d(100).minus(d(p))).div(100), 4);
 }
 
+/** GST on a line's amount at 2 decimals, for showing only: the order keeps no tax, its invoice does. 0 while the rate isn't known. */
+export const salesLineTax = (taxable: string, gstPct: string | undefined): string => fixed(d(taxable).times(gstPct ?? "0").div(100), 2);
+
 /** The subtotal of the lines as the API will add them (stored 4-decimal amounts); lines that are not numbers yet count as 0. */
 export function salesOrderSubtotal(lines: { qty: string; rate: string; discountPct: string }[]): string {
   return fixed(lines.reduce((sum, l) => sum.plus(d(salesLineAmount(l.qty ?? "", l.rate ?? "", l.discountPct ?? "") || "0")), d(0)), 4);

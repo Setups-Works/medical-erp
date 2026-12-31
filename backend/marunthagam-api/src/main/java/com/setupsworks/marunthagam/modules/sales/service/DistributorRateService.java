@@ -64,6 +64,12 @@ public class DistributorRateService {
         return resolve(tenantId, customerId, itemId);
     }
 
+    /** The name of the customer's price list; null without one. No permission check: the caller has its own. */
+    @Transactional(readOnly = true)
+    public String priceListName(UUID tenantId, UUID customerId) {
+        return customerPriceLists.priceListOf(tenantId, customerId).flatMap(l -> listRates.name(tenantId, l)).orElse(null);
+    }
+
     /** No permission check: the caller has its own. */
     @Transactional(readOnly = true)
     public DistributorRateResponse resolve(UUID tenantId, UUID customerId, UUID itemId) {

@@ -599,6 +599,7 @@ export const keys = {
   quotations: {
     all: ["quotations"] as const,
     options: ["quotations", "options"] as const,
+    quote: (body: unknown) => ["quotations", "quote", body] as const,
     list: (filter: Record<string, string | undefined>, page: number) => ["quotations", "list", filter, page] as const,
     detail: (id: string) => ["quotations", "detail", id] as const,
   },
@@ -666,6 +667,9 @@ export const keys = {
     // sales invoice list (sales /api/v1/sales/invoices, POS-20)
     invoices: (filter: Record<string, string | undefined>, page: number) => ["sales", "invoices", filter, page] as const,
     invoice: (id: string) => ["sales", "invoice", id] as const,
+    invoiceDraft: (id: string) => ["sales", "invoice-draft", id] as const,
+    // not under "sales": a saved invoice must not re-ask what an open form comes to
+    invoiceQuote: (body: unknown) => ["sales-invoice-quote", body] as const,
     printOptions: ["sales", "print-options"] as const,
     // bill reprint (POS-10 / POS-25 / POS-27) and the public QR page
     printView: (id: string) => ["sales", "print", id] as const,

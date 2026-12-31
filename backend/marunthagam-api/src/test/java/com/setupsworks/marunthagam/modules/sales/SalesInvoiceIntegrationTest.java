@@ -225,8 +225,7 @@ class SalesInvoiceIntegrationTest {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "sinvbad", "items-terms");
         call(get(BASE).param("q", "a"), owner).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("SALES_SEARCH_TOO_SHORT"));
-        call(get(BASE).param("status", "DRAFT"), owner).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value("SALES_STATUS_INVALID"));
+        call(get(BASE).param("status", "DRAFT"), owner).andExpect(status().isOk()).andExpect(jsonPath("$.items.length()").value(0));
         call(get(BASE).param("status", "SHIPPED"), owner).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("SALES_STATUS_INVALID"));
         call(get(BASE).param("from", "2026-05-02").param("to", "2026-05-01"), owner)

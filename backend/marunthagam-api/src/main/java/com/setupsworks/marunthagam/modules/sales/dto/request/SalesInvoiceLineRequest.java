@@ -14,5 +14,7 @@ public record SalesInvoiceLineRequest(@NotNull(message = "Choose a medicine.") U
         @Size(max = 6) String discountPct,
         @Size(max = 6) String cashDiscountPct,
         @Size(max = 6) String specialDiscountPct,
-        Boolean replacement) {
+        Boolean replacement,
+        @Schema(description = "Goods given free from the same batch, decimal text; leave out for none. They go on the invoice as their own line at 100% discount.")
+        @Size(max = 13) String freeQty) {
 }

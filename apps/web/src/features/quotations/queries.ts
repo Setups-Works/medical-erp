@@ -11,6 +11,18 @@ export type ConvertPayment = { tender: string; amount: string; reference?: strin
 
 export const useQuotationOptions = () => useQuery({ queryKey: keys.quotations.options, queryFn: () => api.get("/api/v1/sales/quotations/options"), staleTime: 5 * 60_000 });
 
+const NUMBER = /^\d+(\.\d+)?$/;
+/** The quotation being typed, as the server prices it; null until every line has a quantity it can price. */
+export function quotationQuoteBody(branchId: string, partyId: string | undefined, billDiscountPct: string, rows: readonly { itemId: string; qty: string; discountPct?: string }[]): NewQuotationBody | null {
+  const typed = (v?: string) => (v && NUMBER.test(v.trim()) ? v.trim() : undefined);
+  if (!branchId || rows.length === 0 || rows.some((r) => !Number(typed(r.qty)))) return null;
+  return { branchId, partyId, billDiscountPct: typed(billDiscountPct), lines: rows.map((r) => ({ itemId: r.itemId, qty: r.qty.trim(), discountPct: typed(r.discountPct) })) };
+}
+
+/** What a quotation being typed comes to. Saves nothing. */
+export const useQuotationQuote = (body: NewQuotationBody | null) =>
+  useQuery({ queryKey: keys.quotations.quote(body), queryFn: () => api.post("/api/v1/sales/quotations/quote", { body: body! }), enabled: body !== null, placeholderData: keepPreviousData, staleTime: 30_000, retry: false });
+
 export const useQuotations = (filter: QuotationFilter, page: number, enabled = true) =>
   useQuery({ queryKey: keys.quotations.list(filter, page), queryFn: () => api.get("/api/v1/sales/quotations", { query: { ...filter, page, size: QUOTATION_PAGE_SIZE } }), enabled, placeholderData: keepPreviousData });
 

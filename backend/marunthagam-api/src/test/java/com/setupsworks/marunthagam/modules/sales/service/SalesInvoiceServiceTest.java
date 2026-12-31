@@ -74,14 +74,15 @@ class SalesInvoiceServiceTest {
             mock(com.setupsworks.marunthagam.modules.party.api.CustomerLookup.class), mock(DistributorRateService.class),
             mock(com.setupsworks.marunthagam.modules.sales.api.PrescriptionCheck.class), mock(SellerTaxes.class),
             mock(TradeInvoiceFacts.class),
-            mock(com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.class));
+            mock(com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.class),
+            mock(DispatchDetails.class), mock(com.setupsworks.marunthagam.modules.sales.repository.InvoiceDispatchRepository.class));
 
     private <T> T asUser(Supplier<T> work) {
         return TenantContext.callAs(tenant, user, work);
     }
 
     private static SalesInvoiceFilter only(String q, String status) {
-        return new SalesInvoiceFilter(q, status, null, null, null, null, null);
+        return new SalesInvoiceFilter(q, status, null, null, null, null, null, false);
     }
 
     private static void assertCode(Supplier<?> call, String code, int httpStatus) {
@@ -92,7 +93,7 @@ class SalesInvoiceServiceTest {
     }
 
     private OngoingStubbing<ListTotals> whenSummed() {
-        return when(reads.sum(eq(tenant), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any()));
+        return when(reads.sum(eq(tenant), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), anyBoolean()));
     }
 
     private static ListTotals totals(long count, String net, long cancelled) {
@@ -121,11 +122,11 @@ class SalesInvoiceServiceTest {
     @Test
     void badSearchStatusAndRangeAreRefusedBeforeTheDatabase() {
         assertCode(() -> asUser(() -> service.list(only(" a ", null), 0, 25)), "SALES_SEARCH_TOO_SHORT", 400);
-        assertCode(() -> asUser(() -> service.list(only(null, "DRAFT"), 0, 25)), "SALES_STATUS_INVALID", 400);
+        assertCode(() -> asUser(() -> service.list(only(null, "SHIPPED"), 0, 25)), "SALES_STATUS_INVALID", 400);
         LocalDate d = LocalDate.of(2026, 12, 3);
-        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, null, d, d.minusDays(1)), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, null, d, d.minusDays(1), false), 0, 25)),
                 "SALES_DATE_RANGE_INVALID", 400);
-        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, null, d, d.plusDays(366)), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, null, d, d.plusDays(366), false), 0, 25)),
                 "SALES_DATE_RANGE_INVALID", 400);
         verifyNoInteractions(reads);
     }
@@ -135,9 +136,9 @@ class SalesInvoiceServiceTest {
         UUID id = UUID.randomUUID();
         when(branches.findByTenantIdAndId(tenant, id)).thenReturn(Optional.empty());
         when(references.existsCustomer(tenant, id)).thenReturn(false);
-        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, id, null, null), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, null, id, null, null, false), 0, 25)),
                 "SALES_BRANCH_NOT_FOUND", 404);
-        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, id, null, null, null), 0, 25)),
+        assertCode(() -> asUser(() -> service.list(new SalesInvoiceFilter(null, null, null, id, null, null, null, false), 0, 25)),
                 "SALES_CUSTOMER_NOT_FOUND", 404);
         verifyNoInteractions(reads);
     }
@@ -151,7 +152,7 @@ class SalesInvoiceServiceTest {
 
         ArgumentCaptor<String> status = ArgumentCaptor.forClass(String.class);
         ArgumentCaptor<String> pattern = ArgumentCaptor.forClass(String.class);
-        verify(reads, times(3)).sum(eq(tenant), status.capture(), eq(""), eq(true), any(), eq(true), any(), pattern.capture(), any(), any());
+        verify(reads, times(3)).sum(eq(tenant), status.capture(), eq(""), eq(true), any(), eq(true), any(), pattern.capture(), any(), any(), anyBoolean());
         assertThat(status.getAllValues()).containsExactly("", "CANCELLED", "");
         assertThat(pattern.getAllValues()).containsExactly("%", "%ravi kumar%", "%");
     }
@@ -161,7 +162,7 @@ class SalesInvoiceServiceTest {
         noInvoices();
         asUser(() -> service.list(only("50%_x", null), 0, 25));
 
-        verify(reads).sum(eq(tenant), any(), any(), anyBoolean(), any(), anyBoolean(), any(), eq("%50!%!_x%"), any(), any());
+        verify(reads).sum(eq(tenant), any(), any(), anyBoolean(), any(), anyBoolean(), any(), eq("%50!%!_x%"), any(), any(), anyBoolean());
     }
 
     @Test
@@ -178,7 +179,7 @@ class SalesInvoiceServiceTest {
         when(r.getRoundOff()).thenReturn(new BigDecimal("0.25"));
         when(r.getNet()).thenReturn(new BigDecimal("100"));
         whenSummed().thenReturn(totals(26, "2500.5", 2));
-        when(reads.findPage(any(), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), eq(25L), eq(25))).thenReturn(List.of(r));
+        when(reads.findPage(any(), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), eq(25L), eq(25))).thenReturn(List.of(r));
         var page = asUser(() -> service.list(only(null, null), 1, 25));
         assertThat(page.totalItems()).isEqualTo(26);
         assertThat(page.totalPages()).isEqualTo(2);
@@ -208,7 +209,7 @@ class SalesInvoiceServiceTest {
         var page = asUser(() -> service.list(only(null, null), 5, 25));
         assertThat(page.items()).isEmpty();
         assertThat(page.totalPages()).isEqualTo(1);
-        verify(reads, never()).findPage(any(), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), anyLong(), anyInt());
+        verify(reads, never()).findPage(any(), any(), any(), anyBoolean(), any(), anyBoolean(), any(), any(), any(), any(), anyBoolean(), anyLong(), anyInt());
     }
 
     @Test
