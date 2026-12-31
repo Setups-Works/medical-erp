@@ -2,6 +2,12 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 
 import java.time.LocalDate;
 
+import com.setupsworks.marunthagam.modules.compliance.dto.response.ComplianceActivityListResponse;
+import com.setupsworks.marunthagam.modules.compliance.service.RegulatoryAuditService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -11,13 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.setupsworks.marunthagam.modules.compliance.service.RegulatoryAuditService;
-
-import io.swagger.v3.oas.annotations.tags.Tag;
-
 @Tag(name = "Compliance")
 @RestController
 @RequestMapping("/api/v1/compliance/audit")
+@RequiresPermission("compliance.audit.view")
 class RegulatoryAuditController {
 
     private final RegulatoryAuditService service;
@@ -27,7 +30,7 @@ class RegulatoryAuditController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    RegulatoryAuditService.Listing getComplianceActivity(
+    ComplianceActivityListResponse getComplianceActivity(
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
         return service.activity(from, to);

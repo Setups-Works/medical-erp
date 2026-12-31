@@ -8,7 +8,9 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 ```
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment and 68 accounting endpoints (31-12-2026)
-have moved. In compliance, 23 of 64 have moved (doctors, pharmacists, banned drugs and ceiling prices, 31-12-2026).
+have moved. In compliance, 32 of
+64 have moved (doctors, pharmacists, banned drugs, ceiling prices, controlled stock, licence register, regulatory
+audit and restricted alerts, 31-12-2026).
 
 ## Changes that apply to every moved endpoint
 
@@ -519,7 +521,25 @@ If the same `Idempotency-Key` arrives twice at the same moment, the second reque
 (200, `Idempotent-Replayed: true`). A lift or an end without `If-Match` answers 428 before the entry is looked for, as
 before. An invalid price (422) is reported only to someone who may record prices; anyone else gets 403.
 
+### Controlled stock, licence register, regulatory audit and restricted alerts: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/compliance/controlled-stock` | `compliance.register.view` | same | same | same | none |
+| `GET /api/v1/compliance/controlled-stock/export` | `compliance.register.view` | same | same | same (file) | none |
+| `GET /api/v1/licence-register/own` | `compliance.licence.view` | same | same | same | none |
+| `GET /api/v1/licence-register/parties` | `compliance.licence.view` | same | same | same | none |
+| `GET /api/v1/compliance/audit` | `compliance.audit.view` | same | same | same | none |
+| `GET /api/v1/compliance/audit/pack` | `compliance.audit.view` | same | same | same (file) | none |
+| `GET /api/v1/compliance/restricted-alerts` | `compliance.alerts.view` | same | same | same | none |
+| `GET /api/v1/compliance/restricted-alerts/options` | `compliance.alerts.view` | same | none | same | none |
+| `GET /api/v1/compliance/restricted-alerts/check` | `compliance.alerts.view` | same | same | same | none |
+
+The inspection pack still leaves the schedule registers out for a person without `compliance.register.view`.
+For everyone else the pack answered 400 `COMPLIANCE_ACCESS_PURPOSE_INVALID`; it now downloads, and the registers in it are
+logged as opened for `LEGAL_INSPECTION`.
+
 ### Not moved yet
 
-Prescriptions and their billing gate, controlled stock, customer health, patient history, licence register,
-regulatory audit, restricted alerts, retention, schedule registers, Schedule X and stock destruction.
+Prescriptions and their billing gate, customer health, patient history, retention, schedule registers, Schedule X and
+stock destruction.

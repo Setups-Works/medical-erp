@@ -2,6 +2,12 @@ package com.setupsworks.marunthagam.modules.compliance.web;
 
 import java.time.LocalDate;
 
+import com.setupsworks.marunthagam.modules.compliance.dto.response.ControlledStockResponse;
+import com.setupsworks.marunthagam.modules.compliance.service.ControlledStockService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
+
+import io.swagger.v3.oas.annotations.tags.Tag;
+
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -11,13 +17,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.setupsworks.marunthagam.modules.compliance.service.ControlledStockService;
-
-import io.swagger.v3.oas.annotations.tags.Tag;
-
 @Tag(name = "Statutory registers")
 @RestController
 @RequestMapping("/api/v1/compliance/controlled-stock")
+@RequiresPermission("compliance.register.view")
 class ControlledStockController {
 
     private final ControlledStockService service;
@@ -27,7 +30,7 @@ class ControlledStockController {
     }
 
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    ControlledStockService.Register getControlledStock(
+    ControlledStockResponse getControlledStock(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) String schedule) {
