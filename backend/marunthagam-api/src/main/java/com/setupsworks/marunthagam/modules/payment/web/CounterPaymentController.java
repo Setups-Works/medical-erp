@@ -13,7 +13,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.setupsworks.marunthagam.modules.payment.dto.request.CounterPaymentRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CounterGatewayResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CounterPaymentResponse;
 import com.setupsworks.marunthagam.modules.payment.service.CounterPaymentService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -24,6 +28,7 @@ import jakarta.validation.constraints.Pattern;
 @Tag(name = "Counter payments")
 @RestController
 @RequestMapping(path = "/api/v1/counter-payments", produces = MediaType.APPLICATION_JSON_VALUE)
+@RequiresPermission("sales.bill.create")
 class CounterPaymentController {
 
     private final CounterPaymentService service;
@@ -34,7 +39,7 @@ class CounterPaymentController {
 
     @Operation(operationId = "getCounterGateway", summary = "Whether the counter can ask for a payment online")
     @GetMapping("/gateway")
-    CounterPaymentService.Ready gateway() {
+    CounterGatewayResponse gateway() {
         return service.ready();
     }
 
@@ -44,21 +49,21 @@ class CounterPaymentController {
                     + "502 PAYMENT_GATEWAY_UNAVAILABLE.")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    CounterPaymentService.View ask(
+    CounterPaymentResponse ask(
             @RequestHeader("Idempotency-Key") @Pattern(regexp = "[A-Za-z0-9._:-]{8,64}") String idempotencyKey,
-            @Valid @RequestBody CounterPaymentService.Ask body) {
+            @Valid @RequestBody CounterPaymentRequest body) {
         return service.ask(body, idempotencyKey);
     }
 
     @Operation(operationId = "checkCounterPayment", summary = "Ask Razorpay whether it is paid")
     @PostMapping("/{id}/check")
-    CounterPaymentService.View check(@PathVariable UUID id) {
+    CounterPaymentResponse check(@PathVariable UUID id) {
         return service.check(id);
     }
 
     @Operation(operationId = "cancelCounterPayment", summary = "Stop it being paid; answers PAID if the customer was first")
     @PostMapping("/{id}/cancel")
-    CounterPaymentService.View cancel(@PathVariable UUID id) {
+    CounterPaymentResponse cancel(@PathVariable UUID id) {
         return service.cancel(id);
     }
 }

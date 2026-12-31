@@ -7,49 +7,71 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.money.Decimals;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
+import com.setupsworks.marunthagam.modules.audit.api.AuditPeople;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.party.api.CustomerLookup;
+import com.setupsworks.marunthagam.modules.party.api.CustomerLookup.CustomerRef;
 import com.setupsworks.marunthagam.modules.payment.api.CustomerOpenInvoices;
+import com.setupsworks.marunthagam.modules.payment.domain.CollectionEntry;
+import com.setupsworks.marunthagam.modules.payment.domain.CollectionEntry.Noted;
 import com.setupsworks.marunthagam.modules.payment.domain.CollectionRules;
 import com.setupsworks.marunthagam.modules.payment.domain.CollectionRules.Figures;
 import com.setupsworks.marunthagam.modules.payment.domain.CollectionRules.Status;
+import com.setupsworks.marunthagam.modules.payment.domain.CollectionSheet;
+import com.setupsworks.marunthagam.modules.payment.domain.CollectionSheetLine;
+import com.setupsworks.marunthagam.modules.payment.domain.CollectionSheetLine.Bill;
 import com.setupsworks.marunthagam.modules.payment.domain.PaymentRules;
-import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetStore;
-import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetStore.Entry;
-import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetStore.Header;
-import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetStore.Line;
-import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetStore.NewLine;
+import com.setupsworks.marunthagam.modules.payment.dto.request.AddCollectionBillsRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.CancelCollectionSheetRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.CollectionBillRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.CollectionEntryRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.request.CreateCollectionSheetRequest;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionOpenInvoicesResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionReportResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionSheetDetailResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionSheetOptionsResponse;
+import com.setupsworks.marunthagam.modules.payment.dto.response.CollectionSheetPageResponse;
+import com.setupsworks.marunthagam.modules.payment.mapper.AmountText;
+import com.setupsworks.marunthagam.modules.payment.mapper.CollectionSheetMapper;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionEntryRepository;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionEntryRepository.Collected;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetFilter;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetLineRepository;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetLineRepository.SheetBills;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetLineRepository.Tagged;
+import com.setupsworks.marunthagam.modules.payment.repository.CollectionSheetRepository;
 import com.setupsworks.marunthagam.modules.sales.api.SalesmanLookup;
 import com.setupsworks.marunthagam.modules.sales.api.SalesmanLookup.SalesmanRef;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 /**
- * Collection tagging (WHS-21, /wholesale/collections). Reading needs {@code payment.collection.view}; everything that
- * changes a sheet needs {@code payment.collection.manage}. Tenant from the token only.
+ * Collection tagging (WHS-21, /wholesale/collections). The controller checks the permission; tenant from the token only.
  *
  * <p>Rules this task set itself (Prakalya to confirm; also in the module AGENTS.md):
  * <ul>
@@ -68,476 +90,397 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class CollectionSheetService {
 
-    public static final String VIEW = "payment.collection.view";
-    public static final String MANAGE = "payment.collection.manage";
+    /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
+    public record Created(CollectionSheetDetailResponse sheet, boolean replayed) {
+    }
+
     private static final String DOC_TYPE = "COL";
     private static final int MIN_SEARCH = 2;
     private static final int MAX_PAGE_SIZE = 100;
+    /** The index that keeps a bill on one open sheet. */
+    private static final String ONE_OPEN_SHEET = "ux_collection_line_active_invoice";
 
-    private final CollectionSheetStore store;
+    private final CollectionSheetRepository sheets;
+    private final CollectionSheetLineRepository sheetLines;
+    private final CollectionEntryRepository entries;
+    private final CollectionSheetMapper mapper;
     private final SupplierPaymentProperties properties;
     private final CustomerOpenInvoices openInvoices;
     private final CustomerLookup customers;
     private final SalesmanLookup salesmen;
+    private final AuditPeople people;
     private final BranchDirectory branches;
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    CollectionSheetService(CollectionSheetStore store, SupplierPaymentProperties properties,
-            CustomerOpenInvoices openInvoices, CustomerLookup customers, SalesmanLookup salesmen,
-            BranchDirectory branches, FinancialYearLookup years, NumberSeriesFacade numbers,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    CollectionSheetService(CollectionSheetRepository sheets, CollectionSheetLineRepository sheetLines,
+            CollectionEntryRepository entries, CollectionSheetMapper mapper, SupplierPaymentProperties properties,
+            CustomerOpenInvoices openInvoices, CustomerLookup customers, SalesmanLookup salesmen, AuditPeople people,
+            BranchDirectory branches, FinancialYearLookup years, NumberSeriesFacade numbers, AuditRecorder audit,
+            Clock clock) {
+        this.sheets = sheets;
+        this.sheetLines = sheetLines;
+        this.entries = entries;
+        this.mapper = mapper;
         this.properties = properties;
         this.openInvoices = openInvoices;
         this.customers = customers;
         this.salesmen = salesmen;
+        this.people = people;
         this.branches = branches;
         this.years = years;
         this.numbers = numbers;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
-    }
-
-    // ------------------------------------------------------------------ what the screens receive
-
-    @Schema(name = "CollectionSheetSummary")
-    public record Summary(UUID id, UUID branchId, String branchName, String docNo, LocalDate sheetDate, UUID salesmanId,
-            String salesmanName, String status, int lineCount, String assigned, String collected, String remaining,
-            long version) {
-    }
-
-    @Schema(name = "CollectionSheetPage")
-    public record SheetPage(List<Summary> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    @Schema(name = "CollectionSheetLine")
-    public record LineView(UUID id, int lineNo, UUID customerId, String customerName, UUID invoiceId, String invoiceNo,
-            LocalDate invoiceDate, LocalDate dueDate, String assigned, String collected, String remaining) {
-    }
-
-    @Schema(name = "CollectionSheetEntry")
-    public record EntryView(UUID id, UUID lineId, String invoiceNo, String customerName, String amount,
-            LocalDate collectedOn, String reference, String note, UUID recordedBy, String recordedByName) {
-    }
-
-    @Schema(name = "CollectionSheetDetail")
-    public record Detail(UUID id, UUID branchId, String branchName, String docNo, LocalDate sheetDate, UUID salesmanId,
-            String salesmanName, String notes, String status, Instant closedAt, Instant cancelledAt,
-            String cancelReason, String assigned, String collected, String remaining, long version,
-            List<LineView> lines, List<EntryView> entries) {
-    }
-
-    @Schema(name = "CollectionSheetCreated")
-    public record Created(Detail sheet, boolean replayed) {
-    }
-
-    @Schema(name = "CollectionBranchOption")
-    public record BranchOption(UUID id, String name, boolean headOffice) {
-    }
-
-    @Schema(name = "CollectionSalesmanOption")
-    public record SalesmanOption(UUID id, String code, String name) {
-    }
-
-    @Schema(name = "CollectionSheetOptions")
-    public record Options(List<BranchOption> branches, List<SalesmanOption> salesmen, List<String> statuses,
-            int maxLines, int notesMaxLength, int referenceMaxLength, int entryNoteMaxLength, int reasonMaxLength,
-            LocalDate today) {
-    }
-
-    @Schema(name = "CollectionOpenInvoice")
-    public record OpenInvoiceView(UUID invoiceId, UUID branchId, String docNo, LocalDate docDate, LocalDate dueDate,
-            String open, String onSheet) {
-    }
-
-    @Schema(name = "CollectionOpenInvoices")
-    public record OpenInvoices(UUID customerId, String customerName, List<OpenInvoiceView> items) {
-    }
-
-    @Schema(name = "CollectionReportRow")
-    public record ReportRowView(UUID salesmanId, String salesmanName, long sheets, long bills, String assigned,
-            String collected, String remaining, int percent) {
-    }
-
-    @Schema(name = "CollectionReport")
-    public record Report(LocalDate from, LocalDate to, List<ReportRowView> rows, String assigned, String collected,
-            String remaining, int percent) {
-    }
-
-    public record Tag(UUID customerId, UUID invoiceId) {
-    }
-
-    public record NewSheet(UUID salesmanId, UUID branchId, String notes, List<Tag> invoices) {
-    }
-
-    public record NewEntry(UUID lineId, String amount, LocalDate collectedOn, String reference, String note) {
-    }
-
-    public record Filters(String status, UUID salesmanId, LocalDate from, LocalDate to, String q) {
     }
 
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public Options options() {
-        permissions.require(VIEW);
+    public CollectionSheetOptionsResponse options() {
         UUID tenantId = TenantContext.requireTenantId();
-        return new Options(
-                branches.branches(tenantId).stream().map(b -> new BranchOption(b.id(), b.name(), b.headOffice())).toList(),
-                salesmen.activeSalesmen(tenantId).stream().map(s -> new SalesmanOption(s.id(), s.code(), s.name())).toList(),
+        return new CollectionSheetOptionsResponse(
+                branches.branches(tenantId).stream().map(b -> new CollectionSheetOptionsResponse.Branch(b.id(),
+                        b.name(), b.headOffice())).toList(),
+                salesmen.activeSalesmen(tenantId).stream().map(s -> new CollectionSheetOptionsResponse.Salesman(s.id(),
+                        s.code(), s.name())).toList(),
                 Arrays.stream(Status.values()).map(Enum::name).toList(), properties.maxAllocations(),
                 CollectionRules.NOTES_MAX, CollectionRules.REFERENCE_MAX, CollectionRules.ENTRY_NOTE_MAX,
                 CollectionRules.REASON_MAX, LocalDate.now(clock));
     }
 
     @Transactional(readOnly = true)
-    public SheetPage list(Filters f, int page, int size) {
-        permissions.require(VIEW);
+    public CollectionSheetPageResponse list(String status, UUID salesmanId, LocalDate from, LocalDate to, String q,
+            int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         if (size < 1 || size > MAX_PAGE_SIZE || page < 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_PAGE_INVALID",
+            throw PaymentErrors.invalid("PAYMENT_COLLECTION_PAGE_INVALID",
                     "Page size must be 1 to " + MAX_PAGE_SIZE + " and the page 0 or more.");
         }
-        String search = f.q() == null ? null : f.q().trim();
-        if (search != null && search.isEmpty()) {
-            search = null;
-        }
+        String search = q == null || q.isBlank() ? null : q.trim();
         if (search != null && search.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_SEARCH_TOO_SHORT",
-                    "Type at least " + MIN_SEARCH + " letters to search.").setProperty("field", "q");
+            throw invalid("PAYMENT_SEARCH_TOO_SHORT", "Type at least " + MIN_SEARCH + " letters to search.", "q");
         }
-        if (f.from() != null && f.to() != null && f.from().isAfter(f.to())) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_DATE_RANGE_INVALID",
-                    "The 'from' date can't be after the 'to' date.");
+        if (from != null && to != null) {
+            requireRange(from, to);
         }
-        String status = f.status() == null || f.status().isBlank() ? null : status(f.status()).name();
-        CollectionSheetStore.Filter filter = new CollectionSheetStore.Filter(status, f.salesmanId(), f.from(), f.to(),
-                search == null ? null : "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%")
-                        .replace("_", "\\_") + "%");
-        long total = store.count(tenantId, filter);
-        long offset = (long) page * size;
-        List<Summary> rows = offset >= total ? List.of()
-                : store.page(tenantId, filter, (int) offset, size).stream().map(CollectionSheetService::summary).toList();
-        return new SheetPage(rows, page, size, total, (int) ((total + size - 1) / size));
+        Status only = status == null || status.isBlank() ? null : status(status);
+        Map<UUID, String> names = salesmanNames(tenantId);
+        Page<CollectionSheet> found = sheets.findAll(new CollectionSheetFilter(tenantId, only, salesmanId, from, to,
+                search, named(names, search)).toSpecification(),
+                Paging.at(page, size).withSort(CollectionSheetFilter.NEWEST));
+        List<UUID> ids = found.map(CollectionSheet::getId).toList();
+        Map<UUID, SheetBills> bills = ids.isEmpty() ? Map.of() : sheetLines.sumBySheet(tenantId, ids).stream()
+                .collect(Collectors.toMap(SheetBills::getSheetId, Function.identity()));
+        Map<UUID, BigDecimal> collected = ids.isEmpty() ? Map.of() : amounts(entries.sumBySheet(tenantId, ids));
+        Map<UUID, String> branchNames = branchNames(tenantId);
+        return new CollectionSheetPageResponse(found.stream().map(s -> {
+            SheetBills b = bills.get(s.getId());
+            return mapper.toSummary(s, branchNames.get(s.getBranchId()), names.get(s.getSalesmanId()),
+                    b == null ? 0 : Math.toIntExact(b.getBills()), new Figures(b == null ? BigDecimal.ZERO : b.getAssigned(),
+                            collected.getOrDefault(s.getId(), BigDecimal.ZERO)));
+        }).toList(), page, size, found.getTotalElements(), found.getTotalPages());
     }
 
     @Transactional(readOnly = true)
-    public Detail get(UUID id) {
-        permissions.require(VIEW);
-        UUID tenantId = TenantContext.requireTenantId();
-        return detail(tenantId, find(tenantId, id, false));
+    public CollectionSheetDetailResponse get(UUID id) {
+        return detail(sheets.findByTenantIdAndId(TenantContext.requireTenantId(), id)
+                .orElseThrow(CollectionSheetService::notFound));
     }
 
     /** A customer's open bills, each with the number of the open sheet it is on already (null when free). */
     @Transactional(readOnly = true)
-    public OpenInvoices openFor(UUID customerId) {
-        permissions.require(VIEW);
+    public CollectionOpenInvoicesResponse openFor(UUID customerId) {
         UUID tenantId = TenantContext.requireTenantId();
-        CustomerLookup.CustomerRef customer = customers.find(tenantId, customerId).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
+        CustomerRef customer = customer(tenantId, customerId);
         List<CustomerOpenInvoices.Open> open = openInvoices.openInvoices(tenantId, customerId).stream()
                 .filter(o -> o.open().signum() > 0).toList();
-        Map<UUID, String> taken = store.openSheetOf(tenantId, open.stream().map(CustomerOpenInvoices.Open::invoiceId).toList());
-        return new OpenInvoices(customerId, customer.name(), open.stream().map(o -> new OpenInvoiceView(o.invoiceId(),
-                o.branchId(), o.docNo(), o.docDate(), o.dueDate(), money(o.open()), taken.get(o.invoiceId()))).toList());
+        Map<UUID, String> taken = onOpenSheets(tenantId, open.stream().map(CustomerOpenInvoices.Open::invoiceId).toList());
+        return new CollectionOpenInvoicesResponse(customerId, customer.name(), open.stream()
+                .map(o -> new CollectionOpenInvoicesResponse.Invoice(o.invoiceId(), o.branchId(), o.docNo(), o.docDate(),
+                        o.dueDate(), AmountText.two(o.open()), taken.get(o.invoiceId()))).toList());
     }
 
+    /** Assigned and collected per salesman, by name. Without dates: this month up to today. */
     @Transactional(readOnly = true)
-    public Report report(LocalDate from, LocalDate to, UUID salesmanId) {
-        permissions.require(VIEW);
+    public CollectionReportResponse report(LocalDate from, LocalDate to, UUID salesmanId) {
         UUID tenantId = TenantContext.requireTenantId();
-        LocalDate today = LocalDate.now(clock);
-        LocalDate end = to == null ? today : to;
+        LocalDate end = to == null ? LocalDate.now(clock) : to;
         LocalDate start = from == null ? end.withDayOfMonth(1) : from;
-        if (start.isAfter(end)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_DATE_RANGE_INVALID",
-                    "The 'from' date can't be after the 'to' date.");
+        requireRange(start, end);
+        Map<UUID, CollectionSheetRepository.SalesmanBills> given = sheets.sumBySalesman(tenantId, start, end).stream()
+                .collect(Collectors.toMap(CollectionSheetRepository.SalesmanBills::getSalesmanId, Function.identity()));
+        Map<UUID, BigDecimal> collected = amounts(entries.sumBySalesman(tenantId, start, end));
+        List<CollectionReportResponse.Row> rows = new ArrayList<>();
+        BigDecimal allAssigned = BigDecimal.ZERO;
+        BigDecimal allCollected = BigDecimal.ZERO;
+        for (SalesmanRef salesman : salesmen.salesmen(tenantId)) {
+            var g = given.get(salesman.id());
+            if (g == null || salesmanId != null && !salesmanId.equals(salesman.id())) {
+                continue;
+            }
+            Figures f = new Figures(Decimals.orZero(g.getAssigned()),
+                    collected.getOrDefault(salesman.id(), BigDecimal.ZERO));
+            rows.add(new CollectionReportResponse.Row(salesman.id(), salesman.name(), g.getSheets(), g.getBills(),
+                    AmountText.two(f.assigned()), AmountText.two(f.collected()), AmountText.two(f.remaining()),
+                    CollectionRules.percent(f.assigned(), f.collected())));
+            allAssigned = allAssigned.add(f.assigned());
+            allCollected = allCollected.add(f.collected());
         }
-        List<CollectionSheetStore.ReportRow> rows = store.report(tenantId, start, end, salesmanId);
-        BigDecimal assigned = CollectionRules.sum(rows.stream().map(CollectionSheetStore.ReportRow::assigned).toList());
-        BigDecimal collected = CollectionRules.sum(rows.stream().map(CollectionSheetStore.ReportRow::collected).toList());
-        return new Report(start, end, rows.stream().map(r -> new ReportRowView(r.salesmanId(), r.salesmanName(),
-                r.sheets(), r.bills(), money(r.assigned()), money(r.collected()),
-                money(r.assigned().subtract(r.collected()).max(BigDecimal.ZERO)),
-                CollectionRules.percent(r.assigned(), r.collected()))).toList(),
-                money(assigned), money(collected), money(assigned.subtract(collected).max(BigDecimal.ZERO)),
-                CollectionRules.percent(assigned, collected));
+        Figures all = new Figures(allAssigned, allCollected);
+        return new CollectionReportResponse(start, end, rows, AmountText.two(all.assigned()),
+                AmountText.two(all.collected()), AmountText.two(all.remaining()),
+                CollectionRules.percent(all.assigned(), all.collected()));
     }
 
     // ------------------------------------------------------------------ writes
 
     @Transactional
-    public Created create(NewSheet cmd, UUID idempotencyKey) {
-        permissions.require(MANAGE);
+    public Created create(CreateCollectionSheetRequest in, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {
-            Header earlier = store.findByKey(tenantId, idempotencyKey).orElse(null);
-            if (earlier != null) {
-                return replay(tenantId, earlier, cmd);
+            sheets.lock("collection_sheet:key:" + tenantId + ":" + idempotencyKey);
+            Optional<CollectionSheet> earlier = sheets.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey);
+            if (earlier.isPresent()) {
+                return replay(earlier.get(), in);
             }
         }
-        String notes = text(cmd.notes(), CollectionRules.NOTES_MAX, "PAYMENT_COLLECTION_NOTES_INVALID",
+        String notes = text(in.notes(), CollectionRules.NOTES_MAX, "PAYMENT_COLLECTION_NOTES_INVALID",
                 "Notes can be up to " + CollectionRules.NOTES_MAX + " characters.", "notes");
-        SalesmanRef salesman = activeSalesman(tenantId, cmd.salesmanId());
-        BranchSummary branch = branch(tenantId, cmd.branchId());
-        List<NewLine> lines = tagged(tenantId, cmd.invoices(), Set.of());
+        SalesmanRef salesman = activeSalesman(tenantId, in.salesmanId());
+        BranchSummary branch = branch(tenantId, in.branchId());
+        List<Bill> bills = tagged(tenantId, in.invoices(), Set.of());
         LocalDate today = LocalDate.now(clock);
-        UUID fyId = years.forBranchOn(branch.id(), today).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_NO_FINANCIAL_YEAR",
+        UUID fyId = years.forBranchOn(branch.id(), today).orElseThrow(() -> PaymentErrors.refused(
+                "PAYMENT_COLLECTION_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books.")).id();
         String docNo = numbers.next(branch.id(), DOC_TYPE, fyId, null).number();
-        UUID id;
-        try {
-            id = store.insert(new CollectionSheetStore.NewSheet(tenantId, branch.id(), fyId, docNo, today,
-                    salesman.id(), notes, idempotencyKey, userId, clock.instant()), lines);
-        } catch (DuplicateKeyException e) {
-            Header earlier = idempotencyKey == null ? null : store.findByKey(tenantId, idempotencyKey).orElse(null);
-            if (earlier != null) {
-                return replay(tenantId, earlier, cmd);
-            }
-            throw taken(e);
-        }
-        Detail sheet = detail(tenantId, find(tenantId, id, false));
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.COLLECTION_SHEET, id,
-                "Collection sheet " + docNo + " for " + salesman.name() + " with " + lines.size() + " bills")
-                .after(Map.of("docNo", docNo, "salesman", salesman.name(), "bills", lines.size(),
-                        "assigned", sheet.assigned())));
-        return new Created(sheet, false);
+        Instant now = clock.instant();
+        CollectionSheet sheet = sheets.saveAndFlush(new CollectionSheet(tenantId, new CollectionSheet.Facts(branch.id(),
+                fyId, docNo, today, salesman.id(), notes, idempotencyKey), userId(), now));
+        addLines(sheet, 1, bills, now);
+        CollectionSheetDetailResponse made = detail(sheet);
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.COLLECTION_SHEET, sheet.getId(),
+                "Collection sheet " + docNo + " for " + salesman.name() + " with " + bills.size() + " bills")
+                .after(Map.of("docNo", docNo, "salesman", salesman.name(), "bills", bills.size(),
+                        "assigned", made.assigned())));
+        return new Created(made, false);
     }
 
     @Transactional
-    public Detail addBills(UUID id, List<Tag> invoices, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
-        Header sheet = find(tenantId, id, true);
-        checkVersion(sheet, ifMatch);
-        requireOpen(sheet);
-        List<Line> have = store.lines(tenantId, id);
-        if (have.size() + (invoices == null ? 0 : invoices.size()) > properties.maxAllocations()) {
+    public CollectionSheetDetailResponse addBills(UUID id, AddCollectionBillsRequest in, long version) {
+        CollectionSheet sheet = lockOpen(id, version);
+        List<CollectionSheetLine> have = lines(sheet);
+        if (have.size() + in.invoices().size() > properties.maxAllocations()) {
             throw tooMany();
         }
-        Set<UUID> already = new HashSet<>();
-        have.forEach(l -> already.add(l.invoiceId()));
-        List<NewLine> lines = tagged(tenantId, invoices, already);
-        try {
-            store.addLines(tenantId, id, store.nextLineNo(tenantId, id), lines, userId, clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw taken(e);
-        }
-        store.touch(tenantId, id, userId, clock.instant());
+        List<Bill> bills = tagged(sheet.getTenantId(), in.invoices(),
+                have.stream().map(CollectionSheetLine::getInvoiceId).collect(Collectors.toSet()));
+        Instant now = clock.instant();
+        addLines(sheet, have.stream().mapToInt(CollectionSheetLine::getLineNo).max().orElse(0) + 1, bills, now);
+        changed(sheet, now);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COLLECTION_SHEET, id,
-                "Added " + lines.size() + " bills to collection sheet " + sheet.docNo()));
-        return detail(tenantId, find(tenantId, id, false));
+                "Added " + bills.size() + " bills to collection sheet " + sheet.getDocNo()));
+        return detail(sheet);
     }
 
     @Transactional
-    public Detail removeBill(UUID id, UUID lineId, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
-        Header sheet = find(tenantId, id, true);
-        checkVersion(sheet, ifMatch);
-        requireOpen(sheet);
-        Line line = store.findLine(tenantId, id, lineId, true).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet."));
-        if (line.collected().signum() > 0) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PAYMENT_COLLECTION_LINE_HAS_ENTRIES",
+    public CollectionSheetDetailResponse removeBill(UUID id, UUID lineId, long version) {
+        CollectionSheet sheet = lockOpen(id, version);
+        List<CollectionSheetLine> have = lines(sheet);
+        CollectionSheetLine line = have.stream().filter(l -> l.getId().equals(lineId)).findFirst()
+                .orElseThrow(CollectionSheetService::lineNotFound);
+        if (collectedByLine(entries(sheet)).containsKey(lineId)) {
+            throw PaymentErrors.conflict("PAYMENT_COLLECTION_LINE_HAS_ENTRIES",
                     "Collections are noted against this bill. Remove them first, or close the sheet.");
         }
-        if (store.lines(tenantId, id).size() <= 1) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_LAST_LINE",
+        if (have.size() <= 1) {
+            throw PaymentErrors.refused("PAYMENT_COLLECTION_LAST_LINE",
                     "A sheet needs at least one bill. Cancel the sheet instead.");
         }
-        store.deleteLine(tenantId, lineId);
-        store.touch(tenantId, id, userId, clock.instant());
+        sheetLines.delete(line);
+        changed(sheet, clock.instant());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COLLECTION_SHEET, id,
-                "Removed bill " + line.invoiceNo() + " from collection sheet " + sheet.docNo()));
-        return detail(tenantId, find(tenantId, id, false));
+                "Removed bill " + line.getInvoiceNo() + " from collection sheet " + sheet.getDocNo()));
+        return detail(sheet);
     }
 
     @Transactional
-    public Detail addEntry(UUID id, NewEntry cmd, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
-        Header sheet = find(tenantId, id, true);
-        checkVersion(sheet, ifMatch);
-        requireOpen(sheet);
-        BigDecimal amount = PaymentRules.positiveMoney(cmd.amount()).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_AMOUNT_INVALID",
-                "Enter an amount above 0, with up to 4 decimals.").setProperty("field", "amount"));
-        String reference = text(cmd.reference(), CollectionRules.REFERENCE_MAX, "PAYMENT_COLLECTION_REFERENCE_INVALID",
+    public CollectionSheetDetailResponse addEntry(UUID id, CollectionEntryRequest in, long version) {
+        CollectionSheet sheet = lockOpen(id, version);
+        BigDecimal amount = PaymentRules.positiveMoney(in.amount()).orElseThrow(() -> invalid(
+                "PAYMENT_COLLECTION_AMOUNT_INVALID", "Enter an amount above 0, with up to 4 decimals.", "amount"));
+        String reference = text(in.reference(), CollectionRules.REFERENCE_MAX, "PAYMENT_COLLECTION_REFERENCE_INVALID",
                 "The reference can be up to " + CollectionRules.REFERENCE_MAX + " characters.", "reference");
-        String note = text(cmd.note(), CollectionRules.ENTRY_NOTE_MAX, "PAYMENT_COLLECTION_NOTE_INVALID",
+        String note = text(in.note(), CollectionRules.ENTRY_NOTE_MAX, "PAYMENT_COLLECTION_NOTE_INVALID",
                 "The note can be up to " + CollectionRules.ENTRY_NOTE_MAX + " characters.", "note");
-        LocalDate today = LocalDate.now(clock);
-        if (cmd.collectedOn() == null || cmd.collectedOn().isAfter(today) || cmd.collectedOn().isBefore(sheet.sheetDate())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_DATE_INVALID",
-                    "The collection date must be between the sheet date and today.").setProperty("field", "collectedOn");
+        LocalDate on = in.collectedOn();
+        if (on == null || on.isAfter(LocalDate.now(clock)) || on.isBefore(sheet.getSheetDate())) {
+            throw refused("PAYMENT_COLLECTION_DATE_INVALID",
+                    "The collection date must be between the sheet date and today.", "collectedOn");
         }
-        Line line = store.findLine(tenantId, id, cmd.lineId(), true).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet.")
-                .setProperty("field", "lineId"));
-        if (!CollectionRules.fits(new Figures(line.assigned(), line.collected()), amount)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_AMOUNT_EXCEEDS",
-                    "Only " + money(new Figures(line.assigned(), line.collected()).remaining())
-                            + " is still to collect on bill " + line.invoiceNo() + ".").setProperty("field", "amount");
+        CollectionSheetLine line = lines(sheet).stream().filter(l -> l.getId().equals(in.lineId())).findFirst()
+                .orElseThrow(() -> lineNotFound().setProperty("field", "lineId"));
+        Figures figures = new Figures(line.getAssigned(),
+                collectedByLine(entries(sheet)).getOrDefault(line.getId(), BigDecimal.ZERO));
+        if (!CollectionRules.fits(figures, amount)) {
+            throw refused("PAYMENT_COLLECTION_AMOUNT_EXCEEDS", "Only " + AmountText.two(figures.remaining())
+                    + " is still to collect on bill " + line.getInvoiceNo() + ".", "amount");
         }
-        UUID entryId = store.insertEntry(tenantId, id, line.id(), amount, cmd.collectedOn(), reference, note, userId,
-                clock.instant());
-        store.touch(tenantId, id, userId, clock.instant());
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COLLECTION_SHEET, id,
-                "Noted " + money(amount) + " collected on bill " + line.invoiceNo() + " (sheet " + sheet.docNo() + ")")
-                .after(Map.of("entryId", entryId.toString(), "invoice", line.invoiceNo(), "amount", money(amount))));
-        return detail(tenantId, find(tenantId, id, false));
+        Instant now = clock.instant();
+        CollectionEntry entry = entries.saveAndFlush(
+                new CollectionEntry(line, new Noted(amount, on, reference, note), userId(), now));
+        changed(sheet, now);
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COLLECTION_SHEET, id, "Noted "
+                + AmountText.two(amount) + " collected on bill " + line.getInvoiceNo() + " (sheet " + sheet.getDocNo()
+                + ")").after(Map.of("entryId", entry.getId().toString(), "invoice", line.getInvoiceNo(), "amount",
+                        AmountText.two(amount))));
+        return detail(sheet);
     }
 
     @Transactional
-    public Detail removeEntry(UUID id, UUID entryId, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
-        Header sheet = find(tenantId, id, true);
-        checkVersion(sheet, ifMatch);
-        requireOpen(sheet);
-        Entry entry = store.findEntry(tenantId, id, entryId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PAYMENT_COLLECTION_ENTRY_NOT_FOUND", "This collection entry doesn't exist."));
-        store.deleteEntry(tenantId, entryId);
-        store.touch(tenantId, id, userId, clock.instant());
+    public CollectionSheetDetailResponse removeEntry(UUID id, UUID entryId, long version) {
+        CollectionSheet sheet = lockOpen(id, version);
+        CollectionEntry entry = entries.findByTenantIdAndSheetIdAndId(sheet.getTenantId(), id, entryId).orElseThrow(() ->
+                PaymentErrors.notFound("PAYMENT_COLLECTION_ENTRY_NOT_FOUND", "This collection entry doesn't exist."));
+        entries.delete(entry);
+        changed(sheet, clock.instant());
+        String amount = AmountText.two(entry.getAmount());
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COLLECTION_SHEET, id,
-                "Removed a collection entry of " + money(entry.amount()) + " from sheet " + sheet.docNo())
-                .before(Map.of("entryId", entryId.toString(), "amount", money(entry.amount()))));
-        return detail(tenantId, find(tenantId, id, false));
+                "Removed a collection entry of " + amount + " from sheet " + sheet.getDocNo())
+                .before(Map.of("entryId", entryId.toString(), "amount", amount)));
+        return detail(sheet);
     }
 
     @Transactional
-    public Detail close(UUID id, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
-        Header sheet = find(tenantId, id, true);
-        checkVersion(sheet, ifMatch);
-        requireOpen(sheet);
-        store.markClosed(tenantId, id, userId, clock.instant());
-        Detail after = detail(tenantId, find(tenantId, id, false));
+    public CollectionSheetDetailResponse close(UUID id, long version) {
+        CollectionSheet sheet = lockOpen(id, version);
+        sheet.close(userId(), clock.instant());
+        sheets.saveAndFlush(sheet);
+        sheetLines.release(sheet.getTenantId(), id);
+        CollectionSheetDetailResponse after = detail(sheet);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.COLLECTION_SHEET, id,
-                "Closed collection sheet " + sheet.docNo()).before(Map.of("status", "OPEN"))
+                "Closed collection sheet " + sheet.getDocNo()).before(Map.of("status", "OPEN"))
                 .after(Map.of("status", "CLOSED", "assigned", after.assigned(), "collected", after.collected())));
         return after;
     }
 
     @Transactional
-    public Detail cancel(UUID id, String reasonText, String ifMatch) {
-        permissions.require(MANAGE);
-        UUID tenantId = TenantContext.requireTenantId();
-        UUID userId = TenantContext.userId().orElse(null);
-        Header sheet = find(tenantId, id, true);
-        checkVersion(sheet, ifMatch);
-        requireOpen(sheet);
-        String reason = PaymentRules.tidy(reasonText);
+    public CollectionSheetDetailResponse cancel(UUID id, CancelCollectionSheetRequest in, long version) {
+        CollectionSheet sheet = lockOpen(id, version);
+        String reason = PaymentRules.tidy(in.reason());
         if (reason == null || reason.length() > CollectionRules.REASON_MAX || PaymentRules.hasControl(reason)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_REASON_INVALID",
-                    "Say why you are cancelling, in up to " + CollectionRules.REASON_MAX + " characters.")
-                    .setProperty("field", "reason");
+            throw invalid("PAYMENT_COLLECTION_REASON_INVALID",
+                    "Say why you are cancelling, in up to " + CollectionRules.REASON_MAX + " characters.", "reason");
         }
-        if (sheet.collected().signum() > 0) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PAYMENT_COLLECTION_HAS_ENTRIES",
+        if (!entries(sheet).isEmpty()) {
+            throw PaymentErrors.conflict("PAYMENT_COLLECTION_HAS_ENTRIES",
                     "Collections are noted on this sheet. Close it instead of cancelling.");
         }
-        store.markCancelled(tenantId, id, reason, userId, clock.instant());
-        Detail after = detail(tenantId, find(tenantId, id, false));
+        sheet.cancel(reason, userId(), clock.instant());
+        sheets.saveAndFlush(sheet);
+        sheetLines.release(sheet.getTenantId(), id);
         audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.COLLECTION_SHEET, id,
-                "Cancelled collection sheet " + sheet.docNo()).before(Map.of("status", "OPEN"))
+                "Cancelled collection sheet " + sheet.getDocNo()).before(Map.of("status", "OPEN"))
                 .after(Map.of("status", "CANCELLED", "reason", reason)));
-        return after;
+        return detail(sheet);
     }
 
     // ------------------------------------------------------------------ helpers
 
-    private Created replay(UUID tenantId, Header earlier, NewSheet cmd) {
-        if (!earlier.salesmanId().equals(cmd.salesmanId()) || earlier.lineCount() != cmd.invoices().size()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMMON_IDEMPOTENCY_MISMATCH",
+    private Created replay(CollectionSheet earlier, CreateCollectionSheetRequest in) {
+        if (!earlier.getSalesmanId().equals(in.salesmanId()) || lines(earlier).size() != in.invoices().size()) {
+            throw PaymentErrors.refused("COMMON_IDEMPOTENCY_MISMATCH",
                     "This request was already used for a different collection sheet.");
         }
-        return new Created(detail(tenantId, earlier), true);
+        return new Created(detail(earlier), true);
     }
 
-    /** Validates the chosen bills and reads their open amounts from the books (never from the client). */
-    private List<NewLine> tagged(UUID tenantId, List<Tag> tags, Set<UUID> alreadyOnSheet) {
-        if (tags == null || tags.isEmpty()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_BILLS_REQUIRED",
-                    "Choose at least one bill to tag.").setProperty("field", "invoices");
+    /** The sheet, locked until the transaction ends, at the version the caller saw and still open. */
+    private CollectionSheet lockOpen(UUID id, long version) {
+        CollectionSheet sheet = sheets.findForUpdate(TenantContext.requireTenantId(), id)
+                .orElseThrow(CollectionSheetService::notFound);
+        if (sheet.getVersion() != version) {
+            throw PaymentErrors.stale();
         }
-        if (tags.size() > properties.maxAllocations()) {
+        if (!sheet.getStatus().isOpen()) {
+            throw PaymentErrors.conflict("PAYMENT_COLLECTION_NOT_OPEN",
+                    "This sheet is " + sheet.getStatus().name().toLowerCase(Locale.ROOT) + " and can't be changed.");
+        }
+        return sheet;
+    }
+
+    private void changed(CollectionSheet sheet, Instant now) {
+        sheet.contentChanged(userId(), now);
+        sheets.saveAndFlush(sheet);
+    }
+
+    private void addLines(CollectionSheet sheet, int firstLineNo, List<Bill> bills, Instant now) {
+        List<CollectionSheetLine> made = new ArrayList<>();
+        for (Bill bill : bills) {
+            made.add(new CollectionSheetLine(sheet, firstLineNo + made.size(), bill, userId(), now));
+        }
+        try {
+            sheetLines.saveAllAndFlush(made);
+        } catch (DataIntegrityViolationException e) {
+            if (String.valueOf(e.getMostSpecificCause().getMessage()).contains(ONE_OPEN_SHEET)) {
+                throw PaymentErrors.conflict("PAYMENT_COLLECTION_BILL_TAKEN",
+                        "One of these bills was just put on another open sheet. Reload and choose again.");
+            }
+            throw e;
+        }
+    }
+
+    /** Checks the chosen bills and reads their open amounts from the books (never from the client). */
+    private List<Bill> tagged(UUID tenantId, List<CollectionBillRequest> chosen, Set<UUID> alreadyOnSheet) {
+        if (chosen.size() > properties.maxAllocations()) {
             throw tooMany();
         }
-        Set<UUID> seen = new HashSet<>();
-        Map<UUID, Map<UUID, CustomerOpenInvoices.Open>> openByCustomer = new LinkedHashMap<>();
-        Map<UUID, String> names = new LinkedHashMap<>();
-        List<NewLine> lines = new ArrayList<>();
-        List<UUID> ids = tags.stream().map(Tag::invoiceId).toList();
-        Map<UUID, String> taken = store.openSheetOf(tenantId, ids);
-        for (Tag tag : tags) {
-            if (tag.customerId() == null || tag.invoiceId() == null) {
-                throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_BILLS_REQUIRED",
-                        "Each bill needs its customer and invoice.").setProperty("field", "invoices");
+        Set<UUID> seen = new HashSet<>(alreadyOnSheet);
+        Map<UUID, CustomerRef> known = new HashMap<>();
+        Map<UUID, Map<UUID, CustomerOpenInvoices.Open>> openOf = new HashMap<>();
+        Map<UUID, String> taken = onOpenSheets(tenantId, chosen.stream().map(CollectionBillRequest::invoiceId).toList());
+        List<Bill> bills = new ArrayList<>();
+        for (CollectionBillRequest c : chosen) {
+            if (!seen.add(c.invoiceId())) {
+                throw refused("PAYMENT_COLLECTION_DUPLICATE_BILL", "A bill can be on a sheet once.", "invoices");
             }
-            if (!seen.add(tag.invoiceId()) || alreadyOnSheet.contains(tag.invoiceId())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_DUPLICATE_BILL",
-                        "A bill can be on a sheet once.").setProperty("field", "invoices");
-            }
-            CustomerLookup.CustomerRef customer = customers.find(tenantId, tag.customerId()).orElseThrow(() ->
-                    new MarunthagamException(HttpStatus.NOT_FOUND, "PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND",
-                            "This customer doesn't exist."));
-            names.put(customer.id(), customer.name());
-            Map<UUID, CustomerOpenInvoices.Open> open = openByCustomer.computeIfAbsent(tag.customerId(), c ->
-                    openInvoices.openInvoices(tenantId, c).stream().collect(java.util.stream.Collectors.toMap(
-                            CustomerOpenInvoices.Open::invoiceId, o -> o, (a, b) -> a, LinkedHashMap::new)));
-            CustomerOpenInvoices.Open bill = open.get(tag.invoiceId());
+            CustomerRef customer = known.computeIfAbsent(c.customerId(), id -> customer(tenantId, id));
+            CustomerOpenInvoices.Open bill = openOf.computeIfAbsent(c.customerId(), id ->
+                    openInvoices.openInvoices(tenantId, id).stream().collect(Collectors.toMap(
+                            CustomerOpenInvoices.Open::invoiceId, Function.identity(), (a, b) -> a))).get(c.invoiceId());
             if (bill == null || bill.open().signum() <= 0) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_BILL_NOT_OPEN",
-                        "This bill has nothing left to collect for " + customer.name() + ".")
-                        .setProperty("field", "invoices");
+                throw refused("PAYMENT_COLLECTION_BILL_NOT_OPEN",
+                        "This bill has nothing left to collect for " + customer.name() + ".", "invoices");
             }
             if (taken.containsKey(bill.invoiceId())) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_BILL_TAKEN",
-                        "Bill " + bill.docNo() + " is already on open sheet " + taken.get(bill.invoiceId()) + ".")
-                        .setProperty("field", "invoices");
+                throw refused("PAYMENT_COLLECTION_BILL_TAKEN", "Bill " + bill.docNo() + " is already on open sheet "
+                        + taken.get(bill.invoiceId()) + ".", "invoices");
             }
-            lines.add(new NewLine(tag.customerId(), bill.invoiceId(), bill.docNo(), bill.docDate(), bill.dueDate(),
+            bills.add(new Bill(c.customerId(), bill.invoiceId(), bill.docNo(), bill.docDate(), bill.dueDate(),
                     bill.open().setScale(4, RoundingMode.HALF_UP)));
         }
-        return lines;
+        return bills;
     }
 
-    private static MarunthagamException tooMany() {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_TOO_MANY_BILLS",
-                "A collection sheet can hold a limited number of bills. Split it into two sheets.")
-                .setProperty("field", "invoices");
+    private Map<UUID, String> onOpenSheets(UUID tenantId, Collection<UUID> invoiceIds) {
+        return invoiceIds.isEmpty() ? Map.of() : sheetLines.findOnOpenSheets(tenantId, invoiceIds).stream()
+                .collect(Collectors.toMap(Tagged::getInvoiceId, Tagged::getDocNo, (a, b) -> a));
     }
 
-    private static MarunthagamException taken(DuplicateKeyException e) {
-        return new MarunthagamException(HttpStatus.CONFLICT, "PAYMENT_COLLECTION_BILL_TAKEN",
-                "One of these bills was just put on another open sheet. Reload and choose again.");
+    private CustomerRef customer(UUID tenantId, UUID id) {
+        return customers.find(tenantId, id).orElseThrow(() ->
+                PaymentErrors.notFound("PAYMENT_COLLECTION_CUSTOMER_NOT_FOUND", "This customer doesn't exist."));
     }
 
     private SalesmanRef activeSalesman(UUID tenantId, UUID id) {
-        if (id == null) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_SALESMAN_REQUIRED",
-                    "Choose the salesman or collector.").setProperty("field", "salesmanId");
-        }
-        SalesmanRef s = salesmen.find(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PAYMENT_COLLECTION_SALESMAN_NOT_FOUND", "This salesman doesn't exist."));
+        SalesmanRef s = salesmen.find(tenantId, id).orElseThrow(() ->
+                PaymentErrors.notFound("PAYMENT_COLLECTION_SALESMAN_NOT_FOUND", "This salesman doesn't exist."));
         if (!s.active()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PAYMENT_COLLECTION_SALESMAN_INACTIVE",
-                    s.name() + " is not active, so bills can't be tagged to them.").setProperty("field", "salesmanId");
+            throw refused("PAYMENT_COLLECTION_SALESMAN_INACTIVE",
+                    s.name() + " is not active, so bills can't be tagged to them.", "salesmanId");
         }
         return s;
     }
@@ -546,20 +489,83 @@ public class CollectionSheetService {
         List<BranchSummary> all = branches.branches(tenantId);
         if (branchId == null) {
             if (all.size() == 1) {
-                return all.get(0);
+                return all.getFirst();
             }
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_BRANCH_REQUIRED",
-                    "Choose the branch the sheet belongs to.").setProperty("field", "branchId");
+            throw invalid("PAYMENT_COLLECTION_BRANCH_REQUIRED", "Choose the branch the sheet belongs to.", "branchId");
         }
-        return all.stream().filter(b -> b.id().equals(branchId)).findFirst().orElseThrow(() -> new MarunthagamException(
-                HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_BRANCH_INVALID", "Choose one of your branches.")
-                .setProperty("field", "branchId"));
+        return all.stream().filter(b -> b.id().equals(branchId)).findFirst().orElseThrow(() ->
+                invalid("PAYMENT_COLLECTION_BRANCH_INVALID", "Choose one of your branches.", "branchId"));
+    }
+
+    private List<CollectionSheetLine> lines(CollectionSheet sheet) {
+        return sheetLines.findByTenantIdAndSheetIdOrderByLineNo(sheet.getTenantId(), sheet.getId());
+    }
+
+    private List<CollectionEntry> entries(CollectionSheet sheet) {
+        return entries.findByTenantIdAndSheetIdOrderByCollectedOnAscCreatedAtAscIdAsc(sheet.getTenantId(), sheet.getId());
+    }
+
+    private static Map<UUID, BigDecimal> collectedByLine(List<CollectionEntry> noted) {
+        return noted.stream().collect(Collectors.toMap(CollectionEntry::getLineId, CollectionEntry::getAmount,
+                BigDecimal::add));
+    }
+
+    private CollectionSheetDetailResponse detail(CollectionSheet sheet) {
+        UUID tenantId = sheet.getTenantId();
+        List<CollectionSheetLine> bills = lines(sheet);
+        List<CollectionEntry> noted = entries(sheet);
+        Map<UUID, BigDecimal> collected = collectedByLine(noted);
+        Map<UUID, CollectionSheetLine> byId = bills.stream()
+                .collect(Collectors.toMap(CollectionSheetLine::getId, Function.identity()));
+        Map<UUID, String> customerNames = new HashMap<>();
+        bills.forEach(l -> customerNames.computeIfAbsent(l.getCustomerId(),
+                id -> customers.find(tenantId, id).map(CustomerRef::name).orElse(null)));
+        Map<UUID, String> peopleNames = noted.isEmpty() ? Map.of() : people.names(tenantId);
+        Figures all = new Figures(CollectionRules.sum(bills.stream().map(CollectionSheetLine::getAssigned).toList()),
+                CollectionRules.sum(noted.stream().map(CollectionEntry::getAmount).toList()));
+        return mapper.toDetail(sheet, branchNames(tenantId).get(sheet.getBranchId()),
+                salesmen.find(tenantId, sheet.getSalesmanId()).map(SalesmanRef::name).orElse(null), all,
+                bills.stream().map(l -> mapper.toLine(l, customerNames.get(l.getCustomerId()),
+                        new Figures(l.getAssigned(), collected.getOrDefault(l.getId(), BigDecimal.ZERO)))).toList(),
+                noted.stream().map(e -> {
+                    CollectionSheetLine l = byId.get(e.getLineId());
+                    return mapper.toEntry(e, l.getInvoiceNo(), customerNames.get(l.getCustomerId()),
+                            peopleNames.get(e.getRecordedBy()));
+                }).toList());
+    }
+
+    private Map<UUID, String> salesmanNames(UUID tenantId) {
+        return salesmen.salesmen(tenantId).stream().collect(Collectors.toMap(SalesmanRef::id, SalesmanRef::name));
+    }
+
+    private static List<UUID> named(Map<UUID, String> names, String search) {
+        if (search == null) {
+            return List.of();
+        }
+        String part = search.toLowerCase(Locale.ROOT);
+        return names.entrySet().stream().filter(e -> e.getValue().toLowerCase(Locale.ROOT).contains(part))
+                .map(Map.Entry::getKey).toList();
+    }
+
+    private Map<UUID, String> branchNames(UUID tenantId) {
+        return branches.branches(tenantId).stream().collect(Collectors.toMap(BranchSummary::id, BranchSummary::name));
+    }
+
+    private static Map<UUID, BigDecimal> amounts(List<Collected> sums) {
+        return sums.stream().collect(Collectors.toMap(Collected::getId, Collected::getAmount));
+    }
+
+    private static void requireRange(LocalDate from, LocalDate to) {
+        if (from.isAfter(to)) {
+            throw PaymentErrors.invalid("PAYMENT_COLLECTION_DATE_RANGE_INVALID",
+                    "The 'from' date can't be after the 'to' date.");
+        }
     }
 
     private static String text(String raw, int max, String code, String message, String field) {
         String t = PaymentRules.tidy(raw);
         if (t != null && (t.length() > max || PaymentRules.hasControl(t))) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
+            throw invalid(code, message, field);
         }
         return t;
     }
@@ -568,55 +574,32 @@ public class CollectionSheetService {
         try {
             return Status.valueOf(raw.trim().toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PAYMENT_COLLECTION_STATUS_INVALID",
-                    "Status must be OPEN, CLOSED or CANCELLED.").setProperty("field", "status");
+            throw invalid("PAYMENT_COLLECTION_STATUS_INVALID", "Status must be OPEN, CLOSED or CANCELLED.", "status");
         }
     }
 
-    private static void requireOpen(Header sheet) {
-        if (!Status.valueOf(sheet.status()).isOpen()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PAYMENT_COLLECTION_NOT_OPEN",
-                    "This sheet is " + sheet.status().toLowerCase(Locale.ROOT) + " and can't be changed.");
-        }
+    private static UUID userId() {
+        return TenantContext.userId().orElse(null);
     }
 
-    private static void checkVersion(Header sheet, String ifMatch) {
-        if (Versions.fromIfMatch(ifMatch) != sheet.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
-                    "Someone else changed this just now. Reload to see the latest and try again.");
-        }
+    private static MarunthagamException tooMany() {
+        return invalid("PAYMENT_COLLECTION_TOO_MANY_BILLS",
+                "A collection sheet can hold a limited number of bills. Split it into two sheets.", "invoices");
     }
 
-    private Header find(UUID tenantId, UUID id, boolean forUpdate) {
-        return store.find(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist."));
+    private static MarunthagamException notFound() {
+        return PaymentErrors.notFound("PAYMENT_COLLECTION_NOT_FOUND", "This collection sheet doesn't exist.");
     }
 
-    private Detail detail(UUID tenantId, Header h) {
-        List<Line> lines = store.lines(tenantId, h.id());
-        Map<UUID, Line> byId = new LinkedHashMap<>();
-        lines.forEach(l -> byId.put(l.id(), l));
-        List<LineView> lineViews = lines.stream().map(l -> new LineView(l.id(), l.lineNo(), l.customerId(),
-                l.customerName(), l.invoiceId(), l.invoiceNo(), l.invoiceDate(), l.dueDate(), money(l.assigned()),
-                money(l.collected()), money(new Figures(l.assigned(), l.collected()).remaining()))).toList();
-        List<EntryView> entries = store.entries(tenantId, h.id()).stream().map(e -> {
-            Line l = byId.get(e.lineId());
-            return new EntryView(e.id(), e.lineId(), l == null ? null : l.invoiceNo(), l == null ? null : l.customerName(),
-                    money(e.amount()), e.collectedOn(), e.reference(), e.note(), e.recordedBy(), e.recordedByName());
-        }).toList();
-        return new Detail(h.id(), h.branchId(), h.branchName(), h.docNo(), h.sheetDate(), h.salesmanId(),
-                h.salesmanName(), h.notes(), h.status(), h.closedAt(), h.cancelledAt(), h.cancelReason(),
-                money(h.assigned()), money(h.collected()), money(h.assigned().subtract(h.collected()).max(BigDecimal.ZERO)),
-                h.version(), lineViews, entries);
+    private static MarunthagamException lineNotFound() {
+        return PaymentErrors.notFound("PAYMENT_COLLECTION_LINE_NOT_FOUND", "This bill isn't on the sheet.");
     }
 
-    private static Summary summary(Header h) {
-        return new Summary(h.id(), h.branchId(), h.branchName(), h.docNo(), h.sheetDate(), h.salesmanId(),
-                h.salesmanName(), h.status(), h.lineCount(), money(h.assigned()), money(h.collected()),
-                money(h.assigned().subtract(h.collected()).max(BigDecimal.ZERO)), h.version());
+    private static MarunthagamException invalid(String code, String message, String field) {
+        return PaymentErrors.invalid(code, message).setProperty("field", field);
     }
 
-    private static String money(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
+    private static MarunthagamException refused(String code, String message, String field) {
+        return PaymentErrors.refused(code, message).setProperty("field", field);
     }
 }
