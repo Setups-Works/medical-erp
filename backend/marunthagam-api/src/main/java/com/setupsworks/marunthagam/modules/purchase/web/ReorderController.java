@@ -4,20 +4,21 @@ import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.export.ReportDownload;
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.ShortBookCloseRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.ShortBookRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.ReorderSuggestionsResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.ShortBookEntryResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.ShortBookResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.ReorderService;
-import com.setupsworks.marunthagam.modules.purchase.service.ReorderService.ReorderSuggestions;
-import com.setupsworks.marunthagam.modules.purchase.service.ReorderService.ShortBook;
-import com.setupsworks.marunthagam.modules.purchase.service.ReorderService.ShortBookEntry;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.servlet.http.HttpServletResponse;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -32,19 +33,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Reorder suggestions and the short book (/inventory/reorder). Permissions in the service; tenant from the token. */
+/** Reorder suggestions and the short book (/inventory/reorder). Permissions are checked here; tenant from the token. */
 @RestController
 @RequestMapping(path = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Reorder", description = "What to order in a branch, and the short book.")
+@RequiresPermission("purchase.reorder.view")
 class ReorderController {
-
-    record ShortBookRequest(UUID branchId, @NotNull(message = "Choose a medicine.") UUID itemId,
-            @Size(max = 20) String qty, @Size(max = 200) String note) {
-    }
-
-    record ShortBookCloseRequest(@NotBlank(message = "Choose ordered or closed.") @Size(max = 10) String outcome,
-            UUID purchaseOrderId) {
-    }
 
     private final ReorderService service;
 
@@ -57,7 +51,7 @@ class ReorderController {
     @ApiResponse(responseCode = "200", description = "Medicines in the short book or at their reorder point")
     @ApiResponse(responseCode = "400", description = "PURCHASE_ORDER_BRANCH_INVALID")
     @GetMapping("/reorder/suggestions")
-    ReorderSuggestions getReorderSuggestions(@RequestParam(required = false) UUID branchId) {
+    ReorderSuggestionsResponse getReorderSuggestions(@RequestParam(required = false) UUID branchId) {
         return service.suggestions(branchId);
     }
 
@@ -70,7 +64,7 @@ class ReorderController {
     @Operation(summary = "The short book of a branch")
     @ApiResponse(responseCode = "200", description = "Newest first")
     @GetMapping("/short-book")
-    ShortBook listShortBook(@RequestParam(required = false) UUID branchId,
+    ShortBookResponse listShortBook(@RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 10) String status) {
         return service.shortBook(branchId, status);
     }
@@ -78,9 +72,10 @@ class ReorderController {
     @Operation(summary = "Add a medicine to the short book")
     @ApiResponse(responseCode = "201", description = "Added")
     @ApiResponse(responseCode = "409", description = "PURCHASE_SHORTBOOK_EXISTS")
+    @RequiresPermission("purchase.reorder.manage")
     @PostMapping(path = "/short-book", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ShortBookEntry> addToShortBook(@Valid @RequestBody ShortBookRequest r) {
-        ShortBookEntry e = service.add(r.branchId(), r.itemId(), r.qty(), r.note());
+    ResponseEntity<ShortBookEntryResponse> addToShortBook(@Valid @RequestBody ShortBookRequest r) {
+        ShortBookEntryResponse e = service.add(r);
         return ResponseEntity.status(HttpStatus.CREATED).header(HttpHeaders.ETAG, Versions.etag(e.version())).body(e);
     }
 
@@ -88,11 +83,12 @@ class ReorderController {
     @ApiResponse(responseCode = "200", description = "Closed")
     @ApiResponse(responseCode = "404", description = "PURCHASE_SHORTBOOK_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
+    @RequiresPermission("purchase.reorder.manage")
     @PostMapping(path = "/short-book/{id}/close", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ShortBookEntry> closeShortBookEntry(@PathVariable UUID id,
+    ResponseEntity<ShortBookEntryResponse> closeShortBookEntry(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody ShortBookCloseRequest r) {
-        ShortBookEntry e = service.close(id, r.outcome(), r.purchaseOrderId(), Versions.fromIfMatch(ifMatch));
+        ShortBookEntryResponse e = service.close(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(e.version())).body(e);
     }
 }

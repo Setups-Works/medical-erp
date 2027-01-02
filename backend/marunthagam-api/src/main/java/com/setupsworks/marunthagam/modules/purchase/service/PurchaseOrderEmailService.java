@@ -2,26 +2,28 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 
 import java.time.Clock;
 import java.time.format.DateTimeFormatter;
-import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.modules.notification.api.EmailIdentity;
-import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender.OutgoingEmail;
+import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.modules.party.api.PartyContact;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderEmailStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderEmailStore.OrderEmail;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderDetail;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseOrderEmail;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.OrderDetailResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.OrderEmailsResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.PurchaseOrderMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderEmailRepository;
+import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -38,7 +40,8 @@ public class PurchaseOrderEmailService {
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM uuuu", Locale.ENGLISH);
 
     private final PurchaseOrderService orders;
-    private final PurchaseOrderEmailStore store;
+    private final PurchaseOrderEmailRepository attempts;
+    private final PurchaseOrderMapper mapper;
     private final PartyContact contacts;
     private final EmailSender email;
     private final EmailIdentity identity;
@@ -47,11 +50,12 @@ public class PurchaseOrderEmailService {
     private final Clock clock;
     private final TransactionTemplate tx;
 
-    PurchaseOrderEmailService(PurchaseOrderService orders, PurchaseOrderEmailStore store, PartyContact contacts,
-            EmailSender email, EmailIdentity identity, PermissionChecker permissions, AuditRecorder audit, Clock clock,
+    PurchaseOrderEmailService(PurchaseOrderService orders, PurchaseOrderEmailRepository attempts,
+            PurchaseOrderMapper mapper, PartyContact contacts, EmailSender email, EmailIdentity identity, PermissionChecker permissions, AuditRecorder audit, Clock clock,
             PlatformTransactionManager transactions) {
         this.orders = orders;
-        this.store = store;
+        this.attempts = attempts;
+        this.mapper = mapper;
         this.contacts = contacts;
         this.email = email;
         this.identity = identity;
@@ -61,33 +65,29 @@ public class PurchaseOrderEmailService {
         this.tx = new TransactionTemplate(transactions);
     }
 
-    /** {@code supplierEmail} null: the supplier has none. {@code emailReady} false: no mail server is set up. */
-    public record OrderEmails(String supplierEmail, boolean emailReady, List<OrderEmail> sent) {
-    }
-
-    public OrderEmails emails(UUID orderId) {
-        OrderDetail order = orders.get(orderId);
+    public OrderEmailsResponse emails(UUID orderId) {
+        OrderDetailResponse order = orders.get(orderId);
         UUID tenantId = TenantContext.requireTenantId();
-        return tx.execute(s -> new OrderEmails(address(tenantId, order), email.enabled(),
-                store.of(tenantId, orderId, HISTORY)));
+        return tx.execute(s -> new OrderEmailsResponse(address(tenantId, order), email.enabled(),
+                attempts.findNewest(tenantId, orderId, Limit.of(HISTORY)).stream().map(mapper::toEmail).toList()));
     }
 
     /** Not one transaction: the mail server is not waited for with a database connection held. */
-    public OrderEmails send(UUID orderId) {
-        permissions.require(PurchaseOrderService.MANAGE);
-        OrderDetail order = orders.get(orderId);
+    public OrderEmailsResponse send(UUID orderId) {
+        permissions.require("purchase.order.view"); // besides the permission to manage orders: the email shows the order
+        OrderDetailResponse order = orders.get(orderId);
         UUID tenantId = TenantContext.requireTenantId();
         if (!"ISSUED".equals(order.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_ORDER_NOT_ISSUED",
+            throw new MarunthagamException(ErrorKind.CONFLICT, "PURCHASE_ORDER_NOT_ISSUED",
                     "Only an issued order can be sent to the supplier.");
         }
         String to = tx.execute(s -> address(tenantId, order));
         if (to == null) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_ORDER_NO_EMAIL",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_ORDER_NO_EMAIL",
                     order.supplier().name() + " has no email address. Add it on the supplier's page first.");
         }
         if (!email.enabled()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_ORDER_EMAIL_OFF",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_ORDER_EMAIL_OFF",
                     "Email isn't set up on this server yet, so the order can't be sent. Send it on WhatsApp instead.");
         }
         EmailIdentity.Identity from = identity.of(tenantId);
@@ -95,24 +95,24 @@ public class PurchaseOrderEmailService {
                 from.senderName()), from.senderName(), from.replyTo())
                 .using("PURCHASE_ORDER", values(order, from.senderName())));
         tx.executeWithoutResult(s -> {
-            store.insert(tenantId, orderId, to, sent ? "SENT" : "FAILED", clock.instant(),
-                    TenantContext.userId().orElse(null));
+            attempts.save(new PurchaseOrderEmail(tenantId, orderId, to, sent, TenantContext.userId().orElse(null),
+                    clock.instant()));
             audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.PURCHASE_ORDER, orderId,
                     (sent ? "Emailed " : "Could not email ") + order.docNo() + " to " + order.supplier().name()));
         });
         if (!sent) {
-            throw new MarunthagamException(HttpStatus.BAD_GATEWAY, "PURCHASE_ORDER_EMAIL_FAILED",
+            throw new MarunthagamException(ErrorKind.PROVIDER_FAILED, "PURCHASE_ORDER_EMAIL_FAILED",
                     "The order could not be emailed. Try again, or send it on WhatsApp.");
         }
         return emails(orderId);
     }
 
-    private String address(UUID tenantId, OrderDetail order) {
+    private String address(UUID tenantId, OrderDetailResponse order) {
         return contacts.find(tenantId, order.supplier().id()).map(PartyContact.Contact::email)
                 .filter(e -> !e.isBlank()).orElse(null);
     }
 
-    static String text(OrderDetail o, String business) {
+    static String text(OrderDetailResponse o, String business) {
         StringBuilder t = new StringBuilder("Dear ").append(o.supplier().name()).append(",\n\n")
                 .append("Please supply the following").append(business == null ? "" : " to " + business)
                 .append(" (").append(o.branchName()).append(").\n\n")
@@ -128,12 +128,12 @@ public class PurchaseOrderEmailService {
         return t.append("\nThank you.").append(business == null ? "" : "\n" + business).toString();
     }
 
-    private static String items(OrderDetail o) {
+    private static String items(OrderDetailResponse o) {
         return o.lines().stream().map(l -> l.lineNo() + ". " + l.itemName() + " - quantity " + plain(l.qty()) + ", rate " + plain(l.rate()))
                 .collect(java.util.stream.Collectors.joining("\n"));
     }
 
-    private static java.util.Map<String, String> values(OrderDetail o, String business) {
+    private static java.util.Map<String, String> values(OrderDetailResponse o, String business) {
         return EmailSender.values("supplier", o.supplier().name(), "deliverTo",
                 business == null ? o.branchName() : business + " (" + o.branchName() + ")", "business", business,
                 "orderNo", o.docNo(), "date", DAY.format(o.docDate()),

@@ -8,17 +8,17 @@ import java.util.List;
 import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.files.api.Attachments;
-import com.setupsworks.marunthagam.modules.files.api.Attachments.Attached;
 import com.setupsworks.marunthagam.modules.files.api.FileKind;
 import com.setupsworks.marunthagam.modules.files.api.StoredFileContent;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseEntryStore;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.PurchaseAttachmentResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.PurchaseAttachmentMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseInvoiceRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,31 +33,29 @@ public class PurchaseAttachmentService {
 
     static final String OWNER = "PURCHASE_INVOICE";
 
-    private final PurchaseEntryStore invoices;
+    private final PurchaseInvoiceRepository invoices;
     private final Attachments attachments;
     private final SettingsFacade settings;
-    private final PermissionChecker permissions;
+    private final PurchaseAttachmentMapper mapper;
     private final Clock clock;
 
-    PurchaseAttachmentService(PurchaseEntryStore invoices, Attachments attachments, SettingsFacade settings,
-            PermissionChecker permissions, Clock clock) {
+    PurchaseAttachmentService(PurchaseInvoiceRepository invoices, Attachments attachments, SettingsFacade settings,
+            PurchaseAttachmentMapper mapper, Clock clock) {
         this.clock = clock;
         this.invoices = invoices;
         this.attachments = attachments;
         this.settings = settings;
-        this.permissions = permissions;
+        this.mapper = mapper;
     }
 
     @Transactional(readOnly = true)
-    public List<Attached> list(UUID invoiceId) {
-        permissions.require(PurchaseEntryService.VIEW);
+    public List<PurchaseAttachmentResponse> list(UUID invoiceId) {
         exists(invoiceId);
-        return attachments.list(OWNER, invoiceId);
+        return attachments.list(OWNER, invoiceId).stream().map(mapper::toResponse).toList();
     }
 
     @Transactional
-    public Attached add(UUID invoiceId, String label, String name, byte[] bytes) {
-        permissions.require(PurchaseEntryService.CREATE);
+    public PurchaseAttachmentResponse add(UUID invoiceId, String label, String name, byte[] bytes) {
         exists(invoiceId);
         Set<FileKind> allowed = EnumSet.noneOf(FileKind.class);
         if (settings.flag("attachments.allow_pdf")) {
@@ -70,19 +68,17 @@ public class PurchaseAttachmentService {
         long max = settings.number("attachments.max_mb") * 1024L * 1024L;
         LocalDate retainUntil = LocalDate.now(clock.withZone(ZoneId.of("Asia/Kolkata")))
                 .plusYears(settings.number("attachments.retention_years"));
-        return attachments.add(OWNER, invoiceId, label, name, bytes, allowed, max, retainUntil);
+        return mapper.toResponse(attachments.add(OWNER, invoiceId, label, name, bytes, allowed, max, retainUntil));
     }
 
     @Transactional(readOnly = true)
     public StoredFileContent open(UUID invoiceId, UUID attachmentId) {
-        permissions.require(PurchaseEntryService.VIEW);
         exists(invoiceId);
         return attachments.open(OWNER, invoiceId, attachmentId).orElseThrow(PurchaseAttachmentService::missing);
     }
 
     @Transactional
     public void remove(UUID invoiceId, UUID attachmentId) {
-        permissions.require(PurchaseEntryService.CREATE);
         exists(invoiceId);
         if (!attachments.remove(OWNER, invoiceId, attachmentId, settings.flag("attachments.legal_hold"))) {
             throw missing();
@@ -90,12 +86,13 @@ public class PurchaseAttachmentService {
     }
 
     private void exists(UUID invoiceId) {
-        invoices.find(TenantContext.requireTenantId(), invoiceId, false).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist."));
+        if (!invoices.existsByTenantIdAndId(TenantContext.requireTenantId(), invoiceId)) {
+            throw PurchaseErrors.notFound("PURCHASE_INVOICE_NOT_FOUND", "This purchase invoice doesn't exist.");
+        }
     }
 
     private static MarunthagamException missing() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_ATTACHMENT_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PURCHASE_ATTACHMENT_NOT_FOUND",
                 "This attachment doesn't exist.");
     }
 }

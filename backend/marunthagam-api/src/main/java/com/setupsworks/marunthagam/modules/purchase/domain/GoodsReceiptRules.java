@@ -5,9 +5,8 @@ import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * The quantity, batch and date rules of a goods received note, free of Spring beans and the database so they
@@ -47,7 +46,7 @@ public final class GoodsReceiptRules {
     /** Parses a quantity (0 allowed); {@code field} (e.g. {@code lines[2].receivedQty}) names the input to mark. */
     public static BigDecimal qty(String text, String field) {
         if (text == null || !QTY.matcher(text).matches()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_QTY_INVALID", QTY_MESSAGE)
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_QTY_INVALID", QTY_MESSAGE)
                     .setProperty("field", field);
         }
         return new BigDecimal(text).setScale(QTY_SCALE, RoundingMode.UNNECESSARY);
@@ -55,7 +54,7 @@ public final class GoodsReceiptRules {
 
     public static BigDecimal mrp(String text, String field) {
         if (text == null || !MRP.matcher(text).matches() || new BigDecimal(text).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_MRP_INVALID", MRP_MESSAGE)
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_MRP_INVALID", MRP_MESSAGE)
                     .setProperty("field", field);
         }
         return new BigDecimal(text).setScale(MRP_SCALE, RoundingMode.UNNECESSARY);
@@ -65,7 +64,7 @@ public final class GoodsReceiptRules {
     public static String batchNo(String text, String field) {
         String t = clean(text);
         if (t == null || t.length() > BATCH_NO_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_BATCH_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_BATCH_INVALID",
                     "Enter the batch number, up to " + BATCH_NO_MAX + " characters.").setProperty("field", field);
         }
         return t;
@@ -77,17 +76,17 @@ public final class GoodsReceiptRules {
      */
     public static void checkQuantities(Quantities q, String linePath) {
         if (q.received().add(q.free()).add(q.damaged()).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_NOTHING_RECEIVED",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_NOTHING_RECEIVED",
                     "Enter a received, free or damaged quantity above 0 for this medicine.")
                     .setProperty("field", linePath + ".receivedQty");
         }
         if (q.damaged().compareTo(q.received()) > 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_DAMAGED_EXCEEDS_RECEIVED",
                     "Damaged quantity can't be more than the quantity received.")
                     .setProperty("field", linePath + ".damagedQty");
         }
         if (q.shortQty().signum() > 0 && q.excess().signum() > 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_SHORT_AND_EXCESS",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_SHORT_AND_EXCESS",
                     "A medicine can be short or excess, not both. Clear one of them.")
                     .setProperty("field", linePath + ".excessQty");
         }
@@ -96,11 +95,11 @@ public final class GoodsReceiptRules {
     /** Expiry must be after the manufacturing date; a manufacturing date can't be in the future. */
     public static void checkDates(LocalDate mfg, LocalDate expiry, LocalDate docDate, String linePath) {
         if (mfg != null && !expiry.isAfter(mfg)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_EXPIRY_BEFORE_MFG",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_EXPIRY_BEFORE_MFG",
                     "The expiry date must be after the manufacturing date.").setProperty("field", linePath + ".expiryDate");
         }
         if (mfg != null && mfg.isAfter(docDate)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_MFG_IN_FUTURE",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_MFG_IN_FUTURE",
                     "The manufacturing date can't be after today.").setProperty("field", linePath + ".mfgDate");
         }
     }
@@ -108,7 +107,7 @@ public final class GoodsReceiptRules {
     /** The supplier's challan date can't be after the receipt date. */
     public static void checkChallanDate(LocalDate challanDate, LocalDate docDate) {
         if (challanDate != null && challanDate.isAfter(docDate)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_CHALLAN_DATE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_CHALLAN_DATE_INVALID",
                     "The challan date can't be after today.").setProperty("field", "challanDate");
         }
     }

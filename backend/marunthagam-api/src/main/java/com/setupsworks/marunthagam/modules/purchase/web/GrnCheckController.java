@@ -4,21 +4,20 @@ import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptRules;
-import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.GrnCheckScanRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckDetailResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckPageResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckScanResultResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.GrnCheckService;
-import com.setupsworks.marunthagam.modules.purchase.service.GrnCheckService.Detail;
-import com.setupsworks.marunthagam.modules.purchase.service.GrnCheckService.ListPage;
-import com.setupsworks.marunthagam.modules.purchase.service.GrnCheckService.ScanResult;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.Pattern;
+
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -33,12 +32,13 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** GRN check-in (WHS-19). Thin: validates, calls the service. Permissions are checked in the service. */
+/** GRN check-in (WHS-19). Thin: validates, calls the service. Permissions are checked here. */
 @RestController
 @RequestMapping(path = "/api/v1/grn-checks", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "GRN checks", description = "Scan every medicine and batch of a goods received note and say which "
         + "rack it goes on. Status: OPEN, COMPLETED. Row outcome: MATCH, SHORT, OVER, UNEXPECTED. Quantities "
         + "are decimal text with 3 decimals.")
+@RequiresPermission("purchase.grn-check.view")
 class GrnCheckController {
 
     private final GrnCheckService service;
@@ -53,7 +53,7 @@ class GrnCheckController {
     @ApiResponse(responseCode = "400", description = "PURCHASE_GRN_CHECK_STATUS_INVALID")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    ListPage list(@RequestParam(required = false) @Size(max = 20) String status) {
+    GrnCheckPageResponse list(@RequestParam(required = false) @Size(max = 20) String status) {
         return service.list(status);
     }
 
@@ -63,7 +63,7 @@ class GrnCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_CHECK_NOT_FOUND (also another tenant's check)")
     @GetMapping("/{id}")
-    ResponseEntity<Detail> get(@PathVariable UUID id) {
+    ResponseEntity<GrnCheckDetailResponse> get(@PathVariable UUID id) {
         return ok(service.get(id));
     }
 
@@ -73,7 +73,7 @@ class GrnCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_CHECK_NOT_FOUND")
     @GetMapping("/by-receipt/{receiptId}")
-    ResponseEntity<Detail> byReceipt(@PathVariable UUID receiptId) {
+    ResponseEntity<GrnCheckDetailResponse> byReceipt(@PathVariable UUID receiptId) {
         return ok(service.forReceipt(receiptId));
     }
 
@@ -84,9 +84,10 @@ class GrnCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_NOT_FOUND (also another tenant's GRN)")
     @ApiResponse(responseCode = "422", description = "PURCHASE_GRN_CHECK_NOT_OPEN, PURCHASE_GRN_CHECK_BRANCH_INVALID")
+    @RequiresPermission("purchase.grn-check.manage")
     @PostMapping(path = "/by-receipt/{receiptId}")
-    ResponseEntity<Detail> start(@PathVariable UUID receiptId) {
-        Detail d = service.start(receiptId);
+    ResponseEntity<GrnCheckDetailResponse> start(@PathVariable UUID receiptId) {
+        GrnCheckDetailResponse d = service.start(receiptId);
         return ResponseEntity.status(HttpStatus.CREATED).location(URI.create("/api/v1/grn-checks/" + d.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
@@ -102,9 +103,10 @@ class GrnCheckController {
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_CHECK_NOT_FOUND, PURCHASE_GRN_CHECK_ITEM_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PURCHASE_GRN_CHECK_CLOSED")
     @ApiResponse(responseCode = "422", description = "PURCHASE_GRN_CHECK_RACK_UNKNOWN")
+    @RequiresPermission("purchase.grn-check.manage")
     @PostMapping(path = "/{id}/scans", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ScanResult scan(@PathVariable UUID id, @Valid @RequestBody ScanRequest r) {
-        return service.scan(id, new GrnCheckService.NewScan(r.code(), r.batchNo(), r.qty(), r.rackCode()));
+    GrnCheckScanResultResponse scan(@PathVariable UUID id, @Valid @RequestBody GrnCheckScanRequest r) {
+        return service.scan(id, r);
     }
 
     @Operation(summary = "Remove a scan",
@@ -114,8 +116,9 @@ class GrnCheckController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED, PURCHASE_GRN_CHECK_SCAN_NOT_YOURS")
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_CHECK_NOT_FOUND, PURCHASE_GRN_CHECK_SCAN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "PURCHASE_GRN_CHECK_CLOSED")
+    @RequiresPermission("purchase.grn-check.manage")
     @DeleteMapping("/{id}/scans/{scanId}")
-    ResponseEntity<Detail> removeScan(@PathVariable UUID id, @PathVariable UUID scanId) {
+    ResponseEntity<GrnCheckDetailResponse> removeScan(@PathVariable UUID id, @PathVariable UUID scanId) {
         return ok(service.removeScan(id, scanId));
     }
 
@@ -128,22 +131,15 @@ class GrnCheckController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_GRN_CHECK_CLOSED")
     @ApiResponse(responseCode = "422", description = "PURCHASE_GRN_CHECK_MISMATCH")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.grn-check.manage")
     @PostMapping("/{id}/complete")
-    ResponseEntity<Detail> complete(@PathVariable UUID id,
+    ResponseEntity<GrnCheckDetailResponse> complete(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        return ok(service.complete(id, ifMatch));
+        return ok(service.complete(id, Versions.fromIfMatch(ifMatch)));
     }
 
-    private static ResponseEntity<Detail> ok(Detail d) {
+    private static ResponseEntity<GrnCheckDetailResponse> ok(GrnCheckDetailResponse d) {
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(d.version())).body(d);
     }
 
-    @Schema(name = "GrnCheckScanRequest")
-    record ScanRequest(
-            @NotBlank @Size(max = 48) @Schema(description = "Barcode or item code, as the scanner reads it") String code,
-            @NotBlank @Size(max = GrnCheckRules.BATCH_MAX) String batchNo,
-            @NotBlank @Size(max = 20) @Schema(description = "Code of an active rack of the GRN's branch") String rackCode,
-            @Pattern(regexp = GoodsReceiptRules.QTY_PATTERN, message = GoodsReceiptRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text; leave out for 1") String qty) {
-    }
 }

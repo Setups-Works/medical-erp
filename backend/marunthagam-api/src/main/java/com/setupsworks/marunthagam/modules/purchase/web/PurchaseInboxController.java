@@ -1,27 +1,27 @@
 package com.setupsworks.marunthagam.modules.purchase.web;
 
-import java.io.IOException;
-import java.time.LocalDate;
+import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseInboxIntake;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.InboxReviewRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.InboxSettingsRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.InboxBillResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.InboxPageResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.InboxSettingsResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseInboxService;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseInboxService.InboxBill;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseInboxService.InboxPage;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseInboxService.InboxSettings;
+import com.setupsworks.marunthagam.security.RequiresPermission;
+
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
-import io.swagger.v3.oas.annotations.security.SecurityRequirements;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
+
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
+
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,39 +32,25 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-import org.springframework.web.multipart.MultipartFile;
 
-/** Supplier bills received by email (/purchase/inbox, PUR-21). Permission in the service. */
+/** Supplier bills received by email (/purchase/inbox, PUR-21). Permission is checked here. */
 @RestController
 @RequestMapping(path = "/api/v1", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Purchase inbox", description = "Distributor bills received by email, drafts to review.")
+@RequiresPermission("purchase.inbox.manage")
 class PurchaseInboxController {
 
-    record InboxSettingsRequest(@NotNull(message = "Choose a branch.") UUID branchId, Boolean newAddress) {
-    }
-
-    record InboxReviewRequest(@NotNull(message = "Choose a supplier.") UUID supplierId,
-            @Size(max = 40) String invoiceNo, LocalDate invoiceDate) {
-    }
-
-    record InboxReceived(int bills) {
-    }
-
     private final PurchaseInboxService service;
-    private final PurchaseInboxIntake intake;
 
-    PurchaseInboxController(PurchaseInboxService service, PurchaseInboxIntake intake) {
+    PurchaseInboxController(PurchaseInboxService service) {
         this.service = service;
-        this.intake = intake;
     }
 
     @Operation(summary = "The business's private bill address and the branch its drafts go to")
     @ApiResponse(responseCode = "200", description = "address is empty until set up")
     @GetMapping("/purchase-inbox")
-    InboxSettings getPurchaseInbox() {
+    InboxSettingsResponse getPurchaseInbox() {
         return service.settings();
     }
 
@@ -72,14 +58,14 @@ class PurchaseInboxController {
     @ApiResponse(responseCode = "200", description = "Saved")
     @ApiResponse(responseCode = "400", description = "PURCHASE_BRANCH_INVALID")
     @PutMapping(path = "/purchase-inbox", consumes = MediaType.APPLICATION_JSON_VALUE)
-    InboxSettings savePurchaseInbox(@Valid @RequestBody InboxSettingsRequest r) {
-        return service.save(r.branchId(), Boolean.TRUE.equals(r.newAddress()));
+    InboxSettingsResponse savePurchaseInbox(@Valid @RequestBody InboxSettingsRequest r) {
+        return service.save(r);
     }
 
     @Operation(summary = "Bills received by email, newest first")
     @ApiResponse(responseCode = "200", description = "One page")
     @GetMapping("/purchase-inbox/bills")
-    InboxPage listInboxBills(@RequestParam(required = false) String status,
+    InboxPageResponse listInboxBills(@RequestParam(required = false) String status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.list(status, page, size);
@@ -89,7 +75,7 @@ class PurchaseInboxController {
     @ApiResponse(responseCode = "200", description = "ETag = its version")
     @ApiResponse(responseCode = "404", description = "PURCHASE_INBOX_BILL_NOT_FOUND")
     @GetMapping("/purchase-inbox/bills/{id}")
-    InboxBill getInboxBill(@PathVariable UUID id) {
+    InboxBillResponse getInboxBill(@PathVariable UUID id) {
         return service.get(id);
     }
 
@@ -102,7 +88,7 @@ class PurchaseInboxController {
         return ResponseEntity.ok().contentType(MediaType.parseMediaType(file.info().kind().contentType()))
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         ContentDisposition.attachment().filename(file.info().originalName(),
-                                java.nio.charset.StandardCharsets.UTF_8).build().toString())
+                                StandardCharsets.UTF_8).build().toString())
                 .body(file.bytes());
     }
 
@@ -111,32 +97,18 @@ class PurchaseInboxController {
     @ApiResponse(responseCode = "200", description = "DRAFTED, or NEEDS_REVIEW with reasons")
     @ApiResponse(responseCode = "409", description = "PURCHASE_INBOX_STATUS_CONFLICT, COMMON_VERSION_CONFLICT")
     @PostMapping(path = "/purchase-inbox/bills/{id}/review", consumes = MediaType.APPLICATION_JSON_VALUE)
-    InboxBill reviewInboxBill(@PathVariable UUID id,
+    InboxBillResponse reviewInboxBill(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody InboxReviewRequest r) {
-        return service.review(id, r.supplierId(), r.invoiceNo(), r.invoiceDate(), Versions.fromIfMatch(ifMatch));
+        return service.review(id, r, Versions.fromIfMatch(ifMatch));
     }
 
     @Operation(summary = "Set a bill aside", description = "If-Match: the bill's version.")
     @ApiResponse(responseCode = "200", description = "DISMISSED")
     @ApiResponse(responseCode = "409", description = "PURCHASE_INBOX_STATUS_CONFLICT, COMMON_VERSION_CONFLICT")
     @PostMapping("/purchase-inbox/bills/{id}/dismiss")
-    InboxBill dismissInboxBill(@PathVariable UUID id,
+    InboxBillResponse dismissInboxBill(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         return service.dismiss(id, Versions.fromIfMatch(ifMatch));
-    }
-
-    @Operation(summary = "The mail provider posts a received email here",
-            description = "multipart: email = the raw MIME message; recipient (optional). Header "
-                    + "X-Meno-Inbound-Secret. 404 for a wrong secret or an unknown address, so neither can be probed.")
-    @SecurityRequirements
-    @ApiResponse(responseCode = "202", description = "Kept")
-    @PostMapping(path = "/public/purchase-inbox/mail", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @ResponseStatus(HttpStatus.ACCEPTED)
-    InboxReceived receivePurchaseMail(
-            @RequestHeader(value = "X-Meno-Inbound-Secret", required = false) String secret,
-            @RequestParam(required = false) String recipient, @RequestPart("email") MultipartFile email)
-            throws IOException {
-        return new InboxReceived(intake.receive(secret, recipient, email.getBytes()));
     }
 }

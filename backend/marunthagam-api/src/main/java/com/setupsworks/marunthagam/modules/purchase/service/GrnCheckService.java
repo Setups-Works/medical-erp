@@ -3,41 +3,57 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.identity.api.UserBranches;
+import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceipt;
+import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptLine;
 import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptRules;
-import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules;
+import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptStatus;
+import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheck;
 import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules.Expected;
 import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules.Key;
 import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules.Outcome;
 import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules.Row;
 import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules.Scanned;
-import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore.Check;
-import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore.ItemRef;
-import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore.RackRef;
-import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckStore.Scan;
+import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckRules;
+import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckScan;
+import com.setupsworks.marunthagam.modules.purchase.domain.GrnCheckStatus;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseItem;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseRack;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.GrnCheckScanRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckDetailResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckPageResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckRowResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckScanResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GrnCheckScanResultResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.GrnCheckMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptLineRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.GrnCheckScanRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseItemRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseRackRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseStaffRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -62,22 +78,35 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class GrnCheckService {
 
-    public static final String VIEW = "purchase.grn-check.view";
-    public static final String MANAGE = "purchase.grn-check.manage";
     /** Whoever holds the GRN manage permission may remove someone else's scan. */
-    private static final String SUPERVISE = GoodsReceiptService.MANAGE;
+    private static final String SUPERVISE = "purchase.grn.manage";
 
-    private final GrnCheckStore store;
-    private final GoodsReceiptStore receipts;
+    private static final int LIST_MAX = 200;
+    private final GrnCheckRepository checks;
+    private final GrnCheckScanRepository scanRows;
+    private final GoodsReceiptRepository receipts;
+    private final GoodsReceiptLineRepository receiptLines;
+    private final PurchaseItemRepository items;
+    private final PurchaseRackRepository rackRows;
+    private final PurchaseStaffRepository staff;
+    private final GrnCheckMapper mapper;
     private final UserBranches userBranches;
     private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    GrnCheckService(GrnCheckStore store, GoodsReceiptStore receipts, UserBranches userBranches,
+    GrnCheckService(GrnCheckRepository checks, GrnCheckScanRepository scanRows, GoodsReceiptRepository receipts,
+            GoodsReceiptLineRepository receiptLines, PurchaseItemRepository items, PurchaseRackRepository rackRows,
+            PurchaseStaffRepository staff, GrnCheckMapper mapper, UserBranches userBranches,
             PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+        this.checks = checks;
+        this.scanRows = scanRows;
         this.receipts = receipts;
+        this.receiptLines = receiptLines;
+        this.items = items;
+        this.rackRows = rackRows;
+        this.staff = staff;
+        this.mapper = mapper;
         this.userBranches = userBranches;
         this.permissions = permissions;
         this.audit = audit;
@@ -86,73 +115,32 @@ public class GrnCheckService {
 
     // ------------------------------------------------------------------ what the screens receive
 
-    @Schema(name = "GrnCheckSummary")
-    public record Summary(UUID id, UUID receiptId, String receiptNo, String supplierName, String status,
-            Instant startedAt, Instant completedAt, long version) {
-    }
-
-    @Schema(name = "GrnCheckRow")
-    public record RowView(UUID itemId, String itemCode, String itemName, String batchNo, String expected,
-            String scanned, String outcome, List<String> racks) {
-    }
-
-    @Schema(name = "GrnCheckScan")
-    public record ScanView(UUID id, UUID itemId, String itemCode, String itemName, String batchNo, String qty,
-            UUID rackId, String rackCode, UUID scannedBy, String scannedByName, Instant scannedAt) {
-    }
-
-    @Schema(name = "GrnCheckRack")
-    public record RackOption(UUID id, String code, String name) {
-    }
-
-    @Schema(name = "GrnCheckDetail")
-    public record Detail(UUID id, UUID receiptId, String receiptNo, String receiptStatus, String supplierName,
-            String status, Instant startedAt, Instant completedAt, String completedByName, long version,
-            boolean allMatch, List<String> checkers, List<RowView> rows, List<ScanView> scans,
-            List<RackOption> racks) {
-    }
-
-    @Schema(name = "GrnCheckScanResult")
-    public record ScanResult(Detail check, ScanView scan, String outcome, String message) {
-    }
-
-    @Schema(name = "GrnCheckPage")
-    public record ListPage(List<Summary> items) {
-    }
-
-    public record NewScan(String code, String batchNo, String qty, String rackCode) {
-    }
-
     // ------------------------------------------------------------------ reads
 
     @Transactional(readOnly = true)
-    public ListPage list(String status) {
-        permissions.require(VIEW);
+    public GrnCheckPageResponse list(String status) {
         UUID tenantId = TenantContext.requireTenantId();
         String s = status == null || status.isBlank() ? null : status.trim().toUpperCase(Locale.ROOT);
         if (s != null && !Set.of("OPEN", "COMPLETED").contains(s)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_CHECK_STATUS_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_CHECK_STATUS_INVALID",
                     "Status must be OPEN or COMPLETED.").setProperty("field", "status");
         }
-        return new ListPage(store.list(tenantId, s, 200).stream()
-                .map(c -> new Summary(c.id(), c.receiptId(), c.receiptNo(), c.supplierName(), c.status(), c.startedAt(),
-                        c.completedAt(), c.version())).toList());
+        return new GrnCheckPageResponse(checks.findNewest(tenantId, s == null ? List.of(GrnCheckStatus.values())
+                : List.of(GrnCheckStatus.valueOf(s)), Limit.of(LIST_MAX)).stream().map(mapper::toSummary).toList());
     }
 
     @Transactional(readOnly = true)
-    public Detail get(UUID id) {
-        permissions.require(VIEW);
+    public GrnCheckDetailResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return detail(tenantId, find(tenantId, id, false));
+        return detail(tenantId, find(tenantId, id));
     }
 
     /** The check of a GRN, or 404 when nobody has started one. */
     @Transactional(readOnly = true)
-    public Detail forReceipt(UUID receiptId) {
-        permissions.require(VIEW);
+    public GrnCheckDetailResponse forReceipt(UUID receiptId) {
         UUID tenantId = TenantContext.requireTenantId();
-        return store.findByReceipt(tenantId, receiptId).map(c -> detail(tenantId, c)).orElseThrow(() ->
-                new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_GRN_CHECK_NOT_FOUND",
+        return checks.findByTenantIdAndReceiptId(tenantId, receiptId).map(c -> detail(tenantId, c)).orElseThrow(() ->
+                new MarunthagamException(ErrorKind.NOT_FOUND, "PURCHASE_GRN_CHECK_NOT_FOUND",
                         "Nobody has started checking this goods received note."));
     }
 
@@ -160,128 +148,123 @@ public class GrnCheckService {
 
     /** Opens the check of a GRN; if one is already open it is returned (so two checkers share it). */
     @Transactional
-    public Detail start(UUID receiptId) {
-        permissions.require(MANAGE);
+    public GrnCheckDetailResponse start(UUID receiptId) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        Check earlier = store.findByReceipt(tenantId, receiptId).orElse(null);
+        // Two checkers opening it at the same moment wait here, so the second one finds the first one's check.
+        GoodsReceipt grn = receipts.findForUpdate(tenantId, receiptId).orElseThrow(() ->
+                new MarunthagamException(ErrorKind.NOT_FOUND, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist."));
+        GrnCheck earlier = checks.findByTenantIdAndReceiptId(tenantId, receiptId).orElse(null);
         if (earlier != null) {
             return detail(tenantId, earlier);
         }
-        GoodsReceiptStore.Header grn = receipts.find(tenantId, receiptId, true).orElseThrow(() ->
-                new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_GRN_NOT_FOUND", "This goods received note doesn't exist."));
-        if (!"DRAFT".equals(grn.status())) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_CHECK_NOT_OPEN",
+        if (grn.getStatus() != GoodsReceiptStatus.DRAFT) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_CHECK_NOT_OPEN",
                     "Only a goods received note that is not cancelled can be checked. This one is "
-                            + grn.status().toLowerCase(Locale.ROOT) + ".");
+                            + grn.getStatus().name().toLowerCase(Locale.ROOT) + ".");
         }
-        requireBranch(tenantId, grn.branchId());
-        UUID id;
-        try {
-            id = store.insert(tenantId, grn.branchId(), receiptId, userId, clock.instant());
-        } catch (DuplicateKeyException e) { // another checker opened it at the same moment
-            return detail(tenantId, store.findByReceipt(tenantId, receiptId).orElseThrow(() -> e));
-        }
-        Detail created = detail(tenantId, find(tenantId, id, false));
+        requireBranch(tenantId, grn.getBranch().getId());
+        GrnCheck check = checks.saveAndFlush(new GrnCheck(tenantId, grn, userId, clock.instant()));
+        UUID id = check.getId();
+        GrnCheckDetailResponse created = detail(tenantId, check);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.GRN_CHECK, id,
-                "Started checking goods received note " + grn.docNo())
+                "Started checking goods received note " + grn.getDocNo())
                 .after(Map.of("receiptId", receiptId.toString(), "status", "OPEN")));
         return created;
     }
 
     @Transactional
-    public ScanResult scan(UUID id, NewScan cmd) {
-        permissions.require(MANAGE);
+    public GrnCheckScanResultResponse scan(UUID id, GrnCheckScanRequest cmd) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        Check check = find(tenantId, id, true);
+        GrnCheck check = forUpdate(tenantId, id);
         requireOpen(check);
         String code = cmd.code() == null ? "" : cmd.code().trim();
         if (code.isEmpty() || code.length() > 48) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_CHECK_CODE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_CHECK_CODE_INVALID",
                     "Scan the barcode or type the item code (up to 48 characters).").setProperty("field", "code");
         }
         String batch = cmd.batchNo() == null ? "" : cmd.batchNo().trim();
         if (batch.isEmpty() || batch.length() > GrnCheckRules.BATCH_MAX) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_CHECK_BATCH_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_CHECK_BATCH_INVALID",
                     "Enter the batch number, up to " + GrnCheckRules.BATCH_MAX + " characters.")
                     .setProperty("field", "batchNo");
         }
         String rackCode = cmd.rackCode() == null ? "" : cmd.rackCode().trim().toUpperCase(Locale.ROOT);
         if (rackCode.isEmpty() || rackCode.length() > 20) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_CHECK_RACK_REQUIRED",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_CHECK_RACK_REQUIRED",
                     "Choose the rack these packs go on.").setProperty("field", "rackCode");
         }
         BigDecimal qty = GoodsReceiptRules.qty(cmd.qty() == null || cmd.qty().isBlank() ? "1" : cmd.qty(), "qty");
         if (qty.signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_QTY_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_GRN_QTY_INVALID",
                     "Enter a quantity above 0 and below 100000, with up to 3 decimals.").setProperty("field", "qty");
         }
-        ItemRef item = store.itemByCode(tenantId, code).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
+        PurchaseItem item = items.findIdByCode(tenantId, code).flatMap(i -> items.findByTenantIdAndId(tenantId, i)).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND,
                 "PURCHASE_GRN_CHECK_ITEM_NOT_FOUND", "No medicine has this barcode or code.")
                 .setProperty("field", "code"));
-        RackRef rack = store.activeRackByCode(tenantId, check.branchId(), rackCode).orElseThrow(() ->
-                new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_CHECK_RACK_UNKNOWN",
+        PurchaseRack rack = rackRows.findByTenantIdAndBranchIdAndCodeAndActiveTrue(tenantId, check.getBranchId(), rackCode).orElseThrow(() ->
+                new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_CHECK_RACK_UNKNOWN",
                         "Rack " + rackCode + " is not an active rack of this branch.").setProperty("field", "rackCode"));
-        UUID scanId = store.insertScan(tenantId, check.branchId(), id, item.id(), batch, qty, rack.id(), userId,
-                clock.instant());
-        store.touch(tenantId, id, userId, clock.instant());
-        Detail after = detail(tenantId, find(tenantId, id, false));
-        Key key = new Key(item.id(), batch);
-        RowView row = after.rows().stream()
+        UUID scanId = scanRows.save(new GrnCheckScan(check, item, batch, qty, rack, userId, clock.instant())).getId();
+        check.scansChanged(userId, clock.instant());
+        checks.flush();
+        GrnCheckDetailResponse after = detail(tenantId, check);
+        Key key = new Key(item.getId(), batch);
+        GrnCheckRowResponse row = after.rows().stream()
                 .filter(r -> new Key(r.itemId(), r.batchNo()).equals(key)).findFirst().orElseThrow();
-        ScanView scan = after.scans().stream().filter(s -> s.id().equals(scanId)).findFirst().orElseThrow();
+        GrnCheckScanResponse scan = after.scans().stream().filter(s -> s.id().equals(scanId)).findFirst().orElseThrow();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.GRN_CHECK, id,
-                "Scanned " + item.name() + " batch " + batch + " onto rack " + rack.code() + " for goods received note "
-                        + check.receiptNo())
-                .after(Map.of("itemId", item.id().toString(), "batchNo", batch, "qty", qty(qty), "rack", rack.code(),
+                "Scanned " + item.getName() + " batch " + batch + " onto rack " + rack.getCode() + " for goods received note "
+                        + check.getReceipt().getDocNo())
+                .after(Map.of("itemId", item.getId().toString(), "batchNo", batch, "qty", qty(qty), "rack", rack.getCode(),
                         "outcome", row.outcome())));
-        return new ScanResult(after, scan, row.outcome(), message(row));
+        return new GrnCheckScanResultResponse(after, scan, row.outcome(), message(row));
     }
 
     @Transactional
-    public Detail removeScan(UUID id, UUID scanId) {
-        permissions.require(MANAGE);
+    public GrnCheckDetailResponse removeScan(UUID id, UUID scanId) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        Check check = find(tenantId, id, true);
+        GrnCheck check = forUpdate(tenantId, id);
         requireOpen(check);
-        Scan scan = store.findScan(tenantId, id, scanId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
+        GrnCheckScan scan = scanRows.findByTenantIdAndCheckIdAndId(tenantId, id, scanId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND,
                 "PURCHASE_GRN_CHECK_SCAN_NOT_FOUND", "This scan doesn't exist."));
-        if (!scan.scannedBy().equals(userId) && !permissions.has(SUPERVISE)) {
-            throw new MarunthagamException(HttpStatus.FORBIDDEN, "PURCHASE_GRN_CHECK_SCAN_NOT_YOURS",
+        if (!scan.getScannedBy().equals(userId) && !permissions.has(SUPERVISE)) {
+            throw new MarunthagamException(ErrorKind.FORBIDDEN, "PURCHASE_GRN_CHECK_SCAN_NOT_YOURS",
                     "Only the person who scanned this, or a manager, can remove it.");
         }
-        store.deleteScan(tenantId, scanId);
-        store.touch(tenantId, id, userId, clock.instant());
+        scanRows.delete(scan);
+        check.scansChanged(userId, clock.instant());
+        checks.flush();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.GRN_CHECK, id,
-                "Removed a scan of " + scan.itemName() + " from the check of goods received note " + check.receiptNo())
-                .before(Map.of("itemId", scan.itemId().toString(), "batchNo", scan.batchNo(), "qty", qty(scan.qty()),
-                        "rack", scan.rackCode())));
-        return detail(tenantId, find(tenantId, id, false));
+                "Removed a scan of " + scan.getItem().getName() + " from the check of goods received note " + check.getReceipt().getDocNo())
+                .before(Map.of("itemId", scan.getItem().getId().toString(), "batchNo", scan.getBatchNo(), "qty", qty(scan.getQty()),
+                        "rack", scan.getRack().getCode())));
+        return detail(tenantId, find(tenantId, id));
     }
 
     @Transactional
-    public Detail complete(UUID id, String ifMatch) {
-        permissions.require(MANAGE);
+    public GrnCheckDetailResponse complete(UUID id, long version) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        Check check = find(tenantId, id, true);
-        if (Versions.fromIfMatch(ifMatch) != check.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        GrnCheck check = forUpdate(tenantId, id);
+        if (version != check.getVersion()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
         requireOpen(check);
-        receipts.find(tenantId, check.receiptId(), true); // no edit of the note while its lines are compared
-        Detail now = detail(tenantId, check);
+        receipts.findForUpdate(tenantId, check.getReceipt().getId()); // no edit of the note while its lines are compared
+        GrnCheckDetailResponse now = detail(tenantId, check);
         if (!now.allMatch()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_CHECK_MISMATCH",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_CHECK_MISMATCH",
                     "Some medicines don't match the goods received note. Fix the shortages and extras before completing.");
         }
-        store.markCompleted(tenantId, id, userId, clock.instant());
-        Detail after = detail(tenantId, find(tenantId, id, false));
+        check.complete(userId, clock.instant());
+        checks.flush();
+        GrnCheckDetailResponse after = detail(tenantId, check);
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.GRN_CHECK, id,
-                "Completed the check of goods received note " + check.receiptNo()).before(Map.of("status", "OPEN"))
+                "Completed the check of goods received note " + check.getReceipt().getDocNo()).before(Map.of("status", "OPEN"))
                 .after(Map.of("status", "COMPLETED", "checkers", String.join(", ", after.checkers()))));
         return after;
     }
@@ -291,61 +274,75 @@ public class GrnCheckService {
     private void requireBranch(UUID tenantId, UUID branchId) {
         Set<UUID> usable = userBranches.usable(tenantId, TenantContext.userId().orElse(null), List.of(branchId));
         if (!usable.contains(branchId)) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_GRN_CHECK_BRANCH_INVALID",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PURCHASE_GRN_CHECK_BRANCH_INVALID",
                     "This goods received note belongs to a branch you don't work at.");
         }
     }
 
-    private static void requireOpen(Check c) {
-        if (!"OPEN".equals(c.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_GRN_CHECK_CLOSED", "This check is already completed.");
+    private static void requireOpen(GrnCheck c) {
+        if (!c.isOpen()) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "PURCHASE_GRN_CHECK_CLOSED", "This check is already completed.");
         }
     }
 
-    private Check find(UUID tenantId, UUID id, boolean forUpdate) {
-        return store.find(tenantId, id, forUpdate).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist."));
+    private GrnCheck find(UUID tenantId, UUID id) {
+        return checks.findByTenantIdAndId(tenantId, id).orElseThrow(GrnCheckService::notFound);
     }
 
-    private Detail detail(UUID tenantId, Check c) {
-        List<GoodsReceiptStore.Line> lines = receipts.lines(tenantId, c.receiptId());
-        List<Scan> scans = store.scans(tenantId, c.id());
-        Map<Key, String[]> names = new LinkedHashMap<>();
+    private GrnCheck forUpdate(UUID tenantId, UUID id) {
+        return checks.findForUpdate(tenantId, id).orElseThrow(GrnCheckService::notFound);
+    }
+
+    private static MarunthagamException notFound() {
+        return PurchaseErrors.notFound("PURCHASE_GRN_CHECK_NOT_FOUND", "This GRN check doesn't exist.");
+    }
+
+    private GrnCheckDetailResponse detail(UUID tenantId, GrnCheck c) {
+        List<GoodsReceiptLine> lines = receiptLines.findLines(tenantId, c.getReceipt().getId());
+        List<GrnCheckScan> scans = scanRows.findScans(tenantId, c.getId());
+        Map<Key, PurchaseItem> medicines = new LinkedHashMap<>();
         Map<Key, String> batchShown = new LinkedHashMap<>();
         lines.forEach(l -> {
-            Key k = new Key(l.itemId(), l.batchNo());
-            names.put(k, new String[] {l.itemCode(), l.itemName()});
-            batchShown.put(k, l.batchNo());
+            medicines.put(key(l), l.getItem());
+            batchShown.put(key(l), l.getBatchNo());
         });
         scans.forEach(s -> {
-            Key k = new Key(s.itemId(), s.batchNo());
-            names.putIfAbsent(k, new String[] {s.itemCode(), s.itemName()});
-            batchShown.putIfAbsent(k, s.batchNo());
+            medicines.putIfAbsent(key(s), s.getItem());
+            batchShown.putIfAbsent(key(s), s.getBatchNo());
         });
-        List<Expected> expected = lines.stream().map(l -> new Expected(new Key(l.itemId(), l.batchNo()),
-                GrnCheckRules.toShelve(l.receivedQty(), l.freeQty(), l.damagedQty()))).toList();
-        List<Row> rows = GrnCheckRules.reconcile(expected,
-                scans.stream().map(s -> new Scanned(new Key(s.itemId(), s.batchNo()), s.qty())).toList());
-        List<RowView> views = rows.stream().map(r -> {
-            Set<String> racks = new LinkedHashSet<>();
-            scans.stream().filter(s -> new Key(s.itemId(), s.batchNo()).equals(r.key())).forEach(s -> racks.add(s.rackCode()));
-            String[] n = names.get(r.key());
-            return new RowView(r.key().itemId(), n[0], n[1], batchShown.get(r.key()), qty(r.expected()),
-                    qty(r.scanned()), r.outcome().name(), List.copyOf(racks));
-        }).toList();
-        List<String> checkers = scans.stream().map(Scan::scannedByName).filter(n -> n != null).distinct().toList();
-        List<ScanView> scanViews = scans.stream().map(s -> new ScanView(s.id(), s.itemId(), s.itemCode(), s.itemName(),
-                s.batchNo(), qty(s.qty()), s.rackId(), s.rackCode(), s.scannedBy(), s.scannedByName(), s.scannedAt()))
-                .toList();
-        List<RackOption> racks = "OPEN".equals(c.status())
-                ? store.activeRacks(tenantId, c.branchId()).stream().map(r -> new RackOption(r.id(), r.code(), r.name())).toList()
-                : List.of();
-        return new Detail(c.id(), c.receiptId(), c.receiptNo(), c.receiptStatus(), c.supplierName(), c.status(),
-                c.startedAt(), c.completedAt(), c.completedByName(), c.version(), GrnCheckRules.allMatch(rows),
-                checkers, views, scanViews, racks);
+        List<Row> rows = GrnCheckRules.reconcile(
+                lines.stream().map(l -> new Expected(key(l),
+                        GrnCheckRules.toShelve(l.getReceivedQty(), l.getFreeQty(), l.getDamagedQty()))).toList(),
+                scans.stream().map(s -> new Scanned(key(s), s.getQty())).toList());
+        List<GrnCheckRowResponse> views = rows.stream().map(r -> mapper.toRow(r, medicines.get(r.key()),
+                batchShown.get(r.key()), scans.stream().filter(s -> key(s).equals(r.key()))
+                        .map(s -> s.getRack().getCode()).distinct().toList())).toList();
+        Map<UUID, String> names = names(tenantId, c, scans);
+        return mapper.toDetail(c, names.get(c.getCompletedBy()), GrnCheckRules.allMatch(rows),
+                scans.stream().map(s -> names.get(s.getScannedBy())).filter(Objects::nonNull).distinct().toList(),
+                views, scans.stream().map(s -> mapper.toScan(s, names.get(s.getScannedBy()))).toList(),
+                c.isOpen() ? rackRows.findByTenantIdAndBranchIdAndActiveTrueOrderByCode(tenantId, c.getBranchId())
+                        .stream().map(mapper::toRack).toList() : List.of());
     }
 
-    private static String message(RowView r) {
+    private Map<UUID, String> names(UUID tenantId, GrnCheck c, List<GrnCheckScan> scans) {
+        Set<UUID> ids = scans.stream().map(GrnCheckScan::getScannedBy).collect(Collectors.toCollection(HashSet::new));
+        if (c.getCompletedBy() != null) {
+            ids.add(c.getCompletedBy());
+        }
+        Map<UUID, String> names = new HashMap<>();
+        staff.findByTenantIdAndIdIn(tenantId, ids).forEach(p -> names.put(p.getId(), p.getFullName()));
+        return names;
+    }
+
+    private static Key key(GoodsReceiptLine l) {
+        return new Key(l.getItem().getId(), l.getBatchNo());
+    }
+
+    private static Key key(GrnCheckScan s) {
+        return new Key(s.getItem().getId(), s.getBatchNo());
+    }
+    private static String message(GrnCheckRowResponse r) {
         return switch (Outcome.valueOf(r.outcome())) {
             case MATCH -> r.itemName() + " batch " + r.batchNo() + " matches the note (" + r.scanned() + ").";
             case SHORT -> r.itemName() + " batch " + r.batchNo() + ": " + r.scanned() + " of " + r.expected()

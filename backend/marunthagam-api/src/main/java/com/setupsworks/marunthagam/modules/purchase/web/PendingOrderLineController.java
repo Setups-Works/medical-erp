@@ -3,8 +3,9 @@ package com.setupsworks.marunthagam.modules.purchase.web;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.purchase.dto.response.PendingOrderLinePageResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.PendingOrderLineService;
-import com.setupsworks.marunthagam.modules.purchase.service.PendingOrderLineService.PendingOrderLinePage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -20,10 +21,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Pending purchase order lines (PUR-19, /purchase/orders/merge). Permission is checked in the service. */
+/** Pending purchase order lines (PUR-19, /purchase/orders/merge). Permission is checked here. */
 @RestController
 @RequestMapping(path = "/api/v1/purchase-orders/pending-lines", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Purchase orders")
+@RequiresPermission("purchase.order.view")
 class PendingOrderLineController {
 
     private final PendingOrderLineService service;
@@ -41,7 +43,7 @@ class PendingOrderLineController {
     @ApiResponse(responseCode = "400", description = "PURCHASE_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    PendingOrderLinePage listPendingOrderLines(@RequestParam(required = false) UUID supplierId,
+    PendingOrderLinePageResponse listPendingOrderLines(@RequestParam(required = false) UUID supplierId,
             @RequestParam(required = false) UUID branchId, @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @Size(max = 100) List<UUID> orderId,
             @RequestParam(defaultValue = "0") @Min(0) int page,

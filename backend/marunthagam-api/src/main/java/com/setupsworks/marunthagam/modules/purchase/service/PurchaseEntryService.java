@@ -4,18 +4,26 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.DateTimeException;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.time.ZoneId;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
-import java.util.UUID;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
+import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
@@ -29,20 +37,32 @@ import com.setupsworks.marunthagam.modules.purchase.api.PurchasePosted;
 import com.setupsworks.marunthagam.modules.purchase.api.PurchaseReversed;
 import com.setupsworks.marunthagam.modules.purchase.api.PurchaseTax;
 import com.setupsworks.marunthagam.modules.purchase.domain.LandedCost;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseInvoice;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseItem;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseLine.Content;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseLine;
+import com.setupsworks.marunthagam.modules.purchase.domain.RateContract;
 import com.setupsworks.marunthagam.modules.purchase.domain.RateContractRules;
-import com.setupsworks.marunthagam.modules.purchase.repository.RateContractStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseEntryStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseEntryStore.Header;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseEntryStore.ItemFacts;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseEntryLineRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseEntryRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseReverseRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.PurchaseEntryDetailResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.PurchaseEntryMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseBranchRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseInvoiceRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseItemRepository.EntryFacts;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseItemRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseLineRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseSupplierRepository.TaxFacts;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseSupplierRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.RateContractRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
+import com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -60,10 +80,6 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class PurchaseEntryService {
 
-    public static final String VIEW = "purchase.invoice.view";
-    public static final String CREATE = "purchase.invoice.create";
-    public static final String POST = "purchase.invoice.post";
-    public static final String REVERSE = "purchase.invoice.reverse";
 
     static final String DOC_TYPE = "PUR";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
@@ -75,8 +91,13 @@ public class PurchaseEntryService {
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
     private static final BigDecimal HUNDRED = new BigDecimal("100");
 
-    private final PurchaseEntryStore store;
-    private final RateContractStore contracts;
+    private final PurchaseInvoiceRepository invoices;
+    private final PurchaseLineRepository lineRows;
+    private final PurchaseItemRepository itemRows;
+    private final PurchaseSupplierRepository supplierRows;
+    private final PurchaseBranchRepository branchRows;
+    private final RateContractRepository contracts;
+    private final PurchaseEntryMapper mapper;
     private final PurchaseOrderService orders;
     private final PurchaseOrderProperties limits;
     private final PurchaseTax tax;
@@ -86,18 +107,25 @@ public class PurchaseEntryService {
     private final FinancialYearLookup years;
     private final NumberSeriesFacade numbers;
     private final SettingsFacade settings;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
     private final ApplicationEventPublisher events;
 
-    private final com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit inputCredit;
-    PurchaseEntryService(PurchaseEntryStore store, RateContractStore contracts, PurchaseOrderService orders, PurchaseOrderProperties limits,
+    private final InputTaxCredit inputCredit;
+    PurchaseEntryService(PurchaseInvoiceRepository invoices, PurchaseLineRepository lineRows,
+            PurchaseItemRepository itemRows, PurchaseSupplierRepository supplierRows,
+            PurchaseBranchRepository branchRows, RateContractRepository contracts, PurchaseEntryMapper mapper,
+            PurchaseOrderService orders, PurchaseOrderProperties limits,
             PurchaseTax tax, TaxRateDirectory taxRates, UnitConversions conversions, StockReceipts stock,
             FinancialYearLookup years, NumberSeriesFacade numbers, SettingsFacade settings,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock, ApplicationEventPublisher events, com.setupsworks.marunthagam.modules.tenancy.api.InputTaxCredit inputCredit) {
+            AuditRecorder audit, Clock clock, ApplicationEventPublisher events, InputTaxCredit inputCredit) {
         this.inputCredit = inputCredit;
-        this.store = store;
+        this.invoices = invoices;
+        this.lineRows = lineRows;
+        this.itemRows = itemRows;
+        this.supplierRows = supplierRows;
+        this.branchRows = branchRows;
+        this.mapper = mapper;
         this.contracts = contracts;
         this.orders = orders;
         this.limits = limits;
@@ -108,80 +136,35 @@ public class PurchaseEntryService {
         this.years = years;
         this.numbers = numbers;
         this.settings = settings;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
         this.events = events;
     }
 
-    /** One line as typed: money and quantities are decimal text, expiry is MM/YYYY. Prices are per pack. */
-    public record PurchaseLineInput(UUID itemId, String batchNo, String expiry, String qty, String freeQty,
-            String rate, String mrp, String ptr, String pts, String sellingRate, String schemePct,
-            String discountPct, String cashDiscountPct, String specialDiscountPct) {
-
-        /** A line without cash or special discount (inbox drafts). */
-        public PurchaseLineInput(UUID itemId, String batchNo, String expiry, String qty, String freeQty, String rate,
-                String mrp, String ptr, String pts, String sellingRate, String schemePct, String discountPct) {
-            this(itemId, batchNo, expiry, qty, freeQty, rate, mrp, ptr, pts, sellingRate, schemePct, discountPct, null, null);
-        }
-    }
-
-    public record PurchaseEntry(UUID supplierId, UUID branchId, String supplierInvoiceNo,
-            LocalDate supplierInvoiceDate, String notes, String freight, String otherCharges,
-            List<PurchaseLineInput> lines) {
-    }
-
-    public record PurchaseEntryLine(int lineNo, UUID itemId, String itemCode, String itemName, String batchNo,
-            String expiry, String qty, String freeQty, String rate, String mrp, String ptr, String pts,
-            String sellingRate, String schemePct, String discountPct, String cashDiscountPct, String specialDiscountPct,
-            String gstRate, String taxable, String cgst,
-            String sgst, String igst, String total) {
-    }
-
-    public record PurchaseEntryDetail(UUID id, UUID branchId, String branchName, String docNo, LocalDate docDate,
-            UUID supplierId, String supplierName, String supplierInvoiceNo, LocalDate supplierInvoiceDate,
-            String status, String notes, String taxable, String cgst, String sgst, String igst, String discount,
-            String freight, String otherCharges, String roundOff, String grandTotal, Instant postedAt, Instant reversedAt, String reverseReason,
-            long version, List<PurchaseEntryLine> lines, List<RateContractRules.Deviation> deviations,
-            List<String> possibleDuplicates, String supplierGstWarning) {
-    }
-
-    public record PurchaseSaved(PurchaseEntryDetail invoice, boolean replayed) {
-    }
-
-    private record Checked(ItemFacts item, String batchNo, LocalDate expiry, BigDecimal qty, BigDecimal free,
-            BigDecimal rate, BigDecimal mrp, BigDecimal ptr, BigDecimal pts, BigDecimal selling, BigDecimal scheme,
-            BigDecimal discount, BigDecimal cashDiscount, BigDecimal specialDiscount, BigDecimal gstRate) {
+    public record PurchaseSaved(PurchaseEntryDetailResponse invoice, boolean replayed) {
     }
 
     @Transactional(readOnly = true)
-    public PurchaseEntryDetail get(UUID id) {
-        permissions.require(VIEW);
-        return detail(TenantContext.requireTenantId(), id);
+    public PurchaseEntryDetailResponse get(UUID id) {
+        UUID tenantId = TenantContext.requireTenantId();
+        return detail(tenantId, invoices.findByTenantIdAndId(tenantId, id).orElseThrow(PurchaseEntryService::notFound));
     }
 
     /** Saves a draft. The same Idempotency-Key from the same person returns the first one. */
     @Transactional
-    public PurchaseSaved create(PurchaseEntry in, UUID idempotencyKey) {
-        return create(in, idempotencyKey, true);
-    }
-
-    /** {@code checkPermission} false only for a bill the inbox drafts itself (PUR-21): no one is signed in. */
-    PurchaseSaved create(PurchaseEntry in, UUID idempotencyKey, boolean checkPermission) {
-        if (checkPermission) {
-            permissions.require(CREATE);
-        }
+    public PurchaseSaved create(PurchaseEntryRequest in, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
         if (idempotencyKey != null) {
-            var earlier = store.findByKey(tenantId, userId, idempotencyKey);
+            invoices.lock("purchase_invoice:" + tenantId + ":" + idempotencyKey);
+            var earlier = invoices.findByTenantIdAndCreatedByAndIdempotencyKey(tenantId, userId, idempotencyKey);
             if (earlier.isPresent()) {
                 return new PurchaseSaved(detail(tenantId, earlier.get()), true);
             }
         }
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
         UUID branchId = branch(tenantId, in.branchId());
-        var supplier = store.supplier(tenantId, in.supplierId()).filter(s -> s.active()).orElseThrow(
+        var supplier = supplierRows.findTaxFacts(tenantId, in.supplierId()).filter(TaxFacts::getActive).orElseThrow(
                 () -> bad("PURCHASE_SUPPLIER_INVALID", "Choose one of your active suppliers.", "supplierId"));
         String number = in.supplierInvoiceNo() == null ? "" : in.supplierInvoiceNo().trim();
         if (number.isEmpty() || number.length() > 40 || CONTROL.matcher(number).find()) {
@@ -199,133 +182,134 @@ public class PurchaseEntryService {
         }
         BigDecimal freight = charge(in.freight(), "freight");
         BigDecimal other = charge(in.otherCharges(), "otherCharges");
-        List<Checked> lines = check(tenantId, supplier.id(), in.lines(), date, today, supplier.chargesTax());
+        List<Content> lines = check(tenantId, supplier.getId(), in.lines(), date, today, supplier.getChargesTax());
 
         var fy = years.forBranchOn(branchId, today).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_NO_FINANCIAL_YEAR",
+                ErrorKind.RULE_VIOLATION, "PURCHASE_NO_FINANCIAL_YEAR",
                 "There is no financial year for today's date. Ask the owner to set up the books."));
-        if (store.supplierNumberUsed(tenantId, supplier.id(), fy.id(), number)) {
+        invoices.lock("purchase_invoice:" + tenantId + ":" + supplier.getId() + ":" + fy.id() + ":"
+                + number.toLowerCase(Locale.ROOT));
+        if (invoices.supplierNumberUsed(tenantId, supplier.getId(), fy.id(), number)) {
             throw duplicate();
         }
         boolean intraState = true;
-        if (supplier.chargesTax()) {
-            String supplierState = supplier.gstin() != null ? supplier.gstin().substring(0, 2) : supplier.stateCode();
+        if (supplier.getChargesTax()) {
+            String supplierState = supplier.getGstin() != null ? supplier.getGstin().substring(0, 2) : supplier.getStateCode();
             if (supplierState == null || supplierState.isBlank()) {
                 throw bad("PURCHASE_SUPPLIER_STATE_MISSING", "Set the supplier's state or GSTIN first.", "supplierId");
             }
-            intraState = supplierState.equals(store.branchState(tenantId, branchId));
+            intraState = supplierState.equals(branchRows.findStateCode(tenantId, branchId));
         }
-        var amounts = tax.compute(lines.stream().map(l -> new PurchaseTax.Line(l.rate(), l.qty(), l.scheme(),
-                l.discount(), l.gstRate(), l.cashDiscount(), l.specialDiscount())).toList(), intraState, settings.flag("pricing.round_grand_total"),
+        var amounts = tax.compute(lines.stream().map(l -> new PurchaseTax.Line(l.prices().rate(), l.qty(),
+                l.discounts().scheme(), l.discounts().trade(), l.gstRate(), l.discounts().cash(),
+                l.discounts().special())).toList(), intraState, settings.flag("pricing.round_grand_total"),
                 "TRADE_FIRST".equals(settings.option("pricing.discount_order")));
 
         UUID id = Uuids.v7();
         String docNo = numbers.next(branchId, DOC_TYPE, fy.id(), null).number();
-        List<PurchaseEntryStore.Line> rows = new ArrayList<>();
+        List<PurchaseLine> rows = new ArrayList<>();
         BigDecimal discountTotal = BigDecimal.ZERO;
         for (int i = 0; i < lines.size(); i++) {
-            Checked l = lines.get(i);
+            Content l = lines.get(i);
             var a = amounts.lines().get(i);
             // Everything taken off the gross: scheme, trade, cash and special discount.
-            discountTotal = discountTotal.add(l.rate().multiply(l.qty()).setScale(4, RoundingMode.HALF_UP).subtract(a.taxable()));
-            rows.add(new PurchaseEntryStore.Line(Uuids.v7(), i + 1, l.item().id(), l.item().code(), l.item().name(),
-                    l.batchNo(), l.expiry(), l.qty(), l.free(), l.rate(), l.mrp(), l.ptr(), l.pts(), l.selling(),
-                    l.scheme(), l.discount(), l.cashDiscount(), l.specialDiscount(), l.gstRate(), a.taxable(), a.cgst(), a.sgst(), a.igst(), a.total()));
+            discountTotal = discountTotal.add(l.prices().rate().multiply(l.qty()).setScale(4, RoundingMode.HALF_UP).subtract(a.taxable()));
+            rows.add(new PurchaseLine(tenantId, id, i + 1, l, new PurchaseLine.Amounts(a.taxable(), a.cgst(), a.sgst(),
+                    a.igst(), a.total()), userId, clock.instant()));
         }
-        Header header = new Header(id, branchId, null, fy.id(), docNo, today, supplier.id(), supplier.name(), number,
-                date, "DRAFT", notes, amounts.taxable(), amounts.cgst(), amounts.sgst(), amounts.igst(),
-                discountTotal, freight, other, amounts.roundOff(), amounts.grandTotal().add(freight).add(other), null, null,
-                null, 0);
-        try {
-            store.insert(tenantId, header, rows, idempotencyKey, userId, clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw duplicate();
-        }
-        PurchaseEntryDetail saved = detail(tenantId, id);
+        var invoice = invoices.saveAndFlush(new PurchaseInvoice(id, tenantId,
+                branchRows.findByTenantIdAndId(tenantId, branchId).orElseThrow(),
+                supplierRows.findByTenantIdAndId(tenantId, supplier.getId()).orElseThrow(),
+                new PurchaseInvoice.Numbers(fy.id(), docNo, today, number, date), notes,
+                new PurchaseInvoice.Amounts(amounts.taxable(), amounts.cgst(), amounts.sgst(), amounts.igst(),
+                        discountTotal, freight, other, amounts.roundOff(), amounts.grandTotal().add(freight).add(other)),
+                idempotencyKey, userId, clock.instant()));
+        lineRows.saveAllAndFlush(rows);
+        PurchaseEntryDetailResponse saved = detail(tenantId, invoice);
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PURCHASE_INVOICE, id,
-                "Entered purchase invoice " + docNo + " from " + supplier.name()).after(snapshot(saved)));
+                "Entered purchase invoice " + docNo + " from " + supplier.getName()).after(snapshot(saved)));
         return new PurchaseSaved(saved, false);
     }
 
     /** DRAFT to POSTED: every line goes into its batch. */
     @Transactional
-    public PurchaseEntryDetail post(UUID id, long version) {
-        permissions.require(POST);
+    public PurchaseEntryDetailResponse post(UUID id, long version) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        Header h = lock(tenantId, id, version, "DRAFT", "Only a draft invoice can be posted.");
-        orders.usableBranches(tenantId).stream().filter(b -> b.id().equals(h.branchId())).findFirst()
+        PurchaseInvoice h = lock(tenantId, id, version, "DRAFT", "Only a draft invoice can be posted.");
+        orders.usableBranches(tenantId).stream().filter(b -> b.id().equals(h.getBranch().getId())).findFirst()
                 .orElseThrow(() -> bad("PURCHASE_BRANCH_INVALID", "You don't work at this invoice's branch.", null));
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
-        List<PurchaseEntryStore.Line> lines = store.lines(tenantId, id);
-        var items = store.items(tenantId, lines.stream().map(PurchaseEntryStore.Line::itemId).distinct().toList());
+        List<PurchaseLine> lines = lineRows.findByTenantIdAndInvoiceIdOrderByLineNo(tenantId, id);
+        var items = facts(tenantId, lines.stream().map(l -> l.getItem().getId()).toList());
         List<StockReceipts.ReceiptLine> receipt = new ArrayList<>();
         List<BigDecimal> unitsOf = new ArrayList<>();
         for (var l : lines) {
-            if (l.expiry().isBefore(today)) {
-                throw bad("PURCHASE_BATCH_EXPIRED", "Batch " + l.batchNo() + " has expired.", null);
+            if (l.getExpiry().isBefore(today)) {
+                throw bad("PURCHASE_BATCH_EXPIRED", "Batch " + l.getBatchNo() + " has expired.", null);
             }
-            BigDecimal perPack = unitsPerPack(items.get(l.itemId()));
-            BigDecimal packs = l.qty().add(l.freeQty());
+            BigDecimal perPack = unitsPerPack(items.get(l.getItem().getId()));
+            BigDecimal packs = l.getQty().add(l.getFreeQty());
             unitsOf.add(packs.multiply(perPack).setScale(4, RoundingMode.HALF_UP));
         }
-        var shares = LandedCost.allocate(h.freight().add(h.otherCharges()), java.util.stream.IntStream
-                .range(0, lines.size()).mapToObj(i -> new LandedCost.Basis(lines.get(i).taxable(), unitsOf.get(i)))
+        var shares = LandedCost.allocate(h.getFreight().add(h.getOtherCharges()), IntStream
+                .range(0, lines.size()).mapToObj(i -> new LandedCost.Basis(lines.get(i).getTaxable(), unitsOf.get(i)))
                 .toList());
-        boolean credit = inputCredit.claims(tenantId, h.branchId());
+        boolean credit = inputCredit.claims(tenantId, h.getBranch().getId());
         for (int i = 0; i < lines.size(); i++) {
             var l = lines.get(i);
             BigDecimal units = unitsOf.get(i);
             // Without input tax credit the supplier's GST is part of what the goods cost.
-            BigDecimal tax = credit ? BigDecimal.ZERO : l.cgst().add(l.sgst()).add(l.igst());
-            BigDecimal landed = l.taxable().add(tax).add(shares.get(i)).divide(units, 4, RoundingMode.HALF_UP);
-            receipt.add(new StockReceipts.ReceiptLine(l.id(), l.itemId(), l.batchNo(), l.expiry(), l.mrp(), l.ptr(),
-                    l.pts(), l.sellingRate(), l.rate(), landed, units));
+            BigDecimal tax = credit ? BigDecimal.ZERO : l.getCgst().add(l.getSgst()).add(l.getIgst());
+            BigDecimal landed = l.getTaxable().add(tax).add(shares.get(i)).divide(units, 4, RoundingMode.HALF_UP);
+            receipt.add(new StockReceipts.ReceiptLine(l.getId(), l.getItem().getId(), l.getBatchNo(), l.getExpiry(),
+                    l.getMrp(), l.getPtr(), l.getPts(), l.getSellingRate(), l.getRate(), landed, units));
         }
-        List<UUID> batches = stock.receive(tenantId, h.branchId(), id, receipt, userId);
+        List<UUID> batches = stock.receive(tenantId, h.getBranch().getId(), id, receipt, userId);
         for (int i = 0; i < batches.size(); i++) {
-            store.setBatch(tenantId, receipt.get(i).lineId(), batches.get(i));
+            lines.get(i).receivedInto(batches.get(i));
         }
-        store.markPosted(tenantId, id, credit, userId, clock.instant());
+        h.post(credit, userId, clock.instant());
+        invoices.flush();
         audit.record(AuditEvent.of(AuditAction.APPROVE, AuditEntity.PURCHASE_INVOICE, id,
-                "Posted purchase invoice " + h.docNo() + " into stock"));
+                "Posted purchase invoice " + h.getDocNo() + " into stock"));
         // The books follow the stock in the same transaction (PUR-07); a listener that cannot post undoes the posting.
-        events.publishEvent(new PurchasePosted(tenantId, h.branchId(), id, h.docNo(), h.docDate(), h.supplierId(),
-                h.taxable(), h.cgst(), h.sgst(), h.igst(), h.freight().add(h.otherCharges()), h.roundOff(),
-                h.grandTotal(), credit));
-        return detail(tenantId, id);
+        events.publishEvent(new PurchasePosted(tenantId, h.getBranch().getId(), id, h.getDocNo(), h.getDocDate(), h.getSupplier().getId(),
+                h.getTaxableTotal(), h.getCgstTotal(), h.getSgstTotal(), h.getIgstTotal(), h.getFreight().add(h.getOtherCharges()), h.getRoundOff(),
+                h.getGrandTotal(), credit));
+        return detail(tenantId, h);
     }
 
     /** POSTED to REVERSED with opposite stock movements; refused when the stock has been used. */
     @Transactional
-    public PurchaseEntryDetail reverse(UUID id, String reasonText, long version) {
-        permissions.require(REVERSE);
+    public PurchaseEntryDetailResponse reverse(UUID id, PurchaseReverseRequest request, long version) {
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElse(null);
-        String reason = reasonText == null ? "" : reasonText.trim();
+        String reason = request.reason() == null ? "" : request.reason().trim();
         if (reason.length() < 3 || reason.length() > 200) {
             throw bad("PURCHASE_REVERSE_REASON_INVALID", "Say why (3 to 200 characters).", "reason");
         }
-        Header h = lock(tenantId, id, version, "POSTED", "Only a posted invoice can be reversed.");
-        orders.usableBranches(tenantId).stream().filter(b -> b.id().equals(h.branchId())).findFirst()
+        PurchaseInvoice h = lock(tenantId, id, version, "POSTED", "Only a posted invoice can be reversed.");
+        orders.usableBranches(tenantId).stream().filter(b -> b.id().equals(h.getBranch().getId())).findFirst()
                 .orElseThrow(() -> bad("PURCHASE_BRANCH_INVALID", "You don't work at this invoice's branch.", null));
-        stock.reverse(tenantId, h.branchId(), id, userId);
-        store.markReversed(tenantId, id, reason, userId, clock.instant());
+        stock.reverse(tenantId, h.getBranch().getId(), id, userId);
+        h.reverse(reason, userId, clock.instant());
+        invoices.flush();
         audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.PURCHASE_INVOICE, id,
-                "Reversed purchase invoice " + h.docNo() + ": " + reason));
-        events.publishEvent(new PurchaseReversed(tenantId, h.branchId(), id, h.docNo(),
+                "Reversed purchase invoice " + h.getDocNo() + ": " + reason));
+        events.publishEvent(new PurchaseReversed(tenantId, h.getBranch().getId(), id, h.getDocNo(),
                 LocalDate.now(clock.withZone(BUSINESS_ZONE))));
-        return detail(tenantId, id);
+        return detail(tenantId, h);
     }
 
-    private Header lock(UUID tenantId, UUID id, long version, String status, String wrongStatus) {
-        Header h = store.find(tenantId, id, true).orElseThrow(PurchaseEntryService::notFound);
-        if (h.version() != version) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+    private PurchaseInvoice lock(UUID tenantId, UUID id, long version, String status, String wrongStatus) {
+        PurchaseInvoice h = invoices.findForUpdate(tenantId, id).orElseThrow(PurchaseEntryService::notFound);
+        if (h.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        if (!status.equals(h.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_STATUS_CONFLICT", wrongStatus);
+        if (!status.equals(h.getStatus())) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "PURCHASE_STATUS_CONFLICT", wrongStatus);
         }
         return h;
     }
@@ -339,32 +323,37 @@ public class PurchaseEntryService {
                 .orElseThrow(() -> bad("PURCHASE_BRANCH_INVALID", "Choose one of the branches you work at.", "branchId"));
     }
 
-    /** Base units in one pack: 1 unless the medicine has a loose unit with a conversion from its pack unit. */
-    private BigDecimal unitsPerPack(ItemFacts item) {
-        if (item.packUnitId() == null || item.looseUnitId() == null) {
-            return BigDecimal.ONE;
-        }
-        return conversions.factor(item.packUnitId(), item.looseUnitId()).orElseThrow(() -> bad(
-                "PURCHASE_UNIT_CONVERSION_MISSING",
-                "Set how many loose units are in a pack of " + item.name() + " under Unit conversion.", null));
+    private Map<UUID, EntryFacts> facts(UUID tenantId, Collection<UUID> ids) {
+        return ids.isEmpty() ? Map.of() : itemRows.findEntryFacts(tenantId, Set.copyOf(ids)).stream()
+                .collect(Collectors.toMap(EntryFacts::getId, f -> f));
     }
 
-    private List<Checked> check(UUID tenantId, UUID supplierId, List<PurchaseLineInput> in, LocalDate invoiceDate, LocalDate today,
+    /** Base units in one pack: 1 unless the medicine has a loose unit with a conversion from its pack unit. */
+    private BigDecimal unitsPerPack(EntryFacts item) {
+        if (item.getPackUnitId() == null || item.getLooseUnitId() == null) {
+            return BigDecimal.ONE;
+        }
+        return conversions.factor(item.getPackUnitId(), item.getLooseUnitId()).orElseThrow(() -> bad(
+                "PURCHASE_UNIT_CONVERSION_MISSING",
+                "Set how many loose units are in a pack of " + item.getName() + " under Unit conversion.", null));
+    }
+
+    private List<Content> check(UUID tenantId, UUID supplierId, List<PurchaseEntryLineRequest> in, LocalDate invoiceDate, LocalDate today,
             boolean chargesTax) {
         if (in == null || in.isEmpty() || in.size() > limits.maxLines()) {
             throw bad("PURCHASE_LINES_INVALID", "Add from 1 to " + limits.maxLines() + " lines.", "lines");
         }
-        var items = store.items(tenantId, in.stream().map(PurchaseLineInput::itemId)
-                .filter(java.util.Objects::nonNull).distinct().toList().isEmpty() ? List.of(new UUID(0, 0))
-                        : in.stream().map(PurchaseLineInput::itemId).filter(java.util.Objects::nonNull).distinct()
-                                .toList());
+        List<UUID> itemIds = in.stream().map(PurchaseEntryLineRequest::itemId).filter(Objects::nonNull).distinct().toList();
+        var items = facts(tenantId, itemIds);
+        Map<UUID, PurchaseItem> rows = itemRows.findByTenantIdAndIdIn(tenantId, itemIds).stream()
+                .collect(Collectors.toMap(PurchaseItem::getId, r -> r));
         var schemes = schemes(tenantId, supplierId, items.keySet(), invoiceDate);
-        List<Checked> out = new ArrayList<>();
+        List<Content> out = new ArrayList<>();
         for (int i = 0; i < in.size(); i++) {
-            PurchaseLineInput l = in.get(i);
+            PurchaseEntryLineRequest l = in.get(i);
             String at = "Line " + (i + 1) + ": ";
-            ItemFacts item = items.get(l.itemId());
-            if (item == null || !item.active()) {
+            EntryFacts item = items.get(l.itemId());
+            if (item == null || !item.getActive()) {
                 throw line(at + "choose an active medicine.", i, "itemId");
             }
             String batch = l.batchNo() == null ? "" : l.batchNo().trim();
@@ -403,7 +392,8 @@ public class PurchaseEntryService {
             BigDecimal discount = percent(l.discountPct(), at + "check the discount %.", i, "discountPct");
             BigDecimal cash = percent(l.cashDiscountPct(), at + "check the cash discount %.", i, "cashDiscountPct");
             BigDecimal special = percent(l.specialDiscountPct(), at + "check the special discount %.", i, "specialDiscountPct");
-            out.add(new Checked(item, batch, expiry, qty, free, rate, mrp, ptr, pts, selling, scheme, discount, cash, special,
+            out.add(new Content(rows.get(l.itemId()), batch, expiry, qty, free, new PurchaseLine.Prices(rate, mrp, ptr, pts,
+                    selling), new PurchaseLine.Discounts(scheme, discount, cash, special),
                     chargesTax ? gstRate(item, invoiceDate, at, i) : BigDecimal.ZERO));
         }
         return out;
@@ -422,22 +412,27 @@ public class PurchaseEntryService {
     }
 
     /** Free-quantity scheme per medicine on {@code on}: the supplier's contract first, else the tenant's scheme. */
-    private Map<UUID, BigDecimal[]> schemes(UUID tenantId, UUID supplierId, java.util.Collection<UUID> itemIds,
+    private Map<UUID, BigDecimal[]> schemes(UUID tenantId, UUID supplierId, Collection<UUID> itemIds,
             LocalDate on) {
-        Map<UUID, BigDecimal[]> out = new java.util.HashMap<>(store.freeQtySchemes(tenantId, itemIds, on));
-        for (var c : contracts.valid(tenantId, supplierId, itemIds, on)) {
-            if (c.schemeBuy() != null) {
-                out.put(c.itemId(), new BigDecimal[] {c.schemeBuy(), c.schemeFree()});
+        Map<UUID, BigDecimal[]> out = new HashMap<>();
+        if (itemIds.isEmpty()) {
+            return out;
+        }
+        itemRows.findFreeQtySchemes(tenantId, itemIds, on)
+                .forEach(s -> out.put(s.getItemId(), new BigDecimal[] {s.getBuyQty(), s.getFreeQty()}));
+        for (RateContract c : contracts.findValid(tenantId, supplierId, itemIds, on)) {
+            if (c.getSchemeBuy() != null) {
+                out.put(c.getItem().getId(), new BigDecimal[] {c.getSchemeBuy(), c.getSchemeFree()});
             }
         }
         return out;
     }
 
-    private BigDecimal gstRate(ItemFacts item, LocalDate on, String at, int i) {
-        var rate = (item.hsn() == null ? java.util.Optional.<TaxRateDirectory.Rate>empty()
-                : taxRates.forHsn(item.hsn(), on))
-                .or(() -> item.taxRateId() == null ? java.util.Optional.empty() : taxRates.rate(item.taxRateId()))
-                .orElseThrow(() -> line(at + "set the HSN and GST of " + item.name() + " first.", i, "itemId"));
+    private BigDecimal gstRate(EntryFacts item, LocalDate on, String at, int i) {
+        var rate = (item.getHsn() == null ? Optional.<TaxRateDirectory.Rate>empty()
+                : taxRates.forHsn(item.getHsn(), on))
+                .or(() -> item.getTaxRateId() == null ? Optional.empty() : taxRates.rate(item.getTaxRateId()))
+                .orElseThrow(() -> line(at + "set the HSN and GST of " + item.getName() + " first.", i, "itemId"));
         if (rate.cess() != null && rate.cess().signum() > 0) {
             throw line(at + "purchases with GST cess can't be entered yet.", i, "itemId");
         }
@@ -479,42 +474,35 @@ public class PurchaseEntryService {
         }
     }
 
-    private PurchaseEntryDetail detail(UUID tenantId, UUID id) {
-        Header h = store.find(tenantId, id, false).orElseThrow(PurchaseEntryService::notFound);
-        var rows = store.lines(tenantId, id);
-        List<PurchaseEntryLine> lines = rows.stream().map(l -> new PurchaseEntryLine(l.lineNo(),
-                l.itemId(), l.itemCode(), l.itemName(), l.batchNo(),
-                l.expiry() == null ? null : String.format("%02d/%d", l.expiry().getMonthValue(), l.expiry().getYear()),
-                plain(l.qty()), plain(l.freeQty()), plain(l.rate()), plain(l.mrp()), plain(l.ptr()), plain(l.pts()),
-                plain(l.sellingRate()), plain(l.schemePct()), plain(l.discountPct()), plain(l.cashDiscountPct()),
-                plain(l.specialDiscountPct()), plain(l.gstRate()),
-                money(l.taxable()), money(l.cgst()), money(l.sgst()), money(l.igst()), money(l.total()))).toList();
-        return new PurchaseEntryDetail(h.id(), h.branchId(), h.branchName(), h.docNo(), h.docDate(), h.supplierId(),
-                h.supplierName(), h.supplierInvoiceNo(), h.supplierInvoiceDate(), h.status(), h.notes(),
-                money(h.taxable()), money(h.cgst()), money(h.sgst()), money(h.igst()), money(h.discount()),
-                money(h.freight()), money(h.otherCharges()), money(h.roundOff()), money(h.grandTotal()), h.postedAt(), h.reversedAt(), h.reverseReason(),
-                h.version(), lines, deviations(tenantId, h, rows),
-                store.lookAlikes(tenantId, h.supplierId(), h.id(), h.supplierInvoiceNo(), h.supplierInvoiceDate(),
-                        h.grandTotal()),
-                store.gstStatus(tenantId, h.supplierId()).filter(g -> !"ACTIVE".equals(g[0]))
-                        .map(g -> "The GST portal showed this supplier's GSTIN as " + g[0].toLowerCase() + " when it was checked on "
-                                + g[1] + ". Input tax on this bill may not be claimable.").orElse(null));
+    private PurchaseEntryDetailResponse detail(UUID tenantId, PurchaseInvoice h) {
+        List<PurchaseLine> lines = lineRows.findByTenantIdAndInvoiceIdOrderByLineNo(tenantId, h.getId());
+        UUID supplierId = h.getSupplier().getId();
+        String warning = supplierRows.findGstStatus(tenantId, supplierId).filter(g -> !"ACTIVE".equals(g.getStatus()))
+                .map(g -> "The GST portal showed this supplier's GSTIN as " + g.getStatus().toLowerCase(Locale.ROOT)
+                        + " when it was checked on " + g.getCheckedOn() + ". Input tax on this bill may not be claimable.")
+                .orElse(null);
+        return mapper.toDetail(h, lines, deviations(tenantId, h, lines), invoices.findLookAlikes(tenantId, supplierId,
+                h.getId(), h.getSupplierInvoiceNo(), h.getSupplierInvoiceDate(), h.getGrandTotal()), warning);
     }
 
     /** Lines that break the supplier's rate contract on the invoice date (PTY-14): flagged, never blocked. */
-    private List<RateContractRules.Deviation> deviations(UUID tenantId, Header h, List<PurchaseEntryStore.Line> rows) {
-        var valid = contracts.valid(tenantId, h.supplierId(),
-                rows.stream().map(PurchaseEntryStore.Line::itemId).distinct().toList(), h.supplierInvoiceDate());
+    private List<RateContractRules.Deviation> deviations(UUID tenantId, PurchaseInvoice h, List<PurchaseLine> lines) {
+        Map<UUID, RateContract> valid = contracts.findValid(tenantId, h.getSupplier().getId(),
+                lines.stream().map(l -> l.getItem().getId()).distinct().toList(), h.getSupplierInvoiceDate()).stream()
+                .collect(Collectors.toMap(c -> c.getItem().getId(), c -> c, (newest, older) -> newest));
         List<RateContractRules.Deviation> out = new ArrayList<>();
-        for (var l : rows) {
-            valid.stream().filter(c -> c.itemId().equals(l.itemId())).findFirst().ifPresent(c -> out.addAll(
-                    RateContractRules.check(l.lineNo(), new RateContractRules.Terms(c.agreedRate(), c.discountPct(),
-                            c.schemeBuy(), c.schemeFree()), l.rate(), l.discountPct(), l.qty(), l.freeQty())));
+        for (PurchaseLine l : lines) {
+            RateContract c = valid.get(l.getItem().getId());
+            if (c != null) {
+                out.addAll(RateContractRules.check(l.getLineNo(), new RateContractRules.Terms(c.getAgreedRate(),
+                        c.getDiscountPct(), c.getSchemeBuy(), c.getSchemeFree()), l.getRate(), l.getDiscountPct(),
+                        l.getQty(), l.getFreeQty()));
+            }
         }
         return out;
     }
 
-    private static Map<String, Object> snapshot(PurchaseEntryDetail d) {
+    private static Map<String, Object> snapshot(PurchaseEntryDetailResponse d) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("docNo", d.docNo());
         m.put("supplierInvoiceNo", d.supplierInvoiceNo());
@@ -523,21 +511,13 @@ public class PurchaseEntryService {
         return m;
     }
 
-    private static String plain(BigDecimal v) {
-        return v == null ? null : v.stripTrailingZeros().toPlainString();
-    }
-
-    private static String money(BigDecimal v) {
-        return v.setScale(2, RoundingMode.HALF_UP).toPlainString();
-    }
-
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_INVOICE_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PURCHASE_INVOICE_NOT_FOUND",
                 "This purchase invoice doesn't exist.");
     }
 
     private static MarunthagamException duplicate() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_DUPLICATE_SUPPLIER_INVOICE",
+        return new MarunthagamException(ErrorKind.CONFLICT, "PURCHASE_DUPLICATE_SUPPLIER_INVOICE",
                 "This supplier invoice number has already been entered this year.");
     }
 
@@ -546,7 +526,7 @@ public class PurchaseEntryService {
     }
 
     private static MarunthagamException bad(String code, String message, String field) {
-        MarunthagamException e = new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        MarunthagamException e = new MarunthagamException(ErrorKind.INVALID, code, message);
         return field == null ? e : e.setProperty("field", field);
     }
 }

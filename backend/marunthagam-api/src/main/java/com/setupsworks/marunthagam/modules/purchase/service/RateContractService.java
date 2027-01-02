@@ -6,12 +6,10 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.persistence.Uuids;
-import com.setupsworks.marunthagam.common.web.Versions;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -19,12 +17,16 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.party.api.MergedParty;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
-import com.setupsworks.marunthagam.modules.purchase.repository.RateContractStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.RateContractStore.Contract;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.purchase.domain.RateContract.Terms;
+import com.setupsworks.marunthagam.modules.purchase.domain.RateContract;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.RateContractRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.RateContractResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.RateContractMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseItemRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.RateContractRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
+import org.springframework.data.domain.Limit;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,51 +39,44 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class RateContractService {
 
-    public static final String VIEW = "purchase.ratecontract.view";
-    public static final String MANAGE = "purchase.ratecontract.manage";
-
     private static final Pattern MONEY = Pattern.compile("^\\d{1,9}(\\.\\d{1,4})?$");
     private static final Pattern QTY = Pattern.compile("^\\d{1,5}(\\.\\d{1,3})?$");
     private static final Pattern PERCENT = Pattern.compile("^\\d{1,3}(\\.\\d{1,2})?$");
 
-    private final RateContractStore store;
+    /** Stands for "no end date" when two periods are compared. */
+    private static final LocalDate OPEN_END = LocalDate.of(9999, 12, 31);
+    private static final UUID NOT_SAVED = new UUID(0, 0);
+    private static final int LIST_MAX = 500;
+    private final RateContractRepository contracts;
+    private final PurchaseItemRepository items;
+    private final RateContractMapper mapper;
     private final SupplierLookup suppliers;
     private final CatalogFacade catalog;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    RateContractService(RateContractStore store, SupplierLookup suppliers, CatalogFacade catalog,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    RateContractService(RateContractRepository contracts, PurchaseItemRepository items, RateContractMapper mapper,
+            SupplierLookup suppliers, CatalogFacade catalog,
+            AuditRecorder audit, Clock clock) {
+        this.contracts = contracts;
+        this.items = items;
+        this.mapper = mapper;
         this.suppliers = suppliers;
         this.catalog = catalog;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** Decimal text as typed: blank means not agreed. */
-    public record ContractInput(UUID itemId, String agreedRate, String discountPct, String schemeBuy,
-            String schemeFree, Integer creditDays, LocalDate validFrom, LocalDate validTo, String notes) {
-    }
-
-    public record ContractView(UUID id, UUID supplierId, UUID itemId, String itemCode, String itemName,
-            String agreedRate, String discountPct, String schemeBuy, String schemeFree, Integer creditDays,
-            LocalDate validFrom, LocalDate validTo, String notes, long version) {
-    }
-
     @Transactional(readOnly = true)
-    public List<ContractView> list(UUID supplierId) {
-        permissions.require(VIEW);
+    public List<RateContractResponse> list(UUID supplierId) {
         UUID tenantId = TenantContext.requireTenantId();
         supplier(tenantId, supplierId);
-        return store.forSupplier(tenantId, supplierId).stream().map(RateContractService::view).toList();
+        return contracts.findForSupplier(tenantId, supplierId, Limit.of(LIST_MAX)).stream().map(mapper::toResponse)
+                .toList();
     }
 
     @Transactional
-    public ContractView create(UUID supplierId, ContractInput in) {
-        permissions.require(MANAGE);
+    public RateContractResponse create(UUID supplierId, RateContractRequest in) {
         UUID tenantId = TenantContext.requireTenantId();
         writable(tenantId, supplierId);
         UUID itemId = in.itemId();
@@ -89,47 +84,48 @@ public class RateContractService {
         if (item == null || !item.active()) {
             throw bad("PURCHASE_CONTRACT_ITEM_INVALID", "Choose an active medicine.", "itemId");
         }
-        Contract c = build(Uuids.v7(), supplierId, in, 0);
-        checkOverlap(tenantId, c);
-        store.insert(tenantId, c, TenantContext.userId().orElse(null), clock.instant());
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.RATE_CONTRACT, c.id(),
+        Terms terms = terms(in);
+        checkOverlap(tenantId, supplierId, itemId, NOT_SAVED, terms);
+        RateContract c = contracts.saveAndFlush(new RateContract(tenantId, supplierId,
+                items.findByTenantIdAndId(tenantId, itemId).orElseThrow(), terms,
+                TenantContext.userId().orElse(null), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.RATE_CONTRACT, c.getId(),
                 "Rate contract for " + item.name()).after(snapshot(c)));
-        return view(store.find(tenantId, c.id(), false).orElseThrow());
+        return mapper.toResponse(c);
     }
 
     @Transactional
-    public ContractView change(UUID id, ContractInput in, String ifMatch) {
-        permissions.require(MANAGE);
+    public RateContractResponse change(UUID id, RateContractRequest in, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Contract old = store.find(tenantId, id, true).orElseThrow(RateContractService::notFound);
-        writable(tenantId, old.supplierId());
-        if (Versions.fromIfMatch(ifMatch) != old.version()) {
-            throw conflict();
+        RateContract old = contracts.findForUpdate(tenantId, id).orElseThrow(RateContractService::notFound);
+        writable(tenantId, old.getSupplierId());
+        if (old.getVersion() != version) {
+            throw PurchaseErrors.changedMeanwhile();
         }
-        Contract c = build(id, old.supplierId(), new ContractInput(old.itemId(), in.agreedRate(), in.discountPct(),
-                in.schemeBuy(), in.schemeFree(), in.creditDays(), in.validFrom(), in.validTo(), in.notes()),
-                old.version());
-        checkOverlap(tenantId, c);
-        store.update(tenantId, c, TenantContext.userId().orElse(null), clock.instant());
+        Terms terms = terms(in);
+        checkOverlap(tenantId, old.getSupplierId(), old.getItem().getId(), id, terms);
+        Map<String, Object> before = snapshot(old);
+        old.change(terms, TenantContext.userId().orElse(null), clock.instant());
+        contracts.flush();
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.RATE_CONTRACT, id,
-                "Rate contract for " + old.itemName() + " changed").before(snapshot(old)).after(snapshot(c)));
-        return view(store.find(tenantId, id, false).orElseThrow());
+                "Rate contract for " + old.getItem().getName() + " changed").before(before).after(snapshot(old)));
+        return mapper.toResponse(old);
     }
 
     @Transactional
-    public void remove(UUID id, String ifMatch) {
-        permissions.require(MANAGE);
+    public void remove(UUID id, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Contract old = store.find(tenantId, id, true).orElseThrow(RateContractService::notFound);
-        if (Versions.fromIfMatch(ifMatch) != old.version()) {
-            throw conflict();
+        RateContract old = contracts.findForUpdate(tenantId, id).orElseThrow(RateContractService::notFound);
+        if (old.getVersion() != version) {
+            throw PurchaseErrors.changedMeanwhile();
         }
-        store.delete(tenantId, id);
+        contracts.delete(old);
+        contracts.flush();
         audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.RATE_CONTRACT, id,
-                "Removed the rate contract for " + old.itemName()).before(snapshot(old)));
+                "Removed the rate contract for " + old.getItem().getName()).before(snapshot(old)));
     }
 
-    private Contract build(UUID id, UUID supplierId, ContractInput in, long version) {
+    private static Terms terms(RateContractRequest in) {
         BigDecimal rate = optional(in.agreedRate(), MONEY, "agreedRate", "Enter the rate above 0, up to 4 decimals.");
         if (rate != null && rate.signum() <= 0) {
             throw bad("PURCHASE_CONTRACT_INVALID", "Enter the rate above 0, up to 4 decimals.", "agreedRate");
@@ -165,14 +161,15 @@ public class RateContractService {
         if (notes != null && notes.length() > 200) {
             throw bad("PURCHASE_CONTRACT_INVALID", "Keep the notes under 200 characters.", "notes");
         }
-        return new Contract(id, supplierId, in.itemId(), null, null, rate, discount, buy, free, days, in.validFrom(),
-                in.validTo(), notes, version);
+        return new Terms(rate, discount, buy, free, days, in.validFrom(),
+                in.validTo(), notes);
     }
 
-    private void checkOverlap(UUID tenantId, Contract c) {
-        store.lockPair(tenantId, c.supplierId(), c.itemId());
-        if (store.overlaps(tenantId, c.supplierId(), c.itemId(), c.id(), c.validFrom(), c.validTo())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_CONTRACT_OVERLAP",
+    private void checkOverlap(UUID tenantId, UUID supplierId, UUID itemId, UUID exceptId, Terms t) {
+        contracts.lock("rate_contract:" + tenantId + ":" + supplierId + ":" + itemId);
+        if (contracts.overlaps(tenantId, supplierId, itemId, exceptId, t.validFrom(),
+                t.validTo() == null ? OPEN_END : t.validTo())) {
+            throw PurchaseErrors.conflict( "PURCHASE_CONTRACT_OVERLAP",
                     "This supplier already has a contract for this medicine on those dates.");
         }
     }
@@ -185,8 +182,7 @@ public class RateContractService {
     }
 
     private void supplier(UUID tenantId, UUID id) {
-        suppliers.find(tenantId, id).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
+        suppliers.find(tenantId, id).orElseThrow(() -> PurchaseErrors.supplierNotFound());
     }
 
     private static BigDecimal optional(String text, Pattern pattern, String field, String message) {
@@ -199,38 +195,24 @@ public class RateContractService {
         return new BigDecimal(text.trim());
     }
 
-    private static Map<String, Object> snapshot(Contract c) {
+    private static Map<String, Object> snapshot(RateContract c) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("agreedRate", c.agreedRate() == null ? null : c.agreedRate().toPlainString());
-        m.put("discountPct", c.discountPct().toPlainString());
-        m.put("scheme", c.schemeBuy() == null ? null : c.schemeBuy().stripTrailingZeros().toPlainString() + "+"
-                + c.schemeFree().stripTrailingZeros().toPlainString());
-        m.put("creditDays", c.creditDays());
-        m.put("validFrom", c.validFrom().toString());
-        m.put("validTo", c.validTo() == null ? null : c.validTo().toString());
+        m.put("agreedRate", c.getAgreedRate() == null ? null : c.getAgreedRate().toPlainString());
+        m.put("discountPct", c.getDiscountPct().toPlainString());
+        m.put("scheme", c.getSchemeBuy() == null ? null : c.getSchemeBuy().stripTrailingZeros().toPlainString() + "+"
+                + c.getSchemeFree().stripTrailingZeros().toPlainString());
+        m.put("creditDays", c.getCreditDays());
+        m.put("validFrom", c.getValidFrom().toString());
+        m.put("validTo", c.getValidTo() == null ? null : c.getValidTo().toString());
         return m;
     }
 
-    private static ContractView view(Contract c) {
-        return new ContractView(c.id(), c.supplierId(), c.itemId(), c.itemCode(), c.itemName(),
-                c.agreedRate() == null ? null : c.agreedRate().stripTrailingZeros().toPlainString(),
-                c.discountPct().stripTrailingZeros().toPlainString(),
-                c.schemeBuy() == null ? null : c.schemeBuy().stripTrailingZeros().toPlainString(),
-                c.schemeFree() == null ? null : c.schemeFree().stripTrailingZeros().toPlainString(), c.creditDays(),
-                c.validFrom(), c.validTo(), c.notes(), c.version());
-    }
-
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_CONTRACT_NOT_FOUND",
+        return PurchaseErrors.notFound( "PURCHASE_CONTRACT_NOT_FOUND",
                 "This rate contract doesn't exist.");
     }
 
-    private static MarunthagamException conflict() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
-                "Someone else changed this just now. Reload to see the latest and try again.");
-    }
-
     private static MarunthagamException bad(String code, String message, String field) {
-        return new MarunthagamException(HttpStatus.BAD_REQUEST, code, message).setProperty("field", field);
+        return PurchaseErrors.invalid(code, message, field);
     }
 }

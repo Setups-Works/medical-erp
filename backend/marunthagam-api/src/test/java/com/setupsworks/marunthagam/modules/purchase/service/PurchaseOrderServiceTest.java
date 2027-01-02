@@ -3,9 +3,7 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -17,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -31,22 +30,33 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup.SupplierRef;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderStore.Header;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.NewLine;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.NewOrder;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseBranch;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseOrder;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseOrderLine;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseOrderStatus;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseSupplier;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderCancelRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderCreateRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderFilter;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderLineRequest;
+import com.setupsworks.marunthagam.modules.purchase.mapper.PurchaseOrderMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseBranchRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderLineRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseOrderRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseSupplierRepository;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup;
 import com.setupsworks.marunthagam.modules.tenancy.api.FinancialYearLookup.FinancialYearRef;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade;
 import com.setupsworks.marunthagam.modules.tenancy.api.NumberSeriesFacade.IssuedNumber;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mapstruct.factory.Mappers;
 import org.mockito.ArgumentCaptor;
+import org.springframework.test.util.ReflectionTestUtils;
 
 /** The service's rules with every collaborator faked: order of checks, limits, idempotency, status changes, audit. */
 class PurchaseOrderServiceTest {
@@ -61,14 +71,18 @@ class PurchaseOrderServiceTest {
     private final UUID itemA = UUID.randomUUID();
     private final UUID itemB = UUID.randomUUID();
 
-    private final PurchaseOrderStore store = mock(PurchaseOrderStore.class);
+    private final PurchaseOrderRepository orders = mock(PurchaseOrderRepository.class);
+    private final PurchaseOrderLineRepository lineRows = mock(PurchaseOrderLineRepository.class);
+    private final PurchaseBranchRepository branchRows = mock(PurchaseBranchRepository.class);
+    private final PurchaseSupplierRepository supplierRows = mock(PurchaseSupplierRepository.class);
+    private final PurchaseBranch branchRow = mock(PurchaseBranch.class);
+    private final PurchaseSupplier supplierRow = mock(PurchaseSupplier.class);
     private final SupplierLookup suppliers = mock(SupplierLookup.class);
     private final CatalogFacade catalog = mock(CatalogFacade.class);
     private final BranchDirectory branches = mock(BranchDirectory.class);
     private final BranchAccess access = mock(BranchAccess.class);
     private final FinancialYearLookup years = mock(FinancialYearLookup.class);
     private final NumberSeriesFacade numbers = mock(NumberSeriesFacade.class);
-    private final PermissionChecker permissions = mock(PermissionChecker.class);
     private final AuditRecorder audit = mock(AuditRecorder.class);
     private final Clock clock = Clock.fixed(TODAY.atStartOfDay().toInstant(ZoneOffset.UTC), ZoneOffset.UTC);
 
@@ -78,10 +92,16 @@ class PurchaseOrderServiceTest {
 
     @BeforeEach
     void setUp() {
-        service = new PurchaseOrderService(store, suppliers, catalog, branches, access, years, numbers, permissions,
-                audit, new PurchaseOrderProperties(2), clock, approvals, event -> { }, prohibited);
+        service = new PurchaseOrderService(orders, lineRows, branchRows, supplierRows,
+                Mappers.getMapper(PurchaseOrderMapper.class), suppliers, catalog, branches, access, years, numbers, audit, new PurchaseOrderProperties(2), clock, approvals, event -> { }, prohibited);
         when(approvals.check(any(), any(), any(), any(), any(), any(), any())).thenReturn(
                 new com.setupsworks.marunthagam.modules.approval.api.ApprovalGate.Result(com.setupsworks.marunthagam.modules.approval.api.ApprovalGate.Outcome.NOT_REQUIRED, null));
+        when(branchRow.getId()).thenReturn(branch);
+        when(supplierRow.getId()).thenReturn(supplier);
+        when(supplierRow.getName()).thenReturn("Alpha Distributors");
+        when(branchRows.findByTenantIdAndId(tenant, branch)).thenReturn(Optional.of(branchRow));
+        when(supplierRows.findByTenantIdAndId(tenant, supplier)).thenReturn(Optional.of(supplierRow));
+        when(orders.saveAndFlush(any())).thenAnswer(call -> call.getArgument(0));
         when(suppliers.find(eq(tenant), eq(supplier))).thenReturn(
                 Optional.of(new SupplierRef(supplier, "S1", "Alpha Distributors", null, true)));
         when(catalog.findItem(itemA)).thenReturn(Optional.of(new ItemRef(itemA, "Amoxicillin", true, false)));
@@ -97,24 +117,30 @@ class PurchaseOrderServiceTest {
         return TenantContext.callAs(tenant, user, work);
     }
 
-    private static NewLine line(UUID item, String qty, String rate) {
-        return new NewLine(item, qty, rate);
+    private static PurchaseOrderLineRequest line(UUID item, String qty, String rate) {
+        return new PurchaseOrderLineRequest(item, qty, rate);
     }
 
-    private NewOrder order(NewLine... lines) {
-        return new NewOrder(supplier, null, null, " note ", List.of(lines));
+    private PurchaseOrderCreateRequest order(PurchaseOrderLineRequest... lines) {
+        return new PurchaseOrderCreateRequest(supplier, null, null, " note ", List.of(lines));
     }
 
-    private Header header(String status, long version, int lines) {
-        return new Header(UUID.randomUUID(), branch, "Main", fy, "PO/26-27/00001", TODAY, supplier, "S1",
-                "Alpha Distributors", null, null, status, new BigDecimal("125.0000"), null, null, null,
-                Instant.EPOCH, version, lines);
-    }
-
-    private void stubSaved(UUID id, Header saved) {
-        when(store.insert(any(), any())).thenReturn(id);
-        when(store.find(eq(tenant), eq(id), anyBoolean())).thenReturn(Optional.of(saved));
-        when(store.lines(eq(tenant), eq(id))).thenReturn(List.of());
+    /** An order with its status and version as the database would have them. */
+    private PurchaseOrder saved(PurchaseOrderStatus status, long version, int lines) {
+        PurchaseOrder order = new PurchaseOrder(tenant, branchRow,
+                new PurchaseOrder.Numbers(fy, "PO/26-27/00001", TODAY),
+                new PurchaseOrder.Content(supplierRow, null, null, new BigDecimal("125.0000")), null, user, Instant.EPOCH);
+        ReflectionTestUtils.setField(order, "status", status);
+        ReflectionTestUtils.setField(order, "version", version);
+        List<PurchaseOrderLineRepository.LineRow> rows = new ArrayList<>();
+        for (int i = 0; i < lines; i++) {
+            var row = mock(PurchaseOrderLineRepository.LineRow.class);
+            when(row.getItemId()).thenReturn(itemA);
+            rows.add(row);
+        }
+        when(orders.findForUpdate(tenant, order.getId())).thenReturn(Optional.of(order));
+        when(lineRows.findLines(tenant, order.getId())).thenReturn(rows);
+        return order;
     }
 
     /** CAT-12: refused when it is written, and again when a draft from before the notice is issued. */
@@ -124,33 +150,27 @@ class PurchaseOrderServiceTest {
                 new com.setupsworks.marunthagam.modules.inventory.api.ProhibitedStock.Entry(itemA, "Amoxicillin", null, "BANNED", "TEST 1")));
         assertThatThrownBy(() -> asUser(() -> service.create(order(line(itemA, "10", "12.5")), null))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("INVENTORY_ITEM_PROHIBITED"));
-        Header draft = header("DRAFT", 0, 1);
-        when(store.find(tenant, draft.id(), true)).thenReturn(Optional.of(draft));
-        assertThatThrownBy(() -> asUser(() -> service.issue(draft.id(), "\"0\""))).isInstanceOfSatisfying(
+        PurchaseOrder draft = saved(PurchaseOrderStatus.DRAFT, 0, 1);
+        assertThatThrownBy(() -> asUser(() -> service.issue(draft.getId(), 0))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("INVENTORY_ITEM_PROHIBITED"));
-        verify(store, org.mockito.Mockito.never()).markIssued(any(), any(), any(), any());
+        assertThat(draft.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
     }
 
     @Test
     void createsADraftWithWorkedOutAmountsANumberAndAnAuditEntry() {
-        UUID id = UUID.randomUUID();
-        Header saved = new Header(id, branch, "Main", fy, "PO/26-27/00001", TODAY, supplier, "S1",
-                "Alpha Distributors", null, "note", "DRAFT", new BigDecimal("133.3333"), null, null, null,
-                Instant.EPOCH, 0, 2);
-        stubSaved(id, saved);
-
         var created = asUser(() -> service.create(order(line(itemA, "10", "12.5"), line(itemB, "2.5", "3.3333")), null));
 
         assertThat(created.replayed()).isFalse();
-        ArgumentCaptor<PurchaseOrderStore.NewOrder> header = ArgumentCaptor.forClass(PurchaseOrderStore.NewOrder.class);
+        ArgumentCaptor<PurchaseOrder> order = ArgumentCaptor.forClass(PurchaseOrder.class);
+        verify(orders).saveAndFlush(order.capture());
+        assertThat(order.getValue().getDocNo()).isEqualTo("PO/26-27/00001");
+        assertThat(order.getValue().getDocDate()).isEqualTo(TODAY);
+        assertThat(order.getValue().getNotes()).isEqualTo("note");
+        assertThat(order.getValue().getSubtotal()).isEqualTo(new BigDecimal("133.3333"));
         @SuppressWarnings("unchecked")
-        ArgumentCaptor<List<PurchaseOrderStore.NewLine>> lines = ArgumentCaptor.forClass(List.class);
-        verify(store).insert(header.capture(), lines.capture());
-        assertThat(header.getValue().docNo()).isEqualTo("PO/26-27/00001");
-        assertThat(header.getValue().docDate()).isEqualTo(TODAY);
-        assertThat(header.getValue().notes()).isEqualTo("note");
-        assertThat(header.getValue().subtotal()).isEqualTo(new BigDecimal("133.3333"));
-        assertThat(lines.getValue()).extracting(PurchaseOrderStore.NewLine::amount)
+        ArgumentCaptor<List<PurchaseOrderLine>> lines = ArgumentCaptor.forClass(List.class);
+        verify(lineRows).saveAllAndFlush(lines.capture());
+        assertThat(lines.getValue()).extracting("amount")
                 .containsExactly(new BigDecimal("125.0000"), new BigDecimal("8.3333"));
         ArgumentCaptor<AuditEvent> event = ArgumentCaptor.forClass(AuditEvent.class);
         verify(audit).record(event.capture());
@@ -177,7 +197,7 @@ class PurchaseOrderServiceTest {
                 .isInstanceOfSatisfying(MarunthagamException.class,
                         e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_TOO_MANY_LINES"));
         verifyNoInteractions(numbers, suppliers);
-        verify(store, never()).insert(any(), any());
+        verify(orders, never()).saveAndFlush(any());
     }
 
     @Test
@@ -210,7 +230,7 @@ class PurchaseOrderServiceTest {
 
     @Test
     void expectedDateBeforeTodayIsRefused() {
-        NewOrder cmd = new NewOrder(supplier, null, TODAY.minusDays(1), null, List.of(line(itemA, "1", "1")));
+        PurchaseOrderCreateRequest cmd = new PurchaseOrderCreateRequest(supplier, null, TODAY.minusDays(1), null, List.of(line(itemA, "1", "1")));
         assertThatThrownBy(() -> asUser(() -> service.create(cmd, null))).isInstanceOfSatisfying(MarunthagamException.class,
                 e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_EXPECTED_DATE_INVALID"));
         verifyNoInteractions(numbers);
@@ -228,7 +248,7 @@ class PurchaseOrderServiceTest {
                         e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_BRANCH_REQUIRED"));
         // Works at one only: asking for the other is refused.
         when(access.usable(eq(tenant), eq(user), any())).thenReturn(Set.of(branch));
-        NewOrder wrong = new NewOrder(supplier, other, null, null, List.of(line(itemA, "1", "1")));
+        PurchaseOrderCreateRequest wrong = new PurchaseOrderCreateRequest(supplier, other, null, null, List.of(line(itemA, "1", "1")));
         assertThatThrownBy(() -> asUser(() -> service.create(wrong, null))).isInstanceOfSatisfying(MarunthagamException.class,
                 e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_BRANCH_INVALID"));
         // Works at none.
@@ -250,116 +270,93 @@ class PurchaseOrderServiceTest {
     @Test
     void theSameIdempotencyKeyReturnsTheFirstOrderAndAnotherSupplierIsAMismatch() {
         UUID key = UUID.randomUUID();
-        Header first = header("DRAFT", 0, 1);
-        when(store.findByIdempotencyKey(tenant, key)).thenReturn(Optional.of(first));
-        when(store.lines(tenant, first.id())).thenReturn(List.of());
+        PurchaseOrder first = saved(PurchaseOrderStatus.DRAFT, 0, 0);
+        when(orders.findByTenantIdAndIdempotencyKey(tenant, key)).thenReturn(Optional.of(first));
 
         var replay = asUser(() -> service.create(order(line(itemA, "1", "1")), key));
         assertThat(replay.replayed()).isTrue();
-        assertThat(replay.order().id()).isEqualTo(first.id());
-        verify(store, never()).insert(any(), any());
+        assertThat(replay.order().id()).isEqualTo(first.getId());
+        verify(orders, never()).saveAndFlush(any());
         verifyNoInteractions(numbers);
 
-        NewOrder other = new NewOrder(UUID.randomUUID(), null, null, null, List.of(line(itemA, "1", "1")));
+        PurchaseOrderCreateRequest other = new PurchaseOrderCreateRequest(UUID.randomUUID(), null, null, null, List.of(line(itemA, "1", "1")));
         assertThatThrownBy(() -> asUser(() -> service.create(other, key))).isInstanceOfSatisfying(MarunthagamException.class,
                 e -> assertThat(e.code()).isEqualTo("COMMON_IDEMPOTENCY_MISMATCH"));
     }
 
     @Test
     void issueNeedsTheCurrentVersionADraftAndAnActiveSupplier() {
-        Header draft = header("DRAFT", 3, 1);
-        when(store.find(tenant, draft.id(), true)).thenReturn(Optional.of(draft));
-        when(store.find(tenant, draft.id(), false)).thenReturn(Optional.of(header("ISSUED", 4, 1)));
-        when(store.lines(tenant, draft.id())).thenReturn(List.of());
+        PurchaseOrder draft = saved(PurchaseOrderStatus.DRAFT, 3, 1);
 
-        assertThatThrownBy(() -> asUser(() -> service.issue(draft.id(), null))).isInstanceOfSatisfying(
-                MarunthagamException.class, e -> assertThat(e.status().value()).isEqualTo(428));
-        assertThatThrownBy(() -> asUser(() -> service.issue(draft.id(), "\"2\""))).isInstanceOfSatisfying(
+        assertThatThrownBy(() -> asUser(() -> service.issue(draft.getId(), 2))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("COMMON_VERSION_CONFLICT"));
-        verify(store, never()).markIssued(any(), any(), any(), any());
+        assertThat(draft.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
 
-        var issued = asUser(() -> service.issue(draft.id(), "\"3\""));
+        var issued = asUser(() -> service.issue(draft.getId(), 3));
         assertThat(issued.status()).isEqualTo("ISSUED");
-        verify(store).markIssued(eq(tenant), eq(draft.id()), eq(user), any());
+        assertThat(draft.getIssuedAt()).isEqualTo(clock.instant());
         verify(audit).record(any(AuditEvent.class));
     }
 
     @Test
     void issueRefusesAnOrderThatIsNotADraftHasNoLinesOrWhoseSupplierWentInactive() {
-        Header issued = header("ISSUED", 1, 1);
-        when(store.find(tenant, issued.id(), true)).thenReturn(Optional.of(issued));
-        assertThatThrownBy(() -> asUser(() -> service.issue(issued.id(), "\"1\""))).isInstanceOfSatisfying(
+        PurchaseOrder issued = saved(PurchaseOrderStatus.ISSUED, 1, 1);
+        assertThatThrownBy(() -> asUser(() -> service.issue(issued.getId(), 1))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_NOT_DRAFT"));
 
-        Header empty = header("DRAFT", 0, 0);
-        when(store.find(tenant, empty.id(), true)).thenReturn(Optional.of(empty));
-        assertThatThrownBy(() -> asUser(() -> service.issue(empty.id(), "\"0\""))).isInstanceOfSatisfying(
+        PurchaseOrder empty = saved(PurchaseOrderStatus.DRAFT, 0, 0);
+        assertThatThrownBy(() -> asUser(() -> service.issue(empty.getId(), 0))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_NO_LINES"));
 
-        Header draft = header("DRAFT", 0, 1);
-        when(store.find(tenant, draft.id(), true)).thenReturn(Optional.of(draft));
+        PurchaseOrder draft = saved(PurchaseOrderStatus.DRAFT, 0, 1);
         when(suppliers.find(tenant, supplier)).thenReturn(
                 Optional.of(new SupplierRef(supplier, "S1", "Alpha Distributors", null, false)));
-        assertThatThrownBy(() -> asUser(() -> service.issue(draft.id(), "\"0\""))).isInstanceOfSatisfying(
+        assertThatThrownBy(() -> asUser(() -> service.issue(draft.getId(), 0))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_SUPPLIER_INACTIVE"));
-        verify(store, never()).markIssued(any(), any(), any(), any());
+        assertThat(draft.getStatus()).isEqualTo(PurchaseOrderStatus.DRAFT);
     }
 
     @Test
     void cancelNeedsAReasonOfLimitedLengthAndAnOrderThatIsNotAlreadyCancelled() {
-        Header issued = header("ISSUED", 2, 1);
-        when(store.find(tenant, issued.id(), true)).thenReturn(Optional.of(issued));
-        when(store.find(tenant, issued.id(), false)).thenReturn(Optional.of(header("CANCELLED", 3, 1)));
-        when(store.lines(tenant, issued.id())).thenReturn(List.of());
+        PurchaseOrder issued = saved(PurchaseOrderStatus.ISSUED, 2, 1);
 
         for (String bad : new String[] { null, "", "   ", "x".repeat(201) }) {
-            assertThatThrownBy(() -> asUser(() -> service.cancel(issued.id(), bad, "\"2\""))).isInstanceOfSatisfying(
-                    MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_REASON_INVALID"));
+            assertThatThrownBy(() -> asUser(() -> service.cancel(issued.getId(), new PurchaseOrderCancelRequest(bad), 2)))
+                    .isInstanceOfSatisfying(MarunthagamException.class,
+                            e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_REASON_INVALID"));
         }
-        verify(store, never()).markCancelled(any(), any(), any(), any(), any());
+        assertThat(issued.getStatus()).isEqualTo(PurchaseOrderStatus.ISSUED);
 
-        var cancelled = asUser(() -> service.cancel(issued.id(), "  Supplier out of stock ", "\"2\""));
+        var cancelled = asUser(() -> service.cancel(issued.getId(),
+                new PurchaseOrderCancelRequest("  Supplier out of stock "), 2));
         assertThat(cancelled.status()).isEqualTo("CANCELLED");
-        verify(store).markCancelled(eq(tenant), eq(issued.id()), eq("Supplier out of stock"), eq(user), any());
+        assertThat(issued.getCancelReason()).isEqualTo("Supplier out of stock");
 
-        Header done = header("CANCELLED", 3, 1);
-        when(store.find(tenant, done.id(), true)).thenReturn(Optional.of(done));
-        assertThatThrownBy(() -> asUser(() -> service.cancel(done.id(), "again", "\"3\""))).isInstanceOfSatisfying(
-                MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_NOT_CANCELLABLE"));
+        assertThatThrownBy(() -> asUser(() -> service.cancel(issued.getId(), new PurchaseOrderCancelRequest("again"), 2)))
+                .isInstanceOfSatisfying(MarunthagamException.class,
+                        e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_NOT_CANCELLABLE"));
     }
 
     @Test
-    void unknownOrderIsNotFoundAndNoPermissionStopsEverything() {
+    void unknownOrderIsNotFound() {
         UUID id = UUID.randomUUID();
-        when(store.find(tenant, id, true)).thenReturn(Optional.empty());
-        assertThatThrownBy(() -> asUser(() -> service.issue(id, "\"0\""))).isInstanceOfSatisfying(MarunthagamException.class,
+        when(orders.findForUpdate(tenant, id)).thenReturn(Optional.empty());
+        assertThatThrownBy(() -> asUser(() -> service.issue(id, 0))).isInstanceOfSatisfying(MarunthagamException.class,
                 e -> {
                     assertThat(e.code()).isEqualTo("PURCHASE_ORDER_NOT_FOUND");
                     assertThat(e.status().value()).isEqualTo(404);
                 });
-
-        doThrow(new MarunthagamException(org.springframework.http.HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
-                .when(permissions).require(PurchaseOrderService.MANAGE);
-        doThrow(new MarunthagamException(org.springframework.http.HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
-                .when(permissions).require(PurchaseOrderService.VIEW);
-        UUID untouched = UUID.randomUUID();
-        assertThatThrownBy(() -> asUser(() -> service.create(order(line(itemA, "1", "1")), null)))
-                .isInstanceOf(MarunthagamException.class);
-        assertThatThrownBy(() -> asUser(() -> service.issue(untouched, "\"0\""))).isInstanceOf(MarunthagamException.class);
-        assertThatThrownBy(() -> asUser(() -> service.cancel(untouched, "r", "\"0\""))).isInstanceOf(MarunthagamException.class);
-        assertThatThrownBy(() -> asUser(() -> service.get(untouched))).isInstanceOf(MarunthagamException.class);
-        verify(store, never()).find(any(), eq(untouched), anyBoolean());
     }
 
     @Test
     void listRejectsAShortSearchABadStatusAndABackwardsDateRange() {
-        var none = new PurchaseOrderService.Filters(null, null, null, "a", null, null);
+        var none = new PurchaseOrderFilter(null, null, null, "a", null, null);
         assertThatThrownBy(() -> asUser(() -> service.list(none, 0, 25))).isInstanceOfSatisfying(MarunthagamException.class,
                 e -> assertThat(e.code()).isEqualTo("PURCHASE_SEARCH_TOO_SHORT"));
-        var badStatus = new PurchaseOrderService.Filters("SHIPPED", null, null, null, null, null);
+        var badStatus = new PurchaseOrderFilter("SHIPPED", null, null, null, null, null);
         assertThatThrownBy(() -> asUser(() -> service.list(badStatus, 0, 25))).isInstanceOfSatisfying(
                 MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_STATUS_INVALID"));
-        var range = new PurchaseOrderService.Filters(null, null, null, null, TODAY, TODAY.minusDays(1));
+        var range = new PurchaseOrderFilter(null, null, null, null, TODAY, TODAY.minusDays(1));
         assertThatThrownBy(() -> asUser(() -> service.list(range, 0, 25))).isInstanceOfSatisfying(MarunthagamException.class,
                 e -> assertThat(e.code()).isEqualTo("PURCHASE_ORDER_DATE_RANGE_INVALID"));
     }

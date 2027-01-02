@@ -3,16 +3,14 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
-import java.time.Instant;
-import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
@@ -21,12 +19,18 @@ import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade;
 import com.setupsworks.marunthagam.modules.catalog.api.CatalogFacade.ItemRef;
 import com.setupsworks.marunthagam.modules.party.api.MergedParty;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
-import com.setupsworks.marunthagam.modules.purchase.repository.SupplierRateStore;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.purchase.domain.SupplierItemRate;
+import com.setupsworks.marunthagam.modules.purchase.domain.SupplierRateRules;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.AgreedRateRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.PriceSupplierResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.SupplierPricePageResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.SupplierPriceResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.DecimalText;
+import com.setupsworks.marunthagam.modules.purchase.mapper.SupplierPriceMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.SupplierItemRateRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -41,123 +45,105 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class SupplierPriceService {
 
-    public static final String VIEW = "purchase.supplierprice.view";
-    public static final String MANAGE = "purchase.supplierprice.manage";
-
-    /** Up to 10 whole digits and 4 decimals; leading zeros only for 0.x (matches the column and its CHECK). */
-    public static final String RATE_PATTERN = "^(0|[1-9][0-9]{0,9})(\\.[0-9]{1,4})?$";
-    public static final String RATE_MESSAGE = "Enter a rate above 0, with up to 4 decimals.";
-    private static final Pattern RATE = Pattern.compile(RATE_PATTERN);
+    private static final Pattern RATE = Pattern.compile(SupplierRateRules.RATE_PATTERN);
     static final int MIN_SEARCH = 2;
 
-    private final SupplierRateStore store;
+    private final SupplierItemRateRepository rates;
+    private final SupplierPriceMapper mapper;
     private final SupplierLookup suppliers;
     private final CatalogFacade catalog;
-    private final PermissionChecker permissions;
     private final AuditRecorder audit;
     private final Clock clock;
 
-    SupplierPriceService(SupplierRateStore store, SupplierLookup suppliers, CatalogFacade catalog,
-            PermissionChecker permissions, AuditRecorder audit, Clock clock) {
-        this.store = store;
+    SupplierPriceService(SupplierItemRateRepository rates, SupplierPriceMapper mapper, SupplierLookup suppliers, CatalogFacade catalog,
+            AuditRecorder audit, Clock clock) {
+        this.rates = rates;
+        this.mapper = mapper;
         this.suppliers = suppliers;
         this.catalog = catalog;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
-    /** Money as exact decimal strings ("98.5000"); a missing agreed or last rate is null. */
-    public record SupplierPrice(UUID itemId, String itemCode, String itemName, String agreedRate, Long version,
-            Instant agreedUpdatedAt, String lastRate, LocalDate lastDate, String lastDocNo) {
-    }
-
-    public record PriceSupplier(UUID id, String code, String name, boolean active) {
-    }
-
-    /** API_GUIDELINES.md page envelope plus the supplier the list is about. */
-    public record SupplierPricePage(PriceSupplier supplier, List<SupplierPrice> items, int page, int size,
-            long totalItems, int totalPages) {
-    }
-
     @Transactional(readOnly = true)
-    public SupplierPricePage list(UUID supplierId, String q, int page, int size) {
-        permissions.require(VIEW);
+    public SupplierPricePageResponse list(UUID supplierId, String q, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        PriceSupplier supplier = supplier(tenantId, supplierId);
-        String search = q == null ? null : q.trim().replaceAll("\\s+", " ");
-        if (search != null && search.isEmpty()) {
-            search = null;
-        }
-        if (search != null && search.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_SEARCH_TOO_SHORT",
+        PriceSupplierResponse supplier = supplier(tenantId, supplierId);
+        String search = q == null ? "" : SearchText.tidy(q);
+        if (!search.isEmpty() && search.length() < MIN_SEARCH) {
+            throw PurchaseErrors.invalid( "PURCHASE_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
-        long total = store.count(tenantId, supplierId, search);
+        String pattern = SearchText.contains(search);
+        long total = rates.countPrices(tenantId, supplierId, pattern);
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<SupplierPrice> rows = offset >= total ? List.of()
-                : store.page(tenantId, supplierId, search, (int) offset, size).stream()
-                        .map(SupplierPriceService::view).toList();
-        return new SupplierPricePage(supplier, rows, page, size, total, (int) ((total + size - 1) / size));
+        List<SupplierPriceResponse> rows = offset >= total ? List.of()
+                : rates.findPrices(tenantId, supplierId, pattern, offset, size).stream().map(mapper::toResponse).toList();
+        return new SupplierPricePageResponse(supplier, rows, page, size, total, (int) ((total + size - 1) / size));
     }
 
-    /** Sets (creates, or changes with the current version) the agreed rate of one medicine for the supplier. */
+    /** Sets the agreed rate of one medicine; {@code version} is needed only when there is a rate already. */
     @Transactional
-    public SupplierPrice setAgreedRate(UUID supplierId, UUID itemId, String rateText, String ifMatch) {
-        permissions.require(MANAGE);
+    public SupplierPriceResponse setAgreedRate(UUID supplierId, UUID itemId, AgreedRateRequest request, Long version) {
         UUID tenantId = TenantContext.requireTenantId();
         writable(tenantId, supplierId);
-        BigDecimal rate = rate(rateText);
+        BigDecimal rate = rate(request.agreedRate());
         UUID userId = TenantContext.userId().orElse(null);
-        SupplierRateStore.Agreed current = store.findAgreed(tenantId, supplierId, itemId, true).orElse(null);
+        SupplierItemRate current = rates.findForUpdate(tenantId, supplierId, itemId).orElse(null);
         ItemRef item = catalog.findItem(itemId).orElseThrow(SupplierPriceService::itemNotFound);
         if (current == null) {
             if (!item.active()) {
-                throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PURCHASE_ITEM_INACTIVE",
+                throw PurchaseErrors.refused( "PURCHASE_ITEM_INACTIVE",
                         "This medicine is not active, so it can't get a new agreed rate.");
             }
             try {
-                UUID id = store.insert(tenantId, supplierId, itemId, rate, userId, clock.instant());
+                UUID id = rates.saveAndFlush(
+                        new SupplierItemRate(tenantId, supplierId, itemId, rate, userId, clock.instant())).getId();
                 audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.SUPPLIER_PRICE, id,
                         "Agreed rate " + show(rate) + " for " + item.name()).after(snapshot(supplierId, itemId, rate)));
-            } catch (DuplicateKeyException e) {
-                throw conflict(); // another save took it between the check and the insert
+            } catch (DataIntegrityViolationException e) {
+                throw PurchaseErrors.changedMeanwhile(); // another save took it between the check and the insert
             }
         } else {
-            long version = Versions.fromIfMatch(ifMatch);
-            if (version != current.version()) {
-                throw conflict();
+            if (version == null) {
+                throw PurchaseErrors.versionRequired();
             }
-            if (current.rate().compareTo(rate) == 0) {
+            if (version != current.getVersion()) {
+                throw PurchaseErrors.changedMeanwhile();
+            }
+            if (current.getAgreedRate().compareTo(rate) == 0) {
                 return one(tenantId, supplierId, itemId); // nothing changed: no new version, no audit entry
             }
-            store.updateRate(tenantId, current.id(), rate, userId, clock.instant());
-            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_PRICE, current.id(),
+            BigDecimal before = current.getAgreedRate();
+            current.changeRate(rate, userId, clock.instant());
+            rates.flush();
+            audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.SUPPLIER_PRICE, current.getId(),
                     "Agreed rate for " + item.name() + " changed to " + show(rate))
-                    .before(snapshot(supplierId, itemId, current.rate())).after(snapshot(supplierId, itemId, rate)));
+                    .before(snapshot(supplierId, itemId, before)).after(snapshot(supplierId, itemId, rate)));
         }
         return one(tenantId, supplierId, itemId);
     }
 
     @Transactional
-    public void removeAgreedRate(UUID supplierId, UUID itemId, String ifMatch) {
-        permissions.require(MANAGE);
+    public void removeAgreedRate(UUID supplierId, UUID itemId, long version) {
         UUID tenantId = TenantContext.requireTenantId();
         writable(tenantId, supplierId);
-        SupplierRateStore.Agreed current = store.findAgreed(tenantId, supplierId, itemId, true)
-                .orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_PRICE_NOT_FOUND",
+        SupplierItemRate current = rates.findForUpdate(tenantId, supplierId, itemId)
+                .orElseThrow(() -> PurchaseErrors.notFound( "PURCHASE_PRICE_NOT_FOUND",
                         "There is no agreed rate to remove."));
-        if (Versions.fromIfMatch(ifMatch) != current.version()) {
-            throw conflict();
+        if (current.getVersion() != version) {
+            throw PurchaseErrors.changedMeanwhile();
         }
-        store.delete(tenantId, current.id());
+        rates.delete(current);
+        rates.flush();
         String name = catalog.findItem(itemId).map(ItemRef::name).orElse("this medicine");
-        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.SUPPLIER_PRICE, current.id(),
-                "Removed the agreed rate for " + name).before(snapshot(supplierId, itemId, current.rate())));
+        audit.record(AuditEvent.of(AuditAction.DELETE, AuditEntity.SUPPLIER_PRICE, current.getId(),
+                "Removed the agreed rate for " + name).before(snapshot(supplierId, itemId, current.getAgreedRate())));
     }
 
-    private SupplierPrice one(UUID tenantId, UUID supplierId, UUID itemId) {
-        return view(store.one(tenantId, supplierId, itemId).orElseThrow(SupplierPriceService::itemNotFound));
+    private SupplierPriceResponse one(UUID tenantId, UUID supplierId, UUID itemId) {
+        return mapper.toResponse(
+                rates.findPrice(tenantId, supplierId, itemId).orElseThrow(SupplierPriceService::itemNotFound));
     }
 
     /** A supplier that was merged into another keeps its history but takes no price changes (PARTY_MERGED). */
@@ -168,22 +154,21 @@ public class SupplierPriceService {
         supplier(tenantId, id);
     }
 
-    private PriceSupplier supplier(UUID tenantId, UUID id) {
-        SupplierLookup.SupplierRef s = suppliers.find(tenantId, id).orElseThrow(() -> new MarunthagamException(
-                HttpStatus.NOT_FOUND, "PARTY_SUPPLIER_NOT_FOUND", "This supplier doesn't exist."));
-        return new PriceSupplier(s.id(), s.code(), s.name(), s.active());
+    private PriceSupplierResponse supplier(UUID tenantId, UUID id) {
+        SupplierLookup.SupplierRef s = suppliers.find(tenantId, id).orElseThrow(() -> PurchaseErrors.supplierNotFound());
+        return mapper.toSupplier(s);
     }
 
     private static BigDecimal rate(String text) {
         if (text == null || !RATE.matcher(text).matches() || new BigDecimal(text).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_RATE_INVALID", RATE_MESSAGE)
+            throw PurchaseErrors.invalid( "PURCHASE_RATE_INVALID", SupplierRateRules.RATE_MESSAGE)
                     .setProperty("field", "agreedRate");
         }
         return new BigDecimal(text).setScale(4, RoundingMode.UNNECESSARY);
     }
 
     private static String show(BigDecimal v) {
-        return v.setScale(4, RoundingMode.HALF_UP).toPlainString();
+        return DecimalText.four(v);
     }
 
     private static Map<String, Object> snapshot(UUID supplierId, UUID itemId, BigDecimal rate) {
@@ -194,18 +179,7 @@ public class SupplierPriceService {
         return m;
     }
 
-    private static SupplierPrice view(SupplierRateStore.Row r) {
-        return new SupplierPrice(r.itemId(), r.itemCode(), r.itemName(),
-                r.agreedRate() == null ? null : show(r.agreedRate()), r.rateVersion(), r.rateUpdatedAt(),
-                r.lastRate() == null ? null : show(r.lastRate()), r.lastDate(), r.lastDocNo());
-    }
-
     private static MarunthagamException itemNotFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_ITEM_NOT_FOUND", "This medicine doesn't exist.");
-    }
-
-    private static MarunthagamException conflict() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
-                "Someone else changed this just now. Reload to see the latest and try again.");
+        return PurchaseErrors.notFound( "PURCHASE_ITEM_NOT_FOUND", "This medicine doesn't exist.");
     }
 }

@@ -9,7 +9,8 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, all 182 have moved.
+60 have moved (31-12-2026). In sales, all 182 have moved. In purchase, all 81
+have moved (02-01-2027).
 
 ## Changes that apply to every moved endpoint
 
@@ -1102,3 +1103,131 @@ The first save of the dispatch details still needs no `If-Match`; one that is se
 Two `POST /sales/invoices` with one `Idempotency-Key` at the same moment: the second now waits and gets the first one's invoice (200).
 
 Nothing is left to move in sales.
+
+## purchase
+
+Where the table joins two permissions with "and", both are needed, as before.
+
+### Purchase orders and their emails: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/purchase-orders` | `purchase.order.view` | same | same | same | none |
+| `GET /api/v1/purchase-orders/options` | `purchase.order.manage` | same | none | same | none |
+| `GET /api/v1/purchase-orders/{id}` | `purchase.order.view` | same | none | same | none |
+| `POST /api/v1/purchase-orders` | `purchase.order.manage` | same | same | same | none |
+| `PUT /api/v1/purchase-orders/{id}` | `purchase.order.manage` | same | same | same | none |
+| `GET /api/v1/purchase-orders/{id}/emails` | `purchase.order.view` | same | none | same | none |
+| `POST /api/v1/purchase-orders/{id}/email` | `purchase.order.manage` and `purchase.order.view` | same | none | same | none |
+| `POST /api/v1/purchase-orders/{id}/issue` | `purchase.order.manage` | same | none | same | none |
+| `POST /api/v1/purchase-orders/{id}/cancel` | `purchase.order.manage` | same | same | same | none |
+| `GET /api/v1/purchase-orders/pending-lines` | `purchase.order.view` | same | same | same | none |
+
+### Goods receipts and check-in: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/goods-receipts` | `purchase.grn.view` | same | same | same | none |
+| `GET /api/v1/goods-receipts/options` | `purchase.grn.manage` | same | none | same | none |
+| `GET /api/v1/goods-receipts/{id}` | `purchase.grn.view` | same | none | same | none |
+| `POST /api/v1/goods-receipts` | `purchase.grn.manage` | same | same | same | none |
+| `PUT /api/v1/goods-receipts/{id}` | `purchase.grn.manage` | same | same | same | none |
+| `POST /api/v1/goods-receipts/{id}/cancel` | `purchase.grn.manage` | same | same | same | none |
+| `GET /api/v1/grn-checks` | `purchase.grn-check.view` | same | same | same | none |
+| `GET /api/v1/grn-checks/{id}` | `purchase.grn-check.view` | same | none | same | none |
+| `GET /api/v1/grn-checks/by-receipt/{receiptId}` | `purchase.grn-check.view` | same | none | same | none |
+| `POST /api/v1/grn-checks/by-receipt/{receiptId}` | `purchase.grn-check.manage` | same | none | same | none |
+| `POST /api/v1/grn-checks/{id}/scans` | `purchase.grn-check.manage` | same | same | same | none |
+| `DELETE /api/v1/grn-checks/{id}/scans/{scanId}` | `purchase.grn-check.manage` | same | none | same | none |
+| `POST /api/v1/grn-checks/{id}/complete` | `purchase.grn-check.manage` | same | none | same | none |
+
+### Purchase bills and attachments: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/purchase-invoices` | `purchase.invoice.view` | same | same | same | none |
+| `POST /api/v1/purchase-invoices` | `purchase.invoice.create` | same | same | same | none |
+| `GET /api/v1/purchase-invoices/{id}` | `purchase.invoice.view` | same | none | same | none |
+| `POST /api/v1/purchase-invoices/{id}/post` | `purchase.invoice.post` | same | none | same | none |
+| `POST /api/v1/purchase-invoices/{id}/reverse` | `purchase.invoice.reverse` | same | same | same | none |
+| `GET /api/v1/purchase-invoices/{invoiceId}/attachments` | `purchase.invoice.view` | same | none | same | none |
+| `POST /api/v1/purchase-invoices/{invoiceId}/attachments` | `purchase.invoice.create` | same | same | same | none |
+| `GET /api/v1/purchase-invoices/{invoiceId}/attachments/{attachmentId}` | `purchase.invoice.view` | same | none | same | none |
+| `DELETE /api/v1/purchase-invoices/{invoiceId}/attachments/{attachmentId}` | `purchase.invoice.create` | same | none | same | none |
+| `GET /api/v1/dashboard/purchase` | `purchase.dashboard.view` | same | none | same | none |
+
+### Purchase import and the email inbox: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/purchase-import/mappings/{supplierId}` | `purchase.import.manage` | same | none | same | none |
+| `PUT /api/v1/purchase-import/mappings/{supplierId}` | `purchase.import.manage` | same | same | same | none |
+| `GET /api/v1/purchase-inbox` | `purchase.inbox.manage` | same | none | same | none |
+| `PUT /api/v1/purchase-inbox` | `purchase.inbox.manage` | same | same | same | none |
+| `GET /api/v1/purchase-inbox/bills` | `purchase.inbox.manage` | same | same | same | none |
+| `GET /api/v1/purchase-inbox/bills/{id}` | `purchase.inbox.manage` | same | none | same | none |
+| `GET /api/v1/purchase-inbox/bills/{id}/file` | `purchase.inbox.manage` | same | none | same | none |
+| `POST /api/v1/purchase-inbox/bills/{id}/review` | `purchase.inbox.manage` and `purchase.invoice.create` | same | same | same | none |
+| `POST /api/v1/purchase-inbox/bills/{id}/dismiss` | `purchase.inbox.manage` | same | none | same | none |
+| `POST /api/v1/public/purchase-inbox/mail` | none (the mail provider's secret) | same | same | same | none |
+
+### Supplier prices, rate contracts and price lists: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/suppliers/{supplierId}/prices` | `purchase.supplierprice.view` | same | same | same | none |
+| `PUT /api/v1/suppliers/{supplierId}/prices/{itemId}` | `purchase.supplierprice.manage` | same | same | same | none |
+| `DELETE /api/v1/suppliers/{supplierId}/prices/{itemId}` | `purchase.supplierprice.manage` | same | none | same | none |
+| `GET /api/v1/rate-contracts` | `purchase.ratecontract.view` | same | same | same | none |
+| `POST /api/v1/rate-contracts` | `purchase.ratecontract.manage` | same | same | same | none |
+| `PUT /api/v1/rate-contracts/{id}` | `purchase.ratecontract.manage` | same | same | same | none |
+| `DELETE /api/v1/rate-contracts/{id}` | `purchase.ratecontract.manage` | same | none | same | none |
+| `GET /api/v1/purchase/price-analysis/items` | `purchase.supplierprice.view` | same | same | same | none |
+| `GET /api/v1/purchase/price-analysis/items/{itemId}` | `purchase.supplierprice.view` | same | same | same | none |
+| `GET /api/v1/supplier-offers/lists` | `purchase.offer.manage` | same | none | same | none |
+| `PUT /api/v1/supplier-offers/lists/{supplierId}` | `purchase.offer.manage` | same | same | same | none |
+| `GET /api/v1/supplier-offers/lists/{supplierId}/lines` | `purchase.offer.manage` | same | same | same | none |
+| `DELETE /api/v1/supplier-offers/lists/{supplierId}` | `purchase.offer.manage` | same | none | same | none |
+| `POST /api/v1/supplier-offers/lines/{id}/match` | `purchase.offer.manage` | same | same | same | none |
+
+### Indents, short book and stock requests: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/indents/options` | `purchase.indent.view` | same | none | same | none |
+| `GET /api/v1/indents` | `purchase.indent.view` | same | same | same | none |
+| `GET /api/v1/indents/outlet-status` | `purchase.indent.view` | same | none | same | none |
+| `GET /api/v1/indents/suggestions` | `purchase.indent.manage` | same | same | same | none |
+| `GET /api/v1/indents/consolidation` | `purchase.indent.consolidate` | same | same | same | none |
+| `GET /api/v1/indents/{id}` | `purchase.indent.view` | same | none | same | none |
+| `POST /api/v1/indents` | `purchase.indent.manage` | same | same | same | none |
+| `PUT /api/v1/indents/{id}` | `purchase.indent.manage` | same | same | same | none |
+| `POST /api/v1/indents/{id}/submit` | `purchase.indent.manage` | same | none | same | none |
+| `POST /api/v1/indents/{id}/cancel` | `purchase.indent.manage` | same | same | same | none |
+| `POST /api/v1/indents/consolidation/purchase-order` | `purchase.indent.consolidate` and `purchase.order.manage` | same | same | same | none |
+| `POST /api/v1/indents/consolidation/transfer` | `purchase.indent.consolidate` | same | same | same | none |
+| `POST /api/v1/indents/lines/{lineId}/decline` | `purchase.indent.consolidate` | same | same | same | none |
+| `GET /api/v1/reorder/suggestions` | `purchase.reorder.view` | same | same | same | none |
+| `GET /api/v1/reorder/suggestions/export` | `purchase.reorder.view` | same | same | same | none |
+| `GET /api/v1/short-book` | `purchase.reorder.view` | same | same | same | none |
+| `POST /api/v1/short-book` | `purchase.reorder.manage` | same | same | same | none |
+| `POST /api/v1/short-book/{id}/close` | `purchase.reorder.manage` | same | same | same | none |
+| `GET /api/v1/stock-requests/options` | `crm.stockrequest.view` | same | none | same | none |
+| `GET /api/v1/stock-requests` | `crm.stockrequest.view` | same | same | same | none |
+| `POST /api/v1/stock-requests` | `crm.stockrequest.manage` | same | same | same | none |
+| `POST /api/v1/stock-requests/check` | `crm.stockrequest.manage` | same | none | same | none |
+| `POST /api/v1/stock-requests/{id}/fulfil` | `crm.stockrequest.manage` | same | none | same | none |
+| `POST /api/v1/stock-requests/{id}/cancel` | `crm.stockrequest.manage` | same | same | same | none |
+
+What a caller can notice in this module:
+
+- The permission is checked first on every path, so a person without it gets 403 where an unknown id, a wrong value or a
+  missing `If-Match` used to answer 404, 400 or 428.
+- A missing `If-Match` now answers 428 before the record is looked for.
+- The totals of one medicine's price analysis count every medicine; before, a medicine beyond the first 200 found showed
+  none.
+- Two creates at once with the same `Idempotency-Key`, two bills with the same supplier number, and two people asking for
+  the same medicine wait for each other: the second gets the usual answer instead of failing.
+- `%` and `_` typed in a search are looked for as they are.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.

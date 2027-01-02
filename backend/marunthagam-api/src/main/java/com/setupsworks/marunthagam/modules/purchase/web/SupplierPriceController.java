@@ -3,20 +3,20 @@ package com.setupsworks.marunthagam.modules.purchase.web;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.AgreedRateRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.SupplierPricePageResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.SupplierPriceResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.SupplierPriceService;
-import com.setupsworks.marunthagam.modules.purchase.service.SupplierPriceService.SupplierPrice;
-import com.setupsworks.marunthagam.modules.purchase.service.SupplierPriceService.SupplierPricePage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,7 +32,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Supplier price list (PTY-11). Permissions are checked in the service; tenant from the token only. The base path is
+ * Supplier price list (PTY-11). Permissions are checked here; tenant from the token only. The base path is
  * shared with the supplier master; the sub-paths belong to purchase.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
@@ -40,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping(path = "/api/v1/suppliers", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Supplier prices", description = "The rate agreed with a supplier for each medicine, next to the last "
         + "rate actually bought at.")
+@RequiresPermission("purchase.supplierprice.view")
 class SupplierPriceController {
 
     private final SupplierPriceService service;
@@ -56,7 +57,7 @@ class SupplierPriceController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)")
     @GetMapping("/{supplierId}/prices")
-    SupplierPricePage listPrices(@PathVariable UUID supplierId, @RequestParam(required = false) @Size(max = 100) String q,
+    SupplierPricePageResponse listPrices(@PathVariable UUID supplierId, @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
         return service.list(supplierId, q, page, size);
@@ -72,11 +73,13 @@ class SupplierPriceController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "422", description = "PURCHASE_ITEM_INACTIVE")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (a rate exists and no If-Match)")
+    @RequiresPermission("purchase.supplierprice.manage")
     @PutMapping(path = "/{supplierId}/prices/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<SupplierPrice> setAgreedRate(@PathVariable UUID supplierId, @PathVariable UUID itemId,
+    ResponseEntity<SupplierPriceResponse> setAgreedRate(@PathVariable UUID supplierId, @PathVariable UUID itemId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody AgreedRateRequest r) {
-        SupplierPrice p = service.setAgreedRate(supplierId, itemId, r.agreedRate(), ifMatch);
+        Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
+        SupplierPriceResponse p = service.setAgreedRate(supplierId, itemId, r, version);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(p.version())).body(p);
     }
 
@@ -86,15 +89,11 @@ class SupplierPriceController {
     @ApiResponse(responseCode = "404", description = "PARTY_SUPPLIER_NOT_FOUND, PURCHASE_PRICE_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.supplierprice.manage")
     @DeleteMapping("/{supplierId}/prices/{itemId}")
     ResponseEntity<Void> removeAgreedRate(@PathVariable UUID supplierId, @PathVariable UUID itemId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        service.removeAgreedRate(supplierId, itemId, ifMatch);
+        service.removeAgreedRate(supplierId, itemId, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.noContent().build();
-    }
-
-    /** Limits follow supplier_item_rate (V202612031400). */
-    record AgreedRateRequest(
-            @NotNull @Pattern(regexp = SupplierPriceService.RATE_PATTERN, message = SupplierPriceService.RATE_MESSAGE) String agreedRate) {
     }
 }

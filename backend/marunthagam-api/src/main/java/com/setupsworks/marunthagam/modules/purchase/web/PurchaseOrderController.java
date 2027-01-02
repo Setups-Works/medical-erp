@@ -2,32 +2,31 @@ package com.setupsworks.marunthagam.modules.purchase.web;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseOrderRules;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderCancelRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderCreateRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderFilter;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseOrderUpdateRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.OrderDetailResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.OrderEmailsResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.OrderOptionsResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.OrderPageResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderEmailService;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderEmailService.OrderEmails;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.Created;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderDetail;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderOptions;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService.OrderPage;
+import com.setupsworks.marunthagam.modules.purchase.service.PurchaseOrderService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -46,7 +45,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Purchase orders (PUR-01, /purchase/orders and /purchase/orders/new). Thin: validates the request, calls the
- * service, maps nothing (the service returns the response records). Permissions are checked in the service; the tenant
+ * service, maps nothing (the service returns the response records). Permissions are checked here; the tenant
  * comes from the token only, the branch is chosen among the person's own branches and checked server-side.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
@@ -55,6 +54,7 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Purchase orders", description = "Orders placed with a supplier before the goods arrive. An order is not "
         + "a tax document: it has a quantity and an expected rate per medicine and a subtotal, no GST. Status: DRAFT, "
         + "ISSUED, CANCELLED. Money is decimal text with 4 decimals, quantities decimal text with 3.")
+@RequiresPermission("purchase.order.view")
 class PurchaseOrderController {
 
     private final PurchaseOrderService service;
@@ -74,14 +74,14 @@ class PurchaseOrderController {
             + "PURCHASE_ORDER_DATE_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    OrderPage list(@RequestParam(required = false) @Size(max = 20) String status,
+    OrderPageResponse list(@RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID supplierId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
-        return service.list(new PurchaseOrderService.Filters(status, supplierId, branchId, q, from, to), page, size);
+        return service.list(new PurchaseOrderFilter(status, supplierId, branchId, q, from, to), page, size);
     }
 
     @Operation(summary = "What the new-order screen needs",
@@ -89,8 +89,9 @@ class PurchaseOrderController {
                     + "reason length) and the statuses. Needs purchase.order.manage.")
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("purchase.order.manage")
     @GetMapping("/options")
-    OrderOptions options() {
+    OrderOptionsResponse options() {
         return service.options();
     }
 
@@ -100,8 +101,8 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND (also another tenant's order)")
     @GetMapping("/{id}")
-    ResponseEntity<OrderDetail> get(@PathVariable UUID id) {
-        OrderDetail order = service.get(id);
+    ResponseEntity<OrderDetailResponse> get(@PathVariable UUID id) {
+        OrderDetailResponse order = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
@@ -125,15 +126,13 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "422", description = "PURCHASE_ORDER_SUPPLIER_INACTIVE, PURCHASE_ORDER_ITEM_INACTIVE, "
             + "CATALOG_ITEM_DISCONTINUED, PURCHASE_ORDER_DUPLICATE_ITEM, PURCHASE_ORDER_NO_BRANCH, "
             + "PURCHASE_ORDER_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH")
+    @RequiresPermission("purchase.order.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OrderDetail> create(@Valid @RequestBody CreateRequest r,
+    ResponseEntity<OrderDetailResponse> create(@Valid @RequestBody PurchaseOrderCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(new PurchaseOrderService.NewOrder(r.supplierId(), r.branchId(),
-                r.expectedDate(), r.notes(),
-                r.lines().stream().map(l -> new PurchaseOrderService.NewLine(l.itemId(), l.qty(), l.rate())).toList()),
-                idempotencyKey);
-        OrderDetail order = created.order();
+        Created created = service.create(r, idempotencyKey);
+        OrderDetailResponse order = created.order();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/purchase-orders/" + order.id()))
@@ -156,13 +155,12 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "422", description = "PURCHASE_ORDER_SUPPLIER_INACTIVE, PURCHASE_ORDER_ITEM_INACTIVE, "
             + "CATALOG_ITEM_DISCONTINUED, PURCHASE_ORDER_DUPLICATE_ITEM")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.order.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OrderDetail> update(@PathVariable UUID id,
+    ResponseEntity<OrderDetailResponse> update(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody UpdateRequest r) {
-        OrderDetail order = service.update(id, new PurchaseOrderService.ChangedOrder(r.supplierId(), r.expectedDate(),
-                r.notes(), r.lines().stream()
-                        .map(l -> new PurchaseOrderService.NewLine(l.itemId(), l.qty(), l.rate())).toList()), ifMatch);
+            @Valid @RequestBody PurchaseOrderUpdateRequest r) {
+        OrderDetailResponse order = service.update(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
@@ -174,7 +172,7 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND")
     @GetMapping("/{id}/emails")
-    OrderEmails listOrderEmails(@PathVariable UUID id) {
+    OrderEmailsResponse listOrderEmails(@PathVariable UUID id) {
         return emails.emails(id);
     }
 
@@ -187,8 +185,9 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "409", description = "PURCHASE_ORDER_NOT_ISSUED")
     @ApiResponse(responseCode = "422", description = "PURCHASE_ORDER_NO_EMAIL, PURCHASE_ORDER_EMAIL_OFF")
     @ApiResponse(responseCode = "502", description = "PURCHASE_ORDER_EMAIL_FAILED (recorded as FAILED)")
+    @RequiresPermission("purchase.order.manage")
     @PostMapping("/{id}/email")
-    OrderEmails emailOrder(@PathVariable UUID id) {
+    OrderEmailsResponse emailOrder(@PathVariable UUID id) {
         return emails.send(id);
     }
 
@@ -202,10 +201,11 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "422", description = "PURCHASE_ORDER_NO_LINES, PURCHASE_ORDER_SUPPLIER_INACTIVE, "
             + "PARTY_SUPPLIER_NOT_FOUND")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.order.manage")
     @PostMapping("/{id}/issue")
-    ResponseEntity<OrderDetail> issue(@PathVariable UUID id,
+    ResponseEntity<OrderDetailResponse> issue(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        OrderDetail order = service.issue(id, ifMatch);
+        OrderDetailResponse order = service.issue(id, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
@@ -218,43 +218,13 @@ class PurchaseOrderController {
     @ApiResponse(responseCode = "404", description = "PURCHASE_ORDER_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_ORDER_NOT_CANCELLABLE")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.order.manage")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<OrderDetail> cancel(@PathVariable UUID id,
+    ResponseEntity<OrderDetailResponse> cancel(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody CancelRequest r) {
-        OrderDetail order = service.cancel(id, r.reason(), ifMatch);
+            @Valid @RequestBody PurchaseOrderCancelRequest r) {
+        OrderDetailResponse order = service.cancel(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(order.version())).body(order);
     }
 
-    /** Limits follow purchase_order (V202612031600); the number of lines is configuration, checked in the service. */
-    @Schema(name = "PurchaseOrderCreateRequest")
-    record CreateRequest(
-            @NotNull UUID supplierId,
-            @Schema(description = "Leave out when you work at one branch only") UUID branchId,
-            @Schema(description = "Not before today") LocalDate expectedDate,
-            @Size(max = PurchaseOrderRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<LineRequest> lines) {
-    }
-
-    /** The whole draft as it should now be; the branch is fixed because the number belongs to it. */
-    @Schema(name = "PurchaseOrderUpdateRequest")
-    record UpdateRequest(
-            @NotNull UUID supplierId,
-            @Schema(description = "Not before the order date") LocalDate expectedDate,
-            @Size(max = PurchaseOrderRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<LineRequest> lines) {
-    }
-
-    @Schema(name = "PurchaseOrderLineRequest")
-    record LineRequest(
-            @NotNull UUID itemId,
-            @NotNull @Pattern(regexp = PurchaseOrderRules.QTY_PATTERN, message = PurchaseOrderRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text, e.g. \"10\" or \"2.5\"") String qty,
-            @NotNull @Pattern(regexp = PurchaseOrderRules.RATE_PATTERN, message = PurchaseOrderRules.RATE_MESSAGE)
-            @Schema(description = "Expected rate before GST, decimal text, e.g. \"98.5\"") String rate) {
-    }
-
-    @Schema(name = "PurchaseOrderCancelRequest")
-    record CancelRequest(@NotNull @Size(max = PurchaseOrderRules.REASON_MAX) String reason) {
-    }
 }

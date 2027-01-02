@@ -1,0 +1,10 @@
+package com.setupsworks.marunthagam.modules.purchase.dto.response;
+
+import java.util.UUID;
+
+import io.swagger.v3.oas.annotations.media.Schema;
+
+@Schema(name = "OrderLine")
+public record OrderLineResponse(int lineNo, UUID itemId, String itemCode, String itemName, String qty, String rate,
+        String amount, String receivedQty) {
+}

@@ -1,10 +1,10 @@
 package com.setupsworks.marunthagam.modules.purchase.service;
 
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.inventory.api.PendingReceipts;
-import com.setupsworks.marunthagam.modules.purchase.repository.OrderReceiptStore;
+import com.setupsworks.marunthagam.modules.purchase.repository.OpenLineFilter;
+import com.setupsworks.marunthagam.modules.purchase.repository.OpenOrderLineRepository;
 
 import org.springframework.stereotype.Component;
 
@@ -12,16 +12,14 @@ import org.springframework.stereotype.Component;
 @Component
 class PendingReceiptsAdapter implements PendingReceipts {
 
-    static final OrderReceiptStore.Filter ANY = new OrderReceiptStore.Filter(null, null, null, List.of());
+    private final OpenOrderLineRepository lines;
 
-    private final OrderReceiptStore store;
-
-    PendingReceiptsAdapter(OrderReceiptStore store) {
-        this.store = store;
+    PendingReceiptsAdapter(OpenOrderLineRepository lines) {
+        this.lines = lines;
     }
 
     @Override
     public long openLines(UUID tenantId) {
-        return store.count(tenantId, ANY);
+        return lines.countLines(OpenLineFilter.all(tenantId));
     }
 }
