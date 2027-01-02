@@ -49,3 +49,6 @@ infrastructure/docker/data/
 
 # Personal Claude Code settings (permissions), never shared
 .claude/settings.local.json
+
+# Pitch and social media material, kept on the computer (files already in git stay tracked)
+docs/pitch/
