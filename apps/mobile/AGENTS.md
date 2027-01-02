@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04), the outbox (MF-05) and the camera, printer and sharing (MF-06) exist; the screens come next.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04), the outbox (MF-05), the camera, printer and sharing (MF-06) and push (MF-07) exist; the screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -64,6 +64,7 @@ Add a row here with each pull request.
 | MF-04 Menu and home | Built, not checked on a real phone or on Android | `src/access`, `src/features/home`, `src/features/more`. The screens behind the menu are still to come: they show "not in the app yet". |
 | MF-05 Data, errors and the outbox | Built; the encrypted database is not checked in a development build or on a real phone | `src/offline`, `src/api/problem.ts`. Seen under More → Waiting to be sent. |
 | MF-06 Camera, printer and sharing | Built; the camera, a Bluetooth printer and the development build are not checked on a real phone | `src/devices`, `src/features/bills/PrintBillSheet.tsx`. Design kit → Scan, print and open |
+| MF-07 Push notifications | Built; no real push was sent: that needs the Expo project, the Apple and Google keys and a development build | `src/devices/push.ts`, `src/features/alerts`. Home asks once; My account → Notifications |
 
 ## Data, errors and the outbox
 
@@ -88,6 +89,15 @@ Add a row here with each pull request.
 - **Other apps:** `const open = useOpen()`, then `open.upi`, `open.call`, `open.map`, `open.whatsapp`. They say so themselves when no app can open it. A payment counts when the server says so, not when the UPI app opened.
 - The Bluetooth library is loaded only in `src/devices/bluetooth.ts`. Import it nowhere else: Expo Go does not have it. Only Bluetooth Low Energy printers work; older ones print through the phone's dialog.
 - Tests: set `mockPhone.camera`, `mockPhone.bluetooth` and read `mockPhone.printed` and `mockPhone.shared` (`tests/support/native.js`).
+
+## Push
+
+- The server decides who gets a push and what it says: the kind of thing only ("An approval is waiting"), from the table `push_text`. Nothing in the app makes one.
+- A new screen that notices point to gets a line in `src/access/webLinks.ts`: notices carry the web's address, and a tap opens the app's screen for it. No line, or no permission: Home.
+- The server ties a phone to one sign-in. The app registers again at every sign-in and stops by itself at every sign-out, with or without a connection (`startPush`).
+- `expo-notifications` is loaded only in `src/devices/push.ts`. Import it nowhere else: on Android it stops the whole app in Expo Go.
+- `canPush()` is false in Expo Go and without `EXPO_PUBLIC_EAS_PROJECT_ID`.
+- Tests: `mockPhone.push` and `mockPhone.expoGo` (`tests/support/native.js`).
 
 ## Menu and access
 

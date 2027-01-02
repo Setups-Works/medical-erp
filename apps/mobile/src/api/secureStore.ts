@@ -30,3 +30,5 @@ export const secureStore = slot("session");
 export const databaseKey = slot("database");
 /** The receipt printer used last (src/devices/printer.ts). No secret; it only has to stay on this phone. */
 export const printerStore = slot("printer");
+/** Whether its person wants pushes on this phone (src/features/alerts/push.ts). No secret either. */
+export const pushStore = slot("push");

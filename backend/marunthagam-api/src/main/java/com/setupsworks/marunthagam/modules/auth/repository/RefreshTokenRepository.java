@@ -23,6 +23,10 @@ public interface RefreshTokenRepository extends JpaRepository<RefreshToken, UUID
     @Query("select r from RefreshToken r where r.userId = :userId and r.revokedAt is null and r.expiresAt > :now order by r.createdAt desc")
     java.util.List<RefreshToken> findLive(@Param("userId") UUID userId, @Param("now") Instant now);
 
+    /** Those of these sessions that are neither signed out nor expired. */
+    @Query("select distinct r.familyId from RefreshToken r where r.familyId in :familyIds and r.revokedAt is null and r.expiresAt > :now")
+    java.util.Set<UUID> findLiveFamilies(@Param("familyIds") java.util.Collection<UUID> familyIds, @Param("now") Instant now);
+
     /** When the session behind a family started (its first token). */
     @Query("select min(r.createdAt) from RefreshToken r where r.familyId = :familyId")
     Instant startedAt(@Param("familyId") UUID familyId);

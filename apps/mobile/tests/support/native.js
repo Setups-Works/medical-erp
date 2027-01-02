@@ -99,6 +99,61 @@ jest.mock("expo-file-system", () => {
   return { Directory, File, Paths: { cache: "file:///cache" } };
 });
 
+// Push. `mockPhone.expoGo` says whether the app runs in Expo Go; `tap(link)` is a tap on a push, `started` the one that opened the app.
+Object.assign(mockPhone, { expoGo: false, push: null });
+mockPhone.newPush = (given = {}) => {
+  const listeners = { address: new Set(), tap: new Set() };
+  const response = (link) => ({ notification: { request: { content: { data: { link } } } } });
+  const add = (set) => (f) => {
+    set.add(f);
+    return { remove: () => set.delete(f) };
+  };
+  mockPhone.push = {
+    permission: { granted: false, canAskAgain: true },
+    answer: { granted: true, canAskAgain: true },
+    token: "ExponentPushToken[phone-one-1]",
+    started: null,
+    stopped: 0,
+    asked: 0,
+    addAddress: add(listeners.address),
+    addTap: add(listeners.tap),
+    response,
+    tap: (link) => listeners.tap.forEach((f) => f(response(link))),
+    moved: (token) => {
+      mockPhone.push.token = token;
+      listeners.address.forEach((f) => f({ type: "ios", data: "x" }));
+    },
+    ...given,
+  };
+  return mockPhone.push;
+};
+mockPhone.newPush();
+
+jest.mock("expo", () => ({ ...jest.requireActual("expo"), isRunningInExpoGo: () => mockPhone.expoGo }));
+
+jest.mock("expo-notifications", () => {
+  if (mockPhone.expoGo) throw new Error("removed from Expo Go");
+  const p = () => mockPhone.push;
+  return {
+    AndroidImportance: { HIGH: 6 },
+    getPermissionsAsync: async () => p().permission,
+    requestPermissionsAsync: async () => {
+      p().asked++;
+      return (p().permission = p().answer);
+    },
+    setNotificationChannelAsync: async () => null,
+    getExpoPushTokenAsync: async () => ({ type: "expo", data: p().token }),
+    addPushTokenListener: (f) => p().addAddress(f),
+    setNotificationHandler: () => undefined,
+    getLastNotificationResponse: () => p().started && p().response(p().started),
+    clearLastNotificationResponse: () => void (p().started = null),
+    addNotificationResponseReceivedListener: (f) => p().addTap(f),
+    dismissAllNotificationsAsync: async () => undefined,
+    setAutoServerRegistrationEnabledAsync: async () => undefined,
+    unregisterForNotificationsAsync: async () => void p().stopped++,
+  };
+});
+
 // React Native's own, which Node does not have.
 globalThis.FileReader ??= class {
   readAsDataURL(blob) {

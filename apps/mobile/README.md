@@ -17,7 +17,7 @@ iPhone simulator on a Mac: `pnpm --filter mobile dev --ios`.
 
 ## Development build
 
-Needed only for the Bluetooth printer, saved offline data and push. Plug in the phone, then run `pnpm --filter mobile build:android` or `build:ios` once. After that, `pnpm --filter mobile dev:build` is enough. The `android/` and `ios/` folders are generated and never committed.
+Needed only for the Bluetooth printer, saved offline data and push. Push also needs `EXPO_PUBLIC_EAS_PROJECT_ID` and, on Android, `GOOGLE_SERVICES_FILE` in `.env.local`. Plug in the phone, then run `pnpm --filter mobile build:android` or `build:ios` once. After that, `pnpm --filter mobile dev:build` is enough. The `android/` and `ios/` folders are generated and never committed.
 
 ## Three builds
 

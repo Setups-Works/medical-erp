@@ -309,6 +309,8 @@ tags:
   name: Feature flags
 - description: The business's GSP / IRP account for e-invoices and e-way bills.
   name: GST provider
+- description: Notifications on the signed-in phone while the app is closed.
+  name: Push phone
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
@@ -37087,6 +37089,48 @@ paths:
       summary: Supplier and time history for one medicine
       tags:
       - Purchase price analysis
+  /api/v1/push-phone:
+    delete:
+      operationId: removePushPhone
+      responses:
+        "204":
+          description: Removed (also when it was not there)
+      summary: Send no more pushes to this phone
+      tags:
+      - Push phone
+    get:
+      operationId: getPushPhone
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPhoneState"
+          description: "Whether pushes can be sent at all, and whether this phone\
+            \ gets them"
+      summary: Does this phone get pushes?
+      tags:
+      - Push phone
+    put:
+      description: Sent again at each start of the app. A phone that was somebody
+        else's is theirs no more. Signing out removes it.
+      operationId: savePushPhone
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushPhoneRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPhoneState"
+          description: This phone gets pushes
+      summary: Send pushes to this phone
+      tags:
+      - Push phone
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
@@ -87501,6 +87545,32 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+    PushPhoneRequest:
+      type: object
+      properties:
+        platform:
+          type: string
+          minLength: 1
+          pattern: IOS|ANDROID
+        token:
+          type: string
+          minLength: 1
+          pattern: "Expo(nent)?PushToken\\[[A-Za-z0-9_-]{10,150}\\]"
+      required:
+      - platform
+      - token
+    PushPhoneState:
+      type: object
+      description: "available: Marunthagam can send pushes at all. registered: this\
+        \ phone gets them."
+      properties:
+        available:
+          type: boolean
+        registered:
+          type: boolean
+      required:
+      - available
+      - registered
     QuotationBranch:
       type: object
       properties:

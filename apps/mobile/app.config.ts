@@ -20,6 +20,8 @@ const config: ExpoConfig = {
   ios: { bundleIdentifier: profile.appId, supportsTablet: true },
   android: {
     package: profile.appId,
+    // From Firebase, for push on Android. Never in git; a build without it has no push there.
+    ...(process.env.GOOGLE_SERVICES_FILE ? { googleServicesFile: process.env.GOOGLE_SERVICES_FILE } : {}),
     adaptiveIcon: { backgroundColor: INK, foregroundImage: "./assets/icon-mark.png", monochromeImage: "./assets/icon-mark.png" },
   },
   plugins: [
@@ -30,11 +32,13 @@ const config: ExpoConfig = {
     ["expo-sqlite", { useSQLCipher: true }],
     ["expo-local-authentication", { faceIDPermission: FACE_ID }],
     ["expo-camera", { cameraPermission: CAMERA, microphonePermission: false, recordAudioAndroid: false }],
+    // Only src/devices/push.ts loads it: on Android it stops the whole app in Expo Go.
+    ["expo-notifications", { icon: "./assets/icon-mark.png", color: INK, defaultChannel: "alerts" }],
     // Not in Expo Go: src/devices/bluetooth.ts loads it only where it exists.
     ["react-native-ble-manager", { bluetoothAlwaysPermission: BLUETOOTH, neverForLocation: true }],
   ],
   experiments: { typedRoutes: true },
-  extra: { profile: profile.key, apiUrl: profile.apiUrl },
+  extra: { profile: profile.key, apiUrl: profile.apiUrl, easProjectId: profile.easProjectId },
 };
 
 export default config;
