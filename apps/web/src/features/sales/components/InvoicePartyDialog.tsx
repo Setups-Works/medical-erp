@@ -8,12 +8,10 @@ import type { SalesInvoiceCreateValues } from "@marunthagam/validation";
 import { BillingSetupDialog } from "@/components/BillingSetupDialog";
 import { PartyFacts } from "@/components/PartyFacts";
 import { PickedParty } from "@/components/PickedParty";
-import { searchTerm } from "@/features/catalog/utils";
 import { CreditStandingNote } from "@/features/credit/components/CreditStandingNote";
 import { UnpaidBills } from "@/features/party/components/UnpaidBills";
-import { useCustomer, useCustomers } from "@/features/party/queries";
+import { useCustomer, useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { PharmacistField } from "./PharmacistField";
 
@@ -51,10 +49,8 @@ export function InvoicePartyDialog({ form, open, started, wholesale, partyName, 
   const [changing, setChanging] = useState(false);
   const [text, setText] = useState("");
   const input = useRef<HTMLInputElement | null>(null);
-  const q = searchTerm(useDebouncedValue(text));
-  const customers = useCustomers({ q, active: true }, 0);
-  // While the search catches up with the typing, the last answer is for other text: Enter must never pick from it.
-  const hits = searchTerm(text) === q && !customers.isPlaceholderData ? customers.data?.items : undefined;
+  const customers = useCustomerPick(text);
+  const hits = customers.data?.items;
   const buyer = partyId ? quote?.buyer : undefined;
   // The customer's own record shows at once; the server's figures for this branch follow.
   const record = useCustomer(partyId).data;
@@ -110,7 +106,7 @@ export function InvoicePartyDialog({ form, open, started, wholesale, partyName, 
             onTextChange={setText}
             hits={hits?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: [c.gstin, c.phone].filter(Boolean).join(" · ") || undefined }))}
             searching={customers.isFetching}
-            active={Boolean(q)}
+            browse={customers.browse}
             error={customers.isError ? problemMessage(customers.error, "Couldn't search the customers.") : null}
             emptyText={wholesale ? "No active retailer matches." : "No active customer matches."}
             inputRef={input}

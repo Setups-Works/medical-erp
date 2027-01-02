@@ -12,7 +12,7 @@ export { Card, Badge, Callout, Skeleton, Wordmark, Progress, PageHeader, EmptySt
 export { Kbd } from "./components/kbd";
 export { useKeyText } from "./components/useKeyText";
 export { formatKeys, isMac } from "./keys";
-export { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
+export { Popover, PopoverAnchor, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
 export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataColumn } from "./components/list";
 export { Icon, type IconName } from "./icons/icon";
 export { formatCount, formatDate, formatDateLong, formatDayLong, formatFileSize, formatFinancialYear, formatInstantInZone, formatMoney, formatWeekday, instantFromZone, isoDateInZone, zonedParts } from "./format";

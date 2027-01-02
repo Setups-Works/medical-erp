@@ -7,7 +7,7 @@ import type { SupplierPaymentSummaryRow } from "@marunthagam/api-client";
 import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { supplierPaymentFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
-import { useSupplier, useSuppliers } from "@/features/party/queries";
+import { useSupplier, useSupplierPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { NewButton } from "@/components/NewButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -40,8 +40,7 @@ export function SupplierPaymentsScreen() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [pickText, setPickText] = useState("");
-  const pickQ = searchTerm(useDebouncedValue(pickText));
-  const pickHits = useSuppliers({ q: pickQ, active: undefined }, 0);
+  const pickHits = useSupplierPick(pickText, { active: undefined });
 
   const check = supplierPaymentFilter.safeParse({ from, to });
   const dateError = check.success ? undefined : check.error.issues[0]?.message;
@@ -151,7 +150,7 @@ export function SupplierPaymentsScreen() {
                   onTextChange={setPickText}
                   hits={pickHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code }))}
                   searching={pickHits.isFetching}
-                  active={Boolean(pickQ)}
+                  browse={pickHits.browse}
                   emptyText="No supplier matches."
                   emptyAdd="supplier"
                   onPick={(id) => {

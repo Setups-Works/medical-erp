@@ -6,9 +6,7 @@ import { useForm } from "react-hook-form";
 import { isApiError, type InboxBill } from "@marunthagam/api-client";
 import { Button, Callout, DatePicker, Field, Input, Sheet, isoDateInZone } from "@marunthagam/ui";
 import { inboxReviewForm, type InboxReviewForm } from "@marunthagam/validation";
-import { searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useSupplierPick } from "@/features/party/queries";
 import { problemMessage } from "@/lib/problem";
 import { useReviewInboxBill } from "../inboxQueries";
 import { SearchPicker } from "./SearchPicker";
@@ -19,7 +17,7 @@ export function InboxReviewSheet({ bill, onClose }: { bill: InboxBill | null; on
   const [supplierText, setSupplierText] = useState("");
   const [supplierName, setSupplierName] = useState("");
   const [result, setResult] = useState<string | null>(null);
-  const hits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
+  const hits = useSupplierPick(supplierText);
   const form = useForm<InboxReviewForm>({ resolver: zodResolver(inboxReviewForm), defaultValues: { supplierId: "", invoiceNo: "", invoiceDate: "" } });
   const { errors, isSubmitting } = form.formState;
 
@@ -68,7 +66,7 @@ export function InboxReviewSheet({ bill, onClose }: { bill: InboxBill | null; on
             onTextChange={setSupplierText}
             hits={hits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
             searching={hits.isFetching}
-            active
+            browse={hits.browse}
             emptyText="No supplier matches." emptyAdd="supplier"
             error={errors.supplierId?.message ?? (hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null)}
             onPick={(id) => {

@@ -7,7 +7,7 @@ import type { CustomerReceiptSummaryRow } from "@marunthagam/api-client";
 import { Button, Callout, Card, DataList, DatePicker, Field, FilterBar, ListPage, Pagination, SearchInput, Segmented, formatCount, formatDate, formatMoney, type DataColumn } from "@marunthagam/ui";
 import { customerReceiptFilter } from "@marunthagam/validation";
 import { searchTerm } from "@/features/catalog/utils";
-import { useCustomer, useCustomers } from "@/features/party/queries";
+import { useCustomer, useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { NewButton } from "@/components/NewButton";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -46,8 +46,7 @@ export function CustomerReceiptsScreen({ collect }: { collect?: { onNew: () => v
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [picking, setPicking] = useState(false);
   const [pickText, setPickText] = useState("");
-  const pickQ = searchTerm(useDebouncedValue(pickText));
-  const pickHits = useCustomers({ q: pickQ, active: undefined }, 0);
+  const pickHits = useCustomerPick(pickText, { active: undefined });
 
   const check = customerReceiptFilter.safeParse({ from, to });
   const dateError = check.success ? undefined : check.error.issues[0]?.message;
@@ -159,7 +158,7 @@ export function CustomerReceiptsScreen({ collect }: { collect?: { onNew: () => v
                       onTextChange={setPickText}
                       hits={pickHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code }))}
                       searching={pickHits.isFetching}
-                      active={Boolean(pickQ)}
+                      browse={pickHits.browse}
                       emptyText="No customer matches."
                       emptyAdd="customer"
                       onPick={(id) => {

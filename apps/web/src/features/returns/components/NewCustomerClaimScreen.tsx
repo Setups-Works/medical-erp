@@ -19,7 +19,7 @@ import { PickedParty } from "@/components/PickedParty";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
-import { useCustomers } from "@/features/party/queries";
+import { useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -158,8 +158,7 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
   // Customer: search the active customers and retailers (the first page shows before anything is typed).
   const [customer, setCustomer] = useState<{ id: string; name: string; code?: string } | null>(editing?.customer?.id ? { id: editing.customer.id, name: editing.customer.name ?? "", code: editing.customer.code } : null);
   const [customerText, setCustomerText] = useState("");
-  const customerQ = searchTerm(useDebouncedValue(customerText));
-  const customerHits = useCustomers({ q: customerQ, active: true }, 0);
+  const customerHits = useCustomerPick(customerText);
 
   // Medicines: search active medicines (2+ letters). The same medicine may be added again for another batch.
   const [medicineText, setMedicineText] = useState("");
@@ -266,7 +265,7 @@ function NewCustomerClaimForm({ options, editing }: { options: CustomerClaimOpti
               onTextChange={setCustomerText}
               hits={customerHits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: [c.gstin, c.phone].filter(Boolean).join(" · ") || undefined }))}
               searching={customerHits.isFetching}
-              active
+              browse={customerHits.browse}
               error={customerHits.isError ? problemMessage(customerHits.error, "Couldn't search the customers.") : null}
               emptyText="No active customer matches." emptyAdd="customer"
               onPick={(id) => {

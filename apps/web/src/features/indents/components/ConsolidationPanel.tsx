@@ -7,9 +7,8 @@ import { toast } from "sonner";
 import type { IndentOptions } from "@marunthagam/api-client";
 import { Button, Callout, Card, Checkbox, DatePicker, Dialog, DialogContent, EmptyState, Field, Input, Select, Skeleton, Textarea, formatDate } from "@marunthagam/ui";
 import { indentOrderFormFor, indentReasonForm, type IndentOrderForm } from "@marunthagam/validation";
-import { useSuppliers } from "@/features/party/queries";
-import { searchTerm } from "@/features/catalog/utils";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useSupplierPick } from "@/features/party/queries";
+import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { problemMessage } from "@/lib/problem";
 import { useConsolidation, useDeclineLine, useOrderLines, useSendLines } from "../queries";
 import { branchOptions, newKey } from "../utils";
@@ -100,8 +99,8 @@ function OrderDialog({ open, onClose, lines, options, onDone }: { open: boolean;
   const [error, setError] = useState<string | null>(null);
   const [key] = useState(newKey);
   const [supplierText, setSupplierText] = useState("");
-  const supplierQ = searchTerm(useDebouncedValue(supplierText));
-  const suppliers = useSuppliers({ q: supplierQ, active: true }, 0);
+  const [supplierName, setSupplierName] = useState("");
+  const suppliers = useSupplierPick(supplierText);
   const order = useOrderLines();
   const branches = options?.warehouses ?? options?.branches ?? [];
   const form = useForm<IndentOrderForm>({
@@ -110,7 +109,6 @@ function OrderDialog({ open, onClose, lines, options, onDone }: { open: boolean;
     values: undefined,
   });
   const errors = form.formState.errors;
-  const supplierOptions = (suppliers.data?.items ?? []).map((s) => ({ value: s.id ?? "", label: s.name ?? "" }));
 
   const submit = form.handleSubmit(async (v) => {
     setError(null);
@@ -128,14 +126,34 @@ function OrderDialog({ open, onClose, lines, options, onDone }: { open: boolean;
       <DialogContent title="Put on a purchase order" description="One draft order to one supplier; quantities are added up per medicine.">
         <form onSubmit={submit} noValidate className="flex flex-col gap-3" data-testid="order-form">
           {error && <Callout tone="critical">{error}</Callout>}
-          <Field label="Supplier" error={errors.supplierId?.message}>
-            <Controller control={form.control} name="supplierId" render={({ field }) => (
-              <div className="flex flex-col gap-1">
-                <Input value={supplierText} onChange={(e) => setSupplierText(e.target.value)} placeholder="Search suppliers" aria-label="Search suppliers" data-testid="order-supplier-search" />
-                <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={supplierOptions} placeholder="Choose a supplier" data-testid="order-supplier" />
-              </div>
-            )} />
-          </Field>
+          {supplierName ? (
+            <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
+              <span className="text-[12.5px] text-ink-3">Supplier</span>
+              <span className="font-medium text-ink" data-testid="order-supplier-name">{supplierName}</span>
+              <Button type="button" variant="ghost" size="sm" onClick={() => { setSupplierName(""); form.setValue("supplierId", ""); }}>Change</Button>
+            </div>
+          ) : (
+            <SearchPicker
+              label="Supplier"
+              placeholder="Search suppliers"
+              testId="order-supplier"
+              text={supplierText}
+              onTextChange={setSupplierText}
+              hits={suppliers.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
+              searching={suppliers.isFetching}
+              browse={suppliers.browse}
+              error={suppliers.isError ? problemMessage(suppliers.error, "Couldn’t load the suppliers.") : null}
+              emptyText="No active supplier matches."
+              emptyAdd="supplier"
+              fieldError={errors.supplierId?.message}
+              required
+              onPick={(id) => {
+                setSupplierName(suppliers.data?.items?.find((s) => s.id === id)?.name ?? "");
+                setSupplierText("");
+                form.setValue("supplierId", id, { shouldValidate: true });
+              }}
+            />
+          )}
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Goods come to" error={errors.deliveryBranchId?.message}>
               <Controller control={form.control} name="deliveryBranchId" render={({ field }) => <Select ref={field.ref} value={field.value} onValueChange={field.onChange} options={branchOptions(branches, false)} placeholder="Choose a branch" data-testid="order-branch" />} />

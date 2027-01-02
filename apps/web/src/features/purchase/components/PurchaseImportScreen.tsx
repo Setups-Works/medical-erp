@@ -4,9 +4,7 @@ import { useEffect, useRef, useState, type ComponentType } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Badge, Button, Callout, Card, DatePicker, Field, Input, PageHeader, Select, Skeleton, isoDateInZone } from "@marunthagam/ui";
-import { searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { useSupplierPick } from "@/features/party/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -43,7 +41,7 @@ export function BillWizard({ Medicines }: { Medicines?: ComponentType<OnboardPro
   const [step, setStep] = useState(0);
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
   const [supplierText, setSupplierText] = useState("");
-  const supplierHits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
   const [table, setTable] = useState<string[][] | null>(null);
   const [fileName, setFileName] = useState("");
   const [fileError, setFileError] = useState<string | null>(null);
@@ -190,7 +188,7 @@ export function BillWizard({ Medicines }: { Medicines?: ComponentType<OnboardPro
               onTextChange={setSupplierText}
               hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
               searching={supplierHits.isFetching}
-              active
+              browse={supplierHits.browse}
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => setSupplier({ id, name: supplierHits.data?.items?.find((s) => s.id === id)?.name ?? "" })}

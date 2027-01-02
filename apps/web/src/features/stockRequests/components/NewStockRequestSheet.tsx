@@ -6,10 +6,8 @@ import { Button, Callout, Field, Input, Select } from "@marunthagam/ui";
 import { stockRequestForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { ItemPicker } from "@/features/catalog/components/ItemPicker";
-import { searchTerm } from "@/features/catalog/utils";
-import { useCustomers } from "@/features/party/queries";
+import { useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useRecordStockRequest, useStockRequestOptions } from "../queries";
 
@@ -35,8 +33,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [id] = useState(() => crypto.randomUUID());
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useCustomers({ q, active: true }, 0);
+  const hits = useCustomerPick(text);
   const branch = branchId || (branches.length === 1 ? branches[0]?.id ?? "" : "");
   const submit = () => {
     const found: Record<string, string> = {};
@@ -56,7 +53,7 @@ function RequestForm({ onDone }: { onDone: () => void }) {
           <div className="flex items-center gap-2"><span className="text-[13.5px] font-medium text-ink" data-testid="sr-customer-name">{customer.name}</span><Button type="button" variant="ghost" size="sm" onClick={() => { setCustomer(null); setText(""); }}>Change</Button></div>
         ) : (
           <SearchPicker label="Customer" placeholder="Search by name, code or phone" testId="sr-customer-picker" text={text} onTextChange={setText}
-            hits={hits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: c.gstin }))} searching={hits.isFetching} active={Boolean(q)}
+            hits={hits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: c.gstin }))} searching={hits.isFetching} browse={hits.browse}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null} emptyText="No active customer matches." emptyAdd="customer" onPick={(pid) => setCustomer({ id: pid, name: hits.data?.items?.find((c) => c.id === pid)?.name ?? "" })} />
         )}
       </Field>

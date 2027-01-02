@@ -13,7 +13,7 @@ import { purchaseOrderFormFor, type PurchaseOrderForm, type PurchaseOrderValues 
 import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { useItemPick } from "@/features/catalog/queries";
 import { searchTerm, packText } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -104,8 +104,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
   // Supplier: search the active suppliers (the first page shows before anything is typed).
   const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(null);
   const [supplierText, setSupplierText] = useState("");
-  const supplierQ = searchTerm(useDebouncedValue(supplierText));
-  const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
   const rates = useRateLookup(supplier?.id ?? "");
   const agreed = useMemo(() => new Map((rates.data?.items ?? []).filter((r) => r.itemId && r.agreedRate).map((r) => [r.itemId as string, r.agreedRate as string])), [rates.data]);
 
@@ -225,7 +224,7 @@ function NewOrderForm({ options }: { options: PurchaseOrderOptions }) {
               onTextChange={setSupplierText}
               hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: [s.gstin, s.phone].filter(Boolean).join(" · ") || undefined }))}
               searching={supplierHits.isFetching}
-              active
+              browse={supplierHits.browse}
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {

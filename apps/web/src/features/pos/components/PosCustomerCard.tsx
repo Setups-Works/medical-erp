@@ -5,11 +5,9 @@ import { WalkInFields } from "./WalkInFields";
 import { useState } from "react";
 import { Button, Callout, Input, Popover, PopoverContent, PopoverTrigger, formatMoney } from "@marunthagam/ui";
 import { INDIAN_MOBILE_PATTERN } from "@marunthagam/validation";
-import { searchTerm } from "@/features/catalog/utils";
-import { useCustomers } from "@/features/party/queries";
+import { useCustomerPick, useCustomers } from "@/features/party/queries";
 import { customerHref } from "@/features/party/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useSaleCheck } from "../queries";
 import { PosPanel, partyBadge, partyButton } from "./PosPanel";
@@ -120,11 +118,10 @@ function SavedMatch({ mobile, enabled, onPick }: { mobile: string; enabled: bool
 
 function CustomerSearch({ onPick, onNew }: { onPick: (customer: BillCustomer) => void; onNew?: (typed: string) => void }) {
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useCustomers({ q, active: true }, 0);
-  const rows = q ? hits.data?.items : undefined;
+  const hits = useCustomerPick(text);
+  const rows = hits.data?.items;
   const typed = text.replace(/\s/g, "");
-  const unknownMobile = INDIAN_MOBILE_PATTERN.test(typed) && hits.isSuccess && !hits.isFetching && rows?.length === 0;
+  const unknownMobile = INDIAN_MOBILE_PATTERN.test(typed) && hits.isSuccess && hits.browse.settled && !hits.isFetching && rows?.length === 0;
   return (
     <div className="flex flex-col gap-2">
       <SearchPicker
@@ -135,7 +132,7 @@ function CustomerSearch({ onPick, onNew }: { onPick: (customer: BillCustomer) =>
         onTextChange={setText}
         hits={rows?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: [c.phone, c.gstin].filter(Boolean).join(" · ") }))}
         searching={hits.isFetching}
-        active={Boolean(q)}
+        browse={hits.browse}
         error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
         emptyText="No active customer matches." emptyAdd="customer"
         onPick={(id) => {
@@ -160,7 +157,7 @@ function CustomerSearchHere({ search, onPick }: { search: NonNullable<Props["sea
       onTextChange={setText}
       hits={rows.map((c) => ({ id: c.id ?? "", title: c.name ?? "", detail: [c.phone, c.creditLeft == null ? "" : `Credit left ${formatMoney(c.creditLeft)}`].filter(Boolean).join(" · ") }))}
       searching={false}
-      active={text.trim().length >= 2}
+      browse={{ settled: true }}
       emptyText="No customer on this computer matches. Some need the connection."
       onPick={(id) => {
         const hit = rows.find((c) => c.id === id);

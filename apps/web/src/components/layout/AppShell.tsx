@@ -33,7 +33,7 @@ import { UserMenu } from "./UserMenu";
  * The frame: sidebar, top bar and page. Shared by the tenant app and the Marunthagam staff pages. The account menu sits at the
  * foot of the sidebar, and in the top bar on a phone, where the sidebar is hidden.
  */
-export function ShellFrame({ menu, items, home, label, account, status, tabs, children }: { menu: NavGroup[]; items: readonly NavItemSpec[]; home: string; label: string; account: (row: boolean) => React.ReactNode; status?: React.ReactNode; tabs?: React.ReactNode; children: React.ReactNode }) {
+export function ShellFrame({ menu, items, home, label, account, status, tabs, menuFailed, onRetryMenu, children }: { menu: NavGroup[]; menuFailed?: boolean; onRetryMenu?: () => void; items: readonly NavItemSpec[]; home: string; label: string; account: (row: boolean) => React.ReactNode; status?: React.ReactNode; tabs?: React.ReactNode; children: React.ReactNode }) {
   const active = locate(usePathname(), items);
   const phone = useMediaQuery(PHONE);
   useKeyboardNavigation();
@@ -43,7 +43,7 @@ export function ShellFrame({ menu, items, home, label, account, status, tabs, ch
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:top-2 focus:left-2 focus:z-50 focus:rounded-ctl focus:bg-raised focus:px-3 focus:py-2 focus:text-[13px] focus:shadow-pop">
         Skip to content
       </a>
-      <Sidebar menu={menu} active={active} home={home} label={label} account={phone ? undefined : account} />
+      <Sidebar menu={menu} failed={menuFailed} onRetry={onRetryMenu} active={active} home={home} label={label} account={phone ? undefined : account} />
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         <SupportBanner />
         <PracticeBar />
@@ -66,11 +66,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const permissions = usePermissions();
   const edition = useCompanyEdition();
   // Until the edition is known no page shows, the same as while permissions load: a retailer never sees wholesale pages flash by.
-  const waiting = useMyEdition().isPending;
+  // Without the permissions the menu would hold only the few pages everyone may open, and look as if the rest were gone.
+  const waiting = useMyEdition().isPending || !permissions.isKnown;
   const menu = useMemo(() => (waiting ? [] : buildMenu(edition, permissions.has)), [waiting, edition, permissions]);
   return (
     <WorkTabsProvider>
-    <ShellFrame menu={menu} items={NAV_ITEMS} home="/dashboard/" label="Main" status={<TopBarStatus />} tabs={<WorkTabStrip />} account={(row) => <UserMenu row={row} />}>
+    <ShellFrame menu={menu} menuFailed={permissions.isError && !permissions.isKnown} onRetryMenu={() => void permissions.refetch()} items={NAV_ITEMS} home="/dashboard/" label="Main" status={<TopBarStatus />} tabs={<WorkTabStrip />} account={(row) => <UserMenu row={row} />}>
       <DesktopMenuSync menu={menu} has={permissions.has} />
       {children}
       <DeviceGuard />

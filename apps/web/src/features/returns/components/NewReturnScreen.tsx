@@ -16,7 +16,7 @@ import { searchTerm } from "@/features/catalog/utils";
 import { BatchPicker } from "@/features/inventory/components/BatchPicker";
 import { useDamagedStock } from "@/features/inventory/queries";
 import { DAMAGED_PERMISSION, plainQty } from "@/features/inventory/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { GrnPicker } from "@/features/purchase/components/GrnPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -117,7 +117,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
 
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
   const [supplierText, setSupplierText] = useState("");
-  const supplierHits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
@@ -205,7 +205,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
               onTextChange={setSupplierText}
               hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: [s.gstin, s.phone].filter(Boolean).join(" · ") || undefined }))}
               searching={supplierHits.isFetching}
-              active
+              browse={supplierHits.browse}
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {
