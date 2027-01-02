@@ -18,6 +18,8 @@
  *                                                               Completed → Done; safe to re-run)
  *   npm run agent-task -- next [Pn]          (board-wise: my open work, my pages and my other tasks in the phase)
  *   npm run agent-task -- phase [Pn]         (phase progress: exit criteria, features, pages, what is still open)
+ *   npm run agent-task -- mobile             (mobile app: foundation and screens in build order, who holds what, NEXT)
+ *   npm run agent-task -- mobile <MF-01|screen>  (brief of one foundation part or screen; works without the database)
  *   npm run agent-task -- feature <ID>       (where a feature lives and what is left before it ticks)
  *
  * Acts as the hub user named in HUB_AGENT_AS (first name or email) in .env.local.
@@ -33,6 +35,7 @@ import { findMentions, logActivity, notify } from "../src/lib/actions";
 import { Board, Comment, PageCheck, Task, User } from "../src/lib/models";
 import { completeIfBuilt, syncFeatures } from "../src/lib/feature-sync";
 import { changeGap, gapStates } from "../src/lib/gap-state";
+import { MOBILE, MOBILE_READ, MOBILE_VERIFY, isFoundationCard, isMobileRoute, mobileScreen } from "../src/lib/mobile";
 import { GAPS } from "../src/lib/not-built";
 import { PageTakenError, ensurePageTasks, findPages, pageKey, pageTasks } from "../src/lib/page-tasks";
 import { PHASE_KEYS, buildPhase, featureIndex, phaseNow, printFeature, printNext, printPhase } from "./board-commands";
@@ -226,7 +229,139 @@ async function pageBrief(query: string) {
   return found[0];
 }
 
+/** What a phone screen must show and do, and the endpoints it uses (docs/mobile/screens.json). */
+function screenFacts(route: string) {
+  const s = mobileScreen(route);
+  if (!s) return ["  (not in docs/mobile/screens.json)"];
+  return [
+    `SHOWS\n${s.shows.map((x) => `  - ${x}`).join("\n")}`,
+    `DOES\n${s.does.map((x) => `  - ${x}`).join("\n")}`,
+    `PERMISSIONS  ${s.permissions.join(", ") || "signed in"}`,
+    `ENDPOINTS (all exist)\n${s.api.map((x) => `  ${x}`).join("\n")}`,
+    `SAME WORK ON THE WEB  ${s.web}`,
+    `WITHOUT A CONNECTION  ${s.offline}`,
+    `NOT ON THE PHONE      ${s.notOnPhone}`,
+    `MOCK-UP  project-management/public/mobile/${s.key}.webp`,
+  ];
+}
+
+const mobileRead = (extra: string[] = []) => ["READ BEFORE CODING (in this order)", ...[...MOBILE_READ, ...extra].map((d) => `  ${d}`)];
+
+/** The brief of a phone screen: same cards, PR and finish-page as a web page, different docs, folder and checks. */
+async function printMobileBrief(p: Awaited<ReturnType<typeof pageBrief>>) {
+  const tasks = await pageTasks(p);
+  const be = tasks.be?.number ?? "<BE#>";
+  const fe = tasks.fe?.number ?? "<FE#>";
+  const s = mobileScreen(p.route);
+  console.log(
+    [
+      `SCREEN  ${p.name}  ${p.route}   (apps/mobile, stage ${s?.stage ?? "?"})`,
+      `        ${p.notes}`,
+      `        Hub tasks: BE #${be} · FE #${fe}`,
+      "",
+      ...screenFacts(p.route),
+      "",
+      ...mobileRead(["docs/mobile/SCREENS.md   (this screen's section)"]),
+      "",
+      "DONE WHEN (the PR description repeats this list with each line ticked)",
+      ...p.featureIds.map((i) => `  [ ] ${i}  ${(featureIndex().get(i)?.text ?? "").slice(0, 110)}`),
+      "  [ ] Everything under SHOWS and DOES works on the real API, with loading, empty, error, no permission and no connection",
+      "  [ ] Matches the mock-up, light and dark, small and large phone, large text, screen reader names",
+      "  [ ] Backend gap (only if an endpoint was missing): cross-tenant test, OpenAPI + api-client regenerated",
+      "  [ ] Unit test per rule, component test, one Maestro flow",
+      "  [ ] apps/mobile/AGENTS.md and docs/planning/CURRENT_STATE.md updated",
+      "",
+      "DO",
+      `  1. git fetch origin && git switch -c feature/${be}-mobile-${s?.key ?? "screen"} origin/develop`,
+      "  2. Build it: docs/mobile/BUILD_A_SCREEN.md",
+      `  3. ${MOBILE_VERIFY}`,
+      `  4. One PR into develop, titled exactly:  ${prTitle(p, be, fe)}`,
+      `     with the line "Hub tasks: #${be} #${fe}", DONE WHEN ticked, screenshots light + dark, no AI attribution`,
+      `  5. npm run agent-task -- finish-page "${p.route}" "what changed · PR link · how verified"`,
+    ].join("\n"),
+  );
+}
+
+/** `mobile`: the plan in build order with live state. `mobile <id|screen>`: one brief. Read-only. */
+async function printMobile(query: string, live: boolean) {
+  const cards = live ? await Task.find({ phase: MOBILE.phase, archived: false }).select("number title column assignees").lean() : [];
+  const names = new Map(live ? (await User.find({}).select("name").lean()).map((u) => [String(u._id), u.name] as const) : []);
+  const cardOf = (id: string) => cards.find((t) => isFoundationCard(t.title, id));
+  const q = query.trim().toLowerCase();
+
+  const f = MOBILE.foundation.find((x) => x.id.toLowerCase() === q);
+  if (f) {
+    const n = cardOf(f.id)?.number ?? "<card#>";
+    return console.log(
+      [
+        `FOUNDATION  ${f.id}  ${f.title}   (Hub card #${n})`,
+        `            ${f.why}`,
+        `NEEDS  ${f.needs.map((x) => `${x} (${cardOf(x)?.column ?? "state unknown"})`).join(", ") || "nothing"}`,
+        "",
+        "BUILD",
+        ...f.build.map((x) => `  - ${x}`),
+        "",
+        "DONE WHEN",
+        ...f.done.map((x) => `  [ ] ${x}`),
+        "",
+        ...mobileRead(),
+        "",
+        "DO",
+        `  1. npm run agent-task -- start ${n}   · branch feature/${n}-${f.id.toLowerCase()} from origin/develop`,
+        `  2. Build it: docs/mobile/FOUNDATION.md, section ${f.id}`,
+        `  3. ${MOBILE_VERIFY}`,
+        `  4. One PR into develop with "Hub tasks: #${n}", then npm run agent-task -- review ${n} "what changed · PR link · how verified"`,
+      ].join("\n"),
+    );
+  }
+
+  if (q) {
+    const exact = MOBILE.screens.filter((s) => [s.key, s.route, s.name.toLowerCase(), ...s.features.map((x) => x.toLowerCase())].includes(q));
+    const hits = exact.length ? exact : MOBILE.screens.filter((s) => `${s.route} ${s.name}`.toLowerCase().includes(q));
+    if (hits.length !== 1) stop(hits.length ? `"${query}" matches ${hits.map((s) => s.route).join(", ")}. Use one of these routes.` : `No foundation part or screen matches "${query}". Run \`mobile\` for the list.`);
+    const s = hits[0];
+    const page = live ? (await findPages(s.route)).find((p) => p.route === s.route) : undefined;
+    if (page) return printMobileBrief(page);
+    return console.log([`SCREEN  ${s.name}  ${s.route}   (stage ${s.stage}, ${s.features.join(", ")})`, `        ${s.what}`, "", ...screenFacts(s.route), "", ...mobileRead(["docs/mobile/SCREENS.md   (this screen's section)"]), "", live ? "Not imported into the Hub yet: run the seed once, then start-page." : "No database configured, so cards and progress are not shown."].join("\n"));
+  }
+
+  const pages = live ? await findPages("mobile:/") : [];
+  const checks = new Map(live ? (await PageCheck.find({ key: { $in: pages.map(pageKey) } }).lean()).map((c) => [c.key, c]) : []);
+  let next = "";
+  const line = (id: string, name: string, state: string, who: string | undefined, command: string, ready = true) => {
+    if (!next && state === "to build" && ready) next = command;
+    return `  ${(state === "done" ? "[x]" : "[ ]")} ${id.padEnd(24)} ${name.padEnd(30)} ${state}${who ? ` · ${who}` : ""}`;
+  };
+  const stateOf = (col?: string) => (col === "done" ? "done" : col === "review" || col === "qa" ? "in review" : col === "in_progress" ? "in progress" : "to build");
+  const holder = (ids?: unknown[]) => names.get(String(ids?.[0] ?? ""));
+  const out = [`MOBILE APP  ${MOBILE.foundation.length} foundation parts, ${MOBILE.screens.length} screens${live ? "" : "  (no database configured: progress not shown)"}`, "", `${MOBILE.stages[0].key}  ${MOBILE.stages[0].name}`];
+  for (const x of MOBILE.foundation) {
+    const c = cardOf(x.id);
+    const state = stateOf(c?.column);
+    out.push(line(x.id, x.title, state, state === "in progress" || state === "in review" ? holder(c?.assignees) : undefined, `npm run agent-task -- mobile ${x.id}`, x.needs.every((n) => cardOf(n)?.column === "done")));
+  }
+  // Screens wait for the whole foundation, so NEXT never points at a screen that has nothing to stand on.
+  const standing = MOBILE.foundation.every((x) => cardOf(x.id)?.column === "done");
+  for (const st of MOBILE.stages.slice(1)) {
+    out.push("", `${st.key}  ${st.name}`);
+    for (const s of MOBILE.screens.filter((x) => x.stage === st.key)) {
+      const p = pages.find((x) => x.route === s.route);
+      const check = p && checks.get(pageKey(p));
+      const t = p && !check?.done ? await pageTasks(p) : {};
+      const active = [t.be, t.fe].find((c) => c && c.column !== "done");
+      const state = check?.done ? "done" : stateOf(active?.column);
+      // A card that exists but has not moved yet still belongs to whoever took the screen.
+      const who = active ? holder(active.assignees) : undefined;
+      out.push(line(s.route, s.name, state, who, `npm run agent-task -- start-page "${s.route}"`, standing && !who));
+    }
+  }
+  if (live && !pages.length) out.push("", "The screens are not imported into the Hub yet: an admin runs the seed once.");
+  out.push("", next ? `NEXT →  ${next}` : "NEXT →  nothing is free: every part is done, held, or waits for one that is");
+  console.log(out.join("\n"));
+}
+
 async function printBrief(p: Awaited<ReturnType<typeof pageBrief>>) {
+  if (isMobileRoute(p.route)) return printMobileBrief(p);
   const tasks = await pageTasks(p);
   const ids = p.featureIds;
   const mods = modulesFor(ids);
@@ -285,7 +420,7 @@ async function startPage(query: string, me: UserLean) {
   const p = await pageBrief(query);
   const now = await phaseNow();
   const ph = String((p.meta as Record<string, unknown> | null)?.phase ?? "");
-  if (PHASE_KEYS.indexOf(ph) > PHASE_KEYS.indexOf(now))
+  if (!isMobileRoute(p.route) && PHASE_KEYS.indexOf(ph) > PHASE_KEYS.indexOf(now))
     console.warn(`Note: ${p.name} is a ${ph} page and the team is in ${now}. Pages go in phase order; see \`next\` for ${now} pages. Build only what ${now} needs and finish with --partial.`);
   const check = await PageCheck.findOne({ key: pageKey(p) }).lean();
   if (check?.done) stop(`${p.name} ${p.route} is already Completed.`);
@@ -324,7 +459,7 @@ async function startPage(query: string, me: UserLean) {
  * `db` is true / false when known (finish-page reads the branch diff), undefined before any work (shows "DB if schema changes").
  */
 function prTitle(p: { name: string; route: string; featureIds: string[] }, be: number | string, fe: number | string, opts: { db?: boolean; partial?: boolean } = {}) {
-  const scope = p.route.split("/").filter(Boolean)[0]?.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "web";
+  const scope = isMobileRoute(p.route) ? "mobile" : p.route.split("/").filter(Boolean)[0]?.replace(/[^a-z0-9-]/gi, "").toLowerCase() || "web";
   const db = opts.db === undefined ? "DB if schema changes" : opts.db ? "DB" : "no DB";
   return `feat(${scope}): ${p.name} page · BE #${be} FE #${fe} · ${db} · ${p.featureIds.join(" ")}${opts.partial ? " · partial" : ""}`;
 }
@@ -451,10 +586,16 @@ async function gapsDone(ids: string[], pr: string, me: UserLean) {
 async function main() {
   const [cmd, num, ...rest] = process.argv.slice(2);
   if (!cmd || cmd === "help") {
-    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]\n       npm run agent-task -- merged <task#> --pr <url>   (CI, on merge)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- sync-features\n       npm run agent-task -- gaps · gap-done <id…> [--pr <url>]   (Hub → Not built yet)');
+    console.log('Usage: npm run agent-task -- <show|start|check|comment|review> <task#> [...]\n       npm run agent-task -- <page|start-page|complete-page> "<page name or route>"  (see docs/team/BUILD_A_PAGE.md)\n       npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]\n       npm run agent-task -- merged <task#> --pr <url>   (CI, on merge)\n       npm run agent-task -- next [Pn] · phase [Pn] · feature <ID>   (board-wise views, read-only)\n       npm run agent-task -- mobile [MF-01 | screen]   (mobile app plan and briefs, read-only)\n       npm run agent-task -- sync-features\n       npm run agent-task -- gaps · gap-done <id…> [--pr <url>]   (Hub → Not built yet)');
     return;
   }
   if (cmd === "done") stop("Agents never move tasks to Done. Use `review`; Nitheesh moves it to Done after checking.");
+  // The plan itself is in the repo, so a brief is readable before the database is set up.
+  if (cmd === "mobile") {
+    const db = process.env.MONGODB_URI;
+    if (db) await mongoose.connect(db);
+    return printMobile([num, ...rest].filter(Boolean).join(" "), !!db);
+  }
   const uri = process.env.MONGODB_URI ?? stop("Set MONGODB_URI in .env.local (the hub database).");
   await mongoose.connect(uri);
   if (cmd === "sync-features") {
@@ -562,7 +703,7 @@ async function main() {
     }
 
     default:
-      stop(`Unknown command "${cmd}". Use show, start, check, comment, review, page, start-page, finish-page, merged, complete-page, next, phase, feature or sync-features.`);
+      stop(`Unknown command "${cmd}". Use show, start, check, comment, review, page, start-page, finish-page, merged, complete-page, next, phase, feature, mobile or sync-features.`);
   }
 }
 

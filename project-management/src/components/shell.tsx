@@ -2,7 +2,7 @@
 
 import * as Popover from "@radix-ui/react-popover";
 import { formatDistanceToNowStrict } from "date-fns";
-import { Activity, Bell, Bug, CheckSquare, CircleDashed, ChevronDown, Compass, FileText, Files, GraduationCap, Hammer, Home, KanbanSquare, ListChecks, LogOut, Map, Menu as MenuIcon, Moon, Rocket, Settings, Sun, Users } from "lucide-react";
+import { Activity, Bell, Bug, CheckSquare, CircleDashed, ChevronDown, Compass, FileText, Files, GraduationCap, Hammer, Home, KanbanSquare, ListChecks, LogOut, Map, Menu as MenuIcon, Moon, Rocket, Settings, Smartphone, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -16,6 +16,7 @@ const NAV = [
   { href: "/start", label: "Start here", icon: Compass },
   { href: "/ship", label: "Ship Marunthagam", icon: Rocket },
   { href: "/ship/pages", label: "Pages + prompts", icon: FileText },
+  { href: "/mobile", label: "Mobile app", icon: Smartphone },
   { href: "/not-built", label: "Not built yet", icon: CircleDashed },
   { href: "/qa", label: "QA testing", icon: Bug },
   { href: "/build", label: "Build plan", icon: Hammer },

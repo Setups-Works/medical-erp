@@ -35,10 +35,11 @@ export default function BuildPlan() {
   const t5 = useTasks("phase=P5&limit=500");
   const t6 = useTasks("phase=P6&limit=500");
   const t7 = useTasks("phase=P7&limit=500");
-  const loaded = [t0, t1, t2, t3, t4, t5, t6, t7].every((t) => t.data);
+  const t8 = useTasks("phase=P8&limit=500");
+  const loaded = [t0, t1, t2, t3, t4, t5, t6, t7, t8].every((t) => t.data);
   const byPhase = useMemo<Record<string, TaskT[]>>(
-    () => ({ P0: t0.data ?? [], P1: t1.data ?? [], P2: t2.data ?? [], P3: t3.data ?? [], P4: t4.data ?? [], P5: t5.data ?? [], P6: t6.data ?? [], P7: t7.data ?? [] }),
-    [t0.data, t1.data, t2.data, t3.data, t4.data, t5.data, t6.data, t7.data],
+    () => ({ P0: t0.data ?? [], P1: t1.data ?? [], P2: t2.data ?? [], P3: t3.data ?? [], P4: t4.data ?? [], P5: t5.data ?? [], P6: t6.data ?? [], P7: t7.data ?? [], P8: t8.data ?? [] }),
+    [t0.data, t1.data, t2.data, t3.data, t4.data, t5.data, t6.data, t7.data, t8.data],
   );
 
   const names = useMemo(() => new Map([...userMap.entries()].map(([id, u]) => [id, u.name] as [string, string])), [userMap]);

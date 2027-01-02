@@ -1,4 +1,5 @@
 import { AUTONOMY, HARD_STOPS, PHASES, PREFLIGHT, RULES, type PhaseReport } from "./phase-gate";
+import { mobilePagePrompt } from "./mobile";
 import type { MapItem, ProductMap } from "./product";
 
 /**
@@ -144,7 +145,7 @@ export const CLOSER_PROMPT = [
 export const AUDIT_PROMPT = [
   "You are the Marunthagam auditor. Compare what is promised with what is built and write the gap list. Change no code.",
   "Read AGENTS.md. Sources of truth: docs/product/FEATURES.md and PAGES.md (promised), the Hub (npm run agent-task -- phase <Pn> for every phase), the code on develop (built), docs/planning/CURRENT_STATE.md.",
-  "1. For every phase P0..P7: pages, features, board counts, and every page whose cards are Done but which is not ticked.",
+  "1. For every phase P0..P8: pages, features, board counts, and every page whose cards are Done but which is not ticked.",
   "2. For each Completed page spot-check that it really exists: route in apps/web, endpoints in backend/marunthagam-api, migration, cross-tenant test, Playwright spec. List any page that is ticked but missing a layer.",
   "3. Run pnpm check:hardcode and pnpm check:hygiene; list every hard-coded business value found.",
   "4. Write docs/planning/AUDIT_<yyyy-mm-dd>.md: a table (area, promised, built, gap, owner, size) plus the ordered list of pages to build next. Comment the summary on the Hub gate card.",
@@ -252,6 +253,8 @@ function holderLine(r: PageRow, me?: string): string {
  * features in one branch and one PR, and decides alone (no questions). Whole-page work, so it uses start-page.
  */
 export function pageAllFeaturesPrompt(r: PageRow, me?: string): string {
+  const mobile = mobilePagePrompt(r, holderLine(r, me));
+  if (mobile) return mobile;
   const list = r.features.map((f) => `- ${f.id} ${f.name}: ${f.done ? "already Done (verify, do not rebuild)" : f.builtOn ? `BUILT ON "${f.builtOn.name}" (${f.builtOn.route})${f.builtOn.by ? `, held by ${f.builtOn.by}` : ""}: do NOT build it here; if that page is merged reuse its code and only wire it into this page, otherwise skip it` : "BUILD / FINISH"}`).join("\n") || "- (no feature listed: read the page row in docs/product/PAGES.md and build what it describes)";
   const be = r.page.tasks?.be ? `BE #${r.page.tasks.be.number}` : "BE (created by start-page)";
   const fe = r.page.tasks?.fe ? `FE #${r.page.tasks.fe.number}` : "FE (created by start-page)";

@@ -4,7 +4,7 @@ import { Search } from "lucide-react";
 import { cn } from "@/lib/cn";
 import { Input } from "./ui";
 
-const PHASES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+const PHASES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"];
 
 export function Filters({
   q,

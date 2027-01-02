@@ -9,6 +9,7 @@ Every skill exists twice with the same steps: `.claude/skills/<name>/SKILL.md` (
 | `build-page` | "build the <X> page" | Same build, stops at the PR (use when a reviewer should merge) |
 | `build-next` | "what should I build next?" | Your open work and the next free page, then starts it |
 | `build-task` | "do task 1050" | One non-page Hub card (shared master, adapter, fix, decision) |
+| `build-mobile-screen` | "do MF-03", "build the <X> mobile screen", or a prompt from Hub → Mobile app | One foundation part or screen of the phone app |
 | `self-review` | "review my changes", "is this ready?" | Checks your diff against the architecture rules and fixes what fails |
 | `self-merge` | "merge my PR when green" | The self-merge gate: all checks green, current, reviewed, `--merge`, never `--admin`, never `main`; then confirms the Hub ticked |
 | `fix-ci` | "CI failed", "fix the checks" | Reads the failing job log, reproduces locally, fixes the cause on the branch |

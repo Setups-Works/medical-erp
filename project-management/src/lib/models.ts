@@ -258,4 +258,5 @@ export const PHASES = [
   { key: "P5", name: "Wholesale, finance, offline" },
   { key: "P6", name: "Pilot & GST returns" },
   { key: "P7", name: "Growth" },
+  { key: "P8", name: "Mobile app" },
 ];
