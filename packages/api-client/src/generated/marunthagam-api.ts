@@ -31877,10 +31877,14 @@ export interface components {
             route?: string;
             usual?: components["schemas"]["FieldItem"][];
         };
+        /** @description orders and orderValue: what this salesman took today, before GST, cancelled ones left out */
         FieldDay: {
             customers?: components["schemas"]["FieldCustomer"][];
             /** Format: date */
             date?: string;
+            orderValue?: string;
+            /** Format: int32 */
+            orders?: number;
         };
         /** @description Money before GST as decimal text. rate empty: not on this customer's price list, so it can't be ordered */
         FieldItem: {

@@ -70115,6 +70115,8 @@ components:
             $ref: "#/components/schemas/FieldItem"
     FieldDay:
       type: object
+      description: "orders and orderValue: what this salesman took today, before GST,\
+        \ cancelled ones left out"
       properties:
         customers:
           type: array
@@ -70123,6 +70125,11 @@ components:
         date:
           type: string
           format: date
+        orderValue:
+          type: string
+        orders:
+          type: integer
+          format: int32
     FieldItem:
       type: object
       description: "Money before GST as decimal text. rate empty: not on this customer's\

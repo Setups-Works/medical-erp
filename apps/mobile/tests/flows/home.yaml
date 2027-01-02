@@ -1,0 +1,50 @@
+appId: host.exp.Exponent
+name: Home shows each person their own day
+---
+- runFlow: parts/open.yaml
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: owner
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Sales today, ₹84,260.00, .*"
+- assertVisible: "To pay: ₹2,38,450.00"
+- scrollUntilVisible:
+    element: "3 approvals waiting.*"
+- tapOn: "3 approvals waiting.*"
+- assertVisible: "This screen is not in the app yet.*"
+- tapOn: "Home"
+- runFlow: parts/sign-out.yaml
+
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: billingOperator
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Bills today: 38"
+- assertVisible: "2 held bills.*"
+- runFlow: parts/sign-out.yaml
+
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: distributorManager
+- runFlow: parts/signed-in.yaml
+- assertVisible: "To dispatch: 9"
+- runFlow: parts/sign-out.yaml
+
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: salesRep
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Continue route"
+- runFlow: parts/sign-out.yaml
+
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: deliveryPerson
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Next: Sample Medicals"
+- runFlow: parts/sign-out.yaml

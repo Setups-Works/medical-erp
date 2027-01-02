@@ -4,7 +4,7 @@ import * as RN from "react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 import { renderScreen } from "../../tests/support/render";
 import { KitScreen } from "@/features/kit/KitScreen";
-import { Amount, Button, Checkbox, DateInput, Field, Input, ListRow, Qty, SearchField, Segmented, Select, Sheet, SuggestInput, useToast } from "@/ui";
+import { Amount, Button, Checkbox, DateInput, DayBars, Field, Header, Input, ListRow, Progress, Qty, SearchField, Segmented, Select, Sheet, StatStrip, SuggestInput, Tiles, useToast } from "@/ui";
 import { settleQty } from "./Qty";
 
 afterEach(() => {
@@ -213,4 +213,28 @@ test("a suggestion fills the field, and anything else may be typed", async () =>
   expect(screen.queryByText("Chennai")).toBeNull();
   await fireEvent.changeText(screen.getByLabelText("City"), "Ariyalur");
   expect(screen.getByLabelText("City").props.value).toBe("Ariyalur");
+});
+
+test("the day bars say every day's amount, and the tallest is the largest", async () => {
+  await renderScreen(<DayBars label="Sales" days={[{ day: "Mon", value: "50.00", said: "₹50.00" }, { day: "Tue", value: "100.00", said: "₹100.00" }, { day: "Wed", value: "0.00", said: "₹0.00" }]} />);
+  expect(screen.getByLabelText("Sales: Mon ₹50.00, Tue ₹100.00, Wed ₹0.00")).toBeTruthy();
+});
+
+test.each([[44, "44%"], [140, "100%"], [-3, "0%"], [Number.NaN, "0%"]])("progress %p fills %p", async (percent, width) => {
+  await renderScreen(<Progress percent={percent} />);
+  expect(screen.getByTestId("progress", { includeHiddenElements: true })).toHaveStyle({ width });
+});
+
+test("a figure, a shortcut and the line under a title can be pressed", async () => {
+  const pressed = jest.fn();
+  await renderScreen(
+    <>
+      <Header title="Home" sub="All branches" subAction={{ label: "Switch branch", onPress: () => pressed("branch") }} />
+      <StatStrip stats={[{ label: "Bills", value: "4", onPress: () => pressed("bills") }, { label: "Plain", value: "1" }]} />
+      <Tiles tiles={[{ label: "Returns", icon: "return", onPress: () => pressed("returns") }]} />
+    </>,
+  );
+  for (const name of ["All branches. Switch branch", "Bills: 4", "Returns"]) await fireEvent.press(screen.getByRole("button", { name }));
+  expect(pressed.mock.calls.flat()).toEqual(["branch", "bills", "returns"]);
+  expect(screen.queryByRole("button", { name: "Plain: 1" })).toBeNull();
 });

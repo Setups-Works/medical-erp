@@ -12,7 +12,7 @@ export type MenuEntry = {
   icon: IconName;
   /** As in docs/mobile/screens.json, without `mobile:`. Everything below it belongs to the entry too. */
   route: string;
-  /** Any one of these opens it. The server checks again on every call. */
+  /** Any one of these opens it, and none listed means everybody. The server checks again on every call. */
   permissions: readonly string[];
   /** B = both, R = retail only, W = wholesale only. */
   edition: "B" | "R" | "W";
@@ -22,7 +22,7 @@ export type MenuEntry = {
   earlier?: { permission: string; order: number };
   /** The screen is in the app. Set it in the pull request that adds the screen; a test compares it with the files in `app/(app)`. */
   built: boolean;
-  /** Not in the bar or under More: Home leads to it while it is needed. */
+  /** Not in the bar or under More: Home leads to it. */
   fromHome?: true;
 };
 
@@ -32,6 +32,7 @@ export type MenuEntry = {
  */
 export const MENU: readonly MenuEntry[] = [
   { key: "setup", label: "Set up my shop", icon: "store", route: "/setup", permissions: ["tenancy.onboarding.manage"], edition: "B", group: "Money and reports", order: 0, built: true, fromHome: true },
+  { key: "alerts", label: "Alerts", icon: "bell", route: "/alerts", permissions: [], edition: "B", group: "Money and reports", order: 0, built: false, fromHome: true },
 
   { key: "approvals", label: "Approvals", icon: "badge-check", route: "/approvals", permissions: ["approval.request.decide"], edition: "B", group: "Sell", order: 10, built: false },
 
@@ -67,7 +68,7 @@ const IN_BAR = 3;
 export const inEdition = (entry: Pick<MenuEntry, "edition">, edition: Edition) =>
   entry.edition === "B" || edition === null || edition === "BOTH" || (entry.edition === "R") === (edition === "RETAIL");
 
-const mayOpen = (entry: MenuEntry, has: Has, edition: Edition) => inEdition(entry, edition) && entry.permissions.some(has);
+const mayOpen = (entry: MenuEntry, has: Has, edition: Edition) => inEdition(entry, edition) && (!entry.permissions.length || entry.permissions.some(has));
 const orderFor = (entry: MenuEntry, has: Has) => (entry.earlier && has(entry.earlier.permission) ? entry.earlier.order : entry.order);
 
 /** Everything this person may open, in their order: the first ones fill the bottom bar, the rest go under More. */

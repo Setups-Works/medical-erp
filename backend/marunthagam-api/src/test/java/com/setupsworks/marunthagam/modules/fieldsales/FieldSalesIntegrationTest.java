@@ -129,12 +129,14 @@ class FieldSalesIntegrationTest {
         send(body).andExpect(status().isOk()).andExpect(jsonPath("$.order.id").value(order));
         assertThat(count("select count(*) from sales_order")).isEqualTo(1);
         assertThat(count("select count(*) from sales_order where source = 'VISIT' and status = 'DRAFT'")).isEqualTo(1);
-        owner(get(BASE + "/day")).andExpect(jsonPath("$.customers[0].visitedToday").value("ORDER"));
+        owner(get(BASE + "/day")).andExpect(jsonPath("$.customers[0].visitedToday").value("ORDER"))
+                .andExpect(jsonPath("$.orders").value(1)).andExpect(jsonPath("$.orderValue").value("1600.0000"));
         owner(get(BASE + "/customers/" + customer)).andExpect(jsonPath("$.usual[0].netRate").value("80.0000"));
         owner(get(BASE + "/team")).andExpect(jsonPath("$.salesmen[?(@.salesmanName == 'Test Salesman')].value").value("1600.0000"))
                 .andExpect(jsonPath("$.salesmen[?(@.salesmanName == 'Test Salesman')].planned").value(1));
         owner(post(BASE + "/visits/" + id + "/withdraw").contentType(JSON).content("{\"reason\":\"Ordered twice\"}")).andExpect(status().isOk())
                 .andExpect(jsonPath("$.order.status").value("CANCELLED"));
+        owner(get(BASE + "/day")).andExpect(jsonPath("$.orders").value(0)).andExpect(jsonPath("$.orderValue").value("0.0000"));
         owner(post(BASE + "/visits/" + id + "/withdraw").contentType(JSON).content("{\"reason\":\"Again\"}")).andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("FIELD_ORDER_ANSWERED"));
     }
@@ -174,12 +176,14 @@ class FieldSalesIntegrationTest {
         owner(get(BASE + "/customers/" + customer)).andExpect(status().isNotFound());
         send(visit(id, customer, line(item, "5", "80"))).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FIELD_VISIT_ID_USED"));
         owner(get(BASE + "/visits")).andExpect(jsonPath("$.totalItems").value(0));
+        owner(get(BASE + "/day")).andExpect(jsonPath("$.orders").value(0)).andExpect(jsonPath("$.orderValue").value("0.0000"));
         owner(get(BASE + "/visits?team=true")).andExpect(jsonPath("$.totalItems").value(1));
         owner(post(BASE + "/visits/" + id + "/withdraw").contentType(JSON).content("{\"reason\":\"Mine\"}")).andExpect(status().isNotFound());
 
         SignedUp rival = CrossTenantSupport.signUp(mvc, "field-rival", "portal-terms");
         as(rival, get(BASE + "/visits?team=true")).andExpect(status().isOk()).andExpect(jsonPath("$.totalItems").value(0));
         as(rival, get(BASE + "/visits/" + id)).andExpect(status().isNotFound());
+        as(rival, get(BASE + "/day")).andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("FIELD_NOT_LINKED"));
         as(rival, put(BASE + "/logins/" + salesman).contentType(JSON).content("{\"userId\":\"" + rival.userId() + "\"}")).andExpect(status().isNotFound());
         assertThat(TenantContext.callAs(rival.tenantId(), rival.userId(), () -> jdbc.queryForObject("select count(*) from field_visit", Integer.class))).isZero();
         assertThat(TenantContext.callAs(rival.tenantId(), rival.userId(), () -> jdbc.queryForObject("select count(*) from salesman_login", Integer.class))).isZero();

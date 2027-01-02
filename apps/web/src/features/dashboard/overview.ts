@@ -1,5 +1,6 @@
 import type { HomeKpi } from "@marunthagam/api-client";
 import { formatMoney } from "@marunthagam/ui";
+import { changeText } from "@marunthagam/ui/figures";
 
 export const PERIODS = [
   { value: "TODAY", label: "Today", versus: "vs yesterday" },
@@ -26,12 +27,6 @@ export function kpiView(kpi: HomeKpi, versus: string): KpiView {
   const meta = TITLES[key] ?? { title: key, href: "/dashboard/" };
   const percent = key === "MARGIN_PCT";
   const value = kpi.value == null ? null : percent ? `${kpi.value}%` : formatMoney(kpi.value);
-  let change: KpiView["change"];
-  if (kpi.change != null) {
-    const down = kpi.change.startsWith("-");
-    const size = kpi.change.replace(/^-/, "");
-    const flat = /^0(\.0+)?$/.test(size);
-    change = { text: `${flat ? "" : down ? "−" : "+"}${size}${percent ? " pts" : "%"} ${versus}`, tone: flat ? "muted" : down ? "crit" : "ok" };
-  }
+  const change = changeText(kpi.change, versus, percent ? " pts" : "%");
   return { id: key, ...meta, value, change };
 }

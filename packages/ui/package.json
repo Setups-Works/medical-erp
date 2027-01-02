@@ -6,6 +6,7 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./figures": "./src/figures.ts",
     "./format": "./src/format.ts",
     "./keys": "./src/keys.ts",
     "./receipt": "./src/receipt.ts",

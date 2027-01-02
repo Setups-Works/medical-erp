@@ -4,7 +4,7 @@ import { api } from "@/api/client";
 import { useSession } from "@/api/session";
 import { env } from "@/config/env";
 import { withCopy } from "@/offline/copies";
-import { type Edition, type Has, MENU, menuFor } from "./menu";
+import { accessTo, type Edition, entryOf, type Has, MENU, menuFor } from "./menu";
 
 /** While the phone is locked nothing is asked: the answer would be a refusal. */
 const useSignedIn = () => useSession().status === "signedIn";
@@ -55,6 +55,8 @@ export function useAccess() {
     has,
     edition,
     menu,
+    /** May a card lead to this screen? Like the menu, a store build offers only what is built. */
+    offers: (path: string) => accessTo(path, has, edition) === "open" && OFFERED.includes(entryOf(path)!),
     refetch,
   };
 }
