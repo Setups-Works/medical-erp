@@ -23,7 +23,7 @@ flowchart LR
 | Need | Choice | Why |
 |---|---|---|
 | Framework | Expo, newest **stable** SDK on the day MF-01 starts | SDK 58 (React Native 0.88) was stable and 59 was in beta on 2 January 2027. Check [the changelog](https://expo.dev/changelog) and write the version in the pull request |
-| App type | Development build, not Expo Go | The printer and encrypted database need native code |
+| Viewing the app | Expo Go for everyday work, a development build for native parts | Expo Go needs only a QR code. It cannot load our own native code: see [Expo Go](#expo-go-and-the-development-build) |
 | Navigation | Expo Router | Files are routes, as on the web |
 | Styling | React Native `StyleSheet` with generated tokens | NativeWind 5, the version for Tailwind 4, was still a release candidate on 2 January 2027 |
 | Server data | TanStack Query | Same as the web |
@@ -35,6 +35,28 @@ flowchart LR
 | Tests | Jest with `jest-expo`, React Native Testing Library, Maestro | Rules, screens, whole flows |
 
 Install with `npx expo install`, which picks versions that fit the SDK. Every other library needs a reason in the pull request.
+
+## Expo Go and the development build
+
+Every screen must open in Expo Go. Anyone on the team can then see it by scanning a QR code.
+
+| Part | In Expo Go | In the development build |
+|---|---|---|
+| Sign-in, menu, lists, forms, reports, camera scan | Works | Works |
+| Bluetooth printer | Not available: offer the phone's print dialog | Works |
+| Encrypted offline data and the outbox | Kept in memory only, gone when the app closes | Saved, encrypted |
+| Push | Not available on Android | Works |
+| Face unlock on iPhone | Not available: use the password | Works |
+
+Rules:
+
+1. Load a native-only library behind its interface in `src/devices` or `src/offline`, and only when it is there. An import at the top of a screen stops the whole app in Expo Go.
+2. Never save offline data unencrypted because encryption is missing. Use memory, and show "Not saved in Expo Go".
+3. Work that touches one of the last four rows is tested in the development build before its pull request.
+4. Expo Go from the store supports only recent SDK versions. Check that it opens the chosen SDK before MF-01 fixes the version.
+5. Shops never use Expo Go. They get the store app or a test build.
+
+To view: `pnpm --filter mobile dev`, then scan the QR code with the phone on the same Wi-Fi. `localhost` on a phone means the phone itself, so set `EXPO_PUBLIC_API_URL` to the staging API or the computer's Wi-Fi address.
 
 ## Folders
 
@@ -63,7 +85,8 @@ apps/mobile/
 3. Extend the repo's strict TypeScript settings. Import one function from each shared package and use it in a test, so a broken link fails early.
 4. `app.config.ts` reads `EXPO_PUBLIC_API_URL`. Commit `.env.example` only. Everything that starts with `EXPO_PUBLIC_` is readable in the app, so no secret goes there.
 5. Three profiles with their own app id: local, staging, production. They can be installed side by side.
-6. Check that `pnpm install`, the web build and the desktop build still pass, and that the Vercel build of `apps/web` does not build the app.
+6. `pnpm --filter mobile dev` starts for Expo Go. Add `dev:build` for the development build.
+7. Check that `pnpm install`, the web build and the desktop build still pass, and that the Vercel build of `apps/web` does not build the app.
 
 ## MF-02 Design kit
 
