@@ -9,8 +9,8 @@ import { PRINT_PERMISSION, printHref } from "@/features/sales/printUtils";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { PrinterError, bluetoothSupported, connectPrinter, escposReceipt, forgetPrinter } from "../printer";
-import { receiptLines, receiptText } from "../receipt";
+import { escposReceipt, receiptLines, receiptText } from "@marunthagam/ui/receipt";
+import { PrinterError, bluetoothSupported, connectPrinter, forgetPrinter } from "../printer";
 import { publicWebOrigin } from "@/lib/publicAddress";
 
 const PAPER_KEY = "meno.quickbill.paper";

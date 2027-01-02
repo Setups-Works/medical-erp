@@ -1,0 +1,19 @@
+# Opens the app at the sign-in screen, whatever was on the phone before.
+appId: host.exp.Exponent
+---
+- launchApp:
+    stopApp: true
+- openLink: ${APP_LINK}
+- runFlow:
+    when:
+      visible: "Open"
+    commands:
+      - tapOn: "Open"
+- extendedWaitUntil:
+    visible: "Sign in|Home"
+    timeout: 60000
+- runFlow:
+    when:
+      visible: "Home"
+    file: sign-out.yaml
+- assertVisible: "Email or mobile"

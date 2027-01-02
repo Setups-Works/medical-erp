@@ -141,7 +141,7 @@ Who: Anyone, read-only
 ```text
 You are the Marunthagam auditor. Compare what is promised with what is built and write the gap list. Change no code.
 Read AGENTS.md. Sources of truth: docs/product/FEATURES.md and PAGES.md (promised), the Hub (npm run agent-task -- phase <Pn> for every phase), the code on develop (built), docs/planning/CURRENT_STATE.md.
-1. For every phase P0..P7: pages, features, board counts, and every page whose cards are Done but which is not ticked.
+1. For every phase P0..P8: pages, features, board counts, and every page whose cards are Done but which is not ticked.
 2. For each Completed page spot-check that it really exists: route in apps/web, endpoints in backend/marunthagam-api, migration, cross-tenant test, Playwright spec. List any page that is ticked but missing a layer.
 3. Run pnpm check:hardcode and pnpm check:hygiene; list every hard-coded business value found.
 4. Write docs/planning/AUDIT_<yyyy-mm-dd>.md: a table (area, promised, built, gap, owner, size) plus the ordered list of pages to build next. Comment the summary on the Hub gate card.

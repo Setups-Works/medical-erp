@@ -12,11 +12,12 @@ export { Card, Badge, Callout, Skeleton, Wordmark, Progress, PageHeader, EmptySt
 export { Kbd } from "./components/kbd";
 export { useKeyText } from "./components/useKeyText";
 export { formatKeys, isMac } from "./keys";
-export { Popover, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
+export { Popover, PopoverAnchor, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
 export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataColumn } from "./components/list";
 export { Icon, type IconName } from "./icons/icon";
-export { formatCount, formatDate, formatDateLong, formatDayLong, formatFileSize, formatFinancialYear, formatInstantInZone, formatMoney, formatWeekday, instantFromZone, isoDateInZone, zonedParts } from "./format";
+export { formatCount, formatDate, formatDateLong, formatDayLong, formatFileSize, formatFinancialYear, formatInstantInZone, formatMoney, formatQty, formatWeekday, instantFromZone, isoDateInZone, zonedParts } from "./format";
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from "./components/dialog";
+export { OverlayScope } from "./components/overlayScope";
 export { Sheet } from "./components/sheet";
 export { ConfirmDialog } from "./components/confirm";
 export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "./components/menu";

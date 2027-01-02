@@ -1,22 +1,16 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { PartyMergeForm } from "@marunthagam/validation";
+import { usePickList } from "@/hooks/usePickList";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
 // ---------------------------------------------------------------- party merge (PTY-31, /api/v1/parties/merge)
 
-export const MERGE_PICK_SIZE = 8;
-
-/** Parties of one kind matching `q` (2+ letters, already tidied) for a picker; nothing is asked until there is a search. */
-export const usePartyMergeCandidates = (kind: string, q: string | undefined) =>
-  useQuery({
-    queryKey: keys.party.mergeCandidates(kind, q ?? "", 0),
-    queryFn: () => api.get("/api/v1/parties/merge/candidates", { query: { kind, q, page: 0, size: MERGE_PICK_SIZE } }),
-    enabled: Boolean(q),
-    placeholderData: keepPreviousData,
-  });
+/** Parties of one kind to choose from: all of them until something is typed. */
+export const usePartyMergeCandidates = (kind: string, text: string) =>
+  usePickList({ key: [...keys.party.all, "mergePick", kind], text, fetchPage: (q, page, size) => api.get("/api/v1/parties/merge/candidates", { query: { kind, q, page, size } }) });
 
 /** What merging `mergeId` into `keepId` would do (fields side by side, linked records). Changes nothing. Asked once both are picked. */
 export const usePartyMergePreview = (keepId: string, mergeId: string) =>

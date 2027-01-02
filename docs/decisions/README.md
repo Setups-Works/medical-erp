@@ -37,3 +37,4 @@ An ADR records one significant decision: context, decision, consequences. Write 
 | [0033](0033-offline-data-in-sqlite.md) | The desktop's offline data is in the SQLite that comes with Electron, refreshed in parts | Accepted |
 | [0034](0034-offline-numbers-credit-returns.md) | Offline numbers, credit, returns and held bills | Accepted |
 | [0035](0035-desktop-opens-from-this-computer.md) | The desktop app opens from this computer first, and has no local web server | Proposed |
+| [0036](0036-one-mobile-app-for-every-role.md) | One mobile app for every role; permissions decide the screens | Accepted |

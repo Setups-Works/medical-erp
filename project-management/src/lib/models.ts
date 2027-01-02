@@ -100,6 +100,8 @@ const notificationSchema = new Schema(
     text: { type: String, required: true },
     boardId: { type: ObjectId, ref: "Board" },
     taskId: { type: ObjectId, ref: "Task" },
+    // Where a click goes when it is not about a card (QA testing)
+    href: { type: String, default: "" },
     read: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: true, updatedAt: false } },
@@ -159,6 +161,47 @@ const pageCheckSchema = new Schema(
   { timestamps: true },
 );
 
+/**
+ * Hub → QA testing. One row per target (a flow, a page or an endpoint; src/lib/qa-cases.ts) once someone takes or tests
+ * it. `results` is keyed by case: the latest result of each check. Earlier ones stay in the activity feed.
+ */
+const qaResultSchema = new Schema(
+  {
+    caseId: { type: String, required: true },
+    status: { type: String, enum: ["ok", "bug", "blocked", "skipped"], required: true },
+    note: { type: String, default: "" },
+    // The person who tested; `recordedBy` is whoever was signed in when it was saved.
+    tester: { type: ObjectId, ref: "User", required: true },
+    recordedBy: { type: ObjectId, ref: "User", required: true },
+    at: { type: Date, required: true },
+    bugTask: { type: ObjectId, ref: "Task", default: null },
+  },
+  { _id: false },
+);
+const qaTargetSchema = new Schema(
+  {
+    key: { type: String, required: true, unique: true },
+    tester: { type: ObjectId, ref: "User", default: null },
+    results: { type: [qaResultSchema], default: [] },
+  },
+  { timestamps: true },
+);
+
+/** The made-up businesses QA testing signs in to on staging (src/lib/qa-send.ts). The password is stored encrypted. */
+const qaAccountSchema = new Schema(
+  {
+    slot: { type: String, enum: ["A", "B"], required: true, unique: true },
+    api: { type: String, required: true },
+    business: { type: String, required: true },
+    email: { type: String, required: true },
+    password: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+
+/** The last request of an endpoint that staging accepted, so the next tester starts from one that works. */
+const qaSampleSchema = new Schema({ key: { type: String, required: true, unique: true }, body: { type: String, default: "" }, query: { type: Schema.Types.Mixed, default: {} } }, { timestamps: true, minimize: false });
+
 /** One-time password reset link. Only the SHA-256 of the token is stored; Mongo's TTL index removes expired rows. */
 const passwordResetSchema = new Schema(
   {
@@ -187,6 +230,9 @@ export const Counter = model("Counter", counterSchema);
 export const ProductItem = model("ProductItem", productItemSchema);
 export const PageCheck = model("PageCheck", pageCheckSchema);
 export const PasswordReset = model("PasswordReset", passwordResetSchema);
+export const QaTargetState = model("QaTargetState", qaTargetSchema);
+export const QaAccount = model("QaAccount", qaAccountSchema);
+export const QaSample = model("QaSample", qaSampleSchema);
 export const GapState = model("GapState", gapStateSchema);
 
 export async function nextTaskNumber(): Promise<number> {
@@ -212,4 +258,5 @@ export const PHASES = [
   { key: "P5", name: "Wholesale, finance, offline" },
   { key: "P6", name: "Pilot & GST returns" },
   { key: "P7", name: "Growth" },
+  { key: "P8", name: "Mobile app" },
 ];

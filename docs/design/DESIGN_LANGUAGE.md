@@ -74,7 +74,7 @@ Radii: `rounded-xs` 4 (badges) · `rounded-tab` 6 (tabs, icon buttons) · `round
 | Destructive | `<Button variant="destructive">` and always `useConfirm({ danger: true })` first |
 | Filter pill | `<FilterPill>` — 28 px; selected = ink pill |
 | Segmented | `<Segmented>` grey track + raised active segment |
-| Select / combobox | shadcn `Select` / `Combobox` from `@marunthagam/ui` — never native date/time inputs; use `<DatePicker>` |
+| Select / combobox | `Select` / `Combobox` from `@marunthagam/ui`. Every `Select` opens with a search bar on top; a letter on the closed box opens it searching for that letter. Customers, suppliers and companies: `SearchPicker` with `browse` (`usePickList`), which drops down the whole list before anything is typed — never native date/time inputs; use `<DatePicker>` |
 | Suggest input | `<SuggestInput>` from `@marunthagam/ui` — free text with a dropdown of likely answers (City from the PIN's post offices). ↑/↓, Enter, Esc. Never a native `<datalist>` |
 | Menus, dialogs, sheets | Radix-based components from `@marunthagam/ui` only |
 

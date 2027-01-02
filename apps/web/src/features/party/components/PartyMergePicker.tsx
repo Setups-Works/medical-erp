@@ -1,12 +1,12 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { PartyMergeCandidate } from "@marunthagam/api-client";
-import { Badge, Button, Field, Input, Skeleton, cn } from "@marunthagam/ui";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
+import { Button } from "@marunthagam/ui";
+import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { problemMessage } from "@/lib/problem";
 import { usePartyMergeCandidates } from "../mergeQueries";
-import { MIN_SEARCH, kindWord, partyFacts, partySearchTerm } from "../mergeUtils";
+import { kindWord, partyFacts } from "../mergeUtils";
 
 type Props = {
   /** Visible label, e.g. "Keep this one". */
@@ -28,18 +28,12 @@ const blockReason = (p: PartyMergeCandidate, otherId: string | undefined): strin
 };
 
 /**
- * Finds one party of the chosen kind by name, code, GSTIN or phone (2+ letters) and picks it. Keyboard like the
- * medicine picker: type, ↓ moves into the results, ↑ ↓ move between them, Enter picks (Enter in the box picks the first
- * one), ↑ on the first result returns to the box. A picked party shows as a card with "Change".
+ * Finds one party of the chosen kind by name, code, GSTIN or phone and picks it (`SearchPicker`). A picked party shows as a card with "Change".
  */
 export function PartyMergePicker({ label, hint, testId, kind, chosen, otherId, onChoose, onClear }: Props) {
   const [text, setText] = useState("");
-  const q = partySearchTerm(useDebouncedValue(text));
-  const results = usePartyMergeCandidates(kind, q);
-  const list = useRef<HTMLUListElement>(null);
-  const input = useRef<HTMLInputElement>(null);
-  const rows = results.data?.items ?? [];
-  const tooShort = text.trim().length > 0 && text.trim().length < MIN_SEARCH;
+  const list = usePartyMergeCandidates(kind, text);
+  const rows = list.data?.items;
 
   if (chosen) {
     return (
@@ -62,82 +56,23 @@ export function PartyMergePicker({ label, hint, testId, kind, chosen, otherId, o
     );
   }
 
-  const buttons = () => Array.from(list.current?.querySelectorAll<HTMLButtonElement>("button:not(:disabled)") ?? []);
-  const firstPickable = rows.find((r) => !blockReason(r, otherId));
-
   return (
-    <div className="flex flex-col gap-2" data-testid={testId}>
-      <Field label={label} hint={tooShort ? `Type at least ${MIN_SEARCH} letters to search.` : hint}>
-        <Input
-          ref={input}
-          type="search"
-          value={text}
-          onChange={(e) => setText(e.target.value)}
-          placeholder="Search name, code, GSTIN or phone"
-          autoComplete="off"
-          data-testid={`${testId}-search`}
-          onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
-              e.preventDefault();
-              buttons()[0]?.focus();
-            } else if (e.key === "Enter") {
-              e.preventDefault();
-              if (firstPickable) onChoose(firstPickable);
-            }
-          }}
-        />
-      </Field>
-      {q &&
-        (results.isError ? (
-          <p role="alert" className="text-[12.5px] text-critical">
-            {problemMessage(results.error, "Couldn’t search the parties.")}
-          </p>
-        ) : results.isPending ? (
-          <Skeleton className="h-12" />
-        ) : rows.length === 0 ? (
-          <p className="text-[13px] text-ink-3">No {kindWord(kind)} matches. Try another name, code or GSTIN.</p>
-        ) : (
-          <ul
-            ref={list}
-            aria-label={`${label}: matches`}
-            className={cn("flex flex-col divide-y divide-line rounded-tile shadow-[inset_0_0_0_1px_var(--line)]", results.isFetching && "opacity-70")}
-            data-testid={`${testId}-results`}
-            onKeyDown={(e) => {
-              if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-              e.preventDefault();
-              const all = buttons();
-              const at = all.indexOf(document.activeElement as HTMLButtonElement);
-              if (e.key === "ArrowDown") all[Math.min(all.length - 1, at + 1)]?.focus();
-              else if (at <= 0) input.current?.focus();
-              else all[at - 1]?.focus();
-            }}
-          >
-            {rows.map((p) => {
-              const blocked = blockReason(p, otherId);
-              return (
-                <li key={p.id}>
-                  <button
-                    type="button"
-                    disabled={Boolean(blocked)}
-                    onClick={() => onChoose(p)}
-                    className="flex w-full flex-col gap-0.5 px-4 py-2.5 text-left hover:bg-hover focus-visible:bg-hover focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60"
-                  >
-                    <span className="break-words text-[13.5px] font-medium text-ink">
-                      {p.name} {p.code && <span className="font-mono text-[12px] font-normal text-ink-4">{p.code}</span>}
-                    </span>
-                    <span className="break-words text-[12.5px] text-ink-3">{[p.city, p.gstin ? `GSTIN ${p.gstin}` : undefined].filter(Boolean).join(" · ") || "—"}</span>
-                    {blocked && (
-                      <span className="flex items-center gap-1.5 text-[12px] text-ink-3">
-                        {p.active === false && <Badge tint="slate">Inactive</Badge>}
-                        {blocked}
-                      </span>
-                    )}
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        ))}
-    </div>
+    <SearchPicker
+      label={label}
+      hint={hint}
+      placeholder="Search name, code, GSTIN or phone"
+      testId={testId}
+      text={text}
+      onTextChange={setText}
+      hits={rows?.map((p) => ({ id: p.id ?? "", title: p.name ?? "", code: p.code, detail: [p.city, p.gstin ? `GSTIN ${p.gstin}` : undefined].filter(Boolean).join(" · ") || "—", blocked: blockReason(p, otherId) }))}
+      searching={list.isFetching}
+      browse={list.browse}
+      error={list.isError ? problemMessage(list.error, "Couldn’t search the parties.") : null}
+      emptyText={`No ${kindWord(kind)} matches. Try another name, code or GSTIN.`}
+      onPick={(id) => {
+        const party = rows?.find((r) => r.id === id);
+        if (party && !blockReason(party, otherId)) onChoose(party);
+      }}
+    />
   );
 }

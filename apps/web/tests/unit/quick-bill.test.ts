@@ -1,8 +1,7 @@
 import type { PosBillRequest, PosQuote, SalesPrintView } from "@marunthagam/api-client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { chunks, escposReceipt } from "@/features/quickBill/printer";
 import { enqueue, fromEarlierDay, markQueued, queueBlock, queuedFor, removeQueued } from "@/features/quickBill/queue";
-import { pair, receiptLines, wrap } from "@/features/quickBill/receipt";
+import { chunks, escposReceipt, pair, receiptLines, wrap } from "@marunthagam/ui/receipt";
 
 const body: PosBillRequest = { branchId: "br", customerName: "Synthetic Patient", lines: [{ itemId: "i1", batchId: "b1", qty: "2" }], payments: [{ tender: "CASH", amount: "300" }] };
 const quote: PosQuote = { onlineOnlyItemIds: [] };

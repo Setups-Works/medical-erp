@@ -295,7 +295,8 @@ export function buildDrafts(dir: string): Draft[] {
   }
 
   // 6. Runbooks
-  for (const [name, when] of tableAfter(read(dir, "runbooks/README.md"), /^# Runbooks/)) {
+  for (const [cell, when] of tableAfter(read(dir, "runbooks/README.md"), /^# Runbooks/)) {
+    const name = cell.replace(/^\[([^\]]+)\]\([^)]*\)$/, "$1"); // a written runbook is a link
     if (!name.endsWith(".md")) continue;
     drafts.push({
       sourceKey: `runbook:${name}`,
@@ -373,6 +374,17 @@ function rankDrafts(drafts: Draft[]): Draft[] {
   return sorted.map(({ d }, i) => ({ ...d, rank: i + 1 }));
 }
 
+/**
+ * Plan cards are keyed by their text, so renaming MENO to Marunthagam gave them new keys. A card imported before the
+ * rename keeps its old key; otherwise finished work would come back as a second, open card.
+ */
+export function keyBeforeRename(d: { sourceKey: string; title: string }): string {
+  const text = d.title.slice(0, 120);
+  if (!/^(plan|ready):/.test(d.sourceKey) || !d.sourceKey.endsWith(text)) return d.sourceKey;
+  const old = d.title.replace(/Marunthagam/g, "MENO").replace(/marunthagam/g, "meno");
+  return d.sourceKey.slice(0, d.sourceKey.length - text.length) + old.slice(0, 120);
+}
+
 export async function seedAll(log: (s: string) => void = () => {}) {
   const password = process.env.SEED_DEFAULT_PASSWORD;
   if (!password) throw new Error("SEED_DEFAULT_PASSWORD is not set (see .env.example)");
@@ -424,6 +436,8 @@ export async function seedAll(log: (s: string) => void = () => {}) {
   const boards = Object.fromEntries((await Board.find().lean()).map((b) => [b.key, String(b._id)]));
 
   const drafts = buildDrafts(dir);
+  const before = new Set((await Task.find({ sourceKey: { $in: drafts.map(keyBeforeRename) } }).select("sourceKey").lean()).map((t) => t.sourceKey));
+  for (const d of drafts) if (before.has(keyBeforeRename(d))) d.sourceKey = keyBeforeRename(d);
   const existing = new Map(
     (await Task.find({ sourceKey: { $in: drafts.map((d) => d.sourceKey) } }).select("sourceKey boardId column phase description checklist autoContent autoAssign assignees rank archived order").lean()).map((t) => [t.sourceKey!, t]),
   );
@@ -524,7 +538,8 @@ export async function seedAll(log: (s: string) => void = () => {}) {
     const h = line.match(/^## (.+)$/);
     if (h) section = h[1].trim();
     const c = line.split("|").map((x) => x.trim());
-    if (c.length > 9 && c[2].startsWith("`/")) {
+    // Phone app screens (`mobile:/…`) are built like pages; desktop routes are parts of the shell, not pages.
+    if (c.length > 9 && /^`(mobile:)?\//.test(c[2])) {
       pages.push({
         kind: "page",
         group: section,

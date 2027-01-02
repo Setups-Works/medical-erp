@@ -15,7 +15,7 @@ import { Board, PageCheck, ProductItem, Task, User } from "../src/lib/models";
 
 const REPO = join(process.cwd(), "..");
 const readDoc = (rel: string) => (existsSync(join(REPO, rel)) ? readFileSync(join(REPO, rel), "utf8") : "");
-export const PHASE_KEYS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+export const PHASE_KEYS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"];
 const OPEN = ["backlog", "todo", "in_progress", "review", "qa"];
 
 type Me = { _id: unknown; name: string };

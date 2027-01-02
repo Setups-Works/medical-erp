@@ -1,0 +1,32 @@
+appId: host.exp.Exponent
+name: Everybody gets their own menu
+---
+- runFlow: parts/open.yaml
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: owner
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Approvals"
+- assertVisible: "Stock"
+- assertVisible: "Reports"
+- runFlow: parts/sign-out.yaml
+
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: billingOperator
+- runFlow: parts/signed-in.yaml
+- assertVisible: "New bill"
+- assertNotVisible: "Approvals"
+- runFlow: parts/sign-out.yaml
+
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: salesRep
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Route"
+- assertVisible: "My day"
+- assertNotVisible: "New bill"
+- runFlow: parts/sign-out.yaml

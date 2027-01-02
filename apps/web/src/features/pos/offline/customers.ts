@@ -5,18 +5,17 @@ import { formatMoney } from "@marunthagam/ui";
 import type { OfflineCopy } from "@/features/offline/types";
 
 const CREDIT = "CREDIT";
-const FOUND_MAX = 20;
+const FOUND_MAX = 200;
 
 export const customerInCopy = (c: OfflineCopy, id: string): OfflineCustomer | undefined => c.extras?.customers?.find((x) => x.id === id);
 
-/** By name or phone; null when this computer holds no customers. */
+/** By name or phone, everyone when nothing is typed; null when this computer holds no customers. */
 export function searchCustomers(c: OfflineCopy, text: string): OfflineCustomer[] | null {
   const all = c.extras?.customers;
   if (!all) return null;
   const q = text.trim().toLowerCase();
-  if (q.length < 2) return [];
   const digits = q.replace(/\D/g, "");
-  return all.filter((x) => (x.name ?? "").toLowerCase().includes(q) || (digits.length >= 2 && (x.phone ?? "").includes(digits))).slice(0, FOUND_MAX);
+  return all.filter((x) => (x.name ?? "").toLowerCase().includes(q) || (digits.length >= 1 && (x.phone ?? "").includes(digits))).slice(0, FOUND_MAX);
 }
 
 /** The payment modes the counter can take without the server; credit only with customers to give it to. */

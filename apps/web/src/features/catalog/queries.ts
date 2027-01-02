@@ -6,6 +6,7 @@ import type { ItemMergeForm } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { isVersionConflict } from "./discontinued";
 import { keys } from "@/lib/query/keys";
+import { usePickList } from "@/hooks/usePickList";
 
 // ---------------------------------------------------------------- medicine list (catalog /api/v1/items)
 
@@ -246,6 +247,10 @@ export function useManufacturers(filter: ManufacturerFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** Companies to choose from in a `SearchPicker`: all of them until something is typed. */
+export const useManufacturerPick = (text: string) =>
+  usePickList({ key: [...keys.catalog.all, "manufacturerPick"], text, fetchPage: (q, page, size) => api.get("/api/v1/manufacturers", { query: { q, active: true, page, size } }) });
 
 /** A company change also changes the pickers that list companies (brands, medicines), so everything in catalog reloads. */
 function useCompanyInvalidation() {

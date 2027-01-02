@@ -4,7 +4,8 @@
  *
  * The access token lives in memory only. The refresh token is the HttpOnly `meno_refresh` cookie scoped to
  * /api/v1/auth, so JavaScript never sees it (SECURITY.md). On a page reload the app calls refresh() to get a new
- * access token from that cookie.
+ * access token from that cookie. The phone app has no such cookie: it gives `getRefreshToken` and sends the token in the
+ * body to /api/v1/auth/app, which refuses browsers.
  */
 import type { paths as BuiltPaths } from "./generated/marunthagam-api";
 import type { paths as ProposedPaths } from "./generated/proposed";
@@ -73,6 +74,8 @@ export function isApiError(e: unknown): e is ApiError {
 export const isNoAnswerStatus = (status: number) => status === 0 || status === 502 || status === 503 || status === 504;
 
 export type TokenResponse = Response<"/api/v1/auth/login", "post">;
+/** What the phone app gets: the same, with the refresh token to keep in the phone's secure store. */
+export type AppTokenResponse = Response<"/api/v1/auth/app/login", "post">;
 
 /** A file answer: the bytes and the raw Content-Disposition header (null when the server sent none). */
 export type DownloadedFile = { blob: Blob; contentDisposition: string | null };
@@ -81,8 +84,13 @@ export type ApiClientConfig = {
   /** "" for same origin (Nginx in production, Next dev rewrites locally). */
   baseUrl: string;
   getAccessToken: () => string | null;
-  /** Called after login / refresh / signup with the new tokens, or null when the session ends. */
-  onSession: (tokens: TokenResponse | null) => void;
+  /** Called after a refresh with the new tokens, or null when it failed; `error` then says why (no answer is not "signed out"). */
+  onSession: (tokens: TokenResponse | null, error?: unknown) => void;
+  /**
+   * The phone app only: the refresh token from its secure store, sent in the body instead of a cookie. Null = signed out or locked, and
+   * nothing is sent. Never give this in a browser.
+   */
+  getRefreshToken?: () => string | null;
   getBranchId?: () => string | null;
   /** The id of the registered counter device the app runs on (the desktop app); sent as X-Meno-Device. */
   getDeviceId?: () => string | null;
@@ -118,7 +126,7 @@ type RequestOptions<O> = {
   signal?: AbortSignal;
 };
 
-const NO_REFRESH = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/signup"]);
+const NO_REFRESH = new Set(["/api/v1/auth/login", "/api/v1/auth/refresh", "/api/v1/auth/logout", "/api/v1/auth/signup", "/api/v1/auth/app/login", "/api/v1/auth/app/refresh", "/api/v1/auth/app/logout"]);
 
 export function createApiClient(config: ApiClientConfig) {
   const doFetch = config.fetch ?? ((...args: Parameters<typeof fetch>) => fetch(...args));
@@ -162,11 +170,12 @@ export function createApiClient(config: ApiClientConfig) {
         headers,
         body,
         // The refresh cookie is path-scoped to /api/v1/auth; "include" also covers a separate API origin in dev.
-        credentials: "include",
+        credentials: config.getRefreshToken ? "omit" : "include",
         signal: opts.signal,
       });
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      // By name, not `instanceof DOMException`: React Native may not have that class, and the check itself would then throw.
+      if (e && typeof e === "object" && "name" in e && e.name === "AbortError") throw e;
       throw new ApiError(0, { title: "Network error" });
     }
 
@@ -189,16 +198,19 @@ export function createApiClient(config: ApiClientConfig) {
 
   /** Single-flight: parallel 401s share one refresh call (a second call would trip reuse detection). */
   function refresh(): Promise<TokenResponse | null> {
-    refreshing ??= (async () => {
+    if (refreshing) return refreshing;
+    const own = config.getRefreshToken?.();
+    if (config.getRefreshToken && !own) return Promise.resolve(null);
+    refreshing = (async () => {
       try {
-        const renewed = (await send("post", "/api/v1/auth/refresh", {}, true)) as TokenResponse;
+        const renewed = (await (own ? send("post", "/api/v1/auth/app/refresh", { body: { refreshToken: own } as never }, true) : send("post", "/api/v1/auth/refresh", {}, true))) as TokenResponse;
         const tokens = config.afterRefresh ? await config.afterRefresh(renewed) : renewed;
         unreachable = false;
         config.onSession(tokens);
         return tokens;
       } catch (e) {
         unreachable = e instanceof ApiError && isNoAnswerStatus(e.status);
-        config.onSession(null);
+        config.onSession(null, e);
         return null;
       } finally {
         refreshing = null;

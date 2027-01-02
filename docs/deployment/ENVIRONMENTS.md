@@ -51,4 +51,7 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | `MENO_SENTRY_DSN` | api, web, desktop | no | |
 | `MENO_GSP_*` | api | yes | e-invoice provider (P5) |
 | `MENO_WHATSAPP_*`, `MENO_SMS_*` | api | yes | P5 |
+| `MENO_PUSH_PROVIDER`, `MENO_PUSH_EXPO_ACCESS_TOKEN` | api | yes | Push to phones (MF-07). `none` until the Expo account has the Apple and Google keys |
+| `APP_ENV`, `EXPO_PUBLIC_API_URL`, `EXPO_PUBLIC_EAS_PROJECT_ID`, `EXPO_OWNER`, `EXPO_PUBLIC_SENTRY_DSN`, `GOOGLE_SERVICES_FILE`, `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | mobile, kept at Expo (EAS) | only `SENTRY_AUTH_TOKEN` | See `docs/runbooks/mobile-release.md` |
+| `EXPO_TOKEN` | GitHub Actions, Mobile build | yes | Starts a build at Expo |
 | `NEXT_PUBLIC_API_BASE` | web | no | `/api/v1` |

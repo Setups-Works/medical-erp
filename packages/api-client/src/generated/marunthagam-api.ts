@@ -2110,6 +2110,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/app/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in on the phone app
+         * @description Like /auth/login, with the refresh token in the body and no cookie. idleMinutes is the business's idle limit (0 = none): the app locks after it.
+         */
+        post: operations["login_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out on the phone app
+         * @description Ends the session behind this refresh token.
+         */
+        post: operations["logout_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a new access token on the phone app
+         * @description Takes the refresh token from the body, rotates it and returns the next one. Sending an old one again ends the session.
+         */
+        post: operations["refresh_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -16961,6 +17021,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Does this phone get pushes? */
+        get: operations["getPushPhone"];
+        /**
+         * Send pushes to this phone
+         * @description Sent again at each start of the app. A phone that was somebody else's is theirs no more. Signing out removes it.
+         */
+        put: operations["savePushPhone"];
+        post?: never;
+        /** Send no more pushes to this phone */
+        delete: operations["removePushPhone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/racks": {
         parameters: {
             query?: never;
@@ -20141,6 +20223,26 @@ export interface paths {
          * @description Audit only: which bill and lines. The patient name and dose printed are never sent or stored. Needs sales.invoice.print. A draft, another tenant's invoice or an unknown id is 404.
          */
         post: operations["recordLabelPrint"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sales/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bill as a PDF, to share or print
+         * @description The same PDF that goes with a WhatsApp message. copyNo: a copy recorded with POST prints; copy 2 onwards is marked as a duplicate on the paper. Without it, the customer's copy. Reading it records nothing. Needs sales.invoice.print.
+         */
+        get: operations["downloadSalesInvoicePdf"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -25226,6 +25328,22 @@ export interface components {
             expires_in?: number;
             scope?: string;
             token_type?: string;
+        };
+        AppRefreshRequest: {
+            refreshToken: string;
+        };
+        AppSessionResponse: {
+            accessToken?: string;
+            /** Format: int64 */
+            expiresIn?: number;
+            /** Format: int32 */
+            idleMinutes?: number;
+            licenseCertificate?: string;
+            /** Format: date-time */
+            refreshExpiresAt?: string;
+            refreshToken?: string;
+            tokenType?: string;
+            user?: components["schemas"]["UserView"];
         };
         ApprovalDecisionRequest: {
             approve: boolean;
@@ -40426,6 +40544,15 @@ export interface components {
             id?: string;
             note?: string;
         };
+        PushPhoneRequest: {
+            platform: string;
+            token: string;
+        };
+        /** @description available: Marunthagam can send pushes at all. registered: this phone gets them. */
+        PushPhoneState: {
+            available: boolean;
+            registered: boolean;
+        };
         QuotationBranch: {
             /** Format: uuid */
             id?: string;
@@ -42961,6 +43088,7 @@ export interface components {
             pack?: string;
         };
         SalesPrintView: {
+            bluetoothPrinter?: components["schemas"]["PosBluetoothPrinter"];
             design?: components["schemas"]["PrintDesign"];
             einvoice?: components["schemas"]["SalesPrintEInvoice"];
             history?: components["schemas"]["SalesPrintCopy"][];
@@ -42977,6 +43105,7 @@ export interface components {
             trade?: components["schemas"]["SalesPrintTrade"];
             upiUri?: string;
             verifyToken?: string;
+            webAddress?: string;
             wording?: components["schemas"]["SalesPrintWording"];
         };
         SalesPrintWording: {
@@ -52428,6 +52557,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditStreamCreated"];
+                };
+            };
+        };
+    };
+    login_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSessionResponse"];
+                };
+            };
+            /** @description AUTH_INVALID_CREDENTIALS, or AUTH_STEP_UP_REQUIRED when this sign-in needs a passkey */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUTH_ACCOUNT_DISABLED, AUTH_SSO_REQUIRED, or AUTH_APP_ONLY for a browser */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUTH_LOCKED after too many wrong passwords */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    logout_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed out (also when already signed out) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refresh_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description New tokens issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSessionResponse"];
+                };
+            };
+            /** @description AUTH_REFRESH_INVALID (also a browser's token), AUTH_REFRESH_REUSED, AUTH_SESSION_IDLE or AUTH_SESSION_TOO_LONG */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUTH_APP_ONLY for a browser */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };
@@ -86370,6 +86614,68 @@ export interface operations {
             };
         };
     };
+    getPushPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether pushes can be sent at all, and whether this phone gets them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushPhoneState"];
+                };
+            };
+        };
+    };
+    savePushPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushPhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description This phone gets pushes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushPhoneState"];
+                };
+            };
+        };
+    };
+    removePushPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (also when it was not there) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     listRacks: {
         parameters: {
             query?: {
@@ -92883,6 +93189,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    downloadSalesInvoicePdf: {
+        parameters: {
+            query?: {
+                copyNo?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description SALES_INVOICE_NOT_FOUND (also another business's invoice), SALES_PRINT_COPY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description SALES_PRINT_NOT_POSTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };

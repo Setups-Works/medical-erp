@@ -18,7 +18,7 @@ One platform with two editions — **Retail** (counter billing for medical shops
 |---|---|---|
 | Web | Next.js (App Router) as a **static SPA**, React, TypeScript strict, Tailwind v4, shadcn/ui (new-york), TanStack Query, React Hook Form + Zod | `apps/web` |
 | Desktop | **Electron** shell that bundles the web build + local SQLite + sync engine (offline billing, printers, scanners) | `apps/desktop` |
-| Mobile | **Deferred** (Phase 6: owner app + wholesale field sales, Expo) | `apps/mobile` |
+| Mobile | **App shell built** (P8, ADR-0036): one Expo app for every role, the sign-in decides the screens | `apps/mobile` |
 | Backend | Java 21, Spring Boot 4, **modular monolith** with Spring Modulith, Spring Security, JPA/Hibernate, Flyway | `backend/marunthagam-api` |
 | Data | **PostgreSQL 17 (only product database)**, Redis, S3-compatible object storage (MinIO locally, Azure Blob in cloud) | — |
 | Shared TS | `ui` (design system), `api-client` (generated from OpenAPI), `types`, `validation`, `billing-engine` (offline GST/pricing maths) | `packages/*` |
@@ -32,7 +32,7 @@ Tooling: **pnpm + Turborepo** for the TypeScript workspaces, **Maven** for the b
 ```
 apps/web          Next.js SPA: back office + retail POS + wholesale screens (talks only to marunthagam-api)
 apps/desktop      Electron: window, offline SQLite, sync engine, printing, barcode, auto-update
-apps/mobile       Deferred — README only
+apps/mobile       Phone app for every role: app shell built (MF-01), rules in its AGENTS.md
 backend/marunthagam-api  Spring Boot modular monolith (one deployable)
 packages/         Shared TypeScript packages
 contracts/        API + calculation + sync contracts (language-neutral)
@@ -180,6 +180,7 @@ When the developer gives you a **Hub task number** (`#512`, "task 512"), you kee
 | **Backend implementation guide (pipeline, engine twin, modules, error codes)** | `docs/architecture/BACKEND_IMPLEMENTATION.md` |
 | Researched legal / tax answers, sign-off sheets | `docs/compliance/RESEARCHED_ANSWERS.md`, `docs/compliance/signoff/` |
 | Offline + sync | `docs/architecture/OFFLINE_SYNC.md` |
+| **Mobile app: plan, foundation, screens, how to build one** | `docs/mobile/MOBILE_APP_PLAN.md`, `FOUNDATION.md`, `SCREENS.md`, `BUILD_A_SCREEN.md` (Hub → Mobile app, `npm run agent-task -- mobile`) |
 | AI assistant (P7: shared LLM, read-only tools, tenant safety) | `docs/architecture/AI_ASSISTANT.md`, ADR-0017 |
 | Multi-tenancy | `docs/architecture/MULTI_TENANCY.md` |
 | GST / pricing / rounding maths | `docs/architecture/CALCULATIONS.md` |

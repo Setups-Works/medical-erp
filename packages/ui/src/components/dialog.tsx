@@ -1,12 +1,16 @@
 "use client";
 
 import * as D from "@radix-ui/react-dialog";
-import { forwardRef } from "react";
+import { forwardRef, useContext } from "react";
 import { cn } from "../cn";
 import { Icon } from "../icons/icon";
 import { focusFirstField } from "./focusFirstField";
+import { OverlayScope } from "./overlayScope";
 
-export const Dialog = D.Root;
+export function Dialog({ open, ...props }: D.DialogProps) {
+  const shown = useContext(OverlayScope);
+  return <D.Root open={open === undefined ? undefined : open && shown} {...props} />;
+}
 export const DialogTrigger = D.Trigger;
 export const DialogClose = D.Close;
 

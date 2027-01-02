@@ -14,7 +14,7 @@ import { PartyPanel } from "@/components/PartyPanel";
 import { PickedParty } from "@/components/PickedParty";
 import { PosPanel } from "@/features/pos/components/PosPanel";
 import { searchTerm } from "@/features/catalog/utils";
-import { usePartyOptions, useSupplier, useSuppliers } from "@/features/party/queries";
+import { usePartyOptions, useSupplier, useSupplierPick } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -71,8 +71,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const supplierId = form.watch("supplierId");
   const [supplierName, setSupplierName] = useState<string | null>(note?.supplier?.name ?? null);
   const [supplierText, setSupplierText] = useState("");
-  const supplierQ = searchTerm(useDebouncedValue(supplierText));
-  const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
   const rates = useRateLookup(supplierId);
   const terms = usePartyTerms(supplierId).data;
   const agreed = useMemo(() => new Map((rates.data?.items ?? []).filter((r) => r.itemId && r.agreedRate).map((r) => [r.itemId as string, r.agreedRate as string])), [rates.data]);
@@ -86,7 +85,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
   const maxLines = options.data?.maxLines;
   // While the search catches up with the typing, the last answer is for other text: Enter must never pick from it.
   const medicineHits = medicineQ && searchTerm(medicineText) === medicineQ && !medicines.isPlaceholderData ? medicines.data?.items : undefined;
-  const supplierList = searchTerm(supplierText) === supplierQ && !supplierHits.isPlaceholderData ? supplierHits.data?.items : undefined;
+  const supplierList = supplierHits.data?.items;
 
   const supplier = useSupplier(supplierId).data;
   const party = usePartyOptions().data;
@@ -215,6 +214,8 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
     <>
       <BillingFrame
         title="New purchase invoice"
+        dirty={isDirty}
+        party={supplierName ?? undefined}
         meta="Numbered when saved"
         onSubmit={() => void onSubmit()}
         onCancel={cancel}
@@ -345,7 +346,7 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
               onTextChange={setSupplierText}
               hits={supplierList?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
               searching={supplierHits.isFetching}
-              active
+              browse={supplierHits.browse}
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               fieldError={errors.supplierId?.message}

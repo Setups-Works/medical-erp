@@ -126,6 +126,8 @@ export function NewQuotationScreen() {
     <>
       <BillingFrame
         title="New quotation"
+        dirty={dirty}
+        party={customer?.name ?? form.watch("customerName").trim()}
         meta="Holds no stock and is not a tax document"
         onSubmit={() => void submit()}
         onCancel={leave}

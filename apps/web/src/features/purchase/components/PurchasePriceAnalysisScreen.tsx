@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Badge, Button, Callout, Card, DataTable, DatePicker, Field, FilterBar, Pagination, ReportPage, SearchInput, Select, formatDate, formatMoney, type TableColumn } from "@marunthagam/ui";
 import { purchasePriceAnalysisFilter } from "@marunthagam/validation";
 import { useBranches } from "@/features/branches/queries";
-import { useSuppliers } from "@/features/party/queries";
+import { useAllSuppliers } from "@/features/party/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
 import { PRICE_ANALYSIS_PAGE_SIZE, usePriceAnalysisDetail, usePriceAnalysisItems } from "../queries";
@@ -25,7 +25,7 @@ export function PurchasePriceAnalysisScreen() {
   const [page, setPage] = useState(0);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  const suppliers = useSuppliers({ q: "", active: true }, 0);
+  const suppliers = useAllSuppliers();
   const branches = useBranches(undefined, 0);
   const check = purchasePriceAnalysisFilter.safeParse({ q: search, supplierId, from, to });
   const rangeIssue = check.success ? undefined : check.error.issues.find((i) => i.path[0] === "from")?.message;

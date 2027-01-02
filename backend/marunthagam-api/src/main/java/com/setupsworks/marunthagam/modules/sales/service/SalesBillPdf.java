@@ -31,7 +31,14 @@ final class SalesBillPdf {
 
     record Data(SalesInvoiceDetailResponse invoice, SalesPrintLetterheadResponse letterhead, List<String> fields, String headerLines, String terms,
             String bankDetails, String declaration, List<SalesPrintTaxRowResponse> taxSummary, String irn, boolean practice,
-            SalesPrintTradeResponse trade, String upiId) {
+            SalesPrintTradeResponse trade, String upiId, String copyMark) {
+
+        /** The customer's own copy, which is no reprint and carries no mark. */
+        Data(SalesInvoiceDetailResponse invoice, SalesPrintLetterheadResponse letterhead, List<String> fields, String headerLines, String terms,
+                String bankDetails, String declaration, List<SalesPrintTaxRowResponse> taxSummary, String irn, boolean practice,
+                SalesPrintTradeResponse trade, String upiId) {
+            this(invoice, letterhead, fields, headerLines, terms, bankDetails, declaration, taxSummary, irn, practice, trade, upiId, null);
+        }
 
         /** The same field switches as the printed bill. */
         boolean shows(String code) {
@@ -83,6 +90,9 @@ final class SalesBillPdf {
     private static void draw(Sheet s, Data d) throws IOException {
         SalesInvoiceDetailResponse inv = d.invoice();
         SalesPrintLetterheadResponse head = d.letterhead();
+        if (has(d.copyMark())) {
+            s.centre(s.bold, 9, d.copyMark());
+        }
         s.centre(s.bold, 15, first(head.tradeName(), head.companyName()));
         if (has(head.tradeName()) && has(head.companyName()) && !head.tradeName().equals(head.companyName())) {
             s.centre(s.plain, 9, head.companyName());

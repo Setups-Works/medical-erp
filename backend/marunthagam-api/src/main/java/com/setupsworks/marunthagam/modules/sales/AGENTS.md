@@ -291,6 +291,7 @@ The L. GST & statutory workflows row **E-way bill** (`/gst/eway-bills`, WHS-07 /
 - The counter's maths is `@marunthagam/billing-engine` `counterBill`, the twin of `PosMaths`; both run `contracts/test-vectors/pricing/counter.json`. Change the vectors first.
 
 - MOB-06 (ADR-0031): `PosOptions.bluetoothPrinter` comes from `BluetoothPrinterProperties` (`meno.sales.bluetooth-printer`), and `PosQuote.onlineOnlyItemIds` names the prescription / register medicines a counter without an offline copy must not keep to send later.
+- MF-06: `GET /sales/invoices/{id}/pdf` is the WhatsApp PDF for the phone app to share or print (`SalesBillDocumentsService.download`); `copyNo` of a recorded print marks a duplicate on the paper, and without it nothing is counted. `SalesPrintView` also carries `bluetoothPrinter` and `webAddress` (`meno.sales.print`), so a person who prints but does not bill gets them.
 
 ## Invoice pricing and tax (`SalesInvoiceService.create`, corrected 24-12-2026)
 - **Wholesale**: the rate before GST is the sales order's agreed rate, else the customer's price list / margin rule (`DistributorRateService`), else the batch PTR, else the MRP without its GST. GST is added on top; a rate that passes the MRP once GST is added is refused (`SALES_ABOVE_MRP`). **Retail**: the MRP, with the GST inside it. Both through `GstCalculator`. Before this, both were billed at MRP plus GST.

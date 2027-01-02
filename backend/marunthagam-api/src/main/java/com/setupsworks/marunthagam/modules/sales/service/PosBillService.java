@@ -67,7 +67,6 @@ import com.setupsworks.marunthagam.modules.sales.domain.ServiceItem;
 import com.setupsworks.marunthagam.modules.sales.dto.request.PosBillRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.request.PosConvertLineRequest;
 import com.setupsworks.marunthagam.modules.sales.dto.response.PosBillResponse;
-import com.setupsworks.marunthagam.modules.sales.dto.response.PosBluetoothPrinterResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.PosBundlePartResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.PosBundleResponse;
 import com.setupsworks.marunthagam.modules.sales.dto.response.PosConversionResponse;
@@ -230,7 +229,7 @@ public class PosBillService {
                 permissions.has(CONVERT), permissions.has(ServiceItemService.MANAGE),
                 settings.option("compliance.safety_warnings"), mayConfirmSafety(),
                 tenants.displayName(tenantId).orElse(null), facts.healthConsentText().orElse(null),
-                new PosBluetoothPrinterResponse(printer.services(), printer.characteristics(), printer.chunkBytes(), printer.chunkPauseMs(), printer.columns()),
+                printer.response(),
                 people.stream().map(mapper::toPharmacist).toList(),
                 people.stream().filter(p -> me != null && me.equals(p.getUserId())).map(SalePharmacist::getId).findFirst().orElse(null),
                 terminals.findInOrder(tenantId).stream().filter(CardTerminal::isActive)

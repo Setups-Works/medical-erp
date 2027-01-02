@@ -62,6 +62,16 @@ class TradeInvoicePdfTest {
     }
 
     @Test
+    void aDuplicateSaysSoOnEveryPage() throws IOException {
+        var d = data(70, "0.00", "2078.00");
+        var copy = new SalesBillPdf.Data(d.invoice(), d.letterhead(), d.fields(), d.headerLines(), d.terms(), d.bankDetails(), d.declaration(), d.taxSummary(),
+                d.irn(), d.practice(), d.trade(), d.upiId(), "DUPLICATE COPY 2");
+        try (var pdf = Loader.loadPDF(SalesBillPdf.render(copy))) {
+            assertThat(new PDFTextStripper().getText(pdf).split("DUPLICATE COPY 2", -1)).hasSize(pdf.getNumberOfPages() + 1);
+        }
+    }
+
+    @Test
     void everyBlockIsFilled() throws IOException {
         try (var pdf = Loader.loadPDF(SalesBillPdf.render(data(7, "0.00", "2078.00")))) {
             assertThat(pdf.getNumberOfPages()).isEqualTo(1);

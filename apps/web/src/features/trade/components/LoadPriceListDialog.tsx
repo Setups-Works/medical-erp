@@ -5,12 +5,10 @@ import { toast } from "sonner";
 import type { SupplierOfferList } from "@marunthagam/api-client";
 import { Button, Callout, DatePicker, Dialog, DialogContent, Field, Input, Select, isoDateInZone } from "@marunthagam/ui";
 import { supplierOfferListForm } from "@marunthagam/validation";
-import { searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { guessColumns, mapRows, parseCsv } from "@/features/purchase/importUtils";
 import { readPdfTable } from "@/features/purchase/pdfTable";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useLoadOfferList } from "../marketplaceQueries";
 import { OFFER_FIELDS, readOfferLine, toLineRequest } from "../marketplaceUtils";
@@ -41,7 +39,7 @@ function LoadForm({ lists, onClose, onLoaded }: Omit<Props, "open">) {
   const [validTo, setValidTo] = useState("");
   const [error, setError] = useState<string | null>(null);
   const file = useRef<HTMLInputElement>(null);
-  const hits = useSuppliers({ q: searchTerm(useDebouncedValue(text)), active: true }, 0);
+  const hits = useSupplierPick(text);
 
   const guess = (rows: string[][] | null, supplierId: string | undefined) => {
     const saved = lists.lists?.find((l) => l.supplierId === supplierId)?.columns ?? {};
@@ -117,7 +115,7 @@ function LoadForm({ lists, onClose, onLoaded }: Omit<Props, "open">) {
             onTextChange={setText}
             hits={hits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
             searching={hits.isFetching}
-            active={Boolean(searchTerm(text))}
+            browse={hits.browse}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
             emptyText="No active supplier matches." emptyAdd="supplier"
             required

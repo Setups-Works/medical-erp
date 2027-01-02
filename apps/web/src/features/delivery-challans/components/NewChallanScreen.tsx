@@ -139,6 +139,8 @@ export function NewChallanScreen() {
     <>
       <BillingFrame
         title="New delivery challan"
+        dirty={isDirty}
+        party={picked?.customerName}
         meta="Numbered when saved"
         onSubmit={() => void onSubmit()}
         onCancel={leave}

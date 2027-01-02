@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { Button, Callout, Checkbox, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate, formatMoney } from "@marunthagam/ui";
-import { searchTerm } from "@/features/catalog/utils";
-import { useCustomers } from "@/features/party/queries";
+import { useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useOpenInvoicesForCollection } from "../queries";
 
@@ -18,8 +16,7 @@ export type PickedBill = { invoiceId: string; customerId: string; customerName: 
 export function BillPicker({ picked, onToggle, exclude, max }: { picked: PickedBill[]; onToggle: (bill: PickedBill) => void; exclude: Set<string>; max: number }) {
   const [text, setText] = useState("");
   const [customer, setCustomer] = useState<{ id: string; name: string } | null>(null);
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useCustomers({ q, active: true }, 0);
+  const hits = useCustomerPick(text);
   const open = useOpenInvoicesForCollection(customer?.id ?? "");
   const chosen = new Set(picked.map((p) => p.invoiceId));
   const full = picked.length >= max;
@@ -41,7 +38,7 @@ export function BillPicker({ picked, onToggle, exclude, max }: { picked: PickedB
           onTextChange={setText}
           hits={hits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: c.gstin }))}
           searching={hits.isFetching}
-          active={Boolean(q)}
+          browse={hits.browse}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
           emptyText="No active customer matches." emptyAdd="customer"
           onPick={(id) => setCustomer({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}

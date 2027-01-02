@@ -6,7 +6,9 @@
   "main": "src/index.ts",
   "exports": {
     ".": "./src/index.ts",
+    "./format": "./src/format.ts",
     "./keys": "./src/keys.ts",
+    "./receipt": "./src/receipt.ts",
     "./jsx-runtime": "./src/jsx-runtime.ts",
     "./jsx-dev-runtime": "./src/jsx-dev-runtime.ts",
     "./tokens.css": "./src/tokens/tokens.css",
@@ -35,6 +37,7 @@
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
+    "@marunthagam/api-client": "workspace:*",
     "@types/react": "19.1.13",
     "@types/react-dom": "19.1.9",
     "react": "19.1.10",

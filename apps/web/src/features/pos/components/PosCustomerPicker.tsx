@@ -2,10 +2,8 @@
 
 import { useState } from "react";
 import { Button, Callout } from "@marunthagam/ui";
-import { searchTerm } from "@/features/catalog/utils";
-import { useCustomers } from "@/features/party/queries";
+import { useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { problemMessage } from "@/lib/problem";
 import { useSaleCheck } from "../queries";
 
@@ -16,8 +14,7 @@ import { useSaleCheck } from "../queries";
 export function PosCustomerPicker({ initial = null, onPick }: { initial?: { id: string; name: string } | null; onPick: (customer: { id: string; name: string } | null) => void }) {
   const [text, setText] = useState("");
   const [picked, setPicked] = useState<{ id: string; name: string } | null>(initial);
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useCustomers({ q, active: true }, 0);
+  const hits = useCustomerPick(text);
   const check = useSaleCheck(picked?.id ?? "");
   const choose = (customer: { id: string; name: string } | null) => {
     setPicked(customer);
@@ -41,7 +38,7 @@ export function PosCustomerPicker({ initial = null, onPick }: { initial?: { id: 
           onTextChange={setText}
           hits={hits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", code: c.code, detail: c.gstin }))}
           searching={hits.isFetching}
-          active={Boolean(q)}
+          browse={hits.browse}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search the customers.") : null}
           emptyText="No active customer matches." emptyAdd="customer"
           onPick={(id) => choose({ id, name: hits.data?.items?.find((c) => c.id === id)?.name ?? "" })}

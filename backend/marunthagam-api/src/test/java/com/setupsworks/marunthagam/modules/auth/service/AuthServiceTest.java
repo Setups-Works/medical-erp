@@ -58,7 +58,8 @@ class AuthServiceTest {
         var jwt = new JwtTokenService(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key))), jwtProps, clock);
         service = new AuthService(credentials, refreshTokens, jwt, new AuthProperties(Duration.ofDays(30), false),
                 mock(AuditRecorder.class), clock, events, mock(com.setupsworks.marunthagam.modules.identity.api.LoginProtection.class), sso,
-                mock(com.setupsworks.marunthagam.modules.identity.api.CounterPins.class), mock(CounterSwitchService.class));
+                mock(com.setupsworks.marunthagam.modules.identity.api.CounterPins.class), mock(CounterSwitchService.class),
+                mock(com.setupsworks.marunthagam.modules.notification.api.PushPhones.class));
         when(sso.passwordAllowed(account)).thenReturn(true);
 
         when(credentials.check("owner@test.local", "right-pass")).thenReturn(new CredentialCheck.Result.Ok(account));
@@ -125,7 +126,7 @@ class AuthServiceTest {
     private RefreshToken storedToken(AuthService.AuthResult login) {
         String hash = AuthService.hash(login.refreshToken());
         RefreshToken token = new RefreshToken(account.userId(), account.tenantId(), hash, UUID.randomUUID(),
-                NOW.plus(Duration.ofDays(30)), NOW, null, null);
+                NOW.plus(Duration.ofDays(30)), NOW, null, null, com.setupsworks.marunthagam.modules.auth.domain.SessionChannel.WEB);
         when(refreshTokens.findByTokenHash(hash)).thenReturn(Optional.of(token));
         return token;
     }

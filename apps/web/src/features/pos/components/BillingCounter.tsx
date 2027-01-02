@@ -6,7 +6,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { PosItem, PosOptions, PosQuote } from "@marunthagam/api-client";
 import type { PosLineColumn } from "@marunthagam/validation";
 import { isApiError } from "@marunthagam/api-client";
-import { Button, Callout, Input, Kbd, Select, formatInstantInZone } from "@marunthagam/ui";
+import { Button, Callout, Input, Kbd, Select, formatInstantInZone, formatMoney } from "@marunthagam/ui";
 import { toast } from "sonner";
 import { pointsUsed } from "@/features/crm/benefits";
 import { PosBenefits, type AppliedBenefit } from "@/features/crm/components/PosBenefits";
@@ -33,6 +33,7 @@ import { ProvisionalSlipDialog, type ProvisionalSlip } from "./ProvisionalSlipDi
 import { VOUCHER, machinesAt, paise, rupees, tenderPayments, type Payment, type Tender } from "../payment";
 import { NO_WALK_IN, walkInBody, type WalkInDetails } from "../walkIn";
 import { BillSavedDialog, type SavedBill } from "./BillSavedDialog";
+import { useTabInFront, useTabReport } from "@/features/workTabs/scope";
 import { usePractising } from "@/stores/practice";
 import { warnPaid } from "../warnPaid";
 import { afterBill, usePoleDisplay } from "../hardware";
@@ -101,6 +102,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const tender = tenders.some((t) => t.code === chosenTender.code) ? chosenTender : blankTender;
   const [billNo, setBillNo] = useState(0);
   const practising = usePractising();
+  const inFront = useTabInFront();
   const [slip, setSlip] = useState<ProvisionalSlip | null>(null);
   const keeping = useRef(false);
   const [layer, setLayer] = useState<Layer>(params.has("recall") ? "recall" : null);
@@ -128,6 +130,11 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   const share = useShareBill();
   const queryClient = useQueryClient();
   const hold = useHoldBill();
+  useTabReport({
+    name: customer.name,
+    dirty: lines.length > 0 || services.length > 0 || Boolean(customer.id || customer.name || tender.paid || prescriptionId) || post.isPending,
+    warning: tender.paid ? `${formatMoney(tender.paid)} was paid online (${tender.reference}) and is on no bill yet.` : undefined,
+  });
 
   // POS-16, POS-24: the medicine whose same-salt alternatives are being looked at, and the line it would replace.
   const [wanted, setWanted] = useState<{ item: PosItem; lineKey?: string } | null>(null);
@@ -162,7 +169,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
     : quote.isError && quoteBody ? problemMessage(quote.error, "Couldn't price the bill.") : null;
   const fresh = local ? priced !== undefined : body !== null && quoteBody !== null && quote.data && !quote.isFetching && !quote.isError;
   const total = fresh ? priced?.totals?.grandTotal : undefined;
-  usePoleDisplay((lines.find((l) => l.key === current) ?? lines.at(-1))?.item.name, total);
+  usePoleDisplay((lines.find((l) => l.key === current) ?? lines.at(-1))?.item.name, total, inFront);
   const tendered = tenderPayments(tender, total ?? "0", Boolean(customer.id));
   const canSave = total !== undefined && "payments" in tendered && !post.isPending;
 
@@ -423,7 +430,7 @@ export function BillingCounter({ branchId, options, columns, counter, hasCashDra
   // The counter's keys (docs/design/POS_KEYBOARD.md). An open dialog or list has its own.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (layer || wanted || saved || slip || info || unknownCode || e.defaultPrevented) return;
+      if (!inFront || layer || wanted || saved || slip || info || unknownCode || e.defaultPrevented) return;
       const line = lines.find((l) => l.key === current) ?? lines.at(-1);
       const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
       const empty = !typing || (e.target as HTMLInputElement).value === "";

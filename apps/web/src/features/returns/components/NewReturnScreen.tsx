@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError, type PurchaseReturnOptions } from "@marunthagam/api-client";
 import { d, fixed } from "@marunthagam/billing-engine";
+import { useTabReport } from "@/features/workTabs/scope";
 import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Icon, Input, Segmented, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { RETURN_QTY_PATTERN, RETURN_RATE_PATTERN, purchaseReturnFormFor, type PurchaseReturnForm, type PurchaseReturnValues } from "@marunthagam/validation";
 import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
@@ -15,7 +16,7 @@ import { searchTerm } from "@/features/catalog/utils";
 import { BatchPicker } from "@/features/inventory/components/BatchPicker";
 import { useDamagedStock } from "@/features/inventory/queries";
 import { DAMAGED_PERMISSION, plainQty } from "@/features/inventory/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { GrnPicker } from "@/features/purchase/components/GrnPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
@@ -116,7 +117,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
 
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
   const [supplierText, setSupplierText] = useState("");
-  const supplierHits = useSuppliers({ q: searchTerm(useDebouncedValue(supplierText)), active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
 
   const onSubmit = form.handleSubmit(async (v) => {
     setFormError(null);
@@ -153,6 +154,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
   });
 
   const dirty = Boolean(supplier) || fields.length > 0 || Boolean(notes);
+  useTabReport({ name: supplier?.name, dirty });
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
   const total = fixed((lines ?? []).reduce((sum, l) => sum.plus(lineAmount(l.qty, l.rate) || "0"), d(0)), 4);
 
@@ -203,7 +205,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
               onTextChange={setSupplierText}
               hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: [s.gstin, s.phone].filter(Boolean).join(" · ") || undefined }))}
               searching={supplierHits.isFetching}
-              active
+              browse={supplierHits.browse}
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {

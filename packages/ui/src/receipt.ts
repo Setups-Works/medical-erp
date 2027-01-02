@@ -1,12 +1,64 @@
 /**
- * The bill as a narrow paper roll of plain text (MOB-06), for a Bluetooth receipt printer and for sharing. Printed
- * papers stay in English (ADR-0025). Every figure is the API's decimal text; nothing is added up here. It carries what
- * the printed invoice carries, except the QR codes.
+ * The bill as a narrow paper roll of plain text (MOB-06, MF-06), for a Bluetooth receipt printer and for sharing: one layout for the
+ * web and the phone app. Printed papers stay in English (ADR-0025). Every figure is the API's decimal text; nothing is added up
+ * here. It carries what the printed invoice carries, except the QR codes.
  */
 import type { SalesPrintCopy, SalesPrintView } from "@marunthagam/api-client";
-import { formatDate, formatMoney } from "@marunthagam/ui";
-import { formatQty } from "@/features/inventory/utils";
-import { amountInWords, billTitle, verifyPath } from "@/features/sales/printUtils";
+import { formatDate, formatMoney, formatQty } from "./format";
+
+/** The public page behind the printed QR. The token is the only key and is not personal data. */
+export const verifyPath = (token: string): string => `/invoice-check/?token=${encodeURIComponent(token)}`;
+
+/** The paper rolls among the print layouts; the others are sheets. */
+export const isThermal = (template: string): boolean => template === "THERMAL_2" || template === "THERMAL_3";
+
+const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+const TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+
+function below1000(n: number): string {
+  const parts: string[] = [];
+  if (n >= 100) parts.push(`${ONES[Math.floor(n / 100)]} Hundred`);
+  const rest = n % 100;
+  if (rest > 0) parts.push(rest < 20 ? ONES[rest]! : `${TENS[Math.floor(rest / 10)]}${rest % 10 ? ` ${ONES[rest % 10]}` : ""}`);
+  return parts.join(" ");
+}
+
+/** Indian grouping (crore, lakh, thousand) of a whole number given as digits, so no money ever goes through a JS number. */
+function wholeInWords(digits: string): string {
+  let n = BigInt(digits);
+  if (n === 0n) return "Zero";
+  const crore = n / 10000000n;
+  n %= 10000000n;
+  const out: string[] = [];
+  if (crore > 0n) out.push(`${crore >= 100n ? wholeInWords(crore.toString()) : below1000(Number(crore))} Crore`);
+  const lakh = Number(n / 100000n);
+  n %= 100000n;
+  if (lakh > 0) out.push(`${below1000(lakh)} Lakh`);
+  const thousand = Number(n / 1000n);
+  n %= 1000n;
+  if (thousand > 0) out.push(`${below1000(thousand)} Thousand`);
+  if (n > 0n) out.push(below1000(Number(n)));
+  return out.join(" ");
+}
+
+/** What the bill is called. A firm that may not collect GST prints a bill of supply under the composition scheme, and a plain invoice when it has no GSTIN. */
+export function billTitle(view: Pick<SalesPrintView, "practice" | "invoice" | "letterhead">): string {
+  if (view.practice) return "PRACTICE - NOT A TAX INVOICE";
+  if (!view.invoice?.billOfSupply) return "TAX INVOICE";
+  return view.invoice.compositionScheme || view.letterhead?.gstin ? "BILL OF SUPPLY" : "INVOICE";
+}
+
+/**
+ * The grand total in words for the bill ("Rupees One Hundred Eighteen Only"), from the API's decimal text. Paise are
+ * read from the first two decimals. Anything that isn't a plain non-negative decimal gives an empty string.
+ */
+export function amountInWords(amount: string | undefined | null): string {
+  const m = /^(\d{1,15})(?:\.(\d{1,4}))?$/.exec((amount ?? "").trim());
+  if (!m) return "";
+  const paise = Number(`${m[2] ?? ""}00`.slice(0, 2));
+  const rupees = wholeInWords(m[1]!);
+  return `Rupees ${rupees}${paise > 0 ? ` and ${below1000(paise)} Paise` : ""} Only`;
+}
 
 /** `center` and `bold` are for the printer; shared text ignores them. */
 export type ReceiptLine = { text: string; center?: boolean; bold?: boolean };
@@ -120,3 +172,24 @@ export function receiptLines(view: SalesPrintView, copy: SalesPrintCopy | null, 
 }
 
 export const receiptText = (lines: ReceiptLine[]): string => lines.map((l) => l.text).join("\n");
+
+const ESC = 0x1b;
+const GS = 0x1d;
+
+/** Initialise, the lines with their alignment and weight, then feed and a partial cut (ignored where there is no cutter). */
+export function escposReceipt(lines: ReceiptLine[]): Uint8Array {
+  const bytes: number[] = [ESC, 0x40];
+  for (const line of lines) {
+    bytes.push(ESC, 0x61, line.center ? 1 : 0, ESC, 0x45, line.bold ? 1 : 0);
+    for (const c of line.text) bytes.push(c.charCodeAt(0) < 0x80 ? c.charCodeAt(0) : 0x3f);
+    bytes.push(0x0a);
+  }
+  bytes.push(ESC, 0x61, 0, ESC, 0x45, 0, 0x0a, 0x0a, 0x0a, GS, 0x56, 0x42, 0x00);
+  return Uint8Array.from(bytes);
+}
+
+export function chunks(bytes: Uint8Array, size: number): Uint8Array[] {
+  const out: Uint8Array[] = [];
+  for (let at = 0; at < bytes.length; at += size) out.push(bytes.slice(at, at + size));
+  return out;
+}

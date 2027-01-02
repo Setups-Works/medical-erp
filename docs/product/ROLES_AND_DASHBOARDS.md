@@ -25,7 +25,7 @@ Marunthagam does **not** give everyone the same dashboard. Each role lands on it
 | SR | Sales Representative | `/wholesale/salesman-orders` | Customer visits, orders, collections | My orders, my collections, retailers due | `fieldsales.visit.manage` (built; own customers only), `payment.collection.record` (built; own customers and own receipts) | Other reps' data, pricing setup, finance |
 | AU | Auditor (read-only) | `/reports` | Audit logs, financial and inventory reports, registers | Audit events today, stock drift, unbalanced items (should be 0) | `*.view`, `audit.view`, `reports.*.view` | Any create / edit / approve action |
 
-Delivery staff (P7 mobile) and custom roles are added the same way.
+Delivery staff (phone app, P8) and custom roles are added the same way. Which phone menu each permission set produces: [MOBILE_APP_PLAN.md](../mobile/MOBILE_APP_PLAN.md).
 
 ## Rules
 

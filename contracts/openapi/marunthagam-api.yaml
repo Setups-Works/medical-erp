@@ -249,6 +249,9 @@ tags:
     \ recorded: no stock moves, and posting a return, the damaged-stock bucket and\
     \ the ledger entry are not built. Quantities are decimal text with 4 decimals."
   name: Return inspection
+- description: "Sign in, refresh and sign out for the phone app. Browsers are refused\
+    \ (AUTH_APP_ONLY)."
+  name: Auth app
 - description: "Restricted: encrypted, every read needs a purpose."
   name: Customer health notes
 - description: The registered pharmacists a pharmacy authorises (CMP-04).
@@ -306,6 +309,8 @@ tags:
   name: Feature flags
 - description: The business's GSP / IRP account for e-invoices and e-way bills.
   name: GST provider
+- description: Notifications on the signed-in phone while the app is closed.
+  name: Push phone
 - description: "Types, GST registration types, contact / address / licence kinds and\
     \ states."
   name: Party options
@@ -5084,6 +5089,101 @@ paths:
       summary: Make a new signing secret (the old one stops working at once)
       tags:
       - Audit
+  /api/v1/auth/app/login:
+    post:
+      description: "Like /auth/login, with the refresh token in the body and no cookie.\
+        \ idleMinutes is the business's idle limit (0 = none): the app locks after\
+        \ it."
+      operationId: login_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSessionResponse"
+          description: Signed in
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "AUTH_INVALID_CREDENTIALS, or AUTH_STEP_UP_REQUIRED when this\
+            \ sign-in needs a passkey"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "AUTH_ACCOUNT_DISABLED, AUTH_SSO_REQUIRED, or AUTH_APP_ONLY\
+            \ for a browser"
+        "423":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: AUTH_LOCKED after too many wrong passwords
+      security: []
+      summary: Sign in on the phone app
+      tags:
+      - Auth app
+  /api/v1/auth/app/logout:
+    post:
+      description: Ends the session behind this refresh token.
+      operationId: logout_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppRefreshRequest"
+        required: true
+      responses:
+        "204":
+          description: Signed out (also when already signed out)
+      security: []
+      summary: Sign out on the phone app
+      tags:
+      - Auth app
+  /api/v1/auth/app/refresh:
+    post:
+      description: "Takes the refresh token from the body, rotates it and returns\
+        \ the next one. Sending an old one again ends the session."
+      operationId: refresh_1
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/AppRefreshRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AppSessionResponse"
+          description: New tokens issued
+        "401":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: "AUTH_REFRESH_INVALID (also a browser's token), AUTH_REFRESH_REUSED,\
+            \ AUTH_SESSION_IDLE or AUTH_SESSION_TOO_LONG"
+        "403":
+          content:
+            application/problem+json:
+              schema:
+                $ref: "#/components/schemas/ProblemDetail"
+          description: AUTH_APP_ONLY for a browser
+      security: []
+      summary: Get a new access token on the phone app
+      tags:
+      - Auth app
   /api/v1/auth/login:
     post:
       description: "identifier is the email or the Indian mobile (10 digits, +91 optional).\
@@ -36989,6 +37089,48 @@ paths:
       summary: Supplier and time history for one medicine
       tags:
       - Purchase price analysis
+  /api/v1/push-phone:
+    delete:
+      operationId: removePushPhone
+      responses:
+        "204":
+          description: Removed (also when it was not there)
+      summary: Send no more pushes to this phone
+      tags:
+      - Push phone
+    get:
+      operationId: getPushPhone
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPhoneState"
+          description: "Whether pushes can be sent at all, and whether this phone\
+            \ gets them"
+      summary: Does this phone get pushes?
+      tags:
+      - Push phone
+    put:
+      description: Sent again at each start of the app. A phone that was somebody
+        else's is theirs no more. Signing out removes it.
+      operationId: savePushPhone
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PushPhoneRequest"
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PushPhoneState"
+          description: This phone gets pushes
+      summary: Send pushes to this phone
+      tags:
+      - Push phone
   /api/v1/racks:
     get:
       description: branchId limits to one branch; q finds codes and names containing
@@ -44750,6 +44892,56 @@ paths:
         "204":
           description: Recorded
       summary: Record that dosage labels were printed from a bill
+      tags:
+      - Sales invoices
+  /api/v1/sales/invoices/{id}/pdf:
+    get:
+      description: "The same PDF that goes with a WhatsApp message. copyNo: a copy\
+        \ recorded with POST prints; copy 2 onwards is marked as a duplicate on the\
+        \ paper. Without it, the customer's copy. Reading it records nothing. Needs\
+        \ sales.invoice.print."
+      operationId: downloadSalesInvoicePdf
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: copyNo
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/pdf: {}
+          description: The PDF
+        "403":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+          description: "SALES_INVOICE_NOT_FOUND (also another business's invoice),\
+            \ SALES_PRINT_COPY_NOT_FOUND"
+        "422":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+          description: SALES_PRINT_NOT_POSTED
+      summary: "The bill as a PDF, to share or print"
       tags:
       - Sales invoices
   /api/v1/sales/invoices/{id}/post:
@@ -57125,6 +57317,37 @@ components:
           type: string
         token_type:
           type: string
+    AppRefreshRequest:
+      type: object
+      properties:
+        refreshToken:
+          type: string
+          maxLength: 128
+          minLength: 0
+      required:
+      - refreshToken
+    AppSessionResponse:
+      type: object
+      properties:
+        accessToken:
+          type: string
+        expiresIn:
+          type: integer
+          format: int64
+        idleMinutes:
+          type: integer
+          format: int32
+        licenseCertificate:
+          type: string
+        refreshExpiresAt:
+          type: string
+          format: date-time
+        refreshToken:
+          type: string
+        tokenType:
+          type: string
+        user:
+          $ref: "#/components/schemas/UserView"
     ApprovalDecisionRequest:
       type: object
       properties:
@@ -87322,6 +87545,32 @@ components:
           type: string
           maxLength: 200
           minLength: 0
+    PushPhoneRequest:
+      type: object
+      properties:
+        platform:
+          type: string
+          minLength: 1
+          pattern: IOS|ANDROID
+        token:
+          type: string
+          minLength: 1
+          pattern: "Expo(nent)?PushToken\\[[A-Za-z0-9_-]{10,150}\\]"
+      required:
+      - platform
+      - token
+    PushPhoneState:
+      type: object
+      description: "available: Marunthagam can send pushes at all. registered: this\
+        \ phone gets them."
+      properties:
+        available:
+          type: boolean
+        registered:
+          type: boolean
+      required:
+      - available
+      - registered
     QuotationBranch:
       type: object
       properties:
@@ -92159,6 +92408,8 @@ components:
     SalesPrintView:
       type: object
       properties:
+        bluetoothPrinter:
+          $ref: "#/components/schemas/PosBluetoothPrinter"
         design:
           $ref: "#/components/schemas/PrintDesign"
         einvoice:
@@ -92194,6 +92445,8 @@ components:
         upiUri:
           type: string
         verifyToken:
+          type: string
+        webAddress:
           type: string
         wording:
           $ref: "#/components/schemas/SalesPrintWording"

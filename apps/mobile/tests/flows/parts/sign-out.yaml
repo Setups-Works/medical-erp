@@ -1,0 +1,13 @@
+appId: host.exp.Exponent
+---
+- tapOn: "More"
+- scrollUntilVisible:
+    element: "My account.*"
+    centerElement: true
+- tapOn: "My account.*"
+- tapOn: # The first match is the heading.
+    text: "Sign out"
+    index: 1
+- extendedWaitUntil:
+    visible: "Email or mobile"
+    timeout: 10000

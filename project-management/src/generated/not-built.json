@@ -1,14 +1,6 @@
 {
   "notices": [
     {
-      "file": "apps/web/src/features/catalog/components/PrintLabelsPanel.tsx",
-      "line": 93,
-      "text": "thermal printer comes with the desktop app and QR labels are not built yet.",
-      "routes": [
-        "/masters/barcodes"
-      ]
-    },
-    {
       "file": "apps/web/src/features/compliance/components/RestrictedAlertsScreen.tsx",
       "line": 98,
       "text": "Marunthagam does not come with the legal rules. Every step here is what your pharmacy recorded in",
@@ -49,22 +41,6 @@
       ]
     },
     {
-      "file": "apps/web/src/features/returns/components/NewSalesReturnForm.tsx",
-      "line": 252,
-      "text": "This saves a draft. Stock and the credit note are not touched until the return is posted. A saved draft can’t be edited; cancel it and write it again. A return without the original bill and exchange are not available.",
-      "routes": [
-        "/sales/returns/new"
-      ]
-    },
-    {
-      "file": "apps/web/src/features/returns/components/NewSalesReturnScreen.tsx",
-      "line": 93,
-      "text": "Not available yet: a return without the original bill (the rule is not confirmed).",
-      "routes": [
-        "/sales/returns/new"
-      ]
-    },
-    {
       "file": "apps/web/src/features/returns/returnInspectionUtils.ts",
       "line": 13,
       "text": "Recording the result does not move stock: saleable lines go back when the return is posted. The damaged-stock bucket is not built yet.",
@@ -74,6 +50,22 @@
     }
   ],
   "unverified": [
+    {
+      "area": "Set-up defaults (31-12-2026, PLT-05, DOC-04, PLT-04)",
+      "note": "Every branch gets a number series per document type in each open year, and a business without payment modes gets Cash, UPI, Card, Cheque and Bank transfer (V202612320700; existing businesses too). All editable; nothing already set up changes. The next financial year starts by itself 7 days before the current one ends (`NextYearJob`)."
+    },
+    {
+      "area": "Payments like the invoice screens, and buttons that add what is missing (31-12-2026, ACC-02, ACC-01, MOB-03, DOC-07)",
+      "note": "Record payment, Record receipt and Collect payment are one screen: a dialog with the party's overdue and coming bills, then amount, bills and totals side by side. Collect payments is a list like Supplier payments. \"Not set up\" messages have a button that adds the payment mode, numbers, warehouse, customer, supplier or medicine. Free goods print in the Free column of their own medicine, no longer a"
+    },
+    {
+      "area": "Faster desktop start, Tally keys and a fuller menu bar (31-12-2026, NAV-03, NAV-04, DSK-02)",
+      "note": "The desktop app opens from the session kept on the computer while the server confirms it (ADR-0035). In the desktop app F4 to F9 and their Alt / Ctrl pairs open Tally's vouchers, except while something is being entered; Ctrl+Tab goes to the next window. New Vouchers and Tools menus; File can print the page or save it as a PDF."
+    },
+    {
+      "area": "Popup first, then a counter-style screen, for every invoice and order (31-12-2026, WHS-03, WHS-01, POS-10, POS-19, DOC-01, PUR-01, PUR-02)",
+      "note": "New wholesale invoice, sales invoice, sales order, quotation, delivery challan, purchase order and purchase invoice: a popup picks the party and shows their details, then lines on the left and totals at the side. The wholesale invoice takes free goods and shows the retailer's unpaid bills (number and amount overdue and due later) in the popup and at the bottom. New: `POST /api/v1/sales/invoices/qu"
+    },
     {
       "area": "Printed wholesale invoice (25-12-2026, DOC-07)",
       "note": "The A4 invoice a distributor gives a retailer is the ruled trade form: buyer code, address, PIN, mobile and licences, sales agent, due date, transport and cases, pack, maker, HSN, GST table per rate, freight, total outstanding and due bills, bank details, UPI QR, signature. Kept on the invoice when posted (`V202612312600`). Same form in the WhatsApp PDF (UPI ID as text there). Older invoices show "

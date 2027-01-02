@@ -144,6 +144,9 @@ meno:
     invoice-max-range-days: ${MENO_SALES_INVOICE_MAX_RANGE_DAYS:366}
     # DSH-02: how many medicines the Retail dashboard's top sellers tile lists.
     dashboard-top-items: ${MENO_SALES_DASHBOARD_TOP_ITEMS:5}
+    # MF-06: the web address in the "Verify" line of a receipt that the phone app prints.
+    print:
+      web-address: ${MENO_PUBLIC_WEB_URL:http://localhost:3000}
     # MOB-06 (ADR-0031): Bluetooth receipt printers the phone counter can print to. The ids are the GATT services and
     # write characteristics common BLE thermal printers use; add a printer's own here. Comma-separated full UUIDs.
     bluetooth-printer:
@@ -310,6 +313,12 @@ meno:
       templates:
         verification: ${MENO_SMS_DLT_TEMPLATE_VERIFICATION:}
         invitation: ${MENO_SMS_DLT_TEMPLATE_INVITATION:}
+  push:
+    # Push to phones. none (default): off, and the app says so. expo: Expo's push service; the Apple and Google keys are kept in
+    # the Expo account, and only its access token is needed here.
+    provider: ${MENO_PUSH_PROVIDER:none}
+    expo:
+      access-token: ${MENO_PUSH_EXPO_ACCESS_TOKEN:}
   signup:
     # false closes public sign-up (POST /api/v1/auth/signup answers IDENTITY_SIGNUP_CLOSED).
     enabled: ${MENO_SIGNUP_ENABLED:true}
@@ -634,14 +643,15 @@ meno:
     user: { capacity: "${MENO_RATE_LIMIT_USER:300}", window: PT1M }
     tenant: { capacity: "${MENO_RATE_LIMIT_TENANT:1200}", window: PT1M }
     rules:
-      login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
+      # ** so the phone app's /auth/app/login and /auth/app/refresh count with the web's: one limit, not one each.
+      login: { method: POST, path: "/api/v1/auth/**/login", capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
       platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
       shop-order: { method: POST, path: "/api/v1/public/shop/*/orders", capacity: "${MENO_RATE_LIMIT_SHOP_ORDER:10}", window: PT10M }
       api-token: { method: POST, path: /api/v1/oauth/token, capacity: "${MENO_RATE_LIMIT_API_TOKEN:30}", window: PT1M }
       switch-user: { method: POST, path: /api/v1/auth/switch-user, capacity: "${MENO_RATE_LIMIT_SWITCH_USER:15}", window: PT1M }
       counter-pin-set: { method: PUT, path: /api/v1/me/counter-pin, capacity: "${MENO_RATE_LIMIT_COUNTER_PIN:10}", window: PT10M }
       counter-pin-remove: { method: POST, path: /api/v1/me/counter-pin/remove, capacity: "${MENO_RATE_LIMIT_COUNTER_PIN:10}", window: PT10M }
-      refresh: { method: POST, path: /api/v1/auth/refresh, capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
+      refresh: { method: POST, path: "/api/v1/auth/**/refresh", capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
       signup: { method: POST, path: /api/v1/auth/signup, capacity: "${MENO_RATE_LIMIT_SIGNUP:5}", window: PT10M }
       verify-email: { method: POST, path: /api/v1/auth/verify-email, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
       password-forgot: { method: POST, path: /api/v1/auth/password/forgot, capacity: "${MENO_RATE_LIMIT_PASSWORD_FORGOT:5}", window: PT15M }

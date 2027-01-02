@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { canOpen, goToKeys, locate } from "@/config/nav";
 import { ALL_SHORTCUTS, combosOf, isSequence, matchesCombo, shortcutById, shortcutsIn } from "@/config/shortcuts";
 import { useNavItems } from "@/features/edition/queries";
+import { useTabInFront } from "@/features/workTabs/scope";
 import { usePermissions } from "./usePermissions";
 import { setBranchPickerOpen } from "@/stores/branchPicker";
 import { counterLock } from "@/stores/counterLock";
@@ -25,9 +26,9 @@ const isDesktopApp = () => "meno" in window;
 
 /** Something is being typed in or decided here: the POS, a new or edited document, an open dialog. Leaving it could lose work. */
 export function isEntering(pathname: string): boolean {
-  if (/\/(new|edit|pos|quick-bill|go-live)(\/|$)/.test(pathname) || document.querySelector('[data-full-bleed], [role="dialog"], [role="alertdialog"]')) return true;
+  if (/\/(new|edit|pos|quick-bill|go-live)(\/|$)/.test(pathname) || document.querySelector('[data-full-bleed]:not([hidden] *), [role="dialog"], [role="alertdialog"]')) return true;
   // Some lists have their entry form on the same page: a filled or focused field counts, a search box doesn't.
-  return [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('main input:not([type="search"], [type="checkbox"], [type="radio"], [type="hidden"]), main textarea')].some((f) => f.value.trim() !== "" || f === document.activeElement);
+  return [...document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>('main input:not([type="search"], [type="checkbox"], [type="radio"], [type="hidden"]), main textarea')].some((f) => !f.closest("[hidden]") && (f.value.trim() !== "" || f === document.activeElement));
 }
 
 type Handler = (combo: string) => void;
@@ -41,15 +42,17 @@ const handlers = new Map<string, Handler[]>();
 export function useShortcut(id: string, handler: Handler, enabled = true, fallback = false) {
   const latest = useRef(handler);
   latest.current = handler;
+  // A screen in a tab behind another leaves the keys to the one in front.
+  const answers = useTabInFront() && enabled;
   useEffect(() => {
-    if (!enabled) return;
+    if (!answers) return;
     const h: Handler = (combo) => latest.current(combo);
     // A fallback answers only while no screen or button has claimed the key, whatever mounted first.
     handlers.set(id, fallback ? [h, ...(handlers.get(id) ?? [])] : [...(handlers.get(id) ?? []), h]);
     return () => {
       handlers.set(id, (handlers.get(id) ?? []).filter((x) => x !== h));
     };
-  }, [id, enabled, fallback]);
+  }, [id, answers, fallback]);
 }
 
 /** Does what the shortcut's key would do now (the desktop menu's items). False when nothing on this screen answers it. */

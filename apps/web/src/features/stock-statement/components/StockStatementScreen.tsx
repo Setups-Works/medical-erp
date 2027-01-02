@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Button, Callout, EmptyState, Field, Pagination, ReportPage, SearchInput, Select, Skeleton, Table, TBody, Td, Th, THead, Tr, formatDate } from "@marunthagam/ui";
 import { statementFilter } from "@marunthagam/validation";
-import { useManufacturers } from "@/features/catalog/queries";
+import { useManufacturerPick } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { indiaToday } from "@/features/platform/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
@@ -33,12 +33,11 @@ export function StockStatementScreen() {
   const [companyText, setCompanyText] = useState("");
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
-  const companyQ = searchTerm(useDebouncedValue(companyText));
   const [page, setPage] = useState(0);
   const [emailing, setEmailing] = useState(false);
   const check = statementFilter(currentMonth).safeParse({ month });
   const statement = useStockStatement({ month, manufacturerId: company?.id, q }, page, check.success && (canView || permissions.isPending));
-  const companies = useManufacturers({ q: companyQ, active: true }, 0);
+  const companies = useManufacturerPick(companyText);
   const denied = !permissions.isPending && !permissions.isError && !canView;
 
   useEffect(() => setPage(0), [month, company?.id, q]);
@@ -81,7 +80,7 @@ export function StockStatementScreen() {
               onTextChange={setCompanyText}
               hits={companies.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "", detail: c.email }))}
               searching={companies.isFetching}
-              active={Boolean(companyQ)}
+              browse={companies.browse}
               error={companies.isError ? problemMessage(companies.error, "Couldn't search the companies.") : null}
               emptyText="No company matches."
               onPick={(id) => {

@@ -19,11 +19,13 @@ import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.auth.domain.RefreshToken;
+import com.setupsworks.marunthagam.modules.auth.domain.SessionChannel;
 import com.setupsworks.marunthagam.modules.auth.repository.RefreshTokenRepository;
 import com.setupsworks.marunthagam.modules.identity.api.CounterPins;
 import com.setupsworks.marunthagam.modules.identity.api.CredentialCheck;
 import com.setupsworks.marunthagam.modules.identity.api.LoginAccount;
 import com.setupsworks.marunthagam.modules.identity.api.LoginProtection;
+import com.setupsworks.marunthagam.modules.notification.api.PushPhones;
 import com.setupsworks.marunthagam.security.JwtTokenService;
 import com.setupsworks.marunthagam.security.JwtTokenService.AccessToken;
 
@@ -59,10 +61,12 @@ public class AuthService {
     private final SsoPolicy sso;
     private final CounterPins pins;
     private final CounterSwitchService counter;
+    private final PushPhones phones;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
             JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso, CounterPins pins, CounterSwitchService counter) {
+            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso, CounterPins pins, CounterSwitchService counter, PushPhones phones) {
+        this.phones = phones;
         this.pins = pins;
         this.counter = counter;
         this.sso = sso;
@@ -178,7 +182,8 @@ public class AuthService {
             throw new MarunthagamException(HttpStatus.UNAUTHORIZED, "AUTH_REFRESH_REUSED",
                     "Session expired. Please sign in again.");
         }
-        if (current.isExpired(now)) {
+        // A phone's token in a browser's cookie, or the other way round, is not how it was given out.
+        if (current.isExpired(now) || current.getChannel() != client.channel()) {
             throw invalidRefresh();
         }
         LoginAccount account = credentials.findSignInAllowed(current.getUserId()).orElse(null);
@@ -203,7 +208,10 @@ public class AuthService {
             return;
         }
         refreshTokens.findByTokenHash(hash(rawRefreshToken))
-                .ifPresent(token -> refreshTokens.revokeFamily(token.getFamilyId(), clock.instant()));
+                .ifPresent(token -> {
+                    refreshTokens.revokeFamily(token.getFamilyId(), clock.instant());
+                    phones.sessionEnded(token.getFamilyId());
+                });
     }
 
     /** PLT-08 "logout all devices": every session family of the user ends; other users are untouched. */
@@ -238,6 +246,12 @@ public class AuthService {
         audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.USER, userId, "Signed out one session"));
     }
 
+    /** Minutes without use after which this business wants a session to end (0 = no limit). */
+    @Transactional(readOnly = true)
+    public int idleMinutes(UUID tenantId) {
+        return protection.idleMinutes(tenantId);
+    }
+
     public Duration refreshTokenTtl() {
         return properties.refreshTokenTtl();
     }
@@ -248,12 +262,12 @@ public class AuthService {
 
     private AuthResult issueTokens(LoginAccount account, UUID familyId, ClientInfo client, Instant now) {
         List<String> roles = account.roles().stream().sorted().toList();
-        AccessToken access = jwtTokenService.issue(account.userId(), account.tenantId(), account.email(), roles);
+        AccessToken access = jwtTokenService.issue(account.userId(), account.tenantId(), account.email(), roles, familyId);
 
         String rawRefresh = newRawToken();
         Instant refreshExpiresAt = now.plus(properties.refreshTokenTtl());
         RefreshToken refresh = refreshTokens.save(new RefreshToken(account.userId(), account.tenantId(),
-                hash(rawRefresh), familyId, refreshExpiresAt, now, client.ip(), client.userAgent()));
+                hash(rawRefresh), familyId, refreshExpiresAt, now, client.ip(), client.userAgent(), client.channel()));
 
         return new AuthResult(access, rawRefresh, refresh.getId(), refreshExpiresAt, account);
     }
@@ -278,7 +292,11 @@ public class AuthService {
                 "Session expired. Please sign in again.");
     }
 
-    public record ClientInfo(String ip, String userAgent) {
+    public record ClientInfo(String ip, String userAgent, SessionChannel channel) {
+
+        public ClientInfo(String ip, String userAgent) {
+            this(ip, userAgent, SessionChannel.WEB);
+        }
     }
 
     public record AuthResult(AccessToken accessToken, String refreshToken, UUID refreshTokenId,
