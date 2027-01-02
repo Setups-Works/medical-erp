@@ -17,7 +17,7 @@ import { sidebarStore, useSidebar } from "@/stores/sidebar";
  * Look: docs/design/mockups/dashboard-demo.html (wordmark and collapse button, groups, account at the foot).
  * The shell passes the menu: the tenant app (NAVIGATION.md sidebar) or Marunthagam staff (NAVIGATION.md platform sidebar).
  */
-export function Sidebar({ menu, active, home, label, account }: { menu: NavGroup[]; active: NavItemSpec | null; home: string; label: string; account?: (row: boolean) => React.ReactNode }) {
+export function Sidebar({ menu, failed = false, onRetry, active, home, label, account }: { menu: NavGroup[]; /** The menu could not be loaded. */ failed?: boolean; onRetry?: () => void; active: NavItemSpec | null; home: string; label: string; account?: (row: boolean) => React.ReactNode }) {
   const pathname = usePathname();
   const { expanded, openGroups, drawer } = useSidebar();
   const wide = useMediaQuery(WIDE);
@@ -122,6 +122,14 @@ export function Sidebar({ menu, active, home, label, account }: { menu: NavGroup
           )}
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto overscroll-contain px-2.5 pb-4 [scrollbar-width:thin]">
+          {failed && (
+            <div role="status" data-testid="menu-failed" className={cn("py-2", open ? "px-2" : "flex justify-center")}>
+              {open && <p className="mb-2 text-[13px] text-ink-3">Couldn’t load your menu.</p>}
+              <Button variant={open ? "outline" : "ghost"} size={open ? "sm" : "icon"} onClick={onRetry} aria-label="Load the menu again" title="Couldn’t load your menu. Try again">
+                {open ? "Try again" : <Icon name="refresh" />}
+              </Button>
+            </div>
+          )}
           {menu.map((g) =>
             open ? <Group key={g.name} group={g} isOpen={openGroups.includes(g.name)} active={active} /> : <RailButton key={g.name} group={g} active={active} onClick={() => reveal(g.name)} onHover={(top) => wide && showFly(g.name, top)} onLeave={hideFly} />,
           )}
