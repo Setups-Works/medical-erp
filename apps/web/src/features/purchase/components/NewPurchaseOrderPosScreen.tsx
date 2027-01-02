@@ -285,6 +285,8 @@ function OrderForm({ options, order }: { options: PurchaseOrderOptions; order?: 
     <>
       <BillingFrame
         title={order ? `Edit purchase order ${order.docNo}` : "New purchase order"}
+        dirty={dirty}
+        party={head.supplier?.name}
         meta={order ? undefined : "Numbered when saved"}
         onSubmit={() => void save()}
         onCancel={() => (dirty ? setLeaving(true) : router.push(backHref))}

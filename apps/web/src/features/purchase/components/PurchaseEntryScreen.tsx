@@ -215,6 +215,8 @@ function EntryForm({ note }: { note?: GoodsReceiptDetail }) {
     <>
       <BillingFrame
         title="New purchase invoice"
+        dirty={isDirty}
+        party={supplierName ?? undefined}
         meta="Numbered when saved"
         onSubmit={() => void onSubmit()}
         onCancel={cancel}

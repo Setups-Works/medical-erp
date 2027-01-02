@@ -23,6 +23,7 @@ import { useCreateGoodsReceipt, useGoodsReceipt, useGrnOptions, useUpdateGoodsRe
 import { GRN_HREF, GRN_STOCK_NOTE, canEditGrn, grnErrorMessage, qtyOrUndefined, showQty, sumQty, todayIso } from "../grnUtils";
 import { PENDING_SUPPLIER_SIZE, usePendingOrderLines } from "../mergeQueries";
 import { MERGE_HREF, orderIdsFrom, pendingByMedicine } from "../mergeUtils";
+import { useTabReport } from "@/features/workTabs/scope";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
 import { GrnLinesGrid } from "./GrnLinesGrid";
 import { GrnPicker } from "./GrnPicker";
@@ -242,6 +243,7 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
   });
 
   const dirty = editing ? form.formState.isDirty : linked || Boolean(supplier) || fields.length > 0 || Boolean(notes);
+  useTabReport({ name: supplier?.name, dirty });
   const leave = () => (dirty ? setLeaving(true) : router.push(GRN_HREF));
   const today = todayIso();
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;

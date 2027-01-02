@@ -12,11 +12,13 @@ export function displayLines(item: string | undefined, total: string | undefined
 /** A cash payment with money in it is why the drawer opens; card, UPI and credit bills leave it shut. */
 export const takesCash = (payments: readonly { tender?: string; amount?: string }[]): boolean => payments.some((p) => p.tender === "CASH" && /[1-9]/.test(p.amount ?? ""));
 
-export function usePoleDisplay(item: string | undefined, total: string | undefined) {
+export function usePoleDisplay(item: string | undefined, total: string | undefined, inFront = true) {
   useEffect(() => {
+    // Another tab's bill is the one the customer is looking at.
+    if (!inFront) return;
     const lines = displayLines(item, total);
     if (lines) void hardwareBridge()?.display(...lines);
-  }, [item, total]);
+  }, [item, total, inFront]);
 }
 
 /** After a bill is saved: open this counter's drawer for cash and thank the customer. Never holds up or undoes a bill. */

@@ -6,6 +6,15 @@ Owners: Meyyarivu (foundation + transactional features), Nitheesh (admin, financ
 
 `/compliance/registers` and `/compliance/registers/h1` reuse `ScheduleRegisterScreen` and the purpose-logged compliance register API. Configured Schedule X prescriptions can be filtered on the existing statutory-register route and have encrypted attachments in the prescription vault, but duplicate-copy enforcement is not built. The view reads captured prescriptions, not posted sales; state-specific narcotic formats remain unconfirmed.
 
+## Work tabs
+
+Counter bills and the new / edit pages of sales and purchase documents open in tabs under the top bar (`features/workTabs`), so several stay open at once.
+
+- **Adding a page:** a line in `TAB_KINDS` (`model.ts`) and `<TabPage>` around the screen in its `page.tsx`. Give `BillingFrame` / `DocumentForm` its `dirty` (and `party`), or call `useTabReport`, or the tab closes without asking.
+- **The shell draws the screens** (`WorkTabPanes`) and keeps the ones behind mounted but hidden. A screen that listens to `window` itself, or drives hardware, must check `useTabInFront()`; `useShortcut` already does. Dialogs and drawers of a hidden tab close and reopen by themselves (`OverlayScope`).
+- **Each tab has its own `useRouter` / `useSearchParams`** through Next's internal contexts: check `WorkTabPanes.tsx` when `next` is upgraded. Going to another page after saving closes the tab; the counter stays.
+- Tabs live in memory only: a reload starts again, and nothing of a bill is written to the browser's storage.
+
 ## Layout
 
 ```

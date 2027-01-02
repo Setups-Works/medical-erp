@@ -1,11 +1,15 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTabReport } from "@/features/workTabs/scope";
 import { Button, Callout, Kbd, cn } from "@marunthagam/ui";
 
 export type TotalRow = { label: string; value: React.ReactNode; testId?: string };
 type Props = {
   title: string;
+  /** Something was typed that leaving would lose, and who it is for: shown on its work tab. */
+  dirty?: boolean;
+  party?: string;
   /** A short fact beside the title: the date, when the number comes. */
   meta?: React.ReactNode;
   onSubmit: () => void;
@@ -49,7 +53,8 @@ type Props = {
  * A bill or order being typed, laid out like counter billing: search and lines on the left, and beside them who it is for and
  * what it comes to, always in view with the save button. Below 1024 px the side follows the lines and the total stays at the bottom.
  */
-export function BillingFrame({ title, meta, onSubmit, onCancel, saveKey, headActions, error, errorTestId, notices, search, children, emptyText = "Search above to add the first medicine.", below, tools, keys, side, totals, totalLabel, total, totalTestId, totalsTestId, note, problems = 0, submitLabel, submitTestId, saving = false, canSubmit = true, secondary, "data-testid": testId }: Props) {
+export function BillingFrame({ title, dirty = false, party, meta, onSubmit, onCancel, saveKey, headActions, error, errorTestId, notices, search, children, emptyText = "Search above to add the first medicine.", below, tools, keys, side, totals, totalLabel, total, totalTestId, totalsTestId, note, problems = 0, submitLabel, submitTestId, saving = false, canSubmit = true, secondary, "data-testid": testId }: Props) {
+  useTabReport({ name: party, dirty });
   const message = useRef<HTMLDivElement>(null);
   const failed = Boolean(error);
   useEffect(() => {

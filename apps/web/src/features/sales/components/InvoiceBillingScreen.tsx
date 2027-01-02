@@ -218,6 +218,8 @@ export function InvoiceBillingScreen({ wholesale = false, draft }: { wholesale?:
     <>
       <BillingFrame
         title={draft ? "Edit draft invoice" : title}
+        dirty={isDirty}
+        party={partyId ? partyName : undefined}
         meta={`${formatDate(today)} · numbered when posted`}
         onSubmit={() => void submit("post")}
         onCancel={leave}

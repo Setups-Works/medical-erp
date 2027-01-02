@@ -1,9 +1,11 @@
 "use client";
 
 import * as D from "@radix-ui/react-dialog";
+import { useContext } from "react";
 import { cn } from "../cn";
 import { Icon } from "../icons/icon";
 import { focusFirstField } from "./focusFirstField";
+import { OverlayScope } from "./overlayScope";
 
 /**
  * Side drawer for create / edit forms (DESIGN_LANGUAGE §3): slides over the right edge, the list stays visible behind a
@@ -24,8 +26,9 @@ export function Sheet({
   children: React.ReactNode;
   className?: string;
 }) {
+  const shown = useContext(OverlayScope);
   return (
-    <D.Root open={open} onOpenChange={onOpenChange}>
+    <D.Root open={open && shown} onOpenChange={onOpenChange}>
       <D.Portal>
         <D.Overlay className="meno-overlay fixed inset-0 z-50 bg-ink/30" />
         <D.Content

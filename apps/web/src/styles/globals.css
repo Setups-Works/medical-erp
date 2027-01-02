@@ -5,6 +5,9 @@
 /* Workspace packages live outside this app, so tell Tailwind to scan them for class names. */
 @source "../../../../packages/ui/src";
 
+/* Around a [data-full-bleed] screen (counter billing). One waiting in a hidden work tab doesn't count. */
+@custom-variant full-bleed (&:has([data-full-bleed]:not([hidden] *)));
+
 /* Schedule H / H1 register (/compliance/registers/h1): printing shows only the register, wide, with the page chrome hidden.
    The screen sets data-print-register on <body> while it is open, so the browser's own Print command behaves the same as the button. */
 @media print {
