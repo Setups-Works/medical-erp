@@ -145,6 +145,11 @@ class LoginProtectionService implements LoginProtection {
     }
 
     @Override
+    public int idleMinutes(UUID tenantId) {
+        return policies.limits(tenantId).idleMinutes();
+    }
+
+    @Override
     public void enforceSessionLimits(UUID tenantId, Instant startedAt, Instant lastUsedAt) {
         var limits = policies.limits(tenantId);
         Instant now = clock.instant();

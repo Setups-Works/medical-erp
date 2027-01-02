@@ -125,7 +125,7 @@ class AuthServiceTest {
     private RefreshToken storedToken(AuthService.AuthResult login) {
         String hash = AuthService.hash(login.refreshToken());
         RefreshToken token = new RefreshToken(account.userId(), account.tenantId(), hash, UUID.randomUUID(),
-                NOW.plus(Duration.ofDays(30)), NOW, null, null);
+                NOW.plus(Duration.ofDays(30)), NOW, null, null, com.setupsworks.marunthagam.modules.auth.domain.SessionChannel.WEB);
         when(refreshTokens.findByTokenHash(hash)).thenReturn(Optional.of(token));
         return token;
     }

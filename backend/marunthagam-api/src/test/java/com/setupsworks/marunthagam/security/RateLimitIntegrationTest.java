@@ -48,6 +48,14 @@ class RateLimitIntegrationTest {
     }
 
     @Test
+    void thePhoneAppsLoginCountsWithTheWebs() throws Exception {
+        for (int i = 0; i < 3; i++) {
+            mvc.perform(login("10.4.4.4")).andExpect(status().isUnauthorized());
+        }
+        mvc.perform(post("/api/v1/auth/app/login").contentType(MediaType.APPLICATION_JSON).content(BODY).with(ip("10.4.4.4"))).andExpect(status().isTooManyRequests());
+    }
+
+    @Test
     void invitationLinksAreLimitedWhateverTheToken() throws Exception {
         // A different token each time: the rule path has a * for the token, so guessing links is still capped.
         for (int i = 0; i < 2; i++) {

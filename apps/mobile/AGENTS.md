@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01) and the design kit (MF-02) exist; sign-in and screens come next.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02) and sign-in (MF-03) exist; the menu and screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -58,8 +58,18 @@ Add a row here with each pull request.
 
 | Part or screen | Status | Notes |
 |---|---|---|
-| MF-01 App shell | Built, not checked on a real phone | Expo SDK 58. Start screen shows the build and whether the server answers; MF-03 replaces it. Build settings: `src/config/profile.js`. |
-| MF-02 Design kit | Built, not checked on a real phone or on Android | `src/ui` (import from `@/ui`), `src/theme`. See every part: start screen → Open the design kit (`/kit`, development builds only) |
+| MF-01 App shell | Built, not checked on a real phone | Expo SDK 58. Build settings: `src/config/profile.js`. |
+| MF-02 Design kit | Built, not checked on a real phone or on Android | `src/ui` (import from `@/ui`), `src/theme`. See every part: sign-in screen → Open the design kit (`/kit`, development builds only) |
+| MF-03 Sign-in and session | Built, not checked on a real phone; tech lead review open | `src/api/session.ts`, `src/features/auth`. My account is the first screen until MF-04 brings the menu. |
+
+## Session
+
+- `useSession()` gives the person and the status; `api` adds the token, renews it once for all calls, and stops while the app is locked. Never read or store a token anywhere else.
+- `/` and every screen under `app/(app)` needs a signed-in person. A new one goes inside the same `Stack.Protected` in `app/_layout.tsx`.
+- No signal never signs anyone out; only the server's 401 on a refresh does.
+- The lock covers the screen below and keeps it. Use `<Sheet>` from `@/ui`, which closes under the lock; a bare `Modal` would stay on top of it.
+- Chosen branch: `session.setBranch(id)`; it goes with every call as `X-Branch-Id`.
+- Face ID needs the development build: Expo Go on an iPhone falls back to the password.
 
 ## Design kit
 
@@ -69,4 +79,4 @@ Add a row here with each pull request.
 - Text: only `<Text>` from `@/ui`, and no fixed height around it. Side-by-side things go below each other from `LARGE_TEXT` on (`src/ui/touch.ts`).
 - Icons: add a name in `src/ui/Icon.tsx`, imported from its own file.
 - A new part goes in `src/ui`, `index.ts` and the kit screen, with a test.
-- The business's own accent colour: `<ThemeProvider accent>`; it is set after sign-in (MF-03).
+- The business's own accent colour: `<ThemeProvider accent>`. The API has no such setting yet, so the app stays green.

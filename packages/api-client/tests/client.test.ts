@@ -22,6 +22,37 @@ describe("api client", () => {
     expect([await api.refresh(), api.isUnreachable()]).toEqual([null, false]);
   });
 
+  it("sends the phone app's own refresh token in the body, once for calls refused together, and no cookie", async () => {
+    let access = "old";
+    let refreshToken = "r1";
+    const fetch = vi.fn(async (url: string, init: RequestInit) => {
+      if (url.endsWith("/api/v1/auth/app/refresh")) return json(200, { ...tokens("new"), refreshToken: "r2" });
+      return new Headers(init.headers).get("Authorization") === "Bearer new" ? json(200, {}) : json(401, { code: "AUTH_TOKEN" });
+    });
+    const api = createApiClient({
+      baseUrl: "", getAccessToken: () => access, getRefreshToken: () => refreshToken, fetch: fetch as unknown as typeof globalThis.fetch,
+      onSession: (t) => { access = t?.accessToken ?? ""; if (t && "refreshToken" in t) refreshToken = String(t.refreshToken); },
+    });
+    await Promise.all([api.get("/api/v1/auth/me"), api.get("/api/v1/auth/me"), api.get("/api/v1/auth/me")]);
+    const renewals = fetch.mock.calls.filter(([url]) => url.endsWith("/refresh"));
+    expect(renewals).toHaveLength(1);
+    expect(renewals[0]![1].body).toBe('{"refreshToken":"r1"}');
+    expect(refreshToken).toBe("r2");
+    expect(fetch.mock.calls.every(([, init]) => init.credentials === "omit")).toBe(true);
+  });
+
+  it("does not ask for a new token while the phone app is locked, and says why a refresh failed", async () => {
+    let refreshToken: string | null = null;
+    const onSession = vi.fn();
+    const fetch = vi.fn().mockResolvedValue(json(401, { code: "AUTH_SESSION_IDLE" }));
+    const api = createApiClient({ baseUrl: "", getAccessToken: () => null, getRefreshToken: () => refreshToken, onSession, fetch });
+    expect(await api.refresh()).toBeNull();
+    expect([fetch.mock.calls.length, onSession.mock.calls.length]).toEqual([0, 0]);
+    refreshToken = "r1";
+    expect(await api.refresh()).toBeNull();
+    expect(onSession).toHaveBeenCalledWith(null, expect.objectContaining({ code: "AUTH_SESSION_IDLE" }));
+  });
+
   it("maps Problem Details to ApiError with field errors", async () => {
     const fetch = vi.fn().mockResolvedValue(
       json(422, { status: 422, code: "TENANCY_GSTIN_STATE_MISMATCH", errors: [{ field: "address.stateCode", code: "MISMATCH" }] }, "application/problem+json"),

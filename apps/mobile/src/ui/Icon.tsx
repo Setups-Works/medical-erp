@@ -10,8 +10,11 @@ import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CreditCard from "lucide-react-native/icons/credit-card";
 import Eye from "lucide-react-native/icons/eye";
 import EyeOff from "lucide-react-native/icons/eye-off";
+import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
 import Info from "lucide-react-native/icons/info";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
+import Lock from "lucide-react-native/icons/lock";
+import LogOut from "lucide-react-native/icons/log-out";
 import Menu from "lucide-react-native/icons/menu";
 import Minus from "lucide-react-native/icons/minus";
 import Pill from "lucide-react-native/icons/pill";
@@ -45,8 +48,11 @@ const ICONS = {
   "credit-card": CreditCard,
   eye: Eye,
   "eye-off": EyeOff,
+  fingerprint: Fingerprint,
   info: Info,
   "layout-dashboard": LayoutDashboard,
+  lock: Lock,
+  "log-out": LogOut,
   menu: Menu,
   minus: Minus,
   pill: Pill,

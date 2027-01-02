@@ -7,6 +7,8 @@ import com.setupsworks.marunthagam.common.persistence.Uuids;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
@@ -52,6 +54,10 @@ public class RefreshToken {
     @Column(name = "user_agent")
     private String userAgent;
 
+    @Enumerated(EnumType.STRING)
+    @Column(name = "channel", nullable = false, updatable = false)
+    private SessionChannel channel;
+
     @Version
     private long version;
 
@@ -59,7 +65,8 @@ public class RefreshToken {
     }
 
     public RefreshToken(UUID userId, UUID tenantId, String tokenHash, UUID familyId, Instant expiresAt,
-            Instant now, String createdByIp, String userAgent) {
+            Instant now, String createdByIp, String userAgent, SessionChannel channel) {
+        this.channel = channel;
         this.id = Uuids.v7();
         this.userId = userId;
         this.tenantId = tenantId;
@@ -104,6 +111,10 @@ public class RefreshToken {
 
     public String getCreatedByIp() {
         return createdByIp;
+    }
+
+    public SessionChannel getChannel() {
+        return channel;
     }
 
     public UUID getFamilyId() {

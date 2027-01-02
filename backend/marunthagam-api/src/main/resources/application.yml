@@ -634,14 +634,15 @@ meno:
     user: { capacity: "${MENO_RATE_LIMIT_USER:300}", window: PT1M }
     tenant: { capacity: "${MENO_RATE_LIMIT_TENANT:1200}", window: PT1M }
     rules:
-      login: { method: POST, path: /api/v1/auth/login, capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
+      # ** so the phone app's /auth/app/login and /auth/app/refresh count with the web's: one limit, not one each.
+      login: { method: POST, path: "/api/v1/auth/**/login", capacity: "${MENO_RATE_LIMIT_LOGIN:10}", window: PT1M }
       platform-login: { method: POST, path: /api/v1/platform/auth/login, capacity: "${MENO_RATE_LIMIT_PLATFORM_LOGIN:5}", window: PT1M }
       shop-order: { method: POST, path: "/api/v1/public/shop/*/orders", capacity: "${MENO_RATE_LIMIT_SHOP_ORDER:10}", window: PT10M }
       api-token: { method: POST, path: /api/v1/oauth/token, capacity: "${MENO_RATE_LIMIT_API_TOKEN:30}", window: PT1M }
       switch-user: { method: POST, path: /api/v1/auth/switch-user, capacity: "${MENO_RATE_LIMIT_SWITCH_USER:15}", window: PT1M }
       counter-pin-set: { method: PUT, path: /api/v1/me/counter-pin, capacity: "${MENO_RATE_LIMIT_COUNTER_PIN:10}", window: PT10M }
       counter-pin-remove: { method: POST, path: /api/v1/me/counter-pin/remove, capacity: "${MENO_RATE_LIMIT_COUNTER_PIN:10}", window: PT10M }
-      refresh: { method: POST, path: /api/v1/auth/refresh, capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
+      refresh: { method: POST, path: "/api/v1/auth/**/refresh", capacity: "${MENO_RATE_LIMIT_REFRESH:30}", window: PT1M }
       signup: { method: POST, path: /api/v1/auth/signup, capacity: "${MENO_RATE_LIMIT_SIGNUP:5}", window: PT10M }
       verify-email: { method: POST, path: /api/v1/auth/verify-email, capacity: "${MENO_RATE_LIMIT_VERIFY:10}", window: PT10M }
       password-forgot: { method: POST, path: /api/v1/auth/password/forgot, capacity: "${MENO_RATE_LIMIT_PASSWORD_FORGOT:5}", window: PT15M }
