@@ -14,5 +14,7 @@ allowBuilds:
   msw: true
   # File watcher under Jest (apps/mobile); its script only compiles from source, and a ready-made binary is installed anyway.
   '@parcel/watcher': false
+  # Would download its program, which already comes as a package per system. Used only to upload source maps in a build.
+  '@sentry/cli': false
   # Only prints a funding message; the OCR files the app needs are copied by apps/web/scripts/copy-ocr-assets.mjs.
   tesseract.js: false

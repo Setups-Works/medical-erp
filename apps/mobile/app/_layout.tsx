@@ -10,10 +10,13 @@ import { SessionGate } from "@/features/auth/SessionGate";
 import { PushTap } from "@/features/alerts/PushTap";
 import { startPush } from "@/features/alerts/push";
 import { startOffline } from "@/offline/start";
+import { CrashBoundary } from "@/crash/CrashBoundary";
+import { startCrashReports } from "@/crash/report";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { fontFiles } from "@/theme/fonts";
 import { ToastProvider } from "@/ui";
 
+startCrashReports();
 void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
@@ -35,7 +38,9 @@ export default function RootLayout() {
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
         <ToastProvider>
-          <Screens />
+          <CrashBoundary screen="app">
+            <Screens />
+          </CrashBoundary>
         </ToastProvider>
       </ThemeProvider>
     </QueryClientProvider>

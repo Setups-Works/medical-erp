@@ -1,0 +1,78 @@
+# The phone app's own checks: a pull request that breaks a screen fails here. Small and quick, so it runs by itself, unlike ci.yml.
+#   plan   docs/mobile/screens.json fits the code and the files made from it. On every pull request: an endpoint or a permission that
+#          changes in the backend can break the plan without touching the app.
+#   app    types, lint, tests (every screen is opened), design, hard-coding and the two bundles. Only when something the app uses changed.
+# Needs no secret, so it is safe for a pull request from a fork. The Maestro flows need a phone or a simulator: docs/runbooks/mobile-release.md.
+name: Mobile app
+
+on:
+  pull_request:
+    branches: [develop, main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      app: ${{ steps.changed.outputs.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: node scripts/mobile/build-plan.mjs --check
+      - run: node scripts/guards/check-repo-hygiene.mjs
+      - name: Did anything the app uses change?
+        id: changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          if [ -z "$PR" ]; then echo "app=true" >> "$GITHUB_OUTPUT"; exit 0; fi
+          files=$(gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[] | .filename, (.previous_filename // empty)')
+          if grep -qE '^(apps/mobile/|packages/|scripts/(mobile|design|guards)/|contracts/|package\.json|pnpm-|turbo\.json|\.github/workflows/mobile\.yml)' <<< "$files"; then
+            echo "app=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "app=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  app:
+    name: App
+    needs: plan
+    if: needs.plan.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Each check runs even when one before it failed, so one look at the run shows everything.
+      - run: pnpm --filter mobile typecheck
+      - run: pnpm --filter mobile lint
+        if: ${{ !cancelled() }}
+      - run: pnpm --filter mobile test --ci
+        if: ${{ !cancelled() }}
+      - run: pnpm check:design && pnpm check:hardcode && pnpm check:tokens
+        if: ${{ !cancelled() }}
+      - name: The app's code builds for both phones
+        if: ${{ !cancelled() }}
+        working-directory: apps/mobile
+        env:
+          EXPO_NO_TELEMETRY: "1"
+        run: npx expo export --platform all --output-dir "$RUNNER_TEMP/bundles"

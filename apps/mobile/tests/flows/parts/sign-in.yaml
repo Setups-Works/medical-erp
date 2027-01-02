@@ -1,0 +1,12 @@
+# The first match is the label, the second the field. WHO is a name from tests/support/roles.ts.
+appId: host.exp.Exponent
+---
+- tapOn:
+    text: "Email or mobile"
+    index: 1
+- inputText: ${WHO}@shop.example
+- tapOn:
+    text: "Password"
+    index: 1
+- inputText: ${PASSWORD || "a-made-up-password"}
+- pressKey: Enter

@@ -1,0 +1,15 @@
+# After a sign-in that worked. The iPhone may offer to save the password: that sheet belongs to the system and hides the app from
+# Maestro, so its "Not Now" is tapped by its place.
+appId: host.exp.Exponent
+---
+- waitForAnimationToEnd:
+    timeout: 4000
+- runFlow:
+    when:
+      notVisible: "Home"
+    commands:
+      - tapOn:
+          point: "32%,63%"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 10000

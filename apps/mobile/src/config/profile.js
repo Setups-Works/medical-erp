@@ -32,7 +32,11 @@ function readProfile(env) {
   if (easProjectId && !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(easProjectId)) {
     throw new Error("EXPO_PUBLIC_EAS_PROJECT_ID must be the project's id from expo.dev, such as 01234567-89ab-cdef-0123-456789abcdef.");
   }
-  return { key, apiUrl, easProjectId, ...PROFILES[key] };
+  const sentryDsn = (env.EXPO_PUBLIC_SENTRY_DSN ?? "").trim();
+  if (sentryDsn && !/^https:\/\/\w+@[\w.-]+\/\d+$/.test(sentryDsn)) {
+    throw new Error("EXPO_PUBLIC_SENTRY_DSN must be the project's DSN from Sentry, such as https://key@o1.ingest.sentry.io/1.");
+  }
+  return { key, apiUrl, easProjectId, sentryDsn, ...PROFILES[key] };
 }
 
 module.exports = { PROFILES, readProfile };

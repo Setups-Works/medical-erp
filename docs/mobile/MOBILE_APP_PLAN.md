@@ -1,6 +1,6 @@
 # Mobile app plan
 
-One phone app, **Marunthagam**, for retailers, distributors, salesmen and delivery staff. The sign-in decides the screens. Decision: [ADR-0036](../decisions/0036-one-mobile-app-for-every-role.md). Status: **app shell, design kit, sign-in, menu, outbox, camera, printing and push built (MF-01 to MF-07)**.
+One phone app, **Marunthagam**, for retailers, distributors, salesmen and delivery staff. The sign-in decides the screens. Decision: [ADR-0036](../decisions/0036-one-mobile-app-for-every-role.md). Status: **app shell, design kit, sign-in, menu, outbox, camera, printing, push, tests and build settings (MF-01 to MF-08)**. No test build on a real phone yet.
 
 | To do this | Open |
 |---|---|

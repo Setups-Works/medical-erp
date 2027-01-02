@@ -18,6 +18,8 @@ ApiDown, HighErrorRate (5xx above 5%), SlowRequests (p95 above 2 s), DbPoolExhau
 Promtail ships logs of containers labelled `meno.logs=true` to Loki (14 days). Never log secrets or patient data (AGENTS.md); that rule is not enforced by this stack.
 
 ## Sentry (not set up)
+The phone app is ready for it: it sends crash reports once its DSN is set ([mobile-release.md](mobile-release.md)). The API and the web are not.
+
 Sentry projects need a Sentry account and DSNs, which only the owner can create. Add `SENTRY_DSN` to the environment files and the SDK in a follow-up; no DSN belongs in git.
 
 ## Verified and not verified

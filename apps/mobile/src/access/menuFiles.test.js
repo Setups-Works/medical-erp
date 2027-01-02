@@ -14,3 +14,8 @@ test("every screen file is declared, or the router shows an empty page", () => {
   const files = readdirSync(app, { recursive: true }).filter((f) => f.endsWith(".tsx") && !f.endsWith("_layout.tsx"));
   expect(files.map((f) => f.replace(/\.tsx$/, "")).sort()).toEqual([...SCREENS].sort());
 });
+
+test("a built screen has its flow, so its main path is tried in the whole app", () => {
+  const flows = readdirSync(join(__dirname, "../../tests/flows"));
+  expect(MENU.filter((e) => e.built && !flows.includes(`${e.key}.yaml`)).map((e) => e.key)).toEqual([]);
+});

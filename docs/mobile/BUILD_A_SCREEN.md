@@ -18,7 +18,7 @@ One screen, one developer, one branch, one pull request. It runs through the Hub
 6. **Screen** from `src/ui`. Match the mock-up in `project-management/public/mobile/`.
 7. **Menu.** The entry is already in `src/access/menu.ts`. Set `built: true` on it and add the file to `SCREENS` there.
 8. **States.** Loading, empty, error, no permission, no connection, and a saved copy with its age.
-9. **Tests.** Rules, the screen, and one Maestro flow for the main path.
+9. **Tests.** Rules, the screen, and one Maestro flow for the main path: `tests/flows/<menu key>.yaml`, with the answers it needs in `tests/flows/server.mjs`. Every screen in `SCREENS` is also opened by `tests/screens.test.tsx`; you add nothing for that.
 10. **Try it** in Expo Go on a small and a large phone, light and dark, with the largest text size, and with the network switched off halfway.
 11. **Docs.** `apps/mobile/AGENTS.md` and `docs/planning/CURRENT_STATE.md`.
 12. **Pull request** into `develop` with `Hub tasks: #<BE> #<FE>`, then `finish-page`, then merge as in root `AGENTS.md` §8.
@@ -27,6 +27,7 @@ One screen, one developer, one branch, one pull request. It runs through the Hub
 
 ```
 pnpm --filter mobile typecheck && pnpm --filter mobile test
+pnpm --filter mobile flows                        # iPhone simulator, Maestro
 pnpm check:design && pnpm check:hardcode && pnpm check:api
 node scripts/mobile/build-plan.mjs --check
 cd backend/marunthagam-api && ./mvnw verify      # only when the backend changed
