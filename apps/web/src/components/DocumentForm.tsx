@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { useTabReport } from "@/features/workTabs/scope";
 import { Button, Callout, PageHeader } from "@marunthagam/ui";
 import type { FieldErrors, FieldValues } from "react-hook-form";
 
@@ -42,6 +43,7 @@ export function DocumentForm({ eyebrow, title, error, onSubmit, onCancel, submit
   const second = (id?: string) => secondary && (
     <Button type="button" variant="outline" onClick={secondary.onClick} loading={secondary.loading} disabled={!canSubmit || saving} data-testid={id}>{secondary.label}</Button>
   );
+  useTabReport({ dirty: Boolean(dirty) });
   // The message is at the top while the save button is at the bottom of a long form.
   const message = useRef<HTMLDivElement>(null);
   useEffect(() => {

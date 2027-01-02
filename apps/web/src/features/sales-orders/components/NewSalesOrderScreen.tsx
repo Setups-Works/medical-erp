@@ -290,6 +290,8 @@ function OrderForm({ options, opened }: { options: SalesOrderOptions; opened?: S
     <>
       <BillingFrame
         title={order ? `Change ${order.docNo}` : "New sales order"}
+        dirty={dirty}
+        party={customer?.name}
         meta={`${formatDate(order?.docDate ?? todayIso)}${order ? "" : " · numbered when saved"}`}
         onSubmit={() => void onSubmit()}
         onCancel={leave}

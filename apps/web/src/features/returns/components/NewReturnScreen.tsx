@@ -8,6 +8,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import { isApiError, type PurchaseReturnOptions } from "@marunthagam/api-client";
 import { d, fixed } from "@marunthagam/billing-engine";
+import { useTabReport } from "@/features/workTabs/scope";
 import { Button, Callout, Card, ConfirmDialog, Field, FormPage, Icon, Input, Segmented, Select, Skeleton, Textarea, formatMoney } from "@marunthagam/ui";
 import { RETURN_QTY_PATTERN, RETURN_RATE_PATTERN, purchaseReturnFormFor, type PurchaseReturnForm, type PurchaseReturnValues } from "@marunthagam/validation";
 import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
@@ -153,6 +154,7 @@ function NewReturnForm({ options, mode }: { options: PurchaseReturnOptions; mode
   });
 
   const dirty = Boolean(supplier) || fields.length > 0 || Boolean(notes);
+  useTabReport({ name: supplier?.name, dirty });
   const linesError = errors.lines?.message ?? errors.lines?.root?.message;
   const total = fixed((lines ?? []).reduce((sum, l) => sum.plus(lineAmount(l.qty, l.rate) || "0"), d(0)), 4);
 

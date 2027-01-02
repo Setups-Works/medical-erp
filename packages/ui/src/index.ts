@@ -17,6 +17,7 @@ export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataC
 export { Icon, type IconName } from "./icons/icon";
 export { formatCount, formatDate, formatDateLong, formatDayLong, formatFileSize, formatFinancialYear, formatInstantInZone, formatMoney, formatWeekday, instantFromZone, isoDateInZone, zonedParts } from "./format";
 export { Dialog, DialogClose, DialogContent, DialogTrigger } from "./components/dialog";
+export { OverlayScope } from "./components/overlayScope";
 export { Sheet } from "./components/sheet";
 export { ConfirmDialog } from "./components/confirm";
 export { Menu, MenuContent, MenuGroup, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from "./components/menu";

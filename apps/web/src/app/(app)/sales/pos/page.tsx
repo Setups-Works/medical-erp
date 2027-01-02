@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { PrescriptionBillingScreen } from "@/features/compliance/components/PrescriptionBillingScreen";
+import { TabPage } from "@/features/workTabs/components/TabPage";
 
 export const metadata: Metadata = { title: "POS billing" };
 
@@ -10,8 +11,10 @@ export const metadata: Metadata = { title: "POS billing" };
  */
 export default function Page() {
   return (
-    <Suspense>
-      <PrescriptionBillingScreen />
-    </Suspense>
+    <TabPage>
+      <Suspense>
+        <PrescriptionBillingScreen />
+      </Suspense>
+    </TabPage>
   );
 }

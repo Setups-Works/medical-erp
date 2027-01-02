@@ -28,6 +28,9 @@ Marunthagam is used all day at counter PCs. Every screen must be usable **withou
 | `Ctrl+Alt+B` | Switch branch | File |
 | `Ctrl+Alt+L` | Lock screen (PIN to unlock; counter keeps the held bills) | File |
 | `Ctrl+Alt+T` | Light / Dark theme | View |
+| `Ctrl+1` / `Ctrl+2` / `Ctrl+3` / `Ctrl+4` / `Ctrl+5` / `Ctrl+6` / `Ctrl+7` / `Ctrl+8` / `Ctrl+9` | Switch to open tab 1 to 8; 9 is the last one (work tabs) | — |
+| `Ctrl+Alt+N` | New tab of the same kind (another bill, order or invoice) | — |
+| `Ctrl+Alt+W` | Close this tab, asking first when something was typed | — |
 | `Esc` | Close dialog, cancel the current edit, or leave the field | — |
 | `Alt+G` | Go To screen, Tally key for command search (not at the POS) | — |
 | `Alt+M` | Focus the menu, then `↑` `↓` and `Enter` | — |

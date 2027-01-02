@@ -13,6 +13,8 @@
 | `Alt+S` | Same-salt alternatives of the current line | Stock, expiry, margin by permission (POS-16, POS-24) |
 | `Alt+G` | Lower-price equivalents for the bill | Nothing changes until a line is ticked (POS-23) |
 | `Alt+V` | Services | Injection, BP check, delivery (POS-26) |
+| `Ctrl+1` … `Ctrl+9` | Switch to another open bill, order or invoice | `9` is the last tab; each tab keeps what was typed |
+| `Ctrl+Alt+N` / `Ctrl+Alt+W` | New bill tab / close this tab | Closing asks first when something was typed |
 | `F8` | Bill discount | Limited by role |
 | `F9` | Payment panel | Split payments |
 | `F10` | Save & print | Idempotent: double press never creates two bills |

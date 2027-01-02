@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { NewGoodsReceiptScreen } from "@/features/purchase/components/NewGoodsReceiptScreen";
+import { TabPage } from "@/features/workTabs/components/TabPage";
 
 export const metadata: Metadata = { title: "New goods received note" };
 
@@ -8,8 +9,10 @@ export const metadata: Metadata = { title: "New goods received note" };
 export default function Page() {
   // Suspense: the form reads ?orders= (static export).
   return (
-    <Suspense>
-      <NewGoodsReceiptScreen />
-    </Suspense>
+    <TabPage>
+      <Suspense>
+        <NewGoodsReceiptScreen />
+      </Suspense>
+    </TabPage>
   );
 }
