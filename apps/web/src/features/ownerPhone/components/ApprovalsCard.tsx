@@ -3,8 +3,9 @@
 import { useState } from "react";
 import type { ApprovalSummary } from "@marunthagam/api-client";
 import { Button, EmptyState, formatDate } from "@marunthagam/ui";
+import { approvalValue } from "@marunthagam/ui/approvals";
 import { FormSheet } from "@/components/FormSheet";
-import { ApprovalDetail, valueText } from "@/features/approvals/components/ApprovalsScreen";
+import { ApprovalDetail } from "@/features/approvals/components/ApprovalsScreen";
 import { CardState } from "@/features/dashboard/components/home/CardState";
 import { DashCard } from "@/features/dashboard/components/DashCard";
 
@@ -27,7 +28,7 @@ export function ApprovalsCard({ query, className }: { query: { data?: { items?: 
                   <span className="block text-[13.5px] break-words text-ink">{a.summary}</span>
                   <span className="block text-[12px] text-ink-4">{[a.typeLabel, a.requestedBy, formatDate((a.requestedAt ?? "").slice(0, 10))].filter(Boolean).join(" · ")}</span>
                 </span>
-                <span className="shrink-0 text-[13.5px] tabular-nums text-ink">{valueText(a)}</span>
+                <span className="shrink-0 text-[13.5px] tabular-nums text-ink">{approvalValue(a)}</span>
               </Button>
             </li>
           ))}

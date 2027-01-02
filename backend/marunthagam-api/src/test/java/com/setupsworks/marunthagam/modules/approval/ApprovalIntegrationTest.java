@@ -212,6 +212,13 @@ class ApprovalIntegrationTest {
         get1(w.owner().bearer(), BASE + "?q=P").andExpect(jsonPath("$.totalItems").value(3));
         get1(w.owner().bearer(), BASE + "?status=NOPE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("APPROVAL_STATUS_INVALID"));
         get1(w.owner().bearer(), BASE + "?type=NOPE").andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("APPROVAL_TYPE_INVALID"));
+        // Decided on a day: the rejected one only, not the withdrawn one and not what waits; and only in its own business.
+        java.time.LocalDate today = java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kolkata"));
+        get1(w.owner().bearer(), BASE + "?decidedOn=" + today).andExpect(jsonPath("$.totalItems").value(1)).andExpect(jsonPath("$.items[0].id").value(id))
+                .andExpect(jsonPath("$.items[0].decidedBy").isNotEmpty()).andExpect(jsonPath("$.items[0].decidedAt").isNotEmpty());
+        get1(w.owner().bearer(), BASE + "?decidedOn=" + today.minusDays(1)).andExpect(jsonPath("$.totalItems").value(0));
+        get1(w.owner().bearer(), BASE + "?decidedOn=today").andExpect(status().isBadRequest());
+        get1(world("aprej2").owner().bearer(), BASE + "?decidedOn=" + today).andExpect(jsonPath("$.totalItems").value(0));
     }
 
     @Test

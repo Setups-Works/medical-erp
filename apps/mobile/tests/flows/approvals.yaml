@@ -1,0 +1,41 @@
+appId: host.exp.Exponent
+name: An owner approves one request and rejects another with a reason
+---
+- runFlow: parts/open.yaml
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: owner
+- runFlow: parts/signed-in.yaml
+- tapOn: "Approvals"
+- assertVisible: "3 pending"
+- assertVisible: ".*PO/26-27/0148.*₹1,84,500.00.*Asked by Test Buyer.*"
+- assertVisible: "Stock adjustment ADJ.*Approved"
+
+# The document behind the request, then back and approve.
+- tapOn: ".*PO/26-27/0148.*Asked by Test Buyer.*"
+- assertVisible: "Approval request"
+- scrollUntilVisible:
+    element: "Sample syrup 100 ml"
+- tapOn: "Back"
+- tapOn: "Approve"
+- extendedWaitUntil:
+    visible: "2 pending"
+    timeout: 10000
+
+# A rejection needs a reason.
+- assertVisible: ".*12%.*"
+- tapOn: "Reject"
+- assertVisible: "Reject this request?"
+- tapOn: "Reject"
+- assertVisible: "Give a reason of 3 to 200 characters."
+- tapOn: "Reason, required"
+- inputText: "Above what we give"
+- pressKey: Enter
+- extendedWaitUntil:
+    visible: "1 pending"
+    timeout: 10000
+- assertVisible: "Someone else has to decide this request."
+- tapOn: "Rejected"
+- assertVisible: "Discount of 12%.*"
+- runFlow: parts/sign-out.yaml

@@ -1684,7 +1684,7 @@ export interface paths {
         };
         /**
          * Approval requests, waiting ones first
-         * @description Needs approval.request.view. type (PURCHASE), status (PENDING, APPROVED, REJECTED, CANCELLED), q (document number or summary). counts per status follow the type.
+         * @description Needs approval.request.view. type (PURCHASE), status (PENDING, APPROVED, REJECTED, CANCELLED), decidedOn (a date: approved or rejected on that day, whatever the time zone of the caller), q (document number or summary). counts per status follow the type.
          */
         get: operations["listApprovals"];
         put?: never;
@@ -25387,6 +25387,8 @@ export interface components {
             /** Format: uuid */
             requestedById?: string;
             status?: string;
+            /** Format: uuid */
+            subjectId?: string;
             summary?: string;
             type?: string;
             typeLabel?: string;
@@ -25447,6 +25449,9 @@ export interface components {
         };
         ApprovalSummary: {
             amount?: string;
+            /** Format: date-time */
+            decidedAt?: string;
+            decidedBy?: string;
             entityNo?: string;
             /** Format: uuid */
             id?: string;
@@ -51721,6 +51726,7 @@ export interface operations {
             query?: {
                 type?: string;
                 status?: string;
+                decidedOn?: string;
                 q?: string;
                 page?: number;
                 size?: number;

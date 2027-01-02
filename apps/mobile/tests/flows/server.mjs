@@ -6,6 +6,7 @@
 import { createServer } from "node:http";
 import { customRoles, standardRoles } from "../support/roles.ts";
 import { homeAnswers } from "../support/home.ts";
+import { approvalsInbox } from "../support/approvals.ts";
 import { languageAnswer, sessionsAnswer } from "../support/more.ts";
 import { setUpAnswers } from "./setUpServer.mjs";
 
@@ -24,6 +25,7 @@ export function startServer(port) {
   const home = Object.fromEntries(Object.entries(homeAnswers()).map(([path, body]) => [`GET /api/v1${path}`, ({ query }) => [200, typeof body === "function" ? body(query) : body]]));
   let language = null;
   let sessions = sessionsAnswer();
+  let inbox = approvalsInbox();
   const answers = {
     ...home,
     ...setUp.answers,
@@ -33,6 +35,7 @@ export function startServer(port) {
       if (known === "newOwner") setUp.startAgain();
       language = null;
       sessions = sessionsAnswer();
+      inbox = approvalsInbox();
       return known && body.password !== "wrong-password" ? [200, session(known)] : [401, { code: "AUTH_INVALID_CREDENTIALS", detail: "Email, mobile or password is wrong." }];
     },
     "GET /api/v1/auth/signup/options": () => [200, { open: true, states: [{ code: "33", name: "Tamil Nadu", kind: "STATE" }, { code: "32", name: "Kerala", kind: "STATE" }], startOptions: ["TRIAL", "DEMO"], termsVersion: "1", minPasswordLength: 10 }],
@@ -59,7 +62,9 @@ export function startServer(port) {
     }
     const answer = answers[`${request.method} ${path}`];
     const role = (request.headers.authorization ?? "").replace("Bearer ", "");
-    const [status, body] = answer ? answer({ role, query: new URL(request.url, "http://localhost").searchParams, body: text ? JSON.parse(text) : {} }) : [200, { items: [] }];
+    const query = new URL(request.url, "http://localhost").searchParams;
+    const sent = text ? JSON.parse(text) : {};
+    const [status, body] = inbox.answer(request.method, path.replace("/api/v1", ""), query, sent, request.headers["if-match"]) ?? (answer ? answer({ role, query, body: sent }) : [200, { items: [] }]);
     response.writeHead(status, { "content-type": "application/json" });
     response.end(body && JSON.stringify(body));
   });

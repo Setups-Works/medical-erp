@@ -4,8 +4,9 @@ appId: host.exp.Exponent
 ---
 - waitForAnimationToEnd:
     timeout: 4000
-- runFlow:
-    when:
+- repeat:
+    times: 4
+    while:
       notVisible: "Home"
     commands:
       - tapOn:

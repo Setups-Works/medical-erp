@@ -1,14 +1,11 @@
 "use client";
 
-import { EmptyState, formatMoney } from "@marunthagam/ui";
-import { valueText } from "@/features/approvals/components/ApprovalsScreen";
+import { EmptyState } from "@marunthagam/ui";
+import { approvalValue } from "@marunthagam/ui/approvals";
 import { useApprovals } from "@/features/approvals/queries";
 import { DashCard } from "../DashCard";
 import { MeterRow } from "../MeterRow";
 import { CardState } from "./CardState";
-
-/** A discount is a percent and a stock adjustment a count: only a rupee value is formatted as money. */
-const isMoney = (a: { type?: string; amount?: string }) => valueText(a).startsWith("₹");
 
 export function PendingApprovalsCard({ className }: { className?: string }) {
   const approvals = useApprovals("", "PENDING", "", 0, true);
@@ -22,7 +19,7 @@ export function PendingApprovalsCard({ className }: { className?: string }) {
       ) : (
         <ul>
           {rows.map((a) => (
-            <MeterRow key={a.id} label={a.summary} note={`${a.typeLabel} · ${a.requestedBy}`} value={a.amount == null ? "" : isMoney(a) ? formatMoney(a.amount) : valueText(a)} />
+            <MeterRow key={a.id} label={a.summary} note={`${a.typeLabel} · ${a.requestedBy}`} value={approvalValue(a)} />
           ))}
         </ul>
       )}

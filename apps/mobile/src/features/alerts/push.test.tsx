@@ -131,8 +131,16 @@ test("a tap waits while the app is locked", async () => {
   await waitFor(() => expect(screen).toHavePathname("/stock"));
 });
 
-test("a tap on something this person can't open goes to Home", async () => {
+test("the person who asked gets to their own request", async () => {
   permissions = standardRoles.billingOperator;
+  await open();
+  await screen.findByText(/^Good /);
+  await act(async () => phone.push.tap("/admin/approvals/?type=discount"));
+  await waitFor(() => expect(screen).toHavePathname("/approvals"));
+});
+
+test("a tap on something this person can't open goes to Home", async () => {
+  permissions = standardRoles.salesRep;
   await open();
   await screen.findByText(/^Good /);
   await act(async () => phone.push.tap("/admin/approvals/?type=discount"));
