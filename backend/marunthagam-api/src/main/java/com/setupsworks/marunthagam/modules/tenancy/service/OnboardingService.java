@@ -278,8 +278,9 @@ public class OnboardingService implements OnboardingSteps {
     public record LicenceEntry(String number, LocalDate validTo) {
     }
 
+    /** {@code scanned}: the licences with a photo or PDF ({@link OwnLicenceScanService}). */
     public record Licences(Map<Licence.Kind, LicenceEntry> licences, String pharmacistName, String pharmacistRegNo,
-            String pharmacistCouncilState, Set<Licence.Kind> required) {
+            String pharmacistCouncilState, Set<Licence.Kind> required, Set<Licence.Kind> scanned) {
     }
 
     @Transactional(readOnly = true)
@@ -288,8 +289,8 @@ public class OnboardingService implements OnboardingSteps {
         Set<Licence.Kind> required = requiredLicences(tenant(tenantId));
         return companies.findFirstByTenantIdAndPrimaryTrue(tenantId)
                 .map(c -> new Licences(licenceMap(tenantId, c.getId()), c.getPharmacistName(), c.getPharmacistRegNo(),
-                        c.getPharmacistCouncilState(), required))
-                .orElse(new Licences(Map.of(), null, null, null, required));
+                        c.getPharmacistCouncilState(), required, scanned(tenantId, c.getId())))
+                .orElse(new Licences(Map.of(), null, null, null, required, Set.of()));
     }
 
     @Transactional
@@ -613,6 +614,12 @@ public class OnboardingService implements OnboardingSteps {
         licences.findByTenantIdAndCompanyIdAndBranchIdIsNull(tenantId, companyId)
                 .forEach(l -> map.put(l.getKind(), new LicenceEntry(l.getNumber(), l.getValidTo())));
         return map;
+    }
+
+    private Set<Licence.Kind> scanned(UUID tenantId, UUID companyId) {
+        return licences.findByTenantIdAndCompanyIdAndBranchIdIsNull(tenantId, companyId).stream()
+                .filter(l -> l.getScanFileId() != null).map(Licence::getKind)
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     private void mark(UUID tenantId, String step, String status) {

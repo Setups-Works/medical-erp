@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, TextInput, View, type TextInputProps } from "rea
 import { useTheme } from "@/theme/ThemeProvider";
 import { fonts } from "@/theme/fonts";
 import { radii } from "@/theme/tokens";
+import { Button } from "./Button";
 import { Icon } from "./Icon";
 import { Text } from "./Text";
 import { TOUCH } from "./touch";
@@ -43,9 +44,11 @@ export type InputProps = Omit<TextInputProps, "style" | "placeholderTextColor"> 
   prefix?: React.ReactNode;
   /** Inside the right edge, such as a clear button. */
   suffix?: React.ReactNode;
+  /** A small button inside the right edge that works on what is typed, such as Fetch on a GSTIN. `label`: its full name for a screen reader. */
+  action?: { title: string; label?: string; loading?: boolean; onPress: () => void };
 };
 
-export function Input({ prefix, suffix, secureTextEntry, editable = true, onFocus, onBlur, ...props }: InputProps) {
+export function Input({ prefix, suffix, action, secureTextEntry, editable = true, onFocus, onBlur, ...props }: InputProps) {
   const { colors, isDark } = useTheme();
   const field = useContext(FieldContext);
   const [focused, setFocused] = useState(false);
@@ -73,6 +76,11 @@ export function Input({ prefix, suffix, secureTextEntry, editable = true, onFocu
         style={[styles.input, { color: editable ? colors.ink : colors.ink3 }]}
       />
       {suffix}
+      {action ? (
+        <View style={styles.action}>
+          <Button size="sm" variant="outline" {...action} />
+        </View>
+      ) : null}
       {secureTextEntry ? (
         <Pressable accessibilityRole="button" accessibilityLabel={shown ? "Hide password" : "Show password"} onPress={() => setShown(!shown)} hitSlop={1} style={styles.inside}>
           <Icon name={shown ? "eye-off" : "eye"} color="ink3" />
@@ -83,7 +91,7 @@ export function Input({ prefix, suffix, secureTextEntry, editable = true, onFocu
 }
 
 /** The search box of a list. The screen decides when to ask the server. */
-export function SearchField({ value, onChangeText, label, ...props }: Omit<InputProps, "prefix" | "suffix" | "accessibilityLabel"> & { value: string; onChangeText: (value: string) => void; /** What is searched, such as "Search medicines". */ label: string }) {
+export function SearchField({ value, onChangeText, label, ...props }: Omit<InputProps, "prefix" | "suffix" | "action" | "accessibilityLabel"> & { value: string; onChangeText: (value: string) => void; /** What is searched, such as "Search medicines". */ label: string }) {
   return (
     <Input
       autoCorrect={false}
@@ -109,5 +117,6 @@ const styles = StyleSheet.create({
   field: { gap: 6 },
   box: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: TOUCH, borderWidth: 1, borderRadius: radii.ctl, paddingLeft: 12, overflow: "hidden" },
   input: { flex: 1, minHeight: TOUCH - 2, paddingVertical: 8, paddingRight: 12, fontFamily: fonts.regular, fontSize: 15 },
+  action: { paddingRight: 4 },
   inside: { width: TOUCH, minHeight: TOUCH - 2, alignItems: "center", justifyContent: "center" },
 });

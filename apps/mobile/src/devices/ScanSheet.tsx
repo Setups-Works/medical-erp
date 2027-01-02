@@ -1,10 +1,11 @@
 import { type Scanned, barcodeProblem, createScanGate, parseScan } from "@marunthagam/validation";
 import { type BarcodeType, CameraView, useCameraPermissions } from "expo-camera";
 import { useEffect, useRef, useState } from "react";
-import { AppState, Linking, StyleSheet, Vibration, View } from "react-native";
+import { AppState, StyleSheet, Vibration, View } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { radii } from "@/theme/tokens";
 import { Button, Callout, Field, Input, Sheet } from "@/ui";
+import { CameraPermission } from "./CameraPermission";
 
 /** What is printed on packs, shelves and our own labels. Fewer kinds are read faster. */
 const KINDS: BarcodeType[] = ["ean13", "ean8", "upc_a", "upc_e", "code128", "itf14", "qr", "datamatrix"];
@@ -87,19 +88,7 @@ function Scanner({ onClose, onCode, many }: Pick<Props, "onClose" | "onCode" | "
   const camera = permission?.granted && !broken;
   return (
     <>
-      {permission && !permission.granted ? (
-        permission.canAskAgain ? (
-          <>
-            <Callout>The camera reads the code on the pack. No picture is taken or kept.</Callout>
-            <Button block icon="scan" title="Use the camera" onPress={() => void ask()} />
-          </>
-        ) : (
-          <>
-            <Callout tone="warning">Marunthagam may not use the camera. Allow it in the phone&apos;s settings, or type the code below.</Callout>
-            <Button block variant="outline" title="Open settings" onPress={() => void Linking.openSettings()} />
-          </>
-        )
-      ) : null}
+      <CameraPermission permission={permission} ask={ask} why="The camera reads the code on the pack. No picture is taken or kept." otherwise="type the code below" icon="scan" />
       {broken ? <Callout tone="warning">The camera doesn&apos;t work right now. Type the code below.</Callout> : null}
       {camera ? (
         <>

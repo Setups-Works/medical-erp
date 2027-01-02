@@ -51,6 +51,12 @@ jest.mock("expo-camera", () => {
   return {
     CameraView: (props) => {
       mockPhone.scan = props;
+      React.useImperativeHandle(props.ref, () => ({
+        takePictureAsync: async () => {
+          mockPhone.paper.set("file:///cache/Camera/1.jpg", "a photo");
+          return { uri: "file:///cache/Camera/1.jpg" };
+        },
+      }));
       return React.createElement(View, { testID: "camera", torch: props.enableTorch });
     },
     useCameraPermissions: () => {
@@ -87,7 +93,29 @@ jest.mock("expo-file-system", () => {
   }
   class File {
     constructor(folder, name) {
-      this.uri = `${folder.uri}/${name}`;
+      this.uri = name === undefined ? folder : `${folder.uri}/${name}`;
+    }
+    /** What the person chose, set by a test: `{ uri, text }`. Nothing set means they closed the picker. */
+    static async pickFileAsync(options) {
+      mockPhone.asked = options;
+      if (!mockPhone.pick) return { canceled: true, result: null };
+      mockPhone.paper.set(mockPhone.pick.uri, mockPhone.pick.text);
+      return { canceled: false, result: new File(mockPhone.pick.uri) };
+    }
+    get name() {
+      return this.uri.split("/").pop();
+    }
+    get size() {
+      return mockPhone.paper.get(this.uri)?.length ?? 0;
+    }
+    get type() {
+      return "";
+    }
+    async bytes() {
+      return new Uint8Array(Buffer.from(mockPhone.paper.get(this.uri) ?? ""));
+    }
+    delete() {
+      mockPhone.paper.delete(this.uri);
     }
     create() {
       mockPhone.paper.set(this.uri, "");

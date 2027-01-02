@@ -93,6 +93,10 @@ export function licencesStep(required: readonly string[], today: string) {
         if (kind === "FSSAI" && l.number && !fssai.safeParse(l.number).success)
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field, "number"], message: "FSSAI licence numbers have 14 digits." });
         const isDrug = kind === "DRUG_RETAIL" || kind === "DRUG_WHOLESALE";
+        if (l.validTo && !isoDate.safeParse(l.validTo).success) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field, "validTo"], message: "Pick the date the licence is valid to." });
+          continue;
+        }
         if (isDrug && !l.validTo) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field, "validTo"], message: "Pick the date the licence is valid to." });
         if (l.validTo && l.validTo <= today)
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field, "validTo"], message: "This licence has expired. Renew it before billing." });
@@ -191,3 +195,94 @@ export function goLiveStep(window: { earliest: string; latest: string }) {
     confirm: z.boolean().refine((v) => v, "Confirm that you are ready to go live."),
   });
 }
+
+// ---------------------------------------------------------------- words and mappings shared by the web and the phone app
+
+/** API codes that belong to one field of a step. */
+export const COMPANY_CODE_FIELDS = {
+  TENANCY_GSTIN_REQUIRED: "gstin",
+  TENANCY_GSTIN_NOT_ALLOWED: "gstin",
+  TENANCY_GSTIN_INVALID: "gstin",
+  TENANCY_GSTIN_STATE_MISMATCH: "stateCode",
+  TENANCY_PAN_GSTIN_MISMATCH: "pan",
+  TENANCY_STATE_UNKNOWN: "stateCode",
+  TENANCY_OPTION_INVALID: "registrationType",
+} as const;
+export const BRANCH_CODE_FIELDS = { TENANCY_BRANCH_CODE_TAKEN: "code", TENANCY_BRANCH_STATE_MISMATCH: "stateCode", TENANCY_STATE_UNKNOWN: "stateCode" } as const;
+export const BOOKS_CODE_FIELDS = { TENANCY_FY_START_INVALID: "financialYearStart", TENANCY_BOOKS_START_OUTSIDE_FY: "booksStartDate" } as const;
+
+export const LICENCE_COPY: Record<LicenceKind, { title: string; hint: string; expiry: boolean }> = {
+  DRUG_RETAIL: { title: "Retail drug licence (Form 20 / 21)", hint: "Licence number and the date it is valid to.", expiry: true },
+  DRUG_WHOLESALE: { title: "Wholesale drug licence (Form 20B / 21B)", hint: "Licence number and the date it is valid to.", expiry: true },
+  FSSAI: { title: "FSSAI licence", hint: "Only if you sell food or nutraceuticals. 14 digits.", expiry: true },
+  NARCOTIC: { title: "Narcotic licence", hint: "Only if you sell NDPS items.", expiry: true },
+};
+
+/** The go-live checks in words; `STEP_…` is a step's own name. */
+export const READINESS_WORDS: Record<string, string> = {
+  LICENCES_VALID: "Drug licences valid today",
+  INVOICE_SERIES: "Bill numbers ready for every branch",
+  OWNER_EMAIL_VERIFIED: "Owner's email confirmed",
+};
+
+type SavedCompany = { [K in keyof CompanyForm]?: string };
+/** What the GST portal knows (GstinView). */
+type GstinFound = { gstin?: string; legalName?: string; tradeName?: string; pan?: string; stateCode?: string; registrationType?: string; address?: { line1?: string; line2?: string; city?: string; pin?: string } };
+
+/** Company form values from the saved company (phone comes back as +91XXXXXXXXXX; the form shows 10 digits). */
+export function companyFormFrom(d: SavedCompany | null | undefined, prefill: { stateCode?: string; legalName?: string }): CompanyForm {
+  return {
+    registrationType: d?.registrationType ?? "",
+    gstin: d?.gstin ?? "",
+    legalName: d?.legalName ?? prefill.legalName ?? "",
+    tradeName: d?.tradeName ?? "",
+    pan: d?.pan ?? "",
+    addressLine1: d?.addressLine1 ?? "",
+    addressLine2: d?.addressLine2 ?? "",
+    pin: d?.pin ?? "",
+    city: d?.city ?? "",
+    district: d?.district ?? "",
+    stateCode: d?.stateCode ?? prefill.stateCode ?? "",
+    phone: d?.phone?.replace(/^\+91/, "") ?? "",
+    email: d?.email ?? "",
+  };
+}
+
+/**
+ * GST portal details → company fields (GSTIN_FETCH.md §3). Only fields the portal knows are replaced; the state
+ * and PAN always follow the GSTIN. Registration type is used only if it is one of the configured codes.
+ */
+export function applyGstin(current: CompanyForm, g: GstinFound, registrationCodes: readonly string[]): { values: CompanyForm; filled: string[] } {
+  const filled: string[] = [];
+  const set = <K extends keyof CompanyForm>(key: K, value: CompanyForm[K] | undefined) => {
+    if (value !== undefined && value !== "") {
+      current = { ...current, [key]: value };
+      filled.push(key);
+    }
+  };
+  set("legalName", g.legalName);
+  set("tradeName", g.tradeName);
+  set("pan", g.pan ?? g.gstin?.slice(2, 12));
+  set("stateCode", g.stateCode ?? g.gstin?.slice(0, 2));
+  set("addressLine1", g.address?.line1);
+  set("addressLine2", g.address?.line2);
+  set("city", g.address?.city);
+  set("pin", g.address?.pin);
+  if (g.registrationType && registrationCodes.includes(g.registrationType)) set("registrationType", g.registrationType);
+  return { values: current, filled };
+}
+
+export type GstStatusTone = "ok" | "warning" | "blocked";
+/** Cancelled blocks, suspended warns (ONBOARDING.md step 4). */
+export function gstStatusTone(status: string | undefined): GstStatusTone {
+  const s = (status ?? "").toUpperCase();
+  if (s === "CANCELLED") return "blocked";
+  if (s === "SUSPENDED") return "warning";
+  return "ok";
+}
+
+/** VALIDATION_AND_BUSINESS_RULES.md: 6 digits, not starting with 0. Only complete PINs are looked up. */
+export const isFullPin = (value: string | undefined) => /^[1-9][0-9]{5}$/.test(value ?? "");
+
+/** City choices for a PIN: its post offices, then its district. Empty until the PIN is known. */
+export const citySuggestions = (info: { localities?: string[]; district?: string } | null | undefined): string[] => [...new Set([...(info?.localities ?? []), info?.district ?? ""].filter(Boolean))];

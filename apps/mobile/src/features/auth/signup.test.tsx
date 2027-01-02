@@ -1,5 +1,6 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
+import { startPage } from "@/features/setup/steps";
 import { SIGNUP_STEPS, signupForm } from "@marunthagam/validation";
 import { router } from "expo-router";
 import { BackHandler } from "react-native";
@@ -62,6 +63,7 @@ test("creates the business as the web does, then signs in on this phone", async 
   await fill();
   await press("Create account");
   await waitFor(() => expect(session.get()).toMatchObject({ status: "signedIn", identifier: "owner@shop.example" }));
+  expect(startPage()).toBe("/setup"); // A new shop is set up first.
   expect(signUps()).toEqual([{ key: expect.stringMatching(/^[0-9a-f-]{36}$/), body: { ownerName: "Kavya Test", mobile: "9876543210", email: "owner@shop.example", password: "a-long-password", businessName: "Sample Medicals", stateCode: "33", startWith: "TRIAL", acceptedTermsVersion: "2026-07", website: "" } }]);
 });
 

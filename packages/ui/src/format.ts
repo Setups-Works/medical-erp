@@ -154,3 +154,10 @@ function groupIndian(digits: string): string {
   if (rest) parts.unshift(rest);
   return `${parts.join(",")},${last3}`;
 }
+
+/** "₹32.28" hint for the reference's MRP (display only; the real MRP is entered per batch at purchase). */
+export function mrpHint(mrp: number | string | undefined): string | null {
+  if (mrp === undefined || mrp === "") return null;
+  const text = String(mrp);
+  return Number(text) > 0 ? formatMoney(text) : null;
+}

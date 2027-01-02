@@ -175,7 +175,7 @@ class OnboardingController {
 
     @Operation(summary = "Save licences and the pharmacist in charge",
             description = "Which drug licences are required depends on the business type (seeded rule table). "
-                    + "Drug licences need an expiry in the future. Scans come with the files module.")
+                    + "Drug licences need an expiry in the future. A scan is added afterwards: PUT /licences/{kind}/scan.")
     @ApiResponse(responseCode = "400", description = "TENANCY_LICENCE_REQUIRED, TENANCY_LICENCE_EXPIRY_REQUIRED, "
             + "TENANCY_LICENCE_EXPIRED, TENANCY_FSSAI_INVALID")
     @ApiResponse(responseCode = "409", description = "TENANCY_STEP_ORDER (business profile and company first)")
@@ -188,7 +188,7 @@ class OnboardingController {
         put(map, Licence.Kind.FSSAI, r.fssai());
         put(map, Licence.Kind.NARCOTIC, r.narcotic());
         return onboarding.saveLicences(new Licences(map, r.pharmacistName().trim(), r.pharmacistRegNo().trim(),
-                r.pharmacistCouncilState(), java.util.Set.of()));
+                r.pharmacistCouncilState(), java.util.Set.of(), java.util.Set.of()));
     }
 
     private static void put(Map<Licence.Kind, LicenceEntry> map, Licence.Kind kind, LicenceRequest r) {

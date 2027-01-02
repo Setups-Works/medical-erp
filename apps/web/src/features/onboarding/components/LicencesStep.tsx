@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { Licences, OnboardingOptions } from "@marunthagam/api-client";
 import { Badge, DatePicker, Field, FieldGroup, Input, Select } from "@marunthagam/ui";
-import { LICENCE_FIELD, LICENCE_KINDS, licencesStep, toLicencesRequest, type LicenceKind, type LicencesForm } from "@marunthagam/validation";
+import { LICENCE_COPY, LICENCE_FIELD, LICENCE_KINDS, licencesStep, toLicencesRequest, type LicenceKind, type LicencesForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useLicences, useOnboardingOptions, useSaveLicences } from "../queries";
 import { useGoNext } from "../useGoNext";
@@ -13,13 +13,6 @@ import { todayIso } from "../utils";
 import { StepFrame } from "./StepFrame";
 
 const FORM_ID = "licences-form";
-
-const COPY: Record<LicenceKind, { title: string; hint: string; expiry: boolean }> = {
-  DRUG_RETAIL: { title: "Retail drug licence (Form 20 / 21)", hint: "Licence number and the date it is valid to.", expiry: true },
-  DRUG_WHOLESALE: { title: "Wholesale drug licence (Form 20B / 21B)", hint: "Licence number and the date it is valid to.", expiry: true },
-  FSSAI: { title: "FSSAI licence", hint: "Only if you sell food or nutraceuticals. 14 digits.", expiry: true },
-  NARCOTIC: { title: "Narcotic licence", hint: "Only if you sell NDPS items.", expiry: true },
-};
 
 /** /onboarding/licences (AUT-07). Which licences are required comes from the API (business_type_licence). */
 export function LicencesStep() {
@@ -87,13 +80,13 @@ function LicencesFormView({ options, saved, save, onError }: { options: Onboardi
           const isRequired = required.includes(kind);
           const err = errors[f];
           return (
-            <FieldGroup key={kind} title={COPY[kind].title} description={COPY[kind].hint}>
+            <FieldGroup key={kind} title={LICENCE_COPY[kind].title} description={LICENCE_COPY[kind].hint}>
               <div className="flex items-center gap-2">{isRequired ? <Badge tint="amber">Required for your business type</Badge> : <Badge tint="slate">Optional</Badge>}</div>
               <div className="grid gap-4 sm:grid-cols-[1fr_200px]">
                 <Field label="Licence number" error={err?.number?.message} required={isRequired}>
                   <Input className="font-mono" {...form.register(`${f}.number`)} data-testid={`licence-${kind}-number`} />
                 </Field>
-                <Field label="Valid to" error={err?.validTo?.message} required={isRequired && COPY[kind].expiry}>
+                <Field label="Valid to" error={err?.validTo?.message} required={isRequired && LICENCE_COPY[kind].expiry}>
                   <Controller control={form.control} name={`${f}.validTo`} render={({ field }) => <DatePicker ref={field.ref} value={field.value} onChange={field.onChange} placeholder="Pick a date" />} />
                 </Field>
               </div>

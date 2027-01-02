@@ -3,14 +3,12 @@
 import { useRef, useState } from "react";
 import type { MedicineReferenceProduct } from "@marunthagam/api-client";
 import { Callout, Input } from "@marunthagam/ui";
+import { REFERENCE_MIN, REFERENCE_PAUSE_MS, referenceQuery } from "@marunthagam/validation";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { ApiError } from "@marunthagam/api-client";
 import { problemMessage } from "@/lib/problem";
-import { REFERENCE_MIN, useMedicineReferenceProduct, useMedicineReferenceSearch } from "../addQueries";
+import { useMedicineReferenceProduct, useMedicineReferenceSearch } from "../addQueries";
 import { mrpHint } from "../addUtils";
-
-/** The search waits for a 200 ms pause (CAT-24); the previous request is cancelled when the text changes. */
-const PAUSE_MS = 200;
 
 type Props = {
   /** The medicine name the user is typing (the form's own field). */
@@ -39,14 +37,14 @@ export function MedicineReferenceSearch({ value, onChange, onBlur, onPick, saved
   // After a pick the name equals the picked product: don't search for it again, and Esc hides the list until the next edit.
   const [settled, setSettled] = useState<string | null>(saved ? value : null);
   const text = settled === value ? "" : value;
-  const q = useDebouncedValue(text.trim().replace(/\s+/g, " "), PAUSE_MS);
+  const q = useDebouncedValue(referenceQuery(text), REFERENCE_PAUSE_MS);
   const search = useMedicineReferenceSearch(q);
   const product = useMedicineReferenceProduct();
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const input = useRef<HTMLInputElement>(null);
   const hits = search.data?.hits ?? [];
   const typedEnough = text.trim().length >= REFERENCE_MIN;
-  const waiting = typedEnough && (q !== text.trim().replace(/\s+/g, " ") || search.isFetching);
+  const waiting = typedEnough && (q !== referenceQuery(text) || search.isFetching);
   const unavailable = search.error instanceof ApiError && (search.error.status === 503 || search.error.status === 429);
 
   const pick = async (productId?: string) => {

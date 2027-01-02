@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import { isApiError, type CompanyDetails, type GstinView, type OnboardingOptions } from "@marunthagam/api-client";
 import { Badge, Button, Callout, Field, FieldGroup, Input, Segmented, Select, SuggestInput } from "@marunthagam/ui";
-import { checkGstin, companyStep, type CompanyForm, type CompanyStep as Values } from "@marunthagam/validation";
+import { COMPANY_CODE_FIELDS, checkGstin, companyStep, type CompanyForm, type CompanyStep as Values } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSessionUser } from "@/lib/session";
 import { PinLookup } from "@/features/reference/components/PinLookup";
@@ -18,15 +18,6 @@ import { StepFrame } from "./StepFrame";
 const FORM_ID = "company-form";
 
 /** TENANCY_* codes from PUT /onboarding/company that belong to one field (tenancy AGENTS.md). */
-const CODE_FIELDS = {
-  TENANCY_GSTIN_REQUIRED: "gstin",
-  TENANCY_GSTIN_NOT_ALLOWED: "gstin",
-  TENANCY_GSTIN_INVALID: "gstin",
-  TENANCY_GSTIN_STATE_MISMATCH: "stateCode",
-  TENANCY_PAN_GSTIN_MISMATCH: "pan",
-  TENANCY_STATE_UNKNOWN: "stateCode",
-  TENANCY_OPTION_INVALID: "registrationType",
-} as const;
 
 /** /onboarding/pharmacy (AUT-06, PLT-02, GST-09): GSTIN first, state locked to the GSTIN. */
 export function CompanyStep() {
@@ -115,7 +106,7 @@ function CompanyFormView({ options, saved, save, onError }: { options: Onboardin
         email: v.email,
       });
     } catch (e) {
-      onError(applyApiError(e, form.setError, CODE_FIELDS));
+      onError(applyApiError(e, form.setError, COMPANY_CODE_FIELDS));
       return;
     }
     await goNext();

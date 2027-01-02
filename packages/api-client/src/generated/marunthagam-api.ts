@@ -11726,9 +11726,27 @@ export interface paths {
         get: operations["licences"];
         /**
          * Save licences and the pharmacist in charge
-         * @description Which drug licences are required depends on the business type (seeded rule table). Drug licences need an expiry in the future. Scans come with the files module.
+         * @description Which drug licences are required depends on the business type (seeded rule table). Drug licences need an expiry in the future. A scan is added afterwards: PUT /licences/{kind}/scan.
          */
         put: operations["saveLicences"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/onboarding/licences/{kind}/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the photo of one of your own licences */
+        get: operations["ownLicenceScan"];
+        /** Upload or replace the photo of one of your own licences (PDF, JPEG or PNG, at most 5 MB) */
+        put: operations["uploadOwnLicenceScan"];
         post?: never;
         delete?: never;
         options?: never;
@@ -35359,6 +35377,7 @@ export interface components {
             pharmacistName?: string;
             pharmacistRegNo?: string;
             required?: ("DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC")[];
+            scanned?: ("DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC")[];
         };
         LicencesRequest: {
             drugRetail?: components["schemas"]["LicenceRequest"];
@@ -74615,6 +74634,100 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Licences"];
                 };
+            };
+        };
+    };
+    ownLicenceScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+            /** @description TENANCY_LICENCE_NOT_FOUND, TENANCY_LICENCE_SCAN_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                    "image/jpeg": string;
+                    "image/png": string;
+                };
+            };
+        };
+    };
+    uploadOwnLicenceScan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "DRUG_RETAIL" | "DRUG_WHOLESALE" | "FSSAI" | "NARCOTIC";
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TENANCY_LICENCE_NOT_FOUND (save the licence first) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

@@ -25930,9 +25930,9 @@ paths:
       tags:
       - Onboarding
     put:
-      description: Which drug licences are required depends on the business type (seeded
-        rule table). Drug licences need an expiry in the future. Scans come with the
-        files module.
+      description: "Which drug licences are required depends on the business type\
+        \ (seeded rule table). Drug licences need an expiry in the future. A scan\
+        \ is added afterwards: PUT /licences/{kind}/scan."
       operationId: saveLicences
       requestBody:
         content:
@@ -25955,6 +25955,106 @@ paths:
                 $ref: "#/components/schemas/Licences"
           description: TENANCY_STEP_ORDER (business profile and company first)
       summary: Save licences and the pharmacist in charge
+      tags:
+      - Onboarding
+  /api/v1/onboarding/licences/{kind}/scan:
+    get:
+      operationId: ownLicenceScan
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          type: string
+          enum:
+          - DRUG_RETAIL
+          - DRUG_WHOLESALE
+          - FSSAI
+          - NARCOTIC
+      responses:
+        "200":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: The file
+        "403":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+            image/jpeg:
+              schema:
+                type: string
+                format: byte
+            image/png:
+              schema:
+                type: string
+                format: byte
+          description: "TENANCY_LICENCE_NOT_FOUND, TENANCY_LICENCE_SCAN_NOT_FOUND"
+      summary: Download the photo of one of your own licences
+      tags:
+      - Onboarding
+    put:
+      operationId: uploadOwnLicenceScan
+      parameters:
+      - in: path
+        name: kind
+        required: true
+        schema:
+          type: string
+          enum:
+          - DRUG_RETAIL
+          - DRUG_WHOLESALE
+          - FSSAI
+          - NARCOTIC
+      requestBody:
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+              - file
+      responses:
+        "204":
+          description: Saved
+        "400":
+          description: "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED"
+        "403":
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          description: TENANCY_LICENCE_NOT_FOUND (save the licence first)
+      summary: "Upload or replace the photo of one of your own licences (PDF, JPEG\
+        \ or PNG, at most 5 MB)"
       tags:
       - Onboarding
   /api/v1/onboarding/options:
@@ -77201,6 +77301,16 @@ components:
         pharmacistRegNo:
           type: string
         required:
+          type: array
+          items:
+            type: string
+            enum:
+            - DRUG_RETAIL
+            - DRUG_WHOLESALE
+            - FSSAI
+            - NARCOTIC
+          uniqueItems: true
+        scanned:
           type: array
           items:
             type: string

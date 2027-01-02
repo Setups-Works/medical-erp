@@ -68,6 +68,16 @@ test("says what to do when the sign-in needs a passkey, or there is no connectio
   expect(await screen.findByText(/Check the internet connection/)).toBeTruthy();
 });
 
+test("a server older than the app is named as the reason, not the password or the session", async () => {
+  await show(<LoginScreen />);
+  await type("Email or mobile", "owner@shop.example");
+  await type("Password", "right-password");
+  server.mockResolvedValueOnce(new Response(null, { status: 401 }));
+  await press("Sign in");
+  expect(await screen.findByText(/The Marunthagam server must be updated/)).toBeTruthy();
+  expect(screen.queryByText(/session has ended/)).toBeNull();
+});
+
 test("a locked app opens with the fingerprint and keeps the screen below", async () => {
   await session.start(answer(1), "owner@shop.example");
   session.setBiometrics(true);

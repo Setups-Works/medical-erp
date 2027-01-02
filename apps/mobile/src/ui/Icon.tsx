@@ -34,12 +34,15 @@ import X from "lucide-react-native/icons/x";
 import XCircle from "lucide-react-native/icons/circle-x";
 import BadgeCheck from "lucide-react-native/icons/badge-check";
 import Building from "lucide-react-native/icons/building-2";
+import Camera from "lucide-react-native/icons/camera";
 import Calendar from "lucide-react-native/icons/calendar-check";
 import Clipboard from "lucide-react-native/icons/clipboard-check";
 import FileText from "lucide-react-native/icons/file-text";
+import License from "lucide-react-native/icons/file-badge";
 import Package from "lucide-react-native/icons/package";
 import Return from "lucide-react-native/icons/undo-2";
 import Route from "lucide-react-native/icons/route";
+import Rocket from "lucide-react-native/icons/rocket";
 import Rupee from "lucide-react-native/icons/indian-rupee";
 import { type ColorName, useTheme } from "@/theme/ThemeProvider";
 
@@ -84,11 +87,14 @@ const ICONS = {
   "badge-check": BadgeCheck,
   building: Building,
   calendar: Calendar,
+  camera: Camera,
   clipboard: Clipboard,
   file: FileText,
+  licence: License,
   package: Package,
   "return": Return,
   route: Route,
+  rocket: Rocket,
   rupee: Rupee,
 } satisfies Record<string, LucideIcon>;
 

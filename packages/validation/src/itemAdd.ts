@@ -145,3 +145,87 @@ export const itemAddForm = z
     });
   });
 export type ItemAddForm = z.infer<typeof itemAddForm>;
+
+/** Add medicine starts empty; the nature is "Finished goods" until chosen, flags are on. */
+export const emptyAddForm: ItemAddForm = {
+  name: "", printName: "", marketedBy: "", code: "", brand: "", genericName: "", manufacturerName: "", department: "", nature: "GOODS",
+  categoryId: "", therapeuticClassId: "", storageConditionId: "", shelfLifeMonths: "", warrantyMonths: "",
+  barcodeEnabled: true, batchEnabled: true, remarks: "", composition: "", dosageForm: "", packType: "", packQuantity: "",
+  packLabel: "", packUnitId: "", looseUnitId: "", schedule: "", rxRequired: "UNSET", hsnCode: "", taxRateId: "",
+  taxInclusive: false, active: true, barcodes: [], generateBarcode: false,
+  purchaseDiscountPct: "", saleDiscountPct: "", maxDiscountPct: "", minMarkupPct: "", maxMarkupPct: "", commissionPct: "",
+  leadTimeDays: "", supplier1: "", supplier2: "", supplier3: "", defaultInWarehouseId: "", defaultOutWarehouseId: "",
+};
+
+/**
+ * A category, class or unit that isn't in the masters yet: the dropdown holds "NEW:<name>" instead of an id, and the API
+ * adds it with the medicine.
+ */
+const NEW_PREFIX = "NEW:";
+export const newMaster = (name: string) => `${NEW_PREFIX}${name}`;
+/** The name inside a "NEW:<name>" value, or undefined for an id or nothing. */
+export const newMasterName = (value: string | undefined) => (value?.startsWith(NEW_PREFIX) ? value.slice(NEW_PREFIX.length) : undefined);
+
+const blank = (s: string) => (s.trim() === "" ? undefined : s.trim());
+/** What a dropdown sends as an id: nothing when it holds a new name. */
+export const idOf = (s: string) => (newMasterName(s) === undefined ? blank(s) : undefined);
+
+/** The request the API takes: blank = not set, Rx UNSET = unknown, ids only when chosen. */
+export function formToCreateRequest(v: ItemAddForm) {
+  return {
+    name: v.name.trim(),
+    code: blank(v.code),
+    printName: blank(v.printName),
+    marketedBy: blank(v.marketedBy),
+    brand: blank(v.brand),
+    genericName: blank(v.genericName),
+    composition: blank(v.composition),
+    manufacturerName: blank(v.manufacturerName),
+    dosageForm: blank(v.dosageForm),
+    packType: blank(v.packType),
+    packQuantity: blank(v.packQuantity),
+    packLabel: blank(v.packLabel),
+    schedule: blank(v.schedule),
+    rxRequired: v.rxRequired === "UNSET" ? undefined : v.rxRequired === "YES",
+    hsnCode: blank(v.hsnCode),
+    active: v.active,
+    department: blank(v.department),
+    nature: blank(v.nature),
+    categoryId: idOf(v.categoryId),
+    categoryName: newMasterName(v.categoryId),
+    therapeuticClassId: idOf(v.therapeuticClassId),
+    therapeuticClassName: newMasterName(v.therapeuticClassId),
+    storageConditionId: blank(v.storageConditionId),
+    packUnitId: idOf(v.packUnitId),
+    packUnitName: newMasterName(v.packUnitId),
+    looseUnitId: blank(v.looseUnitId),
+    taxRateId: blank(v.taxRateId),
+    taxInclusive: v.taxInclusive,
+    shelfLifeMonths: blank(v.shelfLifeMonths) ? Number(v.shelfLifeMonths) : undefined,
+    warrantyMonths: blank(v.warrantyMonths) ? Number(v.warrantyMonths) : undefined,
+    barcodeEnabled: v.barcodeEnabled,
+    batchEnabled: v.batchEnabled,
+    remarks: blank(v.remarks),
+    barcodes: v.barcodes.map((b) => b.code.trim()).filter(Boolean),
+    generateBarcode: v.generateBarcode,
+    defaults: defaultsOf(v),
+  };
+}
+
+/** The price and stock defaults, or undefined when none were entered. Suppliers keep their order. */
+function defaultsOf(v: ItemAddForm) {
+  const suppliers = [v.supplier1, v.supplier2, v.supplier3].filter(Boolean);
+  const defaults = {
+    purchaseDiscountPct: blank(v.purchaseDiscountPct),
+    saleDiscountPct: blank(v.saleDiscountPct),
+    maxDiscountPct: blank(v.maxDiscountPct),
+    minMarkupPct: blank(v.minMarkupPct),
+    maxMarkupPct: blank(v.maxMarkupPct),
+    commissionPct: blank(v.commissionPct),
+    leadTimeDays: blank(v.leadTimeDays) ? Number(v.leadTimeDays) : undefined,
+    preferredSupplierIds: suppliers.length ? suppliers : undefined,
+    defaultInWarehouseId: blank(v.defaultInWarehouseId),
+    defaultOutWarehouseId: blank(v.defaultOutWarehouseId),
+  };
+  return Object.values(defaults).some((x) => x !== undefined) ? defaults : undefined;
+}

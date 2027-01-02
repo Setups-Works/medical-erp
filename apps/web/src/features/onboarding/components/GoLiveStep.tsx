@@ -6,7 +6,7 @@ import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { Checklist, Readiness } from "@marunthagam/api-client";
 import { Badge, Button, Callout, Card, Checkbox, DatePicker, Field, Icon, PageHeader, Skeleton, formatDate } from "@marunthagam/ui";
-import { goLiveStep } from "@marunthagam/validation";
+import { goLiveStep, READINESS_WORDS } from "@marunthagam/validation";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useChecklist, useGoLive, useReadiness } from "../queries";
 import { stepCopy, withSlash } from "../utils";
@@ -24,13 +24,9 @@ function fixLink(code: string | undefined, checklist: Checklist | undefined): { 
   return null;
 }
 
-function checkLabel(code: string | undefined, checklist: Checklist | undefined, message: string | undefined) {
+function checkLabel(code: string | undefined, message: string | undefined) {
   if (code?.startsWith("STEP_")) return `${stepCopy(code.slice(5)).title} complete`;
-  if (code === "LICENCES_VALID") return "Drug licences valid today";
-  if (code === "INVOICE_SERIES") return "Bill numbers ready for every branch";
-  if (code === "OWNER_EMAIL_VERIFIED") return "Owner's email confirmed";
-  void checklist;
-  return message ?? code ?? "";
+  return READINESS_WORDS[code ?? ""] ?? message ?? code ?? "";
 }
 
 /** /onboarding/go-live (AUT-13): readiness checks, each linked to its fix, then the go-live date. */
@@ -84,7 +80,7 @@ function Checks({ readiness, checklist }: { readiness: Readiness; checklist: Che
             return (
               <li key={c.code} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
                 {c.passed ? <Icon name="check-circle" className="text-success" label="Passed" /> : <Icon name="x" className="text-critical" label="Not yet" />}
-                <span className="flex-1 text-[13.5px] text-ink">{checkLabel(c.code, checklist, c.message)}</span>
+                <span className="flex-1 text-[13.5px] text-ink">{checkLabel(c.code, c.message)}</span>
                 {!c.passed && fix && (
                   <Link href={fix.href} className="text-[13px] font-medium text-ink underline-offset-4 hover:underline">
                     Fix

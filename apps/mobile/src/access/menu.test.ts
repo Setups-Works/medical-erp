@@ -77,8 +77,15 @@ test("the menu agrees with the plan: route, edition and permissions", () => {
     for (const p of entry.permissions) expect(screen.permissions).toContain(p);
   }
   // Not in the menu: for everyone, or opened from another screen.
-  const elsewhere = ["login", "home", "more", "alerts", "setup", "invoice", "order", "sync"];
+  const elsewhere = ["login", "home", "more", "alerts", "invoice", "order", "sync"];
   expect(plan.screens.map((s) => s.key).filter((k) => !elsewhere.includes(k)).sort()).toEqual(MENU.map((e) => e.key).sort());
+});
+
+test("the set-up is opened from Home, so it takes no place in the menu, and only the owner may be there", () => {
+  const owner = [...standardRoles.owner, "tenancy.onboarding.manage"];
+  expect(labels("RETAIL", owner)).toEqual(labels("RETAIL", standardRoles.owner));
+  expect(accessTo("/setup", may(owner), "RETAIL")).toBe("open");
+  expect(accessTo("/setup", may(standardRoles.pharmacist), "RETAIL")).toBe("denied");
 });
 
 test("a screen opened from another one belongs to its menu entry", () => {

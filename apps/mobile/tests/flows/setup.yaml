@@ -1,0 +1,91 @@
+appId: host.exp.Exponent
+name: Set up my shop, from a new account to a shop that is live
+---
+- runFlow: parts/open.yaml
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: newOwner
+- runFlow: parts/signed-in.yaml
+- tapOn: "Set up my shop.*"
+- assertVisible: "Confirm your details"
+- tapOn: "Continue"
+- tapOn: "Retail shop"
+- scrollUntilVisible:
+    element: "One branch"
+    centerElement: true
+- tapOn: "One branch"
+- scrollUntilVisible:
+    element: "Under 2,000"
+    centerElement: true
+- tapOn: "Under 2,000"
+- scrollUntilVisible:
+    element: "No software"
+    centerElement: true
+- tapOn: "No software"
+- tapOn: "Continue"
+- assertVisible: "Company and GSTIN"
+- tapOn:
+    text: "GSTIN"
+    index: 1
+- inputText: "33AAJCN0778N1ZZ"
+- pressKey: Enter
+- tapOn: "Fetch details from the GSTIN"
+- assertVisible: "Details filled from the GST portal.*"
+- tapOn: "Continue"
+- assertVisible: "Your drug licence"
+- tapOn:
+    text: "Licence number"
+    index: 1
+- inputText: "TN-20-0001"
+- pressKey: Enter
+- tapOn:
+    text: "Valid to"
+    index: 1
+- inputText: "31032029"
+- tapOn: "Your drug licence" # Puts the keyboard away.
+- tapOn:
+    text: "Name"
+    index: 1
+- inputText: "Kavya Test"
+- pressKey: Enter
+- scrollUntilVisible:
+    element: "Tamil Nadu"
+    centerElement: true
+- tapOn:
+    text: "Registration number"
+    index: 1
+- inputText: "TNPC-1"
+- pressKey: Enter
+- tapOn: "Tamil Nadu"
+- tapOn: "Continue"
+- assertVisible: "Your branch"
+- tapOn: "Continue"
+- assertVisible: "Bill numbers start again.*"
+- tapOn: "Continue"
+- assertVisible: ".*INV/HO/00001.*"
+- tapOn: "Continue"
+- assertVisible: "Step 5 of 6"
+- tapOn: "Add a medicine.*"
+- tapOn:
+    text: "Medicine name"
+    index: 1
+- inputText: "sampl"
+- assertVisible: "Samplol 650 Tablet.*"
+- tapOn: "Samplol 650 Tablet.*"
+- assertVisible: "Filled from the medicine reference.*"
+- tapOn:
+    text: "Add medicine"
+- assertVisible: "Samplol 650 Tablet is added.*"
+- tapOn: "Close"
+- tapOn: "Continue"
+- assertVisible: "Step 6 of 6"
+- tapOn: "I've checked the company.*"
+- tapOn:
+    text: "Go live"
+    index: 1
+- assertVisible: "Your shop is live.*"
+- tapOn: "Go to Home"
+- assertVisible: "Good .*, Kavya"
+- assertNotVisible: "Set up my shop.*"
+- runFlow: parts/sign-out.yaml

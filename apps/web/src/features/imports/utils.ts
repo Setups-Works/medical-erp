@@ -1,6 +1,7 @@
 import { format, parseISO } from "date-fns";
 import { formatFileSize, type Tint } from "@marunthagam/ui";
 import { isApiError, type ImportJobView, type ImportTypeView } from "@marunthagam/api-client";
+import { IMPORT_FILES as ACCEPT, IMPORT_MESSAGES, importFileProblem } from "@marunthagam/validation";
 import { problemMessage } from "@/lib/problem";
 
 export type JobStatus = ImportJobView["status"];
@@ -11,7 +12,7 @@ export const ANY = "ANY";
 export const JOB_PAGE_SIZE = 20;
 export const ROW_PAGE_SIZE = 50;
 /** File kinds the API accepts (it checks the content itself); the types' own size and row limits come from GET /types. */
-export const ACCEPT = ".csv,.xlsx";
+export { ACCEPT };
 export const POLL_MS = 1500;
 
 /** The job states, in the order the flow runs; the labels are what the person reads. */
@@ -48,38 +49,16 @@ export function resolveType(types: ImportTypeView[] | undefined, requested: stri
   return types.find((t) => t.type === requested) ?? types.find((t) => t.allowed) ?? types[0];
 }
 
-/** Why a file can't be sent, from the limits GET /types gave, or null when it can. The API still checks the content. */
-export function fileProblem(file: { name: string; size: number }, type: Pick<ImportTypeView, "maxFileBytes" | "label">): string | null {
-  const ext = file.name.toLowerCase().match(/\.[a-z0-9]+$/)?.[0] ?? "";
-  if (!ACCEPT.split(",").includes(ext)) return "Choose a CSV or Excel (.xlsx) file.";
-  if (file.size === 0) return "This file is empty.";
-  if (file.size > type.maxFileBytes) return `This file is ${formatFileSize(file.size)}. The limit is ${formatFileSize(type.maxFileBytes)}. Split it into smaller files.`;
-  return null;
-}
+/** Why a file can't be sent, or null when it can. */
+export const fileProblem = (file: { name: string; size: number }, type: Pick<ImportTypeView, "maxFileBytes" | "label">) => importFileProblem(file, type.maxFileBytes, formatFileSize);
 
 /** First file out of a drop or a picker, or null. */
 export const firstFile = (files: FileList | null | undefined): File | null => files?.item(0) ?? null;
 
-const MESSAGES: Record<string, string> = {
-  IMPORTS_COLUMNS_MISSING: "The file is missing a required column. Download the template and use its column names.",
-  IMPORTS_COLUMN_DUPLICATED: "A column appears twice in the file. Keep each column once.",
-  IMPORTS_TOO_MANY_ROWS: "This file has more rows than one import allows. Split it into smaller files.",
-  IMPORTS_FILE_EMPTY: "This file has no rows to import.",
-  IMPORTS_FILE_UNREADABLE: "We couldn't read this file. Save it as CSV (UTF-8) or Excel (.xlsx) and try again.",
-  FILES_TOO_LARGE: "This file is too large. Split it into smaller files.",
-  FILES_TYPE_NOT_ALLOWED: "Choose a CSV or Excel (.xlsx) file.",
-  IMPORTS_STATE_CONFLICT: "This import has already moved on. Reload to see where it is now.",
-  IMPORTS_NO_VALID_ROWS: "There are no valid rows to import. Fix the errors and upload the file again.",
-  IMPORTS_BUSY: "Many imports are running right now. Wait a minute and try again.",
-  IMPORTS_JOB_NOT_FOUND: "We couldn't find this import.",
-  COMMON_VERSION_CONFLICT: "Someone else changed this import. Reload to see the latest, then try again.",
-  COMMON_PRECONDITION_REQUIRED: "Reload the page and try again.",
-};
-
 /** Problem Details → friendly words; the API's own text is used when it has one and we have none. */
 export function importMessage(error: unknown, fallback: string): string {
   if (isApiError(error)) {
-    const own = MESSAGES[error.code];
+    const own = IMPORT_MESSAGES[error.code];
     if (own) return own;
   }
   return problemMessage(error, fallback);

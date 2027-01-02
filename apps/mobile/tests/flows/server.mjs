@@ -5,6 +5,7 @@
  */
 import { createServer } from "node:http";
 import { customRoles, standardRoles } from "../support/roles.ts";
+import { setUpAnswers } from "./setUpServer.mjs";
 
 const ROLES = { ...standardRoles, ...customRoles };
 const WHOLESALE = ["salesRep", "distributorManager", "deliveryPerson"];
@@ -17,16 +18,19 @@ export function startServer(port) {
     idleMinutes: 0,
     user: { id: role, tenantId: "flows", fullName: "Kavya Test", email: `${role}@shop.example`, roles: [] },
   });
+  const setUp = setUpAnswers();
   const answers = {
+    ...setUp.answers,
     "POST /api/v1/auth/app/login": ({ body }) => {
       const role = body.identifier.split("@")[0];
       const known = Object.keys(ROLES).find((r) => r.toLowerCase() === role.toLowerCase());
+      if (known === "newOwner") setUp.startAgain();
       return known && body.password !== "wrong-password" ? [200, session(known)] : [401, { code: "AUTH_INVALID_CREDENTIALS", detail: "Email, mobile or password is wrong." }];
     },
     "GET /api/v1/auth/signup/options": () => [200, { open: true, states: [{ code: "33", name: "Tamil Nadu", kind: "STATE" }, { code: "32", name: "Kerala", kind: "STATE" }], startOptions: ["TRIAL", "DEMO"], termsVersion: "1", minPasswordLength: 10 }],
     "POST /api/v1/auth/signup": () => [201, {}],
     "POST /api/v1/auth/password/forgot": () => [202],
-    "GET /api/v1/onboarding": () => [200, { live: true }],
+    "GET /api/v1/onboarding": ({ role }) => [200, role === "newOwner" ? setUp.checklist() : { live: true }],
     "POST /api/v1/auth/app/refresh": ({ body }) => (ROLES[body.refreshToken] ? [200, session(body.refreshToken)] : [401, {}]),
     "POST /api/v1/auth/app/logout": () => [204],
     "GET /api/v1/auth/me": ({ role }) => [200, { permissions: ROLES[role] ?? [] }],

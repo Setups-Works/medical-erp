@@ -15,7 +15,7 @@ name: Create a new shop
 - tapOn:
     text: "Email"
     index: 1
-- inputText: owner@shop.example
+- inputText: newOwner@shop.example
 - pressKey: Enter
 - tapOn: "Show password" # Hidden, the iPhone suggests its own password in place of the typed one.
 - tapOn:
@@ -35,5 +35,7 @@ name: Create a new shop
 - tapOn: "I accept.*"
 - tapOn: "Create account"
 - runFlow: parts/signed-in.yaml
+- assertVisible: "Confirm your details" # A new shop is set up first.
+- tapOn: "Home"
 - assertVisible: "Good .*, Kavya"
 - runFlow: parts/sign-out.yaml

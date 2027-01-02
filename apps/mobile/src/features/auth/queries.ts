@@ -4,13 +4,18 @@ import type { LoginRequest } from "@marunthagam/validation";
 import { api } from "@/api/client";
 import { problemMessage } from "@/api/problem";
 import { session } from "@/api/session";
+import { startWith } from "@/features/setup/steps";
 import { canUseBiometrics } from "./biometrics";
 
-/** A sign-in that was refused, in words. A passkey can't be used in the app yet. */
-export const signInProblem = (error: unknown) =>
-  isApiError(error) && error.code === "AUTH_STEP_UP_REQUIRED"
-    ? "Your business asks for a passkey for this sign-in, and the app can't use one yet. Sign in on the web, or ask the business owner."
-    : problemMessage(error, "Couldn't sign in. Try again.");
+/**
+ * A sign-in that was refused, in words. A passkey can't be used in the app yet. A 401 without a reason comes from a server that doesn't
+ * know the app's sign-in: it is older than the app. The usual words for it, "Your session has ended", would be wrong here.
+ */
+export function signInProblem(error: unknown) {
+  if (isApiError(error) && error.code === "AUTH_STEP_UP_REQUIRED") return "Your business asks for a passkey for this sign-in, and the app can't use one yet. Sign in on the web, or ask the business owner.";
+  if (isApiError(error) && error.code === "HTTP_401") return "The Marunthagam server must be updated before you can sign in with the app. Your password is not the problem. Until then, sign in on the web.";
+  return problemMessage(error, "Couldn't sign in. Try again.");
+}
 
 /** Ends a session on the server. Without a connection it stays there until it expires, or until Sign out everywhere. */
 const endOnServer = (refreshToken: string) => api.post("/api/v1/auth/app/logout", { body: { refreshToken } }).catch(() => undefined);
@@ -42,6 +47,7 @@ export const useSignup = () =>
       const tokens = await api.post("/api/v1/auth/app/login", { body: { identifier: body.email, password: body.password } }).catch(() => {
         throw new AccountReady();
       });
+      startWith("/setup"); // A new shop has nothing yet: the set-up opens first.
       await session.start(tokens, body.email);
     },
   });

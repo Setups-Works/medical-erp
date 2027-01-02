@@ -148,7 +148,7 @@ For a shop with no computer: from a new account to the first bill without a lapt
   - Add company, licence and branch
   - Import medicines or add them one by one
   - Go live
-- **Permissions:** signed in
+- **Permissions:** `tenancy.onboarding.manage`
 - **API:** `/auth/signup`, `/onboarding`, `/onboarding/company`, `/onboarding/licences`, `/onboarding/branches`, `/onboarding/go-live`
 - **Without a connection:** Online only
 - **Stays on the computer:** Books set-up, moving data from another program, devices
