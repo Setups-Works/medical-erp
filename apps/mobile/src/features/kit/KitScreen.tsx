@@ -2,6 +2,11 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, ConfirmSheet, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Sheet, Skeleton, StatStrip, StatusText, Text, Wordmark, useToast } from "@/ui";
+import type { Scanned } from "@marunthagam/validation";
+import { ScanSheet } from "@/devices/ScanSheet";
+import { useOpen } from "@/devices/open";
+import { phonePrinter } from "@/devices/phonePrinter";
+import { receiptLines } from "@marunthagam/ui/receipt";
 import { ThemeProvider, type Tint } from "@/theme/ThemeProvider";
 import { light } from "@/theme/tokens";
 
@@ -12,6 +17,12 @@ const BAR: BarItem[] = [
   { key: "customers", label: "Customers", icon: "users", attention: true },
   { key: "more", label: "More", icon: "menu" },
 ];
+
+const SAMPLE = {
+  letterhead: { tradeName: "Sample Medicals", branchAddress: "1 Sample Road, Chennai" },
+  invoice: { docNo: "INV/26-27/000001", docDate: "2026-12-24", paymentMode: "Cash", lines: [{ itemName: "Sample tablets 500 mg", batchNo: "B12", qty: "2.0000", rate: "15.0000", lineTotal: "30.0000" }], totals: { gross: "30.0000", taxable: "26.7900", tax: "3.2100", net: "30.0000" } },
+};
+const said = ({ codes, batchNo, expiryMonth }: Scanned) => [`Code ${codes[0]}`, batchNo && `batch ${batchNo}`, expiryMonth && `expires ${expiryMonth}`].filter(Boolean).join(", ");
 
 /** Every part of the design kit on one screen, to look at on a phone. Development builds only; all data is made up. */
 export function KitScreen() {
@@ -31,6 +42,9 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
   const [qty, setQty] = useState(2);
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [scanned, setScanned] = useState("");
+  const other = useOpen();
 
   return (
     <View style={styles.fill}>
@@ -117,6 +131,18 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           </View>
         </Section>
 
+        <Section title="Scan, print and open">
+          {scanned ? <Callout tone="success">{scanned}</Callout> : null}
+          <View style={styles.wrap}>
+            <Button variant="outline" icon="scan" title="Scan a pack" onPress={() => setScanning(true)} />
+            <Button variant="outline" icon="printer" title="Print a receipt" onPress={() => void phonePrinter().print({ lines: receiptLines(SAMPLE, null, 32), columns: 32 }).catch((e: Error) => toast({ text: e.message, tone: "critical" }))} />
+            <Button variant="outline" title="Pay by UPI" onPress={() => void other.upi("upi://pay?pa=sample@bank&pn=Sample&am=1.00&cu=INR")} />
+            <Button variant="outline" title="Call" onPress={() => void other.call("044 0000 0000")} />
+            <Button variant="outline" title="Map" onPress={() => void other.map({ address: "Chennai Central" })} />
+            <Button variant="outline" title="WhatsApp" onPress={() => void other.whatsapp("Sample message")} />
+          </View>
+        </Section>
+
         <Section title="Empty and loading">
           <Card><Empty title="No orders today." action={<Button title="New order" icon="plus" />} /></Card>
           <Skeleton width="60%" />
@@ -140,6 +166,7 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           <ListRow code title="PC5614" sub="Expires 02/28 · 120 strips" right={<Amount value="30" />} onPress={() => undefined} />
         </Card>
       </Sheet>
+      <ScanSheet open={scanning} onClose={() => setScanning(false)} onCode={(c) => setScanned(said(c))} />
       <ConfirmSheet open={asking} onClose={() => setAsking(false)} title="Sign out everywhere?" description="You are signed out on every phone, browser and computer." action="Sign out of all devices" onConfirm={() => undefined} />
     </View>
   );

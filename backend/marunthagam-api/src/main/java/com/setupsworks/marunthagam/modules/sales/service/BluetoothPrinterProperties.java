@@ -3,6 +3,8 @@ package com.setupsworks.marunthagam.modules.sales.service;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.sales.dto.response.PosBluetoothPrinterResponse;
+
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
@@ -28,6 +30,10 @@ public record BluetoothPrinterProperties(@DefaultValue List<String> services, @D
         if (columns.isEmpty() || columns.stream().anyMatch(c -> c < 24 || c > 64)) {
             throw new IllegalArgumentException("meno.sales.bluetooth-printer.columns must be 24 to 64");
         }
+    }
+
+    PosBluetoothPrinterResponse response() {
+        return new PosBluetoothPrinterResponse(services, characteristics, chunkBytes, chunkPauseMs, columns);
     }
 
     /** A bad id stops the start, not the first print. */

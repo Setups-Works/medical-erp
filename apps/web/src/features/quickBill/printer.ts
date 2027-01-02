@@ -2,10 +2,11 @@
  * A Bluetooth receipt printer from the phone's browser (MOB-06): Web Bluetooth and ESC/POS. Which services and
  * characteristics a printer may use, how much is written at a time and the paper widths come from the server's
  * configuration (ADR-0031). The desktop counter prints through the operating system instead.
+ * The receipt and its bytes are shared with the phone app: `@marunthagam/ui/receipt`.
  */
 import type { PosOptions } from "@marunthagam/api-client";
 import { appBridge } from "@/lib/publicAddress";
-import type { ReceiptLine } from "./receipt";
+import { chunks } from "@marunthagam/ui/receipt";
 
 export type PrinterConfig = NonNullable<PosOptions["bluetoothPrinter"]>;
 
@@ -18,27 +19,6 @@ type Bluetooth = { requestDevice: (options: { acceptAllDevices: boolean; optiona
 
 const bluetooth = () => (typeof navigator === "undefined" ? undefined : (navigator as unknown as { bluetooth?: Bluetooth }).bluetooth);
 export const bluetoothSupported = () => Boolean(bluetooth()) && !appBridge()?.isDesktop;
-
-const ESC = 0x1b;
-const GS = 0x1d;
-
-/** Initialise, the lines with their alignment and weight, then feed and a partial cut (ignored where there is no cutter). */
-export function escposReceipt(lines: ReceiptLine[]): Uint8Array {
-  const bytes: number[] = [ESC, 0x40];
-  for (const line of lines) {
-    bytes.push(ESC, 0x61, line.center ? 1 : 0, ESC, 0x45, line.bold ? 1 : 0);
-    for (const c of line.text) bytes.push(c.charCodeAt(0) < 0x80 ? c.charCodeAt(0) : 0x3f);
-    bytes.push(0x0a);
-  }
-  bytes.push(ESC, 0x61, 0, ESC, 0x45, 0, 0x0a, 0x0a, 0x0a, GS, 0x56, 0x42, 0x00);
-  return Uint8Array.from(bytes);
-}
-
-export function chunks(bytes: Uint8Array, size: number): Uint8Array[] {
-  const out: Uint8Array[] = [];
-  for (let at = 0; at < bytes.length; at += size) out.push(bytes.slice(at, at + size));
-  return out;
-}
 
 export class PrinterError extends Error {}
 

@@ -1,5 +1,5 @@
 import type { InventoryTile, StockLine } from "@marunthagam/api-client";
-import { formatCount, formatMoney, type Tint } from "@marunthagam/ui";
+import { formatCount, formatMoney, formatQty, type Tint } from "@marunthagam/ui";
 import { MIN_SEARCH } from "@/features/catalog/utils";
 import type { BatchStatus, StockView } from "./queries";
 
@@ -97,18 +97,7 @@ export function parseStockView(raw: string | null | undefined): StockView {
   return STOCK_VIEW_OPTIONS.find((o) => o.value === raw)?.value ?? "ALL";
 }
 
-/** A 4-dp quantity string without trailing zeros: "120.0000" -> "120", "12.5000" -> "12.5", "-3.0000" -> "-3". String work only. */
-export function formatQty(qty: string | null | undefined): string {
-  if (qty === null || qty === undefined || qty.trim() === "") return "";
-  const m = /^(-?)(\d+)(?:\.(\d+))?$/.exec(qty.trim());
-  if (!m) return qty;
-  const [, sign, whole = "0", frac = ""] = m;
-  const trimmed = frac.replace(/0+$/, "");
-  const intPart = whole.replace(/^0+(?=\d)/, "");
-  const grouped = intPart.length > 3 ? intPart.slice(0, -3).replace(/\B(?=(\d{2})+(?!\d))/g, ",") + "," + intPart.slice(-3) : intPart;
-  const isZero = intPart === "0" && trimmed === "";
-  return `${sign && !isZero ? "−" : ""}${grouped}${trimmed ? `.${trimmed}` : ""}`;
-}
+export { formatQty };
 
 /** A movement's signed quantity: "+120" for stock in, "−3" for stock out (a real minus sign, as formatMoney uses). */
 export function signedQty(qty: string | null | undefined): string {

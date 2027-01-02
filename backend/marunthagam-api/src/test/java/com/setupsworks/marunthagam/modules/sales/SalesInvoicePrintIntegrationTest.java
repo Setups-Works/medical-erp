@@ -94,6 +94,48 @@ class SalesInvoicePrintIntegrationTest {
     }
 
     @Test
+    void thePdfToShareOrPrintMarksADuplicateAndKeepsToItsBusiness() throws Exception {
+        SignedUp owner = CrossTenantSupport.signUp(mvc, "sprintdl", "items-terms");
+        SignedUp other = CrossTenantSupport.signUp(mvc, "sprintdlx", "items-terms");
+        Books books = books(owner);
+        UUID inv = invoice(owner, books, "INV/DL1", "POSTED");
+        String pdf = BASE + inv + "/pdf";
+
+        var shared = call(get(pdf), owner).andExpect(status().isOk()).andReturn().getResponse();
+        org.assertj.core.api.Assertions.assertThat(shared.getContentType()).isEqualTo("application/pdf");
+        org.assertj.core.api.Assertions.assertThat(shared.getHeader("Content-Disposition")).contains("Bill-INV-DL1.pdf");
+        org.assertj.core.api.Assertions.assertThat(text(shared.getContentAsByteArray())).contains("INV/DL1").doesNotContain("DUPLICATE");
+
+        // A copy that was never printed is not handed out.
+        call(get(pdf).param("copyNo", "1"), owner).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("SALES_PRINT_COPY_NOT_FOUND"));
+        for (int n = 1; n <= 2; n++) {
+            call(post(BASE + inv + "/prints").contentType(MediaType.APPLICATION_JSON).content("{\"template\":\"A4\"}"), owner)
+                    .andExpect(status().isCreated());
+        }
+        org.assertj.core.api.Assertions.assertThat(text(call(get(pdf).param("copyNo", "1"), owner).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray())).doesNotContain("DUPLICATE");
+        org.assertj.core.api.Assertions.assertThat(text(call(get(pdf).param("copyNo", "2"), owner).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray())).contains("DUPLICATE COPY 2 - Reprinted by ");
+
+        call(get(pdf), other).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("SALES_INVOICE_NOT_FOUND"));
+        call(get(BASE + invoice(owner, books, "INV/DL2", "DRAFT") + "/pdf"), owner).andExpect(status().isNotFound());
+        call(get(BASE + invoice(owner, books, "INV/DL3", "CANCELLED") + "/pdf"), owner).andExpect(status().isUnprocessableEntity())
+                .andExpect(jsonPath("$.code").value("SALES_PRINT_NOT_POSTED"));
+        mvc.perform(get(pdf).header("Authorization", staffBearer(owner, "ACCOUNTANT"))).andExpect(status().isForbidden());
+
+        // The phone app finds a receipt printer by the ids in the configuration.
+        call(get(BASE + inv + "/print"), owner).andExpect(jsonPath("$.bluetoothPrinter.services").isNotEmpty())
+                .andExpect(jsonPath("$.bluetoothPrinter.columns[0]").value(32)).andExpect(jsonPath("$.webAddress").isNotEmpty());
+    }
+
+    private static String text(byte[] content) throws java.io.IOException {
+        try (var pdf = org.apache.pdfbox.Loader.loadPDF(content)) {
+            return new org.apache.pdfbox.text.PDFTextStripper().getText(pdf);
+        }
+    }
+
+    @Test
     void originalThenDuplicateCopiesAreCountedMarkedAndAudited() throws Exception {
         SignedUp owner = CrossTenantSupport.signUp(mvc, "sprintown", "items-terms");
         Books books = books(owner);

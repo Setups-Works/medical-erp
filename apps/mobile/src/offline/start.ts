@@ -2,6 +2,7 @@ import { addNetworkStateListener } from "expo-network";
 import { AppState } from "react-native";
 import { queryClient } from "@/api/queryClient";
 import { session } from "@/api/session";
+import { clearPapers } from "@/devices/papers";
 import { dropCopiesOfOthers } from "./copies";
 import { outbox } from "./outbox";
 
@@ -19,6 +20,7 @@ export function startOffline() {
     const now = `${status} ${person?.id ?? ""}`;
     if (now === before) return;
     before = now;
+    clearPapers();
     quietly(dropCopiesOfOthers);
     quietly(outbox.reload);
   };

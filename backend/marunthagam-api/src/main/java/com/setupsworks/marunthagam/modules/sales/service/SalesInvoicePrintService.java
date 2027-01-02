@@ -78,11 +78,15 @@ public class SalesInvoicePrintService {
     private final PrintDesignService designs;
     private final PracticeCompanies practice;
     private final TradeInvoiceFacts trade;
+    private final BluetoothPrinterProperties bluetoothPrinter;
+    private final SalesPrintProperties properties;
 
     SalesInvoicePrintService(SalesInvoiceService invoices, SalesInvoiceRepository invoiceRows, InvoiceReadRepository reads,
             InvoiceReferenceRepository references, SalesPrintLogRepository prints, SalesPrintMapper mapper,
             AuditRecorder audit, Clock clock, SettingsFacade settings, PrintDesignService designs,
-            PracticeCompanies practice, TradeInvoiceFacts trade) {
+            PracticeCompanies practice, TradeInvoiceFacts trade, BluetoothPrinterProperties bluetoothPrinter, SalesPrintProperties properties) {
+        this.properties = properties;
+        this.bluetoothPrinter = bluetoothPrinter;
         this.trade = trade;
         this.practice = practice;
         this.designs = designs;
@@ -112,7 +116,7 @@ public class SalesInvoicePrintService {
                 settings.text("invoice.bank_details"), settings.text("invoice.declaration"));
         return new SalesPrintViewResponse(inv, l, wording, upiUri(settings.text("invoice.upi_id"), l.companyName(), inv), einvoice(tenantId, id),
                 designs.effective("SALES_INVOICE"), invoices.printTemplates(), inv.printTemplate(), invoice.getVerifyToken(), last, last + 1,
-                taxSummary(inv, trade.taxedCharges(tenantId, inv)), history, practice.isPractice(tenantId), trade.of(tenantId, inv));
+                taxSummary(inv, trade.taxedCharges(tenantId, inv)), history, practice.isPractice(tenantId), trade.of(tenantId, inv), bluetoothPrinter.response(), properties.webAddress());
     }
 
     SalesPrintLetterheadResponse letterhead(UUID tenantId, UUID id) {
@@ -248,11 +252,11 @@ public class SalesInvoicePrintService {
         }
     }
 
-    private static MarunthagamException notFound() {
+    static MarunthagamException notFound() {
         return new MarunthagamException(ErrorKind.NOT_FOUND, "SALES_INVOICE_NOT_FOUND", "This invoice doesn't exist.");
     }
 
-    private static MarunthagamException notPosted() {
+    static MarunthagamException notPosted() {
         return new MarunthagamException(ErrorKind.RULE_VIOLATION, "SALES_PRINT_NOT_POSTED",
                 "Only a posted invoice can be printed. A cancelled invoice is reversed by its credit note.");
     }

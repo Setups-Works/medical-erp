@@ -4,6 +4,8 @@ import { readProfile } from "./src/config/profile";
 
 const profile = readProfile(process.env);
 const INK = "#242424"; // the icon's own background, as on the desktop app
+const CAMERA = "Marunthagam reads the barcode on a pack with the camera. No picture is kept.";
+const BLUETOOTH = "Marunthagam prints bills on your receipt printer over Bluetooth.";
 const FACE_ID = "Unlock Marunthagam with your face instead of your password.";
 
 const config: ExpoConfig = {
@@ -27,6 +29,9 @@ const config: ExpoConfig = {
     // Encrypted (SQLCipher) in our own builds; Expo Go has the plain one, and src/offline/database.ts then keeps nothing on the phone.
     ["expo-sqlite", { useSQLCipher: true }],
     ["expo-local-authentication", { faceIDPermission: FACE_ID }],
+    ["expo-camera", { cameraPermission: CAMERA, microphonePermission: false, recordAudioAndroid: false }],
+    // Not in Expo Go: src/devices/bluetooth.ts loads it only where it exists.
+    ["react-native-ble-manager", { bluetoothAlwaysPermission: BLUETOOTH, neverForLocation: true }],
   ],
   experiments: { typedRoutes: true },
   extra: { profile: profile.key, apiUrl: profile.apiUrl },

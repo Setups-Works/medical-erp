@@ -28,3 +28,5 @@ const slot = (name: string) => {
 export const secureStore = slot("session");
 /** The key of the encrypted database (src/offline/database.ts). It outlives a sign-out: work not sent yet is encrypted with it. */
 export const databaseKey = slot("database");
+/** The receipt printer used last (src/devices/printer.ts). No secret; it only has to stay on this phone. */
+export const printerStore = slot("printer");
