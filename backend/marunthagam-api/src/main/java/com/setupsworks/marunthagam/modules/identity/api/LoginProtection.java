@@ -19,6 +19,9 @@ public interface LoginProtection {
     /** Holds a refresh to the business's idle and total session limits (PLT-35); throws a 401 MarunthagamException when it is past one. {@code startedAt} is when the sign-in began, {@code lastUsedAt} when it was last used. */
     void enforceSessionLimits(UUID tenantId, java.time.Instant startedAt, java.time.Instant lastUsedAt);
 
+    /** The business's idle limit in minutes (0 = none), for a client that locks itself. */
+    int idleMinutes(UUID tenantId);
+
     /** Checks the passkey's answer to a step-up; returns the account to sign in. Throws a 401 MarunthagamException when it does not hold. */
     LoginAccount verifyStepUp(UUID challengeId, String credentialId, String clientData, String authenticatorData, String signature);
 }

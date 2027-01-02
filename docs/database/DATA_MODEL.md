@@ -98,7 +98,7 @@ erDiagram
 - `invitation(id, tenant_id, full_name, email null lower-case, mobile null E.164, role_code → role, status[PENDING|ACCEPTED|REVOKED], token_hash unique (SHA-256), expires_at, sent_at, send_count, accepted_user_id, accepted_at, revoked_at, audit cols, version)` — built (V202611271200), RLS; CHECK email or mobile; one PENDING per email / mobile per tenant (partial unique indexes); "expired" = PENDING past expires_at (AUT-09, PLT-06)
 - `invitation_branch(invitation_id, tenant_id, branch_id → branch)` — built (V202611271200), RLS; branches the person will work at (becomes `user_branch` on acceptance)
 - `password_reset(id, tenant_id, user_id, token_hash unique (SHA-256), expires_at, used_at, requested_ip, version)` — built (V202611262600), RLS; newest link only, single use (AUT-01)
-- `refresh_token(id, tenant_id, user_id, token_hash unique (SHA-256), family_id, expires_at, revoked_at, replaced_by_id, created_by_ip, user_agent, version)` — reuse of a rotated token revokes the family
+- `refresh_token(id, tenant_id, user_id, token_hash unique (SHA-256), family_id, expires_at, revoked_at, replaced_by_id, created_by_ip, user_agent, channel (WEB cookie or APP secure store), version)` — reuse of a rotated token revokes the family
 - RLS on these tables is built (#7, V202611262100); login, refresh, logout, sign-up, email-link verification and the bootstrap run with `app.rls_bypass` (TenantContext.callAsSystem), nothing else
 
 ### catalog

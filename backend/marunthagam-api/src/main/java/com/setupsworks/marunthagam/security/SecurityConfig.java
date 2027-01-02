@@ -62,7 +62,7 @@ class SecurityConfig {
                 .formLogin(f -> f.disable())
                 .authorizeHttpRequests(auth -> { if (separateManagementPort) { auth.requestMatchers("/actuator/prometheus").permitAll(); } auth
                         .requestMatchers(HttpMethod.POST, "/api/v1/auth/login", "/api/v1/auth/refresh",
-                                "/api/v1/auth/logout", "/api/v1/auth/step-up", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
+                                "/api/v1/auth/logout", "/api/v1/auth/app/login", "/api/v1/auth/app/refresh", "/api/v1/auth/app/logout", "/api/v1/auth/step-up", "/api/v1/auth/signup", "/api/v1/auth/verify-email",
                                 "/api/v1/auth/password/forgot", "/api/v1/auth/password/reset", "/api/v1/auth/sso/saml/*/acs").permitAll()
                         // Single sign-on (PLT-33): nobody is signed in until the identity provider answers.
                         .requestMatchers(HttpMethod.GET, "/api/v1/auth/sso/*/start", "/api/v1/auth/sso/oidc/callback", "/api/v1/auth/sso/saml/*/metadata").permitAll()

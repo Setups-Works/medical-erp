@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Sheet, Skeleton, StatStrip, StatusText, Text, Wordmark, useToast } from "@/ui";
+import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, ConfirmSheet, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Sheet, Skeleton, StatStrip, StatusText, Text, Wordmark, useToast } from "@/ui";
 import { ThemeProvider, type Tint } from "@/theme/ThemeProvider";
 import { light } from "@/theme/tokens";
 
@@ -30,6 +30,7 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
   const [search, setSearch] = useState("");
   const [qty, setQty] = useState(2);
   const [open, setOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
 
   return (
     <View style={styles.fill}>
@@ -111,6 +112,7 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           <Callout tone="critical">Couldn’t save the bill. Try again.</Callout>
           <View style={styles.wrap}>
             <Button variant="outline" title="Open a sheet" onPress={() => setOpen(true)} />
+            <Button variant="outline" title="Ask before signing out" onPress={() => setAsking(true)} />
             <Button variant="outline" title="Show a message" onPress={() => toast({ text: "Row removed", action: { title: "Undo", onPress: () => undefined } })} />
           </View>
         </Section>
@@ -138,6 +140,7 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           <ListRow code title="PC5614" sub="Expires 02/28 · 120 strips" right={<Amount value="30" />} onPress={() => undefined} />
         </Card>
       </Sheet>
+      <ConfirmSheet open={asking} onClose={() => setAsking(false)} title="Sign out everywhere?" description="You are signed out on every phone, browser and computer." action="Sign out of all devices" onConfirm={() => undefined} />
     </View>
   );
 }

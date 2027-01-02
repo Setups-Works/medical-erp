@@ -4,6 +4,7 @@ import { readProfile } from "./src/config/profile";
 
 const profile = readProfile(process.env);
 const INK = "#242424"; // the icon's own background, as on the desktop app
+const FACE_ID = "Unlock Marunthagam with your face instead of your password.";
 
 const config: ExpoConfig = {
   name: profile.name,
@@ -19,7 +20,12 @@ const config: ExpoConfig = {
     package: profile.appId,
     adaptiveIcon: { backgroundColor: INK, foregroundImage: "./assets/icon-mark.png", monochromeImage: "./assets/icon-mark.png" },
   },
-  plugins: ["expo-router", ["expo-splash-screen", { backgroundColor: INK, image: "./assets/icon-mark.png", imageWidth: 200 }]],
+  plugins: [
+    "expo-router",
+    ["expo-splash-screen", { backgroundColor: INK, image: "./assets/icon-mark.png", imageWidth: 200 }],
+    ["expo-secure-store", { configureAndroidBackup: true, faceIDPermission: FACE_ID }],
+    ["expo-local-authentication", { faceIDPermission: FACE_ID }],
+  ],
   experiments: { typedRoutes: true },
   extra: { profile: profile.key, apiUrl: profile.apiUrl },
 };

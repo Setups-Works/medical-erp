@@ -2110,6 +2110,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/app/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in on the phone app
+         * @description Like /auth/login, with the refresh token in the body and no cookie. idleMinutes is the business's idle limit (0 = none): the app locks after it.
+         */
+        post: operations["login_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/logout": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign out on the phone app
+         * @description Ends the session behind this refresh token.
+         */
+        post: operations["logout_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/app/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Get a new access token on the phone app
+         * @description Takes the refresh token from the body, rotates it and returns the next one. Sending an old one again ends the session.
+         */
+        post: operations["refresh_1"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -25226,6 +25286,22 @@ export interface components {
             expires_in?: number;
             scope?: string;
             token_type?: string;
+        };
+        AppRefreshRequest: {
+            refreshToken: string;
+        };
+        AppSessionResponse: {
+            accessToken?: string;
+            /** Format: int64 */
+            expiresIn?: number;
+            /** Format: int32 */
+            idleMinutes?: number;
+            licenseCertificate?: string;
+            /** Format: date-time */
+            refreshExpiresAt?: string;
+            refreshToken?: string;
+            tokenType?: string;
+            user?: components["schemas"]["UserView"];
         };
         ApprovalDecisionRequest: {
             approve: boolean;
@@ -52428,6 +52504,121 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditStreamCreated"];
+                };
+            };
+        };
+    };
+    login_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LoginRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSessionResponse"];
+                };
+            };
+            /** @description AUTH_INVALID_CREDENTIALS, or AUTH_STEP_UP_REQUIRED when this sign-in needs a passkey */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUTH_ACCOUNT_DISABLED, AUTH_SSO_REQUIRED, or AUTH_APP_ONLY for a browser */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUTH_LOCKED after too many wrong passwords */
+            423: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+        };
+    };
+    logout_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description Signed out (also when already signed out) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    refresh_1: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppRefreshRequest"];
+            };
+        };
+        responses: {
+            /** @description New tokens issued */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppSessionResponse"];
+                };
+            };
+            /** @description AUTH_REFRESH_INVALID (also a browser's token), AUTH_REFRESH_REUSED, AUTH_SESSION_IDLE or AUTH_SESSION_TOO_LONG */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
+                };
+            };
+            /** @description AUTH_APP_ONLY for a browser */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["ProblemDetail"];
                 };
             };
         };

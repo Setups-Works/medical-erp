@@ -36,6 +36,7 @@ export function Field({ label, hint, error, required, optional, children }: { la
 }
 
 export type InputProps = Omit<TextInputProps, "style" | "placeholderTextColor"> & {
+  ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
   /** Inside the left edge, such as "+91". */
   prefix?: React.ReactNode;
   /** Inside the right edge, such as a clear button. */
