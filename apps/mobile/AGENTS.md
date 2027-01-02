@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02) and sign-in (MF-03) exist; the menu and screens come next.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03) and the menu (MF-04) exist; offline data and the screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -60,15 +60,25 @@ Add a row here with each pull request.
 |---|---|---|
 | MF-01 App shell | Built, not checked on a real phone | Expo SDK 58. Build settings: `src/config/profile.js`. |
 | MF-02 Design kit | Built, not checked on a real phone or on Android | `src/ui` (import from `@/ui`), `src/theme`. See every part: sign-in screen → Open the design kit (`/kit`, development builds only) |
-| MF-03 Sign-in and session | Built, not checked on a real phone; tech lead review open | `src/api/session.ts`, `src/features/auth`. My account is the first screen until MF-04 brings the menu. |
+| MF-03 Sign-in and session | Built, not checked on a real phone; tech lead review open | `src/api/session.ts`, `src/features/auth`. |
+| MF-04 Menu and home | Built, not checked on a real phone or on Android | `src/access`, `src/features/home`, `src/features/more`. The screens behind the menu are still to come: they show "not in the app yet". |
+
+## Menu and access
+
+- **A new screen takes three edits:** its file in `app/(app)`, its name in `SCREENS` and `built: true` on its entry, both in `src/access/menu.ts`. Forget one and `menuFiles.test.js` fails (the router shows an empty page for a file that is not in `SCREENS`).
+- Test builds show the whole menu, with "Soon" on what is not built. A production build offers only entries with `built: true`.
+- The bar: Home, the first three entries the person may open, More. `earlier` moves an entry forward for people who also hold another permission (stock and reports for those who approve). Never a role name.
+- The menu entry covers the screens below its route: `/orders/invoice` follows `orders`. `Guard` already wraps every screen, so a screen does not check again whether it may open; it checks only its own buttons, with `useAccess().has("…")`.
+- `useAccess().known` is false until the server has answered. That is not "no permission".
+- Another person, or nobody, signed in: `src/api/queryClient.ts` clears every answer by itself. Anything you keep outside TanStack Query you clear yourself.
 
 ## Session
 
 - `useSession()` gives the person and the status; `api` adds the token, renews it once for all calls, and stops while the app is locked. Never read or store a token anywhere else.
-- `/` and every screen under `app/(app)` needs a signed-in person. A new one goes inside the same `Stack.Protected` in `app/_layout.tsx`.
+- Every screen under `app/(app)` needs a signed-in person; `app/_layout.tsx` sees to that for the whole folder.
 - No signal never signs anyone out; only the server's 401 on a refresh does.
 - The lock covers the screen below and keeps it. Use `<Sheet>` from `@/ui`, which closes under the lock; a bare `Modal` would stay on top of it.
-- Chosen branch: `session.setBranch(id)`; it goes with every call as `X-Branch-Id`.
+- Chosen branch: `chooseBranch` in `src/access/branch.ts`; it goes with every call as `X-Branch-Id`. Only people with `tenancy.branch.view` choose, as on the web. The API does not read that header yet, so a screen that needs one branch sends its id the way its endpoint asks.
 - Face ID needs the development build: Expo Go on an iPhone falls back to the password.
 
 ## Design kit

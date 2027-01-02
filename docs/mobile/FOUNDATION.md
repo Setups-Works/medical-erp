@@ -111,7 +111,7 @@ Today `POST /api/v1/auth/login` returns a short access token and sets the refres
 
 1. `src/access/menu.ts` is the only list: key, label, icon, route, permissions, edition, order.
 2. Permissions come from `/api/v1/auth/me`, edition from `/api/v1/me/edition`.
-3. The first four permitted entries after the order is applied fill the bar, then More. Home is always first.
+3. The first four permitted entries after the order is applied fill the bar, then More. Home is always first. A person who approves gets stock and reports before billing; that follows the approval permission.
 4. Opening a route without permission, from a push or a link too, shows a plain message with a way back.
 5. Signing out or switching person clears the query cache, the saved copies and the unsent drafts of that person. Warn first when something is still unsent.
 6. Test each of the five menus in the plan, plus a person with two jobs.

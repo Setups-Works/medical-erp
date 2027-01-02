@@ -49,7 +49,7 @@ function Screens() {
       <SessionGate>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={status !== "signedOut"}>
-            <Stack.Screen name="(app)/index" />
+            <Stack.Screen name="(app)" />
           </Stack.Protected>
           <Stack.Protected guard={status === "signedOut"}>
             <Stack.Screen name="(auth)/login" />
