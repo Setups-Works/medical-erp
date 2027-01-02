@@ -25,6 +25,7 @@ import com.setupsworks.marunthagam.modules.identity.api.CounterPins;
 import com.setupsworks.marunthagam.modules.identity.api.CredentialCheck;
 import com.setupsworks.marunthagam.modules.identity.api.LoginAccount;
 import com.setupsworks.marunthagam.modules.identity.api.LoginProtection;
+import com.setupsworks.marunthagam.modules.notification.api.PushPhones;
 import com.setupsworks.marunthagam.security.JwtTokenService;
 import com.setupsworks.marunthagam.security.JwtTokenService.AccessToken;
 
@@ -60,10 +61,12 @@ public class AuthService {
     private final SsoPolicy sso;
     private final CounterPins pins;
     private final CounterSwitchService counter;
+    private final PushPhones phones;
 
     public AuthService(CredentialCheck credentials, RefreshTokenRepository refreshTokens,
             JwtTokenService jwtTokenService, AuthProperties properties, AuditRecorder audit, Clock clock,
-            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso, CounterPins pins, CounterSwitchService counter) {
+            ApplicationEventPublisher events, LoginProtection protection, SsoPolicy sso, CounterPins pins, CounterSwitchService counter, PushPhones phones) {
+        this.phones = phones;
         this.pins = pins;
         this.counter = counter;
         this.sso = sso;
@@ -205,7 +208,10 @@ public class AuthService {
             return;
         }
         refreshTokens.findByTokenHash(hash(rawRefreshToken))
-                .ifPresent(token -> refreshTokens.revokeFamily(token.getFamilyId(), clock.instant()));
+                .ifPresent(token -> {
+                    refreshTokens.revokeFamily(token.getFamilyId(), clock.instant());
+                    phones.sessionEnded(token.getFamilyId());
+                });
     }
 
     /** PLT-08 "logout all devices": every session family of the user ends; other users are untouched. */
@@ -256,7 +262,7 @@ public class AuthService {
 
     private AuthResult issueTokens(LoginAccount account, UUID familyId, ClientInfo client, Instant now) {
         List<String> roles = account.roles().stream().sorted().toList();
-        AccessToken access = jwtTokenService.issue(account.userId(), account.tenantId(), account.email(), roles);
+        AccessToken access = jwtTokenService.issue(account.userId(), account.tenantId(), account.email(), roles, familyId);
 
         String rawRefresh = newRawToken();
         Instant refreshExpiresAt = now.plus(properties.refreshTokenTtl());

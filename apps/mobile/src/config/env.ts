@@ -10,5 +10,7 @@ export const env = {
   appName: PROFILES[profile].name,
   /** "" when no address was set; the start screen then says what to do. */
   apiUrl: typeof extra.apiUrl === "string" ? extra.apiUrl : "",
+  /** The app's project at Expo, which hands out push addresses. "" when this build has none: then there is no push. */
+  easProjectId: typeof extra.easProjectId === "string" ? extra.easProjectId : "",
   version: Constants.expoConfig?.version ?? "",
 };

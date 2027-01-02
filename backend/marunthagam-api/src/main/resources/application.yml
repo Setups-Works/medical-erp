@@ -313,6 +313,12 @@ meno:
       templates:
         verification: ${MENO_SMS_DLT_TEMPLATE_VERIFICATION:}
         invitation: ${MENO_SMS_DLT_TEMPLATE_INVITATION:}
+  push:
+    # Push to phones. none (default): off, and the app says so. expo: Expo's push service; the Apple and Google keys are kept in
+    # the Expo account, and only its access token is needed here.
+    provider: ${MENO_PUSH_PROVIDER:none}
+    expo:
+      access-token: ${MENO_PUSH_EXPO_ACCESS_TOKEN:}
   signup:
     # false closes public sign-up (POST /api/v1/auth/signup answers IDENTITY_SIGNUP_CLOSED).
     enabled: ${MENO_SIGNUP_ENABLED:true}

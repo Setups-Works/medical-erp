@@ -47,6 +47,9 @@ public class JwtTokenService {
     /** What the token may open, separated by spaces (RFC 6749). */
     public static final String CLAIM_SCOPE = "scope";
 
+    /** The sign-in this token came from (the refresh token's family), so a phone's push address ends with it (MF-07). Not on every token. */
+    public static final String CLAIM_SESSION = "sid";
+
     private final JwtEncoder encoder;
     private final JwtProperties properties;
     private final Clock clock;
@@ -58,9 +61,13 @@ public class JwtTokenService {
     }
 
     public AccessToken issue(UUID userId, UUID tenantId, String email, Collection<String> roles) {
+        return issue(userId, tenantId, email, roles, null);
+    }
+
+    public AccessToken issue(UUID userId, UUID tenantId, String email, Collection<String> roles, UUID sessionId) {
         Instant now = clock.instant();
         Instant expiresAt = now.plus(properties.accessTokenTtl());
-        JwtClaimsSet claims = JwtClaimsSet.builder()
+        JwtClaimsSet.Builder claims = JwtClaimsSet.builder()
                 .issuer(properties.issuer())
                 .subject(userId.toString())
                 .issuedAt(now)
@@ -68,10 +75,12 @@ public class JwtTokenService {
                 .id(Uuids.v7().toString())
                 .claim(CLAIM_TENANT, tenantId.toString())
                 .claim(CLAIM_EMAIL, email)
-                .claim(CLAIM_ROLES, List.copyOf(roles))
-                .build();
+                .claim(CLAIM_ROLES, List.copyOf(roles));
+        if (sessionId != null) {
+            claims.claim(CLAIM_SESSION, sessionId.toString());
+        }
         JwsHeader header = JwsHeader.with(SignatureAlgorithm.ES256).keyId(properties.keyId()).build();
-        String value = encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue();
+        String value = encoder.encode(JwtEncoderParameters.from(header, claims.build())).getTokenValue();
         return new AccessToken(value, expiresAt, properties.accessTokenTtl().toSeconds());
     }
 

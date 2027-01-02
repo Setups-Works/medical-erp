@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useMe } from "@/access/queries";
 import { session, useSession } from "@/api/session";
 import { problemMessage } from "@/api/problem";
+import { PushSection } from "@/features/alerts/PushSection";
 import { askBiometrics } from "@/features/auth/biometrics";
 import { signOut, useCanUseBiometrics, useSignOutEverywhere } from "@/features/auth/queries";
 import { useOutbox } from "@/offline/outbox";
@@ -50,6 +51,7 @@ export function AccountScreen() {
           <Callout>To unlock with fingerprint or face, set it up in this phone’s settings first.</Callout>
         )}
       </Section>
+      <PushSection />
       <Section title="Sign out">
         <Button block variant="outline" icon="log-out" title="Sign out" onPress={() => (unsent ? setLeaving(true) : void signOut())} />
         <Button block variant="outline" title="Sign out everywhere" loading={everywhere.isPending} onPress={() => setAsking(true)} />

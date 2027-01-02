@@ -51,4 +51,5 @@ Built: [`docker-compose.yml`](../../docker-compose.yml). `cp .env.example .env`,
 | `MENO_SENTRY_DSN` | api, web, desktop | no | |
 | `MENO_GSP_*` | api | yes | e-invoice provider (P5) |
 | `MENO_WHATSAPP_*`, `MENO_SMS_*` | api | yes | P5 |
+| `MENO_PUSH_PROVIDER`, `MENO_PUSH_EXPO_ACCESS_TOKEN` | api | yes | Push to phones (MF-07). `none` until the Expo account has the Apple and Google keys |
 | `NEXT_PUBLIC_API_BASE` | web | no | `/api/v1` |

@@ -58,7 +58,8 @@ class AuthServiceTest {
         var jwt = new JwtTokenService(new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(key))), jwtProps, clock);
         service = new AuthService(credentials, refreshTokens, jwt, new AuthProperties(Duration.ofDays(30), false),
                 mock(AuditRecorder.class), clock, events, mock(com.setupsworks.marunthagam.modules.identity.api.LoginProtection.class), sso,
-                mock(com.setupsworks.marunthagam.modules.identity.api.CounterPins.class), mock(CounterSwitchService.class));
+                mock(com.setupsworks.marunthagam.modules.identity.api.CounterPins.class), mock(CounterSwitchService.class),
+                mock(com.setupsworks.marunthagam.modules.notification.api.PushPhones.class));
         when(sso.passwordAllowed(account)).thenReturn(true);
 
         when(credentials.check("owner@test.local", "right-pass")).thenReturn(new CredentialCheck.Result.Ok(account));

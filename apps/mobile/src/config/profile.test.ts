@@ -23,4 +23,5 @@ test("a wrong setting stops the build", () => {
   expect(() => readProfile({ APP_ENV: "prod" })).toThrow('APP_ENV is "prod"');
   expect(() => readProfile({ EXPO_PUBLIC_API_URL: `${URL}/api/v1` })).toThrow("without a path");
   expect(() => readProfile({ EXPO_PUBLIC_API_URL: "api.example.com" })).toThrow("without a path");
+  expect(() => readProfile({ EXPO_PUBLIC_EAS_PROJECT_ID: "marunthagam" })).toThrow("expo.dev");
 });

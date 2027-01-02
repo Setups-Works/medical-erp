@@ -7,6 +7,8 @@ import { api } from "@/api/client";
 import { queryClient } from "@/api/queryClient";
 import { session, useSession } from "@/api/session";
 import { SessionGate } from "@/features/auth/SessionGate";
+import { PushTap } from "@/features/alerts/PushTap";
+import { startPush } from "@/features/alerts/push";
 import { startOffline } from "@/offline/start";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { fontFiles } from "@/theme/fonts";
@@ -18,6 +20,7 @@ export default function RootLayout() {
   const [loaded, failed] = useFonts(fontFiles);
   const opening = useSession().status === "opening";
   useEffect(startOffline, []);
+  useEffect(startPush, []);
   useEffect(() => {
     void session.open().then(() => {
       if (session.get().status === "signedIn") void api.refresh();
@@ -48,6 +51,7 @@ function Screens() {
   return (
     <NavigationTheme value={navigation}>
       <StatusBar style="auto" />
+      <PushTap />
       <SessionGate>
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Protected guard={status !== "signedOut"}>

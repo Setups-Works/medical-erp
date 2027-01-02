@@ -17021,6 +17021,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/push-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Does this phone get pushes? */
+        get: operations["getPushPhone"];
+        /**
+         * Send pushes to this phone
+         * @description Sent again at each start of the app. A phone that was somebody else's is theirs no more. Signing out removes it.
+         */
+        put: operations["savePushPhone"];
+        post?: never;
+        /** Send no more pushes to this phone */
+        delete: operations["removePushPhone"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/racks": {
         parameters: {
             query?: never;
@@ -40521,6 +40543,15 @@ export interface components {
             /** Format: uuid */
             id?: string;
             note?: string;
+        };
+        PushPhoneRequest: {
+            platform: string;
+            token: string;
+        };
+        /** @description available: Marunthagam can send pushes at all. registered: this phone gets them. */
+        PushPhoneState: {
+            available: boolean;
+            registered: boolean;
         };
         QuotationBranch: {
             /** Format: uuid */
@@ -86580,6 +86611,68 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["PurchasePriceDetail"];
                 };
+            };
+        };
+    };
+    getPushPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Whether pushes can be sent at all, and whether this phone gets them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushPhoneState"];
+                };
+            };
+        };
+    };
+    savePushPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PushPhoneRequest"];
+            };
+        };
+        responses: {
+            /** @description This phone gets pushes */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PushPhoneState"];
+                };
+            };
+        };
+    };
+    removePushPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed (also when it was not there) */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };

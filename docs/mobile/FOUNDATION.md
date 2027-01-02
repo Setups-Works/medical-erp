@@ -32,6 +32,7 @@ flowchart LR
 | Secrets | `expo-secure-store` | Keychain and Keystore |
 | Saved data | `expo-sqlite` with SQLCipher | Encrypted, as on the desktop (ADR-0033) |
 | Camera, unlock, push | `expo-camera`, `expo-local-authentication`, `expo-notifications` | Maintained with the SDK |
+| Push provider | Expo's push service, off until its access token is set | One address and one call for Apple and Google. Behind the port `PushSender`, so it can be replaced. It sees the phone's address, the kind of thing that waits and the web path, never a name or an amount |
 | Receipt printer, print dialog, share sheet | `react-native-ble-manager`, `expo-print`, `expo-sharing` | Built for React Native's new architecture and still maintained; `react-native-ble-plx` is neither. Bluetooth Low Energy only: an older (classic) printer uses the print dialog |
 | Tests | Jest with `jest-expo`, React Native Testing Library, Maestro | Rules, screens, whole flows |
 
@@ -46,7 +47,7 @@ Every screen must open in Expo Go. Anyone on the team can then see it by scannin
 | Sign-in, menu, lists, forms, reports, camera scan | Works | Works |
 | Bluetooth printer | Not available: offer the phone's print dialog | Works |
 | Encrypted offline data and the outbox | Kept in memory only, gone when the app closes | Saved, encrypted |
-| Push | Not available on Android | Works |
+| Push | Not available: My account says so | Works once the Expo project and its keys exist |
 | Face unlock on iPhone | Not available: use the password | Works |
 
 Rules:
