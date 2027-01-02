@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ConfirmSheet, DateInput, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, SuggestInput, Text, Wordmark, useToast } from "@/ui";
+import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ConfirmSheet, DateInput, DayBars, Empty, Field, Header, Input, ListRow, Progress, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, SuggestInput, Text, Tiles, Wordmark, useToast } from "@/ui";
 import type { Scanned } from "@marunthagam/validation";
 import { ScanSheet } from "@/devices/ScanSheet";
 import { useOpen } from "@/devices/open";
@@ -17,6 +17,8 @@ const BAR: BarItem[] = [
   { key: "customers", label: "Customers", icon: "users", attention: true },
   { key: "more", label: "More", icon: "menu" },
 ];
+
+const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((day, i) => ({ day, value: `${(i + 3) * 9000}.00`, said: `₹${i + 3}` }));
 
 const SAMPLE = {
   letterhead: { tradeName: "Sample Medicals", branchAddress: "1 Sample Road, Chennai" },
@@ -69,7 +71,10 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
         }
       >
         <Segmented label="Colours" value={scheme} onValueChange={setScheme} options={[{ value: "phone", label: "Phone" }, { value: "light", label: "Light" }, { value: "dark", label: "Dark" }]} />
-        <StatStrip stats={[{ label: "New orders", value: "6" }, { label: "To invoice", value: "4", hint: "2 since yesterday" }, { label: "To dispatch", value: undefined }, { label: "To collect", value: "₹4,12,600.00" }]} />
+        <StatStrip stats={[{ label: "New orders", value: "6" }, { label: "To invoice", value: "4", hint: "2 since yesterday" }, { label: "To dispatch", value: undefined }, { label: "To collect", value: "₹4,12,600.00", onPress: () => toast({ text: "Opens what is behind it" }) }]} />
+        <DayBars label="Sales in the last 7 days" days={DAYS} />
+        <Progress percent={44} />
+        <Tiles tiles={[{ label: "Returns", icon: "return", onPress: () => toast({ text: "Returns" }) }, { label: "Order stock", icon: "shopping-cart", onPress: () => toast({ text: "Order stock" }) }]} />
 
         <Section title="List" right="See all">
           <Card list>

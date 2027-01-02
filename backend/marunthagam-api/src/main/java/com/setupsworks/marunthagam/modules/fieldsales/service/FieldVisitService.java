@@ -204,15 +204,14 @@ public class FieldVisitService {
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate day = date == null ? prices.today() : date;
         List<Row> rows = store.page(tenantId, new FieldVisitStore.Filter(null, null, day, day), 0, Integer.MAX_VALUE);
-        Map<UUID, OrderView> orders = selling.orders(tenantId, rows.stream().map(Row::orderId).filter(java.util.Objects::nonNull).toList());
+        Map<UUID, OrderView> orders = prices.ordersOf(tenantId, rows);
         List<TeamRow> out = new ArrayList<>();
         for (SalesmanRef s : salesmen.activeSalesmen(tenantId)) {
             List<Row> his = rows.stream().filter(r -> r.salesmanId().equals(s.id())).toList();
-            List<OrderView> live = his.stream().map(r -> orders.get(r.orderId())).filter(o -> o != null && !"CANCELLED".equals(o.status())).toList();
+            FieldSalesService.Ordered ordered = FieldSalesService.ordered(his, orders);
             int weekday = day.getDayOfWeek().getValue();
             int planned = (int) selling.customersOf(tenantId, s.id()).stream().filter(c -> c.days().contains(weekday)).count();
-            out.add(new TeamRow(s.id(), s.name(), planned, (int) his.stream().map(Row::customerId).distinct().count(), live.size(),
-                    FieldSalesService.money(live.stream().map(OrderView::total).reduce(BigDecimal.ZERO, BigDecimal::add))));
+            out.add(new TeamRow(s.id(), s.name(), planned, (int) his.stream().map(Row::customerId).distinct().count(), ordered.orders(), ordered.value()));
         }
         return new Team(day, out);
     }

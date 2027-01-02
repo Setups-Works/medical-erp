@@ -5,6 +5,7 @@
  */
 import { createServer } from "node:http";
 import { customRoles, standardRoles } from "../support/roles.ts";
+import { homeAnswers } from "../support/home.ts";
 import { setUpAnswers } from "./setUpServer.mjs";
 
 const ROLES = { ...standardRoles, ...customRoles };
@@ -19,7 +20,9 @@ export function startServer(port) {
     user: { id: role, tenantId: "flows", fullName: "Kavya Test", email: `${role}@shop.example`, roles: [] },
   });
   const setUp = setUpAnswers();
+  const home = Object.fromEntries(Object.entries(homeAnswers()).map(([path, body]) => [`GET /api/v1${path}`, ({ query }) => [200, typeof body === "function" ? body(query) : body]]));
   const answers = {
+    ...home,
     ...setUp.answers,
     "POST /api/v1/auth/app/login": ({ body }) => {
       const role = body.identifier.split("@")[0];
@@ -41,7 +44,7 @@ export function startServer(port) {
     for await (const part of request) text += part;
     const answer = answers[`${request.method} ${request.url.split("?")[0]}`];
     const role = (request.headers.authorization ?? "").replace("Bearer ", "");
-    const [status, body] = answer ? answer({ role, body: text ? JSON.parse(text) : {} }) : [200, { items: [] }];
+    const [status, body] = answer ? answer({ role, query: new URL(request.url, "http://localhost").searchParams, body: text ? JSON.parse(text) : {} }) : [200, { items: [] }];
     response.writeHead(status, { "content-type": "application/json" });
     response.end(body && JSON.stringify(body));
   });

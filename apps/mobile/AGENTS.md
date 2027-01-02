@@ -62,12 +62,13 @@ Add a row here with each pull request.
 | MF-01 App shell | Built, not checked on a real phone | Expo SDK 58. Build settings: `src/config/profile.js`. |
 | MF-02 Design kit | Built, not checked on a real phone or on Android | `src/ui` (import from `@/ui`), `src/theme`. See every part: sign-in screen → Open the design kit (`/kit`, development builds only) |
 | MF-03 Sign-in and session | Built, not checked on a real phone; tech lead review open | `src/api/session.ts`, `src/features/auth`. |
-| MF-04 Menu and home | Built, not checked on a real phone or on Android | `src/access`, `src/features/home`, `src/features/more`. The screens behind the menu are still to come: they show "not in the app yet". |
+| MF-04 Menu and home | Built, not checked on a real phone or on Android | `src/access`, `src/features/more`; Home itself is below. The screens behind the menu are still to come: they show "not in the app yet". |
 | MF-05 Data, errors and the outbox | Built; the encrypted database is not checked in a development build or on a real phone | `src/offline`, `src/api/problem.ts`. Seen under More → Waiting to be sent. |
 | MF-06 Camera, printer and sharing | Built; the camera, a Bluetooth printer and the development build are not checked on a real phone | `src/devices`, `src/features/bills/PrintBillSheet.tsx`. Design kit → Scan, print and open |
 | MF-07 Push notifications | Built; no real push was sent: that needs the Expo project, the Apple and Google keys and a development build | `src/devices/push.ts`, `src/features/alerts`. Home asks once; My account → Notifications |
 | MF-08 Tests, CI and builds | Built; no test build, real phone or real crash report yet: they need the Expo, Apple, Google and Sentry accounts | `tests/screens.test.tsx`, `tests/flows`, `src/crash`, `eas.json`, [runbook](../../docs/runbooks/mobile-release.md) |
 | Sign in `/login` | Built, not checked on a real phone | `src/features/auth`. Sign in, unlock, forgotten password, Create a new shop (`/signup`). |
+| Home `/home` | Built, not checked on a real phone; the cards lead to screens that are still to come | `src/features/home`. Each person's own figures and work. |
 | Set up my shop `/setup` | Built, not checked on a real phone: the camera, a real SMS and a real email are open | `src/features/setup`. Six steps, from confirming the account to going live. |
 
 ## Tests and crash reports
@@ -143,8 +144,21 @@ Add a row here with each pull request.
 - `/setup` is not in the bar or under More (`fromHome` in `menu.ts`). Home leads to it until the business is live (`src/features/home/SetUpNote.tsx`).
 - Flow: sign in as `newOwner@`; the answers are in `tests/flows/setUpServer.mjs`.
 
+## Home
+
+- `homeParts(has, edition)` in `src/features/home/parts.ts` decides which cards a person has, from permissions and the edition. Never a role name. Two jobs give the cards of both; no figures at all gives the person's menu.
+- `useHome()` (`queries.ts`) asks for each card by itself, so one that fails does not hide the rest. A part that is not theirs is never asked for, and a 403 takes the card away without an error.
+- Every card's figures go through `withCopy`, each with its own entry in `COPIES`. The last bills do not: a bill can name a patient.
+- The amounts are the server's. `GET /field-sales/day` gives a salesman's own `orders` and `orderValue` for today; collections come from `totals.paid` of their own receipts.
+- `open(path)` in `HomeScreen.tsx` leads a card to its screen. It gives nothing when the person, or a store build, does not have that screen: `useAccess().offers(path)`.
+- What asks for attention is one list, `todosFor` in `todo.ts`. A new kind of task is a line there and a card in `queries.ts`.
+- `changeText` ("+12.0% vs yesterday") and `barHeights` are the web's too: `packages/ui/src/figures.ts`.
+- The counter's and the distributor's credit figures cover all the person's branches; the server has no filter for them. The counter's card says so when one branch is chosen.
+- Flow: `tests/flows/home.yaml`. Its answers, and the tests' too, are in `tests/support/home.ts`.
+
 ## Design kit
 
+- Headline figures: `<StatStrip>`; give a figure `onPress` to open what is behind it. `<DayBars>` for the last days, `<Progress>` for how far, `<Tiles>` for shortcuts. `<Header subAction>` makes the line under the title a button.
 - Start a screen with `<Screen header footer>`. On a screen with the bottom bar, add `aboveBar`.
 - Lists: `<Card list>` with `<ListRow>` inside. Headings above a card: `<Section>`.
 - One from a longer list: `<Select>` in a `<Field>`. Two to four short choices: `<Segmented>`. Yes or no: `<Checkbox>`.

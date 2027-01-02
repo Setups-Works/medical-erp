@@ -72,7 +72,7 @@ The first screen after sign-in. Its cards and the bottom menu come from the pers
   - Switch branch
   - Refresh
 - **Permissions:** `reporting.dashboard.view`, `sales.dashboard.view`
-- **API:** `/dashboard/home/overview`, `/dashboard/retail`, `/dashboard/wholesale`, `/me/edition`, `/auth/me`
+- **API:** `/dashboard/home/overview`, `/dashboard/retail`, `/dashboard/wholesale`, `/me/edition`, `/auth/me`, `/sales/invoices`, `/sales/held-bills`, `/approvals`, `/stock/expiry`, `/stock/low-stock`, `/sales-orders`, `/sales-orders/pending`, `/delivery-challans`, `/field-sales/me`, `/field-sales/day`, `/customer-receipts`, `/sales-targets`, `/notifications/unread-count`
 - **Without a connection:** Shows the last figures with their time
 - **Stays on the computer:** Choosing and arranging widgets
 - **Same work on the web:** `/dashboard`

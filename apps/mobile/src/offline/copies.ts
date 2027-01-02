@@ -8,6 +8,15 @@ const pick = <T extends object, K extends keyof T>(from: T, keys: readonly K[]) 
 type Day = { me: FieldMe; day: FieldDay; sheets: Record<string, FieldCustomerSheet>; names: FieldItemName[] };
 const HOUR = 3_600_000;
 
+/** How many of something, and a word or two about them. */
+export type Count = { count: number; note?: string };
+const counted = { keep: (c: Count) => pick(c, ["count", "note"]) };
+
+/** What the cards of Home need; `src/features/home/queries.ts` makes them from the server's answers. */
+export type HomeOrder = { id: string; docNo: string; customerName: string; subtotal: string; about: string };
+export type HomeRoute = { linked: boolean; planned: number; visited: number; next?: string; route?: string; orders: number; orderValue: string; collected?: string; target?: { measure: string; achieved: string; target: string; percent: string } };
+export type HomeDeliveries = { out: number; delivered: number; boxes?: number; stops: { id: string; customerName: string; about: string }[] };
+
 /**
  * The few lists the phone keeps to read without a connection. Each one names the fields it keeps, so a field the API adds later, such as
  * something about a patient, is never saved by accident. Amounts stay the API's strings.
@@ -18,12 +27,25 @@ const COPIES = {
   edition: { keep: (e: Response<"/api/v1/me/edition", "get">) => pick(e, ["code"]) },
   medicines: { keep: (items: ItemSummary[]) => items.map((i) => pick(i, ["id", "code", "name", "composition", "packLabel", "manufacturerName", "schedule", "scheduleLabel", "rxRequired"])) },
   customers: { keep: (list: (Customer & { due?: string })[]) => list.map((c) => pick(c, ["id", "code", "name", "phone", "due"])) },
+  homeOverview: { keep: (o: Response<"/api/v1/dashboard/home/overview", "get">) => ({ kpis: (o.kpis ?? []).map((k) => pick(k, ["key", "value", "change"])), days: (o.days ?? []).map((d) => pick(d, ["date", "sales"])) }) },
+  homeCounter: { keep: (d: Response<"/api/v1/dashboard/retail", "get">) => ({ tiles: (d.tiles ?? []).map((t) => pick(t, ["key", "value"])) }) },
+  homeCredit: { keep: (d: Response<"/api/v1/dashboard/wholesale", "get">) => ({ due: d.receivables?.total, overLimit: d.creditBreaches?.overLimit ?? 0 }) },
+  homeBills: counted,
+  homeOrders: { keep: (o: { count: number; items: HomeOrder[] }) => ({ count: o.count, items: o.items.map((i) => pick(i, ["id", "docNo", "customerName", "subtotal", "about"])) }) },
+  homeToInvoice: counted,
+  homeToDispatch: counted,
+  homeApprovals: counted,
+  homeHeld: counted,
+  homeExpiry: counted,
+  homeLowStock: counted,
+  homeRoute: { keep: (r: HomeRoute) => pick(r, ["linked", "planned", "visited", "next", "route", "orders", "orderValue", "collected", "target"]) },
+  homeDeliveries: { keep: (d: HomeDeliveries) => pick(d, ["out", "delivered", "boxes", "stops"]) },
   /** A salesman's day. The business says for how many hours it may be used. */
   day: { keep: (d: Day) => pick(d, ["me", "day", "sheets", "names"]), hours: (d: Day) => d.me.offlineHours ?? 0 },
 };
-type Name = keyof typeof COPIES;
-type Given<N extends Name> = Parameters<(typeof COPIES)[N]["keep"]>[0];
-type Kept<N extends Name> = ReturnType<(typeof COPIES)[N]["keep"]>;
+export type Name = keyof typeof COPIES;
+export type Given<N extends Name> = Parameters<(typeof COPIES)[N]["keep"]>[0];
+export type Kept<N extends Name> = ReturnType<(typeof COPIES)[N]["keep"]>;
 
 /** `savedAt`: null when it just came from the server, else when this copy was saved. Show it with `<SavedNote>`. */
 export type Copied<T> = { data: T; savedAt: string | null };

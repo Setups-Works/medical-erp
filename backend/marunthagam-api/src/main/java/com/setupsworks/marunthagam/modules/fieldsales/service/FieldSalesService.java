@@ -58,8 +58,12 @@ public class FieldSalesService {
     public record Customer(UUID id, String name, String phone, String route, List<Integer> days, boolean today, String visitedToday) {
     }
 
-    @Schema(name = "FieldDay")
-    public record Day(LocalDate date, List<Customer> customers) {
+    @Schema(name = "FieldDay", description = "orders and orderValue: what this salesman took today, before GST, cancelled ones left out")
+    public record Day(LocalDate date, List<Customer> customers, int orders, String orderValue) {
+    }
+
+    /** What was ordered in some visits: how many orders, and their worth before GST. Cancelled ones don't count. */
+    record Ordered(int orders, String value) {
     }
 
     @Schema(name = "FieldItem", description = "Money before GST as decimal text. rate empty: not on this customer's price list, so it can't be ordered")
@@ -139,11 +143,13 @@ public class FieldSalesService {
         LocalDate today = today();
         List<FieldCustomer> mine = selling.customersOf(tenantId, me.id());
         // Newest first, so the first one seen for a customer is the last visit.
-        Map<UUID, String> visited = visits.page(tenantId, new FieldVisitStore.Filter(me.id(), null, today, today), 0, Integer.MAX_VALUE).stream()
+        List<FieldVisitStore.Row> rows = visits.page(tenantId, new FieldVisitStore.Filter(me.id(), null, today, today), 0, Integer.MAX_VALUE);
+        Map<UUID, String> visited = rows.stream()
                 .collect(Collectors.toMap(FieldVisitStore.Row::customerId, FieldVisitStore.Row::outcome, (last, older) -> last));
         int weekday = today.getDayOfWeek().getValue();
+        Ordered ordered = ordered(rows, ordersOf(tenantId, rows));
         return new Day(today, mine.stream().map(c -> new Customer(c.id(), c.name(), c.phone(), c.route(), c.days(),
-                c.days().contains(weekday), visited.get(c.id()))).toList());
+                c.days().contains(weekday), visited.get(c.id()))).toList(), ordered.orders(), ordered.value());
     }
 
     @Transactional(readOnly = true)
@@ -184,6 +190,15 @@ public class FieldSalesService {
     }
 
     // ------------------------------------------------------------------ shared with FieldVisitService
+
+    Map<UUID, RetailerOrdering.OrderView> ordersOf(UUID tenantId, List<FieldVisitStore.Row> rows) {
+        return selling.orders(tenantId, rows.stream().map(FieldVisitStore.Row::orderId).filter(java.util.Objects::nonNull).toList());
+    }
+
+    static Ordered ordered(List<FieldVisitStore.Row> rows, Map<UUID, RetailerOrdering.OrderView> orders) {
+        List<RetailerOrdering.OrderView> live = rows.stream().map(r -> orders.get(r.orderId())).filter(o -> o != null && !"CANCELLED".equals(o.status())).toList();
+        return new Ordered(live.size(), money(live.stream().map(RetailerOrdering.OrderView::total).reduce(BigDecimal.ZERO, BigDecimal::add)));
+    }
 
     /** Prices an order for a customer the caller has already checked. */
     Priced price(UUID branchId, UUID customerId, List<AskLine> asked) {

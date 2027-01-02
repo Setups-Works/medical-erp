@@ -77,7 +77,7 @@ test("the menu agrees with the plan: route, edition and permissions", () => {
     for (const p of entry.permissions) expect(screen.permissions).toContain(p);
   }
   // Not in the menu: for everyone, or opened from another screen.
-  const elsewhere = ["login", "home", "more", "alerts", "invoice", "order", "sync"];
+  const elsewhere = ["login", "home", "more", "invoice", "order", "sync"];
   expect(plan.screens.map((s) => s.key).filter((k) => !elsewhere.includes(k)).sort()).toEqual(MENU.map((e) => e.key).sort());
 });
 
