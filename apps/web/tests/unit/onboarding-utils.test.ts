@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Checklist } from "@marunthagam/api-client";
-import { landingPath, maskEmail, safeNext, startOption } from "@/features/auth/utils";
+import { landingPath, maskEmail, safeNext } from "@/features/auth/utils";
+import { startOption } from "@marunthagam/validation";
 import { applyGstin, companyFormFrom, fyInWords, gstStatusTone, nextRoute, previousRoute, progress, stepState } from "@/features/onboarding/utils";
 
 const checklist = (overrides: Partial<Record<string, string>> = {}, live = false): Checklist => {

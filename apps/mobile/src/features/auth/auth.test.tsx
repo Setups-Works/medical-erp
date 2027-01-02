@@ -1,6 +1,7 @@
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import * as LocalAuthentication from "expo-local-authentication";
+import { router } from "expo-router";
 import { Text } from "react-native";
 import { queryClient } from "@/api/queryClient";
 import { session } from "@/api/session";
@@ -150,4 +151,45 @@ test("fingerprint unlock is turned on only after the phone has recognised the pe
   expect(session.get().biometrics).toBe(false);
   await fireEvent.press(button);
   await waitFor(() => expect(session.get().biometrics).toBe(true));
+});
+
+test("a forgotten password: the link goes to the email already typed, and the answer never says whether it has an account", async () => {
+  await show(<LoginScreen />);
+  await type("Email or mobile", "owner@shop.example");
+  await press("Forgot password?");
+  expect(screen.getByLabelText("Email").props.value).toBe("owner@shop.example");
+  server.mockRejectedValueOnce(new TypeError("Network request failed"));
+  await press("Send reset link");
+  expect(await screen.findByText(/Check the internet connection/)).toBeTruthy();
+  server.mockResolvedValue(json(202, {}));
+  await press("Send reset link");
+  expect(await screen.findByText(/^If owner@shop.example has a Marunthagam account, a reset link is on its way/)).toBeTruthy();
+  expect(JSON.parse(String(callsTo("/auth/password/forgot")[1]![1].body))).toEqual({ email: "owner@shop.example" });
+  await press("Back to sign in");
+  expect(screen.queryByText("Reset your password")).toBeNull();
+});
+
+test("a forgotten password needs an email: a mobile number is not taken over, and the field is checked first", async () => {
+  await show(<LoginScreen />);
+  await type("Email or mobile", "98765 43210");
+  await press("Forgot password?");
+  expect(screen.getByLabelText("Email").props.value).toBe("");
+  await type("Email", "not-an-email");
+  await press("Send reset link");
+  expect(await screen.findByText("Enter a valid email address.")).toBeTruthy();
+  expect(server).not.toHaveBeenCalled();
+});
+
+test("a locked phone offers the forgotten password too, for the person's own email", async () => {
+  await session.start(answer(1), "9876543210");
+  session.lock();
+  await show(<SessionGate><Text>Below</Text></SessionGate>);
+  await press("Forgot password?");
+  expect(screen.getByLabelText("Email").props.value).toBe(answer(1).user?.email);
+});
+
+test("the sign-in screen opens the sign-up", async () => {
+  await show(<LoginScreen />);
+  await press("Create a new shop");
+  expect(router.push).toHaveBeenCalledWith("/signup");
 });

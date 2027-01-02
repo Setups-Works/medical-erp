@@ -9,6 +9,8 @@ import { TOUCH } from "./touch";
 
 type FieldInfo = { label?: string; hint?: string; error?: string };
 const FieldContext = createContext<FieldInfo>({});
+/** For a control of the kit that is not an `<Input>`. */
+export const useField = () => useContext(FieldContext);
 
 /** Label, control and hint or error. The control inside takes its spoken name from here. */
 export function Field({ label, hint, error, required, optional, children }: { label: string; hint?: string; /** From Zod or the API. */ error?: string; required?: boolean; optional?: boolean; children: React.ReactNode }) {

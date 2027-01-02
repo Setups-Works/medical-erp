@@ -1,14 +1,16 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { loginRequest, type LoginForm, type LoginRequest } from "@marunthagam/validation";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
-import type { TextInput } from "react-native";
+import { StyleSheet, type TextInput, View } from "react-native";
 import { Button, Callout, Field, Input } from "@/ui";
+import { ForgotPasswordSheet } from "./ForgotPasswordSheet";
 import { signInProblem, useSignIn } from "./queries";
 
 /** Email or mobile and password. With `identifier` only the password is asked: the same person unlocks the app. */
-export function SignInForm({ identifier, action }: { identifier?: string; action: string }) {
+export function SignInForm({ identifier, email, action }: { identifier?: string; /** Known when unlocking, for a forgotten password. */ email?: string; action: string }) {
   const signIn = useSignIn();
+  const [forgot, setForgot] = useState<string | null>(null);
   const password = useRef<React.ComponentRef<typeof TextInput>>(null);
   const form = useForm<LoginForm, unknown, LoginRequest>({ resolver: zodResolver(loginRequest), defaultValues: { identifier: identifier ?? "", password: "" } });
   const { errors } = form.formState;
@@ -60,7 +62,13 @@ export function SignInForm({ identifier, action }: { identifier?: string; action
           </Field>
         )}
       />
+      <View style={styles.forgot}>
+        <Button variant="ghost" title="Forgot password?" onPress={() => setForgot(email || form.getValues("identifier"))} />
+      </View>
       <Button size="lg" block title={action} loading={signIn.isPending} onPress={() => void submit()} />
+      {forgot === null ? null : <ForgotPasswordSheet typed={forgot} onClose={() => setForgot(null)} />}
     </>
   );
 }
+
+const styles = StyleSheet.create({ forgot: { alignItems: "flex-end", marginVertical: -8, marginRight: -16 } });

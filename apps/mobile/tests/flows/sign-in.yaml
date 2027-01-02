@@ -2,6 +2,14 @@ appId: host.exp.Exponent
 name: Sign in, and sign out again
 ---
 - runFlow: parts/open.yaml
+- tapOn: "Forgot password?"
+- tapOn:
+    text: "Email"
+    index: 1
+- inputText: owner@shop.example
+- pressKey: Enter
+- assertVisible: "Check your email.*"
+- tapOn: "Back to sign in"
 - runFlow:
     file: parts/sign-in.yaml
     env:

@@ -73,7 +73,7 @@ describe.each(CASES)("%s", (_, url) => {
   });
 });
 
-test.each(["/login", "/kit"])("%s opens with nobody signed in", async (url) => {
+test.each(["/login", "/signup", "/kit"])("%s opens with nobody signed in", async (url) => {
   serve(async () => json(401, {}));
   await renderRouter("./app", { initialUrl: url });
   await waitFor(() => expect(screen.getAllByRole("button").length).toBeGreaterThan(0));

@@ -4,7 +4,7 @@ import * as RN from "react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 import { renderScreen } from "../../tests/support/render";
 import { KitScreen } from "@/features/kit/KitScreen";
-import { Amount, Button, Field, Input, ListRow, Qty, SearchField, Segmented, Sheet, useToast } from "@/ui";
+import { Amount, Button, Checkbox, Field, Input, ListRow, Qty, SearchField, Segmented, Select, Sheet, useToast } from "@/ui";
 import { settleQty } from "./Qty";
 
 afterEach(() => {
@@ -14,7 +14,7 @@ afterEach(() => {
 
 test("every button, tab and choice in the kit is at least 44 points and has a name", async () => {
   await renderScreen(<KitScreen />);
-  const controls = [...screen.getAllByRole("button"), ...screen.getAllByRole("radio"), ...screen.getAllByRole("tab")];
+  const controls = [...screen.getAllByRole("button"), ...screen.getAllByRole("radio"), ...screen.getAllByRole("tab"), ...screen.getAllByRole("checkbox")];
   expect(controls.length).toBeGreaterThan(25);
   for (const c of controls) {
     const height = Number(StyleSheet.flatten(c.props.style as ViewStyle)?.minHeight) + (typeof c.props.hitSlop === "number" ? c.props.hitSlop * 2 : 0);
@@ -136,4 +136,31 @@ test("a message goes away by itself, and its action works once", async () => {
   await fireEvent.press(screen.getByRole("button", { name: "Undo" }));
   expect(undo).toHaveBeenCalledTimes(1);
   expect(screen.queryByText("Row removed")).toBeNull();
+});
+
+test("a select shows the choice, searches a long list, and tells the screen reader the label and the error", async () => {
+  const onChange = jest.fn();
+  const options = Array.from({ length: 12 }, (_, i) => ({ value: String(i), label: `Area ${i}` }));
+  await renderScreen(
+    <Field label="Area" error="Choose an area">
+      <Select value="3" onValueChange={onChange} options={options} placeholder="Choose your area" />
+    </Field>,
+  );
+  const box = screen.getByRole("button", { name: "Area: Area 3" });
+  expect(box.props.accessibilityHint).toBe("Choose an area");
+  await fireEvent.press(box);
+  await fireEvent.changeText(screen.getByLabelText("Search the list"), "AREA 11");
+  expect(screen.queryByText("Area 2")).toBeNull();
+  await fireEvent.press(screen.getByRole("button", { name: /Area 11/ }));
+  expect(onChange).toHaveBeenCalledWith("11");
+  expect(screen.queryByLabelText("Search the list")).toBeNull();
+});
+
+test("a checkbox is ticked by its words and says its state", async () => {
+  const onChange = jest.fn();
+  await renderScreen(<Checkbox checked={false} onChange={onChange} error="Accept to continue">I accept</Checkbox>);
+  const box = screen.getByRole("checkbox", { name: "I accept" });
+  expect(box).not.toBeChecked();
+  await fireEvent.press(screen.getByText("I accept"));
+  expect(onChange).toHaveBeenCalledWith(true);
 });

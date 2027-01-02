@@ -23,6 +23,10 @@ export function startServer(port) {
       const known = Object.keys(ROLES).find((r) => r.toLowerCase() === role.toLowerCase());
       return known && body.password !== "wrong-password" ? [200, session(known)] : [401, { code: "AUTH_INVALID_CREDENTIALS", detail: "Email, mobile or password is wrong." }];
     },
+    "GET /api/v1/auth/signup/options": () => [200, { open: true, states: [{ code: "33", name: "Tamil Nadu", kind: "STATE" }, { code: "32", name: "Kerala", kind: "STATE" }], startOptions: ["TRIAL", "DEMO"], termsVersion: "1", minPasswordLength: 10 }],
+    "POST /api/v1/auth/signup": () => [201, {}],
+    "POST /api/v1/auth/password/forgot": () => [202],
+    "GET /api/v1/onboarding": () => [200, { live: true }],
     "POST /api/v1/auth/app/refresh": ({ body }) => (ROLES[body.refreshToken] ? [200, session(body.refreshToken)] : [401, {}]),
     "POST /api/v1/auth/app/logout": () => [204],
     "GET /api/v1/auth/me": ({ role }) => [200, { permissions: ROLES[role] ?? [] }],

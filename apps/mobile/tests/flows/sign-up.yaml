@@ -1,0 +1,39 @@
+appId: host.exp.Exponent
+name: Create a new shop
+---
+- runFlow: parts/open.yaml
+- tapOn: "Create a new shop"
+- tapOn:
+    text: "Your name"
+    index: 1
+- inputText: Kavya Test
+- tapOn:
+    text: "Mobile"
+    index: 1
+- inputText: "9876543210"
+- tapOn: "Step 1 of 3.*" # Puts the keyboard away.
+- tapOn:
+    text: "Email"
+    index: 1
+- inputText: owner@shop.example
+- pressKey: Enter
+- tapOn: "Show password" # Hidden, the iPhone suggests its own password in place of the typed one.
+- tapOn:
+    text: "Password"
+    index: 1
+- inputText: a-made-up-password
+- pressKey: Enter
+- tapOn: "Continue"
+- tapOn:
+    text: "Business name"
+    index: 1
+- inputText: Sample Medicals
+- pressKey: Enter
+- tapOn: "State: .*"
+- tapOn: "Tamil Nadu"
+- tapOn: "Continue"
+- tapOn: "I accept.*"
+- tapOn: "Create account"
+- runFlow: parts/signed-in.yaml
+- assertVisible: "Good .*, Kavya"
+- runFlow: parts/sign-out.yaml

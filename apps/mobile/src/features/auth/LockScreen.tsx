@@ -47,9 +47,9 @@ export function LockScreen() {
             <Wordmark />
             <Text color="ink3">Locked. Signed in as {person?.fullName || identifier}.</Text>
           </View>
-          {biometrics ? <Button size="lg" block variant="outline" icon="fingerprint" title="Use fingerprint or face" onPress={() => void ask()} /> : null}
           {failed ? <Callout tone="warning">That didn’t work. Try again, or use your password.</Callout> : null}
-          <SignInForm identifier={identifier} action="Unlock" />
+          <SignInForm identifier={identifier} email={person?.email} action="Unlock" />
+          {biometrics ? <Button size="lg" block variant="outline" icon="fingerprint" title="Use fingerprint or face" onPress={() => void ask()} /> : null}
           <Button variant="ghost" title="Sign in as someone else" onPress={() => setLeaving(true)} />
         </View>
         <ConfirmSheet open={leaving} onClose={() => setLeaving(false)} title="Sign out of this phone?" description={["Your email or mobile and password are needed to sign in again.", unsentWarning(entries, lasting)].filter(Boolean).join(" ")} action="Sign out" onConfirm={() => void signOut()} />
@@ -59,6 +59,6 @@ export function LockScreen() {
 }
 
 const styles = StyleSheet.create({
-  middle: { flex: 1, justifyContent: "center", gap: 16, paddingVertical: 24 },
-  brand: { gap: 2, marginBottom: 8 },
+  middle: { flex: 1, gap: 16, paddingTop: 48, paddingBottom: 24 },
+  brand: { gap: 2, marginBottom: 24 },
 });

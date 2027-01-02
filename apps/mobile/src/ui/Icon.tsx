@@ -6,6 +6,7 @@ import Bell from "lucide-react-native/icons/bell";
 import Boxes from "lucide-react-native/icons/boxes";
 import Check from "lucide-react-native/icons/check";
 import CheckCircle from "lucide-react-native/icons/circle-check";
+import ChevronDown from "lucide-react-native/icons/chevron-down";
 import ChevronRight from "lucide-react-native/icons/chevron-right";
 import CreditCard from "lucide-react-native/icons/credit-card";
 import Eye from "lucide-react-native/icons/eye";
@@ -54,6 +55,7 @@ const ICONS = {
   boxes: Boxes,
   check: Check,
   "check-circle": CheckCircle,
+  "chevron-down": ChevronDown,
   "chevron-right": ChevronRight,
   "credit-card": CreditCard,
   eye: Eye,
