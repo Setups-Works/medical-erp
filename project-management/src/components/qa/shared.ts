@@ -32,6 +32,9 @@ export const useQaStates = () => useSWR<QaState[]>("/api/qa", fetcher, { refresh
 export const useQaTarget = (key: string) => useSWR<QaDetail>(`/api/qa/target?key=${encodeURIComponent(key)}`, fetcher, { revalidateOnFocus: false });
 export const postQa = (json: unknown) => api<{ task?: { id: string; boardId: string } | null }>("/api/qa", { method: "POST", json });
 
+export type QaAccounts = { api: string } & Partial<Record<"A" | "B", { email: string; password: string; business: string }>>;
+export const useQaAccounts = () => useSWR<QaAccounts>("/api/qa/account", fetcher, { revalidateOnFocus: false });
+
 /** Where this tester's copy of Marunthagam runs. Kept in the browser: each person may test a different one. */
 export type Site = { web: string; api: string };
 const SITE = "hub-qa-site";

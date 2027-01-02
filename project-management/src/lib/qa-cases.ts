@@ -13,12 +13,15 @@ export type QaPage = {
 };
 export type QaEndpoint = {
   method: string; path: string; tag: string; name: string; about: string; perm: string; open: boolean; query: string[]; headers: string[];
-  required: string[]; body: unknown; upload: boolean; ok: string[];
+  required: string[]; body: unknown; upload: boolean; form: QaFormField[]; ok: string[];
 };
+export type QaFormField = { name: string; file: boolean };
 export type QaFacts = { features: Record<string, string>; pages: QaPage[]; endpoints: QaEndpoint[] };
 
 export type QaKind = "flow" | "page" | "endpoint";
 export type QaCase = { id: string; title: string; type: string; steps: string[]; expected: string[] };
+/** What the built-in sender needs to know about an endpoint. */
+export type QaRequest = { method: string; path: string; query: string[]; headers: string[]; required: string[]; body: unknown; upload: boolean; form: QaFormField[]; open: boolean; ok: string[]; /** The endpoint that makes the record in the address. */ maker?: string };
 export type QaTarget = {
   key: string; kind: QaKind; group: string; name: string; sub: string; about: string;
   /** Path in the web app to open, without the site address. Empty when it can only be reached by clicking. */
@@ -28,6 +31,7 @@ export type QaTarget = {
   planned: string;
   phase: string;
   curl?: string;
+  request?: QaRequest;
   related: string[];
   cases: QaCase[];
 };
@@ -191,29 +195,30 @@ function endpointCases(e: QaEndpoint): QaCase[] {
   const ids = e.path.match(/\{[^}]+\}/g) ?? [];
   const write = e.method !== "GET";
   const prepare = [
-    ...(ids.length ? [`Replace ${ids.join(", ")} in the address with real values from your test business.`] : []),
+    ...(ids.length ? [`Check ${ids.join(", ")} above: it points at a real record of business A.`] : []),
     ...(e.query.length ? [`Query values: ${e.query.map((q) => (q.endsWith("*") ? `${q.slice(0, -1)} (required)` : q)).join(", ")}.`] : []),
-    ...(e.body ? ["Use the sample body. Replace every 00000000-… id with a real id, and any sample word that is not one of the allowed values."] : []),
-    ...(e.upload ? ["Attach a small test file."] : []),
+    ...(e.body ? ["Look over the body above. It is filled in for you; correct any value the answer complains about."] : []),
+    ...(e.upload ? ["Choose a small test file above."] : []),
   ];
   const out: QaCase[] = [
     {
       id: "ok", title: "A correct request works", type: "Basic",
-      steps: [...(e.open ? [] : [`Use the token of a user ${e.perm ? `with the permission ${e.perm}` : "who may do this (Business Owner if unsure)"}.`]), ...prepare, `Send ${e.method} ${e.path}.`],
+      steps: [...(e.open ? [] : [`Business A’s owner is signed in for you${e.perm ? `, with the permission ${e.perm}` : ""}.`]), ...prepare, `Send ${e.method} ${e.path}.`],
       expected: [`Status ${e.ok.join(" or ")}.`, e.about || `The answer matches what it is for: ${e.name}.`, ...(write ? ["Reading the record again shows the change."] : ["Only your test business’s data is returned."])],
     },
   ];
-  if (!e.open) out.push({ id: "no-token", title: "Refused without signing in", type: "Access", steps: ["Remove the Authorization header.", `Send ${e.method} ${e.path}.`], expected: ["Status 401, and no data in the answer."] });
+  if (!e.open) out.push({ id: "no-token", title: "Refused without signing in", type: "Access", steps: ["Press Send. The Hub sends it without signing in."], expected: ["Status 401, and no data in the answer."] });
   if (e.perm) out.push({ id: "no-permission", title: "Refused without the permission", type: "Access", steps: [`Use the token of a user without ${e.perm}.`, `Send ${e.method} ${e.path}.`], expected: ["Status 403, and nothing is changed."] });
-  if (!e.open && ids.some((i) => /id\}$/i.test(i))) out.push({ id: "other-business", title: "Another business gets “not found”", type: "Access", steps: ["Use the token of business B with an id that belongs to business A.", `Send ${e.method} ${e.path}.`], expected: ["Status 404. The answer does not reveal that the record exists."] });
-  if (e.required.length) out.push({ id: "missing", title: "Missing values are named", type: "Validation", steps: ["Send the body as {}."], expected: ["Status 400 or 422, never 500.", `The answer names the missing values: ${e.required.join(", ")}.`, "Nothing is saved."] });
-  if (e.headers.includes("Idempotency-Key")) out.push({ id: "repeat", title: "Repeating the request does not do it twice", type: "Safety", steps: ["Send a correct request with a fixed Idempotency-Key, for example qa-1.", "Send exactly the same request again."], expected: ["Both answers are the same.", "Only one record exists, and stock and money moved once."] });
-  if (e.headers.includes("If-Match")) out.push({ id: "old-version", title: "An old version is refused", type: "Safety", steps: ["Read the record and note its version.", "Change it once. Then send another change with the old version in If-Match."], expected: ["Status 409 or 412. The first change stays."] });
+  if (!e.open && ids.some((i) => /id\}$/i.test(i))) out.push({ id: "other-business", title: "Another business gets “not found”", type: "Access", steps: ["The id above belongs to business A.", "Press Send. The Hub asks for it as business B."], expected: ["Status 404. The answer does not reveal that the record exists."] });
+  if (e.required.length) out.push({ id: "missing", title: "Missing values are named", type: "Validation", steps: ["Press Send. The Hub sends an empty body, {}."], expected: ["Status 400 or 422, never 500.", `The answer names the missing values: ${e.required.join(", ")}.`, "Nothing is saved."] });
+  if (e.headers.includes("Idempotency-Key")) out.push({ id: "repeat", title: "Repeating the request does not do it twice", type: "Safety", steps: ["Press Send. The Hub sends the same request twice with one Idempotency-Key."], expected: ["Both answers are the same.", "Only one record exists, and stock and money moved once."] });
+  if (e.headers.includes("If-Match")) out.push({ id: "old-version", title: "An old version is refused", type: "Safety", steps: ["Press Send. The Hub sends a version in If-Match that is not the current one."], expected: ["Status 409 or 412. The record stays as it is."] });
   return out;
 }
 
 /** Every target with its cases, flows first. */
 export function buildTargets(facts: QaFacts): QaTarget[] {
+  const posts = new Set(facts.endpoints.filter((e) => e.method === "POST").map((e) => e.path));
   const usedBy = new Map<string, string[]>();
   for (const p of facts.pages) for (const u of p.uses) usedBy.set(u, [...(usedBy.get(u) ?? []), p.route]);
   return [
@@ -224,6 +229,7 @@ export function buildTargets(facts: QaFacts): QaTarget[] {
     })),
     ...facts.endpoints.map((e): QaTarget => ({
       key: endpointKey(e), kind: "endpoint", group: e.tag, name: e.name, sub: `${e.method} ${e.path}`, about: e.about, url: "", owners: [], planned: "", phase: "", curl: curlFor(e),
+      request: { method: e.method, path: e.path, query: e.query, headers: e.headers, required: e.required, body: e.body, upload: e.upload, form: e.form, open: e.open, ok: e.ok, maker: posts.has(e.path.split("/{")[0]) && e.path.includes("{") ? `api:POST ${e.path.split("/{")[0]}` : undefined },
       related: [...new Set(usedBy.get(`${e.method} ${e.path}`) ?? [])], cases: endpointCases(e),
     })),
   ];

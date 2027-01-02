@@ -19,8 +19,8 @@ const TEXT = {
 };
 
 /** Asks for the words behind a Bug, Blocked or Skipped result. A new bug also needs a severity and who fixes it. */
-export function ResultDialog({ kind, check, users, owner, existing, onSave, onClose }: { kind: keyof typeof TEXT; check: string; users: UserT[]; owner?: string; existing?: number; onSave: (r: Report) => Promise<void>; onClose: () => void }) {
-  const [note, setNote] = useState("");
+export function ResultDialog({ kind, check, users, owner, existing, draft = "", onSave, onClose }: { kind: keyof typeof TEXT; check: string; users: UserT[]; owner?: string; existing?: number; draft?: string; onSave: (r: Report) => Promise<void>; onClose: () => void }) {
+  const [note, setNote] = useState(draft);
   const [severity, setSeverity] = useState<Severity>("major");
   const [assignee, setAssignee] = useState(owner ?? "");
   const [error, setError] = useState("");

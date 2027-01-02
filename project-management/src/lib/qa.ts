@@ -16,6 +16,9 @@ export type QaDetail = Omit<QaTarget, "cases"> & { cases: QaCase[] };
 
 const targets = buildTargets(raw as unknown as QaFacts);
 const byKey = new Map(targets.map((t) => [t.key, t]));
+/** Every GET without an id in its address: where real ids for a request come from. */
+export const LISTS = targets.flatMap((t) => (t.request?.method === "GET" && !t.request.path.includes("{") ? [t.request.path] : []));
+export const GETS = new Set(targets.flatMap((t) => (t.request?.method === "GET" ? [t.request.path] : [])));
 const BOARD_KEY = "qa-bugs";
 const link = (key: string) => `/qa?t=${encodeURIComponent(key)}`;
 const KIND: Record<QaKind, string> = { flow: "flow", page: "page", endpoint: "endpoint" };

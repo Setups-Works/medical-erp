@@ -187,6 +187,21 @@ const qaTargetSchema = new Schema(
   { timestamps: true },
 );
 
+/** The made-up businesses QA testing signs in to on staging (src/lib/qa-send.ts). The password is stored encrypted. */
+const qaAccountSchema = new Schema(
+  {
+    slot: { type: String, enum: ["A", "B"], required: true, unique: true },
+    api: { type: String, required: true },
+    business: { type: String, required: true },
+    email: { type: String, required: true },
+    password: { type: String, required: true },
+  },
+  { timestamps: true },
+);
+
+/** The last request of an endpoint that staging accepted, so the next tester starts from one that works. */
+const qaSampleSchema = new Schema({ key: { type: String, required: true, unique: true }, body: { type: String, default: "" }, query: { type: Schema.Types.Mixed, default: {} } }, { timestamps: true, minimize: false });
+
 /** One-time password reset link. Only the SHA-256 of the token is stored; Mongo's TTL index removes expired rows. */
 const passwordResetSchema = new Schema(
   {
@@ -216,6 +231,8 @@ export const ProductItem = model("ProductItem", productItemSchema);
 export const PageCheck = model("PageCheck", pageCheckSchema);
 export const PasswordReset = model("PasswordReset", passwordResetSchema);
 export const QaTargetState = model("QaTargetState", qaTargetSchema);
+export const QaAccount = model("QaAccount", qaAccountSchema);
+export const QaSample = model("QaSample", qaSampleSchema);
 export const GapState = model("GapState", gapStateSchema);
 
 export async function nextTaskNumber(): Promise<number> {

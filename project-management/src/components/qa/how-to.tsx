@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { toast } from "sonner";
 import { Badge, Button, Input, Label } from "@/components/ui";
+import { TestAccount } from "./test-account";
 import { DEFAULT_SITE, STATE, loadSite, saveSite, type CheckState } from "./shared";
 
 const STEPS: { title: string; lines: string[] }[] = [
@@ -11,7 +12,8 @@ const STEPS: { title: string; lines: string[] }[] = [
     lines: [
       "Test only on staging or on your own computer. Never on a real customer’s business.",
       "Enter the web address you test on below, so the Open buttons work.",
-      "On that site, sign up two businesses with made-up names: A and B. You need B to check that it cannot see A.",
+      "Press “Make the test business”. It makes business A, which everyone tests in, and business B, which must never see A.",
+      "Sign in to the web app with business A’s email and password, shown on the right. What one check makes is there for the next.",
       "In business A, invite one person for each role you test, for example Billing Operator and Accountant.",
       "Use made-up data only: mobile 9000000001, emails ending in .example, GSTIN 33ABCDE1234F1Z7. Never real patients.",
     ],
@@ -72,6 +74,7 @@ export function HowTo() {
         ))}
       </ol>
       <div className="space-y-4">
+        <TestAccount />
         <form
           className="card space-y-3 p-4"
           onSubmit={(e) => {
@@ -115,10 +118,10 @@ export function HowTo() {
         <div className="card p-4">
           <h2 className="text-[14.5px] font-semibold">Testing an endpoint</h2>
           <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-[13px] leading-relaxed text-ink-2">
-            <li>Get a token: send POST /api/v1/auth/login with your test email and password, and copy accessToken from the answer.</li>
-            <li>In the terminal, set API to the address above and TOKEN to that token.</li>
-            <li>Open an endpoint, press Copy request, paste it in the terminal and change the sample values.</li>
-            <li>Or use the API page on the same server, /swagger-ui.html: press Authorize and paste the token.</li>
+            <li>Open an endpoint. Its address, headers and body are already filled in with real records of business A.</li>
+            <li>Press “Run all checks”, or “Send” on one check. The answer appears under it, with what was expected.</li>
+            <li>Read the answer, then press OK or Bug. The bug text is written for you; add to it if needed.</li>
+            <li>If a value is marked as missing, make that record first, or type the value yourself.</li>
           </ol>
         </div>
       </div>

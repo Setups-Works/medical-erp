@@ -49,6 +49,8 @@ Seeded, synthetic only (`backend/.../db/seed`, `scripts/seed`). Fixed clock in t
 
 Marunthagam Hub → **QA testing** (`/qa`) lists every page, every endpoint and the end-to-end flows as checks with steps and the expected result. The tester is chosen per row; each check is marked OK, Bug, Blocked or Skipped. A bug opens a card on the **QA bugs** board; when that card is Done the check asks to be tested again. A page whose checks all pass gets its "QA passed" tick. The checks are generated on each Hub build from `PAGES.md`, `apps/web` and the OpenAPI file, so they follow the software; the flows are written by hand in `project-management/src/lib/qa-flows.ts`.
 
+Endpoint checks are sent from the page itself. “Make the test business” (How to test) signs up two made-up businesses on staging: A, set up with a shop, medicines, stock and a bill, which everyone tests in, and B, which must never see A. Each endpoint is then filled in with real ids, versions, dates and keys of A; “Run all checks” sends them and compares the status with the expected one, and the tester still decides OK or Bug. A request staging accepts is remembered for the next tester. Done by hand: “no permission” checks, one-time link tokens, and all screen and flow checks (same sign-in). The address comes from `HUB_QA_API`.
+
 ## Defects
 
 Template in [test-cases/](test-cases/). Severity S1–S4 as in Ashok's README. S1 → stop-the-line: fix before other work, regression test mandatory.
