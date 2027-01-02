@@ -117,6 +117,7 @@ class ApprovalInboxKindsIntegrationTest {
         String rc = JsonPath.read(asked, "$.requestId");
         ask(billing, customer, "{\"amount\":\"6000\",\"note\":\"Regular customer\"}").andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("PARTY_CREDIT_OVERRIDE_REQUESTED"));
         inbox(o, "?type=CREDIT_OVERRIDE").andExpect(jsonPath("$.items[0].amount").value("5000.00")).andExpect(jsonPath("$.items[0].entityNo").value("Asha Customer"));
+        inbox(o, "/" + rc).andExpect(jsonPath("$.subjectId").value(customer.toString()));
         decide(billing, rc, "approve", 0, "ok").andExpect(status().isForbidden());
         assertThat(count(o, "select count(*) from credit_override")).isZero();
         decide(o.bearer(), rc, "approve", 0, "Known customer").andExpect(status().isOk()).andExpect(jsonPath("$.status").value("APPROVED"));

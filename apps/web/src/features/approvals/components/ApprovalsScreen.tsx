@@ -6,7 +6,8 @@ import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { toast } from "sonner";
 import type { ApprovalRuleView, ApprovalSummary } from "@marunthagam/api-client";
-import { Badge, Button, Callout, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Input, Pagination, ReportPage, SearchInput, Select, Skeleton, Textarea, formatDate, type TableColumn, type Tint, StatusText } from "@marunthagam/ui";
+import { Badge, Button, Callout, Card, Checkbox, ConfirmDialog, DataTable, EmptyState, Field, FilterBar, Input, Pagination, ReportPage, SearchInput, Select, Skeleton, Textarea, formatDate, type TableColumn, StatusText } from "@marunthagam/ui";
+import { APPROVAL_STATUS, approvalStatus, approvalValue } from "@marunthagam/ui/approvals";
 import { approvalNoteForm, approvalRejectForm, approvalRuleForm, type ApprovalRuleForm } from "@marunthagam/validation";
 import { FormSheet } from "@/components/FormSheet";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -15,18 +16,7 @@ import { applyApiError, problemMessage } from "@/lib/problem";
 import { APPROVAL_PAGE_SIZE, useApprovalOptions, useApproval, useApprovals, useApprove, useCancelApproval, useRejectApproval, useSetApprovalRule } from "../queries";
 
 const ANY = "ANY";
-/** Setting changes (ADM-19) have no value, a discount is a percent, everything else is money. */
-const isSetting = (type: string | undefined) => (type ?? "").startsWith("SETTING_");
-/** What a request's value means: rupees for a document, a percent for a discount, units for a stock adjustment; a setting change has none. */
-export const valueText = (r: { type?: string; amount?: string }) => (isSetting(r.type) ? "" : r.type === "DISCOUNT" ? `${r.amount}%` : r.type === "STOCK_ADJUSTMENT" ? `${r.amount} units` : `₹${r.amount}`);
-const STATUS: Record<string, { label: string; tint: Tint }> = {
-  PENDING: { label: "Waiting for a decision", tint: "amber" },
-  APPROVED: { label: "Approved", tint: "green" },
-  REJECTED: { label: "Rejected", tint: "red" },
-  CANCELLED: { label: "Withdrawn", tint: "slate" },
-};
-const meta = (s: string | undefined) => STATUS[s ?? ""] ?? { label: s ?? "", tint: "slate" as Tint };
-const STATUS_OPTIONS = [{ value: ANY, label: "Any status" }, ...Object.entries(STATUS).map(([value, m]) => ({ value, label: m.label }))];
+const STATUS_OPTIONS = [{ value: ANY, label: "Any status" }, ...Object.entries(APPROVAL_STATUS).map(([value, m]) => ({ value, label: m.label }))];
 
 /**
  * Approval workflows (/admin/approvals, /admin/approvals?type=purchase, PLT-19): documents above a value wait here for a second
@@ -66,10 +56,10 @@ export function ApprovalsScreen({ fixedType }: { fixedType?: string } = {}) {
   const columns: TableColumn<ApprovalSummary>[] = [
     { key: "doc", header: "Document or change", cell: (r) => <Button variant="link" size="sm" className="h-auto p-0 text-left" onClick={() => setOpened(r.id ?? null)} data-testid="approval-open">{r.summary}</Button> },
     { key: "kind", header: "Kind", cell: (r) => r.typeLabel },
-    { key: "amount", header: "Value", numeric: true, cell: (r) => <span className="tabular-nums">{valueText(r)}</span> },
+    { key: "amount", header: "Value", numeric: true, cell: (r) => <span className="tabular-nums">{approvalValue(r)}</span> },
     { key: "by", header: "Asked by", cell: (r) => r.requestedBy ?? "" },
     { key: "on", header: "Asked", cell: (r) => formatDate((r.requestedAt ?? "").slice(0, 10)) },
-    { key: "status", header: "Status", cell: (r) => <StatusText tint={meta(r.status).tint}>{meta(r.status).label}</StatusText> },
+    { key: "status", header: "Status", cell: (r) => <StatusText tint={approvalStatus(r.status).tint}>{approvalStatus(r.status).label}</StatusText> },
   ];
   const rules = options.data?.rules ?? [];
 
@@ -181,7 +171,7 @@ export function ApprovalDetail({ id }: { id: string }) {
   const d = q.data;
   if (q.isError) return <Callout tone="critical">{problemMessage(q.error, "Couldn’t load this request.")}</Callout>;
   if (!d) return <Skeleton className="h-40" />;
-  const m = meta(d.status);
+  const m = approvalStatus(d.status);
   const version = d.version ?? 0;
 
   const doApprove = () => {
@@ -203,7 +193,7 @@ export function ApprovalDetail({ id }: { id: string }) {
       </div>
       <p className="text-[14px] text-ink">{d.summary}</p>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-1 text-[13px]">
-        {!isSetting(d.type) && (<><dt className="text-ink-3">Value</dt><dd className="tabular-nums text-ink">{valueText(d)}</dd></>)}
+        {approvalValue(d) && (<><dt className="text-ink-3">Value</dt><dd className="tabular-nums text-ink">{approvalValue(d)}</dd></>)}
         <dt className="text-ink-3">Asked by</dt><dd className="text-ink">{d.requestedBy}</dd>
         <dt className="text-ink-3">Asked on</dt><dd className="text-ink">{formatDate((d.requestedAt ?? "").slice(0, 10))}</dd>
         {d.decidedBy && (<><dt className="text-ink-3">Decided by</dt><dd className="text-ink">{d.decidedBy}</dd></>)}

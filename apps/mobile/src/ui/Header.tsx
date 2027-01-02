@@ -29,7 +29,7 @@ export function Header({ title, sub, subAction, onBack, right }: { title: string
           </Text>
         ) : null}
       </View>
-      {right}
+      {right ? <View>{right}</View> : null}
     </View>
   );
 }

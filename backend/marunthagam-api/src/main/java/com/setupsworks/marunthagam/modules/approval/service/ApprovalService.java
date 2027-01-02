@@ -4,6 +4,8 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
 import java.time.Instant;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -54,6 +56,7 @@ public class ApprovalService implements ApprovalGate {
     public static final String DECIDE = "approval.request.decide";
     public static final String RULES = "approval.rule.manage";
     public static final String DISCOUNT_REQUEST = "approval.discount.request";
+    private static final ZoneId ZONE = ZoneId.of("Asia/Kolkata");
     static final List<String> STATUSES = List.of("PENDING", "APPROVED", "REJECTED", "CANCELLED");
 
     @Schema(name = "ApprovalDiscountRequest")
@@ -78,7 +81,7 @@ public class ApprovalService implements ApprovalGate {
 
     @Schema(name = "ApprovalSummary")
     public record Summary(UUID id, String type, String typeLabel, String entityNo, String summary, String amount, String status, String requestedBy,
-            Instant requestedAt) {
+            Instant requestedAt, String decidedBy, Instant decidedAt) {
     }
 
     @Schema(name = "ApprovalPage")
@@ -86,7 +89,7 @@ public class ApprovalService implements ApprovalGate {
     }
 
     @Schema(name = "ApprovalDetail")
-    public record Detail(UUID id, String type, String typeLabel, UUID entityId, String entityNo, UUID branchId, String amount, String summary, String status,
+    public record Detail(UUID id, String type, String typeLabel, UUID entityId, UUID subjectId, String entityNo, UUID branchId, String amount, String summary, String status,
             UUID requestedById, String requestedBy, Instant requestedAt, String decidedBy, Instant decidedAt, String decisionNote, boolean canDecide, long version) {
     }
 
@@ -314,7 +317,7 @@ public class ApprovalService implements ApprovalGate {
     }
 
     @Transactional(readOnly = true)
-    public Page list(String type, String status, String q, int page, int size) {
+    public Page list(String type, String status, LocalDate decidedOn, String q, int page, int size) {
         permissions.require(VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         String t = type == null || type.isBlank() ? null : knownType(type);
@@ -325,11 +328,14 @@ public class ApprovalService implements ApprovalGate {
         String search = q == null ? "" : q.trim().replaceAll("\\s+", " ");
         String like = search.isEmpty() ? null : "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
         UUID onlyBy = permissions.has(DECIDE) ? null : TenantContext.userId().orElse(null);
-        long total = store.count(tenantId, t, st, like, onlyBy);
+        ApprovalStore.Decided decided = decidedOn == null ? null
+                : new ApprovalStore.Decided(decidedOn.atStartOfDay(ZONE).toInstant(), decidedOn.plusDays(1).atStartOfDay(ZONE).toInstant());
+        long total = store.count(tenantId, t, st, decided, like, onlyBy);
         long offset = (long) page * size;
         Map<UUID, String> names = people.names(tenantId);
-        List<Summary> rows = offset >= total ? List.of() : store.page(tenantId, t, st, like, onlyBy, (int) offset, size).stream()
-                .map(r -> new Summary(r.id(), r.type(), r.typeLabel(), r.entityNo(), r.summary(), plain(r.amount()), r.status(), names.get(r.requestedBy()), r.requestedAt())).toList();
+        List<Summary> rows = offset >= total ? List.of() : store.page(tenantId, t, st, decided, like, onlyBy, (int) offset, size).stream()
+                .map(r -> new Summary(r.id(), r.type(), r.typeLabel(), r.entityNo(), r.summary(), plain(r.amount()), r.status(), names.get(r.requestedBy()), r.requestedAt(),
+                        r.decidedBy() == null ? null : names.get(r.decidedBy()), r.decidedAt())).toList();
         Map<String, Long> counts = new LinkedHashMap<>();
         store.counts(tenantId, t, onlyBy).forEach(c -> counts.put(c[0], Long.parseLong(c[1])));
         return new Page(rows, counts, page, size, total, (int) ((total + size - 1) / size));
@@ -467,7 +473,7 @@ public class ApprovalService implements ApprovalGate {
         Map<UUID, String> names = people.names(tenantId);
         UUID me = TenantContext.userId().orElse(null);
         boolean selfOk = store.rule(tenantId, r.type()).map(Rule::allowSelfApproval).orElse(false);
-        return new Detail(r.id(), r.type(), r.typeLabel(), r.entityId(), r.entityNo(), r.branchId(), plain(r.amount()), r.summary(), r.status(), r.requestedBy(),
+        return new Detail(r.id(), r.type(), r.typeLabel(), r.entityId(), store.subjectOf(tenantId, r.id()).orElse(null), r.entityNo(), r.branchId(), plain(r.amount()), r.summary(), r.status(), r.requestedBy(),
                 names.get(r.requestedBy()), r.requestedAt(), r.decidedBy() == null ? null : names.get(r.decidedBy()), r.decidedAt(), r.decisionNote(),
                 "PENDING".equals(r.status()) && permissions.has(DECIDE) && (selfOk || !r.requestedBy().equals(me)), r.version());
     }

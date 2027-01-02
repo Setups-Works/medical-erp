@@ -98,6 +98,12 @@ export function formatInstantInZone(iso: string | null | undefined, timeZone: st
     .replace(/\bpm\b/i, "pm");
 }
 
+/** "9:12 am": only the time of an instant, in a given IANA time zone. */
+export function formatTimeInZone(iso: string | null | undefined, timeZone: string): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("en-IN", { timeZone, hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(iso)).toLowerCase();
+}
+
 /** The offset of a zone from UTC at an instant, in minutes (no daylight saving needed: the zone's own rules are used). */
 function zoneOffsetMinutes(timeZone: string, at: Date): number {
   const p = Object.fromEntries(

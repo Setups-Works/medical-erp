@@ -12,7 +12,7 @@ name: Home shows each person their own day
 - scrollUntilVisible:
     element: "3 approvals waiting.*"
 - tapOn: "3 approvals waiting.*"
-- assertVisible: "This screen is not in the app yet.*"
+- assertVisible: "Pending"
 - tapOn: "Home"
 - runFlow: parts/sign-out.yaml
 

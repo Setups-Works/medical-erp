@@ -17,7 +17,7 @@ export const WEB_LINKS: readonly (readonly [web: string, app: string])[] = [
   ["/reports", "/reports"],
 ];
 
-/** Home when the app has no such screen, or this person may not open it: whoever asked for an approval can't open the approvals. */
+/** Home when the app has no such screen, or this person may not open it. */
 export function screenFor(link: string, has: Has, edition: Edition): string {
   const path = link.replace(/[?#].*$/, "").replace(/\/+$/, "");
   const match = WEB_LINKS.filter(([web]) => path === web || path.startsWith(`${web}/`)).sort((a, b) => b[0].length - a[0].length)[0];

@@ -70,7 +70,17 @@ Add a row here with each pull request.
 | Sign in `/login` | Built, not checked on a real phone | `src/features/auth`. Sign in, unlock, forgotten password, Create a new shop (`/signup`). |
 | Home `/home` | Built, not checked on a real phone; the cards lead to screens that are still to come | `src/features/home`. Each person's own figures and work. |
 | More and profile `/more`, `/devices` | Built, not checked on a real phone | `src/features/more`, `src/features/account`, `src/language`, `src/theme/choice.ts`. |
+| Approvals `/approvals`, `/approvals/[id]` | Built, not checked on a real phone | `src/features/approvals`. Approve, reject with a reason, withdraw, and the document behind the request. |
 | Set up my shop `/setup` | Built, not checked on a real phone: the camera, a real SMS and a real email are open | `src/features/setup`. Six steps, from confirming the account to going live. |
+
+## Approvals
+
+- The same inbox and rules as `/admin/approvals` on the web. What both say about a request (its value, its status) is in `@marunthagam/ui/approvals`; the form rules are `approvalRejectForm` and `approvalNoteForm`.
+- `approval.request.view` opens the screen. Who may not decide finds it under More with only their own requests: the server cuts the list. `canDecide` from the server shows the buttons, never a check on the phone.
+- An answer carries the version that was read, so it counts once. After every answer, a refused one too, the list and Home's count are asked for again.
+- Nothing is kept on the phone: a decision is taken on what is true now.
+- A new kind of request with a document: one line in `KINDS` (`documents.ts`) with the permissions of that document's own page. Without one the request still shows, with the server's words.
+- Never cut a date or time out of `formatInstantInZone`: phones join the two in different ways, and the tests (Node) do not show it.
 
 ## Tests and crash reports
 

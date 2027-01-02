@@ -34,7 +34,7 @@ export const MENU: readonly MenuEntry[] = [
   { key: "setup", label: "Set up my shop", icon: "store", route: "/setup", permissions: ["tenancy.onboarding.manage"], edition: "B", group: "Money and reports", order: 0, built: true, fromHome: true },
   { key: "alerts", label: "Alerts", icon: "bell", route: "/alerts", permissions: [], edition: "B", group: "Money and reports", order: 0, built: false, fromHome: true },
 
-  { key: "approvals", label: "Approvals", icon: "badge-check", route: "/approvals", permissions: ["approval.request.decide"], edition: "B", group: "Sell", order: 10, built: false },
+  { key: "approvals", label: "Approvals", icon: "badge-check", route: "/approvals", permissions: ["approval.request.view"], edition: "B", group: "Sell", order: 86, earlier: { permission: "approval.request.decide", order: 10 }, built: true },
 
   { key: "bill", label: "New bill", icon: "receipt", route: "/bill/new", permissions: ["sales.bill.create"], edition: "R", group: "Sell", order: 20, built: false },
   { key: "orders", label: "Orders", icon: "clipboard", route: "/orders", permissions: ["sales.order.view", "sales.order.manage"], edition: "W", group: "Sell", order: 30, built: false },
@@ -94,4 +94,4 @@ export function accessTo(path: string, has: Has, edition: Edition): "open" | "de
  * The files in `app/(app)`, as the router names them. The router shows nothing for a file that is not listed here;
  * `menuFiles.test.js` fails when one is missing.
  */
-export const SCREENS = ["index", "home", "more", "account", "devices", "setup", "[...screen]"];
+export const SCREENS = ["index", "home", "more", "account", "devices", "setup", "approvals/index", "approvals/[id]", "[...screen]"];

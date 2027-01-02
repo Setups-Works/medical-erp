@@ -3748,8 +3748,9 @@ paths:
   /api/v1/approvals:
     get:
       description: "Needs approval.request.view. type (PURCHASE), status (PENDING,\
-        \ APPROVED, REJECTED, CANCELLED), q (document number or summary). counts per\
-        \ status follow the type."
+        \ APPROVED, REJECTED, CANCELLED), decidedOn (a date: approved or rejected\
+        \ on that day, whatever the time zone of the caller), q (document number or\
+        \ summary). counts per status follow the type."
       operationId: listApprovals
       parameters:
       - in: query
@@ -3762,6 +3763,12 @@ paths:
         required: false
         schema:
           type: string
+      - in: query
+        name: decidedOn
+        required: false
+        schema:
+          type: string
+          format: date
       - in: query
         name: q
         required: false
@@ -57495,6 +57502,9 @@ components:
           format: uuid
         status:
           type: string
+        subjectId:
+          type: string
+          format: uuid
         summary:
           type: string
         type:
@@ -57610,6 +57620,11 @@ components:
       type: object
       properties:
         amount:
+          type: string
+        decidedAt:
+          type: string
+          format: date-time
+        decidedBy:
           type: string
         entityNo:
           type: string

@@ -1,5 +1,6 @@
 package com.setupsworks.marunthagam.modules.approval.web;
 
+import java.time.LocalDate;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
@@ -18,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -56,13 +58,14 @@ class ApprovalController {
     }
 
     @Operation(operationId = "listApprovals", summary = "Approval requests, waiting ones first",
-            description = "Needs approval.request.view. type (PURCHASE), status (PENDING, APPROVED, REJECTED, CANCELLED), q (document number or summary). counts per status follow the type.")
+            description = "Needs approval.request.view. type (PURCHASE), status (PENDING, APPROVED, REJECTED, CANCELLED), decidedOn (a date: approved or rejected on that day, whatever the time zone of the caller), q (document number or summary). counts per status follow the type.")
     @ApiResponse(responseCode = "200", description = "One page with counts")
     @ApiResponse(responseCode = "400", description = "APPROVAL_TYPE_INVALID, APPROVAL_STATUS_INVALID")
     @GetMapping
-    Page list(@RequestParam(required = false) String type, @RequestParam(required = false) String status, @RequestParam(required = false) String q,
+    Page list(@RequestParam(required = false) String type, @RequestParam(required = false) String status,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate decidedOn, @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page, @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return service.list(type, status, q, page, size);
+        return service.list(type, status, decidedOn, q, page, size);
     }
 
     @Operation(operationId = "getApproval", summary = "One request")
