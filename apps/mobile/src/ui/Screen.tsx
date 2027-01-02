@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { KeyboardAvoidingView, Platform, RefreshControl, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -11,14 +12,21 @@ type Props = {
   scroll?: boolean;
   /** true on a screen with the bottom bar, which keeps clear of the phone's edge itself. */
   aboveBar?: boolean;
-  refreshing?: boolean;
-  onRefresh?: () => void;
+  /** Pulling down. The wheel turns until it is done, and never for a refresh nobody asked for. */
+  onRefresh?: () => Promise<unknown>;
 };
 
 /** Every screen starts with this: paper background, clear of the notch, and nothing hidden by the keyboard. */
-export function Screen({ header, children, footer, scroll = true, aboveBar = false, refreshing = false, onRefresh }: Props) {
+export function Screen({ header, children, footer, scroll = true, aboveBar = false, onRefresh }: Props) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const [refreshing, setRefreshing] = useState(false);
+  const pull = () => {
+    setRefreshing(true);
+    void onRefresh?.()
+      .catch(() => undefined) // The screen shows what went wrong.
+      .finally(() => setRefreshing(false));
+  };
   const edge = aboveBar ? 0 : insets.bottom;
   const sides = { paddingLeft: insets.left, paddingRight: insets.right };
   return (
@@ -29,7 +37,7 @@ export function Screen({ header, children, footer, scroll = true, aboveBar = fal
           style={styles.fill}
           contentContainerStyle={[styles.content, { paddingBottom: 16 + (footer ? 0 : edge) }]}
           keyboardShouldPersistTaps="handled"
-          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.ink3} colors={[colors.accent]} progressBackgroundColor={colors.raised} /> : undefined}
+          refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={pull} tintColor={colors.ink3} colors={[colors.accent]} progressBackgroundColor={colors.raised} /> : undefined}
         >
           {children}
         </ScrollView>

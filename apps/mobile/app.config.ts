@@ -24,6 +24,8 @@ const config: ExpoConfig = {
     "expo-router",
     ["expo-splash-screen", { backgroundColor: INK, image: "./assets/icon-mark.png", imageWidth: 200 }],
     ["expo-secure-store", { configureAndroidBackup: true, faceIDPermission: FACE_ID }],
+    // Encrypted (SQLCipher) in our own builds; Expo Go has the plain one, and src/offline/database.ts then keeps nothing on the phone.
+    ["expo-sqlite", { useSQLCipher: true }],
     ["expo-local-authentication", { faceIDPermission: FACE_ID }],
   ],
   experiments: { typedRoutes: true },

@@ -121,7 +121,8 @@ test("signing out clears this phone even without a connection", async () => {
   server.mockRejectedValue(new TypeError("Network request failed"));
   await press("Sign out");
   await waitFor(() => expect(session.get().status).toBe("signedOut"));
-  expect(keychain.size).toBe(0);
+  // The key of the encrypted database may stay: it opens nothing of theirs to anybody else.
+  expect([...keychain.keys()].filter((k) => k.includes("session"))).toEqual([]);
   expect(queryClient.getQueryData(["someone's data"])).toBeUndefined();
 });
 

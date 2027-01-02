@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03) and the menu (MF-04) exist; offline data and the screens come next.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04) and the outbox (MF-05) exist; the screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -62,6 +62,20 @@ Add a row here with each pull request.
 | MF-02 Design kit | Built, not checked on a real phone or on Android | `src/ui` (import from `@/ui`), `src/theme`. See every part: sign-in screen → Open the design kit (`/kit`, development builds only) |
 | MF-03 Sign-in and session | Built, not checked on a real phone; tech lead review open | `src/api/session.ts`, `src/features/auth`. |
 | MF-04 Menu and home | Built, not checked on a real phone or on Android | `src/access`, `src/features/home`, `src/features/more`. The screens behind the menu are still to come: they show "not in the app yet". |
+| MF-05 Data, errors and the outbox | Built; the encrypted database is not checked in a development build or on a real phone | `src/offline`, `src/api/problem.ts`. Seen under More → Waiting to be sent. |
+
+## Data, errors and the outbox
+
+- **Errors:** `problemMessage(error, fallback)` and, in a form, `applyApiError(error, form.setError)`. The words live in `packages/api-client/src/problem.ts` and are the web's too.
+- **A write that needs a connection:** `const { id, renew } = useDocumentId()`, send `id` as `idempotencyKey`, and call `renew()` only after it is saved. Every retry and every tap then means the same document.
+- **A write that may wait:** `outbox.submit("visit", { id, label, body })` gives `{ sent: true, answer }`, or `{ sent: false, entry }` when it waits or was refused. It rejects when the phone could not keep it; then nothing was sent. Never tell the person "saved" before it resolves.
+- **What may wait** is listed in `src/offline/kinds.ts`, nothing else: visit, bill, count, delivery. An endpoint that does not recognise the Idempotency-Key needs `arrived`, which finds out whether an earlier attempt got through.
+- **A bill with patient or prescription details is never kept.** Ask `mayKeep("bill", body)`; when false, save it with `api.post`, with a connection, from the screen.
+- Refused (4xx): it stops under Needs attention. `outbox.submit` with the same id and a corrected body sends it again; `entry.problem.details` has the rest of the server's answer, such as the changed prices.
+- **Lists to read without a connection:** `queryFn: withCopy("medicines", …)` gives `{ data, savedAt }`; put `<SavedNote at={savedAt} />` above the list. A new list goes into `COPIES` with the names of the fields it keeps. Never a patient's.
+- Signing out deletes the saved lists. Unsent work stays, encrypted and seen by nobody else, and goes when its person signs in again; only they can remove it.
+- Expo Go has no encryption, so there both live in memory only.
+- Tests: `tests/support/native.js` has the phone's database on real SQL. `mockPhone.cipher = false` is Expo Go.
 
 ## Menu and access
 

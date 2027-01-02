@@ -14,4 +14,10 @@ session.subscribe(() => {
   person = now;
 });
 
-export const queryClient = new QueryClient({ defaultOptions: { queries: { retry: retryOnce, staleTime: 30_000 } } });
+export const queryClient = new QueryClient({
+  defaultOptions: {
+    queries: { retry: retryOnce, staleTime: 30_000 },
+    // A write is never repeated by itself. What may wait goes through the outbox (src/offline), which repeats it with the same id.
+    mutations: { retry: false },
+  },
+});

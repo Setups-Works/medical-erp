@@ -18,6 +18,10 @@ Sections 1 to 8 are the design. This is what the code does today (ADR-0029, ADR-
 - **Status bar:** online/offline, the copy's time, waiting bills, Sync now (Ctrl+Alt+S), sync issues (Ctrl+Alt+Y).
 - **Not built:** `/sync/push`, offline day-end, the other conflict policies of §5 (a document the server can't post is quarantined for a manager), PIN sign-in.
 
+### On the phone (MF-05)
+
+The phone app has its own, smaller outbox (`apps/mobile/src/offline`): SQLCipher database, key in the Keychain or Keystore. A document is written before its first send and deleted only after the server's answer. It is repeated with the same id after no answer or a 5xx (5 seconds, doubling to 5 minutes) and stops for a person at any other refusal. It takes salesman visits and orders, counted stock, deliveries and bills without patient details. Visits and bills are recognised by their id on the server. Counts and deliveries are not, so after a 409 the phone reads the document and sees whether its own change is there. Offline billing with the phone's own number series comes with MOB-33.
+
 ## 1. Scope — what works offline
 
 | Works offline (desktop only) | Online only |

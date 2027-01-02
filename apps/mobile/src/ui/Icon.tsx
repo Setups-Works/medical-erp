@@ -26,6 +26,7 @@ import Search from "lucide-react-native/icons/search";
 import ShoppingCart from "lucide-react-native/icons/shopping-cart";
 import Store from "lucide-react-native/icons/store";
 import Truck from "lucide-react-native/icons/truck";
+import Upload from "lucide-react-native/icons/upload";
 import User from "lucide-react-native/icons/user-round";
 import Users from "lucide-react-native/icons/users";
 import X from "lucide-react-native/icons/x";
@@ -73,6 +74,7 @@ const ICONS = {
   "shopping-cart": ShoppingCart,
   store: Store,
   truck: Truck,
+  upload: Upload,
   user: User,
   users: Users,
   x: X,

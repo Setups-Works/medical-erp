@@ -7,6 +7,7 @@ import { api } from "@/api/client";
 import { queryClient } from "@/api/queryClient";
 import { session, useSession } from "@/api/session";
 import { SessionGate } from "@/features/auth/SessionGate";
+import { startOffline } from "@/offline/start";
 import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
 import { fontFiles } from "@/theme/fonts";
 import { ToastProvider } from "@/ui";
@@ -16,6 +17,7 @@ void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [loaded, failed] = useFonts(fontFiles);
   const opening = useSession().status === "opening";
+  useEffect(startOffline, []);
   useEffect(() => {
     void session.open().then(() => {
       if (session.get().status === "signedIn") void api.refresh();

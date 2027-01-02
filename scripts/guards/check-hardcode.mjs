@@ -58,6 +58,13 @@ const RULES = [
     re: /\b(?:double|float|Double|Float)\s+\w*(?:amount|price|rate|mrp|ptr|total|tax|gst|discount)\w*\s*[=;]/i,
     why: "Money and tax are BigDecimal (rule 5), never double / float.",
   },
+  {
+    // The phone app was written after this rule, so it starts clean. `total` alone is left out: it is also a count of rows.
+    id: "money-number",
+    only: /^apps\/mobile\//,
+    re: /\b\w*(?:amount|price|mrp|ptr|balance|outstanding|payable|netRate|grandTotal)\w*\??\s*:\s*number\b|\b(?:Number|parseFloat|Number\.parseFloat)\(\s*[\w.?![\]]*(?:amount|price|mrp|ptr|balance|outstanding|payable|rate|total|due)\w*/i,
+    why: "Money is the API's string or a Decimal (rule 5), never a JS number. Show it with <Amount>, work with `d()` of billing-engine.",
+  },
 ];
 
 function listPackages() {
@@ -87,6 +94,7 @@ for (const t of targets) {
       if (/^\s*(\*|\/\*|\/\/)/.test(line)) return; // comments may name the rules they follow
       const code = line.replace(/\/\/.*$/, "").replace(/\/\*.*?\*\//g, "");
       for (const rule of RULES) {
+        if (rule.only && !rule.only.test(rel)) continue;
         if (rule.re.test(code)) {
           problems += 1;
           console.log(`${rel}:${i + 1}  [${rule.id}] ${rule.why}\n    ${line.trim()}`);

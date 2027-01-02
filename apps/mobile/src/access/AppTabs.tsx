@@ -1,5 +1,6 @@
 import { type Href, router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
+import { useOutbox } from "@/offline/outbox";
 import { type BarItem, BottomBar } from "@/ui";
 import { Guard } from "./Guard";
 import { entryOf, SCREENS } from "./menu";
@@ -34,7 +35,8 @@ export function pathOf({ name, params }: { name: string; params?: object }): str
 
 function Bar({ path }: { path: string }) {
   const { known, menu } = useAccess();
-  const items = known ? [HOME, ...menu.bar, MORE] : [HOME, MORE];
+  const more = { ...MORE, attention: useOutbox().entries.some((e) => e.problem) };
+  const items = known ? [HOME, ...menu.bar, more] : [HOME, more];
   const key = path === "/" || path === "/home" ? HOME.key : (entryOf(path)?.key ?? MORE.key);
   // Opened from More, so More stays lit.
   const active = items.some((i) => i.key === key) ? key : MORE.key;
