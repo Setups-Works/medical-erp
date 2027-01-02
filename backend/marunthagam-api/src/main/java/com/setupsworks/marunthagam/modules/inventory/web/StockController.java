@@ -3,21 +3,22 @@ package com.setupsworks.marunthagam.modules.inventory.web;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.domain.BatchStatus;
-import com.setupsworks.marunthagam.modules.inventory.domain.StockView;
 import com.setupsworks.marunthagam.common.export.ReportDownload;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.BatchStatusFilter;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockView;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.BatchStockPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.PickableBatchPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockBatchesResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockBranchResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockItemMovementPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockPageResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.InventoryReportExportService;
 import com.setupsworks.marunthagam.modules.inventory.service.StockService;
-import com.setupsworks.marunthagam.modules.inventory.service.StockService.BatchStockPage;
-import com.setupsworks.marunthagam.modules.inventory.service.StockService.StockBatches;
-import com.setupsworks.marunthagam.modules.inventory.service.StockService.StockBranch;
-import com.setupsworks.marunthagam.modules.inventory.service.StockService.PickableBatchPage;
-import com.setupsworks.marunthagam.modules.inventory.service.StockService.StockMovementPage;
-import com.setupsworks.marunthagam.modules.inventory.service.StockService.StockPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -34,7 +35,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Stock overview (INV-10, RPT-04, {@code inventory.stock.view}). Permission is checked in the service. */
+/** Stock overview (INV-10, RPT-04, {@code inventory.stock.view}). */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/stock", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -62,14 +63,15 @@ class StockController {
                     + "else 422 REPORTING_EXPORT_TOO_LARGE).")
     @ApiResponse(responseCode = "200", description = "One page of stock lines and the totals, or the CSV file for Accept: text/csv",
             content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                    schema = @Schema(implementation = StockPage.class)),
+                    schema = @Schema(implementation = StockPageResponse.class)),
                     @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
     @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)")
     @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
-    StockPage listStock(@RequestParam(required = false) @Size(max = 100) String q,
+    StockPageResponse listStock(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "ALL") StockView view,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,
@@ -92,16 +94,17 @@ class StockController {
                     + "else 422 REPORTING_EXPORT_TOO_LARGE).")
     @ApiResponse(responseCode = "200", description = "One page of batches and the totals, or the CSV file for Accept: text/csv",
             content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                    schema = @Schema(implementation = BatchStockPage.class)),
+                    schema = @Schema(implementation = BatchStockPageResponse.class)),
                     @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
     @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)")
     @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping(path = "/batches", produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
-    BatchStockPage listAllBatches(@RequestParam(required = false) @Size(max = 100) String q,
+    BatchStockPageResponse listAllBatches(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "ALL") StockView view,
-            @RequestParam(required = false) BatchStatus status,
+            @RequestParam(required = false) BatchStatusFilter status,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,
             HttpServletResponse response) {
@@ -116,8 +119,9 @@ class StockController {
             description = "The tenant's branches by name (id, code, name), for the branch filter of the stock screens.")
     @ApiResponse(responseCode = "200", description = "The branches")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping("/branches")
-    List<StockBranch> listBranches() {
+    List<StockBranchResponse> listBranches() {
         return service.branches();
     }
 
@@ -130,8 +134,9 @@ class StockController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine), "
             + "INVENTORY_BRANCH_NOT_FOUND")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping("/items/{itemId}/batches")
-    StockBatches listBatches(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
+    StockBatchesResponse listBatches(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "false") boolean includeEmpty) {
         return service.batches(itemId, branchId, includeEmpty);
     }
@@ -146,8 +151,9 @@ class StockController {
     @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission({ "inventory.stock.view", "inventory.adjustment.create" })
     @GetMapping("/batches/pick")
-    PickableBatchPage pickBatches(@RequestParam(required = false) @Size(max = 100) String q,
+    PickableBatchPageResponse pickBatches(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "false") boolean expiredOnly,
             @RequestParam(defaultValue = "0") @Min(0) int page,
@@ -162,8 +168,9 @@ class StockController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND (also another tenant's medicine), "
             + "INVENTORY_BRANCH_NOT_FOUND")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping("/items/{itemId}/movements")
-    StockMovementPage listMovements(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
+    StockItemMovementPageResponse listMovements(@PathVariable UUID itemId, @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
         return service.movements(itemId, branchId, page, size);

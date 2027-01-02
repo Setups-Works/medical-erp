@@ -1,28 +1,36 @@
 package com.setupsworks.marunthagam.modules.inventory.service;
 
-import java.math.BigDecimal;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.inventory.domain.BatchStatus;
 import com.setupsworks.marunthagam.modules.inventory.domain.ExpiryState;
 import com.setupsworks.marunthagam.modules.inventory.domain.StockRules;
-import com.setupsworks.marunthagam.modules.inventory.domain.StockView;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore.BatchRow;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore.BatchStockRow;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore.ItemHeader;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore.StockRow;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.BatchStatusFilter;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockView;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.BatchStockLineResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.BatchStockPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.PickableBatchPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.PickableBatchResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockBatchesResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockBatchResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockBranchResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockItemMovementPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockItemMovementResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockItemResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockLineResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.mapper.StockMapper;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries.BatchRow;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries.BatchStockRow;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries.StockRow;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -39,98 +47,34 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockService {
 
-    public static final String VIEW = "inventory.stock.view";
-
     static final int MIN_SEARCH = 2;
 
-    private final StockStore store;
+    private final StockQueries store;
     private final InventoryProperties properties;
-    private final PermissionChecker permissions;
     private final Clock clock;
+    private final StockMapper mapper;
 
-    StockService(StockStore store, InventoryProperties properties, PermissionChecker permissions, Clock clock) {
+    StockService(StockQueries store, InventoryProperties properties, Clock clock, StockMapper mapper) {
+        this.mapper = mapper;
         this.store = store;
         this.properties = properties;
-        this.permissions = permissions;
         this.clock = clock;
     }
 
-    /** Quantities and money are exact decimal strings with 4 dp ("10.0000"), never JSON numbers. */
-    public record StockLine(UUID itemId, String itemCode, String itemName, String onHandQty, long batchCount,
-            String stockValue, LocalDate earliestExpiry, boolean hasExpired, boolean hasNearExpiry,
-            @Schema(description = "Rack it is kept on; several codes when branches differ") String racks) {
-    }
-
-    /** Over the whole filtered set, not just the page. */
-    public record StockTotals(String totalValue, String totalQty, long itemCount) {
-    }
-
-    /** API_GUIDELINES.md page envelope plus the totals. */
-    public record StockPage(List<StockLine> items, int page, int size, long totalItems, int totalPages,
-            StockTotals totals) {
-    }
-
-    public record StockItem(UUID id, String code, String name) {
-    }
-
-    public record StockBatch(UUID id, UUID branchId, String branchName, String batchNo, LocalDate mfgDate,
-            LocalDate expiryDate, String mrp, String ptr, String purchaseRate, String landedCost, String qty,
-            String value, String status, long daysToExpiry, ExpiryState expiryState) {
-    }
-
-    public record StockBatches(StockItem item, List<StockBatch> batches) {
-    }
-
-    /** A batch for the adjustment form's picker; {@code expiryState} is as in {@link StockBatch}. */
-    public record PickableBatch(UUID batchId, UUID itemId, String itemCode, String itemName, String batchNo,
-            UUID branchId, String branchName, LocalDate expiryDate, long daysToExpiry, ExpiryState expiryState,
-            String mrp, String qty, String status) {
-    }
-
-    public record PickableBatchPage(List<PickableBatch> items, int page, int size, long totalItems, int totalPages) {
-    }
-
-    public record StockMovement(UUID id, Instant occurredAt, String movementType, String qtyChange, UUID batchId,
-            String batchNo, UUID branchId, String sourceType, UUID sourceId) {
-    }
-
-    public record StockMovementPage(StockItem item, List<StockMovement> items, int page, int size, long totalItems,
-            int totalPages) {
-    }
-
-    /** One batch on the Batch stock list (/inventory/batches, INV-01): the batch, its medicine and its branch. */
-    public record BatchStockLine(UUID id, UUID itemId, String itemCode, String itemName, UUID branchId,
-            String branchName, String batchNo, LocalDate mfgDate, LocalDate expiryDate, String mrp, String ptr,
-            String purchaseRate, String landedCost, String qty, String value, String status, long daysToExpiry,
-            ExpiryState expiryState) {
-    }
-
-    /** Over the whole filtered set of batches, not just the page. */
-    public record BatchStockTotals(String totalValue, String totalQty, long batchCount) {
-    }
-
-    public record BatchStockPage(List<BatchStockLine> items, int page, int size, long totalItems, int totalPages,
-            BatchStockTotals totals) {
-    }
-
-    public record StockBranch(UUID id, String code, String name) {
-    }
-
     @Transactional(readOnly = true)
-    public StockPage list(String q, UUID branchId, StockView view, int page, int size) {
-        permissions.require(VIEW);
+    public StockPageResponse list(String q, UUID branchId, StockView view, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String search = search(q);
         checkBranch(tenantId, branchId);
         LocalDate today = StockRules.today(clock);
         LocalDate nearLimit = StockRules.nearExpiryLimit(today, properties.nearExpiryDays());
-        StockStore.Totals totals = store.totals(tenantId, branchId, search, view, today, nearLimit);
+        StockQueries.Totals totals = store.totals(tenantId, branchId, search, view, today, nearLimit);
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<StockLine> rows = offset >= totals.itemCount() ? List.of()
+        List<StockLineResponse> rows = offset >= totals.itemCount() ? List.of()
                 : store.page(tenantId, branchId, search, view, today, nearLimit, (int) offset, size).stream()
-                        .map(StockService::line).toList();
-        return new StockPage(rows, page, size, totals.itemCount(), pages(totals.itemCount(), size),
-                new StockTotals(StockRules.text(totals.value()), StockRules.text(totals.qty()), totals.itemCount()));
+                        .map(this::line).toList();
+        return new StockPageResponse(rows, page, size, totals.itemCount(), pages(totals.itemCount(), size),
+                mapper.toTotals(totals));
     }
 
     /**
@@ -139,41 +83,38 @@ public class StockService {
      * that expiry state. q searches medicine name, code and batch no.
      */
     @Transactional(readOnly = true)
-    public BatchStockPage batchList(String q, UUID branchId, StockView view, BatchStatus status, int page, int size) {
-        permissions.require(VIEW);
+    public BatchStockPageResponse batchList(String q, UUID branchId, StockView view, BatchStatusFilter filter, int page, int size) {
+        BatchStatus status = filter == null ? null : BatchStatus.valueOf(filter.name());
         UUID tenantId = TenantContext.requireTenantId();
         String search = search(q);
         checkBranch(tenantId, branchId);
         LocalDate today = StockRules.today(clock);
         LocalDate nearLimit = StockRules.nearExpiryLimit(today, properties.nearExpiryDays());
-        StockStore.BatchTotals totals = store.batchTotals(tenantId, branchId, search, view, status, today, nearLimit);
+        StockQueries.BatchTotals totals = store.batchTotals(tenantId, branchId, search, view, status, today, nearLimit);
         long offset = (long) page * size; // long maths: page * size from the query string must not wrap
-        List<BatchStockLine> rows = offset >= totals.batchCount() ? List.of()
+        List<BatchStockLineResponse> rows = offset >= totals.batchCount() ? List.of()
                 : store.batchPage(tenantId, branchId, search, view, status, today, nearLimit, (int) offset, size)
                         .stream().map(b -> batchLine(b, today)).toList();
-        return new BatchStockPage(rows, page, size, totals.batchCount(), pages(totals.batchCount(), size),
-                new BatchStockTotals(StockRules.text(totals.value()), StockRules.text(totals.qty()),
-                        totals.batchCount()));
+        return new BatchStockPageResponse(rows, page, size, totals.batchCount(), pages(totals.batchCount(), size),
+                mapper.toTotals(totals));
     }
 
     /** The tenant's branches, so the stock screens can filter by branch (same permission as the stock itself). */
     @Transactional(readOnly = true)
-    public List<StockBranch> branches() {
-        permissions.require(VIEW);
+    public List<StockBranchResponse> branches() {
         UUID tenantId = TenantContext.requireTenantId();
-        return store.branches(tenantId).stream().map(b -> new StockBranch(b.id(), b.code(), b.name())).toList();
+        return store.branches(tenantId).stream().map(mapper::toBranch).toList();
     }
 
     @Transactional(readOnly = true)
-    public StockBatches batches(UUID itemId, UUID branchId, boolean includeEmpty) {
-        permissions.require(VIEW);
+    public StockBatchesResponse batches(UUID itemId, UUID branchId, boolean includeEmpty) {
         UUID tenantId = TenantContext.requireTenantId();
-        StockItem item = item(tenantId, itemId);
+        StockItemResponse item = item(tenantId, itemId);
         checkBranch(tenantId, branchId);
         LocalDate today = StockRules.today(clock);
-        List<StockBatch> batches = store.batches(tenantId, itemId, branchId, includeEmpty).stream()
+        List<StockBatchResponse> batches = store.batches(tenantId, itemId, branchId, includeEmpty).stream()
                 .map(b -> batch(b, today)).toList();
-        return new StockBatches(item, batches);
+        return new StockBatchesResponse(item, batches);
     }
 
     /**
@@ -183,10 +124,7 @@ public class StockService {
      * before today and that still have stock (the supplier expiry return picks from these).
      */
     @Transactional(readOnly = true)
-    public PickableBatchPage pickBatches(String q, UUID branchId, boolean expiredOnly, int page, int size) {
-        if (!permissions.has(VIEW) && !permissions.has(StockAdjustmentService.CREATE)) {
-            permissions.require(VIEW); // answers 403 COMMON_PERMISSION_DENIED
-        }
+    public PickableBatchPageResponse pickBatches(String q, UUID branchId, boolean expiredOnly, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String search = search(q);
         checkBranch(tenantId, branchId);
@@ -195,73 +133,54 @@ public class StockService {
         LocalDate expiredBefore = expiredOnly ? today : null;
         long total = store.countPickable(tenantId, branchId, search, expiredBefore);
         long offset = (long) page * size;
-        List<PickableBatch> rows = offset >= total ? List.of()
+        List<PickableBatchResponse> rows = offset >= total ? List.of()
                 : store.pickable(tenantId, branchId, search, expiredBefore, (int) offset, size).stream()
-                        .map(r -> new PickableBatch(r.batchId(), r.itemId(), r.itemCode(), r.itemName(), r.batchNo(),
-                                r.branchId(), r.branchName(), r.expiryDate(),
-                                StockRules.daysToExpiry(r.expiryDate(), today),
-                                StockRules.expiryState(r.expiryDate(), today, properties.nearExpiryDays()),
-                                StockRules.text(r.mrp()), StockRules.text(r.qty()), r.status()))
+                        .map(r -> mapper.toPickable(r, StockRules.daysToExpiry(r.expiryDate(), today), state(r.expiryDate(), today)))
                         .toList();
-        return new PickableBatchPage(rows, page, size, total, pages(total, size));
+        return new PickableBatchPageResponse(rows, page, size, total, pages(total, size));
     }
 
     @Transactional(readOnly = true)
-    public StockMovementPage movements(UUID itemId, UUID branchId, int page, int size) {
-        permissions.require(VIEW);
+    public StockItemMovementPageResponse movements(UUID itemId, UUID branchId, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        StockItem item = item(tenantId, itemId);
+        StockItemResponse item = item(tenantId, itemId);
         checkBranch(tenantId, branchId);
         long total = store.countMovements(tenantId, itemId, branchId);
         long offset = (long) page * size;
-        List<StockMovement> rows = offset >= total ? List.of()
+        List<StockItemMovementResponse> rows = offset >= total ? List.of()
                 : store.movements(tenantId, itemId, branchId, (int) offset, size).stream()
-                        .map(m -> new StockMovement(m.id(), m.occurredAt(), m.movementType(),
-                                StockRules.text(m.qtyChange()), m.batchId(), m.batchNo(), m.branchId(),
-                                m.sourceType(), m.sourceId()))
+                        .map(mapper::toMovement)
                         .toList();
-        return new StockMovementPage(item, rows, page, size, total, pages(total, size));
+        return new StockItemMovementPageResponse(item, rows, page, size, total, pages(total, size));
     }
 
-    private static StockLine line(StockRow r) {
-        return new StockLine(r.itemId(), r.itemCode(), r.itemName(), StockRules.text(r.onHand()), r.batchCount(),
-                StockRules.text(r.stockValue()), r.earliestExpiry(), r.expiredBatches() > 0,
-                r.nearExpiryBatches() > 0, r.racks());
+    private StockLineResponse line(StockRow r) {
+        return mapper.toLine(r, r.expiredBatches() > 0, r.nearExpiryBatches() > 0);
     }
 
-    private StockBatch batch(BatchRow b, LocalDate today) {
-        BigDecimal value = StockRules.batchValue(b.qty(), StockRules.unitCost(b.landedCost(), b.purchaseRate()));
-        return new StockBatch(b.id(), b.branchId(), b.branchName(), b.batchNo(), b.mfgDate(), b.expiryDate(),
-                StockRules.text(b.mrp()), optional(b.ptr()), optional(b.purchaseRate()), optional(b.landedCost()),
-                StockRules.text(b.qty()), value == null ? null : StockRules.text(value), b.status(),
-                StockRules.daysToExpiry(b.expiryDate(), today),
-                StockRules.expiryState(b.expiryDate(), today, properties.nearExpiryDays()));
+    private StockBatchResponse batch(BatchRow b, LocalDate today) {
+        return mapper.toBatch(b, StockRules.batchValue(b.qty(), StockRules.unitCost(b.landedCost(), b.purchaseRate())),
+                StockRules.daysToExpiry(b.expiryDate(), today), state(b.expiryDate(), today));
     }
 
-    private BatchStockLine batchLine(BatchStockRow b, LocalDate today) {
-        BigDecimal value = StockRules.batchValue(b.qty(), StockRules.unitCost(b.landedCost(), b.purchaseRate()));
-        return new BatchStockLine(b.id(), b.itemId(), b.itemCode(), b.itemName(), b.branchId(), b.branchName(),
-                b.batchNo(), b.mfgDate(), b.expiryDate(), StockRules.text(b.mrp()), optional(b.ptr()),
-                optional(b.purchaseRate()), optional(b.landedCost()), StockRules.text(b.qty()),
-                value == null ? null : StockRules.text(value), b.status(),
-                StockRules.daysToExpiry(b.expiryDate(), today),
-                StockRules.expiryState(b.expiryDate(), today, properties.nearExpiryDays()));
+    private BatchStockLineResponse batchLine(BatchStockRow b, LocalDate today) {
+        return mapper.toBatchLine(b, StockRules.batchValue(b.qty(), StockRules.unitCost(b.landedCost(), b.purchaseRate())),
+                StockRules.daysToExpiry(b.expiryDate(), today), state(b.expiryDate(), today));
     }
 
-    private static String optional(BigDecimal v) {
-        return v == null ? null : StockRules.text(v);
+    private ExpiryState state(LocalDate expiry, LocalDate today) {
+        return StockRules.expiryState(expiry, today, properties.nearExpiryDays());
     }
 
-    private StockItem item(UUID tenantId, UUID itemId) {
-        ItemHeader h = store.item(tenantId, itemId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
-                "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist."));
-        return new StockItem(h.id(), h.code(), h.name());
+    private StockItemResponse item(UUID tenantId, UUID itemId) {
+        return mapper.toItem(store.item(tenantId, itemId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND,
+                "INVENTORY_ITEM_NOT_FOUND", "This medicine doesn't exist.")));
     }
 
     /** A branch of another tenant is "not found", never "forbidden". */
     private void checkBranch(UUID tenantId, UUID branchId) {
         if (branchId != null && !store.branchExists(tenantId, branchId)) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
         }
     }
 
@@ -271,7 +190,7 @@ public class StockService {
             return null;
         }
         if (search != null && search.length() < MIN_SEARCH) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_SEARCH_TOO_SHORT",
+            throw new MarunthagamException(ErrorKind.INVALID, "INVENTORY_SEARCH_TOO_SHORT",
                     "Type at least " + MIN_SEARCH + " letters to search.");
         }
         return search;

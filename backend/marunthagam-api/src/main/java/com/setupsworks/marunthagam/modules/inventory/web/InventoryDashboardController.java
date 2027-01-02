@@ -1,7 +1,8 @@
 package com.setupsworks.marunthagam.modules.inventory.web;
 
+import com.setupsworks.marunthagam.modules.inventory.dto.response.InventoryDashboardResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.InventoryDashboardService;
-import com.setupsworks.marunthagam.modules.inventory.service.InventoryDashboardService.InventoryDashboard;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -12,7 +13,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Inventory dashboard (DSH-04, {@code inventory.dashboard.view}). Permission is checked in the service. */
+/** Inventory dashboard (DSH-04, {@code inventory.dashboard.view}). */
 @RestController
 @RequestMapping(path = "/api/v1/dashboard/inventory", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Inventory dashboard", description = "Headline stock numbers for the inventory dashboard.")
@@ -35,8 +36,9 @@ class InventoryDashboardController {
                     + "/stock/non-moving calls dead; PENDING_GRNS the purchase order lines still to come. value is always a decimal string, never a number.")
     @ApiResponse(responseCode = "200", description = "The dashboard tiles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("inventory.dashboard.view")
     @GetMapping
-    InventoryDashboard getInventoryDashboard() {
+    InventoryDashboardResponse getInventoryDashboard() {
         return service.get();
     }
 }

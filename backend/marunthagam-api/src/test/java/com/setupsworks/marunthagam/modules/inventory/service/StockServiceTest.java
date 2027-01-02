@@ -22,37 +22,22 @@ import java.util.UUID;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.inventory.domain.BatchStatus;
 import com.setupsworks.marunthagam.modules.inventory.domain.ExpiryState;
-import com.setupsworks.marunthagam.modules.inventory.domain.StockView;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.BatchStatusFilter;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockView;
+import com.setupsworks.marunthagam.modules.inventory.mapper.StockMapperImpl;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
 
-/** Service rules without a database: permission first, search and branch checks, paging, value and expiry mapping. */
+/** Service rules without a database: search and branch checks, paging, value and expiry mapping. */
 class StockServiceTest {
 
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-04T06:00:00Z"), ZoneOffset.UTC);
 
-    private final StockStore store = mock(StockStore.class);
-    private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final StockService service = new StockService(store, new InventoryProperties(90), permissions, CLOCK);
+    private final StockQueries store = mock(StockQueries.class);
+    private final StockService service = new StockService(store, new InventoryProperties(90), CLOCK, new StockMapperImpl());
     private final UUID tenant = UUID.randomUUID();
-
-    @Test
-    void everyReadChecksThePermissionFirst() {
-        UUID item = UUID.randomUUID();
-        TenantContext.callAs(tenant, UUID.randomUUID(), () -> {
-            when(store.item(tenant, item)).thenReturn(Optional.of(new StockStore.ItemHeader(item, null, "Paracetamol")));
-            when(store.totals(eq(tenant), any(), any(), any(), any(), any()))
-                    .thenReturn(new StockStore.Totals(BigDecimal.ZERO, BigDecimal.ZERO, 0));
-            service.list(null, null, StockView.ALL, 0, 25);
-            service.batches(item, null, false);
-            service.movements(item, null, 0, 25);
-            return null;
-        });
-        verify(permissions, org.mockito.Mockito.times(3)).require("inventory.stock.view");
-    }
 
     @Test
     void searchNeedsTwoCharactersAndReadsNothingOtherwise() {
@@ -85,7 +70,7 @@ class StockServiceTest {
     @Test
     void aPagePastTheEndIsEmptyWithoutAQuery() {
         when(store.totals(eq(tenant), any(), any(), any(), any(), any()))
-                .thenReturn(new StockStore.Totals(new BigDecimal("12.5"), new BigDecimal("3"), 2));
+                .thenReturn(new StockQueries.Totals(new BigDecimal("12.5"), new BigDecimal("3"), 2));
         var page = TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.list(null, null, StockView.ALL, 5, 25));
         assertThat(page.items()).isEmpty();
         assertThat(page.totalItems()).isEqualTo(2);
@@ -98,7 +83,7 @@ class StockServiceTest {
     @Test
     void batchGetsValueDaysAndExpiryState() {
         UUID item = UUID.randomUUID();
-        when(store.item(tenant, item)).thenReturn(Optional.of(new StockStore.ItemHeader(item, "P1", "Paracetamol")));
+        when(store.item(tenant, item)).thenReturn(Optional.of(new StockQueries.ItemHeader(item, "P1", "Paracetamol")));
         LocalDate today = LocalDate.of(2026, 12, 4);
         when(store.batches(tenant, item, null, false)).thenReturn(List.of(
                 batch("A", today.minusDays(2), "10", "2", "3"),
@@ -116,7 +101,7 @@ class StockServiceTest {
     }
 
     @Test
-    void batchListChecksPermissionSearchAndBranchBeforeReading() {
+    void batchListChecksSearchAndBranchBeforeReading() {
         UUID branch = UUID.randomUUID();
         when(store.branchExists(tenant, branch)).thenReturn(false);
         assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
@@ -124,10 +109,9 @@ class StockServiceTest {
                 .isInstanceOfSatisfying(MarunthagamException.class,
                         e -> assertThat(e.code()).isEqualTo("INVENTORY_SEARCH_TOO_SHORT"));
         assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(),
-                () -> service.batchList(null, branch, StockView.ALL, BatchStatus.ACTIVE, 0, 25)))
+                () -> service.batchList(null, branch, StockView.ALL, BatchStatusFilter.ACTIVE, 0, 25)))
                 .isInstanceOfSatisfying(MarunthagamException.class,
                         e -> assertThat(e.code()).isEqualTo("INVENTORY_BRANCH_NOT_FOUND"));
-        verify(permissions, org.mockito.Mockito.times(2)).require("inventory.stock.view");
         verify(store, never()).batchTotals(any(), any(), any(), any(), any(), any(), any());
     }
 
@@ -135,14 +119,14 @@ class StockServiceTest {
     void batchListMapsValueAndExpiryAndSkipsAPagePastTheEnd() {
         LocalDate today = LocalDate.of(2026, 12, 4);
         when(store.batchTotals(eq(tenant), any(), any(), any(), any(), any(), any()))
-                .thenReturn(new StockStore.BatchTotals(new BigDecimal("20"), new BigDecimal("11"), 2));
+                .thenReturn(new StockQueries.BatchTotals(new BigDecimal("20"), new BigDecimal("11"), 2));
         when(store.batchPage(eq(tenant), any(), eq("para"), eq(StockView.IN_STOCK), eq(BatchStatus.ACTIVE), eq(today),
                 eq(today.plusDays(90)), eq(0), eq(25))).thenReturn(List.of(
                         batchStock("A", today.minusDays(1), "10", "2", null),
                         batchStock("B", today.plusDays(200), "1", null, null)));
 
         var page = TenantContext.callAs(tenant, UUID.randomUUID(),
-                () -> service.batchList("  para ", null, StockView.IN_STOCK, BatchStatus.ACTIVE, 0, 25));
+                () -> service.batchList("  para ", null, StockView.IN_STOCK, BatchStatusFilter.ACTIVE, 0, 25));
 
         assertThat(page.items()).extracting(b -> b.expiryState()).containsExactly(ExpiryState.EXPIRED, ExpiryState.OK);
         assertThat(page.items()).extracting(b -> b.value()).containsExactly("20.0000", null);
@@ -157,32 +141,17 @@ class StockServiceTest {
         assertThat(past.totalPages()).isEqualTo(1);
     }
 
-    private static StockStore.BatchStockRow batchStock(String no, LocalDate expiry, String qty, String landed,
+    private static StockQueries.BatchStockRow batchStock(String no, LocalDate expiry, String qty, String landed,
             String purchase) {
-        return new StockStore.BatchStockRow(UUID.randomUUID(), UUID.randomUUID(), "P1", "Paracetamol",
+        return new StockQueries.BatchStockRow(UUID.randomUUID(), UUID.randomUUID(), "P1", "Paracetamol",
                 UUID.randomUUID(), "Main", no, null, expiry, new BigDecimal("12"), null,
                 purchase == null ? null : new BigDecimal(purchase), landed == null ? null : new BigDecimal(landed),
                 new BigDecimal(qty), "ACTIVE");
     }
 
-    private static StockStore.BatchRow batch(String no, LocalDate expiry, String qty, String landed, String purchase) {
-        return new StockStore.BatchRow(UUID.randomUUID(), UUID.randomUUID(), "Main", no, null, expiry,
+    private static StockQueries.BatchRow batch(String no, LocalDate expiry, String qty, String landed, String purchase) {
+        return new StockQueries.BatchRow(UUID.randomUUID(), UUID.randomUUID(), "Main", no, null, expiry,
                 new BigDecimal("12"), null, purchase == null ? null : new BigDecimal(purchase),
                 landed == null ? null : new BigDecimal(landed), new BigDecimal(qty), "ACTIVE");
-    }
-
-    @Test
-    void theBatchPickerNeedsEitherTheStockViewOrTheAdjustmentCreatePermission() {
-        when(permissions.has("inventory.stock.view")).thenReturn(false);
-        when(permissions.has("inventory.adjustment.create")).thenReturn(true);
-        when(store.countPickable(any(), any(), any(), any())).thenReturn(0L);
-        assertThat(TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.pickBatches(null, null, false, 0, 25)).items()).isEmpty();
-        verify(permissions, never()).require(any());
-
-        when(permissions.has("inventory.adjustment.create")).thenReturn(false);
-        org.mockito.Mockito.doThrow(new MarunthagamException(org.springframework.http.HttpStatus.FORBIDDEN, "COMMON_PERMISSION_DENIED", "no"))
-                .when(permissions).require("inventory.stock.view");
-        assertThatThrownBy(() -> TenantContext.callAs(tenant, UUID.randomUUID(), () -> service.pickBatches(null, null, false, 0, 25)))
-                .isInstanceOfSatisfying(MarunthagamException.class, e -> assertThat(e.code()).isEqualTo("COMMON_PERMISSION_DENIED"));
     }
 }

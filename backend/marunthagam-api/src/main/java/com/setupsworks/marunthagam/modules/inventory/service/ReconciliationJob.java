@@ -3,7 +3,7 @@ package com.setupsworks.marunthagam.modules.inventory.service;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.repository.ReconciliationStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.ReconciliationQueries;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.slf4j.Logger;
@@ -23,11 +23,11 @@ public class ReconciliationJob {
 
     private static final Logger log = LoggerFactory.getLogger(ReconciliationJob.class);
 
-    private final ReconciliationStore store;
+    private final ReconciliationQueries store;
     private final ReconciliationService service;
     private final ReconciliationProperties properties;
 
-    ReconciliationJob(ReconciliationStore store, ReconciliationService service, ReconciliationProperties properties) {
+    ReconciliationJob(ReconciliationQueries store, ReconciliationService service, ReconciliationProperties properties) {
         this.store = store;
         this.service = service;
         this.properties = properties;

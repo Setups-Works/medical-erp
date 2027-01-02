@@ -9,9 +9,9 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
-import java.util.UUID;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
@@ -24,7 +24,9 @@ import com.setupsworks.marunthagam.modules.imports.api.ImportHandler;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRow;
 import com.setupsworks.marunthagam.modules.imports.api.ImportRowRejected;
 import com.setupsworks.marunthagam.modules.imports.api.RowError;
-import com.setupsworks.marunthagam.modules.inventory.repository.OpeningStockStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.OpeningStockQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockLedger.BatchPrices;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockLedger;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Component;
@@ -54,14 +56,16 @@ class OpeningStockImportHandler implements ImportHandler {
     private static final Pattern MONTH_YEAR = Pattern.compile("^(\\d{1,2})[/-](\\d{4})$");
     private static final Pattern CONTROL = Pattern.compile("\\p{Cntrl}");
 
-    private final OpeningStockStore store;
+    private final OpeningStockQueries store;
+    private final StockLedger ledger;
     private final AuditRecorder audit;
     private final Clock clock;
     private final UnitConversions conversions;
 
-    OpeningStockImportHandler(OpeningStockStore store, AuditRecorder audit, Clock clock, UnitConversions conversions) {
+    OpeningStockImportHandler(OpeningStockQueries store, StockLedger ledger, AuditRecorder audit, Clock clock, UnitConversions conversions) {
         this.conversions = conversions;
         this.store = store;
+        this.ledger = ledger;
         this.audit = audit;
         this.clock = clock;
     }
@@ -183,8 +187,8 @@ class OpeningStockImportHandler implements ImportHandler {
         }
         BigDecimal qty = new BigDecimal(row.text("quantity")).multiply(perPack).setScale(4, RoundingMode.HALF_UP);
         BigDecimal rate = money(row.text("purchaseRate"));
-        UUID batchId = store.insertOpening(tenantId, branch, item, row.text("batchNo"), expiry(row.text("expiry")),
-                money(row.text("mrp")), rate, rate == null ? null : rate.divide(perPack, 4, RoundingMode.HALF_UP), qty,
+        UUID batchId = ledger.opening(tenantId, branch, new BatchPrices(item, row.text("batchNo"), expiry(row.text("expiry")),
+                money(row.text("mrp")), null, null, null, rate, rate == null ? null : rate.divide(perPack, 4, RoundingMode.HALF_UP)), qty,
                 TenantContext.userId().orElse(null), clock.instant());
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BATCH, batchId,
                 "Opening stock of " + qty.stripTrailingZeros().toPlainString() + " from an import"));

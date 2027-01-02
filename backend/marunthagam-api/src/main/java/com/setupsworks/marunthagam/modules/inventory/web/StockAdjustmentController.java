@@ -2,31 +2,27 @@ package com.setupsworks.marunthagam.modules.inventory.web;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.inventory.domain.AdjustmentStatus;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.AdjustmentStatusFilter;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockAdjustmentApprovalRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockAdjustmentRejectionRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockAdjustmentRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockAdjustmentPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockAdjustmentResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService;
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService.AdjustmentPage;
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService.AdjustmentView;
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService.Created;
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService.NewAdjustment;
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService.NewAdjustmentLine;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -42,18 +38,14 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Stock adjustment (/inventory/adjustments, INV-07). Permissions are checked in the service; tenant from the token. */
+/** Stock adjustment (/inventory/adjustments, INV-07). The permission is on each method; tenant from the token. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/stock-adjustments", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Stock adjustments", description = "Record, approve, reject and cancel manual stock changes.")
 class StockAdjustmentController {
 
-    private static final String NO_CONTROL = "[^\\p{Cntrl}]*";
     private static final String KEY = "[A-Za-z0-9._:-]{8,64}";
-    private static final String REASON = "[A-Z0-9_]{1,20}";
-    /** Signed decimal text: up to 14 digits and 4 decimals, as the numeric(18,4) column holds. */
-    private static final String QTY = "-?[0-9]{1,14}(\\.[0-9]{1,4})?";
 
     private final StockAdjustmentService service;
 
@@ -69,8 +61,9 @@ class StockAdjustmentController {
             + "field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission("inventory.adjustment.view")
     @GetMapping
-    AdjustmentPage listAdjustments(@RequestParam(required = false) AdjustmentStatus status,
+    StockAdjustmentPageResponse listAdjustments(@RequestParam(required = false) AdjustmentStatusFilter status,
             @RequestParam(required = false) UUID branchId, @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
@@ -84,9 +77,10 @@ class StockAdjustmentController {
     @ApiResponse(responseCode = "200", description = "The adjustment")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)")
+    @RequiresPermission("inventory.adjustment.view")
     @GetMapping("/{id}")
-    ResponseEntity<AdjustmentView> getAdjustment(@PathVariable UUID id) {
-        AdjustmentView a = service.get(id);
+    ResponseEntity<StockAdjustmentResponse> getAdjustment(@PathVariable UUID id) {
+        StockAdjustmentResponse a = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(a.version())).body(a);
     }
 
@@ -109,13 +103,13 @@ class StockAdjustmentController {
     @ApiResponse(responseCode = "422", description = "INVENTORY_ADJUSTMENT_REASON_UNKNOWN, "
             + "INVENTORY_ADJUSTMENT_MIXED_BRANCHES, INVENTORY_ADJUSTMENT_DUPLICATE_BATCH, "
             + "INVENTORY_ADJUSTMENT_DIRECTION_MISMATCH, INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED")
+    @RequiresPermission("inventory.adjustment.create")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<AdjustmentView> createAdjustment(
+    ResponseEntity<StockAdjustmentResponse> createAdjustment(
             @RequestHeader(value = "Idempotency-Key", required = false) @Pattern(regexp = KEY) String idempotencyKey,
-            @Valid @RequestBody NewAdjustmentRequest r) {
-        Created c = service.create(new NewAdjustment(r.reasonCode(), r.note(), r.lines().stream()
-                .map(l -> new NewAdjustmentLine(l.batchId(), l.qtyChange())).toList()), idempotencyKey);
-        AdjustmentView a = c.adjustment();
+            @Valid @RequestBody StockAdjustmentRequest r) {
+        StockAdjustmentService.Created c = service.create(r, idempotencyKey);
+        StockAdjustmentResponse a = c.adjustment();
         ResponseEntity.BodyBuilder res = ResponseEntity.created(URI.create("/api/v1/stock-adjustments/" + a.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(a.version()));
         if (c.replayed()) {
@@ -139,10 +133,11 @@ class StockAdjustmentController {
     @ApiResponse(responseCode = "422", description = "INVENTORY_ADJUSTMENT_INCREASE_NOT_ALLOWED (the batch expired or "
             + "was blocked since)")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("inventory.adjustment.approve")
     @PostMapping("/{id}/approve")
-    ResponseEntity<AdjustmentView> approve(@PathVariable UUID id,
+    ResponseEntity<StockAdjustmentResponse> approve(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody(required = false) DecisionRequest r) {
+            @Valid @RequestBody(required = false) StockAdjustmentApprovalRequest r) {
         long version = Versions.fromIfMatch(ifMatch);
         return ok(service.approve(id, version, r == null ? null : r.decisionNote()));
     }
@@ -156,10 +151,11 @@ class StockAdjustmentController {
     @ApiResponse(responseCode = "404", description = "INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("inventory.adjustment.approve")
     @PostMapping(path = "/{id}/reject", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<AdjustmentView> reject(@PathVariable UUID id,
+    ResponseEntity<StockAdjustmentResponse> reject(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody RejectRequest r) {
+            @Valid @RequestBody StockAdjustmentRejectionRequest r) {
         long version = Versions.fromIfMatch(ifMatch);
         return ok(service.reject(id, version, r.decisionNote()));
     }
@@ -171,35 +167,14 @@ class StockAdjustmentController {
     @ApiResponse(responseCode = "404", description = "INVENTORY_ADJUSTMENT_NOT_FOUND (also another tenant's)")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, INVENTORY_ADJUSTMENT_NOT_PENDING")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("inventory.adjustment.create")
     @PostMapping("/{id}/cancel")
-    ResponseEntity<AdjustmentView> cancel(@PathVariable UUID id,
+    ResponseEntity<StockAdjustmentResponse> cancel(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         return ok(service.cancel(id, Versions.fromIfMatch(ifMatch)));
     }
 
-    private static ResponseEntity<AdjustmentView> ok(AdjustmentView a) {
+    private static ResponseEntity<StockAdjustmentResponse> ok(StockAdjustmentResponse a) {
         return ResponseEntity.status(HttpStatus.OK).header(HttpHeaders.ETAG, Versions.etag(a.version())).body(a);
-    }
-
-    /** Limits follow stock_adjustment (V202612051200); the line count limit is configuration, checked in the service. */
-    record NewAdjustmentRequest(
-            @NotBlank @Pattern(regexp = REASON) String reasonCode,
-            @NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String note,
-            @NotEmpty @Valid List<NewLineRequest> lines) {
-    }
-
-    @Schema(name = "NewStockAdjustmentLine")
-    record NewLineRequest(
-            @NotNull UUID batchId,
-            @NotNull @Pattern(regexp = QTY, message = "Use a number with up to 4 decimals, like -3 or 12.5.")
-            String qtyChange) {
-    }
-
-    @Schema(name = "StockAdjustmentRejection")
-    record RejectRequest(@NotBlank @Size(max = 200) @Pattern(regexp = NO_CONTROL) String decisionNote) {
-    }
-
-    @Schema(name = "StockAdjustmentApproval")
-    record DecisionRequest(@Size(max = 200) @Pattern(regexp = NO_CONTROL) String decisionNote) {
     }
 }

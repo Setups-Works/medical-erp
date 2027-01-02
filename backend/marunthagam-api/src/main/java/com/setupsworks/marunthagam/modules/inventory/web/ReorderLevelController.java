@@ -4,23 +4,20 @@ import java.net.URI;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.ReorderLevelRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ReorderLevelPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ReorderLevelResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.ReorderLevelService;
-import com.setupsworks.marunthagam.modules.inventory.service.ReorderLevelService.LevelChange;
-import com.setupsworks.marunthagam.modules.inventory.service.ReorderLevelService.ReorderLevel;
-import com.setupsworks.marunthagam.modules.inventory.service.ReorderLevelService.ReorderLevelPage;
-import com.setupsworks.marunthagam.modules.inventory.service.ReorderLevelService.Saved;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -35,16 +32,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Reorder levels per medicine and branch (INV-06). Permissions are checked in the service; tenant from the token. */
+/** Reorder levels per medicine and branch (INV-06). The permission is on each method; tenant from the token. */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/stock/reorder-levels", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Reorder levels", description = "Minimum, maximum and reorder quantity per medicine and branch.")
 class ReorderLevelController {
-
-    /** Non-negative decimal text: up to 14 digits and 4 decimals, as the numeric(18,4) column holds. */
-    private static final String QTY = "[0-9]{1,14}(\\.[0-9]{1,4})?";
-    private static final String QTY_MESSAGE = "Use a number with up to 4 decimals, like 10 or 2.5.";
 
     private final ReorderLevelService service;
 
@@ -60,8 +53,9 @@ class ReorderLevelController {
     @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission({ "inventory.lowstock.view", "inventory.reorder.manage" })
     @GetMapping
-    ReorderLevelPage listLevels(@RequestParam(required = false) UUID branchId,
+    ReorderLevelPageResponse listLevels(@RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
@@ -84,14 +78,14 @@ class ReorderLevelController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "422", description = "INVENTORY_REORDER_MAX_BELOW_MIN, INVENTORY_REORDER_QTY_INVALID")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (the level exists and no If-Match)")
+    @RequiresPermission("inventory.reorder.manage")
     @PutMapping(path = "/{itemId}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ReorderLevel> saveLevel(@PathVariable UUID itemId,
+    ResponseEntity<ReorderLevelResponse> saveLevel(@PathVariable UUID itemId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody ReorderLevelRequest r) {
         Long version = ifMatch == null || ifMatch.isBlank() ? null : Versions.fromIfMatch(ifMatch);
-        Saved saved = service.save(itemId, r.branchId(), new LevelChange(r.minQty(), r.maxQty(), r.reorderQty()),
-                version);
-        ReorderLevel l = saved.level();
+        ReorderLevelService.Saved saved = service.save(itemId, r, version);
+        ReorderLevelResponse l = saved.level();
         ResponseEntity.BodyBuilder res = saved.created()
                 ? ResponseEntity.created(URI.create("/api/v1/stock/reorder-levels/" + l.itemId() + "?branchId="
                         + l.branchId()))
@@ -108,19 +102,11 @@ class ReorderLevelController {
             + "INVENTORY_BRANCH_NOT_FOUND (also another tenant's)")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("inventory.reorder.manage")
     @DeleteMapping("/{itemId}")
     ResponseEntity<Void> removeLevel(@PathVariable UUID itemId, @RequestParam UUID branchId,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
         service.remove(itemId, branchId, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.noContent().build();
-    }
-
-    /** Limits follow item_branch_setting (V202612051400); the cross-field rules are checked in the service. */
-    @Schema(name = "ReorderLevelRequest")
-    record ReorderLevelRequest(
-            @NotNull UUID branchId,
-            @NotNull @Pattern(regexp = QTY, message = QTY_MESSAGE) String minQty,
-            @Pattern(regexp = QTY, message = QTY_MESSAGE) String maxQty,
-            @Pattern(regexp = QTY, message = QTY_MESSAGE) String reorderQty) {
     }
 }

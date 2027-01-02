@@ -20,34 +20,34 @@ import java.util.Optional;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.inventory.domain.MovementDirection;
 import com.setupsworks.marunthagam.modules.inventory.domain.MovementType;
-import com.setupsworks.marunthagam.modules.inventory.repository.MovementStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.MovementStore.Filter;
-import com.setupsworks.marunthagam.modules.inventory.repository.MovementStore.Row;
-import com.setupsworks.marunthagam.modules.inventory.repository.MovementStore.Summary;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore.ItemHeader;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.MovementDirection;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.MovementPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.mapper.MovementMapperImpl;
+import com.setupsworks.marunthagam.modules.inventory.repository.MovementQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.MovementQueries.Filter;
+import com.setupsworks.marunthagam.modules.inventory.repository.MovementQueries.Row;
+import com.setupsworks.marunthagam.modules.inventory.repository.MovementQueries.Summary;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries.ItemHeader;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
-/** Movement history service without a database: permission, period, type, search, ids, mapping, paging. */
+/** Movement history service without a database: period, type, search, ids, mapping, paging. */
 class StockMovementServiceTest {
 
     // 2026-12-04 23:00 UTC is already 2026-12-05 in India: "today" is the pharmacy's day.
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-04T23:00:00Z"), ZoneOffset.UTC);
 
-    private final MovementStore store = mock(MovementStore.class);
-    private final StockStore stock = mock(StockStore.class);
-    private final PermissionChecker permissions = mock(PermissionChecker.class);
+    private final MovementQueries store = mock(MovementQueries.class);
+    private final StockQueries stock = mock(StockQueries.class);
     private final StockMovementService service = new StockMovementService(store, stock,
-            new InventoryLimitsProperties(List.of(30), 100, 366, 30), permissions, CLOCK);
+            new InventoryLimitsProperties(List.of(30), 100, 366, 30), CLOCK, new MovementMapperImpl());
     private final UUID tenant = UUID.randomUUID();
 
-    private StockMovementService.MovementPage call(LocalDate from, LocalDate to, String type,
+    private MovementPageResponse call(LocalDate from, LocalDate to, String type,
             MovementDirection direction, UUID item, String q, UUID branch, int page, int size) {
         return TenantContext.callAs(tenant, UUID.randomUUID(),
                 () -> service.list(from, to, type, direction, item, q, branch, page, size));
@@ -71,7 +71,6 @@ class StockMovementServiceTest {
 
         var page = call(null, null, null, null, null, null, null, 0, 25);
 
-        verify(permissions).require("inventory.stock.view");
         assertThat(page.to()).isEqualTo(LocalDate.of(2026, 12, 5));
         assertThat(page.from()).isEqualTo(LocalDate.of(2026, 11, 6));
         assertThat(page.types()).containsExactlyElementsOf(MovementType.names());

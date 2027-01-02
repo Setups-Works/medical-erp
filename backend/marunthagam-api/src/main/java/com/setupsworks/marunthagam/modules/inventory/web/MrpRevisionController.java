@@ -1,23 +1,19 @@
 package com.setupsworks.marunthagam.modules.inventory.web;
 
-import java.math.BigDecimal;
-import java.time.LocalDate;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.inventory.dto.request.MrpRevisionRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ItemPriceHistoryResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.MrpRevisionResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.MrpRevisionsResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.MrpRevisionService;
-import com.setupsworks.marunthagam.modules.inventory.service.MrpRevisionService.PriceHistory;
-import com.setupsworks.marunthagam.modules.inventory.service.MrpRevisionService.View;
-import com.setupsworks.marunthagam.modules.inventory.service.MrpRevisionService.Views;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -30,24 +26,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-/** MRP revisions (INV-19). Permissions are checked in the service. */
+/** MRP revisions (INV-19). */
 @Tag(name = "MRP revisions")
 @RestController
 @RequestMapping(path = "/api/v1/mrp-revisions", produces = MediaType.APPLICATION_JSON_VALUE)
 class MrpRevisionController {
-
-    /** Up to 9 digits and 2 decimals; more than zero for the MRP. */
-    private static final String PRICE = "[0-9]{1,9}(\\.[0-9]{1,2})?";
-    private static final String MRP = "(?!0+(\\.0+)?$)" + PRICE;
-
-    @Schema(name = "MrpRevisionRequest")
-    record NewRequest(@NotNull UUID itemId, @Schema(description = "Leave out for every batch of the medicine above the new MRP") UUID batchId,
-            @NotNull @Pattern(regexp = MRP, message = "Enter a price with up to 2 decimals.") String mrp,
-            @Pattern(regexp = PRICE, message = "Enter a price with up to 2 decimals.") String ptr,
-            @Pattern(regexp = PRICE, message = "Enter a price with up to 2 decimals.") String pts,
-            @Schema(description = "Today when left out") LocalDate effectiveFrom,
-            @NotBlank @Size(min = 3, max = 200) @Pattern(regexp = "[^\\p{Cntrl}]*") String reason) {
-    }
 
     private final MrpRevisionService service;
 
@@ -58,16 +41,18 @@ class MrpRevisionController {
     @Operation(operationId = "listMrpRevisions", summary = "MRP changes of a medicine, latest first (up to 100)", description = "Needs inventory.stock.view.")
     @ApiResponse(responseCode = "200", description = "The changes with the batches each one reached")
     @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping
-    Views list(@RequestParam UUID itemId) {
+    MrpRevisionsResponse list(@RequestParam UUID itemId) {
         return service.list(itemId);
     }
 
     @Operation(operationId = "getItemPriceHistory", summary = "Every MRP the batches of a medicine have had, latest first (up to 100)", description = "Needs inventory.stock.view.")
     @ApiResponse(responseCode = "200", description = "The price each batch came in at, and each change")
     @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping("/price-history")
-    PriceHistory history(@RequestParam UUID itemId) {
+    ItemPriceHistoryResponse history(@RequestParam UUID itemId) {
         return service.history(itemId);
     }
 
@@ -77,22 +62,20 @@ class MrpRevisionController {
     @ApiResponse(responseCode = "400", description = "INVENTORY_MRP_DATE_INVALID, _REASON_INVALID, _RATE_ABOVE, _PTR_NEEDED")
     @ApiResponse(responseCode = "409", description = "INVENTORY_MRP_NOTHING_TO_CHANGE, _BATCH_EXISTS, _ALREADY_SCHEDULED")
     @ApiResponse(responseCode = "422", description = "INVENTORY_MRP_INCREASE_OFF")
+    @RequiresPermission("inventory.mrp.revise")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    View create(@Valid @RequestBody NewRequest r) {
-        return service.create(new MrpRevisionService.NewRevision(r.itemId(), r.batchId(), new BigDecimal(r.mrp()), decimal(r.ptr()), decimal(r.pts()), r.effectiveFrom(), r.reason()));
+    MrpRevisionResponse create(@Valid @RequestBody MrpRevisionRequest r) {
+        return service.create(r);
     }
 
     @Operation(operationId = "cancelMrpRevision", summary = "Cancel an MRP change that is still waiting for its date", description = "Needs inventory.mrp.revise.")
     @ApiResponse(responseCode = "200", description = "Cancelled")
     @ApiResponse(responseCode = "404", description = "INVENTORY_MRP_REVISION_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "INVENTORY_MRP_NOT_SCHEDULED")
+    @RequiresPermission("inventory.mrp.revise")
     @PostMapping("/{id}/cancel")
-    View cancel(@PathVariable UUID id) {
+    MrpRevisionResponse cancel(@PathVariable UUID id) {
         return service.cancel(id);
-    }
-
-    private static BigDecimal decimal(String v) {
-        return v == null ? null : new BigDecimal(v);
     }
 }

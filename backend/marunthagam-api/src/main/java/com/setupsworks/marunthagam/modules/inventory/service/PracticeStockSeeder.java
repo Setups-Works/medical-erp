@@ -1,6 +1,7 @@
 package com.setupsworks.marunthagam.modules.inventory.service;
 
-import com.setupsworks.marunthagam.modules.inventory.repository.OpeningStockStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockLedger.BatchPrices;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockLedger;
 import com.setupsworks.marunthagam.modules.tenancy.api.PracticeSeeder;
 
 import org.springframework.core.annotation.Order;
@@ -11,17 +12,17 @@ import org.springframework.stereotype.Component;
 @Order(40)
 class PracticeStockSeeder implements PracticeSeeder {
 
-    private final OpeningStockStore stock;
+    private final StockLedger stock;
 
-    PracticeStockSeeder(OpeningStockStore stock) {
+    PracticeStockSeeder(StockLedger stock) {
         this.stock = stock;
     }
 
     @Override
     public void seed(Company c) {
         for (Item i : c.items()) {
-            stock.insertOpening(c.tenantId(), c.branchId(), i.id(), i.batchNo(), i.expiry(), i.mrp(), i.purchaseRate(),
-                    i.purchaseRate(), i.openingQty(), c.by(), c.now());
+            stock.opening(c.tenantId(), c.branchId(), new BatchPrices(i.id(), i.batchNo(), i.expiry(), i.mrp(), null, null, null,
+                    i.purchaseRate(), i.purchaseRate()), i.openingQty(), c.by(), c.now());
         }
     }
 }

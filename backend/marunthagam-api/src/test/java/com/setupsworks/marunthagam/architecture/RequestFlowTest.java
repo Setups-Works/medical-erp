@@ -63,7 +63,14 @@ class RequestFlowTest {
             "accounting.AccountingIntegration", "accounting.BankDashboard", "accounting.Books",
             "accounting.BooksReport", "accounting.CashEntry", "accounting.Chart", "accounting.CommissionVoucher",
             "accounting.FinanceRegisters", "accounting.IncomeTax", "accounting.Journal", "accounting.OpeningCheck",
-            "accounting.PartyAdjustment", "accounting.PostingRule", "accounting.YearClosing");
+            "accounting.PartyAdjustment", "accounting.PostingRule", "accounting.YearClosing",
+            "inventory.Aging", "inventory.BatchCategory", "inventory.Batch", "inventory.DamagedStock",
+            "inventory.Expiry", "inventory.FastMoving", "inventory.InventoryDashboard", "inventory.LocationStock",
+            "inventory.LowStock", "inventory.MrpRevision", "inventory.NonMoving", "inventory.Reallocation",
+            "inventory.Reconciliation", "inventory.ReorderLevel", "inventory.StockAdjustment",
+            "inventory.StockAdjustmentReason", "inventory.StockByCategory", "inventory.Stock", "inventory.StockCount",
+            "inventory.StockJournal", "inventory.StockMovement", "inventory.StockReservation",
+            "inventory.StockStatement", "inventory.StockTransfer", "inventory.StockVoucher", "inventory.Valuation");
 
     private static final String ROOT = "com.setupsworks.marunthagam.modules.";
 

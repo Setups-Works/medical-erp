@@ -4,6 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import java.math.BigDecimal;
 
+import com.setupsworks.marunthagam.modules.inventory.dto.request.LowStockView;
+
 import org.junit.jupiter.api.Test;
 
 /** Reorder rules (INV-06): OUT / LOW / OK, the suggested order quantity (CALCULATIONS.md section 17) and the level checks. */

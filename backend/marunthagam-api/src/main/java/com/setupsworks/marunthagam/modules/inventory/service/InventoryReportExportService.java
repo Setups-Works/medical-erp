@@ -9,29 +9,30 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.export.ReportExporter;
 import com.setupsworks.marunthagam.common.export.ReportExporter.Export;
 import com.setupsworks.marunthagam.common.export.ReportExporter.Sink;
+import com.setupsworks.marunthagam.common.export.ReportExporter;
 import com.setupsworks.marunthagam.modules.inventory.domain.BatchStatus;
 import com.setupsworks.marunthagam.modules.inventory.domain.ExpiryWindow;
 import com.setupsworks.marunthagam.modules.inventory.domain.LowStockState;
-import com.setupsworks.marunthagam.modules.inventory.domain.LowStockView;
 import com.setupsworks.marunthagam.modules.inventory.domain.ReorderRules;
 import com.setupsworks.marunthagam.modules.inventory.domain.StockRules;
-import com.setupsworks.marunthagam.modules.inventory.domain.StockView;
-import com.setupsworks.marunthagam.modules.inventory.domain.ValuationGroup;
 import com.setupsworks.marunthagam.modules.inventory.domain.ValuationRules;
-import com.setupsworks.marunthagam.modules.inventory.repository.ExpiryStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.ExpiryStore.Range;
-import com.setupsworks.marunthagam.modules.inventory.repository.ReorderStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.BatchStatusFilter;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.LowStockView;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.StockView;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.ValuationGroup;
+import com.setupsworks.marunthagam.modules.inventory.mapper.ExpiryMapper;
+import com.setupsworks.marunthagam.modules.inventory.repository.ExpiryQueries.Range;
+import com.setupsworks.marunthagam.modules.inventory.repository.ExpiryQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.ReorderLevelQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.ValuationQueries;
 import com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade;
-import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
 /**
@@ -45,41 +46,45 @@ import org.springframework.stereotype.Service;
 @Service
 public class InventoryReportExportService {
 
-    private final StockStore stock;
-    private final ExpiryStore expiry;
-    private final ReorderStore reorder;
-    private final ValuationStore valuation;
-    private final ExpiryDashboardService expiryService;
+    // What the audit entry of each file names as the permission it was taken with.
+    private static final String STOCK_VIEW = "inventory.stock.view";
+    private static final String LOW_STOCK_VIEW = "inventory.lowstock.view";
+    private static final String VALUATION_VIEW = "inventory.valuation.view";
+
+    private final StockQueries stock;
+    private final ExpiryQueries expiry;
+    private final ReorderLevelQueries reorder;
+    private final ValuationQueries valuation;
+    private final ExpiryService expiryService;
+    private final ExpiryMapper suppliers;
     private final InventoryProperties properties;
     private final ReportExporter exporter;
-    private final PermissionChecker permissions;
     private final Clock clock;
     private final SettingsFacade settings;
 
-    InventoryReportExportService(StockStore stock, ExpiryStore expiry, ReorderStore reorder, ValuationStore valuation,
-            ExpiryDashboardService expiryService, InventoryProperties properties, ReportExporter exporter,
-            PermissionChecker permissions, Clock clock,
+    InventoryReportExportService(StockQueries stock, ExpiryQueries expiry, ReorderLevelQueries reorder, ValuationQueries valuation,
+            ExpiryService expiryService, ExpiryMapper suppliers, InventoryProperties properties, ReportExporter exporter,
+            Clock clock,
             SettingsFacade settings) {
         this.stock = stock;
         this.expiry = expiry;
         this.reorder = reorder;
         this.valuation = valuation;
         this.expiryService = expiryService;
+        this.suppliers = suppliers;
         this.properties = properties;
         this.exporter = exporter;
-        this.permissions = permissions;
         this.clock = clock;
         this.settings = settings;
     }
 
     public long stock(String q, UUID branchId, StockView view, Sink sink) {
-        permissions.require(StockService.VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         String search = StockService.search(q);
         checkBranch(tenantId, branchId);
         LocalDate today = StockRules.today(clock);
         LocalDate near = StockRules.nearExpiryLimit(today, properties.nearExpiryDays());
-        return exporter.export(new Export(StockService.VIEW, "stock", "the stock report",
+        return exporter.export(new Export(STOCK_VIEW, "stock", "the stock report",
                 List.of("Medicine code", "Medicine", "On hand", "Batches", "Stock value", "Earliest expiry",
                         "Has expired batch", "Has near-expiry batch"),
                 () -> stock.totals(tenantId, branchId, search, view, today, near).itemCount(),
@@ -92,8 +97,8 @@ public class InventoryReportExportService {
                 filters(search, branchId, "view", view)), sink);
     }
 
-    public long batches(String q, UUID branchId, StockView view, BatchStatus status, Sink sink) {
-        permissions.require(StockService.VIEW);
+    public long batches(String q, UUID branchId, StockView view, BatchStatusFilter filter, Sink sink) {
+        BatchStatus status = filter == null ? null : BatchStatus.valueOf(filter.name());
         UUID tenantId = TenantContext.requireTenantId();
         String search = StockService.search(q);
         checkBranch(tenantId, branchId);
@@ -101,7 +106,7 @@ public class InventoryReportExportService {
         LocalDate near = StockRules.nearExpiryLimit(today, properties.nearExpiryDays());
         Map<String, Object> shown = filters(search, branchId, "view", view);
         put(shown, "status", status);
-        return exporter.export(new Export(StockService.VIEW, "stock-batches", "the batch-wise stock report",
+        return exporter.export(new Export(STOCK_VIEW, "stock-batches", "the batch-wise stock report",
                 List.of("Medicine code", "Medicine", "Branch", "Batch", "Manufacture date", "Expiry date", "MRP", "PTR",
                         "Purchase rate", "Landed cost", "Quantity", "Value", "Status", "Days to expiry",
                         "Expiry state"),
@@ -122,21 +127,20 @@ public class InventoryReportExportService {
     }
 
     public long expiry(String windowText, UUID branchId, String q, Sink sink) {
-        permissions.require(StockService.VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         ExpiryWindow window = expiryService.window(windowText);
-        String search = ExpiryDashboardService.search(q);
+        String search = StockService.search(q);
         expiryService.checkBranch(tenantId, branchId);
         Range range = expiryService.range(window);
         LocalDate today = range.today();
         Map<String, Object> shown = filters(search, branchId, "window", window.key());
-        return exporter.export(new Export(StockService.VIEW, "stock-expiry-" + window.key().toLowerCase(java.util.Locale.ROOT),
+        return exporter.export(new Export(STOCK_VIEW, "stock-expiry-" + window.key().toLowerCase(java.util.Locale.ROOT),
                 "the expiry report (" + window.key() + ")",
                 List.of("Medicine code", "Medicine", "Branch", "Batch", "Expiry date", "Days to expiry", "Quantity",
                         "MRP", "Landed cost", "Value", "Status"),
                 () -> expiry.count(tenantId, range, branchId, search),
                 (offset, limit) -> expiry.page(tenantId, range, branchId, search, offset, limit).stream()
-                        .map(r -> ExpiryDashboardService.batch(r, today))
+                        .map(r -> expiryService.batch(r, today))
                         .map(b -> cells(b.itemCode(), b.itemName(), b.branchName(), b.batchNo(),
                                 text(b.expiryDate()), String.valueOf(b.daysToExpiry()), b.qty(), b.mrp(),
                                 b.landedCost(), b.value(), b.status()))
@@ -146,29 +150,27 @@ public class InventoryReportExportService {
 
     /** Near-expiry stock by supplier, for returns (RPT-05). An empty Supplier cell is stock with no single supplier. */
     public long expirySuppliers(String windowText, UUID branchId, Sink sink) {
-        permissions.require(StockService.VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         ExpiryWindow window = expiryService.window(windowText);
         expiryService.checkBranch(tenantId, branchId);
         Range range = expiryService.range(window);
-        return exporter.export(new Export(StockService.VIEW,
+        return exporter.export(new Export(STOCK_VIEW,
                 "stock-expiry-suppliers-" + window.key().toLowerCase(java.util.Locale.ROOT),
                 "the expiry report by supplier (" + window.key() + ")",
                 List.of("Supplier", "Batches", "Quantity", "Value"),
                 () -> expiry.supplierCount(tenantId, range, branchId),
                 (offset, limit) -> expiry.suppliers(tenantId, range, branchId, offset, limit).stream()
-                        .map(ExpiryDashboardService::supplierLine)
+                        .map(suppliers::toSupplier)
                         .map(l -> cells(l.supplierName(), l.batches(), l.quantity(), l.value()))
                         .toList(),
                 filters(null, branchId, "window", window.key())), sink);
     }
 
     public long lowStock(String q, UUID branchId, LowStockView view, Sink sink) {
-        permissions.require(LowStockService.VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         String search = StockService.search(q);
         checkBranch(tenantId, branchId);
-        return exporter.export(new Export(LowStockService.VIEW, "low-stock", "the low stock report",
+        return exporter.export(new Export(LOW_STOCK_VIEW, "low-stock", "the low stock report",
                 List.of("Medicine code", "Medicine", "Branch", "On hand", "Minimum", "Maximum", "Reorder quantity",
                         "Suggested order quantity", "State"),
                 () -> reorder.countRows(tenantId, branchId, search, view),
@@ -184,12 +186,11 @@ public class InventoryReportExportService {
     }
 
     public long valuation(LocalDate asOn, UUID branchId, ValuationGroup groupBy, String q, Sink sink) {
-        permissions.require(ValuationService.VIEW);
         UUID tenantId = TenantContext.requireTenantId();
         LocalDate today = StockRules.today(clock);
         LocalDate date = asOn == null ? today : asOn;
         if (ValuationRules.inTheFuture(date, today)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_AS_ON_DATE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "INVENTORY_AS_ON_DATE_INVALID",
                     "Pick today or an earlier date: stock can't be valued in the future.");
         }
         String search = StockService.search(q);
@@ -199,7 +200,7 @@ public class InventoryReportExportService {
         Map<String, Object> shown = filters(search, branchId, "groupBy", by);
         shown.put("asOn", date);
         shown.put("method", settings.option(ValuationRules.METHOD_SETTING));
-        return exporter.export(new Export(ValuationService.VIEW, "stock-valuation", "the stock valuation report",
+        return exporter.export(new Export(VALUATION_VIEW, "stock-valuation", "the stock valuation report",
                 List.of(by == ValuationGroup.BRANCH ? "Branch" : "Medicine", "Quantity", "Value", "Batches",
                         "Batches without a cost"),
                 () -> valuation.totals(tenantId, cutoff, branchId, search, by).groupCount(),
@@ -212,7 +213,7 @@ public class InventoryReportExportService {
 
     private void checkBranch(UUID tenantId, UUID branchId) {
         if (branchId != null && !stock.branchExists(tenantId, branchId)) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
         }
     }
 

@@ -3,15 +3,16 @@ package com.setupsworks.marunthagam.modules.inventory.web;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.domain.ValuationGroup;
 import com.setupsworks.marunthagam.common.export.ReportDownload;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.ValuationGroup;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ValuationPageResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.InventoryReportExportService;
 import com.setupsworks.marunthagam.modules.inventory.service.ValuationService;
-import com.setupsworks.marunthagam.modules.inventory.service.ValuationService.ValuationPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -28,7 +29,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Stock valuation (/inventory/valuation, INV-10, {@code inventory.valuation.view}). Permission is checked in the service. */
+/** Stock valuation (/inventory/valuation, INV-10, {@code inventory.valuation.view}). */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/stock/valuation", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -57,15 +58,16 @@ class ValuationController {
                     + "else 422 REPORTING_EXPORT_TOO_LARGE).")
     @ApiResponse(responseCode = "200", description = "One page of groups and the totals, or the CSV file for Accept: text/csv",
             content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                    schema = @Schema(implementation = ValuationPage.class)),
+                    schema = @Schema(implementation = ValuationPageResponse.class)),
                     @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
     @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)")
     @ApiResponse(responseCode = "400", description = "INVENTORY_AS_ON_DATE_INVALID, INVENTORY_SEARCH_TOO_SHORT, field "
             + "errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission("inventory.valuation.view")
     @GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
-    ValuationPage valuation(
+    ValuationPageResponse valuation(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate asOn,
             @RequestParam(required = false) UUID branchId,
             @RequestParam(defaultValue = "BRANCH") ValuationGroup groupBy,

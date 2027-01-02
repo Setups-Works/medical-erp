@@ -9,7 +9,8 @@ JSON <- Response DTO <- Controller <- Service <- Mapper <- Entity or projection
 
 **Status:** all 82 catalog endpoints (30-12-2026), and all 55 party, 68 payment, 68 accounting, 28 pricing and 40 taxation endpoints (31-12-2026)
 have moved, and so have all 64 compliance endpoints (31-12-2026). In returns, all
-60 have moved (31-12-2026). In sales, all 182 have moved.
+60 have moved (31-12-2026). In sales, all 182 have moved. In inventory, all 78
+have moved (02-01-2027).
 
 ## Changes that apply to every moved endpoint
 
@@ -1102,3 +1103,130 @@ The first save of the dispatch details still needs no `If-Match`; one that is se
 Two `POST /sales/invoices` with one `Idempotency-Key` at the same moment: the second now waits and gets the first one's invoice (200).
 
 Nothing is left to move in sales.
+
+## inventory
+
+Where the table joins two permissions with "or", either one is enough; with "and", both are needed, as before.
+
+### Stock, batches and movements: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/batches` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/branches` | `inventory.stock.view` | same | none | same | none |
+| `GET /api/v1/stock/items/{itemId}/batches` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/batches/pick` | `inventory.stock.view` or `inventory.adjustment.create` | same | same | same | none |
+| `GET /api/v1/stock/items/{itemId}/movements` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/batches/recalls` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/batches/{id}` | `inventory.stock.view` | same | none | same | none |
+| `GET /api/v1/stock/batches/{id}/movements` | `inventory.stock.view` | same | same | same | none |
+| `POST /api/v1/stock/batches/{id}/status` | `inventory.batch.block` | same | same | same | none |
+| `PUT /api/v1/stock/batches/{id}/category` | `inventory.batchcategory.manage` | same | same | same | none |
+| `GET /api/v1/stock/movements` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/batch-categories` | `inventory.batchcategory.view` | same | same | same | none |
+| `GET /api/v1/batch-categories/{id}` | `inventory.batchcategory.view` | same | none | same | none |
+| `POST /api/v1/batch-categories` | `inventory.batchcategory.manage` | same | same | same | none |
+| `PUT /api/v1/batch-categories/{id}` | `inventory.batchcategory.manage` | same | same | same | none |
+| `GET /api/v1/stock/by-category` | `inventory.stock.view` | same | same | same | none |
+
+### Expiry, low stock and reorder levels: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock/expiry` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/expiry/suppliers` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/stock/low-stock` | `inventory.lowstock.view` | same | same | same | none |
+| `GET /api/v1/stock/reorder-levels` | `inventory.lowstock.view` or `inventory.reorder.manage` | same | same | same | none |
+| `PUT /api/v1/stock/reorder-levels/{itemId}` | `inventory.reorder.manage` | same | same | same | none |
+| `DELETE /api/v1/stock/reorder-levels/{itemId}` | `inventory.reorder.manage` | same | same | same | none |
+| `GET /api/v1/dashboard/inventory` | `inventory.dashboard.view` | same | none | same | none |
+
+### Adjustments, damaged stock and stock count: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock-adjustments` | `inventory.adjustment.view` | same | same | same | none |
+| `GET /api/v1/stock-adjustments/{id}` | `inventory.adjustment.view` | same | none | same | none |
+| `POST /api/v1/stock-adjustments` | `inventory.adjustment.create` | same | same | same | none |
+| `POST /api/v1/stock-adjustments/{id}/approve` | `inventory.adjustment.approve` | same | same | same | none |
+| `POST /api/v1/stock-adjustments/{id}/reject` | `inventory.adjustment.approve` | same | same | same | none |
+| `POST /api/v1/stock-adjustments/{id}/cancel` | `inventory.adjustment.create` | same | none | same | none |
+| `GET /api/v1/stock-adjustment-reasons` | `inventory.adjustment.view` or `inventory.adjustment.create` | same | none | same | none |
+| `GET /api/v1/stock/damaged` | `inventory.adjustment.view` | same | same | same | none |
+| `POST /api/v1/stock/damaged/{batchId}/moves` | `inventory.adjustment.approve` | same | same | same | none |
+| `GET /api/v1/stock-counts/options` | `inventory.count.view` | same | none | same | none |
+| `GET /api/v1/stock-counts` | `inventory.count.view` | same | same | same | none |
+| `GET /api/v1/stock-counts/{id}` | `inventory.count.view` | same | none | same | none |
+| `POST /api/v1/stock-counts` | `inventory.count.manage` | same | same | same | none |
+| `PUT /api/v1/stock-counts/{id}/entries` | `inventory.count.manage` | same | same | same | none |
+| `POST /api/v1/stock-counts/{id}/post` | `inventory.count.post` | same | none | same | none |
+| `POST /api/v1/stock-counts/{id}/cancel` | `inventory.count.manage` | same | same | same | none |
+
+### Transfers, vouchers, journals and reservations: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock-transfers/options` | `inventory.transfer.view` | same | none | same | none |
+| `GET /api/v1/stock-transfers` | `inventory.transfer.view` | same | same | same | none |
+| `GET /api/v1/stock-transfers/{id}` | `inventory.transfer.view` | same | none | same | none |
+| `POST /api/v1/stock-transfers` | `inventory.transfer.manage` | same | same | same | none |
+| `POST /api/v1/stock-transfers/{id}/receive` | `inventory.transfer.manage` | same | none | same | none |
+| `POST /api/v1/stock-transfers/{id}/cancel` | `inventory.transfer.manage` | same | same | same | none |
+| `GET /api/v1/stock-vouchers/options` | `inventory.voucher.view` | same | none | same | none |
+| `GET /api/v1/stock-vouchers` | `inventory.voucher.view` | same | same | same | none |
+| `GET /api/v1/stock-vouchers/{id}` | `inventory.voucher.view` | same | none | same | none |
+| `POST /api/v1/stock-vouchers` | `inventory.voucher.manage` | same | same | same | none |
+| `POST /api/v1/stock-vouchers/{id}/reverse` | `inventory.voucher.manage` | same | same | same | none |
+| `GET /api/v1/stock-journals/options` | `inventory.journal.view` | same | none | same | none |
+| `GET /api/v1/stock-journals` | `inventory.journal.view` | same | same | same | none |
+| `GET /api/v1/stock-journals/{id}` | `inventory.journal.view` | same | none | same | none |
+| `POST /api/v1/stock-journals` | `inventory.journal.manage` | same | same | same | none |
+| `POST /api/v1/stock-journals/{id}/reverse` | `inventory.journal.manage` | same | same | same | none |
+| `GET /api/v1/stock-reservations/options` | `inventory.reservation.view` | same | none | same | none |
+| `GET /api/v1/stock-reservations` | `inventory.reservation.view` | same | same | same | none |
+| `GET /api/v1/stock-reservations/availability` | `inventory.reservation.view` | same | same | same | none |
+| `GET /api/v1/stock-reservations/availability/{itemId}` | `inventory.reservation.view` | same | same | same | none |
+| `POST /api/v1/stock-reservations` | `inventory.reservation.manage` | same | same | same | none |
+| `POST /api/v1/stock-reservations/{id}/release` | `inventory.reservation.manage` | same | same | same | none |
+| `GET /api/v1/stock/locations` | `inventory.stock.view` | same | same | same | none |
+| `POST /api/v1/stock/location-moves` | `inventory.location.manage` | same | same | same | none |
+
+### Analysis and statements: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/stock/aging` | `inventory.aging.view` | same | same | same | none |
+| `GET /api/v1/stock/fast-moving` | `inventory.fastmoving.view` | same | same | same | none |
+| `GET /api/v1/stock/non-moving` | `inventory.nonmoving.view` | same | same | same | none |
+| `GET /api/v1/stock-reallocation/suggestions` | `inventory.reallocation.view` | same | same | same | none |
+| `GET /api/v1/stock/valuation` | `inventory.valuation.view` | same | same | same | none |
+| `GET /api/v1/stock-statements` | `inventory.statement.view` | same | same | same | none |
+| `POST /api/v1/stock-statements/email` | `inventory.statement.send` and `inventory.statement.view` | same | same | same | none |
+
+### Price revisions and reconciliation: moved
+
+| Method and path | Permission | Path | Request JSON | Response JSON | Web change needed |
+|---|---|---|---|---|---|
+| `GET /api/v1/mrp-revisions` | `inventory.stock.view` | same | same | same | none |
+| `GET /api/v1/mrp-revisions/price-history` | `inventory.stock.view` | same | same | same | none |
+| `POST /api/v1/mrp-revisions` | `inventory.mrp.revise` | same | same | same | none |
+| `POST /api/v1/mrp-revisions/{id}/cancel` | `inventory.mrp.revise` | same | none | same | none |
+| `GET /api/v1/stock/reconciliation` | `inventory.reconciliation.view` | same | same | same | none |
+| `GET /api/v1/stock/reconciliation/runs` | `inventory.reconciliation.view` | same | same | same | none |
+| `POST /api/v1/stock/reconciliation/runs` | `inventory.reconciliation.run` | same | none | same | none |
+
+What a caller can notice in this module:
+
+- The permission is checked first on every path, so a person without it gets 403 where an unknown id, a wrong value or a
+  missing `If-Match` used to answer 404, 400 or 428.
+- A missing or malformed `If-Match` is refused (428 or 400) before the record is looked for: batch status and category,
+  batch categories, transfers, vouchers, counts, journals and reservation releases.
+- Two people saving the first reorder level of one medicine in one branch at the same moment: the second now gets 428
+  `COMMON_PRECONDITION_REQUIRED` (the level exists, send its version) instead of 409.
+- Two creates at once with the same `Idempotency-Key` wait for each other: the second gets the first one's document.
+- `%` and `_` typed in a search are looked for as they are.
+
+The OpenAPI schema names and operation ids are kept, so `packages/api-client` should not change.
+
+Nothing is left to move in inventory.

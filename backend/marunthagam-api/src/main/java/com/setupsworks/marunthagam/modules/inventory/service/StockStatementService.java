@@ -6,32 +6,34 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.YearMonth;
 import java.util.List;
-import java.util.Locale;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.common.export.ReportExporter;
 import com.setupsworks.marunthagam.common.export.ReportExporter.Export;
+import com.setupsworks.marunthagam.common.export.ReportExporter;
+import com.setupsworks.marunthagam.common.persistence.SearchText;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
 import com.setupsworks.marunthagam.modules.inventory.domain.StockRules;
 import com.setupsworks.marunthagam.modules.inventory.domain.ValuationRules;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementStore.Company;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementStore.Row;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementStore.Totals;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
-import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockStatementPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockStatementRowResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockStatementSentResponse;
+import com.setupsworks.marunthagam.modules.inventory.mapper.StockStatementMapper;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementQueries.Company;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementQueries.Row;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementQueries.Totals;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockStatementQueries;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender.Attachment;
 import com.setupsworks.marunthagam.modules.notification.api.EmailSender.OutgoingEmail;
+import com.setupsworks.marunthagam.modules.notification.api.EmailSender;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -46,21 +48,22 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class StockStatementService {
 
-    public static final String VIEW = "inventory.statement.view";
-    public static final String SEND = "inventory.statement.send";
+    private static final String VIEW = "inventory.statement.view";
     static final List<String> HEADER = List.of("Company", "Medicine code", "Medicine", "Opening", "Purchase", "Purchase return",
             "Sales", "Sales return", "Free", "Other movements", "Closing");
 
-    private final StockStatementStore store;
-    private final StockStore stock;
+    private final StockStatementQueries store;
+    private final StockQueries stock;
     private final PermissionChecker permissions;
     private final ReportExporter exporter;
     private final EmailSender email;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final StockStatementMapper mapper;
 
-    StockStatementService(StockStatementStore store, StockStore stock, PermissionChecker permissions, ReportExporter exporter,
-            EmailSender email, AuditRecorder audit, Clock clock) {
+    StockStatementService(StockStatementQueries store, StockQueries stock, PermissionChecker permissions, ReportExporter exporter,
+            EmailSender email, AuditRecorder audit, Clock clock, StockStatementMapper mapper) {
+        this.mapper = mapper;
         this.store = store;
         this.stock = stock;
         this.permissions = permissions;
@@ -70,26 +73,6 @@ public class StockStatementService {
         this.clock = clock;
     }
 
-    @Schema(name = "StockStatementRow")
-    public record StatementRow(UUID itemId, String itemCode, String itemName, UUID manufacturerId, String manufacturerName,
-            String opening, String purchase, String purchaseReturn, String sales, String salesReturn, String free,
-            String other, String closing) {
-    }
-
-    @Schema(name = "StockStatementTotals")
-    public record StatementTotals(long itemCount, String opening, String purchase, String purchaseReturn, String sales,
-            String salesReturn, String free, String other, String closing) {
-    }
-
-    @Schema(name = "StockStatementPage")
-    public record StatementPage(String month, LocalDate from, LocalDate to, boolean inProgress, List<StatementRow> items,
-            StatementTotals totals, int page, int size, long totalItems, int totalPages) {
-    }
-
-    @Schema(name = "StockStatementSent")
-    public record Sent(String month, String companyName, long items) {
-    }
-
     private record Period(YearMonth month, LocalDate from, LocalDate to, Instant start, Instant end, boolean inProgress) {
     }
 
@@ -97,7 +80,7 @@ public class StockStatementService {
         LocalDate today = StockRules.today(clock);
         YearMonth month = requested == null ? YearMonth.from(today) : requested;
         if (month.isAfter(YearMonth.from(today))) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_STATEMENT_MONTH_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "INVENTORY_STATEMENT_MONTH_INVALID",
                     "Pick this month or an earlier one: a statement can't cover the future.");
         }
         LocalDate from = month.atDay(1);
@@ -107,16 +90,15 @@ public class StockStatementService {
 
     private void check(UUID tenantId, UUID branchId, UUID manufacturerId) {
         if (branchId != null && !stock.branchExists(tenantId, branchId)) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "INVENTORY_BRANCH_NOT_FOUND", "This branch doesn't exist.");
         }
         if (manufacturerId != null && store.company(tenantId, manufacturerId).isEmpty()) {
-            throw new MarunthagamException(HttpStatus.NOT_FOUND, "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist.");
+            throw new MarunthagamException(ErrorKind.NOT_FOUND, "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist.");
         }
     }
 
     @Transactional(readOnly = true)
-    public StatementPage statement(YearMonth requested, UUID branchId, UUID manufacturerId, String q, int page, int size) {
-        permissions.require(VIEW);
+    public StockStatementPageResponse statement(YearMonth requested, UUID branchId, UUID manufacturerId, String q, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         Period p = period(requested);
         String search = StockService.search(q);
@@ -124,19 +106,16 @@ public class StockStatementService {
         String like = like(search);
         Totals totals = store.totals(tenantId, p.start(), p.end(), branchId, manufacturerId, like);
         long offset = (long) page * size;
-        List<StatementRow> rows = offset >= totals.itemCount() ? List.of()
+        List<StockStatementRowResponse> rows = offset >= totals.itemCount() ? List.of()
                 : store.page(tenantId, p.start(), p.end(), branchId, manufacturerId, like, (int) offset, size).stream()
-                        .map(StockStatementService::view).toList();
-        return new StatementPage(p.month().toString(), p.from(), p.to(), p.inProgress(), rows,
-                new StatementTotals(totals.itemCount(), StockRules.text(totals.opening()), StockRules.text(totals.purchase()),
-                        StockRules.text(totals.purchaseReturn()), StockRules.text(totals.sales()), StockRules.text(totals.salesReturn()),
-                        StockRules.text(totals.free()), StockRules.text(totals.other()), StockRules.text(totals.closing())),
+                        .map(mapper::toRow).toList();
+        return new StockStatementPageResponse(p.month().toString(), p.from(), p.to(), p.inProgress(), rows,
+                mapper.toTotals(totals),
                 page, size, totals.itemCount(), StockService.pages(totals.itemCount(), size));
     }
 
     /** Every row of the filter as a CSV download (the shared exporter: row cap, audit entry). */
     public long export(YearMonth requested, UUID branchId, UUID manufacturerId, String q, ReportExporter.Sink sink) {
-        permissions.require(VIEW);
         return exporter.export(exportOf(requested, branchId, manufacturerId, q), sink);
     }
 
@@ -168,18 +147,17 @@ public class StockStatementService {
      * Emails the statement of one company to the address on its master record. Refused when the company has no email or no
      * mail server is configured (said in words, not pretended). The file is the same CSV as the download.
      */
-    public Sent send(YearMonth requested, UUID manufacturerId, UUID branchId) {
-        permissions.require(SEND);
-        permissions.require(VIEW);
+    public StockStatementSentResponse send(YearMonth requested, UUID manufacturerId, UUID branchId) {
+        permissions.require(VIEW); // the controller asks for the right to send; the file also shows what this one guards
         UUID tenantId = TenantContext.requireTenantId();
-        Company company = store.company(tenantId, manufacturerId).orElseThrow(() -> new MarunthagamException(HttpStatus.NOT_FOUND,
+        Company company = store.company(tenantId, manufacturerId).orElseThrow(() -> new MarunthagamException(ErrorKind.NOT_FOUND,
                 "INVENTORY_STATEMENT_COMPANY_NOT_FOUND", "This company doesn't exist."));
         if (company.email() == null || company.email().isBlank()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_STATEMENT_NO_EMAIL",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "INVENTORY_STATEMENT_NO_EMAIL",
                     company.name() + " has no email address. Add it on the company's page first.");
         }
         if (!email.enabled()) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "INVENTORY_STATEMENT_EMAIL_OFF",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "INVENTORY_STATEMENT_EMAIL_OFF",
                     "Email isn't set up for this business yet, so the statement can't be sent. Download it instead.");
         }
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
@@ -197,18 +175,11 @@ public class StockStatementService {
         audit.record(AuditEvent.of(AuditAction.EXPORT, AuditEntity.REPORT, null,
                 "Emailed the stock and sales statement for " + month + " to " + company.name()).after(
                         java.util.Map.of("month", month, "manufacturerId", manufacturerId, "rows", items)));
-        return new Sent(month, company.name(), items);
+        return new StockStatementSentResponse(month, company.name(), items);
     }
 
     private static String like(String search) {
-        return search == null ? null : "%" + search.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
-    }
-
-    private static StatementRow view(Row r) {
-        return new StatementRow(r.itemId(), r.itemCode(), r.itemName(), r.manufacturerId(), r.manufacturerName(),
-                StockRules.text(r.opening()), StockRules.text(r.purchase()), StockRules.text(r.purchaseReturn()),
-                StockRules.text(r.sales()), StockRules.text(r.salesReturn()), StockRules.text(r.free()),
-                StockRules.text(r.other()), StockRules.text(r.closing()));
+        return search == null ? null : SearchText.contains(search);
     }
 
     private static List<String> cells(Row r) {

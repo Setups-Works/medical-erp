@@ -2,14 +2,14 @@ package com.setupsworks.marunthagam.modules.inventory.service;
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.time.ZoneId;
 import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.modules.inventory.api.IdleStock;
-import com.setupsworks.marunthagam.modules.inventory.repository.NonMovingStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.NonMovingQueries;
 
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +20,11 @@ class IdleStockAdapter implements IdleStock {
 
     private static final ZoneId INDIA = ZoneId.of("Asia/Kolkata");
 
-    private final NonMovingStore store;
+    private final NonMovingQueries store;
     private final NonMovingProperties rules;
     private final Clock clock;
 
-    IdleStockAdapter(NonMovingStore store, NonMovingProperties rules, Clock clock) {
+    IdleStockAdapter(NonMovingQueries store, NonMovingProperties rules, Clock clock) {
         this.store = store;
         this.rules = rules;
         this.clock = clock;
@@ -35,7 +35,7 @@ class IdleStockAdapter implements IdleStock {
     public List<Idle> idle(UUID tenantId, Collection<UUID> branchIds, int limit) {
         Instant now = clock.instant();
         return store.page(tenantId, now.minus(rules.deadDays(), ChronoUnit.DAYS), now.minus(rules.slowWindowDays(), ChronoUnit.DAYS), rules.slowWindowDays(), rules.slowCoverDays(),
-                new NonMovingStore.Filter(branchIds, null, null), 0, limit).stream().map(r -> new Idle(r.branchId(), r.branchName(), r.itemId(), r.itemCode(), r.itemName(), r.classification(), r.onHand(),
+                new NonMovingQueries.Filter(branchIds, null, null), 0, limit).stream().map(r -> new Idle(r.branchId(), r.branchName(), r.itemId(), r.itemCode(), r.itemName(), r.classification(), r.onHand(),
                         r.value(), r.lastSale() == null ? null : r.lastSale().atZone(INDIA).toLocalDate())).toList();
     }
 
