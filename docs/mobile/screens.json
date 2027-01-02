@@ -116,14 +116,16 @@
    "title": "App shell",
    "why": "Everything else sits on it.",
    "build": [
-    "Expo app in `apps/mobile` (TypeScript strict, Expo Router, development build, not Expo Go)",
+    "Expo app in `apps/mobile` (TypeScript strict, Expo Router) that opens in Expo Go for everyday viewing",
+        "A development build as well, for what Expo Go cannot run: Bluetooth printer, encrypted offline data, push",
     "Workspace wiring: pnpm, Metro, tsconfig; imports `@marunthagam/api-client`, `validation`, `billing-engine`",
     "`.env.example` with the API address only; local, staging and production profiles",
     "Scripts `dev`, `typecheck`, `test`, `lint`"
    ],
    "done": [
     "`pnpm --filter mobile typecheck && pnpm --filter mobile test` pass from a clean clone",
-    "The app opens on an Android emulator and an iPhone simulator",
+    "The app opens in Expo Go on a real Android phone and a real iPhone by scanning the QR code",
+        "A development build opens on Android and iPhone",
     "The web and desktop builds still pass"
    ],
    "needs": []

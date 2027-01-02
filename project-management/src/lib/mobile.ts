@@ -57,6 +57,7 @@ const MOBILE_RULES = [
   "- The server prices, taxes and numbers every document. The phone never works out money on its own, except the offline bill, which uses packages/billing-engine and the shared test vectors.",
   "- Reuse the existing endpoints through packages/api-client. Add an endpoint only when none fits, in the module that owns it, with a cross-tenant test and the regenerated OpenAPI.",
   "- Parts come from apps/mobile/src/ui and the generated tokens. No colour value, no second button, no web component in the app.",
+  "- The screen opens in Expo Go. Bluetooth, encrypted storage and push load behind an interface with a fallback, and are tested in the development build.",
   "- Every write sends an Idempotency-Key. Anything kept for later goes through the outbox with an id made on the phone.",
   "- Tokens stay in the phone's secure store. No patient or prescription detail in logs, pushes, caches or screenshots.",
   `- Checks for the app: ${MOBILE_VERIFY}. Backend touched: also ./mvnw verify in backend/marunthagam-api.`,

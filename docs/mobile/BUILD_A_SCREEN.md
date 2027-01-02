@@ -19,7 +19,7 @@ One screen, one developer, one branch, one pull request. It runs through the Hub
 7. **Menu.** One line in `src/access/menu.ts` with its permission and edition.
 8. **States.** Loading, empty, error, no permission, no connection, and a saved copy with its age.
 9. **Tests.** Rules, the screen, and one Maestro flow for the main path.
-10. **Try it** on a small and a large phone, light and dark, with the largest text size, and with the network switched off halfway.
+10. **Try it** in Expo Go on a small and a large phone, light and dark, with the largest text size, and with the network switched off halfway.
 11. **Docs.** `apps/mobile/AGENTS.md` and `docs/planning/CURRENT_STATE.md`.
 12. **Pull request** into `develop` with `Hub tasks: #<BE> #<FE>`, then `finish-page`, then merge as in root `AGENTS.md` §8.
 

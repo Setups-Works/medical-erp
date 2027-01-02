@@ -31,6 +31,8 @@ What is free: `npm run agent-task -- mobile` from `project-management/`.
 13. **Ask for a phone permission when it is used**, and work without it where possible.
 14. **A new library** needs a reason in the pull request, and the tech lead's yes when it touches sign-in, money or sync.
 
+15. **Every screen opens in Expo Go.** Native-only parts (Bluetooth, encrypted database, push) load behind an interface and have a fallback. Never fall back to unencrypted storage. Table: `docs/mobile/FOUNDATION.md`.
+
 ## Layout
 
 `app/` holds routes only. Code is in `src/`: `access`, `api`, `features/<area>`, `offline`, `devices`, `ui`, `theme`. Full tree: `docs/mobile/FOUNDATION.md`.
@@ -38,7 +40,8 @@ What is free: `npm run agent-task -- mobile` from `project-management/`.
 ## Commands (from MF-01 on)
 
 ```
-pnpm --filter mobile dev
+pnpm --filter mobile dev          # scan the QR code with Expo Go
+pnpm --filter mobile dev:build    # development build: printer, offline data, push
 pnpm --filter mobile typecheck && pnpm --filter mobile test
 ```
 
