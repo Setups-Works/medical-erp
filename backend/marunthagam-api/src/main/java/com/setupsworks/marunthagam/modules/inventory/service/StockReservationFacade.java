@@ -7,9 +7,10 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.inventory.api.StockReservations;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockReservationStore;
+import com.setupsworks.marunthagam.modules.inventory.domain.StockReservation;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockReservationQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockReservationRepository;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -18,10 +19,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 class StockReservationFacade implements StockReservations {
 
-    private final StockReservationStore store;
+    private final StockReservationRepository reservations;
+    private final StockReservationQueries store;
     private final Clock clock;
 
-    StockReservationFacade(StockReservationStore store, Clock clock) {
+    StockReservationFacade(StockReservationRepository reservations, StockReservationQueries store, Clock clock) {
+        this.reservations = reservations;
         this.store = store;
         this.clock = clock;
     }
@@ -35,9 +38,10 @@ class StockReservationFacade implements StockReservations {
                 perItem.merge(c.itemId(), c.qty(), BigDecimal::add);
             }
         }
-        store.releaseSource(tenantId, sourceType, sourceId, "Replaced", userId, clock.instant());
+        release(tenantId, sourceType, sourceId, "Replaced", userId);
         String ref = reference == null || reference.isBlank() ? null : reference.length() > 200 ? reference.substring(0, 200) : reference;
-        perItem.forEach((item, qty) -> store.insert(Uuids.v7(), tenantId, branchId, item, qty, sourceType, sourceId, ref, null, null, userId, clock.instant()));
+        perItem.forEach((item, qty) -> reservations.save(new StockReservation(tenantId, branchId, item, qty, sourceType, sourceId, ref, null, null,
+                userId, clock.instant())));
     }
 
     @Override
@@ -49,6 +53,7 @@ class StockReservationFacade implements StockReservations {
     @Override
     @Transactional
     public void release(UUID tenantId, String sourceType, UUID sourceId, String reason, UUID userId) {
-        store.releaseSource(tenantId, sourceType, sourceId, reason, userId, clock.instant());
+        reservations.findActiveForUpdate(tenantId, sourceType, sourceId).forEach(r -> r.release(reason, userId, clock.instant()));
+        reservations.flush(); // released rows first: a document has at most one active claim on a medicine
     }
 }

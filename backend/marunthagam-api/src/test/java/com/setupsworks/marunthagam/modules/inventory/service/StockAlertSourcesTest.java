@@ -12,7 +12,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.repository.StockAlertStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockAlertQueries;
 import com.setupsworks.marunthagam.modules.notification.api.AlertRecipients;
 import com.setupsworks.marunthagam.modules.notification.api.AlertSource.Finding;
 
@@ -25,14 +25,14 @@ class StockAlertSourcesTest {
     private static final UUID PERSON = UUID.randomUUID();
     private static final LocalDate TODAY = LocalDate.of(2026, 12, 18);
 
-    private final StockAlertStore store = mock(StockAlertStore.class);
+    private final StockAlertQueries store = mock(StockAlertQueries.class);
     private final AlertRecipients recipients = mock(AlertRecipients.class);
 
     @Test
     void lowStockNamesTheItemKeysByWeekAndTellsLowStockViewers() {
         UUID item = UUID.randomUUID();
         UUID branch = UUID.randomUUID();
-        when(store.lowStock(TENANT)).thenReturn(List.of(new StockAlertStore.LowItem(item, "Paracetamol 500", branch,
+        when(store.lowStock(TENANT)).thenReturn(List.of(new StockAlertQueries.LowItem(item, "Paracetamol 500", branch,
                 "Main shop", new BigDecimal("4.0000"), new BigDecimal("10.0000"))));
         when(recipients.holdersOf(TENANT, "inventory.lowstock.view")).thenReturn(List.of(PERSON));
 
@@ -60,7 +60,7 @@ class StockAlertSourcesTest {
     void nearExpiryLooksThresholdDaysAheadAndKeysByBatchAndExpiry() {
         UUID batch = UUID.randomUUID();
         LocalDate expiry = TODAY.plusDays(20);
-        when(store.expiring(TENANT, TODAY, TODAY.plusDays(30))).thenReturn(List.of(new StockAlertStore.ExpiringBatch(
+        when(store.expiring(TENANT, TODAY, TODAY.plusDays(30))).thenReturn(List.of(new StockAlertQueries.ExpiringBatch(
                 batch, UUID.randomUUID(), "Amoxicillin", UUID.randomUUID(), "Main shop", "B-77", expiry,
                 new BigDecimal("12.0000"))));
         when(recipients.holdersOf(TENANT, "inventory.stock.view")).thenReturn(List.of(PERSON));

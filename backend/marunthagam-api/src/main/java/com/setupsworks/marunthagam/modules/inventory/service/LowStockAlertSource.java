@@ -5,7 +5,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.repository.StockAlertStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockAlertQueries;
 import com.setupsworks.marunthagam.modules.notification.api.AlertRecipients;
 import com.setupsworks.marunthagam.modules.notification.api.AlertSource;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier.Notice;
@@ -23,10 +23,10 @@ class LowStockAlertSource implements AlertSource {
 
     static final String CODE = "LOW_STOCK";
 
-    private final StockAlertStore store;
+    private final StockAlertQueries store;
     private final AlertRecipients recipients;
 
-    LowStockAlertSource(StockAlertStore store, AlertRecipients recipients) {
+    LowStockAlertSource(StockAlertQueries store, AlertRecipients recipients) {
         this.store = store;
         this.recipients = recipients;
     }
@@ -38,11 +38,11 @@ class LowStockAlertSource implements AlertSource {
 
     @Override
     public List<Finding> scan(UUID tenantId, Integer threshold, LocalDate today, Instant now) {
-        List<StockAlertStore.LowItem> low = store.lowStock(tenantId);
+        List<StockAlertQueries.LowItem> low = store.lowStock(tenantId);
         if (low.isEmpty()) {
             return List.of();
         }
-        List<UUID> people = recipients.holdersOf(tenantId, LowStockService.VIEW);
+        List<UUID> people = recipients.holdersOf(tenantId, "inventory.lowstock.view");
         String week = AlertSource.week(today);
         return low.stream().map(i -> new Finding(i.itemId() + ":" + i.branchId() + ":" + week, people,
                 new Notice(CODE, Severity.WARNING, AlertSource.cut("Low stock: " + i.itemName(), 120),

@@ -6,8 +6,8 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -17,19 +17,19 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.identity.api.BranchAccess;
-import com.setupsworks.marunthagam.modules.inventory.repository.ReallocationStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.ReallocationStore.Sales;
-import com.setupsworks.marunthagam.modules.inventory.repository.ReallocationStore.Stock;
-import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ReallocationResultResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ReallocationSuggestionResponse;
+import com.setupsworks.marunthagam.modules.inventory.mapper.ReallocationMapper;
+import com.setupsworks.marunthagam.modules.inventory.repository.ReallocationQueries.Sales;
+import com.setupsworks.marunthagam.modules.inventory.repository.ReallocationQueries.Stock;
+import com.setupsworks.marunthagam.modules.inventory.repository.ReallocationQueries;
 import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory.BranchSummary;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.tenancy.api.BranchDirectory;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import io.swagger.v3.oas.annotations.media.Schema;
-
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,52 +45,41 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class ReallocationService {
 
-    public static final String VIEW = "inventory.reallocation.view";
     private static final ZoneId BUSINESS_ZONE = ZoneId.of("Asia/Kolkata");
     static final List<String> REASONS = List.of("SHORT_EXPIRY", "NON_MOVING");
 
-    @Schema(name = "ReallocationSuggestion")
-    public record Suggestion(String id, UUID fromBranchId, String fromBranchName, UUID toBranchId, String toBranchName, boolean toWarehouse, UUID itemId,
-            String itemName, String reason, String qty, String onHandFrom, String onHandTo, String soldPerDayTo, java.time.LocalDate earliestExpiry, long daysToExpiry) {
-    }
-
-    @Schema(name = "ReallocationResult")
-    public record Result(List<Suggestion> items, boolean cutShort, int shortExpiryDays, int nonMovingDays, int demandWindowDays, int coverDays) {
-    }
-
-    private final ReallocationStore store;
+    private final ReallocationQueries store;
     private final ReallocationProperties properties;
     private final InventoryProperties inventory;
     private final BranchDirectory branches;
     private final BranchAccess branchAccess;
-    private final PermissionChecker permissions;
     private final Clock clock;
+    private final ReallocationMapper mapper;
 
-    ReallocationService(ReallocationStore store, ReallocationProperties properties, InventoryProperties inventory, BranchDirectory branches,
-            BranchAccess branchAccess, PermissionChecker permissions, Clock clock) {
+    ReallocationService(ReallocationQueries store, ReallocationProperties properties, InventoryProperties inventory, BranchDirectory branches,
+            BranchAccess branchAccess, Clock clock, ReallocationMapper mapper) {
+        this.mapper = mapper;
         this.store = store;
         this.properties = properties;
         this.inventory = inventory;
         this.branches = branches;
         this.branchAccess = branchAccess;
-        this.permissions = permissions;
         this.clock = clock;
     }
 
     @Transactional(readOnly = true)
-    public Result suggestions(UUID fromBranchId, String reason) {
-        permissions.require(VIEW);
+    public ReallocationResultResponse suggestions(UUID fromBranchId, String reason) {
         UUID tenantId = TenantContext.requireTenantId();
         String why = reason == null || reason.isBlank() ? null : reason.trim().toUpperCase(Locale.ROOT);
         if (why != null && !REASONS.contains(why)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_REALLOCATION_REASON_INVALID", "Reason must be SHORT_EXPIRY or NON_MOVING.");
+            throw new MarunthagamException(ErrorKind.INVALID, "INVENTORY_REALLOCATION_REASON_INVALID", "Reason must be SHORT_EXPIRY or NON_MOVING.");
         }
         List<BranchSummary> all = branches.branches(tenantId);
         Map<UUID, BranchSummary> byId = new HashMap<>();
         all.forEach(b -> byId.put(b.id(), b));
         Set<UUID> mine = branchAccess.usable(tenantId, TenantContext.userId().orElse(null), all.stream().map(BranchSummary::id).toList());
         if (fromBranchId != null && !mine.contains(fromBranchId)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "INVENTORY_REALLOCATION_BRANCH_INVALID", "Choose one of the branches you work at.");
+            throw new MarunthagamException(ErrorKind.INVALID, "INVENTORY_REALLOCATION_BRANCH_INVALID", "Choose one of the branches you work at.");
         }
         BranchSummary warehouse = all.stream().filter(BranchSummary::headOffice).findFirst().orElse(null);
         LocalDate today = LocalDate.now(clock.withZone(BUSINESS_ZONE));
@@ -106,7 +95,7 @@ public class ReallocationService {
         Map<UUID, List<Sales>> sellers = new HashMap<>();
         sales.values().stream().filter(s -> s.soldInWindow().signum() > 0).forEach(s -> sellers.computeIfAbsent(s.itemId(), k -> new ArrayList<>()).add(s));
 
-        List<Suggestion> out = new ArrayList<>();
+        List<ReallocationSuggestionResponse> out = new ArrayList<>();
         for (Stock s : rows) {
             if (!mine.contains(s.branchId()) || (fromBranchId != null && !fromBranchId.equals(s.branchId()))) {
                 continue;
@@ -170,14 +159,12 @@ public class ReallocationService {
             if (qty.signum() <= 0) {
                 continue;
             }
-            out.add(new Suggestion(s.branchId() + ":" + to + ":" + s.itemId(), s.branchId(), byId.get(s.branchId()).name(), to, byId.get(to).name(), toWarehouse,
-                    s.itemId(), s.itemName(), code, qty.toPlainString(), s.onHand().stripTrailingZeros().toPlainString(), bestHeld.stripTrailingZeros().toPlainString(),
-                    bestPerDay.setScale(2, RoundingMode.HALF_UP).toPlainString(), s.earliestExpiry(), daysToExpiry));
+            out.add(mapper.toSuggestion(s, byId.get(s.branchId()).name(), byId.get(to), toWarehouse, code, qty, bestHeld, bestPerDay, daysToExpiry));
         }
         // Soonest expiry first, then the largest quantity.
-        out.sort(Comparator.comparing(Suggestion::daysToExpiry).thenComparing(Suggestion::itemName, String.CASE_INSENSITIVE_ORDER));
+        out.sort(Comparator.comparing(ReallocationSuggestionResponse::daysToExpiry).thenComparing(ReallocationSuggestionResponse::itemName, String.CASE_INSENSITIVE_ORDER));
         boolean cut = out.size() > properties.limit();
-        return new Result(cut ? out.subList(0, properties.limit()) : out, cut, inventory.nearExpiryDays(), properties.nonMovingDays(), window, properties.coverDays());
+        return new ReallocationResultResponse(cut ? out.subList(0, properties.limit()) : out, cut, inventory.nearExpiryDays(), properties.nonMovingDays(), window, properties.coverDays());
     }
 
     private static BigDecimal perDay(Sales s, int window) {

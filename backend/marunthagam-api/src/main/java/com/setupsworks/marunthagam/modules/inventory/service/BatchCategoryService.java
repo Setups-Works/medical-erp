@@ -1,26 +1,28 @@
 package com.setupsworks.marunthagam.modules.inventory.service;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.util.LinkedHashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEvent;
 import com.setupsworks.marunthagam.modules.audit.api.AuditRecorder;
+import com.setupsworks.marunthagam.modules.inventory.domain.BatchCategory;
 import com.setupsworks.marunthagam.modules.inventory.domain.BatchCategoryRules;
-import com.setupsworks.marunthagam.modules.inventory.repository.BatchCategoryStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.BatchCategoryStore.Values;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.BatchCategoryCreateRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.BatchCategoryUpdateRequest;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.BatchCategoryPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.BatchCategoryResponse;
+import com.setupsworks.marunthagam.modules.inventory.mapper.BatchCategoryMapper;
+import com.setupsworks.marunthagam.modules.inventory.repository.BatchCategoryQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.BatchCategoryRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
-import org.springframework.dao.DuplicateKeyException;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -35,180 +37,137 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class BatchCategoryService {
 
-    public static final String VIEW = "inventory.batchcategory.view";
-    public static final String MANAGE = "inventory.batchcategory.manage";
-
-    private final BatchCategoryStore store;
-    private final PermissionChecker permissions;
+    private final BatchCategoryRepository categories;
+    private final BatchCategoryQueries store;
     private final AuditRecorder audit;
     private final Clock clock;
+    private final BatchCategoryMapper mapper;
 
-    BatchCategoryService(BatchCategoryStore store, PermissionChecker permissions, AuditRecorder audit, Clock clock) {
+    BatchCategoryService(BatchCategoryRepository categories, BatchCategoryQueries store, AuditRecorder audit, Clock clock, BatchCategoryMapper mapper) {
+        this.mapper = mapper;
+        this.categories = categories;
         this.store = store;
-        this.permissions = permissions;
         this.audit = audit;
         this.clock = clock;
     }
 
-    public record BatchCategory(UUID id, String code, String name, String description, boolean active,
-            Instant updatedAt, long version) {
-    }
-
-    /** How many categories match the search, by status (the status filter itself does not change them). */
-    public record BatchCategoryCounts(long activeCount, long inactiveCount) {
-    }
-
-    /** API_GUIDELINES.md page envelope plus the counts for the two tabs. */
-    public record BatchCategoryPage(List<BatchCategory> items, int page, int size, long totalItems, int totalPages,
-            BatchCategoryCounts counts) {
-    }
-
     /** {@code replayed}: an earlier create with the same Idempotency-Key was returned. */
-    public record Created(BatchCategory category, boolean replayed) {
-    }
-
-    public record NewBatchCategory(String code, String name, String description) {
-    }
-
-    /** The values a PUT sets (the code is not among them). */
-    public record BatchCategoryChange(String name, String description, boolean active, long version) {
+    public record Created(BatchCategoryResponse category, boolean replayed) {
     }
 
     @Transactional(readOnly = true)
-    public BatchCategoryPage list(String q, Boolean active, int page, int size) {
-        permissions.require(VIEW);
+    public BatchCategoryPageResponse list(String q, Boolean active, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
         String term = q == null || q.isBlank() ? null : BatchCategoryRules.tidy(q);
         // long maths: page * size from the query string must not wrap; past the end is simply empty.
         long offset = (long) page * size;
-        BatchCategoryStore.Page rows = store.page(tenantId, term, active, (int) Math.min(offset, Integer.MAX_VALUE),
+        BatchCategoryQueries.Page rows = store.page(tenantId, term, active, (int) Math.min(offset, Integer.MAX_VALUE),
                 size);
-        BatchCategoryStore.Counts counts = store.counts(tenantId, term);
+        BatchCategoryQueries.Counts counts = store.counts(tenantId, term);
         int totalPages = (int) ((rows.total() + size - 1) / size);
-        return new BatchCategoryPage(rows.rows().stream().map(BatchCategoryService::view).toList(), page, size,
-                rows.total(), totalPages, new BatchCategoryCounts(counts.active(), counts.inactive()));
+        return new BatchCategoryPageResponse(rows.rows().stream().map(mapper::toResponse).toList(), page, size,
+                rows.total(), totalPages, mapper.toCounts(counts));
     }
 
     @Transactional(readOnly = true)
-    public BatchCategory get(UUID id) {
-        permissions.require(VIEW);
-        return view(store.find(TenantContext.requireTenantId(), id, false).orElseThrow(BatchCategoryService::notFound));
+    public BatchCategoryResponse get(UUID id) {
+        return mapper.toResponse(categories.findByTenantIdAndId(TenantContext.requireTenantId(), id)
+                .orElseThrow(BatchCategoryService::notFound));
     }
 
     @Transactional
-    public Created create(NewBatchCategory c, UUID idempotencyKey) {
-        permissions.require(MANAGE);
+    public Created create(BatchCategoryCreateRequest c, UUID idempotencyKey) {
         UUID tenantId = TenantContext.requireTenantId();
-        Values v = new Values(BatchCategoryRules.code(c.code()), BatchCategoryRules.tidy(c.name()),
-                BatchCategoryRules.description(c.description()), true);
+        String code = BatchCategoryRules.code(c.code());
+        String name = BatchCategoryRules.tidy(c.name());
+        lock(tenantId);
         if (idempotencyKey != null) {
-            BatchCategoryStore.Row earlier = store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
+            BatchCategory earlier = categories.findByTenantIdAndIdempotencyKey(tenantId, idempotencyKey).orElse(null);
             if (earlier != null) {
-                return replay(earlier, v);
+                return replay(earlier, code, name);
             }
         }
-        if (store.codeTaken(tenantId, v.code())) {
-            throw codeTaken();
+        if (categories.existsByTenantIdAndCode(tenantId, code)) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "INVENTORY_BATCH_CATEGORY_CODE_TAKEN",
+                    "A batch category with this code already exists.").setProperty("field", "code");
         }
-        if (store.nameTaken(tenantId, BatchCategoryRules.nameKey(v.name()), null)) {
-            throw nameTaken();
-        }
-        UUID id;
-        try {
-            id = store.insert(tenantId, v, idempotencyKey, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            // Another save took the key, the code or the name between the check and the insert.
-            BatchCategoryStore.Row earlier = idempotencyKey == null ? null
-                    : store.findByIdempotencyKey(tenantId, idempotencyKey).orElse(null);
-            if (earlier != null) {
-                return replay(earlier, v);
-            }
-            throw store.codeTaken(tenantId, v.code()) ? codeTaken() : nameTaken();
-        }
-        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BATCH_CATEGORY, id,
-                "Added batch category " + v.code()).after(auditValues(v)));
-        return new Created(view(store.find(tenantId, id, false).orElseThrow(BatchCategoryService::notFound)), false);
+        requireFreeName(tenantId, name, null);
+        BatchCategory saved = categories.saveAndFlush(new BatchCategory(tenantId, code, name,
+                BatchCategoryRules.description(c.description()), idempotencyKey, TenantContext.userId().orElse(null), clock.instant()));
+        audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.BATCH_CATEGORY, saved.getId(),
+                "Added batch category " + code).after(auditValues(saved)));
+        return new Created(mapper.toResponse(saved), false);
     }
 
     @Transactional
-    public BatchCategory update(UUID id, BatchCategoryChange c) {
-        permissions.require(MANAGE);
+    public BatchCategoryResponse update(UUID id, BatchCategoryUpdateRequest c, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        BatchCategoryStore.Row current = store.find(tenantId, id, true).orElseThrow(BatchCategoryService::notFound);
-        if (current.version() != c.version()) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+        lock(tenantId);
+        BatchCategory category = categories.findForUpdate(tenantId, id).orElseThrow(BatchCategoryService::notFound);
+        if (category.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        Values cur = current.values();
-        Values next = new Values(cur.code(), BatchCategoryRules.tidy(c.name()),
-                BatchCategoryRules.description(c.description()), c.active());
-        Map<String, Object> before = auditValues(cur);
-        Map<String, Object> after = auditValues(next);
+        String name = BatchCategoryRules.tidy(c.name());
+        String description = BatchCategoryRules.description(c.description());
+        boolean sameWords = category.getName().equals(name) && Objects.equals(category.getDescription(), description);
+        if (sameWords && category.isActive() == c.active()) {
+            return mapper.toResponse(category); // nothing changed: no new version, no audit entry
+        }
+        requireFreeName(tenantId, name, id);
+        Map<String, Object> before = auditValues(category);
+        category.change(name, description, c.active(), TenantContext.userId().orElse(null), clock.instant());
+        categories.saveAndFlush(category);
+        Map<String, Object> after = auditValues(category);
         before.keySet().removeIf(k -> Objects.equals(before.get(k), after.get(k)));
         after.keySet().retainAll(before.keySet());
-        if (before.isEmpty()) {
-            return view(current); // nothing changed: no new version, no audit entry
-        }
-        if (store.nameTaken(tenantId, BatchCategoryRules.nameKey(next.name()), id)) {
-            throw nameTaken();
-        }
-        try {
-            store.update(tenantId, id, next, TenantContext.userId().orElse(null), clock.instant());
-        } catch (DuplicateKeyException e) {
-            throw nameTaken();
-        }
-        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BATCH_CATEGORY, id, summary(cur, next))
+        audit.record(AuditEvent.of(AuditAction.UPDATE, AuditEntity.BATCH_CATEGORY, id, summary(category, sameWords))
                 .before(before).after(after));
-        return view(store.find(tenantId, id, false).orElseThrow(BatchCategoryService::notFound));
+        return mapper.toResponse(category);
     }
 
-    private static String summary(Values cur, Values next) {
-        if (cur.active() != next.active() && cur.name().equals(next.name())
-                && Objects.equals(cur.description(), next.description())) {
-            return (next.active() ? "Made batch category " : "Deactivated batch category ") + cur.code()
-                    + (next.active() ? " active again" : "");
+    private static String summary(BatchCategory now, boolean onlyStatus) {
+        if (onlyStatus) {
+            return (now.isActive() ? "Made batch category " : "Deactivated batch category ") + now.getCode()
+                    + (now.isActive() ? " active again" : "");
         }
-        return "Changed batch category " + cur.code();
+        return "Changed batch category " + now.getCode();
     }
 
     /** The same key with a different category is a client bug, not a retry. */
-    private static Created replay(BatchCategoryStore.Row earlier, Values asked) {
-        Values v = earlier.values();
-        boolean same = v.code().equals(asked.code())
-                && BatchCategoryRules.nameKey(v.name()).equals(BatchCategoryRules.nameKey(asked.name()));
+    private Created replay(BatchCategory earlier, String code, String name) {
+        boolean same = earlier.getCode().equals(code)
+                && BatchCategoryRules.nameKey(earlier.getName()).equals(BatchCategoryRules.nameKey(name));
         if (!same) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "COMMON_IDEMPOTENCY_MISMATCH",
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "COMMON_IDEMPOTENCY_MISMATCH",
                     "This request key was already used for a different batch category.");
         }
-        return new Created(view(earlier), true);
+        return new Created(mapper.toResponse(earlier), true);
     }
 
-    private static Map<String, Object> auditValues(Values v) {
+    /** Two people saving at the same moment wait for each other, so the free code or name is still free when it is saved. */
+    private void lock(UUID tenantId) {
+        categories.lockKey("batch-category:" + tenantId);
+    }
+
+    private void requireFreeName(UUID tenantId, String name, UUID exceptId) {
+        if (store.nameTaken(tenantId, BatchCategoryRules.nameKey(name), exceptId)) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "INVENTORY_BATCH_CATEGORY_NAME_TAKEN",
+                    "A batch category with this name already exists.").setProperty("field", "name");
+        }
+    }
+
+    private static Map<String, Object> auditValues(BatchCategory c) {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("code", v.code());
-        m.put("name", v.name());
-        m.put("description", v.description());
-        m.put("active", v.active());
+        m.put("code", c.getCode());
+        m.put("name", c.getName());
+        m.put("description", c.getDescription());
+        m.put("active", c.isActive());
         return m;
     }
 
-    private static BatchCategory view(BatchCategoryStore.Row r) {
-        Values v = r.values();
-        return new BatchCategory(r.id(), v.code(), v.name(), v.description(), v.active(), r.updatedAt(), r.version());
-    }
-
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "INVENTORY_BATCH_CATEGORY_NOT_FOUND",
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "INVENTORY_BATCH_CATEGORY_NOT_FOUND",
                 "This batch category doesn't exist.");
-    }
-
-    private static MarunthagamException codeTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "INVENTORY_BATCH_CATEGORY_CODE_TAKEN",
-                "A batch category with this code already exists.").setProperty("field", "code");
-    }
-
-    private static MarunthagamException nameTaken() {
-        return new MarunthagamException(HttpStatus.CONFLICT, "INVENTORY_BATCH_CATEGORY_NAME_TAKEN",
-                "A batch category with this name already exists.").setProperty("field", "name");
     }
 }

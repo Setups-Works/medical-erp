@@ -2,15 +2,16 @@ package com.setupsworks.marunthagam.modules.inventory.web;
 
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.domain.LowStockView;
 import com.setupsworks.marunthagam.common.export.ReportDownload;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.LowStockView;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.LowStockPageResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.InventoryReportExportService;
 import com.setupsworks.marunthagam.modules.inventory.service.LowStockService;
-import com.setupsworks.marunthagam.modules.inventory.service.LowStockService.LowStockPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
-import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.Schema;
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
@@ -26,7 +27,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Low stock (/inventory/low-stock, INV-06, {@code inventory.lowstock.view}). Permission is checked in the service. */
+/** Low stock (/inventory/low-stock, INV-06, {@code inventory.lowstock.view}). */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
 @RestController
 @RequestMapping(path = "/api/v1/stock/low-stock", produces = MediaType.APPLICATION_JSON_VALUE)
@@ -58,14 +59,15 @@ class LowStockController {
     @ApiResponse(responseCode = "200", description = "One page of reorder candidates and the summary, "
             + "or the CSV file for Accept: text/csv",
             content = { @Content(mediaType = MediaType.APPLICATION_JSON_VALUE,
-                    schema = @Schema(implementation = LowStockPage.class)),
+                    schema = @Schema(implementation = LowStockPageResponse.class)),
                     @Content(mediaType = ReportDownload.CSV, schema = @Schema(type = "string", format = "binary")) })
     @ApiResponse(responseCode = "422", description = "REPORTING_EXPORT_TOO_LARGE (CSV only: narrow the filters)")
     @ApiResponse(responseCode = "400", description = "INVENTORY_SEARCH_TOO_SHORT, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_BRANCH_NOT_FOUND (also another tenant's branch)")
+    @RequiresPermission("inventory.lowstock.view")
     @GetMapping(produces = { MediaType.APPLICATION_JSON_VALUE, ReportDownload.CSV })
-    LowStockPage listLowStock(@RequestParam(required = false) @Size(max = 100) String q,
+    LowStockPageResponse listLowStock(@RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) UUID branchId, @RequestParam(defaultValue = "LOW") LowStockView view,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size, HttpServletRequest request,

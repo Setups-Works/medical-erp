@@ -19,27 +19,26 @@ import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-import com.setupsworks.marunthagam.modules.inventory.domain.ValuationGroup;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore;
-import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore.Group;
-import com.setupsworks.marunthagam.modules.inventory.repository.ValuationStore.Totals;
-import com.setupsworks.marunthagam.security.PermissionChecker;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.ValuationGroup;
+import com.setupsworks.marunthagam.modules.inventory.mapper.ValuationMapperImpl;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.ValuationQueries;
+import com.setupsworks.marunthagam.modules.inventory.repository.ValuationQueries.Group;
+import com.setupsworks.marunthagam.modules.inventory.repository.ValuationQueries.Totals;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.junit.jupiter.api.Test;
 
-/** Valuation service without a database: permission, default date, no future date, cut-off, mapping, paging. */
+/** Valuation service without a database: default date, no future date, cut-off, mapping, paging. */
 class ValuationServiceTest {
 
     // 2026-12-04 23:00 UTC is already 2026-12-05 in India: "today" is the pharmacy's day.
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-04T23:00:00Z"), ZoneOffset.UTC);
 
-    private final ValuationStore store = mock(ValuationStore.class);
-    private final StockStore stock = mock(StockStore.class);
+    private final ValuationQueries store = mock(ValuationQueries.class);
+    private final StockQueries stock = mock(StockQueries.class);
     private final com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade settings = mock(com.setupsworks.marunthagam.modules.tenancy.api.SettingsFacade.class);
-    private final PermissionChecker permissions = mock(PermissionChecker.class);
-    private final ValuationService service = new ValuationService(store, stock, permissions, settings, CLOCK);
+    private final ValuationService service = new ValuationService(store, stock, settings, CLOCK, new ValuationMapperImpl());
     private final UUID tenant = UUID.randomUUID();
 
     @Test
@@ -54,7 +53,6 @@ class ValuationServiceTest {
         var page = TenantContext.callAs(tenant, UUID.randomUUID(),
                 () -> service.valuation(null, null, null, null, 0, 25));
 
-        verify(permissions).require("inventory.valuation.view");
         assertThat(page.asOn()).isEqualTo(LocalDate.of(2026, 12, 5));
         assertThat(page.method()).isEqualTo("FIFO");
         assertThat(page.groupBy()).isEqualTo(ValuationGroup.BRANCH);

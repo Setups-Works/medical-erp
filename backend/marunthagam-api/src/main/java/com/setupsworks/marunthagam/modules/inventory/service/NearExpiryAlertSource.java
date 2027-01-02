@@ -1,12 +1,12 @@
 package com.setupsworks.marunthagam.modules.inventory.service;
 
+import java.time.format.DateTimeFormatter;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.format.DateTimeFormatter;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.repository.StockAlertStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockAlertQueries;
 import com.setupsworks.marunthagam.modules.notification.api.AlertRecipients;
 import com.setupsworks.marunthagam.modules.notification.api.AlertSource;
 import com.setupsworks.marunthagam.modules.notification.api.InAppNotifier.Notice;
@@ -26,10 +26,10 @@ class NearExpiryAlertSource implements AlertSource {
     static final String CODE = "NEAR_EXPIRY";
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
-    private final StockAlertStore store;
+    private final StockAlertQueries store;
     private final AlertRecipients recipients;
 
-    NearExpiryAlertSource(StockAlertStore store, AlertRecipients recipients) {
+    NearExpiryAlertSource(StockAlertQueries store, AlertRecipients recipients) {
         this.store = store;
         this.recipients = recipients;
     }
@@ -44,11 +44,11 @@ class NearExpiryAlertSource implements AlertSource {
         if (threshold == null) {
             return List.of();
         }
-        List<StockAlertStore.ExpiringBatch> batches = store.expiring(tenantId, today, today.plusDays(threshold));
+        List<StockAlertQueries.ExpiringBatch> batches = store.expiring(tenantId, today, today.plusDays(threshold));
         if (batches.isEmpty()) {
             return List.of();
         }
-        List<UUID> people = recipients.holdersOf(tenantId, StockService.VIEW);
+        List<UUID> people = recipients.holdersOf(tenantId, "inventory.stock.view");
         return batches.stream().map(b -> new Finding(b.batchId() + ":" + b.expiryDate(), people,
                 new Notice(CODE, Severity.WARNING, AlertSource.cut("Near expiry: " + b.itemName(), 120),
                         AlertSource.cut("Batch " + b.batchNo() + " of " + b.itemName() + " expires on "

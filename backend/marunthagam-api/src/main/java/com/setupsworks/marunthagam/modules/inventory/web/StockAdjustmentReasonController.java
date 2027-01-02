@@ -1,7 +1,8 @@
 package com.setupsworks.marunthagam.modules.inventory.web;
 
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService;
-import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentService.ReasonPage;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.StockAdjustmentReasonPageResponse;
+import com.setupsworks.marunthagam.modules.inventory.service.StockAdjustmentReasonService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -18,9 +19,9 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "Stock adjustments", description = "Record, approve, reject and cancel manual stock changes.")
 class StockAdjustmentReasonController {
 
-    private final StockAdjustmentService service;
+    private final StockAdjustmentReasonService service;
 
-    StockAdjustmentReasonController(StockAdjustmentService service) {
+    StockAdjustmentReasonController(StockAdjustmentReasonService service) {
         this.service = service;
     }
 
@@ -30,8 +31,9 @@ class StockAdjustmentReasonController {
             + "(builder's rule). Needs inventory.adjustment.view OR inventory.adjustment.create.")
     @ApiResponse(responseCode = "200", description = "The reasons")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission({ "inventory.adjustment.view", "inventory.adjustment.create" })
     @GetMapping
-    ReasonPage listReasons() {
-        return service.reasons();
+    StockAdjustmentReasonPageResponse listReasons() {
+        return service.list();
     }
 }

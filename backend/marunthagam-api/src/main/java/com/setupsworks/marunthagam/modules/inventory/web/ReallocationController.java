@@ -2,8 +2,9 @@ package com.setupsworks.marunthagam.modules.inventory.web;
 
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.modules.inventory.dto.response.ReallocationResultResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.ReallocationService;
-import com.setupsworks.marunthagam.modules.inventory.service.ReallocationService.Result;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -34,8 +35,9 @@ class ReallocationController {
     @ApiResponse(responseCode = "200", description = "Suggestions, soonest expiry first")
     @ApiResponse(responseCode = "400", description = "INVENTORY_REALLOCATION_REASON_INVALID, INVENTORY_REALLOCATION_BRANCH_INVALID")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("inventory.reallocation.view")
     @GetMapping("/suggestions")
-    Result suggestions(@RequestParam(required = false) UUID fromBranchId, @RequestParam(required = false) String reason) {
+    ReallocationResultResponse suggestions(@RequestParam(required = false) UUID fromBranchId, @RequestParam(required = false) String reason) {
         return service.suggestions(fromBranchId, reason);
     }
 }

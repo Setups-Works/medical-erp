@@ -1,7 +1,8 @@
 package com.setupsworks.marunthagam.modules.inventory.service;
 
 import com.setupsworks.marunthagam.modules.approval.api.ApprovalHandler;
-import com.setupsworks.marunthagam.modules.inventory.repository.StockAdjustmentStore;
+import com.setupsworks.marunthagam.modules.inventory.repository.StockAdjustmentQueries;
+import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.springframework.stereotype.Component;
@@ -14,12 +15,16 @@ import org.springframework.stereotype.Component;
 @Component
 class StockAdjustmentApprovals implements ApprovalHandler {
 
-    private final StockAdjustmentService service;
-    private final StockAdjustmentStore store;
+    private static final String APPROVE = "inventory.adjustment.approve";
 
-    StockAdjustmentApprovals(StockAdjustmentService service, StockAdjustmentStore store) {
+    private final StockAdjustmentService service;
+    private final StockAdjustmentQueries store;
+    private final PermissionChecker permissions;
+
+    StockAdjustmentApprovals(StockAdjustmentService service, StockAdjustmentQueries store, PermissionChecker permissions) {
         this.service = service;
         this.store = store;
+        this.permissions = permissions;
     }
 
     @Override
@@ -29,20 +34,23 @@ class StockAdjustmentApprovals implements ApprovalHandler {
 
     @Override
     public void approved(Request r) {
+        permissions.require(APPROVE);
         service.approve(r.entityId(), version(r), r.note());
     }
 
     @Override
     public void rejected(Request r) {
+        permissions.require(APPROVE);
         service.reject(r.entityId(), version(r), r.note());
     }
 
     @Override
     public void cancelled(Request r) {
+        permissions.require("inventory.adjustment.create");
         service.cancel(r.entityId(), version(r));
     }
 
     private long version(Request r) {
-        return store.find(TenantContext.requireTenantId(), r.entityId(), false).map(StockAdjustmentStore.Header::version).orElse(0L);
+        return store.find(TenantContext.requireTenantId(), r.entityId()).map(StockAdjustmentQueries.Header::version).orElse(0L);
     }
 }

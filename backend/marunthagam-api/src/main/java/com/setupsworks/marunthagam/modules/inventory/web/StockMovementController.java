@@ -3,9 +3,10 @@ package com.setupsworks.marunthagam.modules.inventory.web;
 import java.time.LocalDate;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.inventory.domain.MovementDirection;
+import com.setupsworks.marunthagam.modules.inventory.dto.request.MovementDirection;
+import com.setupsworks.marunthagam.modules.inventory.dto.response.MovementPageResponse;
 import com.setupsworks.marunthagam.modules.inventory.service.StockMovementService;
-import com.setupsworks.marunthagam.modules.inventory.service.StockMovementService.MovementPage;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -52,8 +53,9 @@ class StockMovementController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "INVENTORY_ITEM_NOT_FOUND, INVENTORY_BRANCH_NOT_FOUND (also "
             + "another tenant's)")
+    @RequiresPermission("inventory.stock.view")
     @GetMapping
-    MovementPage movements(
+    MovementPageResponse movements(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) @Size(max = 30) String type,

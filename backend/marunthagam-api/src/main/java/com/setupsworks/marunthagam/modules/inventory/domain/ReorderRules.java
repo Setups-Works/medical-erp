@@ -5,6 +5,8 @@ import java.math.RoundingMode;
 import java.util.Optional;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.modules.inventory.dto.request.LowStockView;
+
 /**
  * Pure rules of reorder levels and the Low stock list (INV-06), unit tested without a database. The builder's
  * rules, NOT confirmed with the BA:
