@@ -13,10 +13,11 @@ export async function notify(n: {
   text: string;
   boardId?: string;
   taskId?: string;
+  href?: string;
 }) {
   const targets = [...new Set(n.users.map(String))].filter((u) => u !== n.actor);
   if (!targets.length) return;
-  await Notification.insertMany(targets.map((user) => ({ user, actor: n.actor, type: n.type, text: n.text, boardId: n.boardId, taskId: n.taskId })));
+  await Notification.insertMany(targets.map((user) => ({ user, actor: n.actor, type: n.type, text: n.text, boardId: n.boardId, taskId: n.taskId, href: n.href })));
   for (const userId of targets) publish({ type: "notification", userId });
   if (EMAILED.has(n.type) && process.env.HUB_EMAIL_NOTIFICATIONS === "true") await emailNotification(targets, n);
 }
@@ -27,10 +28,10 @@ export async function notify(n: {
  */
 const EMAILED = new Set(["assigned", "mentioned", "review"]);
 
-async function emailNotification(targets: string[], n: { text: string; boardId?: string; taskId?: string }) {
+async function emailNotification(targets: string[], n: { text: string; boardId?: string; taskId?: string; href?: string }) {
   if (!mailEnabled()) return;
   const users = await User.find({ _id: { $in: targets }, active: true }).select("email").lean();
-  const link = n.boardId ? hubUrl(`/boards/${n.boardId}${n.taskId ? `?task=${n.taskId}` : ""}`) : hubUrl("/");
+  const link = n.boardId ? hubUrl(`/boards/${n.boardId}${n.taskId ? `?task=${n.taskId}` : ""}`) : hubUrl(n.href || "/");
   await Promise.all(
     users.map((u) => sendMail({ to: u.email, subject: `[Marunthagam Hub] ${n.text}`, text: `${n.text}\n\nOpen it: ${link}\n\n— Marunthagam Hub` })),
   );

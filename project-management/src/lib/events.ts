@@ -10,6 +10,7 @@ export type HubEvent =
   | { type: "comment.created"; boardId: string; targetType: "task" | "board"; targetId: string; actor: string }
   | { type: "board.changed"; boardId: string; actor: string }
   | { type: "product.changed"; actor: string }
+  | { type: "qa.changed"; actor: string }
   | { type: "notification"; userId: string }
   | { type: "presence"; online: string[] };
 

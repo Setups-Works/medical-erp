@@ -59,4 +59,4 @@ export type CommentT = { id: string; author: string; body: string; createdAt: st
 
 export type ActivityT = { id: string; boardId?: string; taskId?: string; actor: string; action: string; detail: string; createdAt: string };
 
-export type NotificationT = { id: string; type: string; text: string; boardId?: string; taskId?: string; read: boolean; createdAt: string; actor?: string };
+export type NotificationT = { id: string; type: string; text: string; boardId?: string; taskId?: string; href?: string; read: boolean; createdAt: string; actor?: string };
