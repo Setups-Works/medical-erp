@@ -1,22 +1,15 @@
 import { ApiError } from "@marunthagam/api-client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react-native";
-import { DefaultTheme, ThemeProvider } from "expo-router";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { fireEvent, screen } from "@testing-library/react-native";
 import { api } from "@/api/client";
 import { env } from "@/config/env";
+import { renderScreen } from "../../../tests/support/render";
 import { StartScreen } from "./StartScreen";
 
-const metrics = { frame: { x: 0, y: 0, width: 375, height: 812 }, insets: { top: 44, left: 0, right: 0, bottom: 34 } };
-
 const show = () =>
-  render(
+  renderScreen(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } })}>
-      <ThemeProvider value={DefaultTheme}>
-        <SafeAreaProvider initialMetrics={metrics}>
-          <StartScreen />
-        </SafeAreaProvider>
-      </ThemeProvider>
+      <StartScreen />
     </QueryClientProvider>,
   );
 
@@ -29,7 +22,7 @@ test("says it is connected when the server answers", async () => {
   jest.spyOn(api, "get").mockResolvedValue({} as never);
   await show();
   expect(await screen.findByText("Connected to the server.")).toBeTruthy();
-  expect(screen.queryByRole("button")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 test("offers another try when the server can’t be reached", async () => {

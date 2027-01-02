@@ -7,7 +7,7 @@
  * formatting outside @marunthagam/ui's format helpers (DESIGN_LANGUAGE §4 and §8).
  * A real exception: put `design-ok: <reason>` in a comment on the same line.
  *
- * Usage: node scripts/design/check-design.mjs [paths…]   (default: apps/web/src packages/ui/src)
+ * Usage: node scripts/design/check-design.mjs [paths…]   (default: apps/web/src packages/ui/src apps/mobile/src apps/mobile/app)
  */
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -15,9 +15,9 @@ import { fileURLToPath } from "node:url";
 
 // fileURLToPath, not .pathname: a repo path with a space (or any other escaped character) would stay percent-encoded.
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
-const targets = process.argv.slice(2).length ? process.argv.slice(2) : ["apps/web/src", "packages/ui/src"];
+const targets = process.argv.slice(2).length ? process.argv.slice(2) : ["apps/web/src", "packages/ui/src", "apps/mobile/src", "apps/mobile/app"];
 // The token files are the one place colour values live.
-const SKIP_FILES = [/packages\/ui\/src\/tokens\//, /\/generated\//, /\.generated\.ts$/, /\/lib\/mocks\//];
+const SKIP_FILES = [/packages\/ui\/src\/tokens\//, /apps\/mobile\/src\/theme\/tokens\.ts$/, /\/generated\//, /\.generated\.ts$/, /\/lib\/mocks\//];
 // The format helpers are the one place allowed to call Intl / toFixed.
 const FORMAT_HOME = /packages\/ui\/src\/format\.ts$/;
 const EXT = /\.(tsx?|css)$/;
@@ -30,7 +30,7 @@ const RULES = [
   { id: "default-shadow", re: /\bshadow-(?:sm|md|lg|xl|2xl)\b/, why: "Cards have no shadow; floating layers use shadow-pop." },
   { id: "default-radius", re: /\brounded-(?:sm|md|lg|xl|2xl|3xl)\b/, why: "Use rounded-xs / tab / ctl / tile / card / dlg / pill." },
   { id: "tiny-text", re: /\btext-\[(?:[0-9]|10)(?:\.\d+)?px\]/, why: "Never below 11 px." },
-  { id: "font-family", re: /font-family\s*:|fontFamily\s*:/, why: "Fonts come from the theme (font-sans, font-mono, font-display, font-brand)." },
+  { id: "font-family", re: /font-family\s*:|fontFamily\s*:(?!\s*fonts\.)/, why: "Fonts come from the theme (font-sans, font-mono, font-display, font-brand)." },
   { id: "native-dialog", re: /\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/, why: "Use toast / useConfirm from @marunthagam/ui." },
   { id: "native-date", re: /type=["'](?:date|time|datetime-local|month)["']/, why: "Use <DatePicker> from @marunthagam/ui." },
   { id: "any", re: /(?::\s*any\b|\bas\s+any\b|<any>)/, why: "No any: use unknown and narrow." },
