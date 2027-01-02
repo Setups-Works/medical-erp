@@ -1,4 +1,4 @@
-/* global jest */
+/* global jest, Buffer */
 // The phone's own parts that Jest does not have, for every test. Real SQL on Node's own SQLite; `mockPhone.cipher` says whether this is our
 // own build (encrypted) or Expo Go (not). Files stay when a test loads the app again, as on a phone when the app is closed.
 const mockPhone = (globalThis.mockPhone ??= { cipher: true, files: new Map(), network: new Set() });
@@ -39,3 +39,72 @@ jest.mock("expo-sqlite", () => {
     },
   };
 });
+
+// Bluetooth, camera, printing, files and sharing. A test reads and sets them through `mockPhone`.
+Object.assign(mockPhone, { bluetooth: null, camera: { granted: true, canAskAgain: true }, scan: null, paper: new Map(), printed: [], shared: [], print: null });
+
+jest.mock("react-native-ble-manager", () => ({ __esModule: true, default: new Proxy({}, { get: (_, name) => mockPhone.bluetooth[name] }) }));
+
+jest.mock("expo-camera", () => {
+  const React = require("react");
+  const { View } = require("react-native");
+  return {
+    CameraView: (props) => {
+      mockPhone.scan = props;
+      return React.createElement(View, { testID: "camera", torch: props.enableTorch });
+    },
+    useCameraPermissions: () => {
+      const [answer, set] = React.useState(mockPhone.camera);
+      const check = React.useCallback(async () => set(mockPhone.camera), []);
+      return [answer, mockPhone.ask ?? check, check];
+    },
+  };
+});
+
+jest.mock("expo-print", () => ({
+  printAsync: async (options) => {
+    if (mockPhone.print) throw mockPhone.print;
+    mockPhone.printed.push({ ...options, file: options.uri && mockPhone.paper.get(options.uri) });
+  },
+}));
+
+jest.mock("expo-sharing", () => ({
+  isAvailableAsync: async () => true,
+  shareAsync: async (uri, options) => void mockPhone.shared.push({ uri, options, file: mockPhone.paper.get(uri) }),
+}));
+
+jest.mock("expo-file-system", () => {
+  class Directory {
+    constructor(...parts) {
+      this.uri = parts.join("/");
+    }
+    get exists() {
+      return [...mockPhone.paper.keys()].some((k) => k.startsWith(`${this.uri}/`));
+    }
+    delete() {
+      for (const k of mockPhone.paper.keys()) if (k.startsWith(`${this.uri}/`)) mockPhone.paper.delete(k);
+    }
+  }
+  class File {
+    constructor(folder, name) {
+      this.uri = `${folder.uri}/${name}`;
+    }
+    create() {
+      mockPhone.paper.set(this.uri, "");
+    }
+    write(text, { encoding }) {
+      mockPhone.paper.set(this.uri, Buffer.from(text, encoding).toString("latin1"));
+    }
+  }
+  return { Directory, File, Paths: { cache: "file:///cache" } };
+});
+
+// React Native's own, which Node does not have.
+globalThis.FileReader ??= class {
+  readAsDataURL(blob) {
+    blob.arrayBuffer().then((b) => {
+      this.result = `data:;base64,${Buffer.from(b).toString("base64")}`;
+      this.onload();
+    }, this.onerror);
+  }
+};

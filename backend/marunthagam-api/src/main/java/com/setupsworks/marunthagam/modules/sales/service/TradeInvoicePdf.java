@@ -133,6 +133,9 @@ final class TradeInvoicePdf {
             try (PDPageContentStream stream = new PDPageContentStream(doc, page)) {
                 out = stream;
                 out.setLineWidth(0.6f);
+                if (has(d.copyMark())) {
+                    centre(bold, TEXT, (LEFT + RIGHT) / 2, TOP + 8, d.copyMark());
+                }
                 seller();
                 buyer(i + 1, pages.size());
                 goods(pages.get(i), extras);

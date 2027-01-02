@@ -32,6 +32,7 @@ flowchart LR
 | Secrets | `expo-secure-store` | Keychain and Keystore |
 | Saved data | `expo-sqlite` with SQLCipher | Encrypted, as on the desktop (ADR-0033) |
 | Camera, unlock, push | `expo-camera`, `expo-local-authentication`, `expo-notifications` | Maintained with the SDK |
+| Receipt printer, print dialog, share sheet | `react-native-ble-manager`, `expo-print`, `expo-sharing` | Built for React Native's new architecture and still maintained; `react-native-ble-plx` is neither. Bluetooth Low Energy only: an older (classic) printer uses the print dialog |
 | Tests | Jest with `jest-expo`, React Native Testing Library, Maestro | Rules, screens, whole flows |
 
 Install with `npx expo install`, which picks versions that fit the SDK. Every other library needs a reason in the pull request.

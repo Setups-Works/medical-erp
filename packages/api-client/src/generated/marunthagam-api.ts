@@ -20207,6 +20207,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sales/invoices/{id}/pdf": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The bill as a PDF, to share or print
+         * @description The same PDF that goes with a WhatsApp message. copyNo: a copy recorded with POST prints; copy 2 onwards is marked as a duplicate on the paper. Without it, the customer's copy. Reading it records nothing. Needs sales.invoice.print.
+         */
+        get: operations["downloadSalesInvoicePdf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sales/invoices/{id}/post": {
         parameters: {
             query?: never;
@@ -43037,6 +43057,7 @@ export interface components {
             pack?: string;
         };
         SalesPrintView: {
+            bluetoothPrinter?: components["schemas"]["PosBluetoothPrinter"];
             design?: components["schemas"]["PrintDesign"];
             einvoice?: components["schemas"]["SalesPrintEInvoice"];
             history?: components["schemas"]["SalesPrintCopy"][];
@@ -43053,6 +43074,7 @@ export interface components {
             trade?: components["schemas"]["SalesPrintTrade"];
             upiUri?: string;
             verifyToken?: string;
+            webAddress?: string;
             wording?: components["schemas"]["SalesPrintWording"];
         };
         SalesPrintWording: {
@@ -93074,6 +93096,57 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    downloadSalesInvoicePdf: {
+        parameters: {
+            query?: {
+                copyNo?: number;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The PDF */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description COMMON_PERMISSION_DENIED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description SALES_INVOICE_NOT_FOUND (also another business's invoice), SALES_PRINT_COPY_NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            /** @description SALES_PRINT_NOT_POSTED */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
             };
         };
     };

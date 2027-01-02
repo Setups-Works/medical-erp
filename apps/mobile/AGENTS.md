@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04) and the outbox (MF-05) exist; the screens come next.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04), the outbox (MF-05) and the camera, printer and sharing (MF-06) exist; the screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -63,6 +63,7 @@ Add a row here with each pull request.
 | MF-03 Sign-in and session | Built, not checked on a real phone; tech lead review open | `src/api/session.ts`, `src/features/auth`. |
 | MF-04 Menu and home | Built, not checked on a real phone or on Android | `src/access`, `src/features/home`, `src/features/more`. The screens behind the menu are still to come: they show "not in the app yet". |
 | MF-05 Data, errors and the outbox | Built; the encrypted database is not checked in a development build or on a real phone | `src/offline`, `src/api/problem.ts`. Seen under More → Waiting to be sent. |
+| MF-06 Camera, printer and sharing | Built; the camera, a Bluetooth printer and the development build are not checked on a real phone | `src/devices`, `src/features/bills/PrintBillSheet.tsx`. Design kit → Scan, print and open |
 
 ## Data, errors and the outbox
 
@@ -76,6 +77,17 @@ Add a row here with each pull request.
 - Signing out deletes the saved lists. Unsent work stays, encrypted and seen by nobody else, and goes when its person signs in again; only they can remove it.
 - Expo Go has no encryption, so there both live in memory only.
 - Tests: `tests/support/native.js` has the phone's database on real SQL. `mockPhone.cipher = false` is Expo Go.
+
+## Camera, printer and sharing
+
+- **Scan:** `<ScanSheet open onClose onCode={async (scanned) => …} />`. `scanned.codes` are the codes to look up, best first (`GET /api/v1/barcodes/lookup`, a 404 means try the next); `batchNo` and `expiryMonth` when the pack says them. Return a sentence to keep the sheet open and show it. `many` keeps scanning. Typing, the torch and a refused permission are already in it.
+- What a code means lives in `packages/validation/src/packCode.ts`, for the web too.
+- **Print or share a bill:** `<PrintBillSheet invoiceId open onClose />`, offered to people with `PRINT_PERMISSION`. It counts the copy, marks a duplicate and remembers the printer.
+- Another paper on a roll: make lines like `packages/ui/src/receipt.ts` does and give them to a `Printer` (`bluetoothPrinter` or `phonePrinter`, `src/devices/printer.ts`). Open it before the server counts the copy. Printer ids, pace and widths come from the server, never from the app.
+- **A PDF:** `sharePdf(api.download(…), "name.pdf")` or `printPdf(…)`. The server draws it; the app never does. The file is removed afterwards, because it can name a patient.
+- **Other apps:** `const open = useOpen()`, then `open.upi`, `open.call`, `open.map`, `open.whatsapp`. They say so themselves when no app can open it. A payment counts when the server says so, not when the UPI app opened.
+- The Bluetooth library is loaded only in `src/devices/bluetooth.ts`. Import it nowhere else: Expo Go does not have it. Only Bluetooth Low Energy printers work; older ones print through the phone's dialog.
+- Tests: set `mockPhone.camera`, `mockPhone.bluetooth` and read `mockPhone.printed` and `mockPhone.shared` (`tests/support/native.js`).
 
 ## Menu and access
 

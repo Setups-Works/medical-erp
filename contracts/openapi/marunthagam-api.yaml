@@ -44850,6 +44850,56 @@ paths:
       summary: Record that dosage labels were printed from a bill
       tags:
       - Sales invoices
+  /api/v1/sales/invoices/{id}/pdf:
+    get:
+      description: "The same PDF that goes with a WhatsApp message. copyNo: a copy\
+        \ recorded with POST prints; copy 2 onwards is marked as a duplicate on the\
+        \ paper. Without it, the customer's copy. Reading it records nothing. Needs\
+        \ sales.invoice.print."
+      operationId: downloadSalesInvoicePdf
+      parameters:
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+          format: uuid
+      - in: query
+        name: copyNo
+        required: false
+        schema:
+          type: integer
+          format: int32
+      responses:
+        "200":
+          content:
+            application/pdf: {}
+          description: The PDF
+        "403":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+          description: COMMON_PERMISSION_DENIED
+        "404":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+          description: "SALES_INVOICE_NOT_FOUND (also another business's invoice),\
+            \ SALES_PRINT_COPY_NOT_FOUND"
+        "422":
+          content:
+            application/pdf:
+              schema:
+                type: string
+                format: byte
+          description: SALES_PRINT_NOT_POSTED
+      summary: "The bill as a PDF, to share or print"
+      tags:
+      - Sales invoices
   /api/v1/sales/invoices/{id}/post:
     post:
       operationId: post
@@ -92288,6 +92338,8 @@ components:
     SalesPrintView:
       type: object
       properties:
+        bluetoothPrinter:
+          $ref: "#/components/schemas/PosBluetoothPrinter"
         design:
           $ref: "#/components/schemas/PrintDesign"
         einvoice:
@@ -92323,6 +92375,8 @@ components:
         upiUri:
           type: string
         verifyToken:
+          type: string
+        webAddress:
           type: string
         wording:
           $ref: "#/components/schemas/SalesPrintWording"

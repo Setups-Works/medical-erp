@@ -38,6 +38,9 @@ public interface SalesPrintLogRepository extends JpaRepository<SalesPrintLog, UU
     @Query(nativeQuery = true, value = COPIES + "and l.printed_by = :userId and l.idempotency_key = :key")
     Optional<PrintedCopy> findByKey(@Param("tenantId") UUID tenantId, @Param("userId") UUID userId, @Param("key") UUID key);
 
+    @Query(nativeQuery = true, value = COPIES + "and l.invoice_id = :invoiceId and l.copy_no = :copyNo")
+    Optional<PrintedCopy> findCopy(@Param("tenantId") UUID tenantId, @Param("invoiceId") UUID invoiceId, @Param("copyNo") int copyNo);
+
     /** Newest first. */
     @Query(nativeQuery = true, value = COPIES + "and l.invoice_id = :invoiceId order by l.copy_no desc limit :limit")
     List<PrintedCopy> findLatest(@Param("tenantId") UUID tenantId, @Param("invoiceId") UUID invoiceId, @Param("limit") int limit);
