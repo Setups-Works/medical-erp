@@ -7,10 +7,8 @@ import { toast } from "sonner";
 import type { SubStockist } from "@marunthagam/api-client";
 import { Button, Callout, Checkbox, DatePicker, Dialog, DialogContent, Field, Input, Textarea, isoDateInZone } from "@marunthagam/ui";
 import { subStockistForm, SUB_NOTES_MAX, SUB_TERRITORY_MAX, type SubStockistValues } from "@marunthagam/validation";
-import { searchTerm } from "@/features/catalog/utils";
-import { useCustomers } from "@/features/party/queries";
+import { useCustomerPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useCreateSubStockist, useUpdateSubStockist } from "../queries";
 
@@ -102,8 +100,7 @@ export function ProfileDialog({ subStockist, onClose, onSaved }: Props) {
 function RetailerPicker({ error, onPick }: { error?: string; onPick: (id: string) => void }) {
   const [picked, setPicked] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useCustomers({ q, type: "RETAILER", active: true }, 0);
+  const hits = useCustomerPick(text, { type: "RETAILER", active: true });
   if (picked !== null)
     return (
       <div className="flex flex-wrap items-center gap-2 text-[13.5px]">
@@ -131,7 +128,7 @@ function RetailerPicker({ error, onPick }: { error?: string; onPick: (id: string
       onTextChange={setText}
       hits={hits.data?.items?.map((c) => ({ id: c.id ?? "", title: c.name ?? "" }))}
       searching={hits.isFetching}
-      active={Boolean(q)}
+      browse={hits.browse}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the retailers.") : null}
       emptyText="No active retailer matches."
       fieldError={error}

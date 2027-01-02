@@ -4,6 +4,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import type { CustomerContactRequest, PartyCreateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
+import { usePickList } from "@/hooks/usePickList";
 import { triggerBlobDownload } from "@/features/admin/imports/queries";
 import { fileNameFromDisposition } from "@/features/catalog/utils";
 
@@ -22,6 +23,25 @@ export function useSuppliers(filter: SupplierFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** Suppliers to choose from in a `SearchPicker`: all of them until something is typed. */
+export const useSupplierPick = (text: string, filter: Omit<SupplierFilter, "q"> = { active: true }) =>
+  usePickList({ key: [...keys.party.all, "supplierPick", filter], text, fetchPage: (q, page, size) => api.get("/api/v1/suppliers", { query: { ...filter, q, page, size } }) });
+
+const ALL_PAGE_SIZE = 200;
+
+/** Every active supplier, for a plain dropdown. */
+export const useAllSuppliers = () =>
+  useQuery({
+    queryKey: [...keys.party.all, "allSuppliers"],
+    queryFn: async () => {
+      const page = (n: number) => api.get("/api/v1/suppliers", { query: { active: true, page: n, size: ALL_PAGE_SIZE } });
+      const first = await page(0);
+      const rest = await Promise.all(Array.from({ length: Math.max(0, (first.totalPages ?? 1) - 1) }, (_, i) => page(i + 1)));
+      return { items: [first, ...rest].flatMap((p) => p.items ?? []) };
+    },
+    staleTime: 60_000,
+  });
 
 /** One supplier's profile (Supplier details, PTY-01). A 404 means unknown, not a supplier, or not this pharmacy's. */
 export const useSupplier = (id: string) =>
@@ -42,6 +62,10 @@ export function useCustomers(filter: CustomerFilter, page: number) {
     placeholderData: keepPreviousData,
   });
 }
+
+/** Customers and retailers to choose from in a `SearchPicker`: all of them until something is typed. */
+export const useCustomerPick = (text: string, filter: Omit<CustomerFilter, "q"> = { active: true }) =>
+  usePickList({ key: [...keys.party.all, "customerPick", filter], text, fetchPage: (q, page, size) => api.get("/api/v1/customers", { query: { ...filter, q, page, size } }) });
 
 /** One customer or retailer's profile (Customer details, PTY-02). A 404 means unknown, not a customer, or not this pharmacy's. */
 export const useCustomer = (id: string) =>

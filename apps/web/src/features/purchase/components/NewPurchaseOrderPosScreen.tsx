@@ -17,7 +17,7 @@ import { PickedParty } from "@/components/PickedParty";
 import { useLookupBarcode } from "@/features/catalog/addQueries";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
-import { useSupplier, useSuppliers } from "@/features/party/queries";
+import { useSupplier, useSupplierPick } from "@/features/party/queries";
 import { PosPanel } from "@/features/pos/components/PosPanel";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useGridShortcuts } from "@/hooks/useGridShortcuts";
@@ -414,8 +414,7 @@ function OrderDialog({ open, started, head, branches, minDate, onClose, onSave }
   const [h, setH] = useState(head);
   const [tried, setTried] = useState(false);
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useSuppliers({ q, active: true }, 0);
+  const hits = useSupplierPick(text);
   const supplier = useSupplier(h.supplier?.id ?? "").data;
   const today = iso(new Date());
   const needsBranch = branches.length > 1;
@@ -451,7 +450,7 @@ function OrderDialog({ open, started, head, branches, minDate, onClose, onSave }
               onTextChange={setText}
               hits={hits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: [s.gstin, s.phone].filter(Boolean).join(" · ") || undefined }))}
               searching={hits.isFetching}
-              active
+              browse={hits.browse}
               error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {

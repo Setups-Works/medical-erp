@@ -14,7 +14,7 @@ import { goodsReceiptFormFor, GRN_DEFAULT_BATCH_NO_MAX, GRN_DEFAULT_CHALLAN_NO_M
 import { setupNeedOf, type SetupNeed, SetupNotice } from "@/components/SetupFix";
 import { useItemPick } from "@/features/catalog/queries";
 import { packText, searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { usePermissions } from "@/hooks/usePermissions";
@@ -173,8 +173,7 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
   // Supplier: search the active suppliers (the first page shows before anything is typed).
   const [supplier, setSupplier] = useState<{ id: string; name: string; code?: string } | null>(editing?.supplier?.id ? { id: editing.supplier.id, name: editing.supplier.name ?? "", code: editing.supplier.code } : orders.supplier);
   const [supplierText, setSupplierText] = useState("");
-  const supplierQ = searchTerm(useDebouncedValue(supplierText));
-  const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
 
   // Medicines: search active medicines (2+ letters). The same medicine may be added again for another batch.
   const [medicineText, setMedicineText] = useState("");
@@ -313,7 +312,7 @@ function NewGrnForm({ options, from = [], editing }: { options: GoodsReceiptOpti
               onTextChange={setSupplierText}
               hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: [s.gstin, s.phone].filter(Boolean).join(" · ") || undefined }))}
               searching={supplierHits.isFetching}
-              active
+              browse={supplierHits.browse}
               error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
               emptyText="No active supplier matches." emptyAdd="supplier"
               onPick={(id) => {

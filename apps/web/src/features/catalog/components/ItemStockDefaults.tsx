@@ -3,7 +3,7 @@
 import { Controller, type UseFormReturn } from "react-hook-form";
 import { Field, FieldGroup, Input, Select } from "@marunthagam/ui";
 import type { ItemAddForm } from "@marunthagam/validation";
-import { useSuppliers } from "@/features/party/queries";
+import { useAllSuppliers } from "@/features/party/queries";
 import { useWarehouses } from "@/features/warehouses/queries";
 import { usePermissions } from "@/hooks/usePermissions";
 
@@ -18,7 +18,7 @@ const RANKS = [
 export function ItemStockDefaults({ form }: { form: UseFormReturn<ItemAddForm> }) {
   const permissions = usePermissions();
   const canSee = permissions.has("party.supplier.view");
-  const suppliers = useSuppliers({ active: true }, 0);
+  const suppliers = useAllSuppliers();
   const canSeeWarehouses = permissions.has("tenancy.warehouse.view");
   const warehouses = useWarehouses({ active: true }, canSeeWarehouses);
   const warehouseOptions = [{ value: NONE, label: "Not set" }, ...(canSeeWarehouses ? (warehouses.data ?? []) : []).map((w) => ({ value: w.id ?? "", label: `${w.name ?? ""} (${w.branchName ?? ""})` }))];

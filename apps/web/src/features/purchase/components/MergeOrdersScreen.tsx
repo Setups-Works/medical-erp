@@ -6,7 +6,7 @@ import { useState } from "react";
 import type { PendingOrderLine } from "@marunthagam/api-client";
 import { Button, Callout, Card, Checkbox, DataList, Pagination, ReportPage, SearchInput, Skeleton, formatDate, type DataColumn } from "@marunthagam/ui";
 import { searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
@@ -32,8 +32,7 @@ export function MergeOrdersScreen() {
 
   const [supplier, setSupplier] = useState<{ id: string; name: string } | null>(null);
   const [supplierText, setSupplierText] = useState("");
-  const supplierQ = searchTerm(useDebouncedValue(supplierText));
-  const supplierHits = useSuppliers({ q: supplierQ, active: true }, 0);
+  const supplierHits = useSupplierPick(supplierText);
   const [search, setSearch] = useState("");
   const q = searchTerm(useDebouncedValue(search));
   const [page, setPage] = useState(0);
@@ -92,7 +91,7 @@ export function MergeOrdersScreen() {
             onTextChange={setSupplierText}
             hits={supplierHits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code }))}
             searching={supplierHits.isFetching}
-            active
+            browse={supplierHits.browse}
             error={supplierHits.isError ? problemMessage(supplierHits.error, "Couldn't search the suppliers.") : null}
             emptyText="No active supplier matches." emptyAdd="supplier"
             onPick={(id) => pick(id, supplierHits.data?.items?.find((s) => s.id === id)?.name)}

@@ -6,10 +6,8 @@ import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { Button, Callout, Dialog, DialogContent, Field, Input } from "@marunthagam/ui";
 import { joinDistributorForm, type JoinDistributorValues } from "@marunthagam/validation";
-import { searchTerm } from "@/features/catalog/utils";
-import { useSuppliers } from "@/features/party/queries";
+import { useSupplierPick } from "@/features/party/queries";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useJoinDistributor } from "../queries";
 
@@ -27,8 +25,7 @@ function JoinForm({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [supplier, setSupplier] = useState<string | null>(null);
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useSuppliers({ q, active: true }, 0);
+  const hits = useSupplierPick(text);
   const form = useForm<JoinDistributorValues>({ resolver: zodResolver(joinDistributorForm), defaultValues: { code: "", supplierId: "" } });
   const errors = form.formState.errors;
   const submit = form.handleSubmit(async (v) => {
@@ -87,7 +84,7 @@ function JoinForm({ onClose }: { onClose: () => void }) {
             onTextChange={setText}
             hits={hits.data?.items?.map((s) => ({ id: s.id ?? "", title: s.name ?? "", code: s.code, detail: s.gstin }))}
             searching={hits.isFetching}
-            active={Boolean(q)}
+            browse={hits.browse}
             error={hits.isError ? problemMessage(hits.error, "Couldn't search the suppliers.") : null}
             emptyText="No active supplier matches." emptyAdd="supplier"
             fieldError={errors.supplierId?.message}

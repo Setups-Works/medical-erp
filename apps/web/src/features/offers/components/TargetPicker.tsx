@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button, Field, Icon, Input, Select } from "@marunthagam/ui";
 import type { OfferTargetValues } from "@marunthagam/validation";
-import { useItems, useManufacturers } from "@/features/catalog/queries";
+import { useItems, useManufacturerPick } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -119,8 +119,7 @@ export function ItemSearch({ testId, onPick }: SearchProps) {
 
 function MakerSearch({ testId, onPick }: SearchProps) {
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useManufacturers({ q, active: true }, 0);
+  const hits = useManufacturerPick(text);
   return (
     <SearchPicker
       label="Manufacturer"
@@ -130,7 +129,7 @@ function MakerSearch({ testId, onPick }: SearchProps) {
       onTextChange={setText}
       hits={hits.data?.items?.map((m) => ({ id: m.id ?? "", title: m.name ?? "" }))}
       searching={hits.isFetching}
-      active={Boolean(q)}
+      browse={hits.browse}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the manufacturers.") : null}
       emptyText="No active manufacturer matches."
       onPick={(id) => {

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Button } from "@marunthagam/ui";
-import { useItems, useManufacturers } from "@/features/catalog/queries";
+import { useItems, useManufacturerPick } from "@/features/catalog/queries";
 import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
 import { useDebouncedValue } from "@/hooks/useDebouncedValue";
@@ -43,8 +43,7 @@ type SearchProps = { error?: string; onPick: (id: string, name: string) => void 
 
 function CompanySearch({ error, onPick }: SearchProps) {
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const hits = useManufacturers({ q, active: true }, 0);
+  const hits = useManufacturerPick(text);
   return (
     <SearchPicker
       label="Company"
@@ -54,7 +53,7 @@ function CompanySearch({ error, onPick }: SearchProps) {
       onTextChange={setText}
       hits={hits.data?.items?.map((m) => ({ id: m.id ?? "", title: m.name ?? "" }))}
       searching={hits.isFetching}
-      active={Boolean(q)}
+      browse={hits.browse}
       error={hits.isError ? problemMessage(hits.error, "Couldn't search the companies.") : null}
       emptyText="No active company matches."
       fieldError={error}

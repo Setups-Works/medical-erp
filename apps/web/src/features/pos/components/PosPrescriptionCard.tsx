@@ -89,7 +89,7 @@ function DoctorSearch({ onPick }: { onPick: (doctor: BillDoctor) => void }) {
         onTextChange={setText}
         hits={rows?.map((d) => ({ id: d.id ?? "", title: d.name ?? "", code: d.regNo, detail: d.clinic }))}
         searching={list.isFetching}
-        active={Boolean(q)}
+        browse={{ settled: (searchTerm(text) ?? "") === q && !list.isPlaceholderData }}
         error={list.isError ? problemMessage(list.error, "Couldn't search the doctors.") : null}
         emptyText="No doctor matches." emptyAdd="doctor"
         onPick={(id) => onPick({ id, name: rows?.find((d) => d.id === id)?.name ?? "" })}

@@ -33,7 +33,7 @@ export const WorkTabsContext = createContext<WorkTabsValue | null>(null);
 const SWITCH = "global.switch-to-open";
 const here = () => tabHref(`${window.location.pathname}${window.location.search}`);
 /** An open menu or option list keeps the keys until it is closed. */
-const listOpen = () => document.querySelector("[role=menu], [data-radix-select-viewport]") !== null;
+const listOpen = () => document.querySelector("[role=menu], [data-select-list]") !== null;
 
 /**
  * Work tabs: several bills, orders and invoices open at once, like the tabs of a browser. Each keeps its own screen with

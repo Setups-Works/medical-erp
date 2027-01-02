@@ -2,12 +2,10 @@
 
 import { useState } from "react";
 import { Button, Callout, Card, Skeleton, formatMoney } from "@marunthagam/ui";
-import { searchTerm } from "@/features/catalog/utils";
 import { SearchPicker } from "@/features/purchase/components/SearchPicker";
-import { useDebouncedValue } from "@/hooks/useDebouncedValue";
 import { usePermissions } from "@/hooks/usePermissions";
 import { problemMessage } from "@/lib/problem";
-import { useCustomers, useSuppliers } from "../queries";
+import { useCustomerPick, useSupplierPick } from "../queries";
 import { ContraPanel } from "./ContraPanel";
 import { useCreateRoleLink, useNetPosition, useRemoveRoleLink, useRoleLink } from "../linkQueries";
 
@@ -22,9 +20,8 @@ export function PartyRoleLinkCard({ id, customer }: { id: string; customer: bool
   const create = useCreateRoleLink(id);
   const remove = useRemoveRoleLink(id);
   const [text, setText] = useState("");
-  const q = searchTerm(useDebouncedValue(text));
-  const suppliers = useSuppliers({ q, active: true }, 0);
-  const customers = useCustomers({ q, active: true }, 0);
+  const suppliers = useSupplierPick(text);
+  const customers = useCustomerPick(text);
   const l = link.data;
   const net = useNetPosition(id, Boolean(l));
   const hits = customer ? suppliers : customers;
@@ -59,7 +56,7 @@ export function PartyRoleLinkCard({ id, customer }: { id: string; customer: bool
           onTextChange={setText}
           hits={hits.data?.items?.map((p) => ({ id: p.id ?? "", title: p.name ?? "", code: p.code, detail: p.gstin }))}
           searching={hits.isFetching}
-          active={Boolean(q)}
+          browse={hits.browse}
           error={hits.isError ? problemMessage(hits.error, "Couldn't search.") : null}
           emptyText="No active match."
           onPick={(other) => create.mutate(customer ? { supplierId: other, customerId: id } : { supplierId: id, customerId: other })}
