@@ -2,6 +2,8 @@ import { act, fireEvent, screen, waitFor } from "@testing-library/react-native";
 import { renderRouter } from "expo-router/testing-library";
 import { queryClient } from "@/api/queryClient";
 import { ALL_BRANCHES, session } from "@/api/session";
+import { dropCopiesOfOthers } from "@/offline/copies";
+import { outbox } from "@/offline/outbox";
 import { answer, json, keychain } from "../../tests/support/phone";
 import { customRoles, standardRoles } from "../../tests/support/roles";
 
@@ -30,6 +32,8 @@ const tab = (name: string) => fireEvent.press(screen.getByRole("tab", { name }))
 beforeEach(async () => {
   queryClient.setDefaultOptions({ queries: { retry: false, gcTime: Infinity, staleTime: 30_000 } });
   keychain.clear();
+  await session.end();
+  await dropCopiesOfOthers();
   server.mockReset();
   globalThis.fetch = server as unknown as typeof fetch;
   await session.start(answer(1), "owner@shop.example");
@@ -118,4 +122,48 @@ test("without the permission to see branches, they are not asked for", async () 
   await openAt("/more");
   expect(await screen.findByText("My account")).toBeTruthy();
   expect(asked("/branches")).toBe(0);
+});
+
+test("without a connection the menu is the one from last time, and says so", async () => {
+  serve(standardRoles.billingOperator);
+  await openAt("/");
+  await waitFor(() => expect(bar()).toContain("New bill"));
+  server.mockRejectedValue(new TypeError("Network request failed"));
+  await act(async () => void (await queryClient.resetQueries()));
+  expect(await screen.findByText(/^No connection. This was saved just now.$/)).toBeTruthy();
+  expect(bar()).toContain("New bill");
+});
+
+test("what waits is shown under More, can be removed, and is named before signing out", async () => {
+  serve(standardRoles.salesRep, "WHOLESALE");
+  const menu = server.getMockImplementation()!;
+  let refused = false;
+  server.mockImplementation(async (url, init) => {
+    if (!url.includes("/field-sales/visits")) return menu(url, init);
+    if (refused) return json(409, { code: "FIELD_RATE_CHANGED", detail: "A rate changed since the customer saw it." });
+    throw new TypeError("Network request failed");
+  });
+  await openAt("/more");
+  expect(await screen.findByText("Nothing is waiting")).toBeTruthy();
+  const order = { customerId: "c1", visitedAt: "2027-01-02T10:00:00Z", outcome: "CLOSED" };
+  await act(async () => void (await outbox.submit("visit", { id: "d1", label: "Anbu Medicals", body: order })));
+  expect(screen.getByText("1 waiting")).toBeTruthy();
+  expect(bar()).toContain("More");
+
+  refused = true;
+  await fireEvent.press(screen.getByRole("button", { name: /Waiting to be sent/ }));
+  await fireEvent.press(screen.getByRole("button", { name: "Send now" }));
+  expect(await screen.findByText("A rate changed since the customer saw it.")).toBeTruthy();
+  expect(screen.getByText("1 needs attention")).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole("button", { name: "Remove: Anbu Medicals" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Keep it" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Close" }));
+  expect(bar()).toContain("More, needs attention");
+
+  await fireEvent.press(screen.getByRole("button", { name: /My account/ }));
+  await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
+  expect(screen.getByText("Not sent yet: 1. What is not sent stays on this phone, and goes when you sign in here again.")).toBeTruthy();
+  expect(session.get().status).toBe("signedIn");
+  await act(async () => outbox.remove("d1"));
 });

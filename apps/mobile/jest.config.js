@@ -1,6 +1,7 @@
 /** @type {import('jest').Config} */
 module.exports = {
   preset: "jest-expo",
+  setupFiles: ["<rootDir>/tests/support/native.js"],
   moduleNameMapper: {
     "^@/(.*)$": "<rootDir>/src/$1",
     // Jest runs CommonJS; the app itself uses the package's ES modules.

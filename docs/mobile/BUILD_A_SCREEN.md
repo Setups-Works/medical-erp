@@ -13,7 +13,7 @@ One screen, one developer, one branch, one pull request. It runs through the Hub
 1. **Take it.** `npm run agent-task -- start-page "mobile:/bill/new"`. This creates the two cards under your name and prints the brief.
 2. **Branch** from the newest `develop`: `feature/<BE#>-mobile-<screen>`.
 3. **Check the endpoints** in the brief against the mock-up. Something missing is added in the module that owns it, with validation, audit, a cross-tenant test, and OpenAPI and `api-client` regenerated.
-4. **Data.** Hooks in `src/features/<area>/queries.ts`, typed by `api-client`.
+4. **Data.** Hooks in `src/features/<area>/queries.ts`, typed by `api-client`. What the brief says under "Without a connection" uses `withCopy` for lists and the outbox for writes: `apps/mobile/AGENTS.md`.
 5. **Rules** as plain functions with a unit test each. Form rules come from `@marunthagam/validation`.
 6. **Screen** from `src/ui`. Match the mock-up in `project-management/public/mobile/`.
 7. **Menu.** The entry is already in `src/access/menu.ts`. Set `built: true` on it and add the file to `SCREENS` there.

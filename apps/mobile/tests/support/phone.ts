@@ -1,5 +1,7 @@
 /** A phone's secure store in memory. Use: `jest.mock("expo-secure-store", () => require("…/tests/support/phone").secureStoreMock())`. */
-export const keychain = new Map<string, string>();
+const phone = globalThis as unknown as { keychain?: Map<string, string> };
+/** It stays when a test loads the app again, as the real one stays when the app is closed. */
+export const keychain = (phone.keychain ??= new Map());
 
 export const secureStoreMock = () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 6,

@@ -1,4 +1,5 @@
 export { ApiError, createApiClient, isApiError, isNoAnswerStatus, type ApiClient, type ApiClientConfig, type AppTokenResponse, type Body, type DownloadedFile, type FieldError, type Paths, type Response, type TokenResponse } from "./client";
+export { applyApiError, problemMessage } from "./problem";
 export type { BranchDetails, Branches, BranchView, SignupOptions } from "./overrides";
 import type { components as Built } from "./generated/marunthagam-api";
 
