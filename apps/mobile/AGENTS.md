@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04), the outbox (MF-05), the camera, printer and sharing (MF-06) and push (MF-07) exist; the screens come next.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01), the design kit (MF-02), sign-in (MF-03), the menu (MF-04), the outbox (MF-05), the camera, printer and sharing (MF-06), push (MF-07), and tests and builds (MF-08) exist; the screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -43,6 +43,7 @@ What is free: `npm run agent-task -- mobile` from `project-management/`.
 pnpm --filter mobile dev          # scan the QR code with Expo Go
 pnpm --filter mobile dev:build    # development build: printer, offline data, push
 pnpm --filter mobile typecheck && pnpm --filter mobile test && pnpm --filter mobile lint
+pnpm --filter mobile flows        # the whole app on the iPhone simulator, with Maestro
 pnpm --filter mobile doctor       # do the library versions fit the Expo SDK?
 ```
 
@@ -65,6 +66,15 @@ Add a row here with each pull request.
 | MF-05 Data, errors and the outbox | Built; the encrypted database is not checked in a development build or on a real phone | `src/offline`, `src/api/problem.ts`. Seen under More → Waiting to be sent. |
 | MF-06 Camera, printer and sharing | Built; the camera, a Bluetooth printer and the development build are not checked on a real phone | `src/devices`, `src/features/bills/PrintBillSheet.tsx`. Design kit → Scan, print and open |
 | MF-07 Push notifications | Built; no real push was sent: that needs the Expo project, the Apple and Google keys and a development build | `src/devices/push.ts`, `src/features/alerts`. Home asks once; My account → Notifications |
+| MF-08 Tests, CI and builds | Built; no test build, real phone or real crash report yet: they need the Expo, Apple, Google and Sentry accounts | `tests/screens.test.tsx`, `tests/flows`, `src/crash`, `eas.json`, [runbook](../../docs/runbooks/mobile-release.md) |
+
+## Tests and crash reports
+
+- **`tests/screens.test.tsx` opens every screen in `SCREENS`**: with answers, with a failing server and without a connection. It gives each question `{ items: [] }`; a screen that breaks on that breaks for a new shop too.
+- **Flows:** `tests/flows/<menu key>.yaml`, one for each built screen. `tests/flows/server.mjs` answers with made-up data, never the staging API. A field's label comes first, so tap `index: 1`.
+- Pull requests run `.github/workflows/mobile.yml`. The flows do not run there: run them yourself.
+- A screen that breaks shows "Something went wrong" with Try again, and the bar still works (`src/crash/CrashBoundary.tsx`). Every screen already has it.
+- `@sentry/react-native` is loaded only in `src/crash/report.ts`. Never send it an error, a tag or a text from elsewhere, and add to `scrub.ts` only what can never name a person.
 
 ## Data, errors and the outbox
 

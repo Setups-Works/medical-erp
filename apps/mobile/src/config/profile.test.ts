@@ -24,4 +24,5 @@ test("a wrong setting stops the build", () => {
   expect(() => readProfile({ EXPO_PUBLIC_API_URL: `${URL}/api/v1` })).toThrow("without a path");
   expect(() => readProfile({ EXPO_PUBLIC_API_URL: "api.example.com" })).toThrow("without a path");
   expect(() => readProfile({ EXPO_PUBLIC_EAS_PROJECT_ID: "marunthagam" })).toThrow("expo.dev");
+  expect(() => readProfile({ EXPO_PUBLIC_SENTRY_DSN: "sentry.io" })).toThrow("DSN from Sentry");
 });

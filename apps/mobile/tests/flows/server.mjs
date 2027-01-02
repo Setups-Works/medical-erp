@@ -1,0 +1,41 @@
+/**
+ * A made-up server for the flows, on this computer only: made-up people, no real data. The name before the @ picks what the person may do
+ * (tests/support/roles.ts): owner@, billingOperator@, salesRep@… Every password works except "wrong-password".
+ * A flow for a new screen adds the answers it needs here.
+ */
+import { createServer } from "node:http";
+import { customRoles, standardRoles } from "../support/roles.ts";
+
+const ROLES = { ...standardRoles, ...customRoles };
+const WHOLESALE = ["salesRep", "distributorManager", "deliveryPerson"];
+
+export function startServer(port) {
+  /** The token is the role's name: nothing has to be remembered between calls. */
+  const session = (role) => ({
+    accessToken: role,
+    refreshToken: role,
+    idleMinutes: 0,
+    user: { id: role, tenantId: "flows", fullName: "Kavya Test", email: `${role}@shop.example`, roles: [] },
+  });
+  const answers = {
+    "POST /api/v1/auth/app/login": ({ body }) => {
+      const role = body.identifier.split("@")[0];
+      const known = Object.keys(ROLES).find((r) => r.toLowerCase() === role.toLowerCase());
+      return known && body.password !== "wrong-password" ? [200, session(known)] : [401, { code: "AUTH_INVALID_CREDENTIALS", detail: "Email, mobile or password is wrong." }];
+    },
+    "POST /api/v1/auth/app/refresh": ({ body }) => (ROLES[body.refreshToken] ? [200, session(body.refreshToken)] : [401, {}]),
+    "POST /api/v1/auth/app/logout": () => [204],
+    "GET /api/v1/auth/me": ({ role }) => [200, { permissions: ROLES[role] ?? [] }],
+    "GET /api/v1/me/edition": ({ role }) => [200, { code: WHOLESALE.includes(role) ? "WHOLESALE" : "RETAIL" }],
+  };
+  const server = createServer(async (request, response) => {
+    let text = "";
+    for await (const part of request) text += part;
+    const answer = answers[`${request.method} ${request.url.split("?")[0]}`];
+    const role = (request.headers.authorization ?? "").replace("Bearer ", "");
+    const [status, body] = answer ? answer({ role, body: text ? JSON.parse(text) : {} }) : [200, { items: [] }];
+    response.writeHead(status, { "content-type": "application/json" });
+    response.end(body && JSON.stringify(body));
+  });
+  return new Promise((done, fail) => server.once("error", fail).listen(port, "127.0.0.1", () => done(server)));
+}

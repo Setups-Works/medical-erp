@@ -8,6 +8,7 @@
  *      (never rename one that is already merged or applied).
  *   2. CRLF line endings in a tracked text file (a Windows editor saving CRLF makes every line a conflict).
  *   3. Conflict markers left in a file by an unfinished merge.
+ *   4. A signing key or a store's account file in git (apps/mobile, apps/desktop). They stay with the build service.
  *
  * Known problems already on develop go in KNOWN_DUPLICATE_MIGRATION_VERSIONS below so the guard can ship; remove the
  * entry when the file is renamed. Do NOT add new entries to get green.
@@ -44,7 +45,8 @@ if (existsSync(dir)) {
 }
 
 // 2 + 3. Tracked text files: CRLF and conflict markers.
-const files = execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString().split("\0").filter((f) => TEXT_EXT.test(f));
+const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: root, maxBuffer: 64 * 1024 * 1024 }).toString().split("\0");
+const files = tracked.filter((f) => TEXT_EXT.test(f));
 for (const f of files) {
   const p = join(root, f);
   if (!existsSync(p)) continue;
@@ -52,6 +54,10 @@ for (const f of files) {
   if (text.includes("\r\n")) problems.push(`${f}: CRLF line endings. Save with LF (see .gitattributes); run \`git add --renormalize ${f}\`.`);
   if (/^(<{7} |>{7} )/m.test(text) && /^={7}$/m.test(text)) problems.push(`${f}: merge conflict markers left in the file.`);
 }
+
+// 4. Signing keys. Once pushed, a key counts as lost: removing the file is not enough.
+const SIGNING = /(\.(jks|keystore|p8|p12|pfx|mobileprovision)|(^|\/)(google-services\.json|GoogleService-Info\.plist|credentials\.json))$/i;
+for (const f of tracked.filter((t) => SIGNING.test(t))) problems.push(`${f}: a signing or account file is in git. Take it out, and replace the key: docs/runbooks/mobile-release.md.`);
 
 if (problems.length) {
   console.error(`✗ check:hygiene: ${problems.length} problem(s)\n` + problems.map((p) => `  - ${p}`).join("\n"));

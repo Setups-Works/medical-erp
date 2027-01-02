@@ -10,4 +10,5 @@ expo-env.d.ts
 *.p12
 *.mobileprovision
 google-services.json
+credentials.json
 GoogleService-Info.plist

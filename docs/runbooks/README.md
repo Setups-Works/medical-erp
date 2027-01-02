@@ -5,6 +5,7 @@ Owner: Jeeva. Step-by-step procedures anyone on call can follow. Written during 
 | Runbook | When |
 |---|---|
 | [deploy.md](deploy.md) | Normal staging/prod deploy (App Service, ADR-0018) |
+| [mobile-release.md](mobile-release.md) | Test build of the phone app, store release, stop a bad version |
 | [rollback.md](rollback.md) | Smoke test failed / bad release |
 | restore-database.md | Data loss / corruption / restore drill |
 | [api-edge-protection.md](api-edge-protection.md) | Tune or roll back rate limits, nginx edge config, Azure WAF plan (SEC-10) |

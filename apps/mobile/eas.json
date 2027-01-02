@@ -1,0 +1,30 @@
+{
+  "cli": { "version": ">= 28.0.0", "appVersionSource": "remote", "requireCommit": true },
+  "build": {
+    "base": { "node": "24.21.0", "pnpm": "12.14.0" },
+    "development": {
+      "extends": "base",
+      "environment": "development",
+      "developmentClient": true,
+      "distribution": "internal",
+      "env": { "APP_ENV": "local" }
+    },
+    "test": {
+      "extends": "base",
+      "environment": "preview",
+      "distribution": "internal",
+      "android": { "buildType": "apk" },
+      "env": { "APP_ENV": "staging" }
+    },
+    "store": {
+      "extends": "base",
+      "environment": "production",
+      "distribution": "store",
+      "autoIncrement": true,
+      "env": { "APP_ENV": "production" }
+    }
+  },
+  "submit": {
+    "store": { "android": { "track": "internal", "releaseStatus": "draft" } }
+  }
+}

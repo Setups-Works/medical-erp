@@ -34,6 +34,8 @@ flowchart LR
 | Camera, unlock, push | `expo-camera`, `expo-local-authentication`, `expo-notifications` | Maintained with the SDK |
 | Push provider | Expo's push service, off until its access token is set | One address and one call for Apple and Google. Behind the port `PushSender`, so it can be replaced. It sees the phone's address, the kind of thing that waits and the web path, never a name or an amount |
 | Receipt printer, print dialog, share sheet | `react-native-ble-manager`, `expo-print`, `expo-sharing` | Built for React Native's new architecture and still maintained; `react-native-ble-plx` is neither. Bluetooth Low Energy only: an older (classic) printer uses the print dialog |
+| Builds | Expo's build service (EAS) | Builds for the iPhone without a Mac, keeps the signing keys, gives a link to install |
+| Crash reports | `@sentry/react-native`, off until its DSN is set | Maintained, and shows our own line numbers. `src/crash/scrub.ts` lists the little that is sent |
 | Tests | Jest with `jest-expo`, React Native Testing Library, Maestro | Rules, screens, whole flows |
 
 Install with `npx expo install`, which picks versions that fit the SDK. Every other library needs a reason in the pull request.
@@ -147,7 +149,7 @@ Today `POST /api/v1/auth/login` returns a short access token and sets the refres
 1. Jest runs in `pnpm test`; type checks in `pnpm typecheck`.
 2. Add `apps/mobile` to `scripts/design/check-design.mjs` and `scripts/guards/check-hardcode.mjs`.
 3. CI runs the app's checks when `apps/mobile` or a shared package changes, and `node scripts/mobile/build-plan.mjs --check` always.
-4. Maestro flows: sign in, bill, salesman order, approval.
+4. Maestro flows: sign in, bill, salesman order, approval. A flow comes with its screen: `menuFiles.test.js` fails for a built screen without one.
 5. Test builds for the team from a link. Signing keys stay with the build service or in GitHub environments.
 6. Write `docs/runbooks/mobile-release.md`: version numbers, signing, store steps, and how to stop a bad release.
 7. Crash reports without request bodies, names or numbers.

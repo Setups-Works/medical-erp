@@ -1,0 +1,69 @@
+# A build of the phone app for the team to install from a link, or one for the stores. MANUAL ONLY: Actions -> Mobile build -> Run workflow.
+# The build runs at Expo (EAS), which also keeps the signing keys: none is here or in git. This run only starts it and shows its link.
+#   profile   test: the staging app, installed from the link. store: the production app, for docs/runbooks/mobile-release.md.
+#   gh workflow run "Mobile build" --ref develop -f platform=all -f profile=test
+# Needs the secret EXPO_TOKEN and, once per platform, a first build by hand, which makes the keys: docs/runbooks/mobile-release.md.
+name: Mobile build
+
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: "Build for"
+        type: choice
+        options: [all, android, ios]
+        default: all
+      profile:
+        description: "test: staging, from a link. store: production"
+        type: choice
+        options: [test, store]
+        default: test
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-build-${{ inputs.profile }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    name: Start ${{ inputs.profile }} build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    # Who may start a build, and from which branch: the environment's own rule. Production builds only from main.
+    environment: ${{ inputs.profile == 'store' && 'production' || 'staging' }}
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_PUBLIC_EAS_PROJECT_ID: ${{ vars.EXPO_PUBLIC_EAS_PROJECT_ID }}
+      EXPO_OWNER: ${{ vars.EXPO_OWNER }}
+      EXPO_NO_TELEMETRY: "1"
+      PLATFORM: ${{ inputs.platform }}
+      PROFILE: ${{ inputs.profile }}
+    steps:
+      - name: Is the build service set up?
+        run: |
+          [ -n "$EXPO_TOKEN" ] || { echo "::error::The secret EXPO_TOKEN is missing. See docs/runbooks/mobile-release.md, Set up once."; exit 1; }
+          [ -n "$EXPO_PUBLIC_EAS_PROJECT_ID" ] || { echo "::error::The variable EXPO_PUBLIC_EAS_PROJECT_ID is missing. See docs/runbooks/mobile-release.md, Set up once."; exit 1; }
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - uses: expo/expo-github-action@fff17c9d151baaa36bea7a3c408ba2345fd38b7e # v9
+        with:
+          eas-version: 28.5.0
+          token: ${{ secrets.EXPO_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+      - name: Never build an app that fails its tests
+        run: pnpm --filter mobile typecheck && pnpm --filter mobile test --ci
+      - name: Start the build
+        working-directory: apps/mobile
+        run: |
+          eas build --platform "$PLATFORM" --profile "$PROFILE" --non-interactive --no-wait --json > "$RUNNER_TEMP/builds.json"
+          {
+            echo "### Mobile build: $PROFILE"
+            echo "Ready in about the time Expo shows on each page. Open the page on the phone to install."
+            jq -r --arg project "$EXPO_PUBLIC_EAS_PROJECT_ID" '.[] | "- \(.platform), version \(.appVersion // "?") (\(.appBuildVersion // "?")): https://expo.dev/accounts/\(.project.ownerAccount.name)/projects/\(.project.slug)/builds/\(.id)"' "$RUNNER_TEMP/builds.json"
+          } >> "$GITHUB_STEP_SUMMARY"

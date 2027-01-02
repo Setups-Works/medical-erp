@@ -10,6 +10,7 @@
     "build:ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "test": "jest",
+    "flows": "node tests/flows/run.mjs",
     "lint": "eslint . --max-warnings 0",
     "doctor": "expo install --check"
   },
@@ -22,6 +23,7 @@
     "@marunthagam/billing-engine": "workspace:*",
     "@marunthagam/ui": "workspace:*",
     "@marunthagam/validation": "workspace:*",
+    "@sentry/react-native": "~8.28.1",
     "@tanstack/react-query": "5.90.2",
     "expo": "~58.1.5",
     "expo-camera": "~58.0.15",

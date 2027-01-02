@@ -1,6 +1,7 @@
 import { type Href, router } from "expo-router";
 import { Tabs } from "expo-router/js-tabs";
 import { useOutbox } from "@/offline/outbox";
+import { CrashBoundary } from "@/crash/CrashBoundary";
 import { type BarItem, BottomBar } from "@/ui";
 import { Guard } from "./Guard";
 import { entryOf, SCREENS } from "./menu";
@@ -15,7 +16,11 @@ export function AppTabs() {
     <Tabs
       backBehavior="history"
       screenOptions={{ headerShown: false }}
-      screenLayout={({ route, children }) => <Guard path={pathOf(route)}>{children}</Guard>}
+      screenLayout={({ route, children }) => (
+        <CrashBoundary screen={entryOf(pathOf(route))?.key ?? route.name} aboveBar>
+          <Guard path={pathOf(route)}>{children}</Guard>
+        </CrashBoundary>
+      )}
       tabBar={({ state }) => <Bar path={pathOf(state.routes[state.index]!)} />}
     >
       {SCREENS.map((name) => (

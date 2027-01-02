@@ -2,7 +2,7 @@
 
 The Marunthagam phone app: one app for retailers, distributors, salesmen and delivery staff. The sign-in decides the screens.
 
-The app shell is built; sign-in and screens come next. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md).
+The foundation is built; the screens come next. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md).
 
 ## See it on your phone
 
@@ -31,8 +31,11 @@ Needed only for the Bluetooth printer, saved offline data and push. Push also ne
 
 Staging and production stop with an error when the server address is missing or not https. After changing `APP_ENV`, generate the native projects again: `npx expo prebuild --clean`.
 
-## Read next
+## A build for other people
 
+A test build from a link, or a store release: [docs/runbooks/mobile-release.md](../../docs/runbooks/mobile-release.md).
+
+## Read next
 
 - Plan: [docs/mobile/MOBILE_APP_PLAN.md](../../docs/mobile/MOBILE_APP_PLAN.md)
 - First step: [docs/mobile/FOUNDATION.md](../../docs/mobile/FOUNDATION.md)
