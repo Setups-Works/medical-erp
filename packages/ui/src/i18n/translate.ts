@@ -4,6 +4,9 @@
  */
 export type Dictionary = ReadonlyMap<string, string>;
 
+/** The language the screens are written in. */
+export const SOURCE_LANGUAGE = "en";
+
 let words: Dictionary | null = null;
 
 /** Set before anything is drawn in that language; what is already on screen changes only when it is drawn again. */
@@ -13,6 +16,19 @@ export function setDictionary(next: Dictionary | null): void {
 
 /** Case and the two kinds of apostrophe make no difference to a phrase. */
 export const phraseKey = (text: string) => text.trim().toLowerCase().replaceAll("’", "'");
+
+/** One column of a phrase book (phrases.ts). `null`: English, or a language the book has no column for. */
+export function readColumn(book: string, language: string): Dictionary | null {
+  const [head = "", ...lines] = book.split("\n");
+  const column = head.split("|").indexOf(language.toLowerCase());
+  if (column < 1) return null;
+  const found = new Map<string, string>();
+  for (const line of lines) {
+    const cells = line.split("|");
+    if (cells[0] && cells[column]) found.set(phraseKey(cells[0]), cells[column]);
+  }
+  return found;
+}
 
 export function translate(text: string): string {
   if (!words) return text;
@@ -29,7 +45,8 @@ export function translate(text: string): string {
   return shown === undefined ? text : text.replace(phrase, () => shown);
 }
 
-const TEXT_PROPS = ["placeholder", "title", "aria-label", "alt"] as const;
+/** The last two are the phone app's. */
+const TEXT_PROPS = ["placeholder", "title", "aria-label", "alt", "accessibilityLabel", "accessibilityHint"] as const;
 /** "TO" in the account circle is somebody's initials, not the word "to". */
 const INITIALS = /^[A-Z]{1,3}$/;
 const RAW = new Set<unknown>(["script", "style", "textarea"]);

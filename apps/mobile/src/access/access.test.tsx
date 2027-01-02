@@ -161,8 +161,7 @@ test("what waits is shown under More, can be removed, and is named before signin
   await fireEvent.press(screen.getByRole("button", { name: "Close" }));
   expect(bar()).toContain("More, needs attention");
 
-  await fireEvent.press(screen.getByRole("button", { name: /My account/ }));
-  await fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
+  await fireEvent.press(screen.getByRole("button", { name: "Sign out" }));
   expect(screen.getByText("Not sent yet: 1. What is not sent stays on this phone, and goes when you sign in here again.")).toBeTruthy();
   expect(session.get().status).toBe("signedIn");
   await act(async () => outbox.remove("d1"));

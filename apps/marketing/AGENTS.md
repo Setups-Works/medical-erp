@@ -34,7 +34,7 @@ product has them. In the network demos the ranking (`features/network/offers.ts`
 backend: change them together. Live stock is only for distributors linked on Marunthagam; the copy must keep saying so.
 
 Everyday ease: links in `content/ease.ts`. `content/keys.ts` lists only shortcuts a screen really answers; `content/languages.ts` copies
-words from the app's `locales/phrases.ts`. The size of the medicine list (`medicineList`) was given by the owner and is not backed by data in
+words from the app's `packages/ui/src/i18n/phrases.ts`. The size of the medicine list (`medicineList`) was given by the owner and is not backed by data in
 this repository (ADR-0022): see "Before launch".
 
 The three larger extras are listed in `content/ease.ts` (`extras`). Keep their copy true: the **AI assistant** only reads, is off until the owner accepts a

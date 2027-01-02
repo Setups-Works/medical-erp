@@ -1,9 +1,11 @@
+export { Avatar } from "./Avatar";
 export { Badge } from "./Badge";
 export { type BarItem, BottomBar } from "./BottomBar";
 export { Button, type ButtonProps } from "./Button";
 export { Callout, type Tone } from "./Callout";
 export { Card } from "./Card";
 export { Checkbox } from "./Checkbox";
+export { ChoiceSheet } from "./ChoiceSheet";
 export { ConfirmSheet } from "./ConfirmSheet";
 export { DateInput } from "./DateInput";
 export { DayBars } from "./DayBars";

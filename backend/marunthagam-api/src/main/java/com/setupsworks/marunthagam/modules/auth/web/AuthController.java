@@ -136,8 +136,10 @@ class AuthController {
     @Operation(summary = "Where I am signed in", description = "The signed-in person's own live sessions; current marks this one.")
     @ApiResponse(responseCode = "200", description = "Sessions, most recently used first")
     @GetMapping("/sessions")
-    SessionList listSessions(@CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
-        return new SessionList(authService.sessions(TenantContext.userId().orElseThrow(), refreshToken));
+    SessionList listSessions(@AuthenticationPrincipal Jwt jwt, @CookieValue(name = REFRESH_COOKIE, required = false) String refreshToken) {
+        // The access token names its session. The phone app has no cookie, and the practice company's token names none.
+        String session = jwt.getClaimAsString(JwtTokenService.CLAIM_SESSION);
+        return new SessionList(authService.sessions(TenantContext.userId().orElseThrow(), session == null ? null : UUID.fromString(session), refreshToken));
     }
 
     @Operation(summary = "Sign one of my sessions out")

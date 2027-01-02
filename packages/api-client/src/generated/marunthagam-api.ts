@@ -36265,6 +36265,7 @@ export interface components {
             alerts?: components["schemas"]["MyAlertChannels"][];
         };
         MyEdition: {
+            businessName?: string;
             code?: string;
             label?: string;
         };
@@ -72633,7 +72634,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description RETAIL, WHOLESALE or BOTH, with its label */
+            /** @description RETAIL, WHOLESALE or BOTH, with its label, and the business's name */
             200: {
                 headers: {
                     [name: string]: unknown;

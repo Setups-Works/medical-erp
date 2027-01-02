@@ -1,3 +1,4 @@
+import { translate } from "@marunthagam/ui/i18n";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -17,7 +18,7 @@ export function BottomBar({ items, active, onSelect }: { items: readonly BarItem
         const on = item.key === active;
         const color = on ? "accent" : "ink3";
         return (
-          <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={item.attention ? `${item.label}, needs attention` : item.label} onPress={() => onSelect(item.key)} style={styles.item}>
+          <Pressable key={item.key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={item.attention ? `${translate(item.label)}, ${translate("Needs attention").toLowerCase()}` : item.label} onPress={() => onSelect(item.key)} style={styles.item}>
             <View>
               <Icon name={item.icon} size={20} color={color} />
               {item.attention ? <View style={[styles.dot, { backgroundColor: colors.coral, borderColor: colors.raised }]} /> : null}

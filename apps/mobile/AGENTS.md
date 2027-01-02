@@ -69,6 +69,7 @@ Add a row here with each pull request.
 | MF-08 Tests, CI and builds | Built; no test build, real phone or real crash report yet: they need the Expo, Apple, Google and Sentry accounts | `tests/screens.test.tsx`, `tests/flows`, `src/crash`, `eas.json`, [runbook](../../docs/runbooks/mobile-release.md) |
 | Sign in `/login` | Built, not checked on a real phone | `src/features/auth`. Sign in, unlock, forgotten password, Create a new shop (`/signup`). |
 | Home `/home` | Built, not checked on a real phone; the cards lead to screens that are still to come | `src/features/home`. Each person's own figures and work. |
+| More and profile `/more`, `/devices` | Built, not checked on a real phone | `src/features/more`, `src/features/account`, `src/language`, `src/theme/choice.ts`. |
 | Set up my shop `/setup` | Built, not checked on a real phone: the camera, a real SMS and a real email are open | `src/features/setup`. Six steps, from confirming the account to going live. |
 
 ## Tests and crash reports
@@ -156,7 +157,23 @@ Add a row here with each pull request.
 - The counter's and the distributor's credit figures cover all the person's branches; the server has no filter for them. The counter's card says so when one branch is chosen.
 - Flow: `tests/flows/home.yaml`. Its answers, and the tests' too, are in `tests/support/home.ts`.
 
+## More, language and theme
+
+- `/more` has the menu that did not fit in the bar, then the person's own choices for this phone. `/devices` lists their sign-ins. Sign out is at the foot of More (`SignOutSection`), not in My account.
+- **Write screens in plain English.** `babel.config.js` compiles our JSX against `src/language/jsx-runtime.ts`, which translates whole phrases when an element is created (ADR-0025). A new screen needs only its phrases.
+- Add a phrase to `src/language/phrases.ts`, or to `packages/ui/src/i18n/phrases.ts` when the web shows it too. A test fails when one is in both, or when a menu entry has no Tamil or Hindi.
+- A sentence with a value inside stays in English, unless you call `translate("…")` from `@marunthagam/ui/i18n` on the words without the value, while drawing. A screen reader's label made of parts needs the same.
+- `<LanguageGate>` draws everything again after a change, so what a screen held in its state is gone. The sign-in screens stay in English.
+- Something the phone must know before the first screen is drawn: `remembered(slot, …)` in `src/api/remembered.ts`, opened in `app/_layout.tsx`. No secrets in it.
+- Light or dark: `chooseTheme` (`src/theme/choice.ts`). Screens only use `useTheme()`.
+- After a change the server accepted, call `saveCopy(name, answer)` too, or the phone shows the old answer without a connection.
+- The app names itself `MarunthagamApp (iPhone; iOS)`; `deviceName` in `packages/ui/src/sessions.ts` turns that, and what browsers say, into words for the app and the web. Put no version in it: every update would count as a new device.
+- Roles are only shown (`roleWords`). Nothing is decided with them.
+- Flow: `tests/flows/more.yaml`. Its answers, and the tests' too, are in `tests/support/more.ts`.
+
 ## Design kit
+
+- A short choice opened from a row that shows the present one: `<ChoiceSheet>`. A person's first letter: `<Avatar>`.
 
 - Headline figures: `<StatStrip>`; give a figure `onPress` to open what is behind it. `<DayBars>` for the last days, `<Progress>` for how far, `<Tiles>` for shortcuts. `<Header subAction>` makes the line under the title a button.
 - Start a screen with `<Screen header footer>`. On a screen with the bottom bar, add `aboveBar`.

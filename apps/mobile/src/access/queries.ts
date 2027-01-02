@@ -46,6 +46,7 @@ export function useAccess() {
     return (p) => granted.has(p);
   }, [permissions]);
   const menu = useMemo(() => menuFor(has, edition, OFFERED), [has, edition]);
+  const roles = me.data?.data.roles;
   const refetch = () => Promise.all([me.refetch(), business.refetch()]);
   return {
     known: !!me.data && !business.isPending,
@@ -54,6 +55,9 @@ export function useAccess() {
     savedAt: me.data?.savedAt ?? null,
     has,
     edition,
+    /** Only to show who somebody is. Never decide anything with a role: that is `has`. */
+    roles,
+    businessName: business.data?.data.businessName,
     menu,
     /** May a card lead to this screen? Like the menu, a store build offers only what is built. */
     offers: (path: string) => accessTo(path, has, edition) === "open" && OFFERED.includes(entryOf(path)!),

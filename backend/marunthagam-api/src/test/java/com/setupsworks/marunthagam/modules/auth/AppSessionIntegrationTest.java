@@ -173,6 +173,24 @@ class AppSessionIntegrationTest {
     }
 
     @Test
+    void thePhoneFindsItsOwnSessionInTheListAndNobodyElses() throws Exception {
+        SignedUp mine = signUp("appcurrent");
+        SignedUp other = signUp("appcurrentother");
+        appLogin(mine);
+        String phone = appLogin(mine).andReturn().getResponse().getContentAsString();
+        String bearer = "Bearer " + JsonPath.read(phone, "$.accessToken");
+        String json = mvc.perform(get("/api/v1/auth/sessions").header("Authorization", bearer)).andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        List<String> current = JsonPath.read(json, "$.items[?(@.current == true)].id");
+        assertThat(current).hasSize(1);
+        assertThat(JsonPath.<List<String>>read(json, "$.items[*].id")).hasSizeGreaterThanOrEqualTo(3);
+
+        // It really is this phone's: ending it ends this phone's refresh token.
+        mvc.perform(delete("/api/v1/auth/sessions/" + current.getFirst()).header("Authorization", other.bearer())).andExpect(status().isNotFound());
+        mvc.perform(delete("/api/v1/auth/sessions/" + current.getFirst()).header("Authorization", bearer)).andExpect(status().isNoContent());
+        appRefresh(JsonPath.read(phone, "$.refreshToken")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
     void sendsTheBusinessesIdleLimitAndHoldsTheSessionToIt() throws Exception {
         SignedUp owner = signUp("appidle");
         mvc.perform(MockMvcRequestBuilders.put("/api/v1/security-policy").header("Authorization", owner.bearer()).contentType(MediaType.APPLICATION_JSON)

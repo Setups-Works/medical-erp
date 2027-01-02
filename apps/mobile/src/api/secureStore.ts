@@ -24,6 +24,8 @@ const slot = (name: string) => {
   };
 };
 
+export type Slot = ReturnType<typeof slot>;
+
 /** The signed-in person's session. */
 export const secureStore = slot("session");
 /** The key of the encrypted database (src/offline/database.ts). It outlives a sign-out: work not sent yet is encrypted with it. */
@@ -32,3 +34,6 @@ export const databaseKey = slot("database");
 export const printerStore = slot("printer");
 /** Whether its person wants pushes on this phone (src/features/alerts/push.ts). No secret either. */
 export const pushStore = slot("push");
+/** Light, dark or as the phone (src/theme/choice.ts), and the language last seen (src/language/language.ts). No secrets. */
+export const themeStore = slot("theme");
+export const languageStore = slot("language");

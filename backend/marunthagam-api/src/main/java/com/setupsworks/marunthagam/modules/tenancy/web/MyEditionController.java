@@ -25,7 +25,7 @@ class MyEditionController {
 
     @Operation(operationId = "getMyEdition", summary = "Whether my business is retail, wholesale or both",
             description = "From the business's active firms; before the first firm exists, from its business type.")
-    @ApiResponse(responseCode = "200", description = "RETAIL, WHOLESALE or BOTH, with its label")
+    @ApiResponse(responseCode = "200", description = "RETAIL, WHOLESALE or BOTH, with its label, and the business's name")
     @GetMapping
     EditionService.MyEdition get() {
         return service.mine();

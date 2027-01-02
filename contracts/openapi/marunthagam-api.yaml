@@ -24234,7 +24234,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/MyEdition"
-          description: "RETAIL, WHOLESALE or BOTH, with its label"
+          description: "RETAIL, WHOLESALE or BOTH, with its label, and the business's\
+            \ name"
       summary: "Whether my business is retail, wholesale or both"
       tags:
       - Firms
@@ -79043,6 +79044,8 @@ components:
     MyEdition:
       type: object
       properties:
+        businessName:
+          type: string
         code:
           type: string
         label:

@@ -1,3 +1,4 @@
+import { translate } from "@marunthagam/ui/i18n";
 import { Pressable, StyleSheet, View, useWindowDimensions } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { radii } from "@/theme/tokens";
@@ -17,7 +18,7 @@ export function Segmented<T extends string>({ value, onValueChange, options, lab
             key={o.value}
             accessibilityRole="radio"
             accessibilityState={{ checked: on }}
-            accessibilityLabel={o.count === undefined ? o.label : `${o.label}, ${o.count}`}
+            accessibilityLabel={o.count === undefined ? o.label : `${translate(o.label)}, ${o.count}`}
             onPress={() => onValueChange(o.value)}
             style={[styles.part, large && styles.partLarge, { borderColor: on ? colors.line : colors.sunken, backgroundColor: on ? colors.raised : undefined }]}
           >

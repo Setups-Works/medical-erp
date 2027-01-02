@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ConfirmSheet, DateInput, DayBars, Empty, Field, Header, Input, ListRow, Progress, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, SuggestInput, Text, Tiles, Wordmark, useToast } from "@/ui";
+import { Amount, Avatar, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ChoiceSheet, ConfirmSheet, DateInput, DayBars, Empty, Field, Header, Input, ListRow, Progress, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, SuggestInput, Text, Tiles, Wordmark, useToast } from "@/ui";
 import type { Scanned } from "@marunthagam/validation";
 import { ScanSheet } from "@/devices/ScanSheet";
 import { useOpen } from "@/devices/open";
@@ -47,6 +47,8 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
   const [agreed, setAgreed] = useState(false);
   const [qty, setQty] = useState(2);
   const [open, setOpen] = useState(false);
+  const [picking, setPicking] = useState(false);
+  const [picked, setPicked] = useState("ta");
   const [asking, setAsking] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [scanned, setScanned] = useState("");
@@ -75,6 +77,12 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
         <DayBars label="Sales in the last 7 days" days={DAYS} />
         <Progress percent={44} />
         <Tiles tiles={[{ label: "Returns", icon: "return", onPress: () => toast({ text: "Returns" }) }, { label: "Order stock", icon: "shopping-cart", onPress: () => toast({ text: "Order stock" }) }]} />
+
+        <Section title="Person">
+          <Card style={styles.wrap}>
+            <Avatar name="Kavya" />
+          </Card>
+        </Section>
 
         <Section title="List" right="See all">
           <Card list>
@@ -148,6 +156,7 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           <Callout tone="critical">Couldn’t save the bill. Try again.</Callout>
           <View style={styles.wrap}>
             <Button variant="outline" title="Open a sheet" onPress={() => setOpen(true)} />
+            <Button variant="outline" title="Choose one" onPress={() => setPicking(true)} />
             <Button variant="outline" title="Ask before signing out" onPress={() => setAsking(true)} />
             <Button variant="outline" title="Show a message" onPress={() => toast({ text: "Row removed", action: { title: "Undo", onPress: () => undefined } })} />
           </View>
@@ -189,6 +198,17 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
         </Card>
       </Sheet>
       <ScanSheet open={scanning} onClose={() => setScanning(false)} onCode={(c) => setScanned(said(c))} />
+      <ChoiceSheet
+        open={picking}
+        onClose={() => setPicking(false)}
+        title="Language"
+        value={picked}
+        options={[{ value: "en", label: "English" }, { value: "ta", label: "தமிழ்" }]}
+        onChoose={(v) => {
+          setPicked(v);
+          setPicking(false);
+        }}
+      />
       <ConfirmSheet open={asking} onClose={() => setAsking(false)} title="Sign out everywhere?" description="You are signed out on every phone, browser and computer." action="Sign out of all devices" onConfirm={() => undefined} />
     </View>
   );
