@@ -1,6 +1,6 @@
 # apps/mobile: AGENTS.md
 
-The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **Planned: no app code exists yet, and MF-01 comes first.**
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **The app shell (MF-01) exists; sign-in and screens come next.**
 
 Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
 
@@ -37,13 +37,16 @@ What is free: `npm run agent-task -- mobile` from `project-management/`.
 
 `app/` holds routes only. Code is in `src/`: `access`, `api`, `features/<area>`, `offline`, `devices`, `ui`, `theme`. Full tree: `docs/mobile/FOUNDATION.md`.
 
-## Commands (from MF-01 on)
+## Commands
 
 ```
 pnpm --filter mobile dev          # scan the QR code with Expo Go
 pnpm --filter mobile dev:build    # development build: printer, offline data, push
-pnpm --filter mobile typecheck && pnpm --filter mobile test
+pnpm --filter mobile typecheck && pnpm --filter mobile test && pnpm --filter mobile lint
+pnpm --filter mobile doctor       # do the library versions fit the Expo SDK?
 ```
+
+First time: copy `.env.example` to `.env.local`. Setup, profiles and the development build: [README](README.md).
 
 ## Say what you could not check
 
@@ -51,7 +54,8 @@ An emulator does not prove push, printing, the camera or the secure store. If yo
 
 ## Built so far
 
-Nothing yet. Add a row here with each pull request.
+Add a row here with each pull request.
 
 | Part or screen | Status | Notes |
 |---|---|---|
+| MF-01 App shell | Built, not checked on a real phone | Expo SDK 58. Start screen shows the build and whether the server answers; MF-03 replaces it. Build settings: `src/config/profile.js`. Plain system colours until MF-02 |

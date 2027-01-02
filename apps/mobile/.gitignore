@@ -1,0 +1,13 @@
+# Written by Expo; the native projects are generated from app.config.ts
+.expo/
+expo-env.d.ts
+/android/
+/ios/
+# Signing files never go in git
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+google-services.json
+GoogleService-Info.plist
