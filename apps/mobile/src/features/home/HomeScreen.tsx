@@ -4,6 +4,7 @@ import { useBranches } from "@/access/branch";
 import { EntryRow } from "@/access/EntryRow";
 import { useAccess } from "@/access/queries";
 import { useSession } from "@/api/session";
+import { SetUpNote } from "./SetUpNote";
 import { PushOffer } from "@/features/alerts/PushOffer";
 import { SavedNote } from "@/offline/SavedNote";
 import { Card, Empty, Header, Screen } from "@/ui";
@@ -21,6 +22,7 @@ export function HomeScreen() {
   return (
     <Screen aboveBar onRefresh={refetch} header={<Header title={greeting(now, person?.fullName)} sub={[today(now), place].filter(Boolean).join(" · ")} />}>
       <SavedNote at={savedAt} />
+      <SetUpNote />
       <PushOffer />
       {entries.length ? (
         <Card list>

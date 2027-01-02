@@ -7,24 +7,14 @@ import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { SignupOptions } from "@marunthagam/api-client";
 import { Button, Callout, Checkbox, ChoiceCards, Field, Input, PasswordInput, Progress, Select, Skeleton, cn } from "@marunthagam/ui";
-import { signupForm, toSignupRequest, type SignupForm, type SignupValues } from "@marunthagam/validation";
+import { SIGNUP_CODE_FIELDS, SIGNUP_STEPS as STEPS, signupForm, startOption, toSignupRequest, type SignupForm, type SignupValues } from "@marunthagam/validation";
 import { useIdempotencyKey } from "@/hooks/useIdempotencyKey";
 import { applyApiError, problemMessage } from "@/lib/problem";
 import { useSignup, useSignupOptions } from "../queries";
-import { startOption } from "../utils";
 import { AuthHeading, AuthShell } from "./AuthShell";
 import { PasswordMeter } from "./PasswordMeter";
 
-/** ONBOARDING.md step 1 (PLT-01, AUT-04). Error codes from SignupController that belong to one field: */
-const CODE_FIELDS = {
-  IDENTITY_EMAIL_TAKEN: "email",
-  IDENTITY_MOBILE_TAKEN: "mobile",
-  IDENTITY_PASSWORD_TOO_SHORT: "password",
-  IDENTITY_START_OPTION_INVALID: "startWith",
-  IDENTITY_TERMS_NOT_ACCEPTED: "acceptTerms",
-  TENANCY_STATE_UNKNOWN: "stateCode",
-} as const;
-
+/** ONBOARDING.md step 1 (PLT-01, AUT-04). The steps, field rules and error fields are the phone app's too. */
 export function SignupScreen() {
   const options = useSignupOptions();
   return (
@@ -50,12 +40,6 @@ export function SignupScreen() {
   );
 }
 
-/** Fields on each step, in order. A step can only be left when these validate. */
-const STEPS = [
-  { title: "About you", fields: ["ownerName", "mobile", "email", "password"] },
-  { title: "Your business", fields: ["businessName", "stateCode"] },
-  { title: "Get started", fields: ["startWith", "partnerCode", "acceptTerms"] },
-] as const satisfies readonly { title: string; fields: readonly (keyof SignupForm)[] }[];
 const LAST = STEPS.length - 1;
 
 function SignupFormView({ options }: { options: SignupOptions }) {
@@ -89,7 +73,7 @@ function SignupFormView({ options }: { options: SignupOptions }) {
       try {
         await signup.mutateAsync({ body: toSignupRequest(values, options.termsVersion), idempotencyKey: idem.get() });
       } catch (e) {
-        setFormError(applyApiError(e, form.setError, CODE_FIELDS));
+        setFormError(applyApiError(e, form.setError, SIGNUP_CODE_FIELDS));
         showFirstError();
         return;
       }

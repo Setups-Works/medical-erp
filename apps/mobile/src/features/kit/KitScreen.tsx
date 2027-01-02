@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, ConfirmSheet, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Sheet, Skeleton, StatStrip, StatusText, Text, Wordmark, useToast } from "@/ui";
+import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ConfirmSheet, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, Text, Wordmark, useToast } from "@/ui";
 import type { Scanned } from "@marunthagam/validation";
 import { ScanSheet } from "@/devices/ScanSheet";
 import { useOpen } from "@/devices/open";
@@ -39,6 +39,8 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
   const [tab, setTab] = useState("home");
   const [pay, setPay] = useState("upi");
   const [search, setSearch] = useState("");
+  const [state, setState] = useState("");
+  const [agreed, setAgreed] = useState(false);
   const [qty, setQty] = useState(2);
   const [open, setOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -89,6 +91,10 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           <Field label="Password" error="Enter your password">
             <Input secureTextEntry />
           </Field>
+          <Field label="Delivery area" required>
+            <Select value={state} onValueChange={setState} placeholder="Choose an area" options={[{ value: "n", label: "North", sub: "Monday and Thursday" }, { value: "s", label: "South" }]} />
+          </Field>
+          <Checkbox checked={agreed} onChange={setAgreed}>Print the bill after saving</Checkbox>
           <Field label="Customer code" optional>
             <Input editable={false} value="C-0142" />
           </Field>

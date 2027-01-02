@@ -64,6 +64,7 @@ function Screens() {
           </Stack.Protected>
           <Stack.Protected guard={status === "signedOut"}>
             <Stack.Screen name="(auth)/login" />
+            <Stack.Screen name="(auth)/signup" />
           </Stack.Protected>
         </Stack>
       </SessionGate>

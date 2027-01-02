@@ -67,6 +67,7 @@ Add a row here with each pull request.
 | MF-06 Camera, printer and sharing | Built; the camera, a Bluetooth printer and the development build are not checked on a real phone | `src/devices`, `src/features/bills/PrintBillSheet.tsx`. Design kit → Scan, print and open |
 | MF-07 Push notifications | Built; no real push was sent: that needs the Expo project, the Apple and Google keys and a development build | `src/devices/push.ts`, `src/features/alerts`. Home asks once; My account → Notifications |
 | MF-08 Tests, CI and builds | Built; no test build, real phone or real crash report yet: they need the Expo, Apple, Google and Sentry accounts | `tests/screens.test.tsx`, `tests/flows`, `src/crash`, `eas.json`, [runbook](../../docs/runbooks/mobile-release.md) |
+| Sign in `/login` | Built, not checked on a real phone | `src/features/auth`. Sign in, unlock, forgotten password, Create a new shop (`/signup`). |
 
 ## Tests and crash reports
 
@@ -125,12 +126,14 @@ Add a row here with each pull request.
 - No signal never signs anyone out; only the server's 401 on a refresh does.
 - The lock covers the screen below and keeps it. Use `<Sheet>` from `@/ui`, which closes under the lock; a bare `Modal` would stay on top of it.
 - Chosen branch: `chooseBranch` in `src/access/branch.ts`; it goes with every call as `X-Branch-Id`. Only people with `tenancy.branch.view` choose, as on the web. The API does not read that header yet, so a screen that needs one branch sends its id the way its endpoint asks.
+- **Create a new shop** makes the account with the web's steps and rules (`SIGNUP_STEPS`, `SIGNUP_CODE_FIELDS` and `startOption` in `packages/validation`), then signs in. Confirming the mobile, and company, licence and branch, belong to Set up my shop (`/setup`). Until that is built, Home sends the owner to the web (`src/features/home/SetUpNote.tsx`): replace that note then.
 - Face ID needs the development build: Expo Go on an iPhone falls back to the password.
 
 ## Design kit
 
 - Start a screen with `<Screen header footer>`. On a screen with the bottom bar, add `aboveBar`.
 - Lists: `<Card list>` with `<ListRow>` inside. Headings above a card: `<Section>`.
+- One from a longer list: `<Select>` in a `<Field>`. Two to four short choices: `<Segmented>`. Yes or no: `<Checkbox>`.
 - Money: `<Amount value="1250.00" />`, always the API's string. Other formatting: `@marunthagam/ui/format`, the same helpers as the web. Never import `@marunthagam/ui` itself: those are browser parts.
 - Text: only `<Text>` from `@/ui`, and no fixed height around it. Side-by-side things go below each other from `LARGE_TEXT` on (`src/ui/touch.ts`).
 - Icons: add a name in `src/ui/Icon.tsx`, imported from its own file.
