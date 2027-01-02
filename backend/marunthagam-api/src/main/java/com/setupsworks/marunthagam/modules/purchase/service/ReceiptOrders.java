@@ -8,11 +8,17 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptLine;
+import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptOrderShare;
 import com.setupsworks.marunthagam.modules.purchase.domain.OrderAllocation;
-import com.setupsworks.marunthagam.modules.purchase.repository.OrderReceiptStore;
+import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptOrderShareRepository.OrderHead;
+import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptOrderShareRepository.OrderRef;
+import com.setupsworks.marunthagam.modules.purchase.repository.GoodsReceiptOrderShareRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.OpenOrderLineRepository.OpenLine;
+import com.setupsworks.marunthagam.modules.purchase.repository.OpenOrderLineRepository;
 
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -25,10 +31,12 @@ import org.springframework.stereotype.Component;
 @Component
 class ReceiptOrders {
 
-    private final OrderReceiptStore store;
+    private final GoodsReceiptOrderShareRepository orderShares;
+    private final OpenOrderLineRepository openLines;
 
-    ReceiptOrders(OrderReceiptStore store) {
-        this.store = store;
+    ReceiptOrders(GoodsReceiptOrderShareRepository orderShares, OpenOrderLineRepository openLines) {
+        this.orderShares = orderShares;
+        this.openLines = openLines;
     }
 
     /** What was chosen, with repeats and blanks dropped; 400 over the limit. */
@@ -38,7 +46,7 @@ class ReceiptOrders {
             orderIds.stream().filter(Objects::nonNull).forEach(ids::add);
         }
         if (ids.size() > maxOrders) {
-            throw problem(HttpStatus.BAD_REQUEST, "PURCHASE_GRN_TOO_MANY_ORDERS",
+            throw problem(ErrorKind.INVALID, "PURCHASE_GRN_TOO_MANY_ORDERS",
                     "Receive at most " + maxOrders + " purchase orders in one note.");
         }
         return ids;
@@ -53,33 +61,34 @@ class ReceiptOrders {
         if (orderIds.isEmpty()) {
             return List.of();
         }
-        List<OrderReceiptStore.OrderHead> orders = store.lockOrders(tenantId, orderIds);
+        List<OrderHead> orders = orderShares.lockOrders(tenantId, orderIds);
         if (orders.size() != orderIds.size()) {
-            throw problem(HttpStatus.NOT_FOUND, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
+            throw problem(ErrorKind.NOT_FOUND, "PURCHASE_ORDER_NOT_FOUND", "This purchase order doesn't exist.");
         }
-        for (OrderReceiptStore.OrderHead o : orders) {
-            if (!"ISSUED".equals(o.status())) {
+        for (OrderHead o : orders) {
+            if (!"ISSUED".equals(o.getStatus())) {
                 throw unprocessable("PURCHASE_GRN_ORDER_NOT_OPEN",
-                        o.docNo() + " is not an issued order, so goods can't be received against it.");
+                        o.getDocNo() + " is not an issued order, so goods can't be received against it.");
             }
-            if (!o.supplierId().equals(supplierId)) {
+            if (!o.getSupplierId().equals(supplierId)) {
                 throw unprocessable("PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH",
-                        o.docNo() + " is for a different supplier. One note takes the orders of one supplier.");
+                        o.getDocNo() + " is for a different supplier. One note takes the orders of one supplier.");
             }
-            if (!o.branchId().equals(branchId)) {
+            if (!o.getBranchId().equals(branchId)) {
                 throw unprocessable("PURCHASE_GRN_ORDER_BRANCH_MISMATCH",
-                        o.docNo() + " was ordered for a different branch.");
+                        o.getDocNo() + " was ordered for a different branch.");
             }
         }
-        List<OrderReceiptStore.OpenLine> open = store.openLines(tenantId, orderIds);
-        for (OrderReceiptStore.OrderHead o : orders) {
-            if (open.stream().noneMatch(l -> l.orderId().equals(o.id()))) {
+        List<OpenLine> open = openLines.findLinesOf(tenantId, orderIds);
+        for (OrderHead o : orders) {
+            if (open.stream().noneMatch(l -> l.getOrderId().equals(o.getId()))) {
                 throw unprocessable("PURCHASE_GRN_ORDER_NOTHING_PENDING",
-                        "Everything on " + o.docNo() + " has already been received.");
+                        "Everything on " + o.getDocNo() + " has already been received.");
             }
         }
         List<OrderAllocation.Share> shares = OrderAllocation.allocate(received, open.stream()
-                .map(l -> new OrderAllocation.Pending(l.orderId(), l.orderLineId(), l.itemId(), l.pendingQty()))
+                .map(l -> new OrderAllocation.Pending(l.getOrderId(), l.getOrderLineId(), l.getItemId(),
+                        l.getPendingQty()))
                 .toList());
         if (shares.isEmpty()) {
             throw unprocessable("PURCHASE_GRN_ORDER_NO_MATCH",
@@ -89,17 +98,18 @@ class ReceiptOrders {
     }
 
     void release(UUID tenantId, UUID receiptId) {
-        store.deleteShares(tenantId, receiptId);
+        orderShares.deleteShares(tenantId, receiptId);
     }
 
-    void record(UUID tenantId, UUID receiptId, List<OrderAllocation.Share> shares, UUID userId, Instant now) {
-        for (OrderAllocation.Share s : shares) {
-            store.insertShare(tenantId, receiptId, s.lineNo(), s.orderId(), s.orderLineId(), s.qty(), userId, now);
-        }
+    /** {@code lines}: the saved lines of the note, in their order (line 1 first). */
+    void record(UUID tenantId, UUID receiptId, List<OrderAllocation.Share> shares, List<GoodsReceiptLine> lines,
+            UUID userId, Instant now) {
+        orderShares.saveAllAndFlush(shares.stream().map(s -> new GoodsReceiptOrderShare(tenantId, receiptId,
+                lines.get(s.lineNo() - 1).getId(), s.orderId(), s.orderLineId(), s.qty(), userId, now)).toList());
     }
 
-    List<OrderReceiptStore.OrderRef> of(UUID tenantId, UUID receiptId) {
-        return store.ordersOf(tenantId, receiptId);
+    List<OrderRef> of(UUID tenantId, UUID receiptId) {
+        return orderShares.findOrders(tenantId, receiptId);
     }
 
     /** The quantity of a received line that counts against an order. */
@@ -108,10 +118,10 @@ class ReceiptOrders {
     }
 
     private static MarunthagamException unprocessable(String code, String message) {
-        return problem(HttpStatus.UNPROCESSABLE_ENTITY, code, message);
+        return problem(ErrorKind.RULE_VIOLATION, code, message);
     }
 
-    private static MarunthagamException problem(HttpStatus status, String code, String message) {
-        return new MarunthagamException(status, code, message).setProperty("field", "purchaseOrderIds");
+    private static MarunthagamException problem(ErrorKind kind, String code, String message) {
+        return new MarunthagamException(kind, code, message).setProperty("field", "purchaseOrderIds");
     }
 }

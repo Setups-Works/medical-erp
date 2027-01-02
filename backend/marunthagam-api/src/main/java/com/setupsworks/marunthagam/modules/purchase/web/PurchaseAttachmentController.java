@@ -4,9 +4,10 @@ import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.files.api.Attachments.Attached;
 import com.setupsworks.marunthagam.modules.files.api.StoredFileContent;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.PurchaseAttachmentResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseAttachmentService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -27,10 +28,11 @@ import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** Attachments of a purchase invoice (PUR-10, PLT-24). Permissions in the service; tenant from the token only. */
+/** Attachments of a purchase invoice (PUR-10, PLT-24). Permissions are checked here; tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/purchase-invoices/{invoiceId}/attachments")
 @Tag(name = "Purchase attachments", description = "The supplier's bill scan and other papers on a purchase invoice.")
+@RequiresPermission("purchase.invoice.view")
 class PurchaseAttachmentController {
 
     private final PurchaseAttachmentService service;
@@ -43,7 +45,7 @@ class PurchaseAttachmentController {
     @ApiResponse(responseCode = "200", description = "Oldest first")
     @ApiResponse(responseCode = "404", description = "PURCHASE_INVOICE_NOT_FOUND (also another business's)")
     @GetMapping(produces = MediaType.APPLICATION_JSON_VALUE)
-    List<Attached> listPurchaseAttachments(@PathVariable UUID invoiceId) {
+    List<PurchaseAttachmentResponse> listPurchaseAttachments(@PathVariable UUID invoiceId) {
         return service.list(invoiceId);
     }
 
@@ -52,8 +54,9 @@ class PurchaseAttachmentController {
     @ApiResponse(responseCode = "201", description = "Saved")
     @ApiResponse(responseCode = "400", description = "FILES_TOO_LARGE, FILES_TYPE_NOT_ALLOWED")
     @ApiResponse(responseCode = "422", description = "FILES_INFECTED")
+    @RequiresPermission("purchase.invoice.create")
     @PostMapping(consumes = MediaType.MULTIPART_FORM_DATA_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<Attached> addPurchaseAttachment(@PathVariable UUID invoiceId,
+    ResponseEntity<PurchaseAttachmentResponse> addPurchaseAttachment(@PathVariable UUID invoiceId,
             @RequestParam(required = false) String label, @RequestPart("file") MultipartFile file) throws IOException {
         String name = file.getOriginalFilename() == null || file.getOriginalFilename().isBlank() ? "bill"
                 : file.getOriginalFilename();
@@ -75,6 +78,7 @@ class PurchaseAttachmentController {
 
     @Operation(summary = "Remove an attachment", description = "The audit trail keeps the record.")
     @ApiResponse(responseCode = "204", description = "Removed")
+    @RequiresPermission("purchase.invoice.create")
     @DeleteMapping("/{attachmentId}")
     ResponseEntity<Void> removePurchaseAttachment(@PathVariable UUID invoiceId, @PathVariable UUID attachmentId) {
         service.remove(invoiceId, attachmentId);

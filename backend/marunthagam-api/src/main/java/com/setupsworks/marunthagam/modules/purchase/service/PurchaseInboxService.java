@@ -3,19 +3,22 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 import java.math.BigDecimal;
 import java.security.SecureRandom;
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
+import com.setupsworks.marunthagam.common.persistence.Paging;
 import com.setupsworks.marunthagam.common.persistence.Uuids;
 import com.setupsworks.marunthagam.modules.audit.api.AuditAction;
 import com.setupsworks.marunthagam.modules.audit.api.AuditEntity;
@@ -27,14 +30,27 @@ import com.setupsworks.marunthagam.modules.files.api.FileKind;
 import com.setupsworks.marunthagam.modules.files.api.StoredFileContent;
 import com.setupsworks.marunthagam.modules.party.api.SupplierLookup;
 import com.setupsworks.marunthagam.modules.purchase.domain.BillTable;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseInboxStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseInboxStore.Bill;
-import com.setupsworks.marunthagam.modules.purchase.repository.SupplierImportStore;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseEntryService.PurchaseEntry;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseEntryService.PurchaseLineInput;
+import com.setupsworks.marunthagam.modules.purchase.domain.InboxBillStatus;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseInboxBill.Findings;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseInboxBill.RateChange;
+import com.setupsworks.marunthagam.modules.purchase.domain.PurchaseInboxBill;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.InboxReviewRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.InboxSettingsRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseEntryLineRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.PurchaseEntryRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.InboxBillResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.InboxPageResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.InboxSettingsResponse;
+import com.setupsworks.marunthagam.modules.purchase.mapper.PurchaseInboxMapper;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseInboxBillRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseInboxRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseLineRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.SupplierImportRepository;
 import com.setupsworks.marunthagam.security.PermissionChecker;
 import com.setupsworks.marunthagam.security.TenantContext;
-import org.springframework.http.HttpStatus;
+
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -49,38 +65,16 @@ import tools.jackson.databind.json.JsonMapper;
 @Service
 public class PurchaseInboxService {
 
-    public static final String MANAGE = "purchase.inbox.manage";
     static final String OWNER_TYPE = "PURCHASE_INBOX_BILL";
 
-    private static final List<String> STATUSES = List.of("NEEDS_REVIEW", "DRAFTED", "DISMISSED");
-    private static final TypeReference<List<String>> TEXTS = new TypeReference<>() { };
-    private static final TypeReference<List<InboxRateChange>> CHANGES = new TypeReference<>() { };
     private static final TypeReference<LinkedHashMap<String, String>> COLUMNS = new TypeReference<>() { };
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    public record InboxRateChange(UUID itemId, String itemName, String oldRate, String newRate) {
-    }
-
-    /** {@code address} is null until the address is set up; {@code available} false until the server takes mail. */
-    public record InboxSettings(boolean available, String address, UUID branchId, List<InboxBranch> branches,
-            long maxFileBytes) {
-    }
-
-    public record InboxBranch(UUID id, String name) {
-    }
-
-    public record InboxBill(UUID id, String sender, String subject, Instant receivedAt, String fileName,
-            boolean hasFile, UUID supplierId, String supplierName, String status, List<String> reasons,
-            List<InboxRateChange> rateChanges, String invoiceNo, LocalDate invoiceDate, UUID purchaseInvoiceId,
-            long version) {
-    }
-
-    public record InboxPage(List<InboxBill> items, int page, int size, long totalItems, int totalPages,
-            long needsReview) {
-    }
-
-    private final PurchaseInboxStore store;
-    private final SupplierImportStore mappings;
+    private final PurchaseInboxRepository inboxes;
+    private final PurchaseInboxBillRepository bills;
+    private final PurchaseLineRepository lineRows;
+    private final SupplierImportRepository mappings;
+    private final PurchaseInboxMapper mapper;
     private final PurchaseEntryService entries;
     private final PurchaseOrderService orders;
     private final SupplierLookup suppliers;
@@ -93,11 +87,16 @@ public class PurchaseInboxService {
     private final JsonMapper json;
     private final Clock clock;
 
-    PurchaseInboxService(PurchaseInboxStore store, SupplierImportStore mappings, PurchaseEntryService entries,
+    PurchaseInboxService(PurchaseInboxRepository inboxes, PurchaseInboxBillRepository bills,
+            PurchaseLineRepository lineRows, SupplierImportRepository mappings, PurchaseInboxMapper mapper,
+            PurchaseEntryService entries,
             PurchaseOrderService orders, SupplierLookup suppliers, CatalogFacade catalog, Attachments attachments,
             BillReader reader, PurchaseInboxProperties properties, PermissionChecker permissions,
             AuditRecorder audit, JsonMapper json, Clock clock) {
-        this.store = store;
+        this.inboxes = inboxes;
+        this.bills = bills;
+        this.lineRows = lineRows;
+        this.mapper = mapper;
         this.mappings = mappings;
         this.entries = entries;
         this.orders = orders;
@@ -115,87 +114,91 @@ public class PurchaseInboxService {
     // ---------------------------------------------------------------- the address
 
     @Transactional(readOnly = true)
-    public InboxSettings settings() {
-        permissions.require(MANAGE);
+    public InboxSettingsResponse settings() {
         return settings(TenantContext.requireTenantId());
     }
 
     /** Sets up the address, or changes its branch; {@code newAddress} replaces it (the old one stops working). */
     @Transactional
-    public InboxSettings save(UUID branchId, boolean newAddress) {
-        permissions.require(MANAGE);
+    public InboxSettingsResponse save(InboxSettingsRequest request) {
+        UUID branchId = request.branchId();
+        boolean newAddress = Boolean.TRUE.equals(request.newAddress());
         UUID tenantId = TenantContext.requireTenantId();
         UUID userId = TenantContext.userId().orElseThrow();
         if (orders.usableBranches(tenantId).stream().noneMatch(b -> b.id().equals(branchId))) {
             throw bad("PURCHASE_BRANCH_INVALID", "Choose one of the branches you work at.", "branchId");
         }
-        var old = store.inbox(tenantId);
-        String token = old.map(PurchaseInboxStore.Inbox::token).orElse(null);
+        var old = inboxes.findInbox(tenantId);
+        String token = old.map(PurchaseInboxRepository.Inbox::getToken).orElse(null);
         if (token == null || newAddress) {
             byte[] random = new byte[16];
             RANDOM.nextBytes(random);
             token = HexFormat.of().formatHex(random);
         }
-        store.saveInbox(tenantId, token, branchId, userId, clock.instant());
+        inboxes.saveInbox(tenantId, token, branchId, userId, clock.instant());
         audit.record(AuditEvent.of(old.isPresent() ? AuditAction.UPDATE : AuditAction.CREATE,
                 AuditEntity.PURCHASE_INBOX, tenantId,
                 newAddress && old.isPresent() ? "Replaced the purchase inbox address" : "Set up the purchase inbox"));
         return settings(tenantId);
     }
 
-    private InboxSettings settings(UUID tenantId) {
-        var inbox = store.inbox(tenantId);
-        return new InboxSettings(properties.enabled(),
+    private InboxSettingsResponse settings(UUID tenantId) {
+        var inbox = inboxes.findInbox(tenantId);
+        return new InboxSettingsResponse(properties.enabled(),
                 inbox.filter(i -> properties.enabled())
-                        .map(i -> properties.localPrefix() + i.token() + "@" + properties.domain()).orElse(null),
-                inbox.map(PurchaseInboxStore.Inbox::branchId).orElse(null),
-                orders.usableBranches(tenantId).stream().map(b -> new InboxBranch(b.id(), b.name())).toList(),
+                        .map(i -> properties.localPrefix() + i.getToken() + "@" + properties.domain()).orElse(null),
+                inbox.map(PurchaseInboxRepository.Inbox::getBranchId).orElse(null),
+                orders.usableBranches(tenantId).stream().map(mapper::toBranch).toList(),
                 properties.maxFileBytes());
     }
 
     // ---------------------------------------------------------------- the bills
 
     @Transactional(readOnly = true)
-    public InboxPage list(String status, int page, int size) {
-        permissions.require(MANAGE);
+    public InboxPageResponse list(String status, int page, int size) {
         UUID tenantId = TenantContext.requireTenantId();
-        String wanted = status == null || status.isBlank() ? null : status.trim().toUpperCase(Locale.ROOT);
-        if (wanted != null && !STATUSES.contains(wanted)) {
+        InboxBillStatus wanted = status(status);
+        var newest = Paging.at(page, size).withSort(Sort.by(Sort.Order.desc("receivedAt"), Sort.Order.desc("id")));
+        Page<PurchaseInboxBill> found = wanted == null ? bills.findByTenantId(tenantId, newest)
+                : bills.findByTenantIdAndStatus(tenantId, wanted, newest);
+        long total = found.getTotalElements();
+        return new InboxPageResponse(found.stream().map(b -> view(tenantId, b)).toList(), page, size, total,
+                (int) Math.ceilDiv(total, size), bills.countByTenantIdAndStatus(tenantId, InboxBillStatus.NEEDS_REVIEW));
+    }
+
+    private static InboxBillStatus status(String text) {
+        if (text == null || text.isBlank()) {
+            return null;
+        }
+        try {
+            return InboxBillStatus.valueOf(text.trim().toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
             throw bad("PURCHASE_INBOX_STATUS_INVALID", "Choose a status from the list.", "status");
         }
-        long total = store.count(tenantId, wanted);
-        List<InboxBill> items = store.bills(tenantId, wanted, size, (long) page * size).stream()
-                .map(b -> view(tenantId, b)).toList();
-        return new InboxPage(items, page, size, total, (int) Math.ceilDiv(total, size),
-                store.count(tenantId, "NEEDS_REVIEW"));
     }
 
     @Transactional(readOnly = true)
-    public InboxBill get(UUID id) {
-        permissions.require(MANAGE);
+    public InboxBillResponse get(UUID id) {
         UUID tenantId = TenantContext.requireTenantId();
-        return view(tenantId, store.bill(tenantId, id, false).orElseThrow(PurchaseInboxService::notFound));
+        return view(tenantId, bills.findByTenantIdAndId(tenantId, id).orElseThrow(PurchaseInboxService::notFound));
     }
 
     @Transactional(readOnly = true)
     public StoredFileContent file(UUID id) {
-        permissions.require(MANAGE);
         UUID tenantId = TenantContext.requireTenantId();
-        Bill b = store.bill(tenantId, id, false).orElseThrow(PurchaseInboxService::notFound);
+        PurchaseInboxBill b = bills.findByTenantIdAndId(tenantId, id).orElseThrow(PurchaseInboxService::notFound);
         return content(b).orElseThrow(PurchaseInboxService::notFound);
     }
 
     @Transactional
-    public InboxBill dismiss(UUID id, long version) {
-        permissions.require(MANAGE);
+    public InboxBillResponse dismiss(UUID id, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Bill b = open(tenantId, id, version);
-        store.update(tenantId, with(b, b.supplierId(), "DISMISSED", json.readValue(b.reasons(), TEXTS),
-                List.of(), b.invoiceNo(), b.invoiceDate(), null), TenantContext.userId().orElse(null),
-                clock.instant());
+        PurchaseInboxBill b = open(tenantId, id, version);
+        b.dismiss(TenantContext.userId().orElse(null), clock.instant());
+        bills.saveAndFlush(b);
         audit.record(AuditEvent.of(AuditAction.CANCEL, AuditEntity.PURCHASE_INBOX, id,
-                "Dismissed an emailed bill from " + b.sender()));
-        return view(tenantId, store.bill(tenantId, id, false).orElseThrow());
+                "Dismissed an emailed bill from " + b.getSender()));
+        return view(tenantId, b);
     }
 
     /**
@@ -203,36 +206,38 @@ public class PurchaseInboxService {
      * sender is remembered for next time. Answers with the draft, or with why there still is none.
      */
     @Transactional
-    public InboxBill review(UUID id, UUID supplierId, String invoiceNo, LocalDate invoiceDate, long version) {
-        permissions.require(MANAGE);
-        permissions.require(PurchaseEntryService.CREATE);
+    public InboxBillResponse review(UUID id, InboxReviewRequest request, long version) {
         UUID tenantId = TenantContext.requireTenantId();
-        Bill b = open(tenantId, id, version);
+        permissions.require("purchase.invoice.create"); // besides the inbox permission: this makes a draft purchase
+        UUID supplierId = request.supplierId();
+        PurchaseInboxBill b = open(tenantId, id, version);
         if (supplierId == null || suppliers.find(tenantId, supplierId).filter(s -> s.active()).isEmpty()) {
             throw bad("PURCHASE_SUPPLIER_INVALID", "Choose one of your active suppliers.", "supplierId");
         }
-        if (!b.sender().isBlank() && b.sender().contains("@")) {
-            store.saveSender(tenantId, b.sender(), supplierId, TenantContext.userId().orElse(null), clock.instant());
+        if (b.getSender().contains("@")) {
+            inboxes.saveSender(tenantId, b.getSender(), supplierId, TenantContext.userId().orElseThrow(), clock.instant());
         }
-        attempt(tenantId, with(b, supplierId, b.status(), List.of(), List.of(),
-                invoiceNo == null || invoiceNo.isBlank() ? b.invoiceNo() : invoiceNo.trim(),
-                invoiceDate == null ? b.invoiceDate() : invoiceDate, null));
-        return view(tenantId, store.bill(tenantId, id, false).orElseThrow());
+        String invoiceNo = request.invoiceNo();
+        attempt(tenantId, b, supplierId, invoiceNo == null || invoiceNo.isBlank() ? b.getInvoiceNo() : invoiceNo.trim(),
+                request.invoiceDate() == null ? b.getInvoiceDate() : request.invoiceDate());
+        return view(tenantId, b);
     }
 
-    /**
-     * Tries to turn a waiting bill into a draft, saving what was found either way. Runs in the caller's transaction,
-     * as a person or as the inbox's owner; a refusal by purchase entry is left to the caller to record.
-     */
-    void attempt(UUID tenantId, Bill b) {
+    /** Reads a bill that has just arrived, as the inbox's owner; a refusal is left to the caller to record. */
+    void attempt(UUID tenantId, UUID billId) {
+        PurchaseInboxBill b = bills.findForUpdate(tenantId, billId).orElseThrow();
+        attempt(tenantId, b, inboxes.findSupplierOf(tenantId, b.getSender()).orElse(null), b.getInvoiceNo(),
+                b.getInvoiceDate());
+    }
+
+    /** Tries to turn a waiting bill into a draft, saving what was found either way. Runs in the caller's transaction. */
+    private void attempt(UUID tenantId, PurchaseInboxBill b, UUID supplierId, String givenNo, LocalDate givenDate) {
         UUID userId = TenantContext.userId().orElse(null);
         List<String> reasons = new ArrayList<>();
-        List<InboxRateChange> changes = new ArrayList<>();
-        List<PurchaseLineInput> lines = new ArrayList<>();
-        UUID supplierId = b.supplierId() != null ? b.supplierId()
-                : store.senderSupplier(tenantId, b.sender()).orElse(null);
-        String invoiceNo = b.invoiceNo();
-        LocalDate invoiceDate = b.invoiceDate();
+        List<RateChange> changes = new ArrayList<>();
+        List<PurchaseEntryLineRequest> lines = new ArrayList<>();
+        String invoiceNo = givenNo;
+        LocalDate invoiceDate = givenDate;
 
         var file = content(b);
         List<List<String>> table = file.map(f -> reader.read(f.bytes())).orElse(List.of());
@@ -241,7 +246,7 @@ public class PurchaseInboxService {
         } else if (table.isEmpty()) {
             reasons.add("No table of medicines could be read from the file. Ask the supplier for a CSV, or enter it by hand.");
         }
-        Map<String, String> columns = supplierId == null ? Map.of() : mappings.columns(tenantId, supplierId)
+        Map<String, String> columns = supplierId == null ? Map.of() : mappings.findColumns(tenantId, supplierId)
                 .<Map<String, String>>map(c -> json.readValue(c, COLUMNS)).orElseGet(Map::of);
         if (supplierId == null) {
             reasons.add("Choose the supplier: this sender is new.");
@@ -250,7 +255,7 @@ public class PurchaseInboxService {
         }
         if (!table.isEmpty() && !columns.isEmpty()) {
             Map<String, UUID> items = new LinkedHashMap<>();
-            mappings.items(tenantId, supplierId).forEach(i -> items.put(i.supplierCode(), i.itemId()));
+            mappings.findItemCodes(tenantId, supplierId).forEach(i -> items.put(i.getSupplierCode(), i.getItemId()));
             List<Map<String, String>> mapped = BillTable.map(table, columns);
             var numbers = mapped.stream().map(l -> l.getOrDefault("invoiceNo", "")).filter(s -> !s.isBlank())
                     .distinct().toList();
@@ -272,9 +277,9 @@ public class PurchaseInboxService {
                     unmatched++;
                     continue;
                 }
-                lines.add(new PurchaseLineInput(item, l.get("batchNo"), BillTable.expiry(l.get("expiry")),
+                lines.add(new PurchaseEntryLineRequest(item, l.get("batchNo"), BillTable.expiry(l.get("expiry")),
                         l.get("qty"), l.get("freeQty"), l.get("rate"), l.get("mrp"), null, null, null, null,
-                        l.get("discountPct")));
+                        l.get("discountPct"), null, null));
                 BigDecimal rate = number(l.get("rate"));
                 if (rate != null) {
                     rates.put(item, rate);
@@ -284,11 +289,15 @@ public class PurchaseInboxService {
                 reasons.add(unmatched + " of " + mapped.size()
                         + " lines have no medicine yet. Match the supplier's codes in Purchase import.");
             }
-            Map<UUID, BigDecimal> last = store.lastRates(tenantId, supplierId, rates.keySet());
+            Map<UUID, BigDecimal> last = new HashMap<>();
+            if (!rates.isEmpty()) {
+                lineRows.findLastRates(tenantId, supplierId, rates.keySet())
+                        .forEach(r -> last.put(r.getItemId(), r.getRate()));
+            }
             rates.forEach((item, rate) -> {
                 BigDecimal before = last.get(item);
                 if (before != null && before.compareTo(rate) != 0) {
-                    changes.add(new InboxRateChange(item, catalog.findItem(item).map(i -> i.name()).orElse(""),
+                    changes.add(new RateChange(item, catalog.findItem(item).map(i -> i.name()).orElse(""),
                             before.stripTrailingZeros().toPlainString(), rate.stripTrailingZeros().toPlainString()));
                 }
             });
@@ -299,57 +308,45 @@ public class PurchaseInboxService {
         if (reasons.isEmpty() && invoiceDate == null) {
             reasons.add("Enter the invoice date.");
         }
-        UUID draft = null;
         if (reasons.isEmpty()) {
-            var inbox = store.inbox(tenantId).orElseThrow();
-            draft = entries.create(new PurchaseEntry(supplierId, inbox.branchId(), invoiceNo, invoiceDate,
-                    "Received by email", null, null, lines), b.id(), false).invoice().id();
+            var inbox = inboxes.findInbox(tenantId).orElseThrow();
+            UUID draft = entries.create(new PurchaseEntryRequest(supplierId, inbox.getBranchId(), invoiceNo, invoiceDate,
+                    "Received by email", null, null, lines), b.getId()).invoice().id();
+            b.drafted(new Findings(supplierId, invoiceNo, invoiceDate, changes), draft, userId, clock.instant());
+        } else {
+            b.needsReview(new Findings(supplierId, invoiceNo, invoiceDate, changes), reasons, userId, clock.instant());
         }
-        store.update(tenantId, with(b, supplierId, draft == null ? "NEEDS_REVIEW" : "DRAFTED", reasons, changes,
-                invoiceNo, invoiceDate, draft), userId, clock.instant());
+        bills.saveAndFlush(b);
     }
 
     /** Records why a draft was refused, in its own transaction after the failed one. */
-    void refused(UUID tenantId, UUID billId, UUID supplierId, String invoiceNo, LocalDate invoiceDate, String why) {
-        Bill b = store.bill(tenantId, billId, true).orElseThrow(PurchaseInboxService::notFound);
-        store.update(tenantId, with(b, supplierId != null ? supplierId : b.supplierId(), "NEEDS_REVIEW", List.of(why),
-                List.of(), invoiceNo != null ? invoiceNo : b.invoiceNo(),
-                invoiceDate != null ? invoiceDate : b.invoiceDate(), null), TenantContext.userId().orElse(null),
-                clock.instant());
+    void refused(UUID tenantId, UUID billId, String why) {
+        PurchaseInboxBill b = bills.findForUpdate(tenantId, billId).orElseThrow(PurchaseInboxService::notFound);
+        b.needsReview(new Findings(b.getSupplierId(), b.getInvoiceNo(), b.getInvoiceDate(), List.of()), List.of(why),
+                TenantContext.userId().orElse(null), clock.instant());
     }
 
-    private java.util.Optional<StoredFileContent> content(Bill b) {
-        return b.attachmentId() == null ? java.util.Optional.empty()
-                : attachments.open(OWNER_TYPE, b.id(), b.attachmentId());
+    private Optional<StoredFileContent> content(PurchaseInboxBill b) {
+        return b.getAttachmentId() == null ? Optional.empty()
+                : attachments.open(OWNER_TYPE, b.getId(), b.getAttachmentId());
     }
 
-    private Bill open(UUID tenantId, UUID id, long version) {
-        Bill b = store.bill(tenantId, id, true).orElseThrow(PurchaseInboxService::notFound);
-        if (b.version() != version) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "COMMON_VERSION_CONFLICT",
+    private PurchaseInboxBill open(UUID tenantId, UUID id, long version) {
+        PurchaseInboxBill b = bills.findForUpdate(tenantId, id).orElseThrow(PurchaseInboxService::notFound);
+        if (b.getVersion() != version) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "COMMON_VERSION_CONFLICT",
                     "Someone else changed this just now. Reload to see the latest and try again.");
         }
-        if (!"NEEDS_REVIEW".equals(b.status())) {
-            throw new MarunthagamException(HttpStatus.CONFLICT, "PURCHASE_INBOX_STATUS_CONFLICT",
+        if (b.getStatus() != InboxBillStatus.NEEDS_REVIEW) {
+            throw new MarunthagamException(ErrorKind.CONFLICT, "PURCHASE_INBOX_STATUS_CONFLICT",
                     "This bill has already been dealt with.");
         }
         return b;
     }
 
-    private Bill with(Bill b, UUID supplierId, String status, List<String> reasons, List<InboxRateChange> changes,
-            String invoiceNo, LocalDate invoiceDate, UUID draft) {
-        return new Bill(b.id(), b.sender(), b.subject(), b.receivedAt(), b.fileName(), b.attachmentId(), supplierId,
-                status, json.writeValueAsString(reasons), json.writeValueAsString(changes), invoiceNo, invoiceDate,
-                draft, b.version());
-    }
-
-    private InboxBill view(UUID tenantId, Bill b) {
-        String supplier = b.supplierId() == null ? null
-                : suppliers.find(tenantId, b.supplierId()).map(s -> s.name()).orElse(null);
-        return new InboxBill(b.id(), b.sender(), b.subject(), b.receivedAt(), b.fileName(), b.attachmentId() != null,
-                b.supplierId(), supplier, b.status(), json.readValue(b.reasons(), TEXTS),
-                json.readValue(b.rateChanges(), CHANGES), b.invoiceNo(), b.invoiceDate(), b.purchaseInvoiceId(),
-                b.version());
+    private InboxBillResponse view(UUID tenantId, PurchaseInboxBill b) {
+        return mapper.toBill(b, b.getSupplierId() == null ? null
+                : suppliers.find(tenantId, b.getSupplierId()).map(s -> s.name()).orElse(null));
     }
 
     private static BigDecimal number(String text) {
@@ -360,30 +357,28 @@ public class PurchaseInboxService {
 
     /** Saves one received file (or the fact there was none); null when this delivery is already here. */
     UUID keep(UUID tenantId, InboundMail mail, int part, InboundMail.BillFile file, String problem) {
-        UUID id = Uuids.v7();
-        UUID userId = TenantContext.userId().orElse(null);
-        if (!store.insertBill(tenantId, id, mail.key(), part, mail.sender(), mail.subject(),
-                file == null ? null : file.name(), json.writeValueAsString(problem == null ? List.of() : List.of(problem)),
-                userId, clock.instant())) {
+        bills.lock("purchase_inbox_bill:" + tenantId + ":" + mail.key() + ":" + part);
+        if (bills.existsByTenantIdAndMailKeyAndPartNo(tenantId, mail.key(), part)) {
             return null;
         }
-        if (file != null && problem == null) {
-            var attached = attachments.add(OWNER_TYPE, id, "Emailed bill", file.name(), file.bytes(),
-                    Set.of(FileKind.CSV, FileKind.PDF), properties.maxFileBytes(), null);
-            store.setAttachment(tenantId, id, attached.id());
-        }
+        UUID id = Uuids.v7();
+        UUID attachment = file == null || problem != null ? null : attachments.add(OWNER_TYPE, id, "Emailed bill",
+                file.name(), file.bytes(), Set.of(FileKind.CSV, FileKind.PDF), properties.maxFileBytes(), null).id();
+        bills.saveAndFlush(new PurchaseInboxBill(id, tenantId, new PurchaseInboxBill.Origin(mail.key(), part,
+                mail.sender(), mail.subject(), file == null ? null : file.name()), attachment,
+                problem == null ? List.of() : List.of(problem), TenantContext.userId().orElse(null), clock.instant()));
         audit.record(AuditEvent.of(AuditAction.CREATE, AuditEntity.PURCHASE_INBOX, id,
                 "Received a bill by email from " + mail.sender()));
         return id;
     }
 
     private static MarunthagamException bad(String code, String message, String field) {
-        MarunthagamException e = new MarunthagamException(HttpStatus.BAD_REQUEST, code, message);
+        MarunthagamException e = new MarunthagamException(ErrorKind.INVALID, code, message);
         e.setProperty("field", field);
         return e;
     }
 
     private static MarunthagamException notFound() {
-        return new MarunthagamException(HttpStatus.NOT_FOUND, "PURCHASE_INBOX_BILL_NOT_FOUND", "This bill doesn't exist.");
+        return new MarunthagamException(ErrorKind.NOT_FOUND, "PURCHASE_INBOX_BILL_NOT_FOUND", "This bill doesn't exist.");
     }
 }

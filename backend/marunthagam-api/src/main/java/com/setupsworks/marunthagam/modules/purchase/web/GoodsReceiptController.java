@@ -2,30 +2,28 @@ package com.setupsworks.marunthagam.modules.purchase.web;
 
 import java.net.URI;
 import java.time.LocalDate;
-import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
-import com.setupsworks.marunthagam.modules.purchase.domain.GoodsReceiptRules;
-import com.setupsworks.marunthagam.modules.purchase.service.GoodsReceiptService;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.GoodsReceiptCancelRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.GoodsReceiptCreateRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.GoodsReceiptFilter;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GoodsReceiptDetailResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GoodsReceiptOptionsResponse;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.GoodsReceiptPageResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.GoodsReceiptService.Created;
-import com.setupsworks.marunthagam.modules.purchase.service.GoodsReceiptService.GoodsReceiptDetail;
-import com.setupsworks.marunthagam.modules.purchase.service.GoodsReceiptService.GoodsReceiptOptions;
-import com.setupsworks.marunthagam.modules.purchase.service.GoodsReceiptService.GoodsReceiptPage;
+import com.setupsworks.marunthagam.modules.purchase.service.GoodsReceiptService;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
-import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
+import jakarta.validation.Valid;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpHeaders;
@@ -44,7 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 /**
  * Goods received notes (PUR-03, /purchase/grn). Thin: validates the request, calls the service, maps nothing (the
- * service returns the response records). Permissions are checked in the service; the tenant comes from the token
+ * service returns the response records). Permissions are checked here; the tenant comes from the token
  * only, the branch is chosen among the person's own branches and checked server-side.
  */
 // No @Validated: Spring MVC's own parameter validation answers a bad page / size with a 400 Problem.
@@ -54,6 +52,7 @@ import org.springframework.web.bind.annotation.RestController;
         + "expiry, MRP and the received, free, short, excess and damaged quantities. It does NOT change stock yet "
         + "(no batches or stock ledger exist). Status: DRAFT, CANCELLED. Quantities are decimal text with 3 "
         + "decimals, MRP decimal text with 4.")
+@RequiresPermission("purchase.grn.view")
 class GoodsReceiptController {
 
     private final GoodsReceiptService service;
@@ -71,14 +70,14 @@ class GoodsReceiptController {
             + "PURCHASE_GRN_DATE_RANGE_INVALID, field errors")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    GoodsReceiptPage list(@RequestParam(required = false) @Size(max = 20) String status,
+    GoodsReceiptPageResponse list(@RequestParam(required = false) @Size(max = 20) String status,
             @RequestParam(required = false) UUID supplierId, @RequestParam(required = false) UUID branchId,
             @RequestParam(required = false) @Size(max = 100) String q,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(200) int size) {
-        return service.list(new GoodsReceiptService.Filters(status, supplierId, branchId, q, from, to), page, size);
+        return service.list(new GoodsReceiptFilter(status, supplierId, branchId, q, from, to), page, size);
     }
 
     @Operation(summary = "What the receive screen needs",
@@ -86,8 +85,9 @@ class GoodsReceiptController {
                     + "lengths) and the statuses. Needs purchase.grn.manage.")
     @ApiResponse(responseCode = "200", description = "Options")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
+    @RequiresPermission("purchase.grn.manage")
     @GetMapping("/options")
-    GoodsReceiptOptions options() {
+    GoodsReceiptOptionsResponse options() {
         return service.options();
     }
 
@@ -98,8 +98,8 @@ class GoodsReceiptController {
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_NOT_FOUND (also another tenant's note)")
     @GetMapping("/{id}")
-    ResponseEntity<GoodsReceiptDetail> get(@PathVariable UUID id) {
-        GoodsReceiptDetail receipt = service.get(id);
+    ResponseEntity<GoodsReceiptDetailResponse> get(@PathVariable UUID id) {
+        GoodsReceiptDetailResponse receipt = service.get(id);
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(receipt.version())).body(receipt);
     }
 
@@ -133,13 +133,14 @@ class GoodsReceiptController {
             + "PURCHASE_GRN_NO_FINANCIAL_YEAR, COMMON_IDEMPOTENCY_MISMATCH, PURCHASE_GRN_ORDER_NOT_OPEN, "
             + "PURCHASE_GRN_ORDER_SUPPLIER_MISMATCH, PURCHASE_GRN_ORDER_BRANCH_MISMATCH, "
             + "PURCHASE_GRN_ORDER_NOTHING_PENDING, PURCHASE_GRN_ORDER_NO_MATCH")
+    @RequiresPermission("purchase.grn.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<GoodsReceiptDetail> create(@Valid @RequestBody GoodsReceiptCreateRequest r,
+    ResponseEntity<GoodsReceiptDetailResponse> create(@Valid @RequestBody GoodsReceiptCreateRequest r,
             @Parameter(description = "Client-generated UUID; repeat it when retrying the same create")
             @RequestHeader(name = "Idempotency-Key", required = false) UUID idempotencyKey) {
-        Created created = service.create(content(r),
+        Created created = service.create(r,
                 idempotencyKey);
-        GoodsReceiptDetail receipt = created.receipt();
+        GoodsReceiptDetailResponse receipt = created.receipt();
         ResponseEntity.BodyBuilder res = created.replayed() ? ResponseEntity.ok()
                 : ResponseEntity.status(HttpStatus.CREATED);
         return res.location(URI.create("/api/v1/goods-receipts/" + receipt.id()))
@@ -158,20 +159,13 @@ class GoodsReceiptController {
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_GRN_NOT_EDITABLE")
     @ApiResponse(responseCode = "422", description = "Business rules as when recording a note")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.grn.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<GoodsReceiptDetail> update(@PathVariable UUID id,
+    ResponseEntity<GoodsReceiptDetailResponse> update(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody GoodsReceiptCreateRequest r) {
-        GoodsReceiptDetail receipt = service.update(id, content(r), ifMatch);
+        GoodsReceiptDetailResponse receipt = service.update(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(receipt.version())).body(receipt);
-    }
-
-    private static GoodsReceiptService.NewReceipt content(GoodsReceiptCreateRequest r) {
-        return new GoodsReceiptService.NewReceipt(r.supplierId(), r.branchId(),
-                r.challanNo(), r.challanDate(), r.notes(),
-                r.lines().stream().map(l -> new GoodsReceiptService.NewLine(l.itemId(), l.batchNo(), l.mfgDate(),
-                        l.expiryDate(), l.mrp(), l.receivedQty(), l.freeQty(), l.shortQty(), l.excessQty(),
-                        l.damagedQty(), l.notes())).toList(), r.purchaseOrderIds());
     }
 
     @Operation(summary = "Cancel a goods received note",
@@ -183,55 +177,13 @@ class GoodsReceiptController {
     @ApiResponse(responseCode = "404", description = "PURCHASE_GRN_NOT_FOUND")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_GRN_NOT_CANCELLABLE")
     @ApiResponse(responseCode = "428", description = "COMMON_PRECONDITION_REQUIRED (no If-Match)")
+    @RequiresPermission("purchase.grn.manage")
     @PostMapping(path = "/{id}/cancel", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<GoodsReceiptDetail> cancel(@PathVariable UUID id,
+    ResponseEntity<GoodsReceiptDetailResponse> cancel(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
             @Valid @RequestBody GoodsReceiptCancelRequest r) {
-        GoodsReceiptDetail receipt = service.cancel(id, r.reason(), ifMatch);
+        GoodsReceiptDetailResponse receipt = service.cancel(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(receipt.version())).body(receipt);
     }
 
-    /** Limits follow goods_receipt (V202612031800); the number of lines is configuration, checked in the service. */
-    @Schema(name = "GoodsReceiptCreateRequest")
-    record GoodsReceiptCreateRequest(
-            @NotNull UUID supplierId,
-            @Schema(description = "Leave out when you work at one branch only") UUID branchId,
-            @Size(max = GoodsReceiptRules.CHALLAN_NO_MAX)
-            @Schema(description = "The supplier's delivery challan or bill number") String challanNo,
-            @Schema(description = "Not after today") LocalDate challanDate,
-            @Size(max = GoodsReceiptRules.NOTES_MAX) String notes,
-            @NotEmpty @Valid List<GoodsReceiptLineRequest> lines,
-            @Size(max = 100, message = "Choose fewer purchase orders.")
-            @Schema(description = "Issued orders of this supplier and branch that these goods are for; leave out for "
-                    + "a note without an order. The limit is in the options (maxOrders).") List<UUID> purchaseOrderIds) {
-    }
-
-    @Schema(name = "GoodsReceiptLineRequest")
-    record GoodsReceiptLineRequest(
-            @NotNull UUID itemId,
-            @NotNull @Size(min = 1, max = GoodsReceiptRules.BATCH_NO_MAX) String batchNo,
-            @Schema(description = "Not after today") LocalDate mfgDate,
-            @NotNull @Schema(description = "After mfgDate when that is given; a past date is recorded and flagged "
-                    + "expired") LocalDate expiryDate,
-            @NotNull @Pattern(regexp = GoodsReceiptRules.MRP_PATTERN, message = GoodsReceiptRules.MRP_MESSAGE)
-            @Schema(description = "Printed MRP, above 0, decimal text, e.g. \"125.5\"") String mrp,
-            @NotNull @Pattern(regexp = GoodsReceiptRules.QTY_PATTERN, message = GoodsReceiptRules.QTY_MESSAGE)
-            @Schema(description = "Decimal text, e.g. \"10\" or \"2.5\"") String receivedQty,
-            @Pattern(regexp = GoodsReceiptRules.QTY_PATTERN, message = GoodsReceiptRules.QTY_MESSAGE)
-            @Schema(description = "Free goods from the supplier; 0 when left out") String freeQty,
-            @Pattern(regexp = GoodsReceiptRules.QTY_PATTERN, message = GoodsReceiptRules.QTY_MESSAGE)
-            @Schema(description = "Quantity the supplier did not send; 0 when left out; not together with excessQty")
-            String shortQty,
-            @Pattern(regexp = GoodsReceiptRules.QTY_PATTERN, message = GoodsReceiptRules.QTY_MESSAGE)
-            @Schema(description = "Quantity sent over what was agreed; 0 when left out; not together with shortQty")
-            String excessQty,
-            @Pattern(regexp = GoodsReceiptRules.QTY_PATTERN, message = GoodsReceiptRules.QTY_MESSAGE)
-            @Schema(description = "Damaged pieces, part of receivedQty (at most receivedQty); 0 when left out")
-            String damagedQty,
-            @Size(max = GoodsReceiptRules.LINE_NOTES_MAX) String notes) {
-    }
-
-    @Schema(name = "GoodsReceiptCancelRequest")
-    record GoodsReceiptCancelRequest(@NotNull @Size(max = GoodsReceiptRules.REASON_MAX) String reason) {
-    }
 }

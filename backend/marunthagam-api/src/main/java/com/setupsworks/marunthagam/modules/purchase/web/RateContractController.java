@@ -1,22 +1,20 @@
 package com.setupsworks.marunthagam.modules.purchase.web;
 
 import java.net.URI;
-import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.web.Versions;
+import com.setupsworks.marunthagam.modules.purchase.dto.request.RateContractRequest;
+import com.setupsworks.marunthagam.modules.purchase.dto.response.RateContractResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.RateContractService;
-import com.setupsworks.marunthagam.modules.purchase.service.RateContractService.ContractInput;
-import com.setupsworks.marunthagam.modules.purchase.service.RateContractService.ContractView;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -32,22 +30,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Distributor rate contracts (PTY-14). Permissions in the service; tenant from the token only. */
+/** Distributor rate contracts (PTY-14). Permissions are checked here; tenant from the token only. */
 @RestController
 @RequestMapping(path = "/api/v1/rate-contracts", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Rate contracts", description = "What a distributor agreed for a medicine between two dates.")
+@RequiresPermission("purchase.ratecontract.view")
 class RateContractController {
-
-    record ContractRequest(@NotNull(message = "Choose a medicine.") UUID itemId, @Size(max = 14) String agreedRate,
-            @Size(max = 6) String discountPct, @Size(max = 10) String schemeBuy, @Size(max = 10) String schemeFree,
-            Integer creditDays, @NotNull(message = "Enter the start date.") LocalDate validFrom, LocalDate validTo,
-            @Size(max = 200) String notes) {
-
-        ContractInput input() {
-            return new ContractInput(itemId, agreedRate, discountPct, schemeBuy, schemeFree, creditDays, validFrom,
-                    validTo, notes);
-        }
-    }
 
     private final RateContractService service;
 
@@ -59,17 +47,18 @@ class RateContractController {
     @ApiResponse(responseCode = "200", description = "Up to 500, by medicine")
     @ApiResponse(responseCode = "404", description = "PARTY_SUPPLIER_NOT_FOUND (also another tenant's supplier)")
     @GetMapping
-    List<ContractView> listRateContracts(@RequestParam UUID supplierId) {
+    List<RateContractResponse> listRateContracts(@RequestParam UUID supplierId) {
         return service.list(supplierId);
     }
 
     @Operation(summary = "Add a rate contract")
     @ApiResponse(responseCode = "201", description = "Saved; ETag = the version")
     @ApiResponse(responseCode = "409", description = "PURCHASE_CONTRACT_OVERLAP")
+    @RequiresPermission("purchase.ratecontract.manage")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ContractView> createRateContract(@RequestParam UUID supplierId,
-            @Valid @RequestBody ContractRequest r) {
-        ContractView v = service.create(supplierId, r.input());
+    ResponseEntity<RateContractResponse> createRateContract(@RequestParam UUID supplierId,
+            @Valid @RequestBody RateContractRequest r) {
+        RateContractResponse v = service.create(supplierId, r);
         return ResponseEntity.created(URI.create("/api/v1/rate-contracts/" + v.id()))
                 .header(HttpHeaders.ETAG, Versions.etag(v.version())).body(v);
     }
@@ -77,20 +66,22 @@ class RateContractController {
     @Operation(summary = "Change a rate contract", description = "If-Match: its version. The medicine can't change.")
     @ApiResponse(responseCode = "200", description = "Saved")
     @ApiResponse(responseCode = "409", description = "COMMON_VERSION_CONFLICT, PURCHASE_CONTRACT_OVERLAP")
+    @RequiresPermission("purchase.ratecontract.manage")
     @PutMapping(path = "/{id}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    ResponseEntity<ContractView> changeRateContract(@PathVariable UUID id,
+    ResponseEntity<RateContractResponse> changeRateContract(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-            @Valid @RequestBody ContractRequest r) {
-        ContractView v = service.change(id, r.input(), ifMatch);
+            @Valid @RequestBody RateContractRequest r) {
+        RateContractResponse v = service.change(id, r, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.ok().header(HttpHeaders.ETAG, Versions.etag(v.version())).body(v);
     }
 
     @Operation(summary = "Remove a rate contract", description = "If-Match: its version.")
     @ApiResponse(responseCode = "204", description = "Removed")
+    @RequiresPermission("purchase.ratecontract.manage")
     @DeleteMapping("/{id}")
     ResponseEntity<Void> removeRateContract(@PathVariable UUID id,
             @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch) {
-        service.remove(id, ifMatch);
+        service.remove(id, Versions.fromIfMatch(ifMatch));
         return ResponseEntity.noContent().build();
     }
 }

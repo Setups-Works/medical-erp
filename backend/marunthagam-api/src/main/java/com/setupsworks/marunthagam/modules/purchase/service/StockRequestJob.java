@@ -2,7 +2,7 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 
 import java.util.UUID;
 
-import com.setupsworks.marunthagam.modules.purchase.repository.StockRequestStore;
+import com.setupsworks.marunthagam.modules.purchase.repository.StockRequestRepository;
 import com.setupsworks.marunthagam.security.TenantContext;
 
 import org.slf4j.Logger;
@@ -16,17 +16,17 @@ class StockRequestJob {
 
     private static final Logger log = LoggerFactory.getLogger(StockRequestJob.class);
 
-    private final StockRequestStore store;
+    private final StockRequestRepository requests;
     private final StockRequestService service;
 
-    StockRequestJob(StockRequestStore store, StockRequestService service) {
-        this.store = store;
+    StockRequestJob(StockRequestRepository requests, StockRequestService service) {
+        this.requests = requests;
         this.service = service;
     }
 
     @Scheduled(cron = "${meno.crm.stock-request.cron:0 */15 * * * *}", zone = "Asia/Kolkata")
     void run() {
-        for (UUID tenantId : TenantContext.callAsSystem(store::activeTenantIds)) {
+        for (UUID tenantId : TenantContext.callAsSystem(requests::findTenantsWaiting)) {
             try {
                 TenantContext.callAs(tenantId, null, service::checkTenant);
             } catch (RuntimeException e) {

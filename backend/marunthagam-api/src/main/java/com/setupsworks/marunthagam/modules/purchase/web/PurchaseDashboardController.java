@@ -1,7 +1,8 @@
 package com.setupsworks.marunthagam.modules.purchase.web;
 
+import com.setupsworks.marunthagam.modules.purchase.dto.response.PurchaseDashboardResponse;
 import com.setupsworks.marunthagam.modules.purchase.service.PurchaseDashboardService;
-import com.setupsworks.marunthagam.modules.purchase.service.PurchaseDashboardService.PurchaseDashboard;
+import com.setupsworks.marunthagam.security.RequiresPermission;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -12,10 +13,11 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Purchase dashboard (PUR-12, {@code purchase.dashboard.view}). Permission is checked in the service. */
+/** Purchase dashboard (PUR-12, {@code purchase.dashboard.view}). Permission is checked here. */
 @RestController
 @RequestMapping(path = "/api/v1/dashboard/purchase", produces = MediaType.APPLICATION_JSON_VALUE)
 @Tag(name = "Purchase dashboard", description = "Headline purchase numbers for the purchase dashboard.")
+@RequiresPermission("purchase.dashboard.view")
 class PurchaseDashboardController {
 
     private final PurchaseDashboardService service;
@@ -32,7 +34,7 @@ class PurchaseDashboardController {
     @ApiResponse(responseCode = "200", description = "The dashboard tiles")
     @ApiResponse(responseCode = "403", description = "COMMON_PERMISSION_DENIED")
     @GetMapping
-    PurchaseDashboard getPurchaseDashboard() {
+    PurchaseDashboardResponse getPurchaseDashboard() {
         return service.get();
     }
 }

@@ -3,14 +3,14 @@ package com.setupsworks.marunthagam.modules.purchase.service;
 import java.util.List;
 import java.util.UUID;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
 import com.setupsworks.marunthagam.modules.party.api.PartiesMerged;
 import com.setupsworks.marunthagam.modules.party.api.PartyLinkCounter;
-import com.setupsworks.marunthagam.modules.purchase.repository.PurchasePartyLinkStore;
-import com.setupsworks.marunthagam.modules.purchase.repository.SupplierOfferStore;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchasePartyLinkRepository;
+import com.setupsworks.marunthagam.modules.purchase.repository.SupplierOfferListRepository;
 
 import org.springframework.context.event.EventListener;
-import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
 /**
@@ -21,11 +21,11 @@ import org.springframework.stereotype.Component;
 @Component
 class PurchasePartyMergeListener implements PartyLinkCounter {
 
-    private final PurchasePartyLinkStore store;
-    private final SupplierOfferStore offers;
+    private final PurchasePartyLinkRepository links;
+    private final SupplierOfferListRepository offers;
 
-    PurchasePartyMergeListener(PurchasePartyLinkStore store, SupplierOfferStore offers) {
-        this.store = store;
+    PurchasePartyMergeListener(PurchasePartyLinkRepository links, SupplierOfferListRepository offers) {
+        this.links = links;
         this.offers = offers;
     }
 
@@ -34,24 +34,24 @@ class PurchasePartyMergeListener implements PartyLinkCounter {
         if (!"SUPPLIER".equals(e.kind())) {
             return;
         }
-        if (store.clashingInvoiceNumbers(e.tenantId(), e.keepId(), e.mergedId()) > 0) {
-            throw new MarunthagamException(HttpStatus.UNPROCESSABLE_ENTITY, "PARTY_MERGE_DOCUMENT_CLASH",
+        if (links.countClashingInvoiceNumbers(e.tenantId(), e.keepId(), e.mergedId()) > 0) {
+            throw new MarunthagamException(ErrorKind.RULE_VIOLATION, "PARTY_MERGE_DOCUMENT_CLASH",
                     "Both suppliers have a purchase invoice with the same supplier invoice number in the same financial "
                             + "year. Check for a double entry before merging them.");
         }
-        e.moved("purchase_invoice", "Purchase invoices", store.repointInvoices(e.tenantId(), e.keepId(), e.mergedId()));
-        e.moved("purchase_order", "Purchase orders", store.repointOrders(e.tenantId(), e.keepId(), e.mergedId()));
-        e.moved("goods_receipt", "Goods receipts", store.repointReceipts(e.tenantId(), e.keepId(), e.mergedId()));
-        e.moved("supplier_item_rate", "Supplier prices", store.repointRates(e.tenantId(), e.keepId(), e.mergedId()));
+        e.moved("purchase_invoice", "Purchase invoices", links.repointInvoices(e.tenantId(), e.keepId(), e.mergedId()));
+        e.moved("purchase_order", "Purchase orders", links.repointOrders(e.tenantId(), e.keepId(), e.mergedId()));
+        e.moved("goods_receipt", "Goods receipts", links.repointReceipts(e.tenantId(), e.keepId(), e.mergedId()));
+        e.moved("supplier_item_rate", "Supplier prices", links.repointRates(e.tenantId(), e.keepId(), e.mergedId()));
         e.moved("supplier_offer_list", "Distributor price lists", offers.repointSupplier(e.tenantId(), e.keepId(), e.mergedId()));
     }
 
     @Override
     public List<Link> count(UUID tenantId, UUID partyId) {
-        return List.of(new Link("purchase_invoice", "Purchase invoices", store.countInvoices(tenantId, partyId), true),
-                new Link("purchase_order", "Purchase orders", store.countOrders(tenantId, partyId), true),
-                new Link("goods_receipt", "Goods receipts", store.countReceipts(tenantId, partyId), true),
-                new Link("supplier_item_rate", "Supplier prices", store.countRates(tenantId, partyId), true),
-                new Link("supplier_offer_list", "Distributor price lists", offers.countSupplier(tenantId, partyId), true));
+        return List.of(new Link("purchase_invoice", "Purchase invoices", links.countInvoices(tenantId, partyId), true),
+                new Link("purchase_order", "Purchase orders", links.countOrders(tenantId, partyId), true),
+                new Link("goods_receipt", "Goods receipts", links.countReceipts(tenantId, partyId), true),
+                new Link("supplier_item_rate", "Supplier prices", links.countRates(tenantId, partyId), true),
+                new Link("supplier_offer_list", "Distributor price lists", offers.countByTenantIdAndSupplierId(tenantId, partyId), true));
     }
 }

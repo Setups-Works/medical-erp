@@ -6,9 +6,8 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.regex.Pattern;
 
+import com.setupsworks.marunthagam.common.error.ErrorKind;
 import com.setupsworks.marunthagam.common.error.MarunthagamException;
-
-import org.springframework.http.HttpStatus;
 
 /**
  * The money and quantity rules of a purchase order, kept free of Spring beans and the database so they unit-test
@@ -40,7 +39,7 @@ public final class PurchaseOrderRules {
     /** Parses a quantity; {@code field} (e.g. {@code lines[2].qty}) tells the screen which input to mark. */
     public static BigDecimal qty(String text, String field) {
         if (text == null || !QTY.matcher(text).matches() || new BigDecimal(text).signum() <= 0) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_QTY_INVALID", QTY_MESSAGE)
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_ORDER_QTY_INVALID", QTY_MESSAGE)
                     .setProperty("field", field);
         }
         return new BigDecimal(text).setScale(QTY_SCALE, RoundingMode.UNNECESSARY);
@@ -48,7 +47,7 @@ public final class PurchaseOrderRules {
 
     public static BigDecimal rate(String text, String field) {
         if (text == null || !RATE.matcher(text).matches()) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_RATE_INVALID", RATE_MESSAGE)
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_ORDER_RATE_INVALID", RATE_MESSAGE)
                     .setProperty("field", field);
         }
         return new BigDecimal(text).setScale(MONEY_SCALE, RoundingMode.UNNECESSARY);
@@ -65,7 +64,7 @@ public final class PurchaseOrderRules {
     /** The date the goods are wanted by may not be before the order date. */
     public static void checkExpectedDate(LocalDate expected, LocalDate docDate) {
         if (expected != null && expected.isBefore(docDate)) {
-            throw new MarunthagamException(HttpStatus.BAD_REQUEST, "PURCHASE_ORDER_EXPECTED_DATE_INVALID",
+            throw new MarunthagamException(ErrorKind.INVALID, "PURCHASE_ORDER_EXPECTED_DATE_INVALID",
                     "The expected date can't be before the order date.").setProperty("field", "expectedDate");
         }
     }

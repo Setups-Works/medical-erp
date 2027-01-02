@@ -1,23 +1,21 @@
 package com.setupsworks.marunthagam.modules.purchase.service;
 
-import java.sql.Date;
 import java.util.List;
 import java.util.UUID;
 
 import com.setupsworks.marunthagam.common.exit.ErasureTask;
+import com.setupsworks.marunthagam.modules.purchase.repository.PurchaseHistoryRepository;
 
-import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
-import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /** Nothing is deleted here: purchase bills are kept by law (PLT-37). */
 @Component
 class PurchaseErasureTask implements ErasureTask {
 
-    private final NamedParameterJdbcTemplate jdbc;
+    private final PurchaseHistoryRepository purchases;
 
-    PurchaseErasureTask(NamedParameterJdbcTemplate jdbc) {
-        this.jdbc = jdbc;
+    PurchaseErasureTask(PurchaseHistoryRepository purchases) {
+        this.purchases = purchases;
     }
 
     @Override
@@ -42,10 +40,8 @@ class PurchaseErasureTask implements ErasureTask {
 
     @Override
     public List<Retained> retained(UUID tenantId) {
-        return jdbc.query("select count(*) as n, max(doc_date) as newest from purchase_invoice where tenant_id = :t", new MapSqlParameterSource("t", tenantId), rs -> {
-            long n = rs.next() ? rs.getLong("n") : 0;
-            Date newest = n > 0 ? rs.getDate("newest") : null;
-            return n == 0 ? List.<Retained>of() : List.of(new Retained("GST_RECORDS", "Purchase bills", n, newest == null ? null : newest.toLocalDate()));
-        });
+        var kept = purchases.countKept(tenantId);
+        return kept.getCount() == 0 ? List.of()
+                : List.of(new Retained("GST_RECORDS", "Purchase bills", kept.getCount(), kept.getNewest()));
     }
 }
