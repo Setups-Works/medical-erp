@@ -166,7 +166,8 @@ export function createApiClient(config: ApiClientConfig) {
         signal: opts.signal,
       });
     } catch (e) {
-      if (e instanceof DOMException && e.name === "AbortError") throw e;
+      // By name, not `instanceof DOMException`: React Native may not have that class, and the check itself would then throw.
+      if (e && typeof e === "object" && "name" in e && e.name === "AbortError") throw e;
       throw new ApiError(0, { title: "Network error" });
     }
 
