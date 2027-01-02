@@ -1,4 +1,4 @@
-/* Words of the app's own phrase book (apps/web/src/locales/phrases.ts), copied as they are. Change them there first. */
+/* Words of the app's own phrase book (packages/ui/src/i18n/phrases.ts), copied as they are. Change them there first. */
 export const languages = [
   { code: "en", name: "English" },
   { code: "ta", name: "தமிழ்" },

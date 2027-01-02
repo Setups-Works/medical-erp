@@ -26,7 +26,8 @@ public class EditionService implements TenantEdition {
     private static final String RETAIL = "RETAIL";
     static final String WHOLESALE = "WHOLESALE";
 
-    public record MyEdition(String code, String label) {
+    /** {@code businessName}: the name given at sign-up, for the phone app's More screen. */
+    public record MyEdition(String code, String label, String businessName) {
     }
 
     private final CompanyRepository companies;
@@ -47,7 +48,8 @@ public class EditionService implements TenantEdition {
     public MyEdition mine() {
         String code = code();
         return new MyEdition(code, lookups.options(FirmService.EDITION_LIST).stream()
-                .filter(o -> o.code().equals(code)).map(LookupItem::label).findFirst().orElse(code));
+                .filter(o -> o.code().equals(code)).map(LookupItem::label).findFirst().orElse(code),
+                tenants.findById(TenantContext.requireTenantId()).map(Tenant::getName).orElse(null));
     }
 
     @Override

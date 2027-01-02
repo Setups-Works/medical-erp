@@ -61,6 +61,9 @@ class MyEditionIntegrationTest {
         business(retailer, "CHAIN");
         edition(retailer.bearer(), "RETAIL");
         mvc.perform(get(URL)).andExpect(status().isUnauthorized());
+        // The name given at sign-up, each business its own.
+        mvc.perform(get(URL).header("Authorization", retailer.bearer())).andExpect(jsonPath("$.businessName").value("edretail Medicals"));
+        mvc.perform(get(URL).header("Authorization", distributor.bearer())).andExpect(jsonPath("$.businessName").value("edwhole Medicals"));
 
         // A biller has no firm permission, still gets the edition, and lands on the billing page of the edition.
         lands(retailer, "/sales/pos");

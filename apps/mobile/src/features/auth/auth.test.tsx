@@ -6,6 +6,7 @@ import { Text } from "react-native";
 import { queryClient } from "@/api/queryClient";
 import { session } from "@/api/session";
 import { AccountScreen } from "@/features/account/AccountScreen";
+import { SignOutSection } from "@/features/account/SignOutSection";
 import { answer, json, keychain } from "../../../tests/support/phone";
 import { renderScreen } from "../../../tests/support/render";
 import { LoginScreen } from "./LoginScreen";
@@ -127,7 +128,7 @@ test("someone else can sign in on a locked phone, after a question", async () =>
 
 test("signing out clears this phone even without a connection", async () => {
   await session.start(answer(1), "owner@shop.example");
-  await show(<AccountScreen />);
+  await show(<SignOutSection />);
   queryClient.setQueryData(["someone's data"], 1);
   server.mockRejectedValue(new TypeError("Network request failed"));
   await press("Sign out");
@@ -139,7 +140,7 @@ test("signing out clears this phone even without a connection", async () => {
 
 test("sign out everywhere needs the server's answer", async () => {
   await session.start(answer(1), "owner@shop.example");
-  await show(<AccountScreen />);
+  await show(<SignOutSection />);
   server.mockRejectedValueOnce(new TypeError("Network request failed"));
   await press("Sign out everywhere");
   await press("Sign out of all devices");

@@ -14,9 +14,11 @@ import EyeOff from "lucide-react-native/icons/eye-off";
 import Fingerprint from "lucide-react-native/icons/fingerprint-pattern";
 import Info from "lucide-react-native/icons/info";
 import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
+import Languages from "lucide-react-native/icons/languages";
 import Lock from "lucide-react-native/icons/lock";
 import LogOut from "lucide-react-native/icons/log-out";
 import Menu from "lucide-react-native/icons/menu";
+import Monitor from "lucide-react-native/icons/monitor";
 import Minus from "lucide-react-native/icons/minus";
 import Pill from "lucide-react-native/icons/pill";
 import Plus from "lucide-react-native/icons/plus";
@@ -25,7 +27,9 @@ import Receipt from "lucide-react-native/icons/receipt";
 import Scan from "lucide-react-native/icons/scan-line";
 import Search from "lucide-react-native/icons/search";
 import ShoppingCart from "lucide-react-native/icons/shopping-cart";
+import Smartphone from "lucide-react-native/icons/smartphone";
 import Store from "lucide-react-native/icons/store";
+import Sun from "lucide-react-native/icons/sun-moon";
 import Truck from "lucide-react-native/icons/truck";
 import Upload from "lucide-react-native/icons/upload";
 import User from "lucide-react-native/icons/user-round";
@@ -66,10 +70,12 @@ const ICONS = {
   fingerprint: Fingerprint,
   info: Info,
   "layout-dashboard": LayoutDashboard,
+  languages: Languages,
   lock: Lock,
   "log-out": LogOut,
   menu: Menu,
   minus: Minus,
+  monitor: Monitor,
   pill: Pill,
   plus: Plus,
   printer: Printer,
@@ -77,7 +83,9 @@ const ICONS = {
   scan: Scan,
   search: Search,
   "shopping-cart": ShoppingCart,
+  smartphone: Smartphone,
   store: Store,
+  "sun-moon": Sun,
   truck: Truck,
   upload: Upload,
   user: User,

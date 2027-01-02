@@ -23,8 +23,9 @@ export type HomeDeliveries = { out: number; delivered: number; boxes?: number; s
  */
 const COPIES = {
   /** What this person may do. The server still checks every call. */
-  me: { keep: (m: MeResponse) => pick(m, ["permissions"]) },
-  edition: { keep: (e: Response<"/api/v1/me/edition", "get">) => pick(e, ["code"]) },
+  me: { keep: (m: MeResponse) => pick(m, ["permissions", "roles"]) },
+  edition: { keep: (e: Response<"/api/v1/me/edition", "get">) => pick(e, ["code", "businessName"]) },
+  language: { keep: (l: Response<"/api/v1/me/language", "get">) => pick(l, ["language", "own", "choices"]) },
   medicines: { keep: (items: ItemSummary[]) => items.map((i) => pick(i, ["id", "code", "name", "composition", "packLabel", "manufacturerName", "schedule", "scheduleLabel", "rxRequired"])) },
   customers: { keep: (list: (Customer & { due?: string })[]) => list.map((c) => pick(c, ["id", "code", "name", "phone", "due"])) },
   homeOverview: { keep: (o: Response<"/api/v1/dashboard/home/overview", "get">) => ({ kpis: (o.kpis ?? []).map((k) => pick(k, ["key", "value", "change"])), days: (o.days ?? []).map((d) => pick(d, ["date", "sales"])) }) },
@@ -93,6 +94,9 @@ export const withCopy =
       throw e;
     }
   };
+
+/** After a change the server accepted: what is read without a connection must not be the answer from before. */
+export const saveCopy = <N extends Name>(name: N, data: Given<N>) => write(name, (COPIES[name].keep as (d: Given<N>) => Kept<N>)(data), place()).catch(() => undefined);
 
 /** Only the signed-in person's copies stay; after signing out none. */
 export async function dropCopiesOfOthers() {

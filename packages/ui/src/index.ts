@@ -1,5 +1,5 @@
 export { cn } from "./cn";
-export { phraseKey, setDictionary, translate, type Dictionary } from "./i18n/translate";
+export { phraseKey, readColumn, setDictionary, SOURCE_LANGUAGE, translate, type Dictionary } from "./i18n/translate";
 export { Button, type ButtonProps } from "./components/button";
 export { Input, PasswordInput, Textarea, Checkbox, controlClass, type InputProps } from "./components/input";
 export { Field, FieldGroup } from "./components/field";
@@ -12,6 +12,7 @@ export { Card, Badge, Callout, Skeleton, Wordmark, Progress, PageHeader, EmptySt
 export { Kbd } from "./components/kbd";
 export { useKeyText } from "./components/useKeyText";
 export { formatKeys, isMac } from "./keys";
+export { deviceName } from "./sessions";
 export { Popover, PopoverAnchor, PopoverClose, PopoverContent, PopoverTrigger } from "./components/popover";
 export { DataList, FilterBar, Pagination, SearchInput, pageRangeText, type DataColumn } from "./components/list";
 export { Icon, type IconName } from "./icons/icon";

@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { NAV_ITEMS } from "@/config/nav.generated";
-import { readColumn } from "@/features/language/dictionary";
-import { PHRASES } from "@/locales/phrases";
-import { phraseKey } from "@marunthagam/ui";
+import { phraseKey, readColumn } from "@marunthagam/ui";
+import { PHRASES } from "@marunthagam/ui/phrases";
 
 describe("the phrase book", () => {
   const [head = "", ...lines] = PHRASES.trim().split("\n");

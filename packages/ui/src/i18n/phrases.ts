@@ -1,6 +1,7 @@
 /**
  * The phrase book of the screens (PLT-18): English | Tamil | Hindi, one phrase a line. The first line names the columns by language
  * code, so a new language is a new column here and a row in the `language` option list. A missing phrase shows in English.
+ * The web and the phone app share it; words only the app has are in apps/mobile/src/language/phrases.ts.
  * Written by an AI and not yet read by a native speaker. Leave out a word that means two things on two screens ("Open", "Returns").
  */
 export const PHRASES = `en|ta|hi

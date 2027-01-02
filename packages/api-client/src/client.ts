@@ -94,6 +94,8 @@ export type ApiClientConfig = {
   getBranchId?: () => string | null;
   /** The id of the registered counter device the app runs on (the desktop app); sent as X-Meno-Device. */
   getDeviceId?: () => string | null;
+  /** What the phone app calls itself in the person's list of sign-ins. A browser says it by itself. */
+  userAgent?: string;
   fetch?: typeof fetch;
   /**
    * false for the platform (Marunthagam staff) client: its tokens have no refresh cookie, and a tenant refresh must never
@@ -147,6 +149,7 @@ export function createApiClient(config: ApiClientConfig) {
   async function send(method: Method, path: string, opts: RequestOptions<unknown>, retried: boolean): Promise<unknown> {
     if (refreshing && !NO_REFRESH.has(path) && !config.getAccessToken() && config.isSignedIn?.()) await refreshing;
     const headers = new Headers({ Accept: opts.accept ?? "application/json, application/problem+json" });
+    if (config.userAgent) headers.set("User-Agent", config.userAgent);
     const token = config.getAccessToken();
     if (token) headers.set("Authorization", `Bearer ${token}`);
     // The registered counter device this app runs on (PLT-35 device binding); the server only asks for it when the business switched binding on.

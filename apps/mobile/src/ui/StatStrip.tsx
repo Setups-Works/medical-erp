@@ -1,3 +1,4 @@
+import { translate } from "@marunthagam/ui/i18n";
 import { Pressable, StyleSheet, useWindowDimensions } from "react-native";
 import { useTheme } from "@/theme/ThemeProvider";
 import { Card } from "./Card";
@@ -23,7 +24,7 @@ export function StatStrip({ stats }: { stats: readonly Stat[] }) {
             accessibilityRole={s.onPress ? "button" : undefined}
             disabled={!s.onPress}
             onPress={s.onPress}
-            accessibilityLabel={`${s.label}: ${s.value ?? "loading"}${s.hint ? `, ${s.hint}` : ""}`}
+            accessibilityLabel={`${translate(s.label)}: ${s.value ?? "loading"}${s.hint ? `, ${s.hint}` : ""}`}
             style={({ pressed }) => [
               styles.cell,
               { width: across === 1 || (last && i % 2 === 0) ? "100%" : "50%", borderColor: colors.line },

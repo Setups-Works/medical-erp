@@ -61,7 +61,7 @@ export const MENU: readonly MenuEntry[] = [
 ];
 
 /** For every signed-in person. */
-const EVERYONE = ["/", "/home", "/more", "/account"];
+const EVERYONE = ["/", "/home", "/more", "/account", "/devices"];
 /** Home and More take the first and last place. */
 const IN_BAR = 3;
 
@@ -94,4 +94,4 @@ export function accessTo(path: string, has: Has, edition: Edition): "open" | "de
  * The files in `app/(app)`, as the router names them. The router shows nothing for a file that is not listed here;
  * `menuFiles.test.js` fails when one is missing.
  */
-export const SCREENS = ["index", "home", "more", "account", "setup", "[...screen]"];
+export const SCREENS = ["index", "home", "more", "account", "devices", "setup", "[...screen]"];

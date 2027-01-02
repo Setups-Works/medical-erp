@@ -1,6 +1,6 @@
 "use client";
 
-import { Badge, Button, Callout, Card, Skeleton, formatInstantInZone } from "@marunthagam/ui";
+import { Badge, Button, Callout, Card, Skeleton, deviceName, formatInstantInZone } from "@marunthagam/ui";
 import { problemMessage } from "@/lib/problem";
 import { useEndOtherSessions, useEndSession, useSignInSessions } from "../sessionQueries";
 
@@ -32,7 +32,7 @@ export function SessionsCard() {
             <li key={s.id} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-center sm:gap-3" data-testid="session-row">
               <div className="min-w-0 flex-1">
                 <p className="flex flex-wrap items-center gap-2 text-[13.5px] text-ink">
-                  <span className="truncate">{s.device || "Unknown browser"}</span>
+                  <span className="truncate" title={s.device}>{deviceName(s.device)}</span>
                   {s.current && <Badge tint="green">This session</Badge>}
                 </p>
                 <p className="text-[12.5px] text-ink-3">
@@ -41,7 +41,7 @@ export function SessionsCard() {
                 </p>
               </div>
               {!s.current && (
-                <Button variant="ghost" size="sm" loading={end.isPending && end.variables === s.id} onClick={() => end.mutate(s.id ?? "")} aria-label={`Sign out ${s.device || "session"}`}>
+                <Button variant="ghost" size="sm" loading={end.isPending && end.variables === s.id} onClick={() => end.mutate(s.id ?? "")} aria-label={`Sign out ${deviceName(s.device)}`}>
                   Sign out
                 </Button>
               )}

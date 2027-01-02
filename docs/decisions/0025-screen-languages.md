@@ -15,9 +15,10 @@ PLT-18 asks for Tamil and Hindi beside English. The web app has some 5,000 Engli
 ## Decision (proposed)
 Option 3.
 
-- `apps/web/src/locales/phrases.ts` holds one line per phrase: English, Tamil, Hindi. A phrase that is missing shows in English.
+- `packages/ui/src/i18n/phrases.ts` holds one line per phrase: English, Tamil, Hindi. A phrase that is missing shows in English.
 - With English chosen the book isn't loaded and each element costs one check.
 - Changing the language draws the app again.
+- The phone app (ADR-0036) works the same way with the same book (`apps/mobile/src/language`). Words only the app has are in its own `phrases.ts`. It remembers the last language, so it opens in it without a connection.
 - The business has a language (`tenant.language`) and each person may choose their own (`user_language`).
 - Bills, dosage and barcode labels, cheques, delivery challans and the schedule registers stay in English: their files opt out with `/** @jsxImportSource react */`.
 

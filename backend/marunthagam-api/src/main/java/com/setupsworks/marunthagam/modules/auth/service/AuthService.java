@@ -222,14 +222,14 @@ public class AuthService {
         log.info("User {} signed out of all devices ({} sessions revoked)", userId, revoked);
     }
 
-    /** A signed-in browser or desktop app of the person (PLT-11). */
+    /** A signed-in browser, desktop app or phone app of the person (PLT-11). */
     @io.swagger.v3.oas.annotations.media.Schema(name = "SignInSession")
     public record Session(UUID id, String device, String ip, java.time.Instant signedInAt, java.time.Instant lastUsedAt, boolean current) {
     }
 
     @Transactional(readOnly = true)
-    public java.util.List<Session> sessions(UUID userId, String currentRefreshToken) {
-        UUID current = currentRefreshToken == null || currentRefreshToken.isBlank() ? null
+    public java.util.List<Session> sessions(UUID userId, UUID currentSession, String currentRefreshToken) {
+        UUID current = currentSession != null ? currentSession : currentRefreshToken == null || currentRefreshToken.isBlank() ? null
                 : refreshTokens.findByTokenHash(hash(currentRefreshToken)).map(RefreshToken::getFamilyId).orElse(null);
         return refreshTokens.findLive(userId, clock.instant()).stream()
                 .map(t -> new Session(t.getFamilyId(), t.getUserAgent(), t.getCreatedByIp(),

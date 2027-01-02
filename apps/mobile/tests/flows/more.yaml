@@ -1,0 +1,50 @@
+appId: host.exp.Exponent
+name: More has the rest of the menu, the person's own choices, and where they are signed in
+---
+- runFlow: parts/open.yaml
+- runFlow:
+    file: parts/sign-in.yaml
+    env:
+      WHO: owner
+- runFlow: parts/signed-in.yaml
+- tapOn: "More"
+- assertVisible: "Kavya Test.*Owner · Sample Medicals"
+- assertVisible: "Suppliers.*"
+
+# Dark and back.
+- scrollUntilVisible:
+    element: "Light or dark.*"
+    centerElement: true
+- tapOn: "Light or dark.*"
+- tapOn: "Dark"
+- assertVisible: "Light or dark.*Dark"
+- tapOn: "Light or dark.*"
+- tapOn: "Same as the phone"
+
+# Another language draws everything again, and the choice stays.
+- tapOn: "Language.*"
+- tapOn: "தமிழ்"
+- extendedWaitUntil:
+    visible: "முகப்பு"
+    timeout: 10000
+- scrollUntilVisible:
+    element: "மொழி.*"
+    centerElement: true
+- tapOn: "மொழி.*"
+- tapOn: "English"
+- extendedWaitUntil:
+    visible: "Home"
+    timeout: 10000
+
+# Sign an old computer out.
+- scrollUntilVisible:
+    element: "Where you are signed in.*"
+    centerElement: true
+- tapOn: "Where you are signed in.*"
+- assertVisible: "Marunthagam app on iPhone.*"
+- tapOn: "Sign out Chrome on Windows"
+- assertNotVisible: "Chrome on Windows.*"
+- tapOn: "Sign out all other sessions"
+- assertNotVisible: "Firefox on Linux.*"
+- assertVisible: "Marunthagam app on iPhone.*"
+- runFlow: parts/sign-out.yaml

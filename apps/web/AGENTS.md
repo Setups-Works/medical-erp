@@ -582,7 +582,7 @@ Balance -> ledger -> entry -> voucher -> document: the finance dashboard's cash 
 `/help/training` is `features/training`: `MyLessons` (cards, progress, `CertificateCard`), `LessonSheet` (steps, quiz, marks from the server) and `StaffProgress` (`identity.user.view`). `CertificatePrint` prints through `PrintOnly` and stays in English. Lesson text comes from the API and is not in the phrase book.
 
 ## Screen languages (PLT-18, ADR-0025)
-Write screens in plain English as before. JSX is compiled against `@marunthagam/ui/jsx-runtime`, which translates whole phrases with `src/locales/phrases.ts` when the person chose another language (`features/language`). For a new screen add its phrases there, all columns, one line each. Keep a phrase whole (`"Bill saved"`, not `"Bill " + word`). A file that prints a legal paper starts with `/** @jsxImportSource react */`; `translate="no"` keeps one element in English.
+Write screens in plain English as before. JSX is compiled against `@marunthagam/ui/jsx-runtime`, which translates whole phrases with `packages/ui/src/i18n/phrases.ts` when the person chose another language (`features/language`). For a new screen add its phrases there, all columns, one line each. Keep a phrase whole (`"Bill saved"`, not `"Bill " + word`). A file that prints a legal paper starts with `/** @jsxImportSource react */`; `translate="no"` keeps one element in English.
 
 ## AI assistant (AIA-01, AIA-08, AIA-10)
 `features/assistant`: `/assistant` (`AssistantScreen`: suggestions, thread, figures as tables in `AnswerCard`, ratings; disabled offline) and `/admin/assistant` (`AssistantSettingsScreen`: notice and consent, switch, party names, daily quota, usage).
