@@ -1,18 +1,22 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Ban, Bug, Check, ChevronDown, Copy, ExternalLink, Minus } from "lucide-react";
+import { ArrowLeft, ArrowRight, Ban, Bug, Check, ChevronDown, Copy, ExternalLink, Minus, Play } from "lucide-react";
 import { formatDistanceToNowStrict } from "date-fns";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Badge, Button, Progress, Skeleton } from "@/components/ui";
 import { cn } from "@/lib/cn";
-import { refresh } from "@/lib/client";
+import { api, refresh } from "@/lib/client";
 import type { QaResult, QaRow, QaState } from "@/lib/qa";
 import type { QaCase } from "@/lib/qa-cases";
 import type { UserT } from "@/lib/types";
+import type { Attachment, Draft } from "@/lib/qa-send";
+import { RequestForm } from "./request-form";
+import { RUNNABLE, bugText, firstOf, nextDraft, pretty, runCheck, type Outcome } from "./sender";
+import { TestAccount } from "./test-account";
 import { ResultDialog, type Report } from "./result-dialog";
-import { DEFAULT_SITE, STATE, count, loadSite, postQa, stateOf, useQaTarget } from "./shared";
+import { DEFAULT_SITE, STATE, count, loadSite, postQa, stateOf, useQaAccounts, useQaTarget } from "./shared";
 import { TesterPicker } from "./tester-picker";
 
 /** Testing one page, endpoint or flow: its checks one after another, each with steps, what should happen and the result. */
@@ -23,6 +27,48 @@ export function Runner({ row, state, users, related, next, onOpen, onBack }: { r
   const [busy, setBusy] = useState(false);
   const [site, setSite] = useState(DEFAULT_SITE);
   useEffect(() => setSite(loadSite()), []);
+
+  const { data: accounts } = useQaAccounts();
+  const spec = target?.request;
+  const ready2send = !!accounts?.A && !!accounts.B;
+  const [draft, setDraft] = useState<Draft | null>(null);
+  const [fillError, setFillError] = useState("");
+  const [file, setFile] = useState<Attachment>();
+  const [outcomes, setOutcomes] = useState<Record<string, Outcome>>({});
+  const [running, setRunning] = useState("");
+
+  async function refill() {
+    setFillError("");
+    setDraft(null);
+    try {
+      setDraft(await api<Draft>("/api/qa/fill", { method: "POST", json: { key: row.key } }));
+    } catch (e) {
+      setFillError(e instanceof Error ? e.message : "Couldn’t fill in the request.");
+    }
+  }
+  useEffect(() => {
+    if (spec && ready2send) void refill();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [row.key, !!spec, ready2send]);
+
+  /** Sends the checks one after another; the one that changes data goes last, so the others still find the record. */
+  async function run(checks: QaCase[]) {
+    if (!spec || !draft) return;
+    const both = checks.some((x) => x.id === "repeat");
+    const order = checks.filter((x) => !(both && x.id === "ok")).sort((a, b) => Number(a.id === "ok" || a.id === "repeat") - Number(b.id === "ok" || b.id === "repeat"));
+    try {
+      for (const check of order) {
+        setRunning(check.id);
+        const o = await runCheck(row.key, spec, check.id, draft, file);
+        setOutcomes((all) => ({ ...all, [check.id]: o, ...(check.id === "repeat" && checks.length > 1 ? { ok: firstOf(o, spec) } : {}) }));
+        if (spec.method !== "GET" && (check.id === "ok" || check.id === "repeat")) setDraft((d) => d && nextDraft(d, o.replies[0]));
+      }
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Couldn’t send it.");
+    } finally {
+      setRunning("");
+    }
+  }
 
   const results = new Map((state?.results ?? []).map((r) => [r.caseId, r]));
   const waiting = (id: string) => ["none", "again"].includes(stateOf(results.get(id)));
@@ -106,16 +152,26 @@ export function Runner({ row, state, users, related, next, onOpen, onBack }: { r
         </div>
       </section>
 
-      {target?.curl && (
-        <section className="card mb-4 p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <h3 className="text-[13.5px] font-medium">Sample request</h3>
-            <Button onClick={() => navigator.clipboard.writeText(`API=${site.api || DEFAULT_SITE.api}\n${target.curl}`).then(() => toast.success("Copied. Set TOKEN first, then paste it in the terminal."), () => toast.error("Couldn’t copy. Select the text instead."))}>
-              <Copy className="size-3.5" /> Copy request
+      {row.kind !== "endpoint" && <div className="mb-4"><TestAccount compact /></div>}
+      {spec && accounts && !ready2send && <div className="mb-4"><TestAccount /></div>}
+      {spec && ready2send && (
+        <RequestForm
+          spec={spec}
+          draft={draft}
+          error={fillError}
+          running={running !== ""}
+          file={file}
+          onChange={setDraft}
+          onFile={setFile}
+          onMake={spec.maker ? () => onOpen(spec.maker!) : undefined}
+          onRefill={() => void refill()}
+          onRunAll={() => void run(target.cases.filter((x) => RUNNABLE.has(x.id)))}
+          extra={
+            <Button variant="ghost" onClick={() => navigator.clipboard.writeText(`API=${site.api || DEFAULT_SITE.api}\n${target.curl ?? ""}`).then(() => toast.success("Copied. Set TOKEN first, then paste it in the terminal."), () => toast.error("Couldn’t copy."))}>
+              <Copy className="size-3.5" /> Copy for terminal
             </Button>
-          </div>
-          <pre className="max-h-80 overflow-auto rounded-ctl bg-sunken p-3 font-mono text-[11.5px] leading-relaxed">{target.curl}</pre>
-        </section>
+          }
+        />
       )}
 
       {error && <p className="card p-4 text-[13px] text-critical">{(error as Error).message}</p>}
@@ -135,6 +191,11 @@ export function Runner({ row, state, users, related, next, onOpen, onBack }: { r
                   </span>
                   <span className="text-[12px] text-ink-3">{check.type}</span>
                 </span>
+                {outcomes[check.id] && (
+                  <Badge tint={outcomes[check.id].good ? "green" : "red"} className="shrink-0">
+                    {outcomes[check.id].good ? "As expected" : "Different"}
+                  </Badge>
+                )}
                 <Badge tint={STATE[s].tint} className="shrink-0">
                   {STATE[s].label}
                 </Badge>
@@ -155,6 +216,11 @@ export function Runner({ row, state, users, related, next, onOpen, onBack }: { r
                       </ul>
                     </div>
                   </div>
+                  {outcomes[check.id] && <Answer outcome={outcomes[check.id]} />}
+                  {(check.id === "ok" || check.id === "repeat") && outcomes[check.id] && !outcomes[check.id].good && [400, 404, 409, 422].includes(outcomes[check.id].replies[0].status) && (
+                    <p className="at-amber tint mt-3 rounded-ctl px-3 py-2 text-[13px]">This may not be a bug: the API refused a value. Correct what the answer names in the request above, or make the record it needs, and send again. Report a bug only if a correct request is refused.</p>
+                  )}
+                  {spec && !RUNNABLE.has(check.id) && <p className="mt-4 text-[13px] text-ink-3">This one needs a staff member without the permission, so it can’t be sent from here.</p>}
                   {r && (
                     <p className="mt-4 rounded-ctl bg-sunken px-3 py-2 text-[13px] text-ink-2">
                       <span className="font-medium text-ink">{STATE[r.status].label}</span> by {users.find((u) => u.id === r.tester)?.name ?? "someone"}, {formatDistanceToNowStrict(new Date(r.at))} ago.{" "}
@@ -167,6 +233,11 @@ export function Runner({ row, state, users, related, next, onOpen, onBack }: { r
                     </p>
                   )}
                   <div className="mt-4 flex flex-wrap gap-2">
+                    {spec && ready2send && RUNNABLE.has(check.id) && (
+                      <Button disabled={!draft || running !== ""} onClick={() => void run([check])}>
+                        <Play className="size-3.5" /> {running === check.id ? "Sending…" : "Send"}
+                      </Button>
+                    )}
                     <Button variant="primary" disabled={busy} onClick={() => void quick(check)}>
                       <Check className="size-4" /> OK
                     </Button>
@@ -221,10 +292,28 @@ export function Runner({ row, state, users, related, next, onOpen, onBack }: { r
           users={users}
           owner={owner?.id}
           existing={results.get(ask.check.id)?.task?.number}
+          draft={ask.kind === "bug" && outcomes[ask.check.id] && !outcomes[ask.check.id].good ? bugText(outcomes[ask.check.id]) : ""}
           onClose={() => setAsk(null)}
           onSave={(report) => save(ask.check, ask.kind, report)}
         />
       )}
+    </div>
+  );
+}
+
+/** What came back, under what was sent and how it compares. */
+function Answer({ outcome }: { outcome: Outcome }) {
+  return (
+    <div className="mt-4">
+      <p className="text-[13px]">
+        <span className={cn("font-medium", outcome.good ? "text-success" : "text-critical")}>{outcome.good ? "As expected." : "Different from expected."}</span> {outcome.summary}
+      </p>
+      <p className="break-all font-mono text-[12px] text-ink-3">{outcome.sent}</p>
+      {outcome.replies.map((r, i) => (
+        <pre key={i} className="mt-2 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-ctl bg-sunken p-3 font-mono text-[11.5px] leading-relaxed">
+          {`${r.status} · ${r.ms} ms\n${pretty(r.body)}`}
+        </pre>
+      ))}
     </div>
   );
 }

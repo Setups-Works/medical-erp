@@ -36,9 +36,29 @@ const BY_NAME = [
   [/stateCode/i, "33"],
   [/password/i, "<password>"],
   [/token|secret|otp|apiKey/i, "<secret>"],
+  [/^expiry$/i, "12/2030"],
+  [/^(free)?qty$|quantity/i, "1"],
   [/reason|note|remark|comment/i, "QA test"],
 ];
+/** A value the contract's own pattern accepts: the usual one, a word the pattern lists, or a common shape. */
+const SHAPES = ["1", "10.00", "10:00", "QA-TEST", "QATEST", "QA_TEST", "qa_test", "9000000001", "600001", "33", "123456789012", "998800", "30049099", "Q1"];
+function fitting(pattern, value) {
+  let re;
+  try {
+    re = new RegExp(`^(?:${pattern.replace("(?i)", "").replaceAll("\\p{Cntrl}", "\\x00-\\x1f")})$`);
+  } catch {
+    return value;
+  }
+  const words = pattern.replace(/^\(\?i\)/, "").replace(/[\^$()?]/g, "").split("|").filter((w) => /^[\w-]+$/.test(w));
+  return [value, ...words, ...SHAPES].find((v) => v && re.test(v)) ?? value;
+}
+const PLACEHOLDER = /^QA tes/;
 function sample(schema, name = "", depth = 0) {
+  const s = deref(schema);
+  const v = plainSample(s, name, depth);
+  return s.pattern && typeof v === "string" && !/^[<{]/.test(v) ? fitting(s.pattern, v) : v;
+}
+function plainSample(schema, name = "", depth = 0) {
   const s = deref(schema);
   if (s.example !== undefined) return s.example;
   if (s.enum) return s.enum[0];
@@ -48,7 +68,10 @@ function sample(schema, name = "", depth = 0) {
   if (type === "array") return depth > 3 ? [] : [sample(s.items, name, depth + 1)];
   if (type === "object" || s.properties) {
     if (depth > 3) return {};
-    return Object.fromEntries(Object.entries(s.properties ?? {}).map(([k, v]) => [k, sample(v, k, depth + 1)]));
+    const all = Object.entries(s.properties ?? {}).map(([k, v]) => [k, sample(v, k, depth + 1)]);
+    // Inside a line or an address, an optional field nobody has a real value for is better left out
+    const needed = new Set(s.required ?? []);
+    return Object.fromEntries(depth === 0 || !needed.size ? all : all.filter(([k, v]) => needed.has(k) || !PLACEHOLDER.test(String(v))));
   }
   if (type === "boolean") return false;
   if (type === "integer" || type === "number") return Math.max(s.minimum ?? 1, 1);
@@ -86,6 +109,8 @@ for (const [route, item] of Object.entries(api.paths)) {
       required: json ? (deref(json).required ?? []) : [],
       body: json ? sample(json) : null,
       upload: !json && Object.keys(content).length > 0,
+      // The form field that takes the file, and the other fields of the form
+      form: Object.entries(deref(content["multipart/form-data"]?.schema).properties ?? {}).map(([k, v]) => ({ name: k, file: deref(v).format === "binary" })),
       ok: ok.length ? ok : ["200"],
     });
   }
