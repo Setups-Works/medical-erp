@@ -90,7 +90,7 @@ apps/mobile/
 
 ## MF-02 Design kit
 
-1. Write `scripts/mobile/build-tokens.mjs`: read `packages/ui/src/tokens/tokens.css`, write `src/theme/tokens.ts` with light and dark values. React Native cannot read `color-mix()`, so work those out in the script. Add `--check` for CI.
+1. Write `scripts/mobile/build-tokens.mjs`: read `packages/ui/src/tokens/tokens.css`, write `src/theme/tokens.ts` with light and dark values. React Native cannot read `color-mix()`, so work those out in the script. Add `--check` for CI. Commands: `pnpm gen:tokens`, `pnpm check:tokens`.
 2. Build the parts listed in the Hub card. Read the web part of the same name first and keep its names and variants.
 3. A status is a dot and a word, as in `StatusText`. Amounts use tabular figures.
 4. Follow the phone's text size. Rows grow; text is not cut off.

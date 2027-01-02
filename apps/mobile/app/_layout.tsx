@@ -1,17 +1,42 @@
 import { QueryClientProvider } from "@tanstack/react-query";
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
+import { useFonts } from "expo-font";
+import { DarkTheme, DefaultTheme, ThemeProvider as NavigationTheme, SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useColorScheme } from "react-native";
+import { useEffect } from "react";
 import { queryClient } from "@/api/queryClient";
+import { ThemeProvider, useTheme } from "@/theme/ThemeProvider";
+import { fontFiles } from "@/theme/fonts";
+import { ToastProvider } from "@/ui";
+
+void SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
-  const dark = useColorScheme() === "dark";
+  const [loaded, failed] = useFonts(fontFiles);
+  const ready = loaded || !!failed; // without our fonts the phone's own font is used, which is better than no app
+  useEffect(() => {
+    if (ready) SplashScreen.hide();
+  }, [ready]);
+  if (!ready) return null;
   return (
     <QueryClientProvider client={queryClient}>
-      <ThemeProvider value={dark ? DarkTheme : DefaultTheme}>
-        <StatusBar style="auto" />
-        <Stack screenOptions={{ headerShown: false }} />
+      <ThemeProvider>
+        <ToastProvider>
+          <Screens />
+        </ToastProvider>
       </ThemeProvider>
     </QueryClientProvider>
+  );
+}
+
+function Screens() {
+  const { colors, isDark } = useTheme();
+  const base = isDark ? DarkTheme : DefaultTheme;
+  // The colour behind a screen while it slides in.
+  const navigation = { ...base, colors: { ...base.colors, primary: colors.accent, background: colors.paper, card: colors.raised, text: colors.ink, border: colors.line } };
+  return (
+    <NavigationTheme value={navigation}>
+      <StatusBar style="auto" />
+      <Stack screenOptions={{ headerShown: false }} />
+    </NavigationTheme>
   );
 }

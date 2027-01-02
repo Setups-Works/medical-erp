@@ -8,6 +8,8 @@
     "gen:api": "node scripts/gen-api.mjs --skip-export",
     "gen:api:all": "node scripts/gen-api.mjs",
     "check:api": "node scripts/gen-api.mjs --check --skip-export",
+    "gen:tokens": "node scripts/mobile/build-tokens.mjs",
+    "check:tokens": "node scripts/mobile/build-tokens.mjs --check",
     "check:design": "node scripts/design/check-design.mjs",
     "check:hardcode": "node scripts/guards/check-hardcode.mjs",
     "check:hygiene": "node scripts/guards/check-repo-hygiene.mjs",

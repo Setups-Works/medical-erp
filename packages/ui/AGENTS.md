@@ -9,7 +9,7 @@ src/components/  shadcn new-york components adapted to tokens (button, input, se
                  segmented, page-header; toasts are sonner in apps/web). display (StatStrip = the KPI figures row, StatusText = dot + status word). Not built yet: sheet, filter-pill
 src/patterns/    ListPage, FormPage, ReportPage, DocumentGrid (+ gridNav.ts, the pure keyboard rules)
 src/icons/       Icon component mapping names → lucide
-src/format.ts    formatMoney (en-IN, ₹), formatQty, formatDate, formatExpiry (MM/yy)
+src/format.ts    (also `@marunthagam/ui/format`, for the phone app: keep it free of React and the browser) formatMoney (en-IN, ₹), formatQty, formatDate, formatExpiry (MM/yy)
 ```
 
 Ledger look: `.ledger` (theme.css) restyles tables, lists and report figures under it; the purchase and sales route layouts apply it.
