@@ -4,9 +4,9 @@
   "private": true,
   "description": "Marunthagam team project management: boards, tasks, comments, live updates",
   "scripts": {
-    "predev": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs",
+    "predev": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs && node scripts/build-qa.mjs",
     "dev": "next dev -p 4100",
-    "prebuild": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs",
+    "prebuild": "node scripts/build-guides.mjs && node scripts/scan-not-built.mjs && node scripts/build-qa.mjs",
     "build": "next build",
     "start": "next start -p 4100",
     "lint": "next lint",
@@ -46,7 +46,8 @@
     "mongodb-memory-server": "10.2.0",
     "tailwindcss": "4.1.13",
     "tsx": "4.20.5",
-    "typescript": "5.9.2"
+    "typescript": "5.9.2",
+    "yaml": "2.8.1"
   },
   "engines": {
     "node": ">=20"

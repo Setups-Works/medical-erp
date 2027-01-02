@@ -45,6 +45,10 @@ Coverage gates: backend `service/` + `domain/` ≥ 80 % lines; `billing-engine` 
 
 Seeded, synthetic only (`backend/.../db/seed`, `scripts/seed`). Fixed clock in tests (`Clock` bean). No real patient/customer data ever.
 
+## Manual testing
+
+Marunthagam Hub → **QA testing** (`/qa`) lists every page, every endpoint and the end-to-end flows as checks with steps and the expected result. The tester is chosen per row; each check is marked OK, Bug, Blocked or Skipped. A bug opens a card on the **QA bugs** board; when that card is Done the check asks to be tested again. A page whose checks all pass gets its "QA passed" tick. The checks are generated on each Hub build from `PAGES.md`, `apps/web` and the OpenAPI file, so they follow the software; the flows are written by hand in `project-management/src/lib/qa-flows.ts`.
+
 ## Defects
 
 Template in [test-cases/](test-cases/). Severity S1–S4 as in Ashok's README. S1 → stop-the-line: fix before other work, regression test mandatory.

@@ -41,13 +41,16 @@ export function LiveProvider({ children }: { children: React.ReactNode }) {
           case "task.created":
           case "task.changed":
           case "task.deleted":
-            refresh(`/api/tasks`, "/api/product-map", `/api/boards/${e.boardId}`, `/api/tasks`, "/api/boards", "/api/stats", "/api/activity", "/api/users", "/api/product-map");
+            refresh(`/api/tasks`, "/api/product-map", `/api/boards/${e.boardId}`, `/api/tasks`, "/api/boards", "/api/stats", "/api/activity", "/api/users", "/api/qa");
             break;
           case "comment.created":
             refresh(e.targetType === "board" ? `/api/boards/${e.targetId}/comments` : `/api/tasks/${e.targetId}/comments`, "/api/activity");
             break;
           case "product.changed":
             refresh("/api/product-map", "/api/gaps", "/api/activity");
+            break;
+          case "qa.changed":
+            refresh("/api/qa", "/api/activity");
             break;
           case "board.changed":
             refresh("/api/boards", "/api/activity");
