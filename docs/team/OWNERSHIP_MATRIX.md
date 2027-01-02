@@ -45,7 +45,7 @@ Rules of the split:
 | ADM | Administration settings | integrations, identity | nitheesh | nitheesh | admin | | meyyarivu |
 | INT | Integrations (GSP, WhatsApp, SMS, Tally) | integrations | nitheesh | | admin | jeeva | ashok |
 | DSK | Desktop app & offline | sync | nitheesh | meyyarivu | (desktop renderer) | jeeva | ashok |
-| MOB | Mobile (P7) | fieldsales | nitheesh | meyyarivu | apps/mobile | | ashok |
+| MOB | Mobile (P7 on the web, P8 app) | fieldsales | nitheesh | meyyarivu | apps/mobile | | ashok |
 | LIC | Licensing: plans, license keys, entitlements | subscription | nitheesh | nitheesh | platform, admin | | ashok |
 | DLV | Home delivery & fleet | delivery | nitheesh | gokul | delivery | | ashok |
 | OMN | Online channels (store page, customer app, marketplaces) | channels, integrations | nitheesh | gokul | channels | jeeva | meyyarivu |

@@ -6,7 +6,7 @@ One page to read, one Hub page to watch (**Hub → Ship Marunthagam**), four pro
 
 ## The idea
 
-Marunthagam is finished when three tracks are full for every phase P0 to P7:
+Marunthagam is finished when three tracks are full for every phase P0 to P8:
 
 | Track | Done when |
 |---|---|
@@ -106,4 +106,4 @@ The Hub at 100% means everything planned was built and merged. It does not prove
 | 4 | Offline billing and sync: no duplicate or lost document after reconnect, printers and scanners work, auto-update tested | Desktop owner | `docs/architecture/OFFLINE_SYNC.md` |
 | 5 | Data and no hard-coding: `check:hardcode` and `check:hygiene` green, a real pharmacy's data imports and reconciles, backup restore tested | Backend + QA | `docs/architecture/VALIDATION_AND_BUSINESS_RULES.md` |
 | 6 | Deploy and operate: staging mirrors production, rollback works, monitoring and nightly stock reconciliation live, load tested | DevOps | `docs/deployment/AZURE_DEPLOYMENT.md` |
-| 7 | Pilot: one real shop bills for a week, issues triaged, Hub gates P0 to P7 Done, release notes written | Nitheesh | `docs/planning/PHASES.md` |
+| 7 | Pilot: one real shop bills for a week, issues triaged, Hub gates P0 to P7 Done (the phone app, P8, has its own gate), release notes written | Nitheesh | `docs/planning/PHASES.md` |

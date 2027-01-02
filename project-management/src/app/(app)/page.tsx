@@ -30,7 +30,7 @@ export default function Home() {
           <div>
             <h2 className="text-[15.5px] font-semibold">Road to production</h2>
             <p className="mt-0.5 text-[13px] text-ink-3">
-              Every task across P0–P7. When all of them are Done, Marunthagam is live with pilot customers.{" "}
+              Every task across P0–P8. When all of them are Done, Marunthagam is live with pilot customers.{" "}
               <Link href="/product" className="text-data hover:underline">
                 See the product map
               </Link>

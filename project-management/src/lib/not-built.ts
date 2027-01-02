@@ -70,7 +70,7 @@ export const GAPS: Gap[] = [
   g("external", "gst-provider", "GST", "Real e-invoice and e-way bill provider", ["/gst"], "The connection to a GST provider (GSP) is built and tested against a stub. It needs a GSP account.", "Onboard a GSP, then verify on its sandbox before switching on."),
   g("external", "platform-payments", "Platform", "Online payment for Marunthagam subscriptions and payment links", ["/admin/billing"], "Payment links, the webhook and reconciliation are built and tested against a stub. They need Razorpay keys.", "Set MENO_BILLING_RAZORPAY_KEY_ID, _KEY_SECRET and _WEBHOOK_SECRET with test keys first, then pay one test bill."),
   g("external", "without-bill", "Sales", "Sales return without the original bill", ["/sales/returns/new"], "The rule is not confirmed.", "Research and record the rule, then build it as a setting that is off by default."),
-  g("external", "mobile", "Mobile", "Mobile app, including the stock count app (MOB-01 to MOB-05)", ["mobile:/stock-count"], "apps/mobile holds only a README, although the Hub counts its phase as complete.", "Deferred by ADR-0008. Needs that ADR to be accepted before any code."),
+  g("external", "mobile", "Mobile", "Mobile app for every role (phase P8)", ["mobile:/home"], "Planned in docs/mobile, with no app code yet.", "Build from Hub → Mobile app, foundation first."),
   g("external", "crash-halt", "Platform", "Stop a desktop rollout automatically on crashes", ["/platform/releases"], "Needs crash reports from the desktop app.", "Add crash reporting to the desktop app, then a halt threshold as configuration."),
 ];
 

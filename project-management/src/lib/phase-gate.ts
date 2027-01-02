@@ -10,7 +10,7 @@ import type { TaskT } from "./types";
  * Pure functions: the Build page and any future CLI share them.
  */
 
-export const PHASES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"] as const;
+export const PHASES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"] as const;
 
 export type Drift = {
   kind: "cards-done-not-ticked" | "feature-ready-to-close" | "feature-no-page" | "page-no-cards" | "page-all-features-done";

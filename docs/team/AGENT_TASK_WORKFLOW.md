@@ -44,6 +44,7 @@ Run from `project-management/`. `<n>` is the task number shown on the card (`449
 | `npm run agent-task -- start-page "<name or route>"` | Takes a page: creates / links its BE + FE tasks for you, moves both to **In progress**, prints the brief. |
 | `npm run agent-task -- next [Pn]` | **Board-wise:** your open work, then every free page from the current phase (or `Pn`) on, in order, with the **NEXT →** page marked, then your other tasks. ⚠ unconfirmed rules and later-phase features flagged. Read-only. |
 | `npm run agent-task -- phase [Pn]` | A phase's exit criteria, features Done, pages Completed, open pages by owner, open features and what each waits on. Read-only. |
+| `npm run agent-task -- mobile [MF-01 \| screen]` | The phone app in build order with who holds what and the **NEXT →** part; with an id or a route, the brief of that part. Read-only. Screens are then taken with `start-page "mobile:/…"`. |
 | `npm run agent-task -- feature <ID>` | Where a feature lives: its card, the pages that list it, and which are left before it ticks. Read-only. |
 | `npm run agent-task -- review <n> "summary"` | Moves **In progress → In review** and posts the summary with `@nitheesh`. Refuses while checklist items are open unless you add `--allow-open`. |
 | `npm run agent-task -- finish-page "<page>" "<summary + PR link>" [--partial]` | Page built and PR open: ticks both checklists, both page cards → In review, Nitheesh notified. |

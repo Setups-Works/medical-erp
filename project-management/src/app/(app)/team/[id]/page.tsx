@@ -21,7 +21,7 @@ const TABS = [
   { key: "done", label: "Done", match: (t: TaskT) => t.column === "done" },
   { key: "all", label: "All", match: () => true },
 ];
-const PHASES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+const PHASES = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"];
 
 export default function MemberPage() {
   const { id } = useParams<{ id: string }>();

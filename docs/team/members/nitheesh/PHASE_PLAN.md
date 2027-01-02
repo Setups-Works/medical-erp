@@ -59,3 +59,13 @@ Manager + full-stack. Feature tasks (story → API → screen) for PLT, ADM, ACC
 - [ ] Mobile architecture ADR (Expo, shared packages), fieldsales module design
 - [ ] Accept ADR-0017 (AI assistant): provider, model, client library (RestClient or Spring AI), retention; update AI_ASSISTANT.md and R-52 (after Jeeva's comparison and Prakalya's privacy review)
 - [ ] AI assistant design review with Kamesh, Gokul, Jeeva and Ashok: tool list, permissions, redaction, guards, test pack (docs/architecture/AI_ASSISTANT.md)
+
+## P8 Mobile app
+- [ ] MF-01 App shell: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-02 Design kit for React Native: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-03 Sign-in and session on a phone: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-04 Menu and home by permission: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-05 Data, errors and the outbox: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-06 Camera, printer and sharing: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-07 Push notifications: mobile foundation, docs/mobile/FOUNDATION.md
+- [ ] MF-08 Tests, CI and builds: mobile foundation, docs/mobile/FOUNDATION.md

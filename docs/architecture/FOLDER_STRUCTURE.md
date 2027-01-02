@@ -34,7 +34,7 @@ medical-ERP/  (repo: meno)
 │   │   ├── src/devices/{printer,scanner}/  src/updater/
 │   │   └── resources/icons/  tests/
 │   ├── marketing/                Public website, static Next.js (docs/product/MARKETING_SITE.md) [Nitheesh]
-│   └── mobile/                   Deferred to P7 (README only)
+│   └── mobile/                   Phone app for every role, planned for P8 (docs/mobile/)
 │
 ├── backend/marunthagam-api/             Spring Boot modular monolith                            [Kamesh + Nitheesh]
 │   └── src/

@@ -1,5 +1,10 @@
-# apps/mobile — deferred (P7)
+# apps/mobile
 
-No mobile app until after the pilot (ADR-0008). Planned: an Expo (React Native) app for **owners** (dashboard, approvals, alerts) and **wholesale field staff** (routes, offline order-taking, collections, delivery proof), reusing `@marunthagam/types`, `@marunthagam/validation`, `@marunthagam/api-client` and `@marunthagam/billing-engine`.
+The Marunthagam phone app: one app for retailers, distributors, salesmen and delivery staff. The sign-in decides the screens.
 
-Feature IDs: MOB-01…05 in `docs/product/FEATURES.md`. Do not add code here before the P7 ADR is accepted.
+**Planned, no code yet.** Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). MF-01 comes first.
+
+- Plan: [docs/mobile/MOBILE_APP_PLAN.md](../../docs/mobile/MOBILE_APP_PLAN.md)
+- First step: [docs/mobile/FOUNDATION.md](../../docs/mobile/FOUNDATION.md)
+- Rules for people and AI agents: [AGENTS.md](AGENTS.md)
+- Mock-ups and prompts: Hub → Mobile app

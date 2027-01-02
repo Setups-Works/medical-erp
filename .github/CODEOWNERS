@@ -82,6 +82,7 @@
 
 # Desktop
 /apps/desktop/                      @nitheeshdr @jeeva-gh @Meyyarivu
+/apps/mobile/                       @nitheeshdr @Meyyarivu
 
 # Shared contracts (lead approval always)
 /contracts/                         @nitheeshdr @Meyyarivu

@@ -1,0 +1,54 @@
+# apps/mobile: AGENTS.md
+
+The Marunthagam phone app for every role: Expo (React Native), TypeScript strict. Decision: [ADR-0036](../../docs/decisions/0036-one-mobile-app-for-every-role.md). **Planned: no app code exists yet, and MF-01 comes first.**
+
+Owners: Nitheesh (sign-in, offline, backend parts), Meyyarivu (design kit, screens), Jeeva (builds, signing), Ashok (tests).
+
+## Read first
+
+1. Root `AGENTS.md`, all of it
+2. `docs/mobile/MOBILE_APP_PLAN.md`: who sees what, and in which order we build
+3. `docs/mobile/FOUNDATION.md` for a part `MF-…`, or `docs/mobile/BUILD_A_SCREEN.md` for a screen
+4. `docs/mobile/SCREENS.md`: your screen's section
+5. `docs/design/DESIGN_LANGUAGE.md`; for offline work also `docs/architecture/OFFLINE_SYNC.md`
+
+What is free: `npm run agent-task -- mobile` from `project-management/`.
+
+## Rules
+
+1. **One app.** Never fork a screen per role. Show or hide by permission and edition.
+2. **Never check a role name.** `src/access/menu.ts` is the only menu. The server's answer is final.
+3. **The server decides money, tax, stock and numbers.** Only offline billing works amounts out on the phone, with `@marunthagam/billing-engine`.
+4. **Amounts are strings or `Decimal`.** Never a JS number.
+5. **Every write has an Idempotency-Key** and survives a double tap. What can wait goes through the outbox.
+6. **Posted documents are not edited.** Return, credit note or reversal.
+7. **Secrets** only in the secure store. Never in AsyncStorage, logs, crash reports or `EXPO_PUBLIC_` variables.
+8. **No patient or prescription data** saved on the phone, in a push, or in a screenshot. Screens that show it are blocked from screenshots and the app switcher.
+9. **Parts from `src/ui`, colours from `src/theme/tokens.ts`.** That file is generated. No colour values, no web components.
+10. **Requests only through `@marunthagam/api-client`** and TanStack Query hooks. No hand-written request types.
+11. **Same words as the web** for the same thing. Sentence case, no emoji.
+12. **Touch targets of 44 points**, screen reader names, and text that follows the phone's size.
+13. **Ask for a phone permission when it is used**, and work without it where possible.
+14. **A new library** needs a reason in the pull request, and the tech lead's yes when it touches sign-in, money or sync.
+
+## Layout
+
+`app/` holds routes only. Code is in `src/`: `access`, `api`, `features/<area>`, `offline`, `devices`, `ui`, `theme`. Full tree: `docs/mobile/FOUNDATION.md`.
+
+## Commands (from MF-01 on)
+
+```
+pnpm --filter mobile dev
+pnpm --filter mobile typecheck && pnpm --filter mobile test
+```
+
+## Say what you could not check
+
+An emulator does not prove push, printing, the camera or the secure store. If you had no real phone, write "not checked on a phone" in the pull request.
+
+## Built so far
+
+Nothing yet. Add a row here with each pull request.
+
+| Part or screen | Status | Notes |
+|---|---|---|

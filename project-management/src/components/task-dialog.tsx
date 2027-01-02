@@ -14,7 +14,7 @@ import { useTaskLinks } from "@/lib/product";
 import { DatePicker } from "./date-picker";
 import { Avatar, Badge, Button, Dialog, Input, Label, PRIORITY, Picker, Progress, Skeleton, Textarea, labelTint } from "./ui";
 
-const PHASE_KEYS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7"];
+const PHASE_KEYS = ["P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"];
 
 export function TaskDialog({ taskId, board, users, onClose }: { taskId: string | null; board: BoardT; users: Map<string, UserT>; onClose: () => void }) {
   const { data: task } = useTask(taskId);

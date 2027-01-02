@@ -22,6 +22,6 @@ scripts/agent-task.ts npm run agent-task: AI agents start/tick/comment/review a 
 3. Every mutation must call `logActivity`, `publish(...)` (live update) and `notify` where a person is affected.
 4. Never put real emails, passwords or connection strings in code. They belong in `.env.local` (`HUB_TEAM_EMAILS`, `SEED_DEFAULT_PASSWORD`, `MONGODB_URI`, `HUB_SMTP_*`).
 5. Branch + PR like the rest of the repo. Never push to `main`.
-6. Prompts live in `src/lib/ship.ts` (`COMPLETE_BAR`, `pageAllFeaturesPrompt`, `PROMPTS`). Change them there, then regenerate `docs/team/AGENT_PROMPTS.md`. A prompt must make the AI finish every feature of a page and must never tell it to tick, accept or merge.
+6. Prompts live in `src/lib/ship.ts` (`COMPLETE_BAR`, `pageAllFeaturesPrompt`, `PROMPTS`). Change them there, then regenerate `docs/team/AGENT_PROMPTS.md`. Prompts of the phone app live in `src/lib/mobile.ts`; their facts come from `docs/mobile/screens.json` (`node scripts/mobile/build-plan.mjs`). A prompt must make the AI finish every feature of a page and must never tell it to tick, accept or merge.
 7. QA results are stored against case keys (`<target>#<case id>`). Never rename a case id or a flow id: its results would be lost. A bug makes a card on the `qa-bugs` board; passing every check of a page ticks its "QA passed".
 8. The QA sender only calls catalogue endpoints on `HUB_QA_API` (staging by default). Never take the host or a full address from the browser, and never point it at production.

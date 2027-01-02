@@ -1,5 +1,6 @@
 import { Types } from "mongoose";
 import { logActivity, notify } from "./actions";
+import { isMobileRoute } from "./mobile";
 import { Board, PageCheck, ProductItem, Task, User, nextTaskNumber } from "./models";
 
 /**
@@ -33,6 +34,23 @@ const CHECKLIST: Record<Side, string[]> = {
   ],
 };
 
+/** A phone app screen has the same two cards; most of its endpoints already exist. */
+const MOBILE_CHECKLIST: Record<Side, string[]> = {
+  be: [
+    "Endpoints in docs/mobile/SCREENS.md checked against what the screen needs (or comment: nothing to add)",
+    "Anything new: in the owning module, Bean Validation, audit, cross-tenant test, OpenAPI + api-client regenerated",
+    "PR opened to develop",
+  ],
+  fe: [
+    "Everything under Shows and Does works on the real API",
+    "Matches the mock-up, light and dark, small and large phone, large text",
+    "Loading, empty, error, no permission and no connection states",
+    "Unit test per rule, component test, Maestro flow",
+    "pnpm --filter mobile typecheck && pnpm --filter mobile test green",
+    "PR opened to develop",
+  ],
+};
+
 /** The page is already being built by someone else (first come, first served: docs/team/BUILD_A_PAGE.md). */
 export class PageTakenError extends Error {
   constructor(public readonly by: string) {
@@ -46,16 +64,21 @@ export const pageKey = (p: { group: string; name: string }) => `${p.group}|${p.n
 const sourceKey = (side: Side, key: string) => `page:${side}:${key}`;
 
 function description(p: PageDoc, side: Side) {
+  const mobile = isMobileRoute(p.route);
   return [
     `**Page:** ${p.name} \`${p.route}\``,
     `**What it does:** ${p.notes}`,
     `**Features:** ${p.featureIds.join(", ") || "none"}`,
     "",
-    side === "be"
+    mobile
+      ? side === "be"
+        ? "The phone uses the endpoints the web already has (docs/mobile/SCREENS.md). Add only what is missing, in the module that owns it, with a cross-tenant test."
+        : "Build the screen in `apps/mobile` from `src/ui`, on the real endpoints through `packages/api-client`. Mock-up and prompt: Hub → Mobile app."
+      : side === "be"
       ? "Build every endpoint this page calls in `backend/marunthagam-api`: Flyway migration if the data model changes, service + controller, integration test with a cross-tenant case, OpenAPI regenerated. If the page needs no backend work, comment that and tick the items."
       : "Build the screen in `apps/web` wired to the real endpoints through `packages/api-client` (MSW mocks only for local dev), Zod validation, keyboard + 1280 / 375 px checks.",
     "",
-    "Playbook: docs/team/BUILD_A_PAGE.md. One developer builds frontend + backend (+ SQL) on one branch from `develop`, one PR. Nitheesh reviews and merges.",
+    `Playbook: ${mobile ? "docs/mobile/BUILD_A_SCREEN.md" : "docs/team/BUILD_A_PAGE.md"}. One developer builds frontend + backend (+ SQL) on one branch from develop, one PR. Nitheesh reviews and merges.`,
   ].join("\n");
 }
 
@@ -122,7 +145,7 @@ export async function ensurePageTasks(p: PageDoc, opts: { actor: string; assigne
         area: side === "be" ? "backend" : "frontend",
         labels: ["page", side === "be" ? "backend" : "frontend"],
         assignees: [new Types.ObjectId(opts.assignee)],
-        checklist: CHECKLIST[side].map((text) => ({ text, done: false })),
+        checklist: (isMobileRoute(p.route) ? MOBILE_CHECKLIST : CHECKLIST)[side].map((text) => ({ text, done: false })),
         sourceKey: sourceKey(side, key),
         createdBy: opts.actor,
       });

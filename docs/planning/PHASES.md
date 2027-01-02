@@ -169,7 +169,7 @@ GST-03, 04, 05, 07 · ACC-07, 08, 10 · PLT-14, 15, 17 · RPT-08, 10 · CMP-02 �
 **Also (pages & roles):** ADM-12, CRM-05, CRM-07 — see [PAGES.md](../product/PAGES.md) for every screen of this phase.
 
 
-Mobile owner app, wholesale field-sales app (MOB-*), fieldsales module, retailer portal, AI forecasting (RPT-12), public API, multi-language, e-commerce intake.
+Owner, field-sales, collection and quick-bill pages for the phone browser (MOB-01 to MOB-06), fieldsales module, retailer portal, AI forecasting (RPT-12), public API, multi-language, e-commerce intake.
 
 **AI assistant (AIA-01 … AIA-12):** plain-language, read-only questions over the tenant's own data on one shared LLM provider (Groq first). Design: [AI_ASSISTANT.md](../architecture/AI_ASSISTANT.md), ADR-0017. Platform pieces (login, membership, tenant schema, RLS) already exist from P1; P7 builds them in this order:
 
@@ -185,6 +185,13 @@ Mobile owner app, wholesale field-sales app (MOB-*), fieldsales module, retailer
 | 8 | Optional: store documents with pgvector (AIA-12) | Nitheesh, Gokul, Jeeva |
 
 **AI exit:** critical scenario #16 and the AI security test pack pass; Prakalya accepts the answers to the question catalogue on demo data; R-52 confirmed before any real tenant turns it on.
+
+## P8 — Mobile app
+**Goal:** One Marunthagam phone app for retailers, distributors, salesmen and delivery staff, where the sign-in decides the screens.
+
+**Features:** MOB-07 to MOB-33. Plan, foundation parts MF-01 to MF-08 and stages M0 to M6: [MOBILE_APP_PLAN.md](../mobile/MOBILE_APP_PLAN.md). Decision: ADR-0036. It uses what P1 to P7 built and can start before P7 closes.
+
+**Exit:** A shop runs a full day on the phone only, a salesman's order becomes a posted invoice and a proven delivery, three offline days sync without a lost or doubled bill, and both stores have approved the app.
 
 ---
 
