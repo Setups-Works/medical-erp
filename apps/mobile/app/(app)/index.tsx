@@ -1,3 +1,5 @@
-import { AccountScreen } from "@/features/account/AccountScreen";
+import { Redirect } from "expo-router";
 
-export default AccountScreen;
+export default function Start() {
+  return <Redirect href="/home" />;
+}

@@ -3,7 +3,6 @@ import { useMutation, useQuery } from "@tanstack/react-query";
 import type { LoginRequest } from "@marunthagam/validation";
 import { api } from "@/api/client";
 import { problemMessage } from "@/api/problem";
-import { queryClient } from "@/api/queryClient";
 import { session } from "@/api/session";
 import { canUseBiometrics } from "./biometrics";
 
@@ -21,9 +20,7 @@ export const useSignIn = () =>
   useMutation({
     mutationFn: async (body: LoginRequest) => {
       const before = session.refreshTokenToEnd();
-      const samePerson = session.get().person?.id;
       const tokens = await api.post("/api/v1/auth/app/login", { body });
-      if (samePerson !== tokens.user?.id) queryClient.clear();
       await session.start(tokens, body.identifier);
       if (before) void endOnServer(before);
     },
@@ -33,7 +30,6 @@ export const useSignIn = () =>
 export async function signOut() {
   const before = session.refreshTokenToEnd();
   await session.end();
-  queryClient.clear();
   if (before) void endOnServer(before);
 }
 
@@ -43,10 +39,7 @@ export const useSignOutEverywhere = () =>
     mutationFn: async () => {
       await api.post("/api/v1/auth/logout-all");
       await session.end("You are signed out on all your devices.");
-      queryClient.clear();
     },
   });
-
-export const useMe = () => useQuery({ queryKey: ["me"], queryFn: ({ signal }) => api.get("/api/v1/auth/me", { signal }) });
 
 export const useCanUseBiometrics = () => useQuery({ queryKey: ["biometrics"], queryFn: canUseBiometrics, staleTime: 0, networkMode: "always" });

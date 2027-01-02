@@ -16,12 +16,14 @@ type Props = {
   iconColor?: ColorName;
   /** The right side: an <Amount>, a <StatusText>, or both. */
   right?: React.ReactNode;
+  /** One of a choice: said by screen readers. */
+  selected?: boolean;
   /** Makes the whole row a button. With nothing on the right it also shows an arrow. */
   onPress?: () => void;
 };
 
 /** A row of a `<Card list>`. Long names wrap, and with large text the right side moves below. */
-export function ListRow({ title, code, badge, sub, icon, iconColor = "ink2", right, onPress }: Props) {
+export function ListRow({ title, code, badge, sub, icon, iconColor = "ink2", right, selected, onPress }: Props) {
   const { colors } = useTheme();
   const stacked = useWindowDimensions().fontScale >= LARGE_TEXT;
   return (
@@ -29,6 +31,7 @@ export function ListRow({ title, code, badge, sub, icon, iconColor = "ink2", rig
       onPress={onPress}
       disabled={!onPress}
       accessible={!!onPress}
+      accessibilityState={selected === undefined ? undefined : { selected }}
       accessibilityRole={onPress ? "button" : undefined}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.press }]}
     >

@@ -1,8 +1,10 @@
+import { router } from "expo-router";
 import { useState } from "react";
+import { useMe } from "@/access/queries";
 import { session, useSession } from "@/api/session";
 import { problemMessage } from "@/api/problem";
 import { askBiometrics } from "@/features/auth/biometrics";
-import { signOut, useCanUseBiometrics, useMe, useSignOutEverywhere } from "@/features/auth/queries";
+import { signOut, useCanUseBiometrics, useSignOutEverywhere } from "@/features/auth/queries";
 import { Button, Callout, Card, ConfirmSheet, Header, ListRow, Screen, Section, StatusText, useToast } from "@/ui";
 
 /** Who is signed in on this phone, how it unlocks, and signing out. */
@@ -29,7 +31,7 @@ export function AccountScreen() {
   const signOutEverywhere = () => everywhere.mutate(undefined, { onError: (e) => toast({ text: problemMessage(e, "Couldn't sign out everywhere. Try again."), tone: "critical" }) });
 
   return (
-    <Screen header={<Header title="My account" />} refreshing={me.isRefetching} onRefresh={() => void me.refetch()}>
+    <Screen aboveBar header={<Header title="My account" onBack={() => router.navigate("/more")} />} refreshing={me.isRefetching} onRefresh={() => void me.refetch()}>
       <Card list>
         <ListRow icon="user" title={person?.fullName || identifier} sub={person?.email || identifier} right={<StatusText tint={me.isSuccess ? "green" : me.isError ? "amber" : "blue"}>{me.isSuccess ? "Signed in" : me.isError ? "Not connected" : "Connecting"}</StatusText>} />
       </Card>

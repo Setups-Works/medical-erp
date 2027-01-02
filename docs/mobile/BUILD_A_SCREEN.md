@@ -16,7 +16,7 @@ One screen, one developer, one branch, one pull request. It runs through the Hub
 4. **Data.** Hooks in `src/features/<area>/queries.ts`, typed by `api-client`.
 5. **Rules** as plain functions with a unit test each. Form rules come from `@marunthagam/validation`.
 6. **Screen** from `src/ui`. Match the mock-up in `project-management/public/mobile/`.
-7. **Menu.** One line in `src/access/menu.ts` with its permission and edition.
+7. **Menu.** The entry is already in `src/access/menu.ts`. Set `built: true` on it and add the file to `SCREENS` there.
 8. **States.** Loading, empty, error, no permission, no connection, and a saved copy with its age.
 9. **Tests.** Rules, the screen, and one Maestro flow for the main path.
 10. **Try it** in Expo Go on a small and a large phone, light and dark, with the largest text size, and with the network switched off halfway.

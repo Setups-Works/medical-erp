@@ -30,6 +30,15 @@ import User from "lucide-react-native/icons/user-round";
 import Users from "lucide-react-native/icons/users";
 import X from "lucide-react-native/icons/x";
 import XCircle from "lucide-react-native/icons/circle-x";
+import BadgeCheck from "lucide-react-native/icons/badge-check";
+import Building from "lucide-react-native/icons/building-2";
+import Calendar from "lucide-react-native/icons/calendar-check";
+import Clipboard from "lucide-react-native/icons/clipboard-check";
+import FileText from "lucide-react-native/icons/file-text";
+import Package from "lucide-react-native/icons/package";
+import Return from "lucide-react-native/icons/undo-2";
+import Route from "lucide-react-native/icons/route";
+import Rupee from "lucide-react-native/icons/indian-rupee";
 import { type ColorName, useTheme } from "@/theme/ThemeProvider";
 
 /**
@@ -68,6 +77,15 @@ const ICONS = {
   users: Users,
   x: X,
   "x-circle": XCircle,
+  "badge-check": BadgeCheck,
+  building: Building,
+  calendar: Calendar,
+  clipboard: Clipboard,
+  file: FileText,
+  package: Package,
+  "return": Return,
+  route: Route,
+  rupee: Rupee,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

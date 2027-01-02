@@ -24,12 +24,17 @@ export type SessionState = {
   person: Person | null;
   identifier: string;
   biometrics: boolean;
+  /** The chosen branch, `ALL_BRANCHES`, or null when nothing was chosen on this phone. */
+  branch: string | null;
   /** Why the person has to sign in again. */
   notice: string | null;
 };
 
+/** Chosen on purpose, so the person is not asked again. Never sent to the server. */
+export const ALL_BRANCHES = "all";
+
 const MINUTE = 60_000;
-const SIGNED_OUT: SessionState = { status: "signedOut", person: null, identifier: "", biometrics: false, notice: null };
+const SIGNED_OUT: SessionState = { status: "signedOut", person: null, identifier: "", biometrics: false, branch: null, notice: null };
 
 let saved: Saved | null = null;
 let accessToken: string | null = null;
@@ -40,7 +45,7 @@ let state: SessionState = { ...SIGNED_OUT, status: "opening" };
 const listeners = new Set<() => void>();
 
 function show(status: SessionState["status"], notice: string | null = null) {
-  state = saved ? { status, person: saved.person, identifier: saved.identifier, biometrics: saved.biometrics, notice } : { ...SIGNED_OUT, notice };
+  state = saved ? { status, person: saved.person, identifier: saved.identifier, biometrics: saved.biometrics, branch: saved.branchId, notice } : { ...SIGNED_OUT, notice };
   listeners.forEach((l) => l());
 }
 
@@ -73,11 +78,12 @@ export const session = {
   refreshToken: () => (sent = state.status === "signedIn" ? (saved?.refreshToken ?? null) : null),
   /** For ending the session on the server, which a locked phone may do too. */
   refreshTokenToEnd: () => saved?.refreshToken ?? null,
-  branchId: () => saved?.branchId ?? null,
+  branchId: () => (saved && saved.branchId !== ALL_BRANCHES ? saved.branchId : null),
   setBranch(branchId: string | null) {
     if (!saved) return;
     saved = { ...saved, branchId };
     void save();
+    show(state.status);
   },
 
   /** When the app opens: signed in as before, locked first if the person chose that or was away too long. */
