@@ -10,6 +10,7 @@ export * from "./platform";
 export * from "./catalog";
 export * from "./warehouse";
 export * from "./itemAdd";
+export * from "./medicineReference";
 export * from "./packCode";
 export * from "./numbering";
 export * from "./companyProfile";

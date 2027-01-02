@@ -2,11 +2,11 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { isApiError, type PincodeInfo } from "@marunthagam/api-client";
+import { isFullPin } from "@marunthagam/validation";
 import { api } from "@/lib/api";
 import { keys } from "@/lib/query/keys";
 
-/** VALIDATION_AND_BUSINESS_RULES.md: 6 digits, not starting with 0. Only complete PINs are looked up. */
-export const isFullPin = (pin: string | undefined) => /^[1-9][0-9]{5}$/.test(pin ?? "");
+export { citySuggestions, isFullPin } from "@marunthagam/validation";
 
 /**
  * State, district and localities for a PIN (PLT-22): Marunthagam's list first, India Post's directory for the rest (ADR-0021).
@@ -27,11 +27,6 @@ export function usePincode(pin: string | undefined) {
       }
     },
   });
-}
-
-/** City choices for a PIN: its post offices, then its district. Empty until the PIN is known. */
-export function citySuggestions(info: PincodeInfo | null | undefined): string[] {
-  return [...new Set([...(info?.localities ?? []), info?.district ?? ""].filter(Boolean))];
 }
 
 /**

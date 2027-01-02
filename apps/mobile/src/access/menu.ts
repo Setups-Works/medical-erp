@@ -22,6 +22,8 @@ export type MenuEntry = {
   earlier?: { permission: string; order: number };
   /** The screen is in the app. Set it in the pull request that adds the screen; a test compares it with the files in `app/(app)`. */
   built: boolean;
+  /** Not in the bar or under More: Home leads to it while it is needed. */
+  fromHome?: true;
 };
 
 /**
@@ -29,6 +31,8 @@ export type MenuEntry = {
  * never from a role name. Home is always first and More always last, so neither is here.
  */
 export const MENU: readonly MenuEntry[] = [
+  { key: "setup", label: "Set up my shop", icon: "store", route: "/setup", permissions: ["tenancy.onboarding.manage"], edition: "B", group: "Money and reports", order: 0, built: true, fromHome: true },
+
   { key: "approvals", label: "Approvals", icon: "badge-check", route: "/approvals", permissions: ["approval.request.decide"], edition: "B", group: "Sell", order: 10, built: false },
 
   { key: "bill", label: "New bill", icon: "receipt", route: "/bill/new", permissions: ["sales.bill.create"], edition: "R", group: "Sell", order: 20, built: false },
@@ -68,7 +72,7 @@ const orderFor = (entry: MenuEntry, has: Has) => (entry.earlier && has(entry.ear
 
 /** Everything this person may open, in their order: the first ones fill the bottom bar, the rest go under More. */
 export function menuFor(has: Has, edition: Edition, menu: readonly MenuEntry[] = MENU) {
-  const entries = menu.filter((e) => mayOpen(e, has, edition)).sort((a, b) => orderFor(a, has) - orderFor(b, has));
+  const entries = menu.filter((e) => !e.fromHome && mayOpen(e, has, edition)).sort((a, b) => orderFor(a, has) - orderFor(b, has));
   return { bar: entries.slice(0, IN_BAR), more: entries.slice(IN_BAR) };
 }
 
@@ -89,4 +93,4 @@ export function accessTo(path: string, has: Has, edition: Edition): "open" | "de
  * The files in `app/(app)`, as the router names them. The router shows nothing for a file that is not listed here;
  * `menuFiles.test.js` fails when one is missing.
  */
-export const SCREENS = ["index", "home", "more", "account", "[...screen]"];
+export const SCREENS = ["index", "home", "more", "account", "setup", "[...screen]"];

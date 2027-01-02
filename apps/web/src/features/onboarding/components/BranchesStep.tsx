@@ -6,7 +6,7 @@ import { useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { BranchDetails, BranchView, OnboardingOptions } from "@marunthagam/api-client";
 import { Badge, Button, Callout, Field, Icon, Input, Select, SuggestInput } from "@marunthagam/ui";
-import { branchStep, type BranchForm, type BranchStep as Values } from "@marunthagam/validation";
+import { BRANCH_CODE_FIELDS, branchStep, type BranchForm, type BranchStep as Values } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useBranches, useCompany, useOnboardingOptions, useSaveBranch } from "../queries";
 import { useGoNext } from "../useGoNext";
@@ -14,7 +14,6 @@ import { StepFrame } from "./StepFrame";
 import { PinLookup } from "@/features/reference/components/PinLookup";
 import { citySuggestions, usePincode } from "@/features/reference/queries";
 
-const CODE_FIELDS = { TENANCY_BRANCH_CODE_TAKEN: "code", TENANCY_BRANCH_STATE_MISMATCH: "stateCode", TENANCY_STATE_UNKNOWN: "stateCode" } as const;
 
 /** /onboarding/branches (PLT-03): first branch pre-filled from the company address; it becomes the head office. */
 export function BranchesStep() {
@@ -137,7 +136,7 @@ function BranchFormView({
     try {
       await save.mutateAsync({ id: branch?.id, body: v });
     } catch (e) {
-      setFormError(applyApiError(e, form.setError, CODE_FIELDS));
+      setFormError(applyApiError(e, form.setError, BRANCH_CODE_FIELDS));
       return;
     }
     onDone();

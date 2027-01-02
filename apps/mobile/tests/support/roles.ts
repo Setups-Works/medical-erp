@@ -18,4 +18,6 @@ export const standardRoles = {
 export const customRoles = {
   distributorManager: ["sales.order.view", "sales.order.manage", "sales.invoice.view", "sales.invoice.dispatch", "sales.challan.manage", "party.customer.view", "catalog.item.view", "inventory.stock.view", "reporting.sales.view"],
   deliveryPerson: ["sales.challan.manage"],
+  /** The owner of a business that is still being set up, with what the set-up asks for. */
+  newOwner: [...standardRoles.owner, "tenancy.onboarding.view", "tenancy.onboarding.manage", "tenancy.numbering.manage", "catalog.item.manage", "imports.job.manage"],
 };

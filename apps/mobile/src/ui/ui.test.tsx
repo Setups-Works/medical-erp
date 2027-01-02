@@ -4,7 +4,7 @@ import * as RN from "react-native";
 import { StyleSheet, type ViewStyle } from "react-native";
 import { renderScreen } from "../../tests/support/render";
 import { KitScreen } from "@/features/kit/KitScreen";
-import { Amount, Button, Checkbox, Field, Input, ListRow, Qty, SearchField, Segmented, Select, Sheet, useToast } from "@/ui";
+import { Amount, Button, Checkbox, DateInput, Field, Input, ListRow, Qty, SearchField, Segmented, Select, Sheet, SuggestInput, useToast } from "@/ui";
 import { settleQty } from "./Qty";
 
 afterEach(() => {
@@ -163,4 +163,54 @@ test("a checkbox is ticked by its words and says its state", async () => {
   expect(box).not.toBeChecked();
   await fireEvent.press(screen.getByText("I accept"));
   expect(onChange).toHaveBeenCalledWith(true);
+});
+
+test("a date is typed as on the paper and comes out as the API writes it", async () => {
+  const seen = jest.fn();
+  function Form() {
+    const [date, setDate] = useState("2029-03-31");
+    return (
+      <Field label="Valid to">
+        <DateInput
+          value={date}
+          onChange={(d) => {
+            seen(d);
+            setDate(d);
+          }}
+        />
+      </Field>
+    );
+  }
+  await renderScreen(<Form />);
+  const input = () => screen.getByLabelText("Valid to");
+  expect(input().props.value).toBe("31/03/2029");
+  await fireEvent.changeText(input(), "2802");
+  expect(input().props.value).toBe("28/02");
+  await fireEvent.changeText(input(), "28022028");
+  expect(seen).toHaveBeenLastCalledWith("2028-02-28");
+  expect(input().props.value).toBe("28/02/2028");
+  // A day that does not exist is no date, so the form refuses it.
+  await fireEvent.changeText(input(), "30022028");
+  expect(seen).toHaveBeenLastCalledWith("30/02/2028");
+  expect(input().props.value).toBe("30/02/2028");
+});
+
+test("a suggestion fills the field, and anything else may be typed", async () => {
+  function Form() {
+    const [city, setCity] = useState("");
+    return (
+      <Field label="City">
+        <SuggestInput value={city} onChange={setCity} suggestions={["Chennai", "Chengalpattu"]} />
+      </Field>
+    );
+  }
+  await renderScreen(<Form />);
+  expect(screen.queryByText("Chennai")).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText("City"), "chenn");
+  expect(screen.queryByText("Chengalpattu")).toBeNull();
+  await fireEvent.press(screen.getByText("Chennai"));
+  expect(screen.getByLabelText("City").props.value).toBe("Chennai");
+  expect(screen.queryByText("Chennai")).toBeNull();
+  await fireEvent.changeText(screen.getByLabelText("City"), "Ariyalur");
+  expect(screen.getByLabelText("City").props.value).toBe("Ariyalur");
 });

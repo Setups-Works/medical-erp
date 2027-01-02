@@ -39,6 +39,9 @@ public class Licence extends TenantAudited {
     @Column(name = "valid_to")
     private LocalDate validTo;
 
+    @Column(name = "scan_file_id")
+    private UUID scanFileId;
+
     protected Licence() {
     }
 
@@ -61,6 +64,19 @@ public class Licence extends TenantAudited {
     public void update(String number, LocalDate validTo) {
         this.number = number;
         this.validTo = validTo;
+    }
+
+    public void changeScan(UUID fileId, UUID by, Instant now) {
+        this.scanFileId = fileId;
+        touched(by, now);
+    }
+
+    public UUID getScanFileId() {
+        return scanFileId;
+    }
+
+    public UUID getCompanyId() {
+        return companyId;
     }
 
     public UUID getBranchId() {

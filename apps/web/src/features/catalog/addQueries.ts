@@ -3,6 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ItemCreateRequest } from "@marunthagam/api-client";
 import { api } from "@/lib/api";
+import { REFERENCE_MIN } from "@marunthagam/validation";
 import { keys } from "@/lib/query/keys";
 
 // ---------------------------------------------------------------- Add medicine (CAT-01, CAT-02, CAT-14, CAT-25)
@@ -76,8 +77,6 @@ export function useRemoveBarcode() {
 
 // ---------------------------------------------------------------- medicine reference (CAT-24, INT-12)
 
-/** Shortest search the reference accepts (the API checks it too). */
-export const REFERENCE_MIN = 2;
 
 /**
  * Matches in the Indian medicine reference for what was typed (already debounced by the caller). Never cached: each

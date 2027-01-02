@@ -1,7 +1,7 @@
 import { router } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ConfirmSheet, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, Text, Wordmark, useToast } from "@/ui";
+import { Amount, Badge, type BarItem, BottomBar, Button, Callout, Card, Checkbox, ConfirmSheet, DateInput, Empty, Field, Header, Input, ListRow, Qty, Screen, SearchField, Section, Segmented, Select, Sheet, Skeleton, StatStrip, StatusText, SuggestInput, Text, Wordmark, useToast } from "@/ui";
 import type { Scanned } from "@marunthagam/validation";
 import { ScanSheet } from "@/devices/ScanSheet";
 import { useOpen } from "@/devices/open";
@@ -40,6 +40,8 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
   const [pay, setPay] = useState("upi");
   const [search, setSearch] = useState("");
   const [state, setState] = useState("");
+  const [date, setDate] = useState("2029-03-31");
+  const [city, setCity] = useState("");
   const [agreed, setAgreed] = useState(false);
   const [qty, setQty] = useState(2);
   const [open, setOpen] = useState(false);
@@ -93,6 +95,15 @@ function Kit({ scheme, setScheme }: { scheme: "phone" | "light" | "dark"; setSch
           </Field>
           <Field label="Delivery area" required>
             <Select value={state} onValueChange={setState} placeholder="Choose an area" options={[{ value: "n", label: "North", sub: "Monday and Thursday" }, { value: "s", label: "South" }]} />
+          </Field>
+          <Field label="GSTIN">
+            <Input value="33AAJCN0778N1ZZ" action={{ title: "Fetch", label: "Fetch details from the GSTIN", onPress: () => undefined }} />
+          </Field>
+          <Field label="Valid to" hint="As printed on the licence">
+            <DateInput value={date} onChange={setDate} />
+          </Field>
+          <Field label="City">
+            <SuggestInput value={city} onChange={setCity} suggestions={["Chennai", "Chengalpattu", "Coimbatore"]} />
           </Field>
           <Checkbox checked={agreed} onChange={setAgreed}>Print the bill after saving</Checkbox>
           <Field label="Customer code" optional>

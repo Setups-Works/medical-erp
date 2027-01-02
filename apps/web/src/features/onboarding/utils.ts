@@ -1,7 +1,8 @@
-import type { Checklist, CompanyDetails, GstinView, Option, StepStatus } from "@marunthagam/api-client";
+import type { Checklist, Option, StepStatus } from "@marunthagam/api-client";
 import { formatDateLong, type SelectOption } from "@marunthagam/ui";
-import type { CompanyForm } from "@marunthagam/validation";
 import type { IconName } from "@marunthagam/ui";
+
+export { applyGstin, companyFormFrom, gstStatusTone, type GstStatusTone } from "@marunthagam/validation";
 
 /** Screen copy per step code (the API sends codes, routes and status; words are the UI's job). */
 export const STEP_COPY: Record<string, { title: string; description: string; icon: IconName }> = {
@@ -54,58 +55,6 @@ export function stepState(s: StepStatus): StepState {
 
 export const toSelect = (options: readonly Option[] | undefined): SelectOption[] =>
   (options ?? []).map((o) => ({ value: o.code ?? "", label: o.label ?? o.code ?? "" }));
-
-/** Company form values from the saved company (phone comes back as +91XXXXXXXXXX; the form shows 10 digits). */
-export function companyFormFrom(d: CompanyDetails | null | undefined, prefill: { stateCode?: string; legalName?: string }): CompanyForm {
-  return {
-    registrationType: d?.registrationType ?? "",
-    gstin: d?.gstin ?? "",
-    legalName: d?.legalName ?? prefill.legalName ?? "",
-    tradeName: d?.tradeName ?? "",
-    pan: d?.pan ?? "",
-    addressLine1: d?.addressLine1 ?? "",
-    addressLine2: d?.addressLine2 ?? "",
-    pin: d?.pin ?? "",
-    city: d?.city ?? "",
-    district: d?.district ?? "",
-    stateCode: d?.stateCode ?? prefill.stateCode ?? "",
-    phone: d?.phone?.replace(/^\+91/, "") ?? "",
-    email: d?.email ?? "",
-  };
-}
-
-/**
- * GST portal details → company fields (GSTIN_FETCH.md §3). Only fields the portal knows are replaced; the state
- * and PAN always follow the GSTIN. Registration type is used only if it is one of the configured codes.
- */
-export function applyGstin(current: CompanyForm, g: GstinView, registrationCodes: readonly string[]): { values: CompanyForm; filled: string[] } {
-  const filled: string[] = [];
-  const set = <K extends keyof CompanyForm>(key: K, value: CompanyForm[K] | undefined) => {
-    if (value !== undefined && value !== "") {
-      current = { ...current, [key]: value };
-      filled.push(key);
-    }
-  };
-  set("legalName", g.legalName);
-  set("tradeName", g.tradeName);
-  set("pan", g.pan ?? g.gstin?.slice(2, 12));
-  set("stateCode", g.stateCode ?? g.gstin?.slice(0, 2));
-  set("addressLine1", g.address?.line1);
-  set("addressLine2", g.address?.line2);
-  set("city", g.address?.city);
-  set("pin", g.address?.pin);
-  if (g.registrationType && registrationCodes.includes(g.registrationType)) set("registrationType", g.registrationType);
-  return { values: current, filled };
-}
-
-export type GstStatusTone = "ok" | "warning" | "blocked";
-/** Cancelled blocks, suspended warns (ONBOARDING.md step 4). */
-export function gstStatusTone(status: string | undefined): GstStatusTone {
-  const s = (status ?? "").toUpperCase();
-  if (s === "CANCELLED") return "blocked";
-  if (s === "SUSPENDED") return "warning";
-  return "ok";
-}
 
 /** "1 April 2026 to 31 March 2027": a wrong FY is the most common set-up mistake, so the dates are said in words. */
 export function fyInWords(start: string, end: string): string {

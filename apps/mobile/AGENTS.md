@@ -68,6 +68,7 @@ Add a row here with each pull request.
 | MF-07 Push notifications | Built; no real push was sent: that needs the Expo project, the Apple and Google keys and a development build | `src/devices/push.ts`, `src/features/alerts`. Home asks once; My account → Notifications |
 | MF-08 Tests, CI and builds | Built; no test build, real phone or real crash report yet: they need the Expo, Apple, Google and Sentry accounts | `tests/screens.test.tsx`, `tests/flows`, `src/crash`, `eas.json`, [runbook](../../docs/runbooks/mobile-release.md) |
 | Sign in `/login` | Built, not checked on a real phone | `src/features/auth`. Sign in, unlock, forgotten password, Create a new shop (`/signup`). |
+| Set up my shop `/setup` | Built, not checked on a real phone: the camera, a real SMS and a real email are open | `src/features/setup`. Six steps, from confirming the account to going live. |
 
 ## Tests and crash reports
 
@@ -96,6 +97,8 @@ Add a row here with each pull request.
 - What a code means lives in `packages/validation/src/packCode.ts`, for the web too.
 - **Print or share a bill:** `<PrintBillSheet invoiceId open onClose />`, offered to people with `PRINT_PERMISSION`. It counts the copy, marks a duplicate and remembers the printer.
 - Another paper on a roll: make lines like `packages/ui/src/receipt.ts` does and give them to a `Printer` (`bluetoothPrinter` or `phonePrinter`, `src/devices/printer.ts`). Open it before the server counts the copy. Printer ids, pace and widths come from the server, never from the app.
+- **A photo or file to send:** `<PhotoSheet open onClose title name onPhoto />` takes a photo or lets the person choose one or a PDF; `pickFile(…)` chooses any file. Send it with `uploadForm(file, …)`, then call `file.discard()` so that the photo does not stay on the phone (`src/devices/upload.ts`).
+- **A CSV from the server:** `shareCsv(api.download(…), "name.csv")`.
 - **A PDF:** `sharePdf(api.download(…), "name.pdf")` or `printPdf(…)`. The server draws it; the app never does. The file is removed afterwards, because it can name a patient.
 - **Other apps:** `const open = useOpen()`, then `open.upi`, `open.call`, `open.map`, `open.whatsapp`. They say so themselves when no app can open it. A payment counts when the server says so, not when the UPI app opened.
 - The Bluetooth library is loaded only in `src/devices/bluetooth.ts`. Import it nowhere else: Expo Go does not have it. Only Bluetooth Low Energy printers work; older ones print through the phone's dialog.
@@ -126,14 +129,27 @@ Add a row here with each pull request.
 - No signal never signs anyone out; only the server's 401 on a refresh does.
 - The lock covers the screen below and keeps it. Use `<Sheet>` from `@/ui`, which closes under the lock; a bare `Modal` would stay on top of it.
 - Chosen branch: `chooseBranch` in `src/access/branch.ts`; it goes with every call as `X-Branch-Id`. Only people with `tenancy.branch.view` choose, as on the web. The API does not read that header yet, so a screen that needs one branch sends its id the way its endpoint asks.
-- **Create a new shop** makes the account with the web's steps and rules (`SIGNUP_STEPS`, `SIGNUP_CODE_FIELDS` and `startOption` in `packages/validation`), then signs in. Confirming the mobile, and company, licence and branch, belong to Set up my shop (`/setup`). Until that is built, Home sends the owner to the web (`src/features/home/SetUpNote.tsx`): replace that note then.
+- **Create a new shop** makes the account with the web's steps and rules (`SIGNUP_STEPS`, `SIGNUP_CODE_FIELDS` and `startOption` in `packages/validation`), then signs in. Set up my shop (`/setup`) then opens by itself.
+- **A server older than the app** answers the app's sign-in with an empty 401. The sign-in says so; deploy the API before you hand out a build that needs it.
 - Face ID needs the development build: Expo Go on an iPhone falls back to the password.
+
+## Set up my shop
+
+- `src/features/setup/steps.ts` says which pages make up the six steps, and which page comes next. The server's checklist (`GET /onboarding`) says what is done; the phone keeps nothing, so the person goes on where they stopped, on the phone or the web.
+- Each page is a `<StepScreen>` with one button. Save, then `await next()`.
+- Fields, texts and limits are the web's: `packages/validation/src/onboarding.ts`, `itemAdd.ts` and `imports.ts`. Change them there.
+- **Adding a medicine:** `<ReferenceName>` (`src/features/medicines`) searches the Indian medicine reference while the name is typed, and `referenceToForm` (`packages/validation/src/medicineReference.ts`, the web's too) fills the rest. Use both wherever a medicine is added.
+- Books and billing preferences are saved with the server's usual values, shown in words, because going live needs them. Other books, team and devices stay on the computer.
+- `/setup` is not in the bar or under More (`fromHome` in `menu.ts`). Home leads to it until the business is live (`src/features/home/SetUpNote.tsx`).
+- Flow: sign in as `newOwner@`; the answers are in `tests/flows/setUpServer.mjs`.
 
 ## Design kit
 
 - Start a screen with `<Screen header footer>`. On a screen with the bottom bar, add `aboveBar`.
 - Lists: `<Card list>` with `<ListRow>` inside. Headings above a card: `<Section>`.
 - One from a longer list: `<Select>` in a `<Field>`. Two to four short choices: `<Segmented>`. Yes or no: `<Checkbox>`.
+- A button that works on one field goes inside it, as on the web: `<Input action={{ title: "Fetch", label, loading, onPress }} />`.
+- A date: `<DateInput>`, typed as on the paper and given out as the API writes it. A text with suggestions: `<SuggestInput>`.
 - Money: `<Amount value="1250.00" />`, always the API's string. Other formatting: `@marunthagam/ui/format`, the same helpers as the web. Never import `@marunthagam/ui` itself: those are browser parts.
 - Text: only `<Text>` from `@/ui`, and no fixed height around it. Side-by-side things go below each other from `LARGE_TEXT` on (`src/ui/touch.ts`).
 - Icons: add a name in `src/ui/Icon.tsx`, imported from its own file.

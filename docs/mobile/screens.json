@@ -496,7 +496,7 @@
     "/api/v1/onboarding/branches",
     "/api/v1/onboarding/go-live"
    ],
-   "permissions": [],
+   "permissions": ["tenancy.onboarding.manage"],
    "offline": "Online only",
    "notOnPhone": "Books set-up, moving data from another program, devices"
   },

@@ -15,13 +15,14 @@ Built: `TenantFacade`, `BranchDirectory`, `OnboardingSteps`, `GoLiveCheck` SPI, 
 BranchCreated, FinancialYearClosed
 
 ## Allowed dependencies
-audit::api (records set-up changes: business, company, licences, branches, books, settings, skips, go-live)
+audit::api (records set-up changes: business, company, licences, branches, books, settings, skips, go-live) · files::api (photos of the firm's own licences)
 
 ## Built so far (P1, 26-11-2026)
 - `tenant` (V202611261700). `TenantFacade` (api): `isActive`, `createTenant`.
 - `state` lookup (GST state codes, seeded, effective-dated) and sign-up columns on `tenant` (V202611262000). `TenantFacade`: `createTenant(NewTenant)`, `findBySignupKey`, `activeStates`, `isActiveState`.
 - Tenant isolation (#7): `security/TenantContext` (+ `TenantContextFilter` from the token's `tid`), `TenantAwareDataSource` sets `app.tenant_id` / `app.rls_bypass` per connection, RLS policies on every tenant table (V202611262100), app connects as non-owner `meno_app`; `CrossTenantSupport` test helper + `RowLevelSecurityTest`. Not built: Hibernate filter (repositories name the tenant explicitly instead).
-- Onboarding (V202611262300): `OnboardingService` + `/api/v1/onboarding/*` — checklist/resume, options, business, company & GST, licences, branches, books, configuration, skip, go-live readiness + go-live. `GoLiveCheck` SPI in `tenancy.api` (identity contributes OWNER_EMAIL_VERIFIED); `TenantWentLive` event. Permissions `tenancy.onboarding.view|manage`. Not yet: GSTIN fetch on the company step (call `/api/v1/gstin-verifications`), logo / scans (files), data / devices / plan / practice steps.
+- Licence photos (V202701022000, MOB-12): `OwnLicenceScanService`, `PUT` / `GET /api/v1/onboarding/licences/{kind}/scan` (PDF, JPEG or PNG, 5 MB, never required, also after go-live); `Licences.scanned` lists the kinds that have one. Codes TENANCY_LICENCE_NOT_FOUND, TENANCY_LICENCE_SCAN_NOT_FOUND (404).
+- Onboarding (V202611262300): `OnboardingService` + `/api/v1/onboarding/*` — checklist/resume, options, business, company & GST, licences, branches, books, configuration, skip, go-live readiness + go-live. `GoLiveCheck` SPI in `tenancy.api` (identity contributes OWNER_EMAIL_VERIFIED); `TenantWentLive` event. Permissions `tenancy.onboarding.view|manage`. Not yet: GSTIN fetch on the company step (call `/api/v1/gstin-verifications`), logo, data / devices / plan / practice steps.
 - Team step (27-11-2026): `onboarding_step` TEAM available (V202611271201); data lives in identity (invitations). `tenancy.api.BranchDirectory` (branch list for other modules) and `tenancy.api.OnboardingSteps.markDone` (implemented by `OnboardingService`; no-op once live) let identity mark the step without tenancy depending on it. `TenantFacade.displayName`.
 
 - Configuration framework (Hub #460, 01-12-2026): `SettingsFacade` and `LookupLists` (api), both implemented by `TenantSettingsService`, which also owns typing and validation for the configuration step (one rule for save and read). Reads are always for the current tenant (`TenantContext`; no tenant parameter, so RLS can't silently turn another tenant's read into defaults); unknown key or wrong type → `IllegalArgumentException`; a stored value that no longer fits its definition → `IllegalStateException` instead of being used. No schema change.

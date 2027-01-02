@@ -4,7 +4,7 @@ import { readProfile } from "./src/config/profile";
 
 const profile = readProfile(process.env);
 const INK = "#242424"; // the icon's own background, as on the desktop app
-const CAMERA = "Marunthagam reads the barcode on a pack with the camera. No picture is kept.";
+const CAMERA = "Marunthagam reads the barcode on a pack and takes the photo of your licence with the camera.";
 const BLUETOOTH = "Marunthagam prints bills on your receipt printer over Bluetooth.";
 const FACE_ID = "Unlock Marunthagam with your face instead of your password.";
 

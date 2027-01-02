@@ -4,7 +4,7 @@ import { isAvailableAsync, shareAsync } from "expo-sharing";
 import { Platform } from "react-native";
 import { printDialog } from "./phonePrinter";
 
-/** PDFs on their way to another app. They can name a customer or a patient, so none stays. */
+/** Files on their way to another app. They can name a customer or a patient, so none stays. */
 const folder = () => new Directory(Paths.cache, "papers");
 
 /** When a file is done with, when another person signs in, and when the app opens. */
@@ -46,10 +46,15 @@ async function withPaper<T>(download: Promise<DownloadedFile>, otherwise: string
  * The phone's share sheet with a PDF the server made: `sharePdf(api.download("/api/v1/sales/invoices/{id}/pdf", …), "bill.pdf")`.
  * Never draw an invoice in the app. It rejects when the server did; show `problemMessage`.
  */
-export const sharePdf = (download: Promise<DownloadedFile>, otherwise: string) =>
+export const sharePdf = (download: Promise<DownloadedFile>, otherwise: string) => share(download, otherwise, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
+
+/** A list for a spreadsheet, such as an import's template. */
+export const shareCsv = (download: Promise<DownloadedFile>, otherwise: string) => share(download, otherwise, { mimeType: "text/csv", UTI: "public.comma-separated-values-text" });
+
+const share = (download: Promise<DownloadedFile>, otherwise: string, kind: { mimeType: string; UTI: string }) =>
   withPaper(download, otherwise, async (uri) => {
     if (!(await isAvailableAsync())) throw new Error("This phone can't share files.");
-    await shareAsync(uri, { mimeType: "application/pdf", UTI: "com.adobe.pdf" });
+    await shareAsync(uri, kind);
   });
 
 /** The same PDF in the phone's print dialog. False when the person closed it. */

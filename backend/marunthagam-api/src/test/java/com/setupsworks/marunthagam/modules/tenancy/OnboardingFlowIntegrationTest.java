@@ -1,11 +1,15 @@
 package com.setupsworks.marunthagam.modules.tenancy;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 
 import com.jayway.jsonpath.JsonPath;
@@ -18,7 +22,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -41,6 +47,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 class OnboardingFlowIntegrationTest {
 
     private static final String GSTIN = "33ABCDE1234F1Z7";
+    private static final String SCAN = "/api/v1/onboarding/licences/{kind}/scan";
     private static final String COMPANY = """
             {"registrationType":"REGULAR","gstin":"%s","legalName":"Test Medicals Private Limited",
              "tradeName":"Test Medicals","pan":"%s","addressLine1":"1 Test Street","pin":"600001","city":"Chennai",
@@ -207,6 +214,42 @@ class OnboardingFlowIntegrationTest {
 
         // Without a token: 401. Bootstrap owner has OWNER too, so permission checks use a token without roles.
         mvc.perform(get("/api/v1/onboarding")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void aLicencePhotoIsKeptReplacedAndHiddenFromAnotherBusiness() throws Exception {
+        SignedUp a = CrossTenantSupport.signUp(mvc, "scan1", "onb-terms");
+        SignedUp b = CrossTenantSupport.signUp(mvc, "scan2", "onb-terms");
+        byte[] pdf = "%PDF-1.4 synthetic".getBytes(StandardCharsets.US_ASCII);
+
+        upload(a, pdf).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TENANCY_LICENCE_NOT_FOUND"));
+        for (SignedUp who : new SignedUp[] { a, b }) {
+            call(put("/api/v1/onboarding/business"), who, business("RETAIL")).andExpect(status().isOk());
+        }
+        call(put("/api/v1/onboarding/company"), a, COMPANY.formatted(GSTIN, "ABCDE1234F", "33")).andExpect(status().isOk());
+        String licence = licences("\"drugRetail\":{\"number\":\"TN-20-0001\",\"validTo\":\"%s\"}".formatted(future()));
+        call(put("/api/v1/onboarding/licences"), a, licence).andExpect(status().isOk()).andExpect(jsonPath("$.scanned").isEmpty());
+        call(get(SCAN, "DRUG_RETAIL"), a, null).andExpect(status().isNotFound())
+                .andExpect(jsonPath("$.code").value("TENANCY_LICENCE_SCAN_NOT_FOUND"));
+
+        upload(a, "not a picture".getBytes(StandardCharsets.US_ASCII)).andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value("FILES_TYPE_NOT_ALLOWED"));
+        upload(a, pdf).andExpect(status().isNoContent());
+        call(get(SCAN, "DRUG_RETAIL"), a, null).andExpect(status().isOk()).andExpect(content().bytes(pdf))
+                .andExpect(header().string("Cache-Control", "no-store"));
+        // Saving the licence again keeps its photo.
+        call(put("/api/v1/onboarding/licences"), a, licence).andExpect(status().isOk())
+                .andExpect(jsonPath("$.scanned[0]").value("DRUG_RETAIL"));
+
+        call(get(SCAN, "DRUG_RETAIL"), b, null).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TENANCY_LICENCE_NOT_FOUND"));
+        upload(b, pdf).andExpect(status().isNotFound());
+        call(get("/api/v1/onboarding/licences"), b, null).andExpect(jsonPath("$.scanned").isEmpty());
+        mvc.perform(get(SCAN, "DRUG_RETAIL")).andExpect(status().isUnauthorized());
+    }
+
+    private ResultActions upload(SignedUp who, byte[] bytes) throws Exception {
+        return mvc.perform(multipart(HttpMethod.PUT, SCAN, "DRUG_RETAIL").file(new MockMultipartFile("file", "licence.pdf", "application/pdf", bytes))
+                .header("Authorization", who.bearer()));
     }
 
     private static String future() {

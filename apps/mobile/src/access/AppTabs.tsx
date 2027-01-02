@@ -42,7 +42,8 @@ function Bar({ path }: { path: string }) {
   const { known, menu } = useAccess();
   const more = { ...MORE, attention: useOutbox().entries.some((e) => e.problem) };
   const items = known ? [HOME, ...menu.bar, more] : [HOME, more];
-  const key = path === "/" || path === "/home" ? HOME.key : (entryOf(path)?.key ?? MORE.key);
+  const entry = entryOf(path);
+  const key = path === "/" || path === "/home" || entry?.fromHome ? HOME.key : (entry?.key ?? MORE.key);
   // Opened from More, so More stays lit.
   const active = items.some((i) => i.key === key) ? key : MORE.key;
   const open = (to: string) => router.navigate((menu.bar.find((e) => e.key === to)?.route ?? `/${to}`) as Href);

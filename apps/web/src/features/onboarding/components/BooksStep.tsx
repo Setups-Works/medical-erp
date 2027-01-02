@@ -5,7 +5,7 @@ import { useMemo, useState } from "react";
 import { Controller, useForm } from "react-hook-form";
 import type { Books, OnboardingOptions } from "@marunthagam/api-client";
 import { Callout, ChoiceCards, DatePicker, Field, formatFinancialYear } from "@marunthagam/ui";
-import { booksStep, financialYearChoices, financialYearEnd, type BooksForm } from "@marunthagam/validation";
+import { BOOKS_CODE_FIELDS, booksStep, financialYearChoices, financialYearEnd, type BooksForm } from "@marunthagam/validation";
 import { applyApiError } from "@/lib/problem";
 import { useBooks, useOnboardingOptions, useSaveBooks } from "../queries";
 import { useGoNext } from "../useGoNext";
@@ -14,7 +14,6 @@ import { BooksSetupSections } from "./BooksSetupSections";
 import { StepFrame } from "./StepFrame";
 
 const FORM_ID = "books-form";
-const CODE_FIELDS = { TENANCY_FY_START_INVALID: "financialYearStart", TENANCY_BOOKS_START_OUTSIDE_FY: "booksStartDate" } as const;
 
 /** /onboarding/books (ACX-11, ACX-15): financial year and books start date, then the chart, banks, GST and openings. */
 export function BooksStep() {
@@ -68,7 +67,7 @@ function BooksFormView({ options, saved, save, onError }: { options: OnboardingO
     try {
       await save.mutateAsync(v);
     } catch (e) {
-      onError(applyApiError(e, form.setError, CODE_FIELDS));
+      onError(applyApiError(e, form.setError, BOOKS_CODE_FIELDS));
       return;
     }
     await goNext();
